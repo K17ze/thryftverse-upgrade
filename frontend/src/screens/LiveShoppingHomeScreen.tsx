@@ -6,9 +6,21 @@
  * session contract carries — viewer counts, watcher counts and bids render
  * only when the backend reports them (see components/live/SessionCards).
  *
- * Category filtering is derived from the categories actually present in the
- * loaded sessions — when the backend contract carries no categories the
- * filter strip is hidden rather than rendered as a dead control.
+ * The directory is a single virtualised FlashList of heterogeneous rows:
+ * the category strip, the live rail, upcoming rows and the replay rail are
+ * cells of one windowed list, and the rails themselves are horizontal
+ * FlashLists — 150+ mixed sessions mount only the visible window.
+ *
+ * Pagination is keyset-based: the server walks a stable
+ * live → upcoming → ended ordering and returns an opaque `nextCursor`.
+ * Pages dedupe by session id and a failed append keeps the loaded items
+ * and cursor — nothing loaded is ever dropped on a retry error.
+ *
+ * Category filtering is a server contract (`?category=` matches every lot
+ * the session has scheduled, not just the first page worth of rows). The
+ * strip lists the categories actually observed in loaded sessions — when
+ * the backend contract carries no categories the strip is hidden rather
+ * than rendered as a dead control.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,8 +28,8 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   RefreshControl } from 'react-native';
+import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -29,6 +41,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { HorizontalRail } from '../components/HorizontalRail';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { CommerceDetailUnavailableInline } from '../components/commerce/detail';
+import { LoadMoreFooter } from '../components/auctionhome/LoadMoreFooter';
 import {
   FlagshipScreen,
   FlagshipHeader,
@@ -45,8 +58,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import {
   fetchLiveSessions,
-  type LiveSession,
-  type LiveSessionSummary } from '../services/liveShoppingApi';
+  type LiveSession } from '../services/liveShoppingApi';
 import {
   remindBroadcastSession,
   unremindBroadcastSession,
@@ -57,6 +69,20 @@ import { useAppTranslation } from '../i18n/useAppTranslation';
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 const ALL_CATEGORY = 'All';
+const DIRECTORY_PAGE_SIZE = 50;
+
+// ── Virtualised directory rows ──
+// One flat row model for the whole directory: section rails are single
+// cells (their inner lists are horizontal FlashLists) while upcoming
+// sessions virtualise individually.
+type LiveDirectoryRow =
+  | { kind: 'refreshError' }
+  | { kind: 'categories' }
+  | { kind: 'liveSection' }
+  | { kind: 'upcomingHeader' }
+  | { kind: 'upcoming'; session: LiveSession }
+  | { kind: 'replayHeader' }
+  | { kind: 'replayRail' };
 
 // ── Category tab (flat underline strip — text, not pills) ────────────────────
 const CategoryTab = React.memo(function CategoryTab({
@@ -174,6 +200,18 @@ function LiveHomeSkeleton() {
   );
 }
 
+/** Append `incoming` to `existing` dropping any session id already loaded —
+ *  the merged list can overlap across pages when the underlying ordering
+ *  shifted between requests. */
+function mergeSessionPages(
+  existing: LiveSession[],
+  incoming: LiveSession[],
+): LiveSession[] {
+  const seenIds = new Set(existing.map((s) => s.id));
+  const fresh = incoming.filter((s) => !seenIds.has(s.id));
+  return fresh.length > 0 ? [...existing, ...fresh] : existing;
+}
+
 // ── Main screen ──
 export default function LiveShoppingHomeScreen() {
   const { colors } = useAppTheme();
@@ -191,11 +229,19 @@ export default function LiveShoppingHomeScreen() {
   const userRole = useStore((s) => s.currentUser?.role);
   const canGoLive = userRole === 'seller' || userRole === 'admin';
 
-  const [summary, setSummary] = useState<LiveSessionSummary | null>(null);
+  const [sessions, setSessions] = useState<LiveSession[]>([]);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>(ALL_CATEGORY);
+  // Keyset cursor for the next page — null means the directory is exhausted.
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  // Categories accumulate across every page/first-load — the strip must not
+  // shrink when a category filter narrows the returned set.
+  const [categories, setCategories] = useState<string[]>([ALL_CATEGORY]);
   // Reminder state — the affordance hides itself when the backend reports
   // the remind endpoints don't exist (404 → LiveRemindersUnavailableError).
   const [remindAvailable, setRemindAvailable] = useState(true);
@@ -203,12 +249,32 @@ export default function LiveShoppingHomeScreen() {
   const [remindErrors, setRemindErrors] = useState<Record<string, string>>({});
 
   // ── Request identity (FRESH-02) ──
-  // Monotonic epoch bumped on every load — mount, pull-to-refresh and
-  // handleRetry can overlap. A stale load's writes must never overwrite a
-  // fresher summary/error, and its finally must not clear the pending
-  // flags while a newer load is still running. Same epoch convention as
-  // useDiscoverySearch/useDiscoveryContent.
+  // Monotonic epoch bumped on every first-page load — mount, pull-to-refresh,
+  // category changes and handleRetry can overlap. A stale load's writes must
+  // never overwrite fresher state, and its finally must not clear the pending
+  // flags while a newer load is still running. Appends attach to the current
+  // epoch — a refresh that lands mid-append discards the stale page.
   const loadEpochRef = useRef(0);
+
+  const activeCategory = selectedCategory === ALL_CATEGORY ? undefined : selectedCategory;
+
+  const mergeCategories = useCallback((list: LiveSession[]) => {
+    setCategories((prev) => {
+      const seen = new Set(prev);
+      let changed = false;
+      for (const session of list) {
+        if (session.category && session.category !== ALL_CATEGORY && !seen.has(session.category)) {
+          seen.add(session.category);
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      return [
+        ALL_CATEGORY,
+        ...Array.from(seen).filter((c) => c !== ALL_CATEGORY).sort(),
+      ];
+    });
+  }, []);
 
   const load = useCallback(async (isRefresh = false) => {
     const epoch = ++loadEpochRef.current;
@@ -218,10 +284,17 @@ export default function LiveShoppingHomeScreen() {
       setLoading(true);
     }
     setError(null);
+    setLoadMoreError(null);
     try {
-      const result = await fetchLiveSessions();
+      const result = await fetchLiveSessions({
+        category: activeCategory,
+        limit: DIRECTORY_PAGE_SIZE,
+      });
       if (epoch !== loadEpochRef.current) return;
-      setSummary(result);
+      setSessions(result.sessions);
+      setNextCursor(result.cursor);
+      setHasLoaded(true);
+      mergeCategories(result.sessions);
     } catch (e) {
       if (epoch !== loadEpochRef.current) return;
       setError(e instanceof Error ? e.message : t('error.loadFailed'));
@@ -229,45 +302,57 @@ export default function LiveShoppingHomeScreen() {
       if (epoch === loadEpochRef.current) {
         setLoading(false);
         setRefreshing(false);
+        // A fresh first-page load supersedes any in-flight append — the
+        // superseded loadMore's own finally skips its clear on epoch
+        // mismatch, so this load must release the flag or pagination wedges.
+        setLoadingMore(false);
       }
     }
-  }, [t]);
+  }, [activeCategory, mergeCategories, t]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  // Categories are derived from what the contract actually returns — the
-  // backend session model carries no category today, so on real data the
-  // strip collapses to "All" and is hidden instead of being a dead control.
-  const categories = useMemo(() => {
-    if (!summary) return [ALL_CATEGORY];
-    const seen = new Set<string>();
-    for (const session of summary.sessions) {
-      if (session.category && session.category !== ALL_CATEGORY) {
-        seen.add(session.category);
+  // Append the next keyset page. A failed append preserves the loaded
+  // items AND the cursor — the footer surfaces a retry instead of the
+  // list silently losing its position.
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMore || loading || refreshing) return;
+    const epoch = loadEpochRef.current;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    try {
+      const result = await fetchLiveSessions({
+        cursor: nextCursor,
+        category: activeCategory,
+        limit: DIRECTORY_PAGE_SIZE,
+      });
+      if (epoch !== loadEpochRef.current) return;
+      setSessions((prev) => mergeSessionPages(prev, result.sessions));
+      setNextCursor(result.cursor);
+      mergeCategories(result.sessions);
+    } catch (e) {
+      if (epoch !== loadEpochRef.current) return;
+      setLoadMoreError(e instanceof Error ? e.message : t('error.loadFailed'));
+    } finally {
+      if (epoch === loadEpochRef.current) {
+        setLoadingMore(false);
       }
     }
-    return [ALL_CATEGORY, ...Array.from(seen).sort()];
-  }, [summary]);
-
-  const filteredSessions = useMemo(() => {
-    const sessions = summary?.sessions ?? [];
-    if (selectedCategory === ALL_CATEGORY) return sessions;
-    return sessions.filter((s) => s.category === selectedCategory);
-  }, [summary, selectedCategory]);
+  }, [nextCursor, loadingMore, loading, refreshing, activeCategory, mergeCategories, t]);
 
   const liveSessions = useMemo(
-    () => filteredSessions.filter((s) => s.status === 'live'),
-    [filteredSessions],
+    () => sessions.filter((s) => s.status === 'live'),
+    [sessions],
   );
   const upcomingSessions = useMemo(
-    () => filteredSessions.filter((s) => s.status === 'upcoming'),
-    [filteredSessions],
+    () => sessions.filter((s) => s.status === 'upcoming'),
+    [sessions],
   );
   const endedSessions = useMemo(
-    () => filteredSessions.filter((s) => s.status === 'ended'),
-    [filteredSessions],
+    () => sessions.filter((s) => s.status === 'ended'),
+    [sessions],
   );
 
   const formatBid = useCallback(
@@ -344,15 +429,10 @@ export default function LiveShoppingHomeScreen() {
         } else {
           await unremindBroadcastSession(session.id);
         }
-        setSummary((prev) =>
-          prev
-            ? {
-                ...prev,
-                sessions: prev.sessions.map((s) =>
-                  s.id === session.id ? { ...s, reminderSet: nextReminded } : s,
-                ),
-              }
-            : prev,
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id === session.id ? { ...s, reminderSet: nextReminded } : s,
+          ),
         );
         void persistLocalReminder(session.id, nextReminded);
         haptic.selection();
@@ -375,13 +455,176 @@ export default function LiveShoppingHomeScreen() {
   );
 
   // A failed refresh must not blank a populated screen: the last-good
-  // summary stays rendered with an inline freshness notice + retry, and
+  // sessions stay rendered with an inline freshness notice + retry, and
   // the full error state only appears when nothing was ever loaded.
-  const showLoading = loading && !summary;
-  const showError = !loading && !!error && !summary;
-  const showEmpty = summary != null && summary.sessions.length === 0;
-  const showContent = summary != null && summary.sessions.length > 0;
-  const showRefreshError = !!error && summary != null;
+  const showLoading = loading && !hasLoaded;
+  const showError = !loading && !!error && !hasLoaded;
+  const showEmpty = hasLoaded && sessions.length === 0 && !loading;
+  const showContent = sessions.length > 0;
+  const showRefreshError = !!error && hasLoaded;
+
+  // ── Directory rows — one flat model the FlashList windows over ──
+  const directoryRows = useMemo<LiveDirectoryRow[]>(() => {
+    const rows: LiveDirectoryRow[] = [];
+    if (showRefreshError) rows.push({ kind: 'refreshError' });
+    if (categories.length > 1) rows.push({ kind: 'categories' });
+    rows.push({ kind: 'liveSection' });
+    if (upcomingSessions.length > 0) {
+      rows.push({ kind: 'upcomingHeader' });
+      for (const session of upcomingSessions) {
+        rows.push({ kind: 'upcoming', session });
+      }
+    }
+    if (endedSessions.length > 0) {
+      rows.push({ kind: 'replayHeader' });
+      rows.push({ kind: 'replayRail' });
+    }
+    return rows;
+  }, [showRefreshError, categories.length, upcomingSessions, endedSessions]);
+
+  const renderDirectoryRow: ListRenderItem<LiveDirectoryRow> = useCallback(
+    ({ item }) => {
+      switch (item.kind) {
+        case 'refreshError':
+          return (
+            <View style={styles.refreshNotice}>
+              <CommerceDetailUnavailableInline
+                title={t('refreshFailed.title')}
+                body={t('refreshFailed.body')}
+                icon="refresh-outline"
+                onRetry={handleRetry}
+              />
+            </View>
+          );
+        case 'categories':
+          return (
+            <View style={[styles.categoryStrip, { borderBottomColor: colors.border }]}>
+              <HorizontalRail
+                contentContainerStyle={styles.categoryStripContent}
+                accessibilityLabel="Live shopping categories"
+              >
+                {categories.map((cat) => (
+                  <CategoryTab
+                    key={cat}
+                    label={cat}
+                    selected={selectedCategory === cat}
+                    onPress={() => handleCategoryPress(cat)}
+                  />
+                ))}
+              </HorizontalRail>
+            </View>
+          );
+        case 'liveSection':
+          return (
+            <View>
+              {liveSessions.length > 0 ? (
+                <>
+                  <SectionHeader
+                    title={t('sections.liveNow')}
+                    meta={t('sections.streaming', { count: liveSessions.length })}
+                  />
+                  <FlashList
+                    horizontal
+                    data={liveSessions}
+                    keyExtractor={(session) => session.id}
+                    renderItem={({ item: session }) => (
+                      <LiveSessionCard
+                        session={session}
+                        formatBid={formatBid}
+                        onPress={() => openSession(session.id)}
+                      />
+                    )}
+                    contentContainerStyle={styles.railContent}
+                    showsHorizontalScrollIndicator={false}
+                    decelerationRate="fast"
+                    snapToInterval={LIVE_CARD_WIDTH + Space.md}
+                    accessibilityLabel="Live now sessions"
+                  />
+                </>
+              ) : (
+                <View style={styles.noLiveStrip}>
+                  <Text style={styles.noLiveText}>{t('noLive.text')}</Text>
+                </View>
+              )}
+            </View>
+          );
+        case 'upcomingHeader':
+          return (
+            <SectionHeader
+              title={t('sections.comingUp')}
+              meta={t('sections.scheduled', { count: upcomingSessions.length })}
+            />
+          );
+        case 'upcoming':
+          return (
+            <View style={styles.upcomingList}>
+              <UpcomingSessionRow
+                session={item.session}
+                formatScheduled={formatScheduled}
+                onToggleReminder={remindAvailable ? handleToggleReminder : undefined}
+                reminderPending={remindPendingIds.has(item.session.id)}
+                remindError={remindErrors[item.session.id] ?? null}
+              />
+            </View>
+          );
+        case 'replayHeader':
+          return (
+            <SectionHeader
+              title={t('sections.pastEvents')}
+              meta={t('sections.replay', { count: endedSessions.length })}
+            />
+          );
+        case 'replayRail':
+          return (
+            <FlashList
+              horizontal
+              data={endedSessions}
+              keyExtractor={(session) => session.id}
+              renderItem={({ item: session }) => (
+                <ReplaySessionCard
+                  session={session}
+                  onPress={() => openReplay(session.id)}
+                />
+              )}
+              contentContainerStyle={styles.railContent}
+              showsHorizontalScrollIndicator={false}
+              decelerationRate="fast"
+              accessibilityLabel={t('replay.railA11y')}
+            />
+          );
+        default:
+          return null;
+      }
+    },
+    [
+      categories,
+      colors.border,
+      endedSessions,
+      formatBid,
+      formatScheduled,
+      handleCategoryPress,
+      handleRetry,
+      handleToggleReminder,
+      liveSessions,
+      openReplay,
+      openSession,
+      remindAvailable,
+      remindErrors,
+      remindPendingIds,
+      selectedCategory,
+      styles,
+      t,
+      upcomingSessions.length,
+    ],
+  );
+
+  const directoryKeyExtractor = useCallback(
+    (item: LiveDirectoryRow) =>
+      item.kind === 'upcoming' ? `upcoming:${item.session.id}` : item.kind,
+    [],
+  );
+
+  const showLoadMoreFooter = showContent && (nextCursor != null || loadMoreError != null);
 
   return (
     <FlagshipScreen
@@ -412,155 +655,60 @@ export default function LiveShoppingHomeScreen() {
     >
       <OfflineBanner onRetry={handleRetry} />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void load(true)}
-            tintColor={colors.brand}
-          />
-        }
-      >
-        {/* ── Refresh failure — the last-good summary stays visible and
-            the error is an inline freshness notice with retry, not a
-            blank body (FRESH-01). ── */}
-        {showRefreshError && (
-          <View style={styles.refreshNotice}>
-            <CommerceDetailUnavailableInline
-              title={t('refreshFailed.title')}
-              body={t('refreshFailed.body')}
-              icon="refresh-outline"
-              onRetry={handleRetry}
+      {/* ── Loading ── */}
+      {showLoading && <LiveHomeSkeleton />}
+
+      {/* ── Error ── */}
+      {showError && (
+        <FlagshipState
+          variant="error"
+          title={t('error.title')}
+          subtitle={error ?? t('error.subtitle')}
+          actionLabel={t('error.retry')}
+          onAction={handleRetry}
+        />
+      )}
+
+      {/* ── Empty ── */}
+      {showEmpty && (
+        <FlagshipState
+          variant="empty"
+          icon="videocam-outline"
+          title={t('empty.title')}
+          subtitle={t('empty.subtitle')}
+          actionLabel={t('empty.goToSellerHub')}
+          onAction={() => navigation.navigate('SellerHub')}
+        />
+      )}
+
+      {/* ── Populated — the virtualised directory ── */}
+      {showContent && (
+        <FlashList
+          data={directoryRows}
+          keyExtractor={directoryKeyExtractor}
+          renderItem={renderDirectoryRow}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void load(true)}
+              tintColor={colors.brand}
             />
-          </View>
-        )}
-
-        {/* ── Category filter — only when the contract carries categories ── */}
-        {showContent && categories.length > 1 && (
-          <View style={[styles.categoryStrip, { borderBottomColor: colors.border }]}>
-            <HorizontalRail
-              contentContainerStyle={styles.categoryStripContent}
-              accessibilityLabel="Live shopping categories"
-            >
-              {categories.map((cat) => (
-                <CategoryTab
-                  key={cat}
-                  label={cat}
-                  selected={selectedCategory === cat}
-                  onPress={() => handleCategoryPress(cat)}
-                />
-              ))}
-            </HorizontalRail>
-          </View>
-        )}
-
-        {/* ── Loading ── */}
-        {showLoading && <LiveHomeSkeleton />}
-
-        {/* ── Error ── */}
-        {showError && (
-          <FlagshipState
-            variant="error"
-            title={t('error.title')}
-            subtitle={error ?? t('error.subtitle')}
-            actionLabel={t('error.retry')}
-            onAction={handleRetry}
-          />
-        )}
-
-        {/* ── Empty ── */}
-        {showEmpty && (
-          <FlagshipState
-            variant="empty"
-            icon="videocam-outline"
-            title={t('empty.title')}
-            subtitle={t('empty.subtitle')}
-            actionLabel={t('empty.goToSellerHub')}
-            onAction={() => navigation.navigate('MyListings')}
-          />
-        )}
-
-        {/* ── Populated ── */}
-        {showContent && (
-          <View style={styles.sectionsWrap}>
-            {/* Live now — dominant media rail */}
-            {liveSessions.length > 0 ? (
-              <View>
-                <SectionHeader
-                  title={t('sections.liveNow')}
-                  meta={t('sections.streaming', { count: liveSessions.length })}
-                />
-                <HorizontalRail
-                  contentContainerStyle={styles.railContent}
-                  decelerationRate="fast"
-                  snapToInterval={LIVE_CARD_WIDTH + Space.md}
-                  accessibilityLabel="Live now sessions"
-                >
-                  {liveSessions.map((session) => (
-                    <LiveSessionCard
-                      key={session.id}
-                      session={session}
-                      formatBid={formatBid}
-                      onPress={() => openSession(session.id)}
-                    />
-                  ))}
-                </HorizontalRail>
-              </View>
-            ) : (
-              <View style={styles.noLiveStrip}>
-                <Text style={styles.noLiveText}>{t('noLive.text')}</Text>
-              </View>
-            )}
-
-            {/* Coming up — flat hairline list */}
-            {upcomingSessions.length > 0 && (
-              <View>
-                <SectionHeader
-                  title={t('sections.comingUp')}
-                  meta={t('sections.scheduled', { count: upcomingSessions.length })}
-                />
-                <View style={styles.upcomingList}>
-                  {upcomingSessions.map((session) => (
-                    <UpcomingSessionRow
-                      key={session.id}
-                      session={session}
-                      formatScheduled={formatScheduled}
-                      onToggleReminder={remindAvailable ? handleToggleReminder : undefined}
-                      reminderPending={remindPendingIds.has(session.id)}
-                      remindError={remindErrors[session.id] ?? null}
-                    />
-                  ))}
-                </View>
-              </View>
-            )}
-
-            {/* Past events — replay rail */}
-            {endedSessions.length > 0 && (
-              <View>
-                <SectionHeader
-                  title={t('sections.pastEvents')}
-                  meta={t('sections.replay', { count: endedSessions.length })}
-                />
-                <HorizontalRail
-                  contentContainerStyle={styles.railContent}
-                  decelerationRate="fast"
-                  accessibilityLabel="Past event replays"
-                >
-                  {endedSessions.map((session) => (
-                    <ReplaySessionCard
-                      key={session.id}
-                      session={session}
-                      onPress={() => openReplay(session.id)}
-                    />
-                  ))}
-                </HorizontalRail>
-              </View>
-            )}
-          </View>
-        )}
-      </ScrollView>
+          }
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.3}
+          ListFooterComponent={
+            showLoadMoreFooter ? (
+              <LoadMoreFooter
+                isLoadingMore={loadingMore}
+                error={loadMoreError}
+                onRetry={() => void loadMore()}
+              />
+            ) : null
+          }
+        />
+      )}
     </FlagshipScreen>
   );
 }
@@ -568,7 +716,7 @@ export default function LiveShoppingHomeScreen() {
 // ── Static styles (no theme-dependent values) ──
 const styles = StyleSheet.create({
   categoryTab: {
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
     paddingHorizontal: Space.smMd },
   categoryTabText: {
@@ -597,7 +745,8 @@ function useStyles() {
           paddingHorizontal: Space.xs,
           gap: Space.xs },
         refreshNotice: {
-          paddingHorizontal: Space.md },
+          paddingHorizontal: Space.md,
+          paddingTop: Space.sm },
         // ── "Go live" header action — transparent 44pt hit area, text only
         //    (same grammar as the host phase's "End" header action) ──
         goLiveHit: {
@@ -608,9 +757,6 @@ function useStyles() {
         goLiveText: {
           fontSize: TypographyV2.bodyStrong.size,
           fontFamily: TypographyV2.bodyStrong.fontFamily },
-        sectionsWrap: {
-          gap: Space.lg,
-          paddingTop: Space.md },
         railContent: {
           paddingHorizontal: Space.md,
           gap: Space.md },

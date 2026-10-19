@@ -343,7 +343,7 @@ function createStyles(colors: ThemeColors) {
     gap: Space.sm,
     paddingVertical: Space.md,
     paddingHorizontal: Space.md,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   manageItemsText: {
     flex: 1 },
   manageItemsLabel: {

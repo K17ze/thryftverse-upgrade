@@ -7,7 +7,7 @@ import Reanimated, {
   withTiming } from 'react-native-reanimated';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
-import { Radius, Space } from '../../theme/designTokens';
+import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: Space.xxs,
-    padding: 3,
+    padding: Space.xs,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth },
   indicator: {
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     left: 0,
     borderRadius: Radius.sm },
   option: {
-    minHeight: 44,
+    minHeight: Control.row,
     borderRadius: Radius.sm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs,

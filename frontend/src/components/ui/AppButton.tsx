@@ -1,6 +1,6 @@
 import React from 'react';
 import { AccessibilityRole, ActivityIndicator, PressableProps, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
-import { Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -185,8 +185,14 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start' },
   disabled: {
     opacity: 0.52 },
+  // The quiet end of the ladder. It was 44 - the floor - which is the box a
+  // glyph-only control gets, not the box a labelled button gets. The references
+  // size a text button from the 48dp box (eBay `ui_ebaybutton_height` = 48dp,
+  // Depop `min_touch_area_size` = 48dp) and Design.md's own bands top out there
+  // ("44-48pt", "44-52pt"). 48 is the bottom of a 48/52/56 ladder; a button is
+  // never asked to be smaller than the target the theme publishes.
   sizeSm: {
-    minHeight: 44,
+    minHeight: Control.row,
     borderRadius: Radius.md,
     paddingHorizontal: Space.sm + 2 },
   sizeMd: {

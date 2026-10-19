@@ -16,6 +16,10 @@ export type NotificationEventType =
   | 'order_delivery_failed'
   | 'order_parcel_lost'
   | 'order_parcel_damaged'
+  | 'order_verification_verdict'
+  | 'order_verification_decision_required'
+  | 'order_verification_sla_breached'
+  | 'order_verification_refund_initiated'
   | 'resolution_opened'
   | 'resolution_status_changed'
   | 'review_received'
@@ -29,6 +33,8 @@ export type NotificationEventType =
   | 'auction_won'
   | 'auction_ending_soon'
   | 'auction_bid'
+  | 'auction_prebid'
+  | 'auction_bid_retracted'
   | 'auction_cancelled'
   | 'auction_reserve_not_met'
   | 'auction_sold_awaiting_payment'
@@ -47,6 +53,7 @@ export type NotificationEventType =
   | 'new_listing_from_followed_seller'
   | 'saved_search_match'
   | 'live_started'
+  | 'live_outbid'
   | 'dispatch_extension_proposed'
   | 'dispatch_extension_responded'
   | 'scheduled_publication_success'
@@ -56,6 +63,7 @@ export type NotificationEventType =
   | 'support.information_requested'
   | 'support.case_resolved'
   | 'coown_buyout_accepted'
+  | 'coown_verification_demanded'
   | 'coown_verification_responded'
   | 'coown_price_alert_triggered'
   | 'coown_drip_receipt'
@@ -127,6 +135,13 @@ export interface NotificationEvent {
   imageUrl: string | null;
   route: NotificationRoute | null;
   priority?: NotificationPriority;
+  /** Server-emitted V2 semantic fields — present on API responses since
+   *  the V2 contract shipped; absent on locally-constructed rows. */
+  semanticRole?: NotificationSemanticRole;
+  attention?: NotificationAttentionLevel;
+  requiresAction?: boolean;
+  aggregationKey?: string | null;
+  objectRef?: NotificationObjectRef;
 }
 
 // ============================================================================
@@ -499,6 +514,37 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     aggregationTemplate: orderAggregation,
     objectExtractor: orderObjectExtractor,
   },
+  // VerificationRecord lifecycle — a verdict lands on the party-visible QC
+  // report; decision_required opens the buyer's 72h decision window, which
+  // is why it is the one action-gated verification event (mirrors backend).
+  order_verification_verdict: {
+    semanticRole: 'commerce',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: orderAggregation,
+    objectExtractor: orderObjectExtractor,
+  },
+  order_verification_decision_required: {
+    semanticRole: 'commerce',
+    attention: 'action',
+    requiresAction: true,
+    aggregationTemplate: orderAggregation,
+    objectExtractor: orderObjectExtractor,
+  },
+  order_verification_sla_breached: {
+    semanticRole: 'commerce',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: orderAggregation,
+    objectExtractor: orderObjectExtractor,
+  },
+  order_verification_refund_initiated: {
+    semanticRole: 'financial',
+    attention: 'important',
+    requiresAction: false,
+    aggregationTemplate: orderAggregation,
+    objectExtractor: orderObjectExtractor,
+  },
   resolution_opened: {
     semanticRole: 'system',
     attention: 'action',
@@ -608,7 +654,9 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
   },
   offer_expired: {
     semanticRole: 'commerce',
-    attention: 'important',
+    // Mirrors backend 'info': an expired offer is informational — the
+    // seller cannot act on it after the deadline.
+    attention: 'info',
     requiresAction: false,
     aggregationTemplate: offerAggregation,
     objectExtractor: listingObjectExtractor,
@@ -629,10 +677,27 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     aggregationTemplate: offerAggregation,
     objectExtractor: listingObjectExtractor,
   },
-  // Seller-side auction lifecycle (second-chance offered, sold awaiting
-  // payment, payment expired → relisted) — emitted as 'auction_bid' by the
-  // auction sweep worker.
+  // A new bid landed on the seller's auction — informational demand signal
+  // for the seller (mirrors backend 'info'; nothing to act on).
   auction_bid: {
+    semanticRole: 'auction',
+    attention: 'info',
+    requiresAction: false,
+    aggregationTemplate: auctionAggregation,
+    objectExtractor: auctionObjectExtractor,
+  },
+  // An absentee commitment landed on a scheduled lot — seller-facing demand
+  // signal, nothing to act on (mirrors the backend registry).
+  auction_prebid: {
+    semanticRole: 'auction',
+    attention: 'info',
+    requiresAction: false,
+    aggregationTemplate: auctionAggregation,
+    objectExtractor: auctionObjectExtractor,
+  },
+  // A bid left the ledger (bidder retraction, seller bid-cancel, or a
+  // newly-exposed leader being told) — informational, no action owed.
+  auction_bid_retracted: {
     semanticRole: 'auction',
     attention: 'important',
     requiresAction: false,
@@ -809,6 +874,16 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     aggregationTemplate: liveSessionAggregation,
     objectExtractor: liveSessionObjectExtractor,
   },
+  // A live-lot bid displaced the recipient — the re-bid window is the live
+  // lot's countdown, so it stays action-gated like auction_outbid and
+  // aggregates per session (a busy show outbids fast). Mirrors backend.
+  live_outbid: {
+    semanticRole: 'auction',
+    attention: 'action',
+    requiresAction: true,
+    aggregationTemplate: liveSessionAggregation,
+    objectExtractor: liveSessionObjectExtractor,
+  },
   price_drop: {
     semanticRole: 'commerce',
     attention: 'important',
@@ -851,6 +926,18 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     aggregationTemplate: (payload) => {
       const id = payloadString(payload, 'assetId');
       return id ? `coown:${id}` : null;
+    },
+    objectExtractor: () => undefined,
+  },
+  // A unit holder demanded custodian evidence with a deadline — the seller
+  // must respond, so it is the one action-gated co-own event (backend mirror).
+  coown_verification_demanded: {
+    semanticRole: 'financial',
+    attention: 'action',
+    requiresAction: true,
+    aggregationTemplate: (payload) => {
+      const id = payloadString(payload, 'demandId') ?? payloadString(payload, 'assetId');
+      return id ? `coown_demand:${id}` : null;
     },
     objectExtractor: () => undefined,
   },
@@ -907,12 +994,27 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
   },
 };
 
+const VALID_SEMANTIC_ROLES: ReadonlySet<string> = new Set<NotificationSemanticRole>([
+  'social', 'commerce', 'auction', 'financial', 'system',
+]);
+const VALID_ATTENTION_LEVELS: ReadonlySet<string> = new Set<NotificationAttentionLevel>([
+  'critical', 'action', 'important', 'info',
+]);
+
 /**
  * Upgrade a raw NotificationEvent to the V2 structured contract.
  *
- * The semantic role, attention level, and action requirement are looked up
- * from the event registry — never derived from title/body text. This is the
- * contract boundary: changing English copy must leave the category unchanged.
+ * The API already emits V2 semantic fields (server-side
+ * upgradeNotificationEventV2). The server is authoritative, so wire values
+ * win whenever they are present and valid — a backend that registers a
+ * newer event type still renders correctly on an older client. The local
+ * registry mirror is the fallback for payloads that predate the V2 fields
+ * (cached/offline rows) and for `payload.event`-promoted events, where the
+ * server computed semantics for 'generic' but the client resolves the
+ * richer type.
+ *
+ * Category is NEVER derived from title/body text — changing English copy
+ * must leave the category unchanged.
  */
 export function upgradeToV2(event: NotificationEvent): NotificationEventV2 {
   // Some producers (chat fan-out) persist events without a registry eventType
@@ -921,24 +1023,56 @@ export function upgradeToV2(event: NotificationEvent): NotificationEventV2 {
   // against it so the row renders with the correct role/verb instead of a
   // generic system row.
   const payloadEventType = typeof event.payload?.event === 'string' ? event.payload.event : null;
-  const effectiveType: NotificationEventType =
+  const promoted =
     event.eventType === 'generic' &&
-    payloadEventType &&
-    payloadEventType in NotificationEventRegistry
-      ? (payloadEventType as NotificationEventType)
-      : event.eventType;
+    payloadEventType !== null &&
+    payloadEventType in NotificationEventRegistry;
+  const effectiveType: NotificationEventType = promoted
+    ? (payloadEventType as NotificationEventType)
+    : event.eventType;
 
   const registry = NotificationEventRegistry[effectiveType] ?? NotificationEventRegistry.generic;
   const rawAggregationKey = registry.aggregationTemplate(event.payload);
-  const objectRef = registry.objectExtractor(event.payload);
+  const localObjectRef = registry.objectExtractor(event.payload);
+
+  // Wire V2 fields — trusted only when no promotion applied (a promoted
+  // event's wire semantics describe 'generic', not the resolved type).
+  const wire = event;
+  const useWire = !promoted;
+  const semanticRole =
+    useWire && typeof wire.semanticRole === 'string' && VALID_SEMANTIC_ROLES.has(wire.semanticRole)
+      ? (wire.semanticRole as NotificationSemanticRole)
+      : registry.semanticRole;
+  const attention =
+    useWire && typeof wire.attention === 'string' && VALID_ATTENTION_LEVELS.has(wire.attention)
+      ? (wire.attention as NotificationAttentionLevel)
+      : registry.attention;
+  const requiresAction =
+    useWire && typeof wire.requiresAction === 'boolean'
+      ? wire.requiresAction
+      : registry.requiresAction;
+  const wireObjectRef =
+    useWire &&
+    wire.objectRef !== null &&
+    typeof wire.objectRef === 'object' &&
+    typeof (wire.objectRef as NotificationObjectRef).type === 'string' &&
+    typeof (wire.objectRef as NotificationObjectRef).id === 'string'
+      ? (wire.objectRef as NotificationObjectRef)
+      : undefined;
+  const objectRef = wireObjectRef ?? localObjectRef;
+  const aggregationKey = rawAggregationKey
+    ? `${effectiveType}:${rawAggregationKey}`
+    : useWire && typeof wire.aggregationKey === 'string' && wire.aggregationKey
+      ? wire.aggregationKey
+      : null;
 
   return {
     ...event,
     eventType: effectiveType,
-    semanticRole: registry.semanticRole,
-    requiresAction: registry.requiresAction,
-    attention: registry.attention,
-    aggregationKey: rawAggregationKey ? `${effectiveType}:${rawAggregationKey}` : null,
+    semanticRole,
+    requiresAction,
+    attention,
+    aggregationKey,
     objectRef,
     actorRef: event.actorUserId
       ? {

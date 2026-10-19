@@ -76,6 +76,17 @@ export type CreatorInitialMedia = {
   cameraEffect?: string;
 };
 
+/**
+ * The intent carried by a capture-review confirm. Snapchat's preview
+ * launches the editor with a preselected plugin (e.g. tapping the preview
+ * opens CAPTION, the send-to button preloads SEND); our review chrome maps
+ * the same intents onto composer landing actions:
+ *  - 'edit'    → land in the composer (default)
+ *  - 'caption' → land with the caption/text tool open
+ *  - 'send'    → land with the publish sheet open
+ */
+export type CreatorEntryIntent = 'edit' | 'caption' | 'send';
+
 // ---------------------------------------------------------------------------
 // Creator acquisition result (Phase 2 — Poster vs Look semantic model)
 // ---------------------------------------------------------------------------
@@ -211,6 +222,9 @@ export type RootStackParamList = {
 
   // ── Social / Profile ──
   UserProfile: { userId: string };
+  // `/@{username}` share links resolve a handle to a userId before the
+  // profile aggregate loads (GET /users/by-username/:username).
+  UserProfileResolve: { username: string };
   // Unified followers/following list — mode determines which to show.
   ConnectionList: { userId: string; mode: 'followers' | 'following' };
 
@@ -278,7 +292,7 @@ export type RootStackParamList = {
       }
     | undefined;
   Success: { orderId: string };
-  ManageListing: { itemId: string };
+  ManageListing: { itemId: string; listingKind?: 'standard' | 'auction' | 'coown' };
   EditListing: { itemId: string; focus?: 'price' | 'shipping' | 'format' };
   Withdraw: undefined;
   CategoryTree: { categoryPrefix: string };
@@ -304,6 +318,9 @@ export type RootStackParamList = {
         price?: number;
         categoryId?: string;
         photoUri?: string;
+        /** Server-committed status from the create response — a held publish
+         *  is 'risk_pending', surfaced honestly as "under review". */
+        status?: string;
         smartSellEnabled?: boolean;
       }
     | undefined;
@@ -331,7 +348,7 @@ export type RootStackParamList = {
   MyBids: undefined;
 
   // ── Seller Tools ──
-  MyListings: { type?: 'coown' | 'auction' | 'standard' } | undefined;
+
   SavedSearches: undefined;
 
   // ── Creator Studio ── (looks, camera, studio, outfits, explore)
@@ -505,7 +522,7 @@ export type RootStackParamList = {
   // Trust & Verification
   Verification: undefined;
   VerificationStatus: undefined;
-  // Seller analytics (entry via MyListings / ManageListing / Seller Hub)
+  // Seller analytics (entry via ManageListing / Seller Hub)
   // Optional listing context preserves the source listing so the analytics
   // surface can scope to a single item instead of dropping context (P2-06).
   SellerAnalytics: { listingId?: string; listingTitle?: string; listingImage?: string } | undefined;
@@ -616,6 +633,7 @@ export const ROOT_STACK_ROUTES = [
   'BotBuilder',
   'EditGroup',
   'UserProfile',
+  'UserProfileResolve',
   'ConnectionList',
   'Wallet',
   'SellerEarnings',
@@ -661,7 +679,6 @@ export const ROOT_STACK_ROUTES = [
   'Report',
   'Appeal',
   'MyBids',
-  'MyListings',
   'SavedSearches',
   'CreatorStudio',
   'VisualSearch',

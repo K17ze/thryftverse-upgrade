@@ -86,10 +86,10 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     paddingHorizontal: Space.md,
     gap: Space.md,
-    height: Control.hit,
+    height: Control.row,
     alignItems: 'center' },
   tab: {
-    height: Control.hit,
+    height: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs / 2 + 1,

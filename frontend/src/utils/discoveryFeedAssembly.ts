@@ -23,6 +23,7 @@
 import type { Listing } from '../domain';
 import {
   buildListingFeedUnit,
+  type CollectionRailFeedUnit,
   type DiscoveryFeedUnit,
   type LookFeedUnit,
   type MoodboardFeedUnit,
@@ -33,8 +34,10 @@ import {
 import type { LookApiItem } from '../services/looksApi';
 import type { PosterStory } from '../services/postersApi';
 import type { Moodboard } from '../services/moodboardApi';
+import type { GalleriaCollection } from '../services/galleriaApi';
 import { resolveListingMediaAspectRatio } from './listingMediaGeometry';
 import { getListingCoverUri, isVideoUri } from '../utils/media';
+import { namespaceT } from '../i18n/i18n';
 
 /**
  * Aspect ratio at or above which a listing's real media is considered
@@ -51,12 +54,52 @@ const HERO_ASPECT_THRESHOLD = 1.2;
 const HERO_MIN_GAP = 8;
 
 /**
- * Canonical column count for the discovery feed. The assembler's span
- * decisions (full-width heroes, editorial breaks) are authored against this
- * value — the renderer MUST use the same count or heroes demote to
- * fractional-width orphans. Depop/Pinterest phone density is 2.
+ * Canonical column count for the discovery feed on phones. The assembler's
+ * span decisions (full-width heroes, editorial breaks) are authored against
+ * this value — the renderer MUST use the same count or heroes demote to
+ * fractional-width orphans.
+ *
+ * Evidence (Pinterest base.apk, `integer/pin_grid_cols`): the packaged
+ * default is 2 columns, widening to 3 @ w590dp, 4 @ w900dp and 5 @ w1200dp.
+ * Depop/Pinterest phone density is therefore 2, not 3.
  */
 export const DISCOVERY_FEED_COLUMNS = 2;
+
+/**
+ * Pinterest's packaged column ladder, resolved against container width.
+ * Resource evidence: `integer/pin_grid_cols` = 2 default, 3 @ w590dp,
+ * 4 @ w900dp, 5 @ w1200dp. Phones stay on the truthful 2-column stagger;
+ * wider windows (landscape, tablets, foldables) widen exactly at the
+ * shipped breakpoints instead of inventing our own density.
+ */
+export function resolveDiscoveryFeedColumns(containerWidth: number): number {
+  if (containerWidth >= 1200) return 5;
+  if (containerWidth >= 900) return 4;
+  if (containerWidth >= 590) return 3;
+  return DISCOVERY_FEED_COLUMNS;
+}
+
+/**
+ * Listing-tile depth after which the curated-collections rail interrupts
+ * the stagger. Six listings ≈ two full masonry rows below the hero — the
+ * rail lands inside the second viewport as an authored module rather than
+ * stacking above the feed as another header block.
+ */
+const COLLECTION_RAIL_AFTER_LISTINGS = 6;
+
+/**
+ * The personalised feed's listing source: the ranked recommendation slate
+ * leads, and the paginated listings cursor continues beneath it (minus
+ * anything the slate already served). The recommendations endpoint returns
+ * one fixed page — without the backfill a personalised feed dead-ends after
+ * it while the cursor keeps paging listings nobody renders.
+ */
+export function mergeRankedWithBackfill(ranked: Listing[], backfill: Listing[]): Listing[] {
+  if (ranked.length === 0) return backfill;
+  const served = new Set(ranked.map((listing) => listing.id));
+  const rest = backfill.filter((listing) => !served.has(listing.id));
+  return rest.length === 0 ? ranked : [...ranked, ...rest];
+}
 
 export interface DiscoverySupplementalContent {
   /** Published, server-ranked Looks. */
@@ -168,10 +211,15 @@ function buildLookUnits(looks: LookApiItem[]): LookFeedUnit[] {
       id: `look:${look.id}`,
       type: 'look' as const,
       look,
-      title: look.title || look.caption || 'Look',
+      title: look.title || look.caption || namespaceT('looks')('tile.fallbackTitle'),
       coverImageUri,
       aspectRatio: 4 / 5,
       itemIds: look.tags.flatMap((tag) => tag.listingId ? [tag.listingId] : []),
+      // Server-truth placeholder contract — undefined when the look's bound
+      // asset has no processed placeholder (fail-closed).
+      blurhash: look.blurhash ?? undefined,
+      lqip: look.lqip ?? undefined,
+      focalPoint: look.focalPoint ?? undefined,
     }));
 }
 
@@ -191,6 +239,11 @@ function buildPosterUnits(posters: PosterStory[]): PosterFeedUnit[] {
         story,
         coverUri,
         aspectRatio: 9 / 16,
+        // Cover-frame placeholder contract from the bound media asset —
+        // undefined when the frame predates the pipeline (fail-closed).
+        blurhash: coverFrame.blurhash ?? undefined,
+        lqip: coverFrame.lqip ?? undefined,
+        focalPoint: coverFrame.focalPoint ?? undefined,
       }];
     })
     .slice(0, 4);
@@ -212,6 +265,11 @@ function buildMoodboardUnits(moodboards: Moodboard[], numColumns: number): Moodb
       coverUri: moodboard.coverImage,
       aspectRatio: 16 / 10,
       span: numColumns,
+      // Cover placeholder contract — resolved server-side from the asset or
+      // listing image behind cover_image_url; undefined when unresolvable.
+      blurhash: moodboard.coverBlurhash ?? undefined,
+      lqip: moodboard.coverLqip ?? undefined,
+      focalPoint: moodboard.coverFocalPoint ?? undefined,
     }));
 }
 
@@ -221,15 +279,20 @@ function buildCreatorChapters(
   moodboards: MoodboardFeedUnit[],
   numColumns: number,
 ): DiscoveryFeedUnit[][] {
+  // Break labels are rendered section headings — resolved per call (not
+  // module scope) so a locale change mid-session re-labels the next
+  // assembly rather than pinning the language the module loaded under.
+  const discoveryT = namespaceT('discovery');
+  const pulseT = namespaceT('pulseFeed');
   const chapters: DiscoveryFeedUnit[][] = [];
   if (looks.length > 0) {
-    chapters.push([buildContentBreak('Looks', 'looks', numColumns), ...looks.slice(0, 2)]);
+    chapters.push([buildContentBreak(discoveryT('feed.moduleLooks'), 'looks', numColumns), ...looks.slice(0, 2)]);
   }
   if (moodboards.length > 0) {
-    chapters.push([buildContentBreak('Moodboards', 'moodboards', numColumns), moodboards[0]]);
+    chapters.push([buildContentBreak(discoveryT('feed.moduleMoodboards'), 'moodboards', numColumns), moodboards[0]]);
   }
   if (posters.length > 0) {
-    chapters.push([buildContentBreak('Pulse', 'posters', numColumns), ...posters.slice(0, 2)]);
+    chapters.push([buildContentBreak(pulseT('title'), 'posters', numColumns), ...posters.slice(0, 2)]);
   }
   return chapters;
 }
@@ -245,6 +308,49 @@ function buildContentBreak(
     label,
     span: numColumns,
   };
+}
+
+/**
+ * Weave the curated-collections rail into assembled feed units.
+ *
+ * Inserted after `COLLECTION_RAIL_AFTER_LISTINGS` listing tiles, but never
+ * directly on the heels of a full-width unit — the same silhouette rule the
+ * creator chapters use (a rail right after a hero stacks two wide modules
+ * into one flat band). On feeds shorter than the target depth the rail
+ * appends at the end. With no collections the units pass through untouched —
+ * an empty rail is never emitted.
+ *
+ * Runs as a view-layer composition step (the rail is surface chrome for a
+ * content module, not a listing rhythm decision), which keeps the hook and
+ * every other `assembleDiscoveryFeed` consumer untouched.
+ */
+export function insertCollectionRailUnit(
+  units: DiscoveryFeedUnit[],
+  collections: GalleriaCollection[],
+  numColumns: number,
+  options?: { refreshFailed?: boolean },
+): DiscoveryFeedUnit[] {
+  if (collections.length === 0 || units.length === 0) return units;
+  const rail: CollectionRailFeedUnit = {
+    id: 'collectionRail:curated',
+    type: 'collection_rail',
+    collections,
+    span: numColumns,
+    refreshFailed: options?.refreshFailed === true,
+  };
+  let listingsSeen = 0;
+  for (let i = 0; i < units.length; i++) {
+    const unit = units[i];
+    if (unit.type === 'listing') listingsSeen += 1;
+    if (listingsSeen >= COLLECTION_RAIL_AFTER_LISTINGS) {
+      const precededFullWidth = (unit.span ?? 1) >= numColumns;
+      const isLast = i === units.length - 1;
+      if (!precededFullWidth || isLast) {
+        return [...units.slice(0, i + 1), rail, ...units.slice(i + 1)];
+      }
+    }
+  }
+  return [...units, rail];
 }
 
 /**

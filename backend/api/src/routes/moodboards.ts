@@ -3,6 +3,13 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { createHash, randomUUID } from 'node:crypto';
 import { publishRealtimeEvent } from '../lib/realtime.js';
+import {
+  listingImagePlaceholderByUrlSql,
+  mediaAssetPlaceholderByIdSql,
+  mediaAssetPlaceholderByUrlSql,
+  projectMediaPlaceholder,
+  type MediaPlaceholderSource,
+} from '../lib/media/mediaPlaceholder.js';
 
 type ApiError = Error & { code: string; statusCode?: number };
 type CreateApiError = (code: string, message: string, details?: Record<string, unknown>) => ApiError;
@@ -39,6 +46,12 @@ const createMoodboardSchema = z.object({
   visibility: z.enum(['public', 'private']).default('private'),
   coverImageUrl: z.string().trim().max(1000).default(''),
   theme: z.string().trim().max(80).default('theme-linen'),
+  // Authoring-session creation identity (migration 371 / R4). The editor
+  // persists one key per board-creation session and retries carry it —
+  // the backend dedupes on (creator_id, creation_key) so a dropped
+  // response can never mint a second board. Optional: older clients and
+  // non-editor creates keep the keyless path.
+  creationKey: z.string().trim().min(1).max(120).optional(),
 });
 
 const updateMoodboardSchema = z.object({
@@ -130,6 +143,8 @@ type MoodboardRow = {
   updated_by: string | null;
   curator_name: string | null;
   curator_avatar: string | null;
+  /** JSONB placeholder projection of the cover media, or NULL. */
+  cover_media: MediaPlaceholderSource | null;
 };
 
 type MoodboardItemRow = {
@@ -154,6 +169,8 @@ type MoodboardItemRow = {
   created_at: string;
   revision: string | number;
   deleted_at: string | null;
+  /** JSONB placeholder projection of the item's media, or NULL. */
+  item_media: MediaPlaceholderSource | null;
 };
 
 type MoodboardCommentRow = {
@@ -218,6 +235,10 @@ const MOODBOARD_SELECT_COLUMNS = `
   m.id, m.creator_id, m.title, m.description, m.visibility,
   m.cover_image_url, m.theme, m.created_at, m.updated_at,
   m.revision, m.deleted_at, m.updated_by,
+  COALESCE(
+    ${mediaAssetPlaceholderByUrlSql('m.cover_image_url')},
+    ${listingImagePlaceholderByUrlSql('m.cover_image_url')}
+  ) AS cover_media,
   u.display_name AS curator_name, u.avatar AS curator_avatar
 `;
 
@@ -225,11 +246,22 @@ const MOODBOARD_ITEM_SELECT_COLUMNS = `
   id, moodboard_id, listing_id, source_type, source_look_id, media_type,
   media_url, poster_url, aspect_ratio, media_asset_id, title, price_gbp, caption,
   position_x, position_y, rotation, scale, sort_order, created_at,
-  revision, deleted_at
+  revision, deleted_at,
+  COALESCE(
+    ${mediaAssetPlaceholderByIdSql('moodboard_items.media_asset_id')},
+    /* The URL fallback must name the URL the client actually renders —
+       imageUri (poster still for video items), not the playable video URL. */
+    ${listingImagePlaceholderByUrlSql(
+      `CASE WHEN moodboard_items.media_type = 'video'
+            THEN moodboard_items.poster_url
+            ELSE moodboard_items.media_url END`,
+    )}
+  ) AS item_media
 `;
 
 function mapItem(row: MoodboardItemRow) {
   const isVideo = row.media_type === 'video';
+  const placeholder = projectMediaPlaceholder(row.item_media);
   return {
     id: row.id,
     listingId: row.listing_id ?? '',
@@ -239,6 +271,11 @@ function mapItem(row: MoodboardItemRow) {
     imageUri: isVideo ? (row.poster_url || '') : row.media_url,
     videoUri: isVideo ? row.media_url : '',
     mediaAssetId: row.media_asset_id ?? null,
+    // LQIP contract for the item's rendered image — null when the source
+    // has no processed placeholder (unverified upload, pre-pipeline row).
+    blurhash: placeholder.blurhash,
+    lqip: placeholder.lqip,
+    focalPoint: placeholder.focalPoint,
     title: row.title,
     caption: row.caption ?? '',
     price: Number(row.price_gbp),
@@ -259,6 +296,7 @@ function mapMoodboard(
   row: MoodboardRow & { viewer_role?: string | null },
   items: ReturnType<typeof mapItem>[],
 ) {
+  const coverPlaceholder = projectMediaPlaceholder(row.cover_media);
   return {
     id: row.id,
     title: row.title,
@@ -269,6 +307,12 @@ function mapMoodboard(
     viewerRole: row.viewer_role ?? null,
     items,
     coverImage: row.cover_image_url,
+    // Placeholder contract for coverImage — resolved through the asset that
+    // produced the cover URL (or the legacy listing_images row behind it).
+    // All null when the cover predates the pipeline.
+    coverBlurhash: coverPlaceholder.blurhash,
+    coverLqip: coverPlaceholder.lqip,
+    coverFocalPoint: coverPlaceholder.focalPoint,
     isPublic: row.visibility === 'public',
     theme: row.theme,
     createdAt: row.created_at,
@@ -967,6 +1011,49 @@ export function registerMoodboardRoutes({
     }
   );
 
+  // ── GET /me/moodboards/by-creation-key/:creationKey — orphan recovery ──
+  // Read-only resolution of an authoring-session creation key (371 / R4).
+  // The editor calls this when a create attempt's outcome was lost: the
+  // key finds the board an earlier commit produced, so the editor recovers
+  // the orphaned board instead of spawning an untitled duplicate.
+  // Creator-scoped — another user's key resolves to a plain 404.
+  app.get<{ Params: { creationKey: string } }>(
+    '/me/moodboards/by-creation-key/:creationKey',
+    async (request, reply) => {
+      const actorUserId = resolveAuthenticatedUserId(request);
+      const { creationKey } = request.params;
+      if (!creationKey || creationKey.length > 120) {
+        reply.code(400);
+        return { ok: false, error: 'Invalid creation key' };
+      }
+
+      const result = await db.query<MoodboardRow>(
+        `SELECT ${MOODBOARD_SELECT_COLUMNS}
+         FROM moodboards m
+         LEFT JOIN users u ON u.id = m.creator_id
+         WHERE m.creator_id = $1 AND m.creation_key = $2 AND m.deleted_at IS NULL
+         LIMIT 1`,
+        [actorUserId, creationKey]
+      );
+
+      if (!result.rowCount) {
+        reply.code(404);
+        return { ok: false, error: 'Moodboard not found' };
+      }
+
+      const board = result.rows[0];
+      const itemsResult = await db.query<MoodboardItemRow>(
+        `SELECT ${MOODBOARD_ITEM_SELECT_COLUMNS}
+         FROM moodboard_items
+         WHERE moodboard_id = $1 AND deleted_at IS NULL
+         ORDER BY sort_order`,
+        [board.id]
+      );
+
+      return mapMoodboard(board, itemsResult.rows.map(mapItem));
+    }
+  );
+
   app.post('/moodboards', async (request, reply) => {
     const actorUserId = resolveAuthenticatedUserId(request);
     await ensureUserExists(actorUserId);
@@ -978,21 +1065,81 @@ export function registerMoodboardRoutes({
     }
 
     const data = parsed.data;
+    const creationKey = data.creationKey ?? null;
     const id = randomUUID();
     const now = new Date();
 
+    // ── Authoring-session replay (371 / R4) ──
+    // A retry that lands after the original commit — dropped response,
+    // relaunch recovery, offline-queue replay — finds the board by
+    // (creator, creation_key) and returns it verbatim instead of minting a
+    // second board and owner membership.
+    if (creationKey) {
+      const replayResult = await db.query<MoodboardRow>(
+        `SELECT ${MOODBOARD_SELECT_COLUMNS}
+         FROM moodboards m
+         LEFT JOIN users u ON u.id = m.creator_id
+         WHERE m.creator_id = $1 AND m.creation_key = $2 AND m.deleted_at IS NULL
+         LIMIT 1`,
+        [actorUserId, creationKey]
+      );
+      if (replayResult.rowCount) {
+        const replayBoard = replayResult.rows[0];
+        const itemsResult = await db.query<MoodboardItemRow>(
+          `SELECT ${MOODBOARD_ITEM_SELECT_COLUMNS}
+           FROM moodboard_items
+           WHERE moodboard_id = $1 AND deleted_at IS NULL
+           ORDER BY sort_order`,
+          [replayBoard.id]
+        );
+        return mapMoodboard(replayBoard, itemsResult.rows.map(mapItem));
+      }
+    }
+
     const client = await db.connect();
+    let boardId: string | null = null;
     try {
       await client.query('BEGIN');
-      await client.query(
-        `INSERT INTO moodboards (id, creator_id, title, description, visibility, cover_image_url, theme, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)`,
-        [id, actorUserId, data.title, data.description, data.visibility, data.coverImageUrl, data.theme, now]
-      );
-      await client.query(
-        `INSERT INTO moodboard_members (board_id, user_id, role, state) VALUES ($1, $2, 'owner', 'active')`,
-        [id, actorUserId]
-      );
+      // Two attempts bound the resolution loop: an ON CONFLICT skip means a
+      // concurrent same-key insert won (speculative insertion waits for the
+      // winner's transaction to settle, so its row is visible to the
+      // follow-up SELECT under READ COMMITTED). If that winner's board was
+      // concurrently trashed it has left the partial index, and the second
+      // attempt inserts cleanly.
+      for (let attempt = 0; attempt < 2 && boardId === null; attempt += 1) {
+        const inserted = await client.query<{ id: string }>(
+          `INSERT INTO moodboards (id, creator_id, title, description, visibility, cover_image_url, theme, creation_key, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+           ON CONFLICT (creator_id, creation_key)
+           WHERE creation_key IS NOT NULL AND deleted_at IS NULL
+           DO NOTHING
+           RETURNING id`,
+          [id, actorUserId, data.title, data.description, data.visibility, data.coverImageUrl, data.theme, creationKey, now]
+        );
+        if (inserted.rowCount && inserted.rows[0]) {
+          boardId = inserted.rows[0].id;
+          await client.query(
+            `INSERT INTO moodboard_members (board_id, user_id, role, state) VALUES ($1, $2, 'owner', 'active')`,
+            [boardId, actorUserId]
+          );
+          break;
+        }
+        const existing = await client.query<{ id: string }>(
+          `SELECT id FROM moodboards
+           WHERE creator_id = $1 AND creation_key = $2 AND deleted_at IS NULL
+           LIMIT 1`,
+          [actorUserId, creationKey]
+        );
+        boardId = existing.rows[0]?.id ?? null;
+      }
+      if (boardId === null) {
+        // Neither inserted nor found a winner — cannot honestly resolve the
+        // creation. Roll back (writes only happen on the insert branch) and
+        // surface a real failure rather than returning a phantom board.
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return { ok: false, error: 'Moodboard creation could not be resolved — retry' };
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -1006,10 +1153,18 @@ export function registerMoodboardRoutes({
        FROM moodboards m
        LEFT JOIN users u ON u.id = m.creator_id
        WHERE m.id = $1`,
-      [id]
+      [boardId]
     );
 
-    return mapMoodboard(result.rows[0], []);
+    const itemsResult = await db.query<MoodboardItemRow>(
+      `SELECT ${MOODBOARD_ITEM_SELECT_COLUMNS}
+       FROM moodboard_items
+       WHERE moodboard_id = $1 AND deleted_at IS NULL
+       ORDER BY sort_order`,
+      [boardId]
+    );
+
+    return mapMoodboard(result.rows[0], itemsResult.rows.map(mapItem));
   });
 
   app.patch<{ Params: { moodboardId: string } }>(

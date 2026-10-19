@@ -5,7 +5,7 @@
  * colors are applied inline at the call sites.
  */
 import { StyleSheet } from 'react-native';
-import { Space, Radius, Stroke, Typography } from '../../../theme/designTokens';
+import { Control, Radius, Space, Stroke, Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 
 export const cropSheetStyles = StyleSheet.create({
@@ -24,7 +24,7 @@ export const cropSheetStyles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center' },
   resetBtn: {
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: Space.sm },

@@ -9,6 +9,7 @@ import { openProductDetail } from '../../platform/product/openProductDetail';
 import { useHaptic } from '../useHaptic';
 import { useToast } from '../../context/ToastContext';
 import { useAnalyticsEvent } from '../useAnalyticsEvent';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -31,6 +32,7 @@ export function useLookInspect(look: LookApiItem | null): UseLookInspectResult {
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('looks');
   const analyticsEvent = useAnalyticsEvent();
 
   const [inspectTag, setInspectTag] = useState<HydratedLookTag | null>(null);
@@ -44,12 +46,12 @@ export function useLookInspect(look: LookApiItem | null): UseLookInspectResult {
       const ref = tagToReference(tag, look?.id ?? '');
       if (!ref) {
         // No id to navigate on — surface an honest message instead of a dead tap.
-        show('This tag has no product attached', 'info');
+        show(t('hooks.tagNoProduct'), 'info');
         return;
       }
       setInspectTag(tag);
     },
-    [haptic, look, show]
+    [haptic, look, show, t]
   );
 
   const handleViewDetails = useCallback(() => {
@@ -60,9 +62,9 @@ export function useLookInspect(look: LookApiItem | null): UseLookInspectResult {
       analyticsEvent.productClick('look', look.id, { surface: 'look_detail', ownerId: look.creatorId });
       openProductDetail(navigation, ref);
     } else {
-      show('This item is no longer available', 'info');
+      show(t('hooks.itemUnavailable'), 'info');
     }
-  }, [inspectTag, look, navigation, show, analyticsEvent]);
+  }, [inspectTag, look, navigation, show, t, analyticsEvent]);
 
   return { inspectTag, closeInspect, handleTagTap, handleViewDetails };
 }

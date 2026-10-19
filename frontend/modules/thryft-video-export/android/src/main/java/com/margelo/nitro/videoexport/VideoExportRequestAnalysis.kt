@@ -66,6 +66,15 @@ object VideoExportRequestAnalysis {
         throw VideoExportException.invalidInput("speed $it is outside the supported range (0.01–4.0).")
       }
     }
+    request.outputBitrateKbps?.let {
+      // A non-positive or non-finite bitrate can never be an encoder target;
+      // rejecting it beats letting it reach the encoder as a silent no-op or
+      // a codec-config failure.
+      if (!it.isFinite() || it <= 0.0) {
+        throw VideoExportException.invalidInput(
+          "outputBitrateKbps $it is not a usable target — it must be a finite value greater than 0.")
+      }
+    }
     val start = request.trimStartMs
     val end = request.trimEndMs
     if (start != null && end != null && end <= start) {

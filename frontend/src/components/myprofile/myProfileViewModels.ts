@@ -69,8 +69,11 @@ export function toShopRailItems(
   listings: Listing[],
   isItemFeatured: (id: string, defaultFeatured: boolean | null | undefined) => boolean,
 ): ShopRailItem[] {
-  return listings
-    .filter((item) => isItemFeatured(item.id, item.featured))
+  // The whole closet scrolls horizontally — featured pieces lead, the rest
+  // follow, so the rail is the shop's front window even when nothing is
+  // pinned. The vertical grid below carries the same set uncapped.
+  return [...listings]
+    .sort((a, b) => Number(isItemFeatured(b.id, b.featured)) - Number(isItemFeatured(a.id, a.featured)))
     .slice(0, 10)
     .map((item) => ({
       id: item.id,
@@ -79,7 +82,8 @@ export function toShopRailItems(
       imageUri: item.images?.[0] ?? '',
       brand: item.brand ?? null,
       isSold: item.isSold,
-      isPinned: true,
+      isPinned: isItemFeatured(item.id, item.featured),
+      listingKind: item.auctionEndsAt ? 'auction' : undefined,
     }));
 }
 

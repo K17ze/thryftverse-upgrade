@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingVertical: Space.sm,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   info: {
     flex: 1 },
   label: {

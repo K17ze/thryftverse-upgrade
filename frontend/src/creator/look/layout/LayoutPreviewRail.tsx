@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: Space.md,
-    gap: 4,
+    gap: Space.xs,
     alignItems: 'flex-start',
   },
   item: {

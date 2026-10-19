@@ -25,7 +25,6 @@ export type GroupMemberActionKind = 'promote' | 'demote' | 'remove' | 'transfer'
 
 export interface GroupMemberActionDescriptor {
   kind: GroupMemberActionKind;
-  label: string;
   destructive?: boolean;
 }
 
@@ -115,12 +114,15 @@ export function deriveGroupMembers(
   nameLookup: ReadonlyMap<string, string>,
   avatarLookup: ReadonlyMap<string, string>,
   usernameLookup?: ReadonlyMap<string, string>,
+  labels?: { you: string; unknownUser: (id: string) => string },
 ): GroupMemberView[] {
+  const youLabel = labels?.you ?? 'You';
+  const unknownUser = labels?.unknownUser ?? ((id: string) => `User ${id.slice(-6)}`);
   const ids = conversation?.participantIds ?? [];
   return ids.map((id) => {
     const name = id === currentUserId
-      ? 'You'
-      : nameLookup.get(id) ?? `User ${id.slice(-6)}`;
+      ? youLabel
+      : nameLookup.get(id) ?? unknownUser(id);
     let role: GroupMemberRole = 'member';
     if (id === conversation?.ownerId) {
       role = 'owner';
@@ -169,15 +171,15 @@ export function deriveMemberActionDescriptors(
 ): GroupMemberActionDescriptor[] {
   const actions: GroupMemberActionDescriptor[] = [];
   if (memberRole === 'member') {
-    actions.push({ kind: 'promote', label: 'Promote to admin' });
+    actions.push({ kind: 'promote' });
   } else if (memberRole === 'admin') {
-    actions.push({ kind: 'demote', label: 'Demote to member' });
+    actions.push({ kind: 'demote' });
   }
   if (memberRole !== 'owner') {
-    actions.push({ kind: 'remove', label: 'Remove from group', destructive: true });
+    actions.push({ kind: 'remove', destructive: true });
   }
   if (canTransferOwnership) {
-    actions.push({ kind: 'transfer', label: 'Transfer ownership', destructive: true });
+    actions.push({ kind: 'transfer', destructive: true });
   }
   return actions;
 }

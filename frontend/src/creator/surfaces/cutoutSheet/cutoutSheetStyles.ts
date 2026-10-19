@@ -61,7 +61,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: Space.xsSm,
     height: 44,
     zIndex: 1 },
   toolSelectorLabel: {

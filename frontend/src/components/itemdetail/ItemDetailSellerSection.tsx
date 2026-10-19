@@ -10,6 +10,7 @@ import { ProductCard } from '../ProductCard';
 import { SellerInfoCard } from '../commerce/detail';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface ItemDetailSellerSectionProps {
   /** The resolved listing (rail filter source: id + sellerId). */
@@ -56,6 +57,7 @@ export function ItemDetailSellerSection({
   onPressRailItem,
 }: ItemDetailSellerSectionProps) {
   const { colors } = useAppTheme();
+  const { t: tt } = useAppTranslation('listing');
 
   return (
     <>
@@ -70,6 +72,14 @@ export function ItemDetailSellerSection({
             onMessage={isSellerBlocked ? undefined : onMessage}
             onViewShop={onViewShop}
           />
+          {/* Blocked-seller honesty — follow/message are suppressed
+              above; say why instead of leaving a silent dead end. Same
+              wording the action dock and Q&A composer use. */}
+          {isSellerBlocked ? (
+            <Text style={[styles.blockedNote, { color: colors.textMuted }]} maxFontSizeMultiplier={2}>
+              {tt('detail.blockedSeller')}
+            </Text>
+          ) : null}
         </View>
       )}
 
@@ -84,11 +94,11 @@ export function ItemDetailSellerSection({
       {seller && railItems.length >= 1 ? (
         <View style={[styles.moreFromSellerRailWrap, { borderBottomColor: colors.borderSubtle }]}>
           <Text style={[styles.moreFromSellerRailTitle, { color: colors.textPrimary }]} numberOfLines={1} maxFontSizeMultiplier={2}>
-            More from {seller.username ?? 'this seller'}
+            {tt('detail.moreFromSeller', { name: seller.username || tt('detail.thisSeller') })}
           </Text>
           <HorizontalRail
             contentContainerStyle={styles.railContent}
-            accessibilityLabel={`More from ${seller.username ?? 'this seller'}`}
+            accessibilityLabel={tt('detail.moreFromSeller', { name: seller.username || tt('detail.thisSeller') })}
           >
             {railItems.map((railItem, railIndex) => (
               <View key={railItem.id} style={styles.railCardWrap}>
@@ -119,6 +129,15 @@ const styles = StyleSheet.create({
   sellerTrustSection: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'transparent', // overridden inline with theme color
+  },
+  // Quiet capability note under the card — same truth the dock states
+  // ("You blocked this seller"), muted meta copy, no extra chrome.
+  blockedNote: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.regular,
+    paddingHorizontal: Space.md,
+    paddingBottom: Space.sm,
   },
   // ── More from this seller rail ──
   // Bottom hairline closes the seller section before the purchase

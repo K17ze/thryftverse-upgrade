@@ -1091,6 +1091,12 @@ export interface OnezeToFiatConversionQuote {
   fiatCurrency: string;
   pricingQuote: Awaited<ReturnType<typeof resolveCountryPricingQuoteByCurrency>>;
   fxRate: number;
+  fxRateSource: string;
+  // When the FX leg was resolved — the same "quote observation time"
+  // convention resolveOnezeFiatFxRate and the fx_quotes rate_observed_at
+  // column carry, so the route can emit quote-lock honesty fields
+  // (observedAt/expiresAt) instead of an unbounded implicit rate.
+  observedAt: string;
   principalAmount: number;
   feeBps: number;
   feeAmount: number;
@@ -1114,7 +1120,8 @@ export async function computeOnezeToFiatConversionQuote(
   // separate transparent fee, not baked into the exchange rate.
   const pricingQuote = await resolveCountryPricingQuoteByCurrency(client, fiatCurrency);
   const onezeAmountFromUnits = unitsToOnezeAmount(amountUnits);
-  const fxRate = (await resolveInternalFxRate(client, 'USD', fiatCurrency)).rate;
+  const fxLeg = await resolveInternalFxRate(client, 'USD', fiatCurrency);
+  const fxRate = fxLeg.rate;
   const principalAmount = Number((onezeAmountFromUnits * fxRate).toFixed(6));
 
   const feeBps = input.feeBps;
@@ -1127,6 +1134,8 @@ export async function computeOnezeToFiatConversionQuote(
     fiatCurrency,
     pricingQuote,
     fxRate,
+    fxRateSource: fxLeg.source,
+    observedAt: new Date().toISOString(),
     principalAmount,
     feeBps,
     feeAmount,

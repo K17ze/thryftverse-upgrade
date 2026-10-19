@@ -24,6 +24,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Scrim, IconGrammar } from '../../theme/designTokens';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { PressScale } from '../shared/CreatorAnimations';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { useHaptic } from '../../hooks/useHaptic';
 import type { ActiveSheet } from './useActiveSheet';
 
@@ -147,6 +148,7 @@ export function PosterTopBar({
   onExitMultiSelect,
   onSelectAll,
 }: PosterTopBarProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <Reanimated.View
       style={[styles.topBarContainer, { paddingTop: topInset }, chromeFadeStyle]}
@@ -167,17 +169,17 @@ export function PosterTopBar({
               <PressScale
                 onPress={onExitMultiSelect}
                 style={styles.topBtn}
-                accessibilityLabel="Done"
-                accessibilityHint="Exits multi-select mode"
+                accessibilityLabel={t('common:buttons.done')}
+                accessibilityHint={t('composer.exitMultiSelectHint')}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
-                <Text style={styles.doneText}>Done</Text>
+                <Text style={styles.doneText}>{t('common:buttons.done')}</Text>
               </PressScale>
 
               <View style={styles.topCenter}>
                 <View style={[styles.selectionCountBadge, { backgroundColor: colors.brand }]}>
                   <Text style={[styles.selectionCountText, { color: colors.textInverse }]}>
-                    {multiSelectCount} selected
+                    {t('composer.selectedCount', { count: multiSelectCount })}
                   </Text>
                 </View>
               </View>
@@ -186,11 +188,11 @@ export function PosterTopBar({
                 <PressScale
                   onPress={() => { haptic.light(); onSelectAll?.(); }}
                   style={styles.topBtn}
-                  accessibilityLabel="Select all"
-                  accessibilityHint="Selects all objects on this frame"
+                  accessibilityLabel={t('composer.selectAll')}
+                  accessibilityHint={t('composer.selectAllHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Ionicons name="checkbox-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+                  <Ionicons name="checkbox-outline" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                 </PressScale>
               </View>
             </>
@@ -200,11 +202,11 @@ export function PosterTopBar({
               <PressScale
                 onPress={() => { haptic.light(); selectLayer(null); }}
                 style={styles.topBtn}
-                accessibilityLabel="Done"
-                accessibilityHint="Deselects the current layer and exits selection mode"
+                accessibilityLabel={t('common:buttons.done')}
+                accessibilityHint={t('composer.deselectHint')}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
-                <Text style={styles.doneText}>Done</Text>
+                <Text style={styles.doneText}>{t('common:buttons.done')}</Text>
               </PressScale>
 
               <View style={styles.topCenter} />
@@ -213,11 +215,11 @@ export function PosterTopBar({
                 <PressScale
                   onPress={() => { haptic.light(); openSheet('overflow'); }}
                   style={styles.topBtn}
-                  accessibilityLabel="More options"
-                  accessibilityHint="Opens the overflow menu with undo, redo, preview and more"
+                  accessibilityLabel={t('composer.moreOptions')}
+                  accessibilityHint={t('composer.moreOptionsHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Ionicons name="ellipsis-horizontal" size={IconGrammar.standard} color={colors.textPrimary} />
+                  <Ionicons name="ellipsis-horizontal" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                 </PressScale>
               </View>
             </>
@@ -228,13 +230,13 @@ export function PosterTopBar({
                 <PressScale
                   onPress={handleBack}
                   style={styles.topBtn}
-                  accessibilityLabel="Close editor"
-                  accessibilityHint="Closes the composer, offers to save draft if there are unsaved changes"
+                  accessibilityLabel={t('composer.closeEditor')}
+                  accessibilityHint={t('composer.closeEditorHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Ionicons name="close" size={IconGrammar.standard} color={colors.textPrimary} />
+                  <Ionicons name="close" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                 </PressScale>
-                {isDirty && <View style={[styles.unsavedDot, { backgroundColor: colors.brand }]} />}
+                {isDirty && <View style={[styles.unsavedDot, { backgroundColor: colors.scrimTextPrimary }]} />}
               </View>
 
               <View style={styles.topCenterGroup}>
@@ -243,14 +245,15 @@ export function PosterTopBar({
                   <PressScale
                     onPress={handleToggleAudioMute}
                     style={styles.topBtn}
-                    accessibilityLabel={isAudioMuted ? 'Unmute video audio' : 'Mute video audio'}
-                    accessibilityHint="Toggles audio playback mute state"
+                    accessibilityLabel={isAudioMuted ? t('composer.unmuteAudio') : t('composer.muteAudio')}
+                    accessibilityHint={t('composer.audioMuteHint')}
                     hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                   >
                     <Ionicons
                       name={isAudioMuted ? 'volume-mute' : 'volume-high'}
                       size={IconGrammar.standard}
-                      color={isAudioMuted ? colors.brand : colors.textPrimary}
+                      color={colors.scrimTextPrimary}
+                      style={{ opacity: isAudioMuted ? 0.7 : 1 }}
                     />
                   </PressScale>
                 )}
@@ -260,25 +263,25 @@ export function PosterTopBar({
                   onPress={handleQuickSaveDraft}
                   disabled={isQuickSaving}
                   style={[styles.topBtn, { opacity: isQuickSaving ? 0.5 : 1 }]}
-                  accessibilityLabel="Save draft"
-                  accessibilityHint="Saves the current story to drafts"
+                  accessibilityLabel={t('composer.saveDraft')}
+                  accessibilityHint={t('composer.saveDraftHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                 >
-                  <Ionicons name="bookmark-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+                  <Ionicons name="bookmark-outline" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                 </PressScale>
 
                 {/* Subtle autosave indicator — silent, no toast (anti-AI: no motion) */}
                 {isAutosaving ? (
-                  <ActivityIndicator size={12} color={colors.textSecondary} />
+                  <ActivityIndicator size={12} color={colors.scrimTextSecondary} />
                 ) : (
                   lastAutosaveAt !== null &&
                   Date.now() - lastAutosaveAt < 5000 && (
                     <Ionicons
                       name="checkmark-circle"
                       size={12}
-                      color={colors.textSecondary}
-                      accessibilityLabel="Draft autosaved"
-                      accessibilityHint="Indicates the draft was just saved"
+                      color={colors.scrimTextSecondary}
+                      accessibilityLabel={t('composer.autosaved')}
+                      accessibilityHint={t('composer.autosavedHint')}
                     />
                   )
                 )}
@@ -287,25 +290,25 @@ export function PosterTopBar({
                   onPress={handleUndo}
                   disabled={!canUndo}
                   style={[styles.topBtn, { opacity: canUndo ? 1 : 0.3 }]}
-                  accessibilityLabel="Undo"
-                  accessibilityHint={undoLabel ? `Undo ${undoLabel}` : 'Reverts the last edit'}
+                  accessibilityLabel={t('composer.undo')}
+                  accessibilityHint={undoLabel ? t('composer.undoNamed', { label: undoLabel }) : t('composer.undoHint')}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: !canUndo }}
                   hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                 >
-                  <Ionicons name="arrow-undo" size={IconGrammar.standard} color={colors.textPrimary} />
+                  <Ionicons name="arrow-undo" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                 </PressScale>
                 <PressScale
                   onPress={handleRedo}
                   disabled={!canRedo}
                   style={[styles.topBtn, { opacity: canRedo ? 1 : 0.3 }]}
-                  accessibilityLabel="Redo"
-                  accessibilityHint={redoLabel ? `Redo ${redoLabel}` : 'Reapplies the last undone edit'}
+                  accessibilityLabel={t('composer.redo')}
+                  accessibilityHint={redoLabel ? t('composer.redoNamed', { label: redoLabel }) : t('composer.redoHint')}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: !canRedo }}
                   hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                 >
-                  <Ionicons name="arrow-redo" size={IconGrammar.standard} color={colors.textPrimary} />
+                  <Ionicons name="arrow-redo" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                 </PressScale>
               </View>
 
@@ -313,12 +316,12 @@ export function PosterTopBar({
                 <PressScale
                   onPress={() => { haptic.medium(); openSheet('publish'); }}
                   style={[styles.publishBtn, { backgroundColor: colors.brand }]}
-                  accessibilityLabel="Next"
-                  accessibilityHint="Opens the publish sheet to review and publish your story"
+                  accessibilityLabel={t('composer.next')}
+                  accessibilityHint={t('composer.nextHint')}
                   scale={0.97}
                   hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                 >
-                  <Text style={[styles.publishBtnText, { color: colors.textInverse }]}>Next</Text>
+                  <Text style={[styles.publishBtnText, { color: colors.textInverse }]}>{t('composer.next')}</Text>
                 </PressScale>
               </View>
             </>

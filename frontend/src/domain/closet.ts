@@ -28,6 +28,7 @@ export interface ClosetCollectionLike {
   id: string;
   name: string;
   itemIds: string[];
+  coverImages?: string[];
   updatedAt?: number;
   isPrivate?: boolean;
 }
@@ -174,19 +175,20 @@ export function extractClosetBrands(
   return Array.from(new Set(brands)).sort((a, b) => a.localeCompare(b)).slice(0, 12);
 }
 
-/** Map collections to board cards — first four item images as covers. */
+/** Prefer persisted covers so boards remain recognizable outside feed pages. */
 export function buildClosetBoards(
   collections: ReadonlyArray<ClosetCollectionLike>,
   listings: ReadonlyArray<Listing>
 ): ClosetBoard[] {
   return collections.map((collection) => {
-    const covers = collection.itemIds
+    const residentCovers = collection.itemIds
       .slice(0, 4)
       .map((id) => listings.find((l) => l.id === id))
       .filter(
         (l): l is Listing => !!l && Array.isArray(l.images) && l.images.length > 0
       )
       .map((l) => l.images[0]);
+    const covers = [...new Set([...(collection.coverImages ?? []), ...residentCovers])].filter(Boolean).slice(0, 4);
     return {
       id: collection.id,
       title: collection.name,

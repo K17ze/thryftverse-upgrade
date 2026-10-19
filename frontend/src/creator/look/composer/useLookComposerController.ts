@@ -8,7 +8,7 @@
  * a flat bag consumed by LookComposerWorkspace.
  */
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
 import { useCreator, type CreatorContextValue } from '../../studio/CreatorContext';
+import type { VideoPlayerRef } from '../../studio/CreatorCanvas';
 import { fitCanvasViewport } from '../../engine/canvasGeometry';
 import { useMultiSelect } from '../../shared/useMultiSelect';
 import { useLookEffects } from '../useLookEffects';
@@ -128,6 +129,23 @@ export function useLookComposerController() {
     canvasWidth,
     canvasHeight,
     canvasVerticalOffset, canvasHorizontalOffset });
+
+  // ── Review-surface landing action ──────────────────────────────────
+  // Snap's preview preselects the plugin the verb implies (tap-to-caption
+  // opens CAPTION; Send To preloads SEND). The review overlay forwards the
+  // verb through entry, and the composer lands on the matching surface:
+  // 'caption' opens the text tool, 'send' opens the publish sheet.
+  const { pendingEntryAction, clearEntryAction } = entry;
+  useEffect(() => {
+    if (!cs.entryComplete || !pendingEntryAction) return;
+    clearEntryAction();
+    if (pendingEntryAction === 'caption') {
+      cs.setPickerMode('text');
+    } else if (pendingEntryAction === 'send') {
+      cs.setShowPublish(true);
+    }
+  }, [cs, pendingEntryAction, clearEntryAction]);
+
   const objectActions = useLookObjectActions({ cs, creator, haptic });
   const surfaceActions = useLookSurfaceActions({ cs, selectedLayer, haptic });
 
@@ -167,11 +185,22 @@ export function useLookComposerController() {
     multiActions,
     effects });
 
+  // The Look canvas has no playback clock — its video layer autoplays
+  // (legacy shouldPlay). The canvas populates this ref with the live
+  // expo-video player so export entry points can settle the preview
+  // deterministically before export work begins
+  // (`playbackController.pause` before `prepareExportData`).
+  const videoPlayerRef = useRef<VideoPlayerRef | null>(null);
+  const pausePlaybackForExport = useCallback(() => {
+    try { videoPlayerRef.current?.pause(); } catch { /* player released */ }
+  }, []);
+
   const draft = useLookDraftExport({
     document: creator.document,
     page,
     haptic,
-    show });
+    show,
+    pausePlayback: pausePlaybackForExport });
 
   // Saving the edited video to the device. `canSaveVideo` is the same plan
   // the exporter itself runs, so the overflow item below is an offer the
@@ -190,7 +219,19 @@ export function useLookComposerController() {
     page,
     haptic,
     show,
-    onSettled: closeOverflowWhenSaveSettles });
+    onSettled: closeOverflowWhenSaveSettles,
+    pausePlayback: pausePlaybackForExport });
+
+  // Preupload (`exportSnapForPreupload`): the overflow sheet is the
+  // surface that carries the save action — it stays open while the save
+  // runs and reports its progress — so export preparation starts when the
+  // sheet opens and the tap is then only the encode. warmUp is itself a
+  // no-op for a frame the save offer already declined, so an open for a
+  // different reason costs nothing.
+  const warmUpVideoSave = videoSave.warmUp;
+  useEffect(() => {
+    if (cs.showOverflow) warmUpVideoSave();
+  }, [cs.showOverflow, warmUpVideoSave]);
 
   const overflow = buildLookGlobalOverflow({
     cs,
@@ -208,8 +249,8 @@ export function useLookComposerController() {
     page,
     canvasWidth,
     canvasHeight,
-    commitLayerTransform: creator.commitLayerTransform,
-    updateLayerLive: creator.updateLayerLive,
+    isLayoutPanelOpen: cs.bottomSurface === 'layout',
+    applyLayerLayout: creator.applyLayerLayout,
     haptic });
 
   return {
@@ -227,6 +268,7 @@ export function useLookComposerController() {
     page,
     selectedLayer,
     showEntryScreen,
+    videoPlayerRef,
     ...creator,
     ...cs,
     ...source,

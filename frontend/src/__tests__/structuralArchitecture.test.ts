@@ -92,11 +92,15 @@ describe('structural architecture checks', () => {
     });
 
     it('home feed components own their nested composition', () => {
-      // Composition belongs to the owner layer: the feed header owns the
-      // story rail, the masonry feed owns look breaks, and the rail owns
-      // poster artwork. Checking only the orchestrator would miss a
-      // re-inlining regression inside the children.
-      expectComposes(readComponent('home/HomeFeedHeader.tsx'), 'HomeStoryRail');
+      // Composition belongs to the owner layer. The row above the grid is a
+      // component of its own (home/HomeSupportingRails) rather than a fragment
+      // the orchestrator carries in a memo — the story rail is a separate owner
+      // from the recently-viewed rail, and the story rail in turn owns poster
+      // artwork. The masonry feed owns the look break it inserts. Checking only
+      // the orchestrator would miss a re-inlining regression inside the children.
+      expectComposes(homeScreen, 'HomeSupportingRails');
+      expectComposes(readComponent('home/HomeSupportingRails.tsx'), 'HomeStoryRail');
+      expectComposes(readComponent('home/HomeSupportingRails.tsx'), 'RecentlyViewedRail');
       expectComposes(readComponent('home/HomeMasonryFeed.tsx'), 'HomeLookBreak');
       expectComposes(readComponent('home/HomeStoryRail.tsx'), 'PosterStoryArtwork');
     });

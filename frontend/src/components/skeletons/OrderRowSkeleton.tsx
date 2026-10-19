@@ -53,6 +53,6 @@ const styles = StyleSheet.create({
     gap: Space.sm,
   },
   chevron: {
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
 });

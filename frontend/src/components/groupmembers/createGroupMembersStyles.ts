@@ -89,7 +89,7 @@ export function createGroupMembersStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.smMd,
     paddingHorizontal: Space.md,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   addAvatar: {
     width: Control.hit,
     height: Control.hit,
@@ -131,7 +131,7 @@ export function createGroupMembersStyles(colors: ThemeColors) {
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm + 2,
     gap: Space.smMd,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   rowPressed: {
     opacity: 0.6 },
   selectCircle: {
@@ -148,7 +148,7 @@ export function createGroupMembersStyles(colors: ThemeColors) {
     paddingVertical: Space.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     marginTop: Space.xs },
   addConfirmText: {
     color: colors.surface,
@@ -179,7 +179,7 @@ export function createGroupMembersStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     paddingVertical: Space.smMd },
   memberActionRow: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border },

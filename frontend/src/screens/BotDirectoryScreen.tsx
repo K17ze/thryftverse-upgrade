@@ -20,6 +20,7 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { fetchAiCapability, type AiCapabilitySummary } from '../services/aiTruthApi';
 import { fetchCustomBotsFromApi, fetchSystemBotsFromApi } from '../services/botsApi';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BotDirectory'>;
 type AgentCategory =
@@ -31,19 +32,20 @@ type AgentCategory =
   | 'automation'
   | 'styling';
 
-const CATEGORIES: Array<{ value: AgentCategory; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'assistant', label: 'Assist' },
-  { value: 'styling', label: 'Style' },
-  { value: 'commerce', label: 'Commerce' },
-  { value: 'safety', label: 'Safety' },
-  { value: 'moderation', label: 'Moderate' },
-  { value: 'automation', label: 'Workflow' },
+const CATEGORIES: AgentCategory[] = [
+  'all',
+  'assistant',
+  'styling',
+  'commerce',
+  'safety',
+  'moderation',
+  'automation',
 ];
 
 export default function BotDirectoryScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('agents');
   const [selectedCategory, setSelectedCategory] = useState<AgentCategory>('all');
   const systemAgents = useStore((state) => state.availableChatBots);
   const customAgents = useStore((state) => state.customBots);
@@ -99,7 +101,7 @@ export default function BotDirectoryScreen({ navigation }: Props) {
       scrollEnabled={false}
       header={
         <FlagshipHeader
-          title="Agents"
+          title={t('directory.title')}
           onBack={() => navigation.goBack()}
           rightAction={
             <AnimatedPressable
@@ -110,8 +112,8 @@ export default function BotDirectoryScreen({ navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel={
                 aiCapability?.capabilityLevel === 'provider_backed'
-                  ? 'Create an AI agent'
-                  : 'Create a specialist agent'
+                  ? t('directory.createA11yAi')
+                  : t('directory.createA11ySpecialist')
               }
             >
               <AppIcon name="plus" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
@@ -131,18 +133,18 @@ export default function BotDirectoryScreen({ navigation }: Props) {
           scaleValue={0.985}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel="Open your agents"
-          accessibilityHint="View and manage your custom agents"
+          accessibilityLabel={t('directory.yourAgentsA11y')}
+          accessibilityHint={t('directory.yourAgentsHint')}
         >
           <View style={styles.leadingIcon}>
             <AppIcon name="profile" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
           </View>
           <View style={styles.yourAgentsCopy}>
-            <Text style={styles.yourAgentsTitle}>Your agents</Text>
+            <Text style={styles.yourAgentsTitle}>{t('directory.yourAgents')}</Text>
             <Text style={styles.yourAgentsDetail} numberOfLines={1}>
               {publishedCount > 0
-                ? `${publishedCount} published`
-                : 'Create a private agent'}
+                ? t('directory.publishedCount', { count: publishedCount })
+                : t('directory.createPrivate')}
             </Text>
           </View>
           <AppIcon name="forward" size={IconSize.md} color="textMuted" opticalCenter accessible={false} />
@@ -156,21 +158,22 @@ export default function BotDirectoryScreen({ navigation }: Props) {
           contentContainerStyle={styles.filters}
         >
           {CATEGORIES.map((category) => {
-            const selected = selectedCategory === category.value;
+            const selected = selectedCategory === category;
+            const label = t(`directory.categories.${category}`);
             return (
               <AnimatedPressable
-                key={category.value}
-                onPress={() => setSelectedCategory(category.value)}
+                key={category}
+                onPress={() => setSelectedCategory(category)}
                 style={[styles.filterChip, selected && styles.filterChipSelected]}
                 scaleValue={0.96}
                 hapticFeedback="selection"
                 hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                 accessibilityRole="tab"
-                accessibilityLabel={category.label}
+                accessibilityLabel={label}
                 accessibilityState={{ selected }}
               >
                 <Text style={[styles.filterChipText, selected && styles.filterChipTextSelected]}>
-                  {category.label}
+                  {label}
                 </Text>
               </AnimatedPressable>
             );
@@ -192,21 +195,21 @@ export default function BotDirectoryScreen({ navigation }: Props) {
         ) : loadError && filteredAgents.length === 0 ? (
           <FlagshipState
             variant={isOffline ? 'offline' : 'error'}
-            title={isOffline ? "You're offline" : "Couldn't load agents"}
+            title={isOffline ? t('common:states.youAreOffline') : t('directory.loadFailed')}
             subtitle={
               isOffline
-                ? 'Reconnect to browse agents.'
-                : 'Check your connection and try again.'
+                ? t('directory.loadFailedOfflineSub')
+                : t('directory.loadFailedSub')
             }
-            actionLabel="Try again"
+            actionLabel={t('common:buttons.retry')}
             onAction={() => void refresh()}
             style={styles.stateWrap}
           />
         ) : filteredAgents.length === 0 ? (
           <EmptyState
             icon="chatbubble-ellipses-outline"
-            title="No agents here yet"
-            subtitle="Choose another specialty."
+            title={t('directory.emptyTitle')}
+            subtitle={t('directory.emptySubtitle')}
           />
         ) : (
           <View style={styles.list}>
@@ -218,8 +221,8 @@ export default function BotDirectoryScreen({ navigation }: Props) {
                   scaleValue={0.99}
                   hapticFeedback="light"
                   accessibilityRole="button"
-                  accessibilityLabel={`View ${agent.name}`}
-                  accessibilityHint="Opens the agent detail screen"
+                  accessibilityLabel={t('directory.viewA11y', { name: agent.name })}
+                  accessibilityHint={t('directory.viewHint')}
                 >
                   <View style={styles.leadingIcon}>
                     <AgentIcon
@@ -237,14 +240,16 @@ export default function BotDirectoryScreen({ navigation }: Props) {
                       {agent.description}
                     </Text>
                     <View style={styles.agentMeta}>
-                      <Text style={styles.categoryText}>{agent.category}</Text>
+                      <Text style={styles.categoryText}>
+                        {t(`directory.categories.${agent.category}`, { defaultValue: agent.category })}
+                      </Text>
                       <Text style={styles.metaDot}>·</Text>
                       <Text style={styles.agentMetaText} numberOfLines={1}>
                         {agent.commandHint}
                       </Text>
                       <Text style={styles.metaDot}>·</Text>
                       <Text style={styles.statusText}>
-                        {agent.status === 'available' ? 'Ready' : 'Setup required'}
+                        {agent.status === 'available' ? t('directory.statusReady') : t('directory.statusSetup')}
                       </Text>
                     </View>
                   </View>

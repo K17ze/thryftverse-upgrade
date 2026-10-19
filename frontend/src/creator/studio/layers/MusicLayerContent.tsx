@@ -2,11 +2,10 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { Radius, Elevation, IconGrammar } from '../../../theme/designTokens';
+import { Radius, Elevation, IconGrammar, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { Space } from '../../../../../../theme/designTokens';
 
 // ── Music layer content ────────────────────────────────────────────
 // Music sticker: album art + track name + artist.

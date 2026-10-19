@@ -1,13 +1,15 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { useStore } from '../../store/useStore';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { createSettingsScreenStyles } from './settingsScreenStyles';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -27,15 +29,22 @@ export interface SettingsBalanceCardProps {
 export function SettingsBalanceCard({ walletBalance, walletBalanceFailed }: SettingsBalanceCardProps) {
   const navigation = useNavigation<NavT>();
   const { colors } = useAppTheme();
+  const { t: ts } = useAppTranslation('settings');
   const { formatFromFiat } = useFormattedPrice();
   const currentUser = useStore((state) => state.currentUser);
 
   if (!currentUser) return null;
 
   const balanceLabel = walletBalanceFailed
-    ? 'Unavailable'
+    ? ts('balance.unavailable')
     : walletBalance === null
       ? '—'
+      : formatFromFiat(walletBalance, 'GBP');
+
+  const a11yStatus = walletBalanceFailed
+    ? ts('balance.unavailable')
+    : walletBalance === null
+      ? ts('balance.loading')
       : formatFromFiat(walletBalance, 'GBP');
 
   return (
@@ -46,18 +55,18 @@ export function SettingsBalanceCard({ walletBalance, walletBalanceFailed }: Sett
       scaleValue={0.98}
       hapticFeedback="light"
       accessibilityRole="button"
-      accessibilityLabel={`Thryft Balance: ${walletBalanceFailed ? 'unavailable' : walletBalance === null ? 'loading' : formatFromFiat(walletBalance, 'GBP')}. Tap to open wallet.`}
+      accessibilityLabel={ts('balance.a11y', { status: a11yStatus })}
     >
       <View style={styles.balanceCardLeft}>
-        <Text style={[styles.balanceCardLabel, { color: colors.textSecondary }]}>Thryft Balance</Text>
+        <Text style={[styles.balanceCardLabel, { color: colors.textSecondary }]}>{ts('balance.title')}</Text>
         <Text style={[styles.balanceCardValue, { color: walletBalanceFailed ? colors.warningText : colors.textPrimary }]}>
           {balanceLabel}
         </Text>
       </View>
       <View style={styles.balanceCardRight}>
         <View style={[styles.walletJumpBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.walletJumpBtnText, { color: colors.textPrimary }]}>Wallet</Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+          <Text style={[styles.walletJumpBtnText, { color: colors.textPrimary }]}>{ts('balance.wallet')}</Text>
+          <AppIcon name="forward" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
         </View>
       </View>
     </AnimatedPressable>

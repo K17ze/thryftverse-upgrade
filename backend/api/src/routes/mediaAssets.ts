@@ -8,6 +8,8 @@ import {
   canTransitionMediaAsset,
   resolveMediaProcessingOutcome,
   mediaAssetDelivery,
+  projectMediaReadiness,
+  MEDIA_PROCESSOR_FAILURE_CODES,
   type MediaAssetStatus,
 } from '../lib/mediaLifecycle.js';
 import { deleteObject } from '../lib/s3.js';
@@ -49,6 +51,7 @@ type MediaAssetRow = {
   focal_x: string | null;
   focal_y: string | null;
   metadata: Record<string, unknown> | null;
+  failure_code: string | null;
   failure_reason: string | null;
   quarantine_reason: string | null;
   revocation_reason: string | null;
@@ -67,7 +70,7 @@ const assetSelect = `
          detected_size_bytes::text, checksum_sha256, original_object_url,
          canonical_url, status, scan_status, moderation_status,
          processing_status, width, height, duration_ms, blurhash,
-         focal_x::text, focal_y::text, metadata, failure_reason, quarantine_reason,
+         focal_x::text, focal_y::text, metadata, failure_code, failure_reason, quarantine_reason,
          revocation_reason, publishable_at::text, published_at::text,
          quarantined_at::text, revoked_at::text, created_at::text,
          updated_at::text
@@ -87,6 +90,9 @@ const processingResultSchema = z.object({
   moderationStatus: z.enum(['approved', 'review', 'rejected', 'failed']),
   processingSucceeded: z.boolean(),
   processorError: z.string().trim().min(1).max(1000).optional(),
+  // Typed worker error (Snap `*_ERROR_*` parity). Free-text processorError
+  // stays for humans; failureCode is what clients branch on.
+  failureCode: z.enum(MEDIA_PROCESSOR_FAILURE_CODES).optional(),
   canonicalUrl: z.string().url().max(2048).optional(),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
@@ -118,6 +124,16 @@ function assetDelivery(row: MediaAssetRow) {
 function serializeAsset(row: MediaAssetRow) {
   const delivery = assetDelivery(row);
   const ready = delivery.publishable;
+  // Pollable readiness projection — Depop MediaStatus parity. The coarse
+  // mediaStatus + typed failure.code are the client contract; the internal
+  // lifecycle fields below stay exposed as raw server truth.
+  const readiness = projectMediaReadiness({
+    status: row.status,
+    failureCode: row.failure_code,
+    failureReason: row.failure_reason,
+    quarantineReason: row.quarantine_reason,
+    revocationReason: row.revocation_reason,
+  });
   return {
     id: row.id,
     finalizationId: row.upload_finalization_id,
@@ -134,6 +150,7 @@ function serializeAsset(row: MediaAssetRow) {
     checksumSha256: row.checksum_sha256,
     status: row.status,
     publishable: delivery.publishable,
+    readiness,
     scanStatus: row.scan_status,
     moderationStatus: row.moderation_status,
     processingStatus: row.processing_status,
@@ -153,6 +170,7 @@ function serializeAsset(row: MediaAssetRow) {
     blurhash: row.blurhash,
     focalX: row.focal_x === null ? null : Number(row.focal_x),
     focalY: row.focal_y === null ? null : Number(row.focal_y),
+    failureCode: row.failure_code ?? null,
     failureReason: row.failure_reason,
     quarantineReason: row.quarantine_reason,
     revocationReason: row.revocation_reason,
@@ -241,6 +259,54 @@ export const registerMediaAssetRoutes = ({
     return { ok: true, asset: serializeAsset(asset) };
   });
 
+  // GET /media/assets/:assetId/status — the lean poll endpoint. Depop's
+  // client polls a server-owned `MediaStatus` until terminal; this returns
+  // the same contract without pulling the full asset projection. Unknown
+  // states fail closed (error/terminal) with the raw `status` preserved so
+  // nothing is ever guessed or fabricated client-side.
+  app.get('/media/assets/:assetId/status', async (request, reply) => {
+    const actorUserId = resolveAuthenticatedUserId(request);
+    const { assetId } = assetIdSchema.parse(request.params);
+    const result = await db.query<MediaAssetRow>(
+      `${assetSelect} WHERE id = $1 LIMIT 1`,
+      [assetId],
+    );
+    const asset = result.rows[0];
+    if (!asset) {
+      reply.code(404);
+      return { ok: false, error: 'Media asset not found' };
+    }
+    if (asset.owner_id !== actorUserId) {
+      reply.code(403);
+      return { ok: false, error: 'Access denied' };
+    }
+    const readiness = projectMediaReadiness({
+      status: asset.status,
+      failureCode: asset.failure_code,
+      failureReason: asset.failure_reason,
+      quarantineReason: asset.quarantine_reason,
+      revocationReason: asset.revocation_reason,
+    });
+    return {
+      ok: true,
+      asset: {
+        id: asset.id,
+        // Raw internal lifecycle state — kept next to the coarse projection
+        // so a forward-version client can still surface server truth.
+        status: asset.status,
+        mediaStatus: readiness.mediaStatus,
+        stage: readiness.stage,
+        terminal: readiness.terminal,
+        retryable: readiness.retryable,
+        publishable: assetDelivery(asset).publishable,
+        processingRequired: !readiness.terminal,
+        failure: readiness.failure,
+        failureCode: asset.failure_code ?? null,
+        updatedAt: asset.updated_at,
+      },
+    };
+  });
+
   app.post('/internal/media/processing/jobs/claim', async (request, reply) => {
     if (!authorizeInternalServiceRequest(request)) {
       reply.code(401);
@@ -302,7 +368,7 @@ export const registerMediaAssetRoutes = ({
       await client.query(
         `UPDATE media_assets
          SET status = 'processing', processing_status = 'processing',
-             failure_reason = NULL
+             failure_reason = NULL, failure_code = NULL
          WHERE id = $1
            AND status IN ('integrity_verified', 'scan_pending', 'processing_failed')`,
         [job.media_asset_id],
@@ -402,6 +468,7 @@ export const registerMediaAssetRoutes = ({
         moderationStatus: payload.moderationStatus,
         processingSucceeded: payload.processingSucceeded,
         processorError: payload.processorError,
+        processorFailureCode: payload.failureCode ?? null,
       });
       const canonicalUrl = payload.canonicalUrl
         ?? payload.derivatives.find((derivative) => derivative.variant === 'primary')?.canonicalUrl
@@ -411,6 +478,7 @@ export const registerMediaAssetRoutes = ({
           ...outcome,
           status: 'processing_failed',
           processingStatus: 'failed',
+          failureCode: 'delivery_url_missing',
           failureReason: 'Processor did not provide a canonical delivery URL',
         };
       }
@@ -485,6 +553,7 @@ export const registerMediaAssetRoutes = ({
              metadata = metadata || $16::jsonb,
              metadata_version = metadata_version + 1,
              failure_reason = $17,
+             failure_code = $19,
              quarantine_reason = $18,
              publishable_at = CASE WHEN $8 = 'publishable' THEN NOW() ELSE publishable_at END,
              quarantined_at = CASE WHEN $8 = 'quarantined' THEN NOW() ELSE quarantined_at END
@@ -496,7 +565,7 @@ export const registerMediaAssetRoutes = ({
                    checksum_sha256, original_object_url, canonical_url, status,
                    scan_status, moderation_status, processing_status, width,
                    height, duration_ms, blurhash, focal_x::text, focal_y::text,
-                   failure_reason, quarantine_reason, revocation_reason,
+                   failure_code, failure_reason, quarantine_reason, revocation_reason,
                    publishable_at::text, published_at::text,
                    quarantined_at::text, revoked_at::text, created_at::text,
                    updated_at::text`,
@@ -519,6 +588,7 @@ export const registerMediaAssetRoutes = ({
           JSON.stringify(payload.metadata),
           outcome.failureReason,
           outcome.quarantineReason,
+          outcome.failureCode,
         ],
       );
 
@@ -543,6 +613,7 @@ export const registerMediaAssetRoutes = ({
           outcome.failureReason,
           JSON.stringify({
             status: outcome.status,
+            failureCode: outcome.failureCode,
             scanStatus: outcome.scanStatus,
             moderationStatus: outcome.moderationStatus,
           }),
@@ -642,7 +713,7 @@ export const registerMediaAssetRoutes = ({
                    checksum_sha256, original_object_url, canonical_url, status,
                    scan_status, moderation_status, processing_status, width,
                    height, duration_ms, blurhash, focal_x::text, focal_y::text,
-                   failure_reason, quarantine_reason, revocation_reason,
+                   failure_code, failure_reason, quarantine_reason, revocation_reason,
                    publishable_at::text, published_at::text,
                    quarantined_at::text, revoked_at::text, created_at::text,
                    updated_at::text`,
@@ -777,7 +848,7 @@ export const registerMediaAssetRoutes = ({
                    checksum_sha256, original_object_url, canonical_url, status,
                    scan_status, moderation_status, processing_status, width,
                    height, duration_ms, blurhash, focal_x::text, focal_y::text,
-                   failure_reason, quarantine_reason, revocation_reason,
+                   failure_code, failure_reason, quarantine_reason, revocation_reason,
                    publishable_at::text, published_at::text,
                    quarantined_at::text, revoked_at::text, created_at::text,
                    updated_at::text`,

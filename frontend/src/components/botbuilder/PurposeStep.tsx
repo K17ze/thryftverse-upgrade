@@ -7,6 +7,7 @@ import { CollapsibleStep } from './CollapsibleStep';
 import { OptionGrid } from './OptionGrid';
 import { CATEGORIES } from './botBuilderTypes';
 import type { BotBuilderStyles } from './botBuilderStyles';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Step 1: Purpose (always visible) ──
 
@@ -28,11 +29,12 @@ export function PurposeStep({
   colors: ThemeColors;
   styles: BotBuilderStyles;
 }) {
+  const { t } = useAppTranslation('agents');
   return (
     <CollapsibleStep
       stepNumber={1}
-      title="Purpose"
-      detail="What should this agent do?"
+      title={t('builder.steps.purpose')}
+      detail={t('builder.steps.purposeDetail')}
       complete={complete}
       alwaysOpen
       colors={colors}
@@ -41,18 +43,21 @@ export function PurposeStep({
       <AppInput
         value={instructions}
         onChangeText={onInstructionsChange}
-        placeholder="You are a vintage fashion specialist. Ask for budget and measurements before recommending items. Never invent availability..."
+        placeholder={t('builder.fields.instructionsPlaceholder')}
         multiline
         maxLength={8000}
         inputContainerStyle={styles.instructionsInput}
         inputStyle={styles.multilineInput}
         errorText={instructionError}
-        helperText={`${instructions.length}/8000`}
-        accessibilityLabel="Agent instructions"
+        helperText={t('builder.fields.instructionsCounter', { count: instructions.length })}
+        accessibilityLabel={t('builder.fields.instructionsA11y')}
       />
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Category</Text>
+      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('builder.fields.category')}</Text>
       <OptionGrid
-        options={CATEGORIES}
+        options={CATEGORIES.map((option) => ({
+          ...option,
+          label: t(`builder.categories.${option.value}`),
+        }))}
         selected={category}
         onSelect={(value) => onCategoryChange(value as AgentCategory)}
       />

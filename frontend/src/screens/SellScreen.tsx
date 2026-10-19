@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useCallback } from 'react';
+import React, { useRef, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import Reanimated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { useAppTheme } from '../theme/ThemeContext';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { Space, Radius, FontFamily, DockConstants, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, FontFamily, DockConstants, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
@@ -28,11 +28,14 @@ import {
 import { haptics } from '../utils/haptics';
 import { ListingMediaStudio } from '../components/listing/ListingMediaStudio';
 import { ListingCameraSheet } from '../components/listing/ListingCameraSheet';
+import { ListingCompletenessBar } from '../components/listing/ListingCompletenessBar';
 import { EmptyState } from '../components/EmptyState';
 import { ListingModeSelector } from '../components/listing/ListingModeSelector';
 import { ListingPublishFooter } from '../components/listing/ListingPublishFooter';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { t, getI18nLocale } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { CONDITION_DESCRIPTION_I18N_KEYS } from '../contracts/taxonomy';
 import { formatDateRange } from '../utils/dateFormat';
 import { useSellScreenData, useSellScreenForm, useSellScreenActions } from '../hooks/sell';
 import AuctionFieldsSection from '../components/sell/AuctionFieldsSection';
@@ -44,6 +47,9 @@ export default function SellScreen() {
   useA11yAudit(a11yRef, 'SellScreen');
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useAppTheme();
+  // Guided-condition copy lives in the namespaced catalogue (the maintained
+  // system), while the rest of this screen still reads the legacy flat table.
+  const { t: tListing } = useAppTranslation('listing');
   const isGuest = useIsGuest();
   const reducedMotion = useReducedMotion();
 
@@ -94,15 +100,29 @@ export default function SellScreen() {
   // carry no usable date range (client-derived fallback, missing fields).
   const soldCompsWindow = formatDateRange(soldComps.dateFrom, soldComps.dateTo, getI18nLocale());
 
+  // ── Guided condition picker ──
+  // eBay's condition step pairs every grade with its definition
+  // (listing_form_condition_picker → listing_form_condition_definitions).
+  // The same option set gets a second line of definitional copy so the
+  // picker teaches the scale instead of asking the seller to already know it.
+  const conditionDescriptions = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const name of pickerTaxonomy.condition) {
+      const key = CONDITION_DESCRIPTION_I18N_KEYS[name];
+      if (key) map[name] = tListing(key);
+    }
+    return map;
+  }, [pickerTaxonomy.condition, tListing]);
+
   const {
-    title, desc, price, originalPrice, tags, tagInput, category, subcategory, brand, size, condition,
+    title, desc, price, originalPrice, minOfferPct, tags, tagInput, category, subcategory, brand, size, condition,
     shippingMethod, shippingPayer, shippingSheetOpen, listingMode,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid, reservePrice, auctionDurationHours,
   } = values;
 
   const {
-    setTitle, setDesc, setOriginalPrice, setTagInput,
+    setTitle, setDesc, setOriginalPrice, setMinOfferPct, setTagInput,
     setShippingMethod, setShippingPayer, setShippingSheetOpen,
     setSharePriceInput, setOfferingWindowHours,
     setAuthPhotos, setStartingBid, setReservePrice, setAuctionDurationHours,
@@ -138,6 +158,7 @@ export default function SellScreen() {
     handleRetryItem,
     handleReorderIds,
     handleTransformItem,
+    mediaSpec,
     handlePriceChange,
     handleShareCountChange,
     getPickerOptions,
@@ -145,24 +166,25 @@ export default function SellScreen() {
     handlePickerSelect,
     handlePreview,
     isPublishing,
+    isSavingDraft,
     publicationStage,
     handlePublish,
+    handleSaveDraft,
     publishDisabled,
   } = actions;
 
-  // Focal-point storage: the actions hook's transform handler is two-arg,
-  // so the screen captures the third argument here and stores it on the
-  // draft item. Same-URI calls (focal-only) keep upload state intact.
-  const handleTransformItemWithFocal = useCallback(
-    (itemId: string, transformedUri: string, focalPoint?: { x: number; y: number }) => {
-      handleTransformItem(itemId, transformedUri);
-      if (focalPoint) {
-        setMediaDraftItems((prev) =>
-          prev.map((m) => (m.id === itemId ? { ...m, focalPoint } : m))
-        );
-      }
-    },
-    [handleTransformItem, setMediaDraftItems]
+  // The transform handler now takes the typed MediaEditResult directly —
+  // uri, output dims and focal are stored atomically on the item as
+  // `editResult` inside the actions hook (docs 121 §C.2 / D14).
+
+  // ── "Enhance your listing" disclosure ──
+  // Depop keeps the sell form to its required spine and puts the optional
+  // extras behind one collapsed section (`enhance_your_listing`, expanded
+  // via `isEnhanceListingExpanded` in ViewState). Ours holds tags,
+  // original price and the offer floor — every one optional. It opens
+  // pre-expanded only when a restored draft already carries those values.
+  const [enhanceOpen, setEnhanceOpen] = useState(
+    () => tags.length > 0 || originalPrice.trim() !== '' || minOfferPct.trim() !== ''
   );
 
   // Theme-aware color overrides for the static styles. The static
@@ -277,14 +299,14 @@ export default function SellScreen() {
             <ListingMediaStudio
               items={mediaDraftItems}
               queueItems={queueState.items}
-              maxCount={10}
+              maxCount={mediaSpec.maxCount}
               errorText={errors.photos}
               onPickFromLibrary={handlePickFromLibrary}
               onPickFromCamera={handlePickFromCamera}
               onReorder={handleReorderIds}
               onRemoveItem={removeItem}
               onRetryItem={handleRetryItem}
-              onTransformItem={handleTransformItemWithFocal}
+              onTransformItem={handleTransformItem}
               isOffline={data.isOffline}
             />
           )}
@@ -375,7 +397,7 @@ export default function SellScreen() {
               <AppIcon concept="sparkle" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.autofillTitle, themed.autofillTitle]}>{t('listing.create.aiAssist')}</Text>
-                <Text style={[themed.autofillDesc, { marginTop: 2 }]}>
+                <Text style={[themed.autofillDesc, { marginTop: Space.xxs }]}>
                   {t('listing.create.aiAssistDesc')}
                 </Text>
               </View>
@@ -391,7 +413,7 @@ export default function SellScreen() {
                 <AppIcon concept="sparkle" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
                 <Text style={[styles.autofillTitle, themed.autofillTitle]}>{t('listing.create.suggestedDetails')}</Text>
                 <AnimatedPressable
-                  hitSlop={8}
+                  hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
                   onPress={() => setAutofillDismissed(true)}
                   scaleValue={0.98}
                   hapticFeedback="light"
@@ -445,7 +467,43 @@ export default function SellScreen() {
             />
           </View>
 
-          {/* -- 4. PRODUCT DETAILS (classification — what the item is) -- */}
+          {/* -- 4. DESCRIPTION -- */}
+          {/* Depop order: media → describe → classify → price → ship
+              (listing_images_and_description groups photos+description as
+              the listing's authored core). The free-text field leads the
+              attribute rows so sellers narrate the item before they tag it. */}
+          <View style={styles.sectionGroup}>
+            <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.create.description')}</Text>
+
+            <View style={styles.fieldGroup}>
+              <View style={styles.fieldLabelRow}>
+                <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.description')}</Text>
+                {desc.trim().length >= 10 ? (
+                  <AppIcon name="checkmark-circle" size={IconSize.micro} color="successText" opticalCenter accessible={false} />
+                ) : (
+                  <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('listing.create.required')}</Text>
+                )}
+              </View>
+              <DebouncedTextInput
+                style={[styles.fieldInput, themed.fieldInput, styles.fieldInputMultiline]}
+                value={desc}
+                debounceMs={400}
+                onImmediateChange={() => { if (errors.description) setErrors((p) => ({ ...p, description: '' })); }}
+                onChangeText={setDesc}
+                placeholder={t('listing.create.descriptionPlaceholder')}
+                placeholderTextColor={colors.textMuted}
+                multiline
+                textAlignVertical="top"
+              />
+              <Text style={[styles.fieldHelper, desc.trim().length < 10 ? themed.charCountWarn : themed.fieldHelper]}>
+                {desc.trim().length < 10 ? t('listing.create.charCountMin', { count: desc.length }) : desc.length < 60 ? t('listing.create.charCountMore', { count: desc.length }) : t('listing.create.charCount', { count: desc.length })}
+              </Text>
+              {errors.description ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.description}</Text> : null}
+              <View style={[styles.hairline, themed.hairline]} />
+            </View>
+          </View>
+
+          {/* -- 5. PRODUCT DETAILS (classification — what the item is) -- */}
           <View style={styles.sectionGroup}>
             <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.create.details')}</Text>
 
@@ -715,25 +773,9 @@ export default function SellScreen() {
                     </View>
                   )}
 
-                  <View style={[styles.hairline, themed.hairline]} />
-                  <View style={styles.priceInputRow}>
-                    <Text style={[styles.currencySymbol, themed.currencySymbol]}>{currencySymbol}</Text>
-                    <TextInput
-                      style={[styles.priceInput, themed.priceInput]}
-                      placeholder="0"
-                      placeholderTextColor={colors.textMuted}
-                      keyboardType="decimal-pad"
-                      value={originalPrice}
-                      onChangeText={(t) => setOriginalPrice(sanitizeDecimalInput(t))}
-                      maxLength={8}
-                    />
-                  </View>
-                  {hasDiscount && (
-                    <Text style={[styles.discountPreview, themed.discountPreview]}>{t('listing.create.discountOffOriginal', { percent: discountPercent })}</Text>
-                  )}
-                  {!originalPrice && hasValidPrice && (
-                    <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.originalPriceHelper')}</Text>
-                  )}
+                  {/* Original price and the offer floor live in the collapsed
+                      "Enhance your listing" section below — optional extras,
+                      off the required spine (Depop enhance disclosure). */}
                   <View style={[styles.hairline, themed.hairline]} />
                 </View>
               </>
@@ -840,56 +882,6 @@ export default function SellScreen() {
             )}
           </View>
 
-          {/* -- 6. DESCRIPTION AND TAGS -- */}
-          <View style={styles.sectionGroup}>
-            <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.create.description')}</Text>
-
-            <View style={styles.fieldGroup}>
-              <View style={styles.fieldLabelRow}>
-                <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.description')}</Text>
-                {desc.trim().length >= 10 ? (
-                  <AppIcon name="checkmark-circle" size={IconSize.micro} color="successText" opticalCenter accessible={false} />
-                ) : (
-                  <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('listing.create.required')}</Text>
-                )}
-              </View>
-              <DebouncedTextInput
-                style={[styles.fieldInput, themed.fieldInput, styles.fieldInputMultiline]}
-                value={desc}
-                debounceMs={400}
-                onImmediateChange={() => { if (errors.description) setErrors((p) => ({ ...p, description: '' })); }}
-                onChangeText={setDesc}
-                placeholder={t('listing.create.descriptionPlaceholder')}
-                placeholderTextColor={colors.textMuted}
-                multiline
-                textAlignVertical="top"
-              />
-              <Text style={[styles.fieldHelper, desc.trim().length < 10 ? themed.charCountWarn : themed.fieldHelper]}>
-                {desc.trim().length < 10 ? t('listing.create.charCountMin', { count: desc.length }) : desc.length < 60 ? t('listing.create.charCountMore', { count: desc.length }) : t('listing.create.charCount', { count: desc.length })}
-              </Text>
-              {errors.description ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.description}</Text> : null}
-              <View style={[styles.hairline, themed.hairline]} />
-            </View>
-
-            <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.tags')}</Text>
-            <TagInputWithSuggestions
-              tags={tags}
-              tagInput={tagInput}
-              onTagInputChange={setTagInput}
-              onTagSubmit={handleTagSubmit}
-              onRemoveTag={removeTag}
-              tagSuggestions={tagSuggestions}
-              tagSuggestionsVisible={tagSuggestionsVisible}
-              onSuggestionsVisibleChange={setTagSuggestionsVisible}
-              onSuggestionsClear={() => setTagSuggestions([])}
-              onSuggestionPick={handleTagSuggestionPick}
-            />
-            <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.tagsHelper')}</Text>
-            {tags.length > 0 && tags.length < 3 && (
-              <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.addMoreTags', { count: 3 - tags.length, plural: 3 - tags.length > 1 ? 's' : '' })}</Text>
-            )}
-          </View>
-
           {/* -- 7. SHIPPING -- */}
           <View style={styles.sectionGroup}>
             <Text style={[styles.sectionHeading, themed.sectionHeading]}>{t('listing.create.shipping')}</Text>
@@ -929,6 +921,140 @@ export default function SellScreen() {
             </AnimatedPressable>
           </View>
 
+          {/* -- 8. ENHANCE YOUR LISTING (collapsed optional extras) -- */}
+          {/* Depop keeps the form to its required spine and puts optional
+              attributes behind one collapsed section (`enhance_your_listing`,
+              `isEnhanceListingExpanded` in ViewState; tip: "Help buyers find
+              your item by tagging it with extra details."). Ours carries
+              tags, original price and the offer floor — all optional, so
+              they stay off the primary path until the seller asks for them. */}
+          <View style={styles.sectionGroup}>
+            <AnimatedPressable
+              style={styles.pickerRow}
+              scaleValue={0.98}
+              hapticFeedback="light"
+              onPress={() => setEnhanceOpen((open) => !open)}
+              accessibilityRole="button"
+              accessibilityLabel={t('listing.create.enhanceTitle')}
+              accessibilityHint={t('listing.create.enhanceHint')}
+              accessibilityState={{ expanded: enhanceOpen }}
+            >
+              <View style={styles.pickerRowInner}>
+                <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.enhanceTitle')}</Text>
+                {!enhanceOpen && (
+                  <Text style={[styles.fieldHelper, themed.fieldHelper, { marginTop: 0 }]}>
+                    {t('listing.create.enhanceHint')}
+                  </Text>
+                )}
+              </View>
+              <AppIcon
+                name={enhanceOpen ? 'chevron-up' : 'chevron-down'}
+                size={IconSize.sm}
+                color="textMuted"
+                opticalCenter
+                accessible={false}
+              />
+            </AnimatedPressable>
+            <View style={[styles.hairline, themed.hairline]} />
+
+            {enhanceOpen && (
+              <>
+                {/* Tags — Depop's "tagging it with extra details". They
+                    publish as description hashtags
+                    (composeDescriptionWithTags), the same mechanism Depop
+                    uses for tag discoverability. */}
+                <View style={styles.fieldGroup}>
+                  <View style={styles.fieldLabelRow}>
+                    <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.tags')}</Text>
+                    <Text style={[styles.fieldRequiredHint, themed.fieldRequiredHint]}>{t('listing.create.optional')}</Text>
+                  </View>
+                  <TagInputWithSuggestions
+                    tags={tags}
+                    tagInput={tagInput}
+                    onTagInputChange={setTagInput}
+                    onTagSubmit={handleTagSubmit}
+                    onRemoveTag={removeTag}
+                    tagSuggestions={tagSuggestions}
+                    tagSuggestionsVisible={tagSuggestionsVisible}
+                    onSuggestionsVisibleChange={setTagSuggestionsVisible}
+                    onSuggestionsClear={() => setTagSuggestions([])}
+                    onSuggestionPick={handleTagSuggestionPick}
+                  />
+                  <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.tagsHelper')}</Text>
+                  {tags.length > 0 && tags.length < 3 && (
+                    <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.addMoreTags', { count: 3 - tags.length, plural: 3 - tags.length > 1 ? 's' : '' })}</Text>
+                  )}
+                  <View style={[styles.hairline, themed.hairline]} />
+                </View>
+
+                {listingMode === 'sell_now' && (
+                  <View style={styles.fieldGroup}>
+                    {/* Original price — discount framing against the list
+                        price; labeled explicitly (the collapsed move closes
+                        the unlabeled-input gap from the old placement). */}
+                    <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.originalPrice')}</Text>
+                    <View style={styles.priceInputRow}>
+                      <Text style={[styles.currencySymbol, themed.currencySymbol]}>{currencySymbol}</Text>
+                      <TextInput
+                        style={[styles.priceInput, themed.priceInput]}
+                        placeholder="0"
+                        placeholderTextColor={colors.textMuted}
+                        keyboardType="decimal-pad"
+                        value={originalPrice}
+                        onChangeText={(t) => setOriginalPrice(sanitizeDecimalInput(t))}
+                        maxLength={8}
+                        accessibilityLabel={t('listing.create.originalPrice')}
+                      />
+                    </View>
+                    {hasDiscount && (
+                      <Text style={[styles.discountPreview, themed.discountPreview]}>{t('listing.create.discountOffOriginal', { percent: discountPercent })}</Text>
+                    )}
+                    {!originalPrice && hasValidPrice && (
+                      <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.originalPriceHelper')}</Text>
+                    )}
+                    <View style={[styles.hairline, themed.hairline]} />
+
+                    {/* ── Minimum offer floor ──
+                        Seller-declared % of list price below which offers are
+                        rejected server-side (OFFER_BELOW_FLOOR). Optional —
+                        empty means "no floor". The £ value shown is derived
+                        from the same price the payload sends. */}
+                    <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.minOfferLabel')}</Text>
+                    <View style={styles.priceInputRow}>
+                      <TextInput
+                        style={[styles.priceInput, themed.priceInput]}
+                        placeholder={t('listing.create.minOfferPlaceholder')}
+                        placeholderTextColor={colors.textMuted}
+                        keyboardType="number-pad"
+                        value={minOfferPct}
+                        onChangeText={(v) => { setMinOfferPct(v.replace(/[^0-9]/g, '')); setErrors((p) => ({ ...p, minOfferPct: '' })); }}
+                        maxLength={3}
+                        accessibilityLabel={t('listing.create.minOfferLabel')}
+                      />
+                      <Text style={[styles.currencySymbol, themed.currencySymbol]}>%</Text>
+                    </View>
+                    {(() => {
+                      const pct = Number(minOfferPct);
+                      if (minOfferPct.trim() !== '' && hasValidPrice && Number.isInteger(pct) && pct >= 0 && pct <= 100) {
+                        return (
+                          <Text style={[styles.fieldHelper, themed.fieldHelper]}>
+                            {t('listing.create.minOfferFloorHint', { amount: `${currencySymbol}${((numericPrice * pct) / 100).toFixed(2)}` })}
+                          </Text>
+                        );
+                      }
+                      if (minOfferPct.trim() === '') {
+                        return <Text style={[styles.fieldHelper, themed.fieldHelper]}>{t('listing.create.minOfferHelper')}</Text>;
+                      }
+                      return null;
+                    })()}
+                    {errors.minOfferPct ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.minOfferPct}</Text> : null}
+                    <View style={[styles.hairline, themed.hairline]} />
+                  </View>
+                )}
+              </>
+            )}
+          </View>
+
           {/* -- SHIPPING BOTTOM SHEET -- */}
           <ShippingPickerSheet
             visible={shippingSheetOpen}
@@ -961,7 +1087,7 @@ export default function SellScreen() {
                       onPress={() => {
                         setAuthPhotos((prev) => prev.filter((_, idx) => idx !== i));
                       }}
-                      hitSlop={8}
+                      hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 8, right: 8 }}
                       accessibilityRole="button"
                       accessibilityLabel="Remove authentication photo"
                     >
@@ -1020,6 +1146,13 @@ export default function SellScreen() {
                   {recommendedLabel}
                 </Text>
               ) : null}
+              {/* Specifics progress — eBay's aspects indicator
+                  (listing_form_aspects_progress_layout) rendered in our flat
+                  grammar: a hairline track, one fill, the policy score. */}
+              <ListingCompletenessBar
+                score={completeness.completenessScore}
+                complete={completeness.canActivate}
+              />
             </View>
           </View>
 
@@ -1069,6 +1202,11 @@ export default function SellScreen() {
         errorMsg={errorMsg}
         onPreview={handlePreview}
         onPublish={handlePublish}
+        // Co-own listings are minted via the CreateCoOwn flow — there is no
+        // sell_now listing row to persist, so the draft affordance stays
+        // hidden there.
+        onSaveDraft={listingMode === 'co_own' ? undefined : () => { void handleSaveDraft(); }}
+        isSavingDraft={isSavingDraft}
         bottomInset={insets.bottom}
       />
 
@@ -1076,18 +1214,21 @@ export default function SellScreen() {
       <BottomSheetPicker
         visible={pickerMode !== null}
         onClose={() => setPickerMode(null)}
-        title={pickerMode ?? ''}
+        title={pickerMode === 'Condition' ? tListing('condition.pickerTitle') : pickerMode ?? ''}
         options={getPickerOptions()}
         selectedValue={getPickerSelected()}
         onSelect={handlePickerSelect}
+        optionDescriptions={pickerMode === 'Condition' ? conditionDescriptions : undefined}
       />
 
-      {/* Flagship camera sheet — replaces system camera for listing photos */}
+      {/* Flagship camera sheet — replaces system camera for listing photos.
+          The capture cap comes from the same media spec that gates the
+          picker, not a hardcoded count. */}
       <ListingCameraSheet
         visible={cameraSheetVisible}
         onClose={() => setCameraSheetVisible(false)}
         onCapture={handleCameraCapture}
-        maxPhotos={10 - mediaDraftItems.length}
+        maxPhotos={Math.max(0, mediaSpec.maxCount - mediaDraftItems.length)}
       />
     </SafeAreaView>
   );
@@ -1136,7 +1277,7 @@ const styles = StyleSheet.create({
     marginHorizontal: Space.md,
     marginTop: Space.sm,
     padding: Space.md,
-    borderRadius: RadiusRoleValue.sheetDialog,
+    borderRadius: RadiusRoleValue.contentBlock,
     borderWidth: 0 },
   autofillHeader: {
     flexDirection: 'row',
@@ -1235,7 +1376,7 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.body.letterSpacing,
     paddingVertical: Space.sm,
     paddingHorizontal: 0,
-    minHeight: Control.hit + Space.sm },
+    minHeight: Control.row + Space.sm },
   fieldInputMultiline: {
     minHeight: Space.xxl + Space.xl,
     textAlignVertical: 'top',
@@ -1262,7 +1403,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Space.sm,
-    minHeight: Control.hit + Space.sm },
+    minHeight: Control.row + Space.sm },
   pickerRowInner: {
     flex: 1 },
   pickerValue: {
@@ -1279,7 +1420,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: Space.sm,
-    minHeight: Control.hit + Space.sm },
+    minHeight: Control.row + Space.sm },
   currencySymbol: {
     fontSize: TypographyV2.priceHero.size,
     fontFamily: FontFamily.bold,
@@ -1483,7 +1624,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: Space.sm + Space.xs,
     paddingHorizontal: Space.md,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderBottomWidth: StyleSheet.hairlineWidth },
   shippingSummaryLabel: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -1519,7 +1660,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs - 2,
     paddingVertical: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center' },
   sellQuickActionLabel: {
     fontSize: TypographyV2.meta.size,

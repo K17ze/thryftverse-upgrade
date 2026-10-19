@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import type { SupportConversation } from '../../contracts/support';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   requestSupportHandoff,
   confirmSupportResolution,
@@ -26,9 +27,14 @@ export function useSupportConversationActions({
   setConversation,
   show,
   haptic }: UseSupportConversationActionsOptions) {
+  const { t } = useAppTranslation('support');
   const [isHandingOff, setIsHandingOff] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  // Set once a resolution-confirmation call succeeds. The route keeps the
+  // conversation in 'resolved' regardless of the answer, so without this
+  // the banner would re-ask "Did this resolve your issue?" forever.
+  const [resolutionAnswered, setResolutionAnswered] = useState(false);
 
   // ── Request handoff ──
   const handleHandoff = useCallback(async () => {
@@ -36,15 +42,16 @@ export function useSupportConversationActions({
     setIsHandingOff(true);
     haptic.medium();
     try {
-      await requestSupportHandoff(conversationId, 'Customer requested human support');
+      await requestSupportHandoff(conversationId, t('conversation.handoffReason'));
+      // createHandoff transitions ownership to 'human_queued' server-side.
       setConversation(prev => prev ? { ...prev, ownershipState: 'human_queued' } : prev);
-      show("You're in the queue. A specialist will continue here.", 'info');
+      show(t('conversation.handoffQueued'), 'info');
     } catch {
-      show('Could not request a specialist. Try again.', 'error');
+      show(t('conversation.handoffError'), 'error');
     } finally {
       setIsHandingOff(false);
     }
-  }, [conversation, conversationId, isHandingOff, haptic, show, setConversation]);
+  }, [conversation, conversationId, isHandingOff, haptic, show, setConversation, t]);
 
   // ── Confirm resolution ──
   const handleConfirmResolution = useCallback(async (resolved: boolean) => {
@@ -52,21 +59,23 @@ export function useSupportConversationActions({
     setIsConfirming(true);
     haptic.medium();
     try {
-      await confirmSupportResolution(conversationId, resolved);
+      // The route returns the authoritative updated conversation — render
+      // that ownership state rather than guessing the transition locally.
+      const updated = await confirmSupportResolution(conversationId, resolved);
+      setConversation(updated);
+      setResolutionAnswered(true);
       if (resolved) {
-        setConversation(prev => prev ? { ...prev, ownershipState: 'closed' } : prev);
         setShowFeedback(true);
-        show('Marked as resolved', 'success');
+        show(t('conversation.resolvedMarked'), 'success');
       } else {
-        setConversation(prev => prev ? { ...prev, ownershipState: 'ai_active' } : prev);
-        show("We'll continue helping you here.", 'info');
+        show(t('conversation.continueHelp'), 'info');
       }
     } catch {
-      show('Could not submit. Check your connection.', 'error');
+      show(t('conversation.resolutionError'), 'error');
     } finally {
       setIsConfirming(false);
     }
-  }, [conversation, conversationId, isConfirming, haptic, show, setConversation]);
+  }, [conversation, conversationId, isConfirming, haptic, show, setConversation, t]);
 
   // ── Submit feedback ──
   const handleFeedback = useCallback(async (rating: 'helpful' | 'unhelpful') => {
@@ -74,16 +83,17 @@ export function useSupportConversationActions({
     try {
       await submitSupportFeedback(conversationId, rating);
       setShowFeedback(false);
-      show('Thanks for your feedback', 'success');
+      show(t('conversation.feedbackThanks'), 'success');
     } catch {
-      show('Could not submit feedback', 'error');
+      show(t('conversation.feedbackError'), 'error');
     }
-  }, [conversationId, haptic, show]);
+  }, [conversationId, haptic, show, t]);
 
   return {
     isHandingOff,
     handleHandoff,
     showFeedback,
+    resolutionAnswered,
     isConfirming,
     handleConfirmResolution,
     handleFeedback };

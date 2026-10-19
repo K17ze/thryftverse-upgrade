@@ -86,7 +86,7 @@ export const editListingStyles = StyleSheet.create({
     fontSize: Typography.size.bodyLarge,
     fontFamily: Typography.family.regular,
     paddingVertical: Space.sm,
-    minHeight: Control.hit + Space.sm },
+    minHeight: Control.row + Space.sm },
   fieldInputDisabled: {
     opacity: 0.5 },
   hairline: {
@@ -97,7 +97,7 @@ export const editListingStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Space.sm + 2,
-    minHeight: Control.hit + Space.sm },
+    minHeight: Control.row + Space.sm },
   pickerRowInner: {
     flex: 1 },
   pickerValue: {

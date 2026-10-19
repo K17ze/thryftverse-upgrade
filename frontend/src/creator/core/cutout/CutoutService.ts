@@ -19,17 +19,19 @@
  * backend (server segmentation or a vetted native module) is installed.
  *
  * Capability matrix:
- *   automaticSegmentation: false  — requires backend installation
+ *   automaticSegmentation:  false — requires backend installation
  *   brushRefinement:        true  — Skia-based (Keep / Erase / Restore)
  *   maskCompositing:        true  — Skia-based alpha compositing
  *   featherEdge:            true  — Skia ImageFilter blur
  *   invertMask:             true  — Skia DstOut alpha invert
+ *   guidedEdgeRefinement:   true  — guided filter vs source luma (edge band only)
  *
  * The mask is stored as a separate PNG project asset and referenced
  * non-destructively from the media layer via MaskRef (spec 08).
  *
  * No new native dependencies are added.
  */
+import { Skia, type SkImage } from '@shopify/react-native-skia';
 import type { MaskRef } from '../projectStore/composition';
 import {
   createMaskSurface,
@@ -39,10 +41,15 @@ import {
   invertMask,
   exportMaskAsPng,
   isMaskRendererAvailable,
+  refineMaskWithGuide,
+  maskOpaqueBounds,
+  snapshotMaskImage,
+  applyAlphaImageToMask,
   type Point,
   type MaskStroke,
   type MaskSurface,
 } from './MaskRenderer';
+import type { AlphaBounds } from './maskRefinement';
 
 // ── Public types ────────────────────────────────────────────────────
 
@@ -62,6 +69,9 @@ export type CutoutCapability = {
   featherEdge: boolean;
   /** Mask alpha inversion. True — Skia DstOut. */
   invertMask: boolean;
+  /** Edge-aware refinement (guided filter against the source image).
+      True — Skia pixel round-trip + the maskRefinement pipeline. */
+  guidedEdgeRefinement: boolean;
 };
 
 /**
@@ -86,6 +96,9 @@ export type CutoutMask = {
  *     mask is applied non-destructively at render time).
  *   - `maskUri` is the exported mask PNG URI.
  *   - `maskRef` is the MaskRef metadata for the composition schema.
+ *   - `bounds` is the opaque bounding box of the kept region, in mask
+ *     pixels — lets a consumer size a pasted sticker to the subject
+ *     (see cutoutSticker.ts). Absent for degenerate/empty masks.
  */
 export interface CutoutResult {
   uri: string;
@@ -93,6 +106,7 @@ export interface CutoutResult {
   maskRef?: MaskRef;
   featherPx?: number;
   invert?: boolean;
+  bounds?: AlphaBounds;
 }
 
 /**
@@ -133,6 +147,7 @@ export class CutoutService {
       maskCompositing: skia,
       featherEdge: skia,
       invertMask: skia,
+      guidedEdgeRefinement: skia,
     };
   }
 
@@ -237,6 +252,92 @@ export class CutoutService {
   }
 
   /**
+   * Re-fit the mask boundary to the source image's edges (guided filter).
+   *
+   * Brush strokes follow the finger, not the subject — refinement re-fits
+   * the alpha inside the boundary band to the source's own luminance
+   * edges. Interior and background plateaus keep their exact alpha, so
+   * deliberate strokes are never second-guessed.
+   *
+   * Returns false when the pixel round-trip cannot run; the mask is left
+   * unchanged. Refinement is an enhancement, never a gate.
+   */
+  async refineEdges(
+    mask: CutoutMask,
+    sourceImageUri: string,
+    radiusPx = 6,
+  ): Promise<boolean> {
+    const session = _sessionMasks.get(mask.id);
+    if (!session) throw new Error(`Mask ${mask.id} not found in session.`);
+    try {
+      const data = await Skia.Data.fromURI(sourceImageUri);
+      const image = Skia.Image.MakeImageFromEncoded(data);
+      if (!image) return false;
+      const refined = refineMaskWithGuide(session.mask, image, radiusPx);
+      if (refined) session.edgeRefined = true;
+      return refined;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Seed the mask from an external image's alpha channel — the automatic
+   * candidate path (see cutoutCandidates.ts). The provider returns a
+   * transparent-PNG subject cutout; its alpha becomes the mask alpha so
+   * brush refinement and export run through the same pipeline as a
+   * hand-drawn mask (candidates are seeds, not a separate flow).
+   *
+   * `providerLabel` is recorded on the session and stamped onto the
+   * exported MaskRef's `modelVersion` as `server:<label>` — the audit
+   * trail says exactly which system produced the cutout (§8.3).
+   *
+   * Returns false when the image cannot be decoded or the pixel
+   * round-trip fails; the mask is left unchanged.
+   */
+  async importMaskFromImageAlpha(
+    mask: CutoutMask,
+    imageUri: string,
+    providerLabel?: string,
+  ): Promise<boolean> {
+    const session = _sessionMasks.get(mask.id);
+    if (!session) throw new Error(`Mask ${mask.id} not found in session.`);
+    try {
+      const data = await Skia.Data.fromURI(imageUri);
+      const image = Skia.Image.MakeImageFromEncoded(data);
+      if (!image) return false;
+      const applied = applyAlphaImageToMask(session.mask, image);
+      if (applied) {
+        mask.source = 'automatic';
+        session.providerLabel = providerLabel ?? 'unknown';
+      }
+      return applied;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Bounding box of the kept region — the seeded-crop extent of the
+   * cutout. Null when the mask is fully erased.
+   */
+  maskBounds(mask: CutoutMask): AlphaBounds | null {
+    const session = _sessionMasks.get(mask.id);
+    if (!session) return null;
+    return maskOpaqueBounds(session.mask);
+  }
+
+  /**
+   * Snapshot the live mask surface as an SkImage — for previews that
+   * must render the surface as it actually is (post-refinement), not as
+   * the stroke list describes it.
+   */
+  snapshotMask(mask: CutoutMask): SkImage | null {
+    const session = _sessionMasks.get(mask.id);
+    return session ? snapshotMaskImage(session.mask) : null;
+  }
+
+  /**
    * Export the current mask as a PNG file and return its local URI.
    * The caller stores this URI as a project asset and references it
    * non-destructively from the media layer via MaskRef.
@@ -268,11 +369,20 @@ export class CutoutService {
       strokeCount?: number;
     },
   ): MaskRef {
+    const session = _sessionMasks.get(mask.id);
     return {
       type: 'alpha-mask',
       uri: mask.maskAssetId,
       sourceAssetId: mask.mediaAssetId,
-      modelVersion: 'skia-brush-v1',
+      // Attribution, in priority order: a server-seeded mask names its
+      // provider ('server:<label>'); a refined brush mask is 'v2'; a
+      // plain brush mask is 'v1'. Audit metadata only — the fields carry
+      // no behavioural branch.
+      modelVersion: session?.providerLabel
+        ? `server:${session.providerLabel}`
+        : session?.edgeRefined
+          ? 'skia-brush-v2'
+          : 'skia-brush-v1',
       featherPx,
       invert,
       maskWidth: mask.width,
@@ -290,25 +400,23 @@ export class CutoutService {
   }
 
   /**
-   * Future: automatic subject segmentation.
+   * Automatic subject segmentation.
    *
-   * NOT IMPLEMENTED. Automatic segmentation requires a backend
-   * (server-side model or a vetted native module like
-   * expo-background-remover) that is not yet installed in this project.
-   * Until then, this method throws an honest error directing the user
-   * to brush-based selection (AGENTS.md §11 — never fake a capability).
+   * There is no ON-DEVICE segmentation backend in this build. The server
+   * candidate path lives in `cutoutCandidates.ts` (`probeCutoutProvider`
+   * + `requestCutoutCandidate` + `importMaskFromImageAlpha`) and is
+   * fail-closed on the backend's capability payload — when no provider
+   * is configured the UI renders no auto affordance at all.
    *
-   * Architecture for future backend integration:
-   *   1. Send the image URI to the segmentation endpoint.
-   *   2. Receive a binary alpha mask (PNG).
-   *   3. Load it into a MaskSurface via Skia.Image.MakeImageFromEncoded.
-   *   4. Return a CutoutMask with source: 'automatic'.
-   *   5. Brush refinement can then layer on top of the auto mask.
+   * This direct entry point remains honest: it throws rather than
+   * fabricating a mask. Callers wanting the auto path should go through
+   * the candidates module, which returns attributed errors.
    */
   async automaticSegment(_mediaAssetId: string): Promise<CutoutMask> {
     throw new Error(
-      'Automatic segmentation requires backend installation. ' +
-        'Use brush-based selection instead.',
+      'Automatic segmentation is not available on-device. ' +
+        'Probe the server provider via probeCutoutProvider(), ' +
+        'or use brush-based selection.',
     );
   }
 }
@@ -335,6 +443,9 @@ export function sourceChecksum(uri: string): string {
 interface MaskSession {
   mask: MaskSurface;
   strokes: MaskStroke[];
+  edgeRefined?: boolean;
+  /** Set when the mask was seeded by a server candidate — audit trail. */
+  providerLabel?: string;
 }
 
 const _sessionMasks = new Map<string, MaskSession>();

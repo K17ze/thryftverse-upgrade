@@ -22,7 +22,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingVertical: Space.sm,
     gap: Space.sm },
   stepHeaderLeft: {
@@ -78,7 +78,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
   validateBtnText: {
@@ -94,7 +94,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight },
-  multilineShort: { minHeight: Control.hit * 2, alignItems: 'flex-start' },
+  multilineShort: { minHeight: Control.row * 2, alignItems: 'flex-start' },
   instructionsInput: { minHeight: 156, alignItems: 'flex-start' },
   multilineInput: { textAlignVertical: 'top', paddingTop: Space.sm + Space.xs },
   fieldLabel: {
@@ -103,7 +103,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size },
   optionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.sm },
   option: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center',
     paddingHorizontal: Space.md - 2,
     borderRadius: Radius.md,
@@ -117,7 +117,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     fontSize: TypographyV2.body.size },
   optionTextActive: { color: colors.textInverse, fontFamily: Typography.family.semibold },
   choiceList: {},
-  choiceRow: { minHeight: Control.hit + Space.lg, flexDirection: 'row', alignItems: 'center', gap: Space.md },
+  choiceRow: { minHeight: Control.row + Space.lg, flexDirection: 'row', alignItems: 'center', gap: Space.md },
   choiceCopy: { flex: 1, gap: Space.xs - 2 },
   choiceTitle: {
     color: colors.textPrimary,
@@ -176,7 +176,7 @@ export function createBotBuilderStyles(colors: ThemeColors) {
     lineHeight: TypographyV2.meta.lineHeight - 1 },
   permissionList: {},
   permissionRow: { paddingVertical: Space.sm, gap: Space.xs, flexDirection: 'row', alignItems: 'center' },
-  permissionCopy: { flex: 1, minHeight: Control.hit, justifyContent: 'center' },
+  permissionCopy: { flex: 1, minHeight: Control.row, justifyContent: 'center' },
   permissionLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Space.sm },
   permissionTitle: {
     flex: 1,

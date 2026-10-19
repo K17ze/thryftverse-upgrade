@@ -109,7 +109,7 @@ export function createStyles(colors: ThemeColors) {
     },
     folderInfo: {
       flex: 1,
-      gap: 2,
+      gap: Space.xxs,
     },
     folderName: {
       fontFamily: Typography.family.semibold,
@@ -179,7 +179,7 @@ export function createStyles(colors: ThemeColors) {
     },
     itemPickInfo: {
       flex: 1,
-      gap: 2,
+      gap: Space.xxs,
     },
     itemPickTitle: {
       fontFamily: Typography.family.medium,
@@ -207,7 +207,7 @@ export function createStyles(colors: ThemeColors) {
       borderBottomColor: colors.borderSubtle,
     },
     quickMoveInfo: {
-      gap: 2,
+      gap: Space.xxs,
       marginBottom: Space.xs,
     },
     quickMoveTitle: {
@@ -293,13 +293,13 @@ export function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
       backgroundColor: colors.surface,
       paddingHorizontal: Space.sm,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.full,
       overflow: 'hidden',
     },
     folderNameBtn: {
       flex: 1,
-      minHeight: 44,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     // ── Drag-mode item rows ──
@@ -384,7 +384,7 @@ export function createStyles(colors: ThemeColors) {
       borderRadius: Radius.lg,
       alignItems: 'center',
       marginBottom: Space.sm,
-      minHeight: 44,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     manageConfirmDisabled: {
@@ -401,7 +401,7 @@ export function createStyles(colors: ThemeColors) {
       borderRadius: Radius.lg,
       alignItems: 'center',
       marginBottom: Space.sm,
-      minHeight: 44,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     manageDangerText: {
@@ -413,7 +413,7 @@ export function createStyles(colors: ThemeColors) {
       paddingVertical: Space.md,
       borderRadius: Radius.lg,
       alignItems: 'center',
-      minHeight: 44,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     manageCancelText: {

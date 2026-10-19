@@ -746,11 +746,11 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingVertical: Space.sm,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     toggleTextWrap: {
       flex: 1,
       paddingRight: Space.md,
-      gap: 2 },
+      gap: Space.xxs },
     toggleTitle: {
       fontFamily: Typography.family.semibold,
       fontSize: TypographyV2.body.size },
@@ -782,7 +782,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.xs },
     trackMetaInfo: {
       flex: 1,
-      gap: 2,
+      gap: Space.xxs,
       paddingRight: Space.md },
     trackTitle: {
       fontFamily: Typography.family.semibold,
@@ -831,7 +831,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,
       marginTop: Space.xs,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     previewBtnText: {
       fontFamily: Typography.family.semibold,
       fontSize: TypographyV2.body.size } });

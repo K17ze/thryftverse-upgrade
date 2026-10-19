@@ -4,6 +4,8 @@ import { Space, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { ScrimChrome } from '../../shared/scrimChrome';
 import { extractWaveform } from '../../core/audio';
 
 // ── Skia availability check (same pattern as DrawingCanvas /
@@ -69,7 +71,8 @@ export const WaveformTrack = React.memo(function WaveformTrack({
   height = DEFAULT_HEIGHT,
 }: WaveformTrackProps) {
   const { colors } = useAppTheme();
-  const barColor = color ?? colors.textMuted;
+  const { t } = useAppTranslation('creator');
+  const barColor = color ?? colors.scrimTextSecondary;
 
   // ── Async waveform extraction state ──
   const [extractedSamples, setExtractedSamples] = useState<number[] | undefined>(undefined);
@@ -150,34 +153,34 @@ export const WaveformTrack = React.memo(function WaveformTrack({
       ]}
       accessibilityLabel={
         isExtracting
-          ? 'Audio waveform track, extracting waveform'
+          ? t('composer.waveformExtracting')
           : extractError
-            ? "Audio waveform track, couldn't load waveform"
+            ? t('composer.waveformError')
             : hasSamples
-              ? 'Audio waveform track'
-              : 'Audio waveform track, no audio waveform'
+              ? t('composer.waveformTrack')
+              : t('composer.waveformEmpty')
       }
-      accessibilityHint="Displays the audio waveform for the clip"
+      accessibilityHint={t('composer.waveformHint')}
     >
       {isExtracting ? (
         // ── Loading state: small spinner while extracting ──
         <View style={waveStyles.loading}>
-          <ActivityIndicator size="small" color={colors.textMuted} />
+          <ActivityIndicator size="small" color={colors.scrimTextTertiary} />
         </View>
       ) : extractError ? (
         <View style={waveStyles.errorRow}>
-          <Text style={[waveStyles.errorText, { color: colors.textSecondary }]}>
-            Couldn't load waveform
+          <Text style={[waveStyles.errorText, { color: colors.scrimTextSecondary }]}>
+            {t('composer.waveformErrorText')}
           </Text>
           <Pressable
             onPress={handleRetryExtraction}
             style={waveStyles.errorRetry}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="Retry waveform extraction"
-            accessibilityHint="Retries loading the waveform"
+            accessibilityLabel={t('composer.waveformRetry')}
+            accessibilityHint={t('composer.waveformRetryHint')}
             accessibilityRole="button"
           >
-            <Text style={[waveStyles.errorRetryText, { color: colors.brand }]}>Retry</Text>
+            <Text style={[waveStyles.errorRetryText, { color: colors.brand }]}>{t('common:buttons.retry')}</Text>
           </Pressable>
         </View>
       ) : hasSamples && trackWidth > 0 ? (
@@ -204,7 +207,7 @@ export const WaveformTrack = React.memo(function WaveformTrack({
       ) : (
         // ── Honest empty state: flat line, no label needed ──
         <View style={waveStyles.empty}>
-          <View style={[waveStyles.flatLine, { backgroundColor: colors.textMuted }]} />
+          <View style={[waveStyles.flatLine, { backgroundColor: ScrimChrome.inactiveTrack }]} />
         </View>
       )}
     </View>

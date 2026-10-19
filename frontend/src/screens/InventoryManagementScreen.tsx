@@ -3,10 +3,13 @@ import {
   View,
   ScrollView,
   RefreshControl } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
+import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { EmptyState } from '../components/EmptyState';
@@ -21,6 +24,7 @@ import {
   useInventorySelection,
   useInventoryActions,
   useSellerPromotions } from '../hooks/inventory';
+import type { InventoryFilterTab, InventoryTabCounts } from '../hooks/inventory/types';
 import {
   InventorySearchBar,
   InventorySummaryRow,
@@ -28,16 +32,33 @@ import {
   InventorySortMenu,
   InventoryList,
   InventoryBulkActionsBar,
+  InventoryRowActionsSheet,
   BulkEditSheet,
   createInventoryScreenStyles } from '../components/inventory';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'InventoryManagement'>;
+
+/**
+ * Per-tab empty-state keys (eBay REA grammar: "You don't have any active
+ * items." / "You don't have any drafts." + "Start a listing" CTA).
+ * Resolved through the `inventory` i18n namespace.
+ */
+const EMPTY_STATE_KEYS: Record<InventoryFilterTab, { titleKey: string; ctaKey?: string }> = {
+  all: { titleKey: 'empty.all', ctaKey: 'empty.startListing' },
+  active: { titleKey: 'empty.active', ctaKey: 'empty.startListing' },
+  offers: { titleKey: 'empty.offers' },
+  paused: { titleKey: 'empty.paused' },
+  draft: { titleKey: 'empty.draft', ctaKey: 'empty.startListing' },
+  underReview: { titleKey: 'empty.underReview' },
+  sold: { titleKey: 'empty.sold' },
+};
 
 export default function InventoryManagementScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createInventoryScreenStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
   const { show: showToast } = useToast();
+  const { t: ti } = useAppTranslation('inventory');
   // The listing currently being promoted (drives the flat-fee sheet).
   const [promoteTarget, setPromoteTarget] = useState<ListingApiItem | null>(null);
   // Promotions management surface (full-screen modal, not a nav route).
@@ -84,6 +105,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     selectedIds,
     enterSelectionMode,
     toggleSelection,
+    setAllSelected,
     exitSelectionMode } = useInventorySelection();
 
   const {
@@ -95,9 +117,12 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     openBulkEdit,
     closeBulkEdit,
     handleBulkEdit,
+    rowActionsTarget,
+    openRowActions,
+    closeRowActions,
     handleEdit,
+    handleSellSimilar,
     handleTogglePause,
-    handleRelist,
     handleDelete,
     handleBulkPause,
     handleBulkDelete } = useInventoryActions({
@@ -113,23 +138,43 @@ export default function InventoryManagementScreen({ navigation }: Props) {
     [listings, selectedIds],
   );
 
+  /**
+   * Tab counts (eBay "Active (12)"). Status buckets come from the server
+   * totals when available and fall back to the loaded page — the partial
+   * note in the summary strip discloses that scope. 'offers' and
+   * 'underReview' have no totals bucket, so they count the loaded set,
+   * which is exactly what the tab reveals when tapped.
+   */
+  const tabCounts = useMemo<InventoryTabCounts>(() => ({
+    all: summary.total,
+    active: summary.active,
+    sold: summary.sold,
+    paused: summary.paused,
+    draft: summary.draft,
+    offers: listings.filter((l) => (l.engagement?.activeOfferCount ?? 0) > 0).length,
+    underReview: listings.filter((l) => l.status === 'risk_pending').length,
+  }), [summary, listings]);
+
+  const allSelected = filteredListings.length > 0
+    && filteredListings.every((l) => selectedIds.has(l.id));
+
   // ── States ──
   if (isLoading) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Inventory" onBack={() => navigation.goBack()} />}>
-        <FlagshipState variant="loading" title="Loading inventory..." />
+      <FlagshipScreen header={<FlagshipHeader title={t('inventory.title')} onBack={() => navigation.goBack()} />}>
+        <FlagshipState variant="loading" title={t('inventory.loading')} />
       </FlagshipScreen>
     );
   }
 
   if (error && listings.length === 0) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Inventory" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('inventory.title')} onBack={() => navigation.goBack()} />}>
         <FlagshipState
           variant={isOffline ? 'offline' : 'error'}
-          title={isOffline ? 'You are offline' : 'Could not load inventory'}
+          title={isOffline ? t('inventory.offlineTitle') : t('inventory.loadErrorTitle')}
           subtitle={error}
-          actionLabel="Try again"
+          actionLabel={t('inventory.retry')}
           onAction={() => void load()}
         />
       </FlagshipScreen>
@@ -137,12 +182,13 @@ export default function InventoryManagementScreen({ navigation }: Props) {
   }
 
   const showFilteredEmpty = listings.length > 0 && filteredListings.length === 0;
+  const emptyKeys = EMPTY_STATE_KEYS[activeFilter];
 
   return (
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Inventory"
+          title={t('inventory.title')}
           onBack={() => navigation.goBack()}
           rightAction={
             <View style={styles.headerActions}>
@@ -150,19 +196,19 @@ export default function InventoryManagementScreen({ navigation }: Props) {
                 style={styles.headerAction}
                 onPress={() => setPromotionsOpen(true)}
                 accessibilityRole="button"
-                accessibilityLabel="Manage promotions"
+                accessibilityLabel={t('inventory.managePromotions')}
                 hapticFeedback="light"
               >
-                <Ionicons name="megaphone-outline" size={22} color={colors.textPrimary} />
+                <AppIcon name="megaphone-outline" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
               </AnimatedPressable>
               <AnimatedPressable
                 style={styles.headerAction}
                 onPress={() => navigation.navigate('Sell')}
                 accessibilityRole="button"
-                accessibilityLabel="Create new listing"
+                accessibilityLabel={t('inventory.createListing')}
                 hapticFeedback="light"
               >
-                <Ionicons name="add-circle-outline" size={24} color={colors.textPrimary} />
+                <AppIcon name="add-circle-outline" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
               </AnimatedPressable>
             </View>
           }
@@ -190,10 +236,12 @@ export default function InventoryManagementScreen({ navigation }: Props) {
           />
         ) : null}
 
-        {/* ── Filter tabs — underline indicator (InboxScreen segment rail pattern) ── */}
+        {/* ── Filter tabs — underline indicator (eBay seller-listings rail,
+            counts included per seller_hub_lists_filter_all "All (%1$s)") ── */}
         <InventoryFilterRail
           activeFilter={activeFilter}
           onSelectFilter={setActiveFilter}
+          counts={tabCounts}
           colors={colors}
           styles={styles}
         />
@@ -216,9 +264,9 @@ export default function InventoryManagementScreen({ navigation }: Props) {
           >
             <EmptyState
               icon="bag-handle-outline"
-              title="No listings yet"
-              subtitle="Create your first listing to start selling."
-              ctaLabel="Create listing"
+              title={t('inventory.emptyTitle')}
+              subtitle={t('inventory.emptySubtitle')}
+              ctaLabel={t('inventory.emptyCta')}
               onCtaPress={() => navigation.navigate('Sell')}
             />
           </ScrollView>
@@ -226,8 +274,14 @@ export default function InventoryManagementScreen({ navigation }: Props) {
           <View style={styles.filteredEmptyWrap}>
             <EmptyState
               icon="filter-outline"
-              title="No items match this filter"
-              subtitle={searchQuery ? `No results for "${searchQuery}" in ${activeFilter}.` : `No ${activeFilter} listings.`}
+              title={searchQuery
+                ? t('inventory.filteredEmptyTitle')
+                : ti(emptyKeys.titleKey)}
+              subtitle={searchQuery
+                ? t('inventory.filteredEmptySearch', { query: searchQuery, filter: activeFilter })
+                : undefined}
+              ctaLabel={!searchQuery && emptyKeys.ctaKey ? ti(emptyKeys.ctaKey) : undefined}
+              onCtaPress={!searchQuery && emptyKeys.ctaKey ? () => navigation.navigate('Sell') : undefined}
               density="compact"
             />
           </View>
@@ -247,13 +301,9 @@ export default function InventoryManagementScreen({ navigation }: Props) {
                 navigation.navigate('ManageListing', { itemId: item.id });
               }
             }}
-            onEdit={handleEdit}
-            onPromote={setPromoteTarget}
+            onOverflow={openRowActions}
             livePromotions={promotions.liveByListingId}
             onManagePromotions={() => setPromotionsOpen(true)}
-            onTogglePause={handleTogglePause}
-            onRelist={handleRelist}
-            onDelete={handleDelete}
             onToggleSelect={toggleSelection}
             isRefreshing={isRefreshing}
             onRefresh={() => {
@@ -269,19 +319,37 @@ export default function InventoryManagementScreen({ navigation }: Props) {
         )}
       </View>
 
-      {/* ── Bulk actions bar ── */}
+      {/* ── Bulk actions bar — eBay "N of M selected" + verb grammar ── */}
       {selectionMode ? (
         <InventoryBulkActionsBar
           selectedCount={selectedIds.size}
+          totalCount={filteredListings.length}
+          allSelected={allSelected}
+          onSelectAll={() => setAllSelected(filteredListings.map((l) => l.id), !allSelected)}
           onEdit={openBulkEdit}
           onPause={() => void handleBulkPause(false)}
           onResume={() => void handleBulkPause(true)}
           onDelete={handleBulkDelete}
-          onCancel={exitSelectionMode}
+          onDone={exitSelectionMode}
           colors={colors}
           styles={styles}
         />
       ) : null}
+
+      {/* ── Row overflow sheet — Edit / Pause|Resume / Sell similar /
+          Promote / End listing, gated on the row's real lifecycle. ── */}
+      <InventoryRowActionsSheet
+        listing={rowActionsTarget}
+        promotion={
+          rowActionsTarget ? promotions.liveByListingId.get(rowActionsTarget.id) ?? null : null
+        }
+        onDismiss={closeRowActions}
+        onEdit={handleEdit}
+        onTogglePause={(item) => void handleTogglePause(item)}
+        onSellSimilar={handleSellSimilar}
+        onPromote={setPromoteTarget}
+        onDelete={handleDelete}
+      />
 
       {/* ── Flat-fee promotion sheet — labelled Sponsored slots, daily charge ── */}
       <PromoteListingSheet
@@ -291,7 +359,7 @@ export default function InventoryManagementScreen({ navigation }: Props) {
           promoteTarget ? promotions.liveByListingId.get(promoteTarget.id) ?? null : null
         }
         onCreated={() => {
-          showToast('Promotion started — your listing will appear in Sponsored slots', 'success');
+          showToast(t('inventory.promotionStarted'), 'success');
           void promotions.refresh();
         }}
         onManagePromotions={() => {

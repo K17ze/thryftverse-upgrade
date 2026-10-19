@@ -46,6 +46,10 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
   const routePrice = typeof route.params?.price === 'number' ? route.params.price : null;
   const routeCategory = route.params?.categoryId;
   const routePhoto = route.params?.photoUri;
+  // The create response carries the committed status — 'risk_pending' when
+  // the publish was held by risk/moderation. Route params are the first
+  // source of truth; the listing fetch refines it.
+  const routeStatus = route.params?.status;
   const smartSellEnabled = route.params?.smartSellEnabled === true;
 
   const [backendListing, setBackendListing] = React.useState<any>(null);
@@ -68,7 +72,10 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
   }, [refreshListings, queryClient, listingId, currentUserId]);
 
   React.useEffect(() => {
-    if (!listingId) return;
+    if (!listingId) {
+      setIsLoading(false);
+      return;
+    }
     let cancelled = false;
     const fetch = async () => {
       try {
@@ -86,18 +93,35 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
     return () => { cancelled = true; };
   }, [listingId]);
 
-  const listingTitle = backendListing?.title || routeTitle || 'your listing';
+  const listingTitle = backendListing?.title || routeTitle || t('listingSuccess.yourListing');
   const listingPriceRaw = backendListing?.priceGbp ?? routePrice;
   const listingPrice = listingPriceRaw != null ? formatFromFiat(listingPriceRaw, 'GBP', { displayMode: 'fiat' }) : null;
   const listingCategory = backendListing?.category || routeCategory;
   const listingPhoto = backendListing?.imageUrl || routePhoto;
 
-  const status = backendListing?.status ?? 'active';
+  // Status precedence: the fresh GET wins; the create response (route
+  // param) is the fallback. Never default to 'active' — a held publish must
+  // not render "Live now", and an unknown status shows as "checking", not
+  // a fabricated success state.
+  const status = backendListing?.status ?? routeStatus ?? null;
   const isActive = status === 'active';
   const isPaused = status === 'paused';
   const isSold = status === 'sold';
-  const statusLabel = isActive ? 'Live now' : isPaused ? 'Paused' : isSold ? 'Sold' : status;
-  const statusTone = isActive ? 'success' : isPaused ? 'pending' : isSold ? 'delivered' : 'pending';
+  const isRiskPending = status === 'risk_pending';
+  const statusLabel = !status
+    ? t('listingSuccess.status.checking')
+    : isActive
+    ? t('listingSuccess.status.live')
+    : isPaused
+      ? t('listingSuccess.status.paused')
+      : isSold
+        ? t('listingSuccess.status.sold')
+        : isRiskPending
+          ? t('listingSuccess.status.underReview')
+          : status === 'draft'
+            ? t('listingSuccess.status.draft')
+            : status;
+  const statusTone = isActive ? 'success' : isPaused || isRiskPending ? 'pending' : isSold ? 'delivered' : 'pending';
 
   const handleShare = React.useCallback(async () => {
     if (!listingId) return;
@@ -108,9 +132,9 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
           url: Platform.OS === 'ios' ? url : undefined,
           message:
             Platform.OS === 'android'
-              ? `Check out "${listingTitle}" on Thryftverse\n${url}`
-              : `Check out "${listingTitle}" on Thryftverse` },
-        { dialogTitle: 'Share listing' }
+              ? `${t('listingSuccess.shareMessage', { title: listingTitle })}\n${url}`
+              : t('listingSuccess.shareMessage', { title: listingTitle }) },
+        { dialogTitle: t('listingSuccess.shareTitle') }
       );
     } catch {
       // User cancelled share
@@ -147,18 +171,34 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
         {/* Celebration Header */}
         <View style={styles.heroSection}>
           <AppIcon name="checkmark" size={IconSize.xl} color="brand" glyphStyle={styles.heroIcon} accessible={false} />
-          <Text style={styles.heroBigText}>Published</Text>
+          <Text style={styles.heroBigText}>
+            {isActive ? t('listingSuccess.hero.published') : t('listingSuccess.hero.submitted')}
+          </Text>
           <Text style={styles.heroSubText}>
-            {isActive ? 'Your item is now live on Thryftverse.' : isPaused ? 'Your listing is paused and hidden from buyers.' : isSold ? 'Your item has been marked as sold.' : 'Your listing has been created.'}
+            {isActive
+              ? t('listingSuccess.hero.liveBody')
+              : isPaused
+                ? t('listingSuccess.hero.pausedBody')
+                : isSold
+                  ? t('listingSuccess.hero.soldBody')
+                  : isRiskPending
+                    ? t('listingSuccess.hero.underReviewBody')
+                    : t('listingSuccess.hero.createdBody')}
           </Text>
           {listingPrice ? (
             <Text style={styles.heroMicroCopy}>{listingPrice}</Text>
           ) : null}
         </View>
 
-        {/* Published status */}
+        {/* Published status — while the fresh GET is still in flight and no
+            route status was supplied, show a neutral pending pill instead of
+            flashing "Live now" for a listing that may be risk-held. */}
         <View style={styles.statusRow}>
-          <AppStatusPill variant="block" tone={statusTone} label={statusLabel} icon="checkmark-circle" />
+          {isLoading && listingId && !routeStatus ? (
+            <AppStatusPill variant="block" tone="pending" label={t('listingSuccess.status.checking')} icon="time-outline" />
+          ) : (
+            <AppStatusPill variant="block" tone={statusTone} label={statusLabel} icon={!status ? 'time-outline' : 'checkmark-circle'} />
+          )}
           {listingId ? (
             <Text style={styles.idText} numberOfLines={1}>
               {listingId}
@@ -189,12 +229,12 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
             </View>
           )}
           <View style={styles.summaryBody}>
-            <Text style={styles.summaryLabel}>published listing</Text>
+            <Text style={styles.summaryLabel}>{t('listingSuccess.summaryLabel')}</Text>
             <Text style={styles.summaryTitle} numberOfLines={2}>
               {listingTitle}
             </Text>
             <Text style={styles.summaryMeta}>
-              {listingPrice || 'price pending'}
+              {listingPrice || t('listingSuccess.pricePending')}
               {listingCategory ? ` • ${listingCategory}` : ''}
             </Text>
           </View>
@@ -207,9 +247,9 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
             <ElevatedSurface variant="surface" style={styles.smartSellBanner}>
               <AppIcon name="trending-up-outline" size={18} color="brand" accessible={false} />
               <View style={styles.smartSellBannerBody}>
-                <Text style={styles.smartSellBannerTitle}>Smart Sell enabled (demo)</Text>
+                <Text style={styles.smartSellBannerTitle}>{t('listingSuccess.smartSell.title')}</Text>
                 <Text style={styles.smartSellBannerText}>
-                  Auto-negotiation settings are illustrative — no offers will be auto-accepted until a real backend is connected.
+                  {t('listingSuccess.smartSell.body')}
                 </Text>
               </View>
             </ElevatedSurface>
@@ -234,7 +274,7 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
                   accessible={false}
                 />
               </View>
-              <Text style={styles.actionText}>view listing</Text>
+              <Text style={styles.actionText}>{t('listingSuccess.actions.viewListing')}</Text>
             </View>
             <AppIcon
               name="chevron-forward"
@@ -260,7 +300,7 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
                   accessible={false}
                 />
               </View>
-              <Text style={styles.actionText}>manage listing</Text>
+              <Text style={styles.actionText}>{t('listingSuccess.actions.manageListing')}</Text>
             </View>
             <AppIcon
               name="chevron-forward"
@@ -286,7 +326,7 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
                   accessible={false}
                 />
               </View>
-              <Text style={styles.actionText}>share listing</Text>
+              <Text style={styles.actionText}>{t('listingSuccess.actions.shareListing')}</Text>
             </View>
             <AppIcon
               name="chevron-forward"
@@ -311,7 +351,7 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
                 accessible={false}
               />
             </View>
-            <Text style={styles.actionText}>create another listing</Text>
+            <Text style={styles.actionText}>{t('listingSuccess.actions.createAnother')}</Text>
           </View>
           <AppIcon
             name="chevron-forward"
@@ -335,7 +375,7 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
                 accessible={false}
               />
             </View>
-            <Text style={styles.actionText}>back to feed</Text>
+            <Text style={styles.actionText}>{t('listingSuccess.actions.backToFeed')}</Text>
           </View>
           <AppIcon name="arrow-forward" size={IconSize.sm} color="textMuted" accessible={false} />
         </AnimatedPressable>
@@ -347,23 +387,23 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
         <View style={styles.tipsCard}>
           <View style={styles.tipsHeader}>
             <AppIcon name="bulb-outline" size={IconSize.sm} color="brand" accessible={false} />
-            <Text style={styles.tipsTitle}>Tips for selling faster</Text>
+            <Text style={styles.tipsTitle}>{t('listingSuccess.tips.title')}</Text>
           </View>
           <View style={styles.tipRow}>
             <AppIcon name="camera-outline" size={IconSize.micro} color="textMuted" accessible={false} />
-            <Text style={styles.tipText}>Add clear, well-lit photos from multiple angles</Text>
+            <Text style={styles.tipText}>{t('listingSuccess.tips.photos')}</Text>
           </View>
           <View style={styles.tipRow}>
             <AppIcon name="cash-outline" size={IconSize.micro} color="textMuted" accessible={false} />
-            <Text style={styles.tipText}>Price competitively — check similar sold items</Text>
+            <Text style={styles.tipText}>{t('listingSuccess.tips.pricing')}</Text>
           </View>
           <View style={styles.tipRow}>
             <AppIcon name="chatbubble-outline" size={IconSize.micro} color="textMuted" accessible={false} />
-            <Text style={styles.tipText}>Respond quickly to buyer questions and offers</Text>
+            <Text style={styles.tipText}>{t('listingSuccess.tips.responses')}</Text>
           </View>
           <View style={styles.tipRow}>
             <AppIcon name="share-outline" size={IconSize.micro} color="textMuted" accessible={false} />
-            <Text style={styles.tipText}>Share your listing on social media for more reach</Text>
+            <Text style={styles.tipText}>{t('listingSuccess.tips.share')}</Text>
           </View>
         </View>
 
@@ -381,7 +421,7 @@ export default function ListingSuccessScreen({ navigation, route }: Props) {
               accessible={false}
             />
             <Text style={styles.supportLinkText}>
-              Need help? Visit the Help Centre
+              {t('listingSuccess.support')}
             </Text>
           </AnimatedPressable>
         </View>
@@ -505,7 +545,7 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: Space.md,
     borderBottomWidth: Stroke.standard,
     borderBottomColor: colors.border,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   actionLeft: {
     flexDirection: 'row',
     alignItems: 'center',

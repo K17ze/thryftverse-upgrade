@@ -16,9 +16,10 @@ import {
   resolveStageCaption,
   describeExtensionBudget,
   formatExtensionBudget,
+  isWinningViewer,
   LIVE_LOT_MAX_EXTENSIONS,
 } from './livestreamUtils';
-import type { LiveStreamChatMessage } from '../../services/liveShoppingApi';
+import type { LiveLot, LiveStreamChatMessage } from '../../services/liveShoppingApi';
 
 const chat = (overrides: Partial<LiveStreamChatMessage> = {}): LiveStreamChatMessage => ({
   id: 'msg-1',
@@ -111,21 +112,86 @@ describe('the stage caption resolves through the catalogue (resolveStageCaption)
 });
 
 describe('the anti-snipe budget wording (extension count)', () => {
+  // Stub translator that resolves keys the way the real catalogue does —
+  // helpers must name a key + interpolate, never write English inline.
+  const catalogueT = (key: string, options?: Record<string, unknown>) => {
+    switch (key) {
+      case 'extension.remaining':
+        return `ext ${options?.count}/${options?.max}`;
+      case 'extension.final':
+        return 'final';
+      case 'extension.a11yRemaining':
+        return `extended ${options?.count} of ${options?.max} times`;
+      case 'extension.a11yFinal':
+        return 'extension budget exhausted';
+      default:
+        return key;
+    }
+  };
+
   it('an un-extended lot says nothing', () => {
-    expect(formatExtensionBudget(null)).toBeNull();
-    expect(formatExtensionBudget(undefined)).toBeNull();
-    expect(formatExtensionBudget(0)).toBeNull();
-    expect(describeExtensionBudget(0)).toBeNull();
+    expect(formatExtensionBudget(null, catalogueT)).toBeNull();
+    expect(formatExtensionBudget(undefined, catalogueT)).toBeNull();
+    expect(formatExtensionBudget(0, catalogueT)).toBeNull();
+    expect(describeExtensionBudget(0, catalogueT)).toBeNull();
   });
 
   it('the compressed suffix and the spoken grammar agree on the budget', () => {
-    expect(formatExtensionBudget(1)).toBe(`ext 1/${LIVE_LOT_MAX_EXTENSIONS}`);
-    expect(describeExtensionBudget(1)).toBe(`extended 1 of ${LIVE_LOT_MAX_EXTENSIONS} times`);
+    expect(formatExtensionBudget(1, catalogueT)).toBe(`ext 1/${LIVE_LOT_MAX_EXTENSIONS}`);
+    expect(describeExtensionBudget(1, catalogueT)).toBe(`extended 1 of ${LIVE_LOT_MAX_EXTENSIONS} times`);
   });
 
   it('the last extension is named as final, not as one more of many', () => {
-    expect(formatExtensionBudget(LIVE_LOT_MAX_EXTENSIONS)).toBe('final');
-    expect(formatExtensionBudget(LIVE_LOT_MAX_EXTENSIONS + 2)).toBe('final');
-    expect(describeExtensionBudget(LIVE_LOT_MAX_EXTENSIONS)).toBe('extension budget exhausted');
+    expect(formatExtensionBudget(LIVE_LOT_MAX_EXTENSIONS, catalogueT)).toBe('final');
+    expect(formatExtensionBudget(LIVE_LOT_MAX_EXTENSIONS + 2, catalogueT)).toBe('final');
+    expect(describeExtensionBudget(LIVE_LOT_MAX_EXTENSIONS, catalogueT)).toBe('extension budget exhausted');
+  });
+
+  it('every extension key the helpers can name exists in the live viewer catalogue', () => {
+    const cataloguePath = fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url));
+    const en = JSON.parse(readFileSync(cataloguePath, 'utf8').replace(/^﻿/, ''));
+    const namespace = en.liveStreamViewer?.extension;
+    for (const key of ['remaining', 'final', 'a11yRemaining', 'a11yFinal']) {
+      const value = namespace?.[key];
+      expect(typeof value, `extension.${key} must be catalogued copy`).toBe('string');
+      expect((value as string).trim().length, `extension.${key} must not be empty`).toBeGreaterThan(2);
+    }
+  });
+});
+
+const soldLot = (overrides: Partial<LiveLot> = {}): LiveLot => ({
+  id: 'lot-1',
+  listingId: 'listing-1',
+  title: 'Vintage chore jacket',
+  imageUri: '',
+  startingPrice: 40,
+  currentPrice: 55,
+  bidCount: 3,
+  status: 'sold',
+  ...overrides,
+});
+
+describe('the winner rule only crowns the real winner (isWinningViewer)', () => {
+  it('the sold lot crowns the viewer whose id the engine recorded', () => {
+    // lot.sold carries winnerId — the liveLotEngine's authoritative winner.
+    expect(isWinningViewer(soldLot({ winnerId: 'viewer-1' }), 'viewer-1')).toBe(true);
+    expect(isWinningViewer(soldLot({ winnerId: 'viewer-1' }), 'viewer-9')).toBe(false);
+  });
+
+  it('a sold lot never crowns a signed-out viewer', () => {
+    expect(isWinningViewer(soldLot({ winnerId: 'viewer-1' }), null)).toBe(false);
+    expect(isWinningViewer(soldLot({ winnerId: 'viewer-1' }), undefined)).toBe(false);
+  });
+
+  it('the demo "me" marker still resolves, and the demo "You" fallback holds', () => {
+    expect(isWinningViewer(soldLot({ winnerId: 'me' }), 'viewer-1')).toBe(true);
+    expect(isWinningViewer(soldLot({ currentHighBidder: 'You' }), 'viewer-1')).toBe(true);
+  });
+
+  it('a lot that is not sold crowns nobody — a matching winnerId is ignored', () => {
+    for (const status of ['upcoming', 'active', 'passed'] as const) {
+      expect(isWinningViewer(soldLot({ status, winnerId: 'viewer-1' }), 'viewer-1')).toBe(false);
+    }
+    expect(isWinningViewer(null, 'viewer-1')).toBe(false);
   });
 });

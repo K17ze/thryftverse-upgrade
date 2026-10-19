@@ -6,7 +6,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useA11yAudit } from '../hooks/useA11yAudit';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { haptics } from '../utils/haptics';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
   MakeOfferItemSummary,
   MakeOfferPriceSection,
@@ -24,6 +24,7 @@ import {
 type Props = NativeStackScreenProps<RootStackParamList, 'MakeOffer'>;
 
 export default function MakeOfferScreen({ navigation, route }: Props) {
+  const { t } = useAppTranslation('offers');
   const a11yRef = useRef<any>(null);
   useA11yAudit(a11yRef, 'MakeOfferScreen');
   const { itemId, price, title } = route.params ?? {};
@@ -68,7 +69,9 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
     applyQuickOffer,
     handleReviewOffer,
     handleSendOffer,
-    handleMessageSeller } = useMakeOfferSubmission({
+    handleMessageSeller,
+    offerFloorGbp,
+    isOfferBelowFloor } = useMakeOfferSubmission({
     navigation,
     itemId,
     // Live fetched price wins over the (possibly stale) route param for
@@ -91,7 +94,7 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
       ref={a11yRef}
       header={
         <FlagshipHeader
-          title={isCounterOffer ? t('makeOffer.header.counterOffer') : t('makeOffer.header.makeOffer')}
+          title={isCounterOffer ? t('offers:make.header.counterOffer') : t('offers:make.header.makeOffer')}
           onBack={() => navigation.goBack()}
           backIcon="close"
         />
@@ -118,6 +121,9 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           offerPrice={offerPrice}
           numericOfferGbp={numericOfferGbp}
           discountPct={discountPct}
+          offerFloorGbp={offerFloorGbp}
+          isOfferBelowFloor={isOfferBelowFloor}
+          onMessageSeller={handleMessageSeller}
           onChangeOffer={handleOfferChange}
           onQuickOffer={applyQuickOffer}
         />
@@ -185,7 +191,9 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           numericOfferGbp={numericOfferGbp}
           title={title}
           isSubmitting={isSubmitting}
+          isOfferBelowFloor={isOfferBelowFloor}
           onReview={handleReviewOffer}
+          onMessageSeller={handleMessageSeller}
         />
       )}
     </FlagshipScreen>

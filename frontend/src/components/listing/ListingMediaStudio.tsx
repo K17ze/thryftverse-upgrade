@@ -11,19 +11,21 @@ import { Image as ExpoImage } from 'expo-image';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, AspectRatio, Control } from '../../theme/designTokens';
+import { Space, Radius, AspectRatio, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { SortablePhotoStrip } from '../SortablePhotoStrip';
 import { FocalImage } from '../media/FocalImage';
 import { CreatorCropSheet } from '../../creator/surfaces/CreatorCropSheet';
-import { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
+import type { CropResult } from '../../creator/surfaces/cropSheet/cropSheetShared';
+import type { ListingMediaDraftItem, MediaEditResult } from '../../utils/mediaUploadAsset';
 import { UploadQueueItem } from '../../services/mediaUploadQueue';
 import { isVideoUri } from '../../utils/media';
 import { useVideoPoster } from '../../platform/media/videoPoster';
 import { Video, ResizeMode } from '../compat/Video';
 import { UploadProgressRing, type ItemStatus } from './UploadProgressRing';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 const THUMB_SIZE = 80;
 
@@ -48,12 +50,13 @@ interface ListingMediaStudioProps {
   /** When true, the upload queue is paused due to no connectivity. */
   isOffline?: boolean;
   /**
-   * Called when the user applies a crop/rotate/flip transform to an item.
-   * The host replaces the item's URI with the transformed result. A
-   * focal-point change passes the item's current URI so hosts can store
-   * the point without re-queueing the upload.
+   * Called when the user applies a crop/rotate/flip transform to an item —
+   * the typed edit result (the CroppingInfo analog, docs 121 §C.2 / D14),
+   * not a bare URI. The host replaces the item's URI only when `edit.uri`
+   * differs; a focal-only result passes the current URI so upload state is
+   * left intact.
    */
-  onTransformItem?: (itemId: string, transformedUri: string, focalPoint?: { x: number; y: number }) => void;
+  onTransformItem?: (itemId: string, edit: MediaEditResult) => void;
 }
 
 function getItemStatus(
@@ -156,6 +159,7 @@ export function ListingMediaStudio({
   isOffline = false,
   onTransformItem }: ListingMediaStudioProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('common');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
   const { width: screenWidth } = useWindowDimensions();
@@ -252,22 +256,19 @@ export function ListingMediaStudio({
 
   const coverEditable = coverItem ? canEditItem(coverItem, coverStatus) : false;
 
-  // Crop-sheet completion → existing host contract: the host replaces the
-  // item's URI with the transformed result. The final focal point is already
-  // persisted — the sheet emits onFocalPointChange before onCropComplete —
-  // and a render-time capture here would be staler than that emission.
-  const handleCropComplete = useCallback((newUri: string) => {
+  // Crop-sheet completion → the typed edit result (output uri + measured
+  // output dims + confirmed output-space focal), delivered atomically by the
+  // sheet. The host stores it as the item's `editResult` — crop info as a
+  // first-class model, not a side-channel URI.
+  const handleCropComplete = useCallback((result: CropResult) => {
     if (!onTransformItem || !cropTarget) return;
-    onTransformItem(cropTarget.id, newUri);
+    onTransformItem(cropTarget.id, {
+      uri: result.uri,
+      width: result.width,
+      height: result.height,
+      focalPoint: result.focalPoint });
     haptic.success();
   }, [onTransformItem, cropTarget, haptic]);
-
-  // Focal taps persist through the same host contract; passing the item's
-  // current URI keeps the transform a no-op so upload state is untouched.
-  const handleFocalChange = useCallback((point: { x: number; y: number }) => {
-    if (!onTransformItem || !cropTarget) return;
-    onTransformItem(cropTarget.id, cropTarget.uri, point);
-  }, [onTransformItem, cropTarget]);
 
   // Resolve the crop source before opening the sheet — a no-op for file://
   // and content://, a temp-file copy for library URIs. If staging fails
@@ -348,7 +349,7 @@ export function ListingMediaStudio({
           reducedMotion={reducedMotion}
           isOffline={isOffline}
           onRetry={() => handleRetry(item.id)}
-          retryLabel={`Retry upload for ${isVideo ? 'video' : 'photo'} ${index + 1}`}
+          retryLabel={t('mediaUpload.retryItem', { kind: t(isVideo ? 'mediaUpload.video' : 'mediaUpload.photo'), position: index + 1 })}
         />
 
         {editable && (
@@ -411,7 +412,7 @@ export function ListingMediaStudio({
           reducedMotion={reducedMotion}
           isOffline={isOffline}
           onRetry={() => handleRetry(coverItem.id)}
-          retryLabel={`Retry upload for cover ${isCoverVideo ? 'video' : 'photo'}`}
+          retryLabel={t('mediaUpload.retryCoverItem', { kind: t(isCoverVideo ? 'mediaUpload.video' : 'mediaUpload.photo') })}
         />
 
         {coverCanRemove && (
@@ -437,6 +438,13 @@ export function ListingMediaStudio({
             </View>
           </Pressable>
         )}
+
+        {/* Cover tag — eBay's `listing_photos_main_photo_tag` ("Main"): the
+            first photo leads the listing, and the tag says so on the object
+            itself instead of in helper copy. */}
+        <View style={styles.coverTag} pointerEvents="none">
+          <Text style={styles.coverTagText}>{t('listingMedia.coverTag')}</Text>
+        </View>
       </View>
 
       {/* ── Thumbnail rail ── */}
@@ -466,12 +474,17 @@ export function ListingMediaStudio({
       ) : null}
 
       {/* ── Quiet action row ── */}
+      {/* Photo-count affordance (eBay `photo %1$d of %2$d`): the cap is a
+          product fact the seller should see before they hit it — a muted
+          counter pinned to the row's trailing edge. When the cap is reached,
+          "Add more" retires and the hint below states the remedy, matching
+          eBay's "Delete a photo to add more" limit copy. */}
       <View style={styles.studioActions}>
         {items.length < maxCount && (
           <Pressable
             style={styles.studioActionBtn}
             onPress={handlePickLibrary}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
             accessibilityRole="button"
             accessibilityLabel="Add more photos from library"
           >
@@ -482,14 +495,25 @@ export function ListingMediaStudio({
         <Pressable
           style={styles.studioActionBtn}
           onPress={handlePickCamera}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel="Take photo with camera"
         >
           <AppIcon name="camera" size={IconSize.sm} color="textMuted" accessible={false} />
           <Text style={styles.studioActionText}>Take photo</Text>
         </Pressable>
+        <View style={styles.studioActionsSpacer} />
+        <Text
+          style={styles.photoCount}
+          accessibilityLabel={t('listingMedia.photoCountA11y', { count: items.length, max: maxCount })}
+        >
+          {t('listingMedia.photoCount', { count: items.length, max: maxCount })}
+        </Text>
       </View>
+
+      {items.length >= maxCount ? (
+        <Text style={styles.mediaHint}>{t('listingMedia.limitReached')}</Text>
+      ) : null}
 
       {/* Overall media validation error (not asset-specific) */}
       {errorText ? (
@@ -502,7 +526,6 @@ export function ListingMediaStudio({
           visible
           imageUri={cropSheetUri}
           focalPoint={cropTarget.focalPoint}
-          onFocalPointChange={handleFocalChange}
           onClose={() => {
             setCropSheetUri(null);
             setCropTargetId(null);
@@ -540,7 +563,7 @@ function createStyles(colors: ThemeColors, screenWidth: number, coverHeight: num
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.xs },
   emptyCameraText: {
     fontSize: TypographyV2.body.size,
@@ -581,6 +604,22 @@ function createStyles(colors: ThemeColors, screenWidth: number, coverHeight: num
     textShadowColor: colors.mediaOverlayShadow,
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4 },
+  /* Cover tag — small scrim-backed label (the media-contrast grammar used
+     for the play badge), bottom-left so it never fights the remove/edit
+     controls on the right edge. */
+  coverTag: {
+    position: 'absolute',
+    bottom: Space.sm,
+    left: Space.sm,
+    borderRadius: Radius.sm,
+    backgroundColor: colors.overlay,
+    paddingHorizontal: Space.xs,
+    paddingVertical: Space.xxs },
+  coverTagText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.scrimTextPrimary },
   /* ── thumbnails (inside SortablePhotoStrip) ── */
   thumbContent: {
     width: THUMB_SIZE,
@@ -642,13 +681,24 @@ function createStyles(colors: ThemeColors, screenWidth: number, coverHeight: num
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.xs },
   studioActionText: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textSecondary },
+  studioActionsSpacer: {
+    flex: 1 },
+  /* Trailing photo counter — meta weight, tabular numerals so the count
+     doesn't jitter as it climbs. */
+  photoCount: {
+    alignSelf: 'center',
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    fontVariant: ['tabular-nums'],
+    color: colors.textMuted },
   errorText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

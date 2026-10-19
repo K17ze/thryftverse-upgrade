@@ -39,12 +39,37 @@ export const listingPatchSchema = z.object({
   coverFinalizationId: z.string().min(2).max(120).optional(),
   status: z.enum(['draft', 'active', 'paused', 'sold', 'deleted']).optional(),
   category: z.string().min(1).optional(),
+  subcategory: z.string().min(1).max(120).optional(),
   brand: z.string().min(1).optional(),
   size: z.string().min(1).optional(),
   condition: z.string().min(1).optional(),
   originalPriceGbp: z.number().nonnegative().optional(),
   shippingMethod: z.string().min(1).optional(),
   shippingPayer: z.string().min(1).optional(),
+  // Structured per-category specifics (listings.attributes JSONB, migration
+  // 326/328) — validated against the category-attribute registry when the
+  // patch touches the taxonomy surface.
+  attributes: listingAttributesSchema.optional(),
+  // Seller-declared sustainability inputs (listings.material_composition /
+  // weight_kg columns — read back by GET /listings/:id). Previously declared
+  // on the frontend contract but silently stripped here.
+  materialComposition: z.string().min(1).max(500).optional(),
+  weightKg: z.number().positive().max(1000).optional(),
+  // Seller-declared offer floor (migration 362) — % of current list price
+  // below which POST offers reject with OFFER_BELOW_FLOOR. Nullable so the
+  // floor can be cleared; 0 and null both mean "no floor".
+  minOfferPct: z.number().int().min(0).max(100).nullable().optional(),
+  // ── Media manifest (edit-listing save) ──────────────────────────────
+  // The edit flow sends the full desired media state: final order of
+  // listing_images row ids, remote rows to delete, and the row that should
+  // become the cover (listings.image_url). Media mutations are only
+  // permitted while the listing is draft/active and media is not frozen.
+  attachmentOrder: z.array(z.string().min(2).max(120)).max(40).optional(),
+  removedAttachmentIds: z.array(z.string().min(2).max(120)).max(40).optional(),
+  // `listing_images.id` of the cover row — resolves image_url server-side
+  // to that attachment's verified URL. Null means "no explicit cover
+  // selection" (first row in attachmentOrder wins when present).
+  coverMediaId: z.string().min(2).max(120).nullable().optional(),
   // Optimistic-concurrency token: the `updatedAt` the editor read. When
   // present the UPDATE is refused with 409 LISTING_STALE if the row has
   // moved since — prevents silent last-write-wins between devices.
@@ -62,22 +87,19 @@ export type ListingPatchBody = z.infer<typeof listingPatchSchema>;
  *    write here would bypass all of them (the P0-10 defect class).
  *  - `imageUrl` / `coverFinalizationId` — cover changes require the
  *    verified upload-finalization flow, which is inherently single-listing.
+ *  - media manifest keys (`attachmentOrder`, `removedAttachmentIds`,
+ *    `coverMediaId`) — media ordering/removal/cover identity are applied
+ *    inside the single-PATCH transaction; batch edits never carry them.
  */
 export const listingEditPatchSchema = listingPatchSchema
   .omit({
     status: true,
     imageUrl: true,
     coverFinalizationId: true,
+    attachmentOrder: true,
+    removedAttachmentIds: true,
+    coverMediaId: true,
     expectedUpdatedAt: true,
-  })
-  .extend({
-    // Batch-edit surface only: `subcategory` and `attributes` are applied
-    // by applyListingFieldPatch below (which validates the merged result
-    // against the category-attribute registry). The single-PATCH route in
-    // index.ts applies a hand-mapped `add()` column list — wiring these
-    // keys there requires the corresponding `add()` calls in that handler.
-    subcategory: z.string().min(1).max(120).optional(),
-    attributes: listingAttributesSchema.optional(),
   });
 
 export type ListingEditPatch = z.infer<typeof listingEditPatchSchema>;
@@ -94,9 +116,12 @@ export const LISTING_EDIT_PATCH_COLUMNS: Record<keyof ListingEditPatch, string> 
   size: 'size',
   condition: 'condition',
   attributes: 'attributes',
+  materialComposition: 'material_composition',
+  weightKg: 'weight_kg',
   originalPriceGbp: 'original_price_gbp',
   shippingMethod: 'shipping_method',
   shippingPayer: 'shipping_payer',
+  minOfferPct: 'min_offer_pct',
 };
 
 export type ListingFieldPatchResult =

@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Space.md - Space.xs,
-    paddingVertical: 6,
+    paddingVertical: Space.xsSm,
     minHeight: 56 },
   backBtn: {
     width: Control.hit,

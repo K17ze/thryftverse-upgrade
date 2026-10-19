@@ -69,7 +69,7 @@ function createStyles(colors: ThemeColors) {
   },
   actionContainer: {
     paddingHorizontal: Space.md,
-    paddingTop: 12,
+    paddingTop: Space.smMd,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderSubtle,
   },

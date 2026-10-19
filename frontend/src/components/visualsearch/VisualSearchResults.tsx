@@ -1,9 +1,12 @@
 import React from 'react';
-import { View, Text, RefreshControl } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, RefreshControl, useWindowDimensions } from 'react-native';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
-import { DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
+import { Radius } from '../../theme/designTokens';
+import { DISCOVERY_GRID_GAP, DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
+import { resolveDiscoveryFeedColumns } from '../../utils/discoveryFeedAssembly';
 import { AppButton } from '../ui/AppButton';
 import { EmptyState } from '../EmptyState';
 import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
@@ -46,6 +49,13 @@ interface Props {
   isItemSaved?: (listingId: string) => boolean;
 }
 
+// Portrait-varied ladder around the 3:4 listing-media baseline — the
+// stagger the populated masonry actually produces once media geometry
+// resolves. The previous 0.8/1.2 alternation drew every other skeleton
+// tile landscape, a shape listing covers almost never take, so the
+// skeleton and the grid disagreed on silhouette, not just content.
+const SKELETON_ASPECTS = [0.75, 0.68, 0.82, 0.7, 0.63, 0.78] as const;
+
 // ── Results section ───────────────────────────────────────────────────────
 // Status machine: loading → skeleton grid (kicker "Matching colours" —
 // honest about the heuristic method, never "Analyzing image"), empty →
@@ -73,20 +83,41 @@ function VisualSearchResultsBase({
   isItemSaved,
 }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('visualSearch');
   const styles = React.useMemo(() => createVisualSearchStyles(colors), [colors]);
+  const { width: windowWidth } = useWindowDimensions();
+  // Packaged column ladder (`integer/pin_grid_cols` in Pinterest's
+  // resources): 2 columns on phones, widening to 3 @ w590dp and beyond.
+  // The hard-coded 3 shipped ~118pt tiles on a 390pt screen — half the
+  // media a Pinterest closeup result gets — while the skeleton below drew
+  // 2 columns regardless, so loading and populated never agreed.
+  const numColumns = resolveDiscoveryFeedColumns(windowWidth);
+  // Same math PinterestMasonryGrid applies to the media frame, so the
+  // skeleton lands on the populated grid's rail pixel-for-pixel.
+  const skeletonTileWidth = Math.max(
+    1,
+    Math.floor(
+      (windowWidth - DISCOVERY_GRID_PADDING * 2 - DISCOVERY_GRID_GAP * (numColumns - 1)) / numColumns,
+    ),
+  );
 
   // ── Loading skeleton grid ─────────────────────────────────────────────
   const renderSkeletonGrid = () => (
-    <View style={styles.skeletonGrid}>
-      {[0, 1, 2, 3, 4, 5].map((i) => (
+    <View
+      style={styles.skeletonGrid}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t('results.loadingA11y')}
+    >
+      {Array.from({ length: numColumns * 3 }, (_, i) => (
         <View
           key={i}
-          style={[
-            styles.skeletonTile,
-            { aspectRatio: i % 2 === 0 ? 0.8 : 1.2 },
-          ]}
+          style={{ width: skeletonTileWidth, aspectRatio: SKELETON_ASPECTS[i % SKELETON_ASPECTS.length] }}
         >
-          <PremiumSkeletonTile width="100%" height="100%" borderRadius={Radius.lg} />
+          {/* Radius.xl matches ProductDiscoveryTile's 16pt media corner —
+              the packaged `corner_radius_gs_lego` value every masonry tile
+              in this app shares. */}
+          <PremiumSkeletonTile width="100%" height="100%" borderRadius={Radius.xl} />
         </View>
       ))}
     </View>
@@ -96,10 +127,10 @@ function VisualSearchResultsBase({
   const renderEmptyState = () => (
     <EmptyState
       icon="eye-outline"
-      title="No matches found"
-      subtitle="Try clearing filters or broadening your description."
+      title={t('results.emptyTitle')}
+      subtitle={t('results.emptySubtitle')}
       {...(hasActiveFilters
-        ? { ctaLabel: 'Clear filters', onCtaPress: onClearFilters }
+        ? { ctaLabel: t('results.clearFilters'), onCtaPress: onClearFilters }
         : {})}
       {...(availableCategories.length > 0
         ? {
@@ -113,11 +144,11 @@ function VisualSearchResultsBase({
   // ── Error state with retry ────────────────────────────────────────────
   const renderErrorState = () => (
     <View style={styles.emptyState}>
-      <Ionicons name="cloud-offline-outline" size={36} color={colors.textMuted} accessible={false} aria-hidden={true} />
-      <Text style={styles.emptyTitle}>Couldn't load results</Text>
-      <Text style={styles.emptyText}>Check your connection and try again.</Text>
+      <AppIcon name="cloud-offline-outline" size={IconSize.hero} color="textMuted" accessible={false} />
+      <Text style={styles.emptyTitle}>{t('results.errorTitle')}</Text>
+      <Text style={styles.emptyText}>{t('results.errorSubtitle')}</Text>
       <AppButton
-        title="Retry"
+        title={t('results.retry')}
         variant="primary"
         size="md"
         onPress={onRetry}
@@ -128,15 +159,15 @@ function VisualSearchResultsBase({
 
   const renderOfflineBanner = () => (
     <View style={styles.offlineBanner}>
-      <Ionicons name="cloud-offline-outline" size={16} color={colors.textSecondary} accessible={false} aria-hidden={true} />
-      <Text style={styles.offlineBannerText}>Offline — showing cached results</Text>
+      <AppIcon name="cloud-offline-outline" size={IconSize.sm} color="textSecondary" accessible={false} />
+      <Text style={styles.offlineBannerText}>{t('results.offlineBanner')}</Text>
     </View>
   );
 
   const renderPartialIndicator = () => (
     <View style={styles.partialIndicator}>
-      <Ionicons name="save-outline" size={14} color={colors.textMuted} accessible={false} aria-hidden={true} />
-      <Text style={styles.partialIndicatorText}>Some results from your saved data</Text>
+      <AppIcon name="save-outline" size={IconSize.xs} color="textMuted" accessible={false} />
+      <Text style={styles.partialIndicatorText}>{t('results.partialBanner')}</Text>
     </View>
   );
 
@@ -148,7 +179,7 @@ function VisualSearchResultsBase({
     if (!honestNoteText && !disclosureLine) return null;
     return (
       <View style={styles.honestNote}>
-        <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} accessible={false} aria-hidden={true} />
+        <AppIcon name="information-circle-outline" size={IconSize.sm} color="textSecondary" accessible={false} />
         <View style={styles.honestNoteBody}>
           {honestNoteText ? <Text style={styles.honestNoteText}>{honestNoteText}</Text> : null}
           {disclosureLine ? <Text style={styles.honestNoteMeta}>{disclosureLine}</Text> : null}
@@ -161,7 +192,7 @@ function VisualSearchResultsBase({
     <PinterestMasonryGrid
       items={results}
       onPressItem={onPressItem}
-      numColumns={3}
+      numColumns={numColumns}
       onItemSaveToggle={onItemSaveToggle}
       onItemSaveLongPress={onItemSaveLongPress}
       isItemSaved={isItemSaved}
@@ -179,15 +210,15 @@ function VisualSearchResultsBase({
 
   const renderHeader = () => (
     <DiscoverySectionHeader
-      title="Results"
+      title={t('results.title')}
       // matchCount is the full-scope total before the limit trim — when it
       // exceeds the rendered set, "N of M items" is the honest count.
       kicker={
         typeof matchCount === 'number' && matchCount > results.length
-          ? `${results.length} of ${matchCount} items`
-          : `${results.length} item${results.length === 1 ? '' : 's'}`
+          ? t('results.itemsOf', { shown: results.length, total: matchCount })
+          : t('results.items', { count: results.length })
       }
-      actionLabel={isCurrentSaved ? 'Saved' : 'Save search'}
+      actionLabel={isCurrentSaved ? t('results.saved') : t('results.saveSearch')}
       onAction={isCurrentSaved ? undefined : onSaveSearch}
     />
   );
@@ -195,7 +226,7 @@ function VisualSearchResultsBase({
   if (status === 'loading') {
     return (
       <View style={styles.resultsSection}>
-        <DiscoverySectionHeader title="Results" kicker="Matching colours…" />
+        <DiscoverySectionHeader title={t('results.title')} kicker={t('results.matchingColours')} />
         {renderSkeletonGrid()}
       </View>
     );
@@ -203,7 +234,7 @@ function VisualSearchResultsBase({
   if (status === 'empty') {
     return (
       <View style={styles.resultsSection}>
-        <DiscoverySectionHeader title="Results" kicker="No matches" />
+        <DiscoverySectionHeader title={t('results.title')} kicker={t('results.noMatches')} />
         {renderEmptyState()}
       </View>
     );
@@ -211,7 +242,7 @@ function VisualSearchResultsBase({
   if (status === 'error') {
     return (
       <View style={styles.resultsSection}>
-        <DiscoverySectionHeader title="Results" kicker="Error" />
+        <DiscoverySectionHeader title={t('results.title')} kicker={t('results.errorKicker')} />
         {renderErrorState()}
       </View>
     );

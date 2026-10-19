@@ -262,6 +262,13 @@ import {
   normalizeAndVerifyShippingWebhook,
 } from './lib/shippingProvider.js';
 import {
+  decideShippingWebhookAction,
+  markShippingWebhookApplied,
+  markShippingWebhookUnresolved,
+  recordShippingWebhookEvent,
+  shippingWebhookInboxAvailable,
+} from './lib/shippingWebhookInbox.js';
+import {
   getLatestReconciliationRun,
   reconciliationTableAvailable,
   runDailyReconciliation,
@@ -368,6 +375,7 @@ import {
   processSellerTrustRecompute,
   processAutoFeedbackSweep,
   processDomainOutboxBatch,
+  processAuctionOutboxBatch,
   processVendorSyncJob,
   reconcileMediaIngestJobs,
   expireStaleMultipartSessions,
@@ -461,6 +469,10 @@ import { registerFlagRoutes } from './routes/flags.js';
 import { registerAppealsRoutes } from './routes/appeals.js';
 import { registerChatPreferencesRoutes } from './routes/chatPreferences.js';
 import { registerAuctionLifecycleRoutes } from './routes/auctions.js';
+import {
+  registerAuctionBidTermsRoutes,
+  resolveAuctionReserveStatus,
+} from './routes/auctionBidTerms.js';
 import { registerListingInteractionRoutes } from './routes/listings.js';
 import { registerListingMarketRoutes } from './routes/listingMarket.js';
 import { checkFraudNonBlocking } from './lib/fraudDetection.js';
@@ -523,7 +535,10 @@ import {
   onezeUnitsToAmount,
   readOnezeBalanceUnitsForUpdate,
 } from './lib/commercePayments.js';
-import type { OnezeDebitQuote } from './lib/commercePayments.js';
+import type {
+  OnezeDebitQuote,
+  StaleSubmissionDecision,
+} from './lib/commercePayments.js';
 import { registerOrderFulfilmentRoutes } from './routes/orderFulfilment.js';
 import { registerOrderSaleReceiptRoutes } from './routes/orderSaleReceipt.js';
 import { registerOrderDropoffRoutes } from './routes/orderDropoff.js';
@@ -1499,6 +1514,11 @@ function isPublicRoute(method: string, path: string) {
     // Discovery lists only public, non-deleted boards. Personalised
     // pickers, private detail reads, and every write remain authenticated.
     'GET /moodboards',
+    // Curated editorial shelf — both list endpoints only ever return
+    // status='published' rows, so guests can browse like every other
+    // discovery surface. Writes and /mine stay authenticated.
+    'GET /galleria/collections',
+    'GET /galleria/editorials',
     'GET /oracle/gold/latest',
     'POST /auth/signup',
     'POST /auth/login',
@@ -2092,7 +2112,11 @@ type PaymentIntentStatus =
   | 'succeeded'
   | 'failed'
   | 'cancelled'
-  | 'provider_submission_pending';
+  | 'provider_submission_pending'
+  // Non-terminal unresolved state (migration 131): the provider outcome
+  // cannot be proven — operator-owned, still in-flight-shielded, and a late
+  // authoritative provider result can still settle it exactly once.
+  | 'unknown';
 type PaymentIntentTerminalStatus = 'succeeded' | 'failed' | 'cancelled';
 type PaymentIntentChannel = 'commerce' | 'co-own' | 'wallet_topup' | 'wallet_withdrawal' | 'oneze_wallet';
 type MintOperationState =
@@ -7521,6 +7545,47 @@ async function settlePaymentIntent(
 
   const isTerminal = ['succeeded', 'failed', 'cancelled'].includes(currentIntent.status);
   if (isTerminal) {
+    // T11/R1 audited late-success reconciliation: a provider 'succeeded'
+    // arriving at an intent already 'failed'/'cancelled' means money was
+    // captured AFTER local compensation — the settle stays a no-op (never
+    // resurrect, never double-debit), but the contradiction must be
+    // recorded for ops instead of passing silently. A 'paid' order does
+    // not clear the contradiction: this intent is terminal and could not
+    // have paid it, so the order was settled by another path and the buyer
+    // may have been charged twice — flag regardless of order status.
+    if (
+      input.finalStatus === 'succeeded'
+      && currentIntent.status !== 'succeeded'
+      && currentIntent.channel === 'commerce'
+      && currentIntent.order_id
+    ) {
+      const lateOrderState = await client.query<{ status: string }>(
+        `SELECT status FROM orders WHERE id = $1 LIMIT 1`,
+        [currentIntent.order_id],
+      );
+      const lateOrderStatus = lateOrderState.rows[0]?.status ?? 'missing';
+      const { flagged } = await flagOrphanedCommercePayment(client, {
+        orderId: currentIntent.order_id,
+        intentId: currentIntent.id,
+        gatewayId: currentIntent.gateway_id,
+        actorUserId: currentIntent.user_id,
+        orderStatus: lateOrderStatus,
+        amountGbp: Number(currentIntent.amount_gbp),
+        currency: currentIntent.amount_currency,
+      });
+      if (flagged) {
+        app.log.error(
+          {
+            intentId: currentIntent.id,
+            orderId: currentIntent.order_id,
+            orderStatus: lateOrderStatus,
+            gatewayId: currentIntent.gateway_id,
+            intentStatus: currentIntent.status,
+          },
+          'Late provider success arrived for a terminal payment intent — flagged for reconciliation'
+        );
+      }
+    }
     return {
       intent: toPaymentIntentPayload(currentIntent),
       alreadyFinal: true,
@@ -8803,8 +8868,17 @@ async function repriceStaleOrderPostage(
 // forever. This sweep gives the provider a bounded TTL to report via webhook,
 // then queries the provider when a deterministic client-side reference exists
 // (Stripe pi_, Mollie tr_, Razorpay order_, Flutterwave tx_ref = intentId,
-// Tap chg_). If nothing can be proven about the submission, the intent is
-// failed and the bound order is compensated.
+// Tap chg_).
+//
+// T11/R1: only AUTHORITATIVE provider evidence settles or fails the intent.
+// An inconclusive lookup (query_failed / no reference / unmapped status) is
+// uncertainty, not failure — the sweep records a durable lookup attempt
+// (payment_attempts 'unknown' row + submission_lookup_attempts), schedules a
+// bounded-backoff retry via submission_next_retry_at, and on exhaustion
+// escalates the intent to 'unknown' — a non-terminal, in-flight-shielded,
+// operator-visible state worked from reconciliation_breaks. A late provider
+// 'succeeded' can still settle it exactly once; a terminal 'failed' is never
+// fabricated from an unavailable lookup.
 const STALE_PROVIDER_SUBMISSION_TTL_MS = 15 * 60 * 1000;
 const STALE_PROVIDER_SUBMISSION_SWEEP_LIMIT = 50;
 const EXPIRED_CHECKOUT_RESERVATION_SWEEP_LIMIT = 100;
@@ -8816,6 +8890,12 @@ type StaleSubmissionRow = {
   channel: string;
   order_id: string | null;
   provider_intent_ref: string | null;
+  amount_gbp: number | string;
+  amount_currency: string;
+  amount_minor: number | string | null;
+  currency_exponent: number | null;
+  money_registry_version: string | null;
+  submission_lookup_attempts: number;
 };
 
 /**
@@ -8950,28 +9030,59 @@ async function cancelProviderParkedIntent(
 
 async function reconcileStaleProviderSubmissions(
   reason: string
-): Promise<{ scanned: number; settled: number; recovered: number; failed: number }> {
-  const stale = await db.query<StaleSubmissionRow>(
-    `SELECT id, user_id, gateway_id, channel, order_id, provider_intent_ref
-     FROM payment_intents
-     WHERE status = 'provider_submission_pending'
-       AND updated_at <= NOW() - ($1 || ' milliseconds')::interval
-     ORDER BY updated_at ASC
-     LIMIT $2`,
-    [String(STALE_PROVIDER_SUBMISSION_TTL_MS), STALE_PROVIDER_SUBMISSION_SWEEP_LIMIT]
-  );
+): Promise<{
+  scanned: number;
+  settled: number;
+  recovered: number;
+  held: number;
+  escalated: number;
+}> {
+  let stale: { rows: StaleSubmissionRow[] };
+  try {
+    stale = await db.query<StaleSubmissionRow>(
+      `SELECT id, user_id, gateway_id, channel, order_id, provider_intent_ref,
+              amount_gbp, amount_currency, amount_minor, currency_exponent,
+              money_registry_version, submission_lookup_attempts
+       FROM payment_intents
+       WHERE status = 'provider_submission_pending'
+         AND updated_at <= NOW() - ($1 || ' milliseconds')::interval
+         AND (submission_next_retry_at IS NULL OR submission_next_retry_at <= NOW())
+       ORDER BY updated_at ASC
+       LIMIT $2`,
+      [String(STALE_PROVIDER_SUBMISSION_TTL_MS), STALE_PROVIDER_SUBMISSION_SWEEP_LIMIT]
+    );
+  } catch (error) {
+    // The retry-state columns (migration 375) may be absent on a partially
+    // migrated database — skipping the sweep is SAFE: doing nothing can
+    // never fabricate a terminal failure from an unverifiable submission.
+    app.log.warn(
+      { err: error, reason },
+      'Stale provider submission sweep skipped — retry-state columns unavailable'
+    );
+    return { scanned: 0, settled: 0, recovered: 0, held: 0, escalated: 0 };
+  }
 
   let settled = 0;
   let recovered = 0;
-  let failed = 0;
+  let held = 0;
+  let escalated = 0;
 
   for (const intent of stale.rows) {
     // Provider I/O happens OUTSIDE the transaction — the §5.1 gate forbids
     // external calls while holding row locks.
     const queried = await queryProviderIntentStatus(intent);
-    const decision = classifyStaleSubmission(queried);
+    const decision = classifyStaleSubmission(queried, {
+      attemptCount: Number(intent.submission_lookup_attempts ?? 0),
+    });
 
     const client = await db.connect();
+    // Set when the intent escalates to 'unknown' this pass — the ops alert
+    // fires AFTER commit so alert delivery can never roll back the durable
+    // escalation artefacts.
+    let escalatedDecision: Extract<
+      StaleSubmissionDecision,
+      { action: 'escalate' }
+    > | null = null;
     try {
       await client.query('BEGIN');
       // Re-check under lock — a webhook may have settled the intent between
@@ -9008,17 +9119,196 @@ async function reconcileStaleProviderSubmissions(
         });
         recovered += 1;
       } else {
-        settledResult = await settlePaymentIntent(client, {
-          intentId: intent.id,
-          finalStatus: 'failed',
-          failureCode: 'PROVIDER_SUBMISSION_LOST',
-          failureMessage:
-            queried === 'query_failed'
-              ? 'Provider submission could not be verified within the reconciliation window'
-              : 'Payment submission never reached the provider',
-          rawPayload: { source: 'stale_submission_reconcile', queriedStatus: queried, reason },
-        });
-        failed += 1;
+        // 'retry' | 'escalate': the lookup was inconclusive — uncertainty,
+        // not failure. Record a DURABLE attempt row keyed by
+        // (gateway_id, 'submission_lookup:<intentId>:<attempt>') so every
+        // provider lookup has a persistent identity alongside
+        // provider_intent_ref, then hold for a bounded backoff retry or —
+        // once the attempt budget is exhausted — escalate to 'unknown', the
+        // non-terminal operator-visible state (still in-flight-shielded, so
+        // the bound order/reservation are never released under an
+        // unverifiable submission, and a late provider result can still
+        // settle it exactly once through the normal path).
+        const lookupAttempt =
+          decision.action === 'retry' ? decision.attempt : decision.attempts;
+        await client.query(
+          `
+            INSERT INTO payment_attempts (
+              intent_id,
+              gateway_id,
+              status,
+              amount_gbp,
+              provider_fee_gbp,
+              amount_minor,
+              currency_code,
+              currency_exponent,
+              provider_fee_minor,
+              money_registry_version,
+              money_conversion_trace,
+              provider_attempt_ref,
+              raw_payload
+            )
+            VALUES ($1, $2, 'unknown', $3, 0, $4, $5, $6, 0, $7, $8::jsonb, $9, $10::jsonb)
+            ON CONFLICT (gateway_id, provider_attempt_ref)
+            DO NOTHING
+          `,
+          [
+            intent.id,
+            intent.gateway_id,
+            Number(intent.amount_gbp),
+            intent.amount_minor ?? null,
+            String(intent.amount_currency).toUpperCase(),
+            intent.currency_exponent ?? null,
+            intent.money_registry_version ?? MONEY_REGISTRY_VERSION,
+            toJsonString({ source: 'stale_submission_lookup' }),
+            `submission_lookup:${intent.id}:${lookupAttempt}`,
+            toJsonString({
+              source: 'stale_submission_reconcile',
+              queriedStatus: queried,
+              holdReason: decision.reason,
+              attempt: lookupAttempt,
+              providerIntentRef: intent.provider_intent_ref,
+              reason,
+            }),
+          ]
+        );
+
+        if (decision.action === 'retry') {
+          await client.query(
+            `UPDATE payment_intents
+             SET submission_lookup_attempts = submission_lookup_attempts + 1,
+                 submission_next_retry_at = NOW() + ($2 || ' milliseconds')::interval,
+                 metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
+                 updated_at = NOW()
+             WHERE id = $1`,
+            [
+              intent.id,
+              String(decision.retryDelayMs),
+              toJsonString({
+                submissionLookup: {
+                  attempt: lookupAttempt,
+                  reason: decision.reason,
+                  queriedStatus: queried,
+                  providerIntentRef: intent.provider_intent_ref,
+                  at: new Date().toISOString(),
+                },
+              }),
+            ]
+          );
+          held += 1;
+        } else {
+          // Attempt budget exhausted — escalate. 'unknown' is deliberately
+          // NON-terminal: settlePaymentIntent can still advance it to a
+          // late authoritative 'succeeded'/'failed'/'cancelled' exactly
+          // once, and the in-flight guards keep the order un-cancellable
+          // while a human works the reconciliation queue.
+          await transitionPaymentIntentStatus(client, {
+            intentId: intent.id,
+            nextStatus: 'unknown',
+            metadataPatch: {
+              escalatedBy: 'stale_submission_reconcile',
+              escalationReason: decision.reason,
+              submissionLookupAttempts: decision.attempts,
+              queriedStatus: queried,
+              sweepReason: reason,
+            },
+          });
+          await client.query(
+            `UPDATE payment_intents
+             SET submission_lookup_attempts = submission_lookup_attempts + 1,
+                 submission_escalated_at = NOW(),
+                 submission_next_retry_at = NULL
+             WHERE id = $1`,
+            [intent.id]
+          );
+
+          // Operator-visible work item on the reconciliation break queue —
+          // 'stale_unknown' is the vocabulary for exactly this break.
+          const breaksTable = await client.query<{ exists: boolean }>(
+            `SELECT to_regclass('public.reconciliation_breaks') IS NOT NULL AS exists`,
+          );
+          if (breaksTable.rows[0]?.exists) {
+            const amountMinor = Math.round(Number(intent.amount_gbp) * 100);
+            await client.query(
+              `INSERT INTO reconciliation_breaks (
+                 run_id, break_type, provider, provider_object_id,
+                 internal_entity_type, internal_entity_id, currency,
+                 provider_amount_minor, internal_amount_minor, difference_minor,
+                 severity, status, evidence, due_at
+               )
+               SELECT $1, 'stale_unknown', $2, $3, 'payment_intent', $4, $5, $6, $6, 0,
+                      'critical', 'open', $7::jsonb, NOW() + INTERVAL '4 hours'
+               WHERE NOT EXISTS (
+                 SELECT 1 FROM reconciliation_breaks
+                 WHERE internal_entity_type = 'payment_intent'
+                   AND internal_entity_id = $4
+                   AND break_type = 'stale_unknown'
+                   AND status IN ('open', 'investigating')
+               )`,
+              [
+                `stale_submission_${intent.id}`,
+                intent.gateway_id,
+                intent.provider_intent_ref ?? intent.id,
+                intent.id,
+                intent.amount_currency,
+                amountMinor,
+                toJsonString({
+                  intentId: intent.id,
+                  orderId: intent.order_id,
+                  providerIntentRef: intent.provider_intent_ref,
+                  holdReason: decision.reason,
+                  lookupAttempts: decision.attempts,
+                  queriedStatus: queried,
+                  reason: 'provider_submission_unverifiable',
+                }),
+              ]
+            );
+          }
+
+          // Audited lifecycle: a domain event on the payment aggregate and
+          // an order timeline row make the escalation reconstructable.
+          await appendDomainEvent(client, {
+            aggregateType: 'payment',
+            aggregateId: intent.id,
+            eventType: 'payment.submission_unresolved',
+            actorId: intent.user_id,
+            idempotencyKey: `${intent.id}:submission_unresolved`,
+            deduplicationKey: `payment.submission_unresolved:${intent.id}`,
+            payload: {
+              intentId: intent.id,
+              orderId: intent.order_id,
+              gatewayId: intent.gateway_id,
+              providerIntentRef: intent.provider_intent_ref,
+              holdReason: decision.reason,
+              lookupAttempts: decision.attempts,
+              queriedStatus: queried,
+            },
+          });
+          if (intent.order_id) {
+            await client.query(
+              `INSERT INTO order_events (
+                 order_id, event_type, actor_id, source, deduplication_key, metadata
+               )
+               VALUES ($1, 'payment.submission_escalated', $2, 'payment_reconcile', $3, $4::jsonb)
+               ON CONFLICT (order_id, deduplication_key)
+                 WHERE deduplication_key IS NOT NULL
+               DO NOTHING`,
+              [
+                intent.order_id,
+                intent.user_id,
+                `payment.submission_escalated:${intent.id}`,
+                toJsonString({
+                  intentId: intent.id,
+                  gatewayId: intent.gateway_id,
+                  holdReason: decision.reason,
+                  lookupAttempts: decision.attempts,
+                }),
+              ]
+            );
+          }
+          escalated += 1;
+          escalatedDecision = decision;
+        }
       }
       await client.query('COMMIT');
 
@@ -9053,6 +9343,44 @@ async function reconcileStaleProviderSubmissions(
           });
         }
       }
+
+      if (escalatedDecision) {
+        // Post-commit ops alert — the durable artefacts (intent 'unknown',
+        // reconciliation_breaks row, domain + order events) already
+        // committed, so alert delivery can never undo the escalation.
+        app.log.error(
+          {
+            intentId: intent.id,
+            orderId: intent.order_id,
+            gatewayId: intent.gateway_id,
+            holdReason: escalatedDecision.reason,
+            lookupAttempts: escalatedDecision.attempts,
+          },
+          'Payment submission unverifiable — intent escalated to unknown for manual reconciliation'
+        );
+        try {
+          await dispatchOpsAlert({
+            code: 'reconciliation_critical',
+            severity: 'critical',
+            message: `Payment intent ${intent.id} (${intent.gateway_id}) is unverifiable after ${escalatedDecision.attempts} provider lookups — escalated to 'unknown'; order stays reserved until a late provider result or manual reconciliation resolves it`,
+            metricValue: Number(intent.amount_gbp),
+            threshold: 0,
+            metadata: {
+              intentId: intent.id,
+              orderId: intent.order_id,
+              gatewayId: intent.gateway_id,
+              providerIntentRef: intent.provider_intent_ref,
+              holdReason: escalatedDecision.reason,
+              lookupAttempts: escalatedDecision.attempts,
+            },
+          });
+        } catch (alertError) {
+          app.log.error(
+            { err: alertError, intentId: intent.id },
+            'Failed dispatching submission-escalation ops alert'
+          );
+        }
+      }
     } catch (error) {
       try {
         await client.query('ROLLBACK');
@@ -9068,7 +9396,13 @@ async function reconcileStaleProviderSubmissions(
     }
   }
 
-  return { scanned: stale.rows.length, settled, recovered, failed };
+  return {
+    scanned: stale.rows.length,
+    settled,
+    recovered,
+    held,
+    escalated,
+  };
 }
 
 /**
@@ -9404,7 +9738,11 @@ async function transitionPaymentIntentStatus(
     requires_payment_method: ['requires_confirmation', 'cancelled'],
     requires_confirmation: ['processing', 'succeeded', 'failed', 'cancelled'],
     processing: ['succeeded', 'failed', 'cancelled'],
-    provider_submission_pending: ['requires_payment_method', 'requires_confirmation', 'processing', 'succeeded', 'failed', 'cancelled'],
+    provider_submission_pending: ['requires_payment_method', 'requires_confirmation', 'processing', 'succeeded', 'failed', 'cancelled', 'unknown'],
+    // 'unknown' = bounded reconciliation retries exhausted (T11/R1). It is
+    // unresolved, NOT terminal: any late authoritative provider outcome —
+    // including a 'succeeded' webhook — must still be able to settle it.
+    unknown: ['requires_payment_method', 'requires_confirmation', 'processing', 'succeeded', 'failed', 'cancelled'],
     succeeded: [],
     failed: [],
     cancelled: [],
@@ -20560,12 +20898,29 @@ app.get('/users/:userId/listings', async (request) => {
     wishlistCount: number;
     collectionSaveCount: number;
     activeOfferCount: number;
+    viewCount: number;
+    watcherCount: number;
+    unitsSold: number;
   }>();
   if (viewerIsOwner && listingIds.length > 0) {
-    const [wishlistRows, collectionRows, offerRows] = await Promise.all([
-      readDb.query<{ listing_id: string; count: string }>(
-        `SELECT listing_id, COUNT(DISTINCT user_id)::text AS count
-         FROM interactions WHERE listing_id = ANY($1) AND action = 'wishlist'
+    const [interactionRows, collectionRows, offerRows, orderRows] = await Promise.all([
+      // One grouped pass over the interactions ledger emits the three
+      // per-listing counters the inventory rows need. Definitions match the
+      // canonical seller analytics vocabulary (see /seller/analytics/summary):
+      //   views    = action IN ('view', 'qualified_detail_view'), all rows
+      //   watchers = action IN ('save', 'wishlist'), distinct users
+      //   wishlist = action = 'wishlist', distinct users (existing contract)
+      readDb.query<{
+        listing_id: string;
+        wishlist_count: string;
+        view_count: string;
+        watcher_count: string;
+      }>(
+        `SELECT listing_id,
+                COUNT(DISTINCT user_id) FILTER (WHERE action = 'wishlist')::text AS wishlist_count,
+                COUNT(*) FILTER (WHERE action IN ('view', 'qualified_detail_view'))::text AS view_count,
+                COUNT(DISTINCT user_id) FILTER (WHERE action IN ('save', 'wishlist'))::text AS watcher_count
+         FROM interactions WHERE listing_id = ANY($1)
          GROUP BY listing_id`,
         [listingIds],
       ),
@@ -20583,17 +20938,35 @@ app.get('/users/:userId/listings', async (request) => {
          GROUP BY listing_id`,
         [listingIds],
       ),
+      // Settled sales count per listing — same settled-status set the
+      // seller analytics revenue query uses. Single-unit listings can only
+      // ever have one settled order, but multi-quantity orders and relist
+      // history still total truthfully.
+      readDb.query<{ listing_id: string; count: string }>(
+        `SELECT listing_id, COUNT(*)::text AS count
+         FROM orders WHERE listing_id = ANY($1)
+           AND status IN ('paid', 'shipped', 'delivered', 'completed')
+         GROUP BY listing_id`,
+        [listingIds],
+      ),
     ]);
     const collect = (rows: Array<{ listing_id: string; count: string }>) =>
       new Map(rows.map((r) => [r.listing_id, Number(r.count)]));
-    const wishlist = collect(wishlistRows.rows);
+    const interactions = new Map(
+      interactionRows.rows.map((r) => [r.listing_id, r] as const),
+    );
     const collections = collect(collectionRows.rows);
     const offers = collect(offerRows.rows);
+    const unitsSold = collect(orderRows.rows);
     for (const id of listingIds) {
+      const rollup = interactions.get(id);
       engagementByListing.set(id, {
-        wishlistCount: wishlist.get(id) ?? 0,
+        wishlistCount: Number(rollup?.wishlist_count ?? 0),
         collectionSaveCount: collections.get(id) ?? 0,
         activeOfferCount: offers.get(id) ?? 0,
+        viewCount: Number(rollup?.view_count ?? 0),
+        watcherCount: Number(rollup?.watcher_count ?? 0),
+        unitsSold: unitsSold.get(id) ?? 0,
       });
     }
   }
@@ -20649,11 +21022,23 @@ app.get('/users/:userId/listings', async (request) => {
           ? {
               listingId: row.id,
               likes: engagementByListing.get(row.id)!.wishlistCount,
+              views: engagementByListing.get(row.id)!.viewCount,
               wishlistCount: engagementByListing.get(row.id)!.wishlistCount,
+              watcherCount: engagementByListing.get(row.id)!.watcherCount,
+              unitsSold: engagementByListing.get(row.id)!.unitsSold,
               collectionSaveCount: engagementByListing.get(row.id)!.collectionSaveCount,
               activeOfferCount: engagementByListing.get(row.id)!.activeOfferCount,
             }
           : null,
+        // Flat additive mirrors of the owner rollup for manage-style rows
+        // (eBay active-listing contract). Null for non-owner viewers —
+        // engagement is participant-private, same rule as `engagement`.
+        viewCount: engagementByListing.get(row.id)?.viewCount ?? null,
+        watcherCount: engagementByListing.get(row.id)?.watcherCount ?? null,
+        unitsSold: engagementByListing.get(row.id)?.unitsSold ?? null,
+        // Alias of the resolved cover image — emitted under the manage-row
+        // name so inventory clients do not re-derive it from images[0].
+        coverMediaUrl: listingImageUrls(mediaByListing.get(row.id), row.image_url)[0] ?? row.image_url,
         seller: row.seller_username
           ? {
               id: row.seller_id,
@@ -23857,6 +24242,78 @@ app.post('/wallet/convert-1ze-to-fiat', async (request, reply) => {
   } finally {
     client.release();
   }
+});
+
+// ── Unknown-outcome reconciliation for 1ZE→fiat conversion ─────────────────
+//
+// GET /wallet/1ze/:userId/conversions/lookup-by-key/:idempotencyKey
+//
+// When a client sends POST /wallet/convert-1ze-to-fiat but the response is
+// lost (network timeout, app kill, offline-queue capture), the outcome is
+// ambiguous — the conversion may or may not have committed. This endpoint
+// resolves the ambiguity from the same wallet_idempotency_keys row the
+// claim-before-mutate flow writes atomically with the burn+credit, so a
+// visible row means a committed conversion. Mirrors the contract of
+// GET /users/:userId/payout-requests/lookup-by-key/:idempotencyKey:
+//   - 200 { ok: true, status: 'acknowledged', conversion } — stored response
+//   - 200 { ok: true, status: 'processing' } — a pending claim marker was
+//     persisted outside the atomic flow; the caller keeps polling
+//   - 404 { ok: false, status: 'safe_to_retry' } — nothing committed
+app.get('/wallet/1ze/:userId/conversions/lookup-by-key/:idempotencyKey', async (request, reply) => {
+  const paramsSchema = z.object({
+    userId: z.string().min(2),
+    idempotencyKey: z.string().min(2).max(200),
+  });
+
+  const { userId, idempotencyKey } = paramsSchema.parse(request.params);
+  resolveAuthenticatedUserId(request, userId);
+
+  if (!(await onezeArchitectureTablesAvailable(db))) {
+    reply.code(503);
+    return {
+      ok: false,
+      error: '1ze wallet architecture tables are unavailable. Run migrations first.',
+    };
+  }
+
+  const result = await db.query<{ response_payload: Record<string, unknown> | null }>(
+    `
+      SELECT response_payload
+      FROM wallet_idempotency_keys
+      WHERE user_id = $1
+        AND operation = 'convert_1ze_to_fiat'
+        AND idempotency_key = $2
+      LIMIT 1
+    `,
+    [userId, idempotencyKey]
+  );
+
+  const row = result.rows[0];
+  if (!row) {
+    reply.code(404);
+    return { ok: false, status: 'safe_to_retry' as const };
+  }
+
+  const responsePayload = row.response_payload;
+  // Mirrors WALLET_IDEMPOTENCY_CLAIM_FIELD/PENDING in
+  // lib/walletMoneyPath.ts — under claim-before-mutate a committed row always
+  // carries the final response (claim + completion share one transaction),
+  // so a visible pending marker can only come from a writer outside that
+  // flow. Report it as still-processing rather than fabricating a result.
+  if (
+    responsePayload
+    && typeof responsePayload === 'object'
+    && responsePayload.__walletIdempotencyClaim === 'in_progress'
+  ) {
+    return { ok: true as const, status: 'processing' as const };
+  }
+
+  return {
+    ok: true as const,
+    status: 'acknowledged' as const,
+    conversion: responsePayload?.conversion ?? null,
+    wallet: responsePayload?.wallet ?? null,
+  };
 });
 
 // Buy 1ze using Fiat Balance
@@ -33910,6 +34367,42 @@ const handleShippingWebhook = async (request: FastifyRequest, reply: FastifyRepl
 
   const event = verification.event;
 
+  // Durable inbox BEFORE association (T12/R14): a verified event we
+  // acknowledge must stay auditable and associable — the carrier will not
+  // redeliver an acknowledged event. Redeliveries dedupe on
+  // (provider, provider_event_id): a redelivery of a still-unmatched event
+  // re-runs association below (a bounded re-check — the order/tracking link
+  // may have become visible since the first delivery), while a redelivery
+  // of an already-applied event is acknowledged without re-applying.
+  const inboxAvailable = await shippingWebhookInboxAvailable(db);
+  const receipt = inboxAvailable
+    ? await recordShippingWebhookEvent(db, {
+        carrier,
+        provider: event.provider,
+        providerEventId: event.providerEventId,
+        eventType: event.carrierEventType,
+        trackingNumber: event.trackingNumber,
+        orderId: event.orderId,
+        payloadHash: crypto.createHash('sha256').update(rawBody, 'utf8').digest('hex'),
+        payload: event.rawPayload,
+      })
+    : { id: null, duplicate: false, priorStatus: null };
+
+  if (decideShippingWebhookAction(receipt) === 'acknowledge_duplicate') {
+    return {
+      ok: true,
+      accepted: true,
+      unresolved: false,
+      duplicate: true,
+      reason: 'Shipping webhook event already applied',
+      event: {
+        provider: event.provider,
+        providerEventId: event.providerEventId,
+        trackingNumber: event.trackingNumber,
+      },
+    };
+  }
+
   let orderId = event.orderId;
   if (!orderId && event.trackingNumber) {
     const orderByTracking = await db.query<{ id: string }>(
@@ -33925,11 +34418,25 @@ const handleShippingWebhook = async (request: FastifyRequest, reply: FastifyRepl
   }
 
   if (!orderId) {
+    // The event is durable in shipping_webhook_events — acknowledged but
+    // unmatched, queryable by tracking number, retried on redelivery, and
+    // resolvable by ops once the shipment link exists.
+    if (receipt.id) {
+      try {
+        await markShippingWebhookUnresolved(db, receipt.id, 'no_order_linked');
+      } catch (inboxError) {
+        request.log.warn(
+          { err: inboxError, carrier },
+          'Failed to annotate unmatched shipping webhook inbox row'
+        );
+      }
+    }
     return {
       ok: true,
       accepted: true,
       unresolved: true,
       reason: 'No order linked to shipping webhook payload',
+      shippingWebhookEventId: receipt.id,
       event: {
         provider: event.provider,
         providerEventId: event.providerEventId,
@@ -33959,6 +34466,12 @@ const handleShippingWebhook = async (request: FastifyRequest, reply: FastifyRepl
       },
       source: 'shipping_webhook',
     });
+
+    // Resolve the inbox row atomically with the parcel-event apply — the
+    // durable receipt can never claim 'applied' without the apply commit.
+    if (receipt.id) {
+      await markShippingWebhookApplied(client, receipt.id, orderId);
+    }
 
     await client.query('COMMIT');
 
@@ -34018,12 +34531,22 @@ const handleShippingWebhook = async (request: FastifyRequest, reply: FastifyRepl
 
     const apiError = getApiError(error);
     if (apiError?.code === 'ORDER_NOT_FOUND') {
+      // Order hint existed but the row is gone — keep the inbox row
+      // unmatched with the reason so ops can resolve it manually.
+      if (receipt.id) {
+        try {
+          await markShippingWebhookUnresolved(db, receipt.id, apiError.message);
+        } catch {
+          // Inbox annotation must not change the acknowledged response.
+        }
+      }
       reply.code(202);
       return {
         ok: true,
         accepted: true,
         unresolved: true,
         reason: apiError.message,
+        shippingWebhookEventId: receipt.id,
       };
     }
 
@@ -38611,6 +39134,9 @@ app.get('/auctions/home', async (request, reply) => {
       preBidCount: Number(row.pre_bid_count ?? 0),
       lifecycle: canonical.lifecycle,
       terminalReason: canonical.terminalReason,
+      // Same post-end settlement state the /auctions list and detail emit —
+      // the home seller rail feeds the same relist flow.
+      status: row.status,
       viewerState,
       isWatched,
       winnerBidderId: row.auction_winner_id,
@@ -39182,6 +39708,12 @@ app.get('/auctions', async (request, reply) => {
     const currentBid = Number(row.current_bid_gbp);
     const minIncrement = Number(row.min_increment_gbp) || 0.01;
     const minimumNextBid = roundTo(currentBid + minIncrement, 2);
+    // Shared reserve resolver (routes/auctionBidTerms.ts) — the list card
+    // and the detail/bid-terms payloads must never disagree on posture.
+    const reserveStatus = resolveAuctionReserveStatus({
+      reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+      currentBidGbp: currentBid,
+    });
 
     let viewerState: 'not_participating' | 'watching' | 'leading' | 'outbid' | 'won' | 'lost' | 'seller' = 'not_participating';
     const isWatched = !!row.is_watched;
@@ -39224,11 +39756,21 @@ app.get('/auctions', async (request, reply) => {
       minimumNextBidGbp: minimumNextBid,
       buyNowPriceGbp: row.buy_now_price_gbp === null ? null : Number(row.buy_now_price_gbp),
       reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+      // 'not_set' auctions report met — the CTA is never gated by a
+      // phantom floor. Same pair the detail payload and bid-terms serve.
+      reserveStatus,
+      reserveMet: reserveStatus !== 'not_met',
       bidCount: row.bid_count,
       // Pending absentee commitments on scheduled lots — count only.
       preBidCount: Number(row.pre_bid_count ?? 0),
       lifecycle: computedStatus,
       terminalReason: canonical.terminalReason,
+      // Post-end settlement state (auctions.status) — emitted on list rows
+      // too, same as the detail payload: seller=me relist flows must
+      // distinguish reserve_not_met / payment_expired /
+      // second_chance_offered from a plain scheduled_end, and bidCount
+      // already separates unsold-with-bids from unsold-no-bids.
+      status: row.status,
       viewerState,
       isWatched,
       winnerBidderId: row.auction_winner_id,
@@ -42067,6 +42609,12 @@ app.get('/auctions/:auctionId', async (request, reply) => {
   const currentBid = Number(row.current_bid_gbp);
   const minIncrement = Number(row.min_increment_gbp) || 0.01;
   const minimumNextBid = roundTo(currentBid + minIncrement, 2);
+  // Shared reserve resolver (routes/auctionBidTerms.ts) — identical
+  // posture to the list payload and GET .../bid-terms.
+  const reserveStatus = resolveAuctionReserveStatus({
+    reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+    currentBidGbp: currentBid,
+  });
 
   let viewerState: 'not_participating' | 'watching' | 'leading' | 'outbid' | 'won' | 'lost' | 'seller' = 'not_participating';
   const isWatched = !!row.is_watched;
@@ -42198,6 +42746,10 @@ app.get('/auctions/:auctionId', async (request, reply) => {
       // T07: authoritative reserve price from the auctions table.
       // NULL means no reserve set (auction is effectively reserve-met).
       reservePriceGbp: row.reserve_price_gbp === null ? null : Number(row.reserve_price_gbp),
+      // 'not_set' auctions report met — the CTA is never gated by a
+      // phantom floor. Same pair the list payload and bid-terms serve.
+      reserveStatus,
+      reserveMet: reserveStatus !== 'not_met',
       bidCount: row.bid_count,
       // Pending absentee commitments on a scheduled lot — count only.
       preBidCount: Number(row.pre_bid_count ?? 0),
@@ -42687,6 +43239,11 @@ app.get('/users/me/auction-bids', async (request, reply) => {
 // routes/auctions.ts and have no inline duplicates — safe to mount here.
 registerAuctionLifecycleRoutes({ app, db, queueUserNotification });
 
+// Auction bid-terms read surface (routes/auctionBidTerms.ts) — reserve
+// state, anti-sniping policy and retraction eligibility projection. No
+// inline equivalent; read-only and additive.
+registerAuctionBidTermsRoutes({ app, db });
+
 app.get('/users/:userId/co-own/holdings', async (request, reply) => {
   const paramsSchema = z.object({ userId: z.string().min(2) });
   const { userId } = paramsSchema.parse(request.params);
@@ -42824,6 +43381,11 @@ const start = async () => {
         },
         handleOutboxDrainJob: async () => {
           await processDomainOutboxBatch();
+          // Failure-isolated: a broken auction drain must not starve the
+          // domain outbox on the shared tick.
+          await processAuctionOutboxBatch().catch((err) => {
+            app.log.error({ err }, 'auction outbox drain batch failed');
+          });
         },
         handleOnezeMintReserveJob: async ({ mintOperationId, initiatedBy, reason }) => {
           await processQueuedOnezeMintReserveAllocation({
@@ -43089,7 +43651,7 @@ registerVendorWebhookRoutes({
   },
 });
 
-registerCollectionRoutes({ app, db: createKysely(db), createApiError });
+registerCollectionRoutes({ app, db: createKysely(db), mediaDb: db, createApiError });
 
 registerSearchRoutes({ app, db, createApiError, resolveAuthenticatedUserId });
 

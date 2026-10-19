@@ -12,7 +12,7 @@ import Reanimated, {
   withTiming,
   withSpring,
   type EntryExitAnimationFunction } from 'react-native-reanimated';
-import { Space, Radius, Stroke, AspectRatio, IconGrammar } from '../../theme/designTokens';
+import { Space, Radius, Stroke, AspectRatio, IconGrammar, HitSlop } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -679,7 +679,7 @@ function MessageBubbleBase({
               styles.retryBadge,
               { opacity: pressed ? 0.7 : 1 },
             ]}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={HitSlop.around(IconSize.micro)}
             accessibilityRole="button"
             accessibilityLabel={t('agentPicker.retryDraft')}
           >
@@ -695,7 +695,7 @@ function MessageBubbleBase({
               styles.draftConfirmBadge,
               { opacity: pressed ? 0.7 : 1 },
             ]}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={HitSlop.around(IconSize.micro)}
             accessibilityRole="button"
             accessibilityLabel={t('agentPicker.sendDraft')}
           >
@@ -841,7 +841,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   messageText: {
     fontSize: TypographyV2.bodyCopy.size,
     fontFamily: TypographyV2.bodyCopy.fontFamily,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     letterSpacing: TypographyV2.bodyCopy.letterSpacing },
   metaRow: {
     flexDirection: 'row',

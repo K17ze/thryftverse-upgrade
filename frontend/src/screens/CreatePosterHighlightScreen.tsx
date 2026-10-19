@@ -11,7 +11,6 @@ import {
   useWindowDimensions,
   AccessibilityInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -22,6 +21,9 @@ import { SkeletonLoader } from '../components/SkeletonLoader';
 import { useHaptic } from '../hooks/useHaptic';
 import { CachedImage } from '../components/CachedImage';
 import { useToast } from '../context/ToastContext';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useStore } from '../store/useStore';
 import { makeStableId } from '../utils/createStableId';
 import {
@@ -41,12 +43,14 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
   const THUMB_SIZE = (SCREEN_W - Space.md * 2 - Space.sm * (NUM_COLS - 1)) / NUM_COLS;
   const styles = React.useMemo(() => createStyles(colors, THUMB_SIZE), [colors, THUMB_SIZE]);
   const { show } = useToast();
+  const { t } = useAppTranslation('poster');
   const haptic = useHaptic();
   const currentUser = useStore((state) => state.currentUser);
 
   const [title, setTitle] = React.useState('');
   const [stories, setStories] = React.useState<PosterStory[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
   // Selected frame IDs — maps storyId-frameIndex to frameId
   const [selectedFrames, setSelectedFrames] = React.useState<Map<string, string>>(new Map());
@@ -57,19 +61,30 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
   // the same id (idempotency) instead of creating a duplicate highlight.
   const highlightIdRef = React.useRef<string>(makeStableId('hl'));
 
-  // Load all archived stories to pick frames from
+  // Load all archived stories to pick frames from. A failed fetch surfaces
+  // a real error state — without it a network failure reads as "no
+  // stories", which is dishonest.
+  const [reloadKey, setReloadKey] = React.useState(0);
   React.useEffect(() => {
+    let cancelled = false;
     (async () => {
       try {
         const res = await fetchPosterStoryArchive({ includeActive: true });
-        setStories(res.items);
+        if (!cancelled) {
+          setStories(res.items);
+          setLoadError(false);
+        }
       } catch {
-        show('Could not load stories', 'error');
+        if (!cancelled) {
+          setLoadError(true);
+          show(t('highlightCreate.loadFailed'), 'error');
+        }
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     })();
-  }, [show]);
+    return () => { cancelled = true; };
+  }, [show, reloadKey, t]);
 
   // Flatten all frames from all stories into a selectable list
   const allFrames = React.useMemo(() => {
@@ -122,12 +137,12 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
           }
           return currCover;
         });
-        AccessibilityInfo.announceForAccessibility(`Frame deselected, ${next.size} total selected`);
+        AccessibilityInfo.announceForAccessibility(t('highlightCreate.frameDeselected', { count: next.size }));
       } else {
         next.set(key, frameId);
         // If this is the first selected frame, set it as the cover
         setCoverFrameId((currCover) => currCover ?? frameId);
-        AccessibilityInfo.announceForAccessibility(`Frame selected, ${next.size} total selected`);
+        AccessibilityInfo.announceForAccessibility(t('highlightCreate.frameSelected', { count: next.size }));
       }
       return next;
     });
@@ -139,21 +154,21 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
     if (Array.from(selectedFrames.values()).includes(frameId)) {
       haptic.light();
       setCoverFrameId(frameId);
-      AccessibilityInfo.announceForAccessibility('Cover image set');
+      AccessibilityInfo.announceForAccessibility(t('highlightCreate.coverSet'));
     }
   };
 
   const handleCreate = async () => {
     if (!title.trim()) {
-      show('Give your highlight a name', 'error');
+      show(t('highlightCreate.nameRequired'), 'error');
       return;
     }
     if (selectedFrames.size === 0) {
-      show('Select at least one frame', 'error');
+      show(t('highlightCreate.framesRequired'), 'error');
       return;
     }
     if (!currentUser) {
-      show('Sign in to create highlights', 'error');
+      show(t('highlightCreate.signInRequired'), 'error');
       return;
     }
 
@@ -171,12 +186,12 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
         frameIds });
 
       haptic.success();
-      AccessibilityInfo.announceForAccessibility('Highlight created');
-      show('Highlight created', 'success');
+      AccessibilityInfo.announceForAccessibility(t('highlightCreate.created'));
+      show(t('highlightCreate.created'), 'success');
       navigation.goBack();
     } catch {
       haptic.error();
-      show('Failed to create highlight', 'error');
+      show(t('highlightCreate.createFailed'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -199,8 +214,12 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
         scaleValue={0.97}
         hapticFeedback="light"
         activeOpacity={0.85}
-        accessibilityLabel={`${isSelected ? 'Deselect' : 'Select'} frame${item.caption ? `: ${item.caption}` : ''}${isCover ? ', cover' : ''}`}
-        accessibilityHint="Selects this frame for the highlight. Long-press to set as cover."
+        accessibilityLabel={
+          (isSelected ? t('highlightCreate.deselectFrame') : t('highlightCreate.selectFrame')) +
+          (item.caption ? `: ${item.caption}` : '') +
+          (isCover ? `, ${t('highlightCreate.coverBadge')}` : '')
+        }
+        accessibilityHint={t('highlightCreate.frameHint')}
         accessibilityRole="button"
         accessibilityState={{ selected: isSelected }}
       >
@@ -214,18 +233,18 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
             />
           ) : (
             <View style={[styles.thumbImage, { backgroundColor: item.backgroundColor || colors.surfaceAlt }]}>
-              <Text style={styles.thumbPlaceholder} numberOfLines={3}>{item.caption || 'Text'}</Text>
+              <Text style={styles.thumbPlaceholder} numberOfLines={3}>{item.caption || t('highlightCreate.textFrame')}</Text>
             </View>
           )}
           {isSelected && !isCover && (
             <View style={styles.checkBadge}>
-              <Ionicons name="checkmark" size={16} color={colors.textInverse} />
+              <AppIcon name="checkmark" size={IconSize.sm} color="textInverse" accessible={false} />
             </View>
           )}
           {isCover && (
             <View style={styles.coverBadge}>
-              <Ionicons name="image-outline" size={12} color={colors.textInverse} />
-              <Text style={styles.coverBadgeText}>Cover</Text>
+              <AppIcon name="image-outline" size={IconSize.xs} color="textInverse" accessible={false} />
+              <Text style={styles.coverBadgeText}>{t('highlightCreate.coverBadge')}</Text>
             </View>
           )}
         </View>
@@ -244,18 +263,18 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
             activeOpacity={0.7}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel="Close"
-            accessibilityHint="Closes the highlight creator"
+            accessibilityLabel={t('common:buttons.close')}
+            accessibilityHint={t('highlightCreate.closeHint')}
             accessibilityRole="button"
           >
-            <Ionicons name="close" size={26} color={colors.textPrimary} />
+            <AppIcon name="close" size={IconSize.lg} color="textPrimary" accessible={false} />
           </AnimatedPressable>
-          <Text style={styles.topTitle}>New Highlight</Text>
+          <Text style={styles.topTitle}>{t('highlightCreate.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         {/* Skeleton title input */}
         <View style={styles.titleSection}>
-          <SkeletonLoader width="70%" height={Control.hit} borderRadius={Radius.lg} />
+          <SkeletonLoader width="70%" height={Control.row} borderRadius={Radius.lg} />
           <SkeletonLoader width={32} height={TypographyV2.meta.size} borderRadius={Radius.sm} />
         </View>
         {/* Skeleton grid of thumbnails */}
@@ -265,6 +284,53 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
               <SkeletonLoader key={i} width={THUMB_SIZE} height={THUMB_SIZE} borderRadius={Radius.md} />
             ))}
           </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // Load error — an archive fetch failure must not masquerade as "no
+  // stories". Retry reloads; close exits.
+  if (loadError) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+        <View style={styles.topBar}>
+          <AnimatedPressable
+            onPress={() => navigation.goBack()}
+            style={styles.iconBtn}
+            activeOpacity={0.7}
+            scaleValue={0.97}
+            hapticFeedback="light"
+            accessibilityLabel={t('common:buttons.close')}
+            accessibilityHint={t('highlightCreate.closeHint')}
+            accessibilityRole="button"
+          >
+            <AppIcon name="close" size={IconSize.lg} color="textPrimary" accessible={false} />
+          </AnimatedPressable>
+          <Text style={styles.topTitle}>{t('highlightCreate.title')}</Text>
+          <View style={styles.iconBtn} />
+        </View>
+        <View style={styles.errorBody}>
+          <AppIcon name="cloud-offline-outline" size={IconSize.hero} color="textMuted" accessible={false} />
+          <Text style={styles.errorTitle}>{t('highlightCreate.loadFailed')}</Text>
+          <Text style={styles.errorHint}>{t('highlightCreate.loadFailedHint')}</Text>
+          <AnimatedPressable
+            onPress={() => {
+              setIsLoading(true);
+              setLoadError(false);
+              setReloadKey((k) => k + 1);
+            }}
+            style={styles.retryBtn}
+            activeOpacity={0.8}
+            scaleValue={0.97}
+            hapticFeedback="light"
+            accessibilityLabel={t('common:buttons.retry')}
+            accessibilityRole="button"
+          >
+            <AppIcon name="refresh-outline" size={IconSize.sm} color="textInverse" accessible={false} />
+            <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
+          </AnimatedPressable>
         </View>
       </SafeAreaView>
     );
@@ -281,13 +347,13 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
           activeOpacity={0.7}
           scaleValue={0.97}
           hapticFeedback="light"
-          accessibilityLabel="Close"
-          accessibilityHint="Closes the highlight creator"
+          accessibilityLabel={t('common:buttons.close')}
+          accessibilityHint={t('highlightCreate.closeHint')}
           accessibilityRole="button"
         >
-          <Ionicons name="close" size={26} color={colors.textPrimary} />
+          <AppIcon name="close" size={IconSize.lg} color="textPrimary" accessible={false} />
         </AnimatedPressable>
-        <Text style={styles.topTitle}>New Highlight</Text>
+        <Text style={styles.topTitle}>{t('highlightCreate.title')}</Text>
         <AnimatedPressable
           onPress={handleCreate}
           style={[styles.saveBtn, (!title.trim() || selectedFrames.size === 0 || isSaving) && styles.saveBtnDisabled]}
@@ -295,14 +361,14 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
           scaleValue={0.97}
           hapticFeedback="medium"
           disabled={!title.trim() || selectedFrames.size === 0 || isSaving}
-          accessibilityLabel="Create highlight"
-          accessibilityHint="Creates the highlight from selected frames"
+          accessibilityLabel={t('highlightCreate.createLabel')}
+          accessibilityHint={t('highlightCreate.createHint')}
           accessibilityRole="button"
         >
           {isSaving ? (
             <ActivityIndicator size="small" color={colors.textInverse} />
           ) : (
-            <Text style={styles.saveBtnText}>Create</Text>
+            <Text style={styles.saveBtnText}>{t('highlightCreate.createBtn')}</Text>
           )}
         </AnimatedPressable>
       </View>
@@ -311,15 +377,15 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
       <View style={styles.titleSection}>
         <TextInput
           style={[styles.titleInput, isTitleFocused && styles.titleInputFocused]}
-          placeholder="Highlight name"
+          placeholder={t('highlightCreate.namePlaceholder')}
           placeholderTextColor={colors.textMuted}
           value={title}
           onChangeText={setTitle}
           maxLength={40}
           onFocus={() => setIsTitleFocused(true)}
           onBlur={() => setIsTitleFocused(false)}
-          accessibilityLabel="Highlight title"
-          accessibilityHint="Enter a title for your highlight"
+          accessibilityLabel={t('highlightCreate.nameLabel')}
+          accessibilityHint={t('highlightCreate.nameHint')}
         />
         <Text style={styles.titleCount}>{title.length}/40</Text>
       </View>
@@ -332,7 +398,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
         if (!coverFrame) return null;
         return (
           <View style={styles.coverSection}>
-            <Text style={styles.coverSectionLabel}>Cover</Text>
+            <Text style={styles.coverSectionLabel}>{t('highlightCreate.coverBadge')}</Text>
             <View style={styles.coverPreviewWrap}>
               <View style={styles.coverPreview}>
                 {(coverFrame.posterUrl ?? (coverFrame.mediaType !== 'video' ? coverFrame.mediaUrl : null)) ? (
@@ -344,12 +410,12 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
                   />
                 ) : (
                   <View style={[styles.coverPreviewImage, { backgroundColor: coverFrame.backgroundColor || colors.surfaceAlt }]}>
-                    <Text style={styles.thumbPlaceholder} numberOfLines={2}>{coverFrame.caption || 'Text'}</Text>
+                    <Text style={styles.thumbPlaceholder} numberOfLines={2}>{coverFrame.caption || t('highlightCreate.textFrame')}</Text>
                   </View>
                 )}
                 <View style={styles.coverPreviewBadge}>
-                  <Ionicons name="image-outline" size={12} color={colors.textInverse} />
-                  <Text style={styles.coverPreviewBadgeText}>Cover</Text>
+                  <AppIcon name="image-outline" size={IconSize.xs} color="textInverse" accessible={false} />
+                  <Text style={styles.coverPreviewBadgeText}>{t('highlightCreate.coverBadge')}</Text>
                 </View>
               </View>
             </View>
@@ -359,7 +425,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.coverSelector}
                 accessibilityRole="list"
-                accessibilityLabel="Cover selector — choose a frame for the cover"
+                accessibilityLabel={t('highlightCreate.coverSelectorLabel')}
               >
                 {selectedFrameList.map((frame) => {
                   const isCover = coverFrameId === frame.frameId;
@@ -370,8 +436,8 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
                       style={[styles.coverThumbWrap, isCover && styles.coverThumbActive]}
                       scaleValue={0.94}
                       hapticFeedback="light"
-                      accessibilityLabel={`Set cover to this frame${isCover ? ', current cover' : ''}`}
-                      accessibilityHint="Sets this frame as the highlight cover"
+                      accessibilityLabel={isCover ? t('highlightCreate.coverCurrentA11y') : t('highlightCreate.coverSetA11y')}
+                      accessibilityHint={t('highlightCreate.coverThumbHint')}
                       accessibilityRole="button"
                       accessibilityState={{ selected: isCover }}
                     >
@@ -384,7 +450,7 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
                         />
                       ) : (
                         <View style={[styles.coverThumb, { backgroundColor: frame.backgroundColor || colors.surfaceAlt }]}>
-                          <Text style={styles.coverThumbText} numberOfLines={2}>{frame.caption || 'Text'}</Text>
+                          <Text style={styles.coverThumbText} numberOfLines={2}>{frame.caption || t('highlightCreate.textFrame')}</Text>
                         </View>
                       )}
                     </AnimatedPressable>
@@ -399,8 +465,8 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
       {/* Frame count */}
       <Text style={styles.sectionLabel}>
         {selectedFrames.size > 0
-          ? `${selectedFrames.size} ${selectedFrames.size === 1 ? 'frame' : 'frames'} selected`
-          : 'Tap frames to add them'}
+          ? t('highlightCreate.framesSelected', { count: selectedFrames.size })
+          : t('highlightCreate.tapToAdd')}
       </Text>
 
       {/* Frame grid */}
@@ -412,9 +478,9 @@ export default function CreatePosterHighlightScreen({ navigation, route }: Props
         contentContainerStyle={styles.gridContent}
         ListEmptyComponent={
           <View style={styles.emptyBody}>
-            <Ionicons name="images-outline" size={56} color={colors.textMuted} />
-            <Text style={styles.emptyTitle}>No stories to select</Text>
-            <Text style={styles.emptyHint}>Publish stories first, then create a highlight from them.</Text>
+            <AppIcon name="images-outline" size={IconSize.display} color="textMuted" accessible={false} />
+            <Text style={styles.emptyTitle}>{t('highlightCreate.emptyTitle')}</Text>
+            <Text style={styles.emptyHint}>{t('highlightCreate.emptyHint')}</Text>
           </View>
         }
       />
@@ -446,7 +512,7 @@ function createStyles(colors: ThemeColors, thumbSize: number) {
       letterSpacing: TypographyV2.sectionTitle.letterSpacing },
     saveBtn: {
       paddingHorizontal: Space.xl,
-      height: Control.hit + 4,
+      height: Control.row + 4,
       borderRadius: Radius.full,
       justifyContent: 'center',
       alignItems: 'center',
@@ -465,7 +531,7 @@ function createStyles(colors: ThemeColors, thumbSize: number) {
       gap: Space.sm },
     titleInput: {
       flex: 1,
-      height: Control.hit,
+      height: Control.row,
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textPrimary,
@@ -632,5 +698,35 @@ function createStyles(colors: ThemeColors, thumbSize: number) {
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textMuted,
       textAlign: 'center',
-      paddingHorizontal: Space.xl } });
+      paddingHorizontal: Space.xl },
+    // ── Load-error state ───────────────────────────────────────────────
+    errorBody: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: Space.sm },
+    errorTitle: {
+      fontSize: TypographyV2.sectionTitle.size,
+      fontFamily: TypographyV2.sectionTitle.fontFamily,
+      color: colors.textPrimary },
+    errorHint: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.body.fontFamily,
+      color: colors.textMuted,
+      textAlign: 'center',
+      paddingHorizontal: Space.xl },
+    retryBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xs,
+      marginTop: Space.sm,
+      minHeight: Control.row,
+      paddingHorizontal: Space.xl,
+      paddingVertical: Space.sm,
+      borderRadius: Radius.full,
+      backgroundColor: colors.brand },
+    retryBtnText: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.body.fontFamily,
+      color: colors.textInverse } });
 }

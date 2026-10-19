@@ -1,9 +1,10 @@
 import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
+import { IconSize } from '../../theme/iconTokens';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { RecommendationLook } from '../../platform/product';
 import { CachedImage } from '../CachedImage';
@@ -69,19 +70,19 @@ export function SeenInLooksRail({ items, onPressItem, onSeeAll }: SeenInLooksRai
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Ionicons name="eye-outline" size={16} color={colors.textMuted} />
+          <AppIcon name="eye-outline" size={IconSize.sm} color={colors.textMuted} accessible={false} />
           <Text style={styles.title}>Seen in Looks</Text>
         </View>
         {onSeeAll && items.length > 2 ? (
           <Pressable
             onPress={onSeeAll}
-            hitSlop={8}
+            hitSlop={HitSlop.around(IconSize.xs)}
             accessibilityLabel="See all Looks"
             accessibilityRole="button"
           >
             <View style={styles.seeAllRow}>
               <Text style={styles.seeAll}>See all</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+              <AppIcon name="chevron-forward" size={IconSize.xs} color={colors.textMuted} accessible={false} />
             </View>
           </Pressable>
         ) : null}

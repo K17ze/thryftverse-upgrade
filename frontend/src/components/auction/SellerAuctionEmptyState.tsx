@@ -3,8 +3,9 @@ import {
   View,
   StyleSheet,
   Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { RetryState } from '../RetryState';
@@ -90,7 +91,7 @@ export function SellerAuctionEmptyState({
           accessibilityLabel={cfg.cta}
         >
           <Text style={styles.inlineCtaText}>{cfg.cta}</Text>
-          <Ionicons name="add" size={15} color={colors.brand} style={styles.inlineCtaIcon} />
+          <AppIcon name="add" size={IconSize.sm} color="brand" style={styles.inlineCtaIcon} />
         </AnimatedPressable>
       )}
     </View>
@@ -147,7 +148,7 @@ function createStyles(colors: ThemeColors) {
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.brand,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   inlineCtaPressed: {
     opacity: 0.6 },
   inlineCtaText: {

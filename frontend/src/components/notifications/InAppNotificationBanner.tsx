@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View, Text, AccessibilityInfo } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -12,6 +13,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import {
   Space,
@@ -21,7 +23,9 @@ import {
   LetterSpacing,
   Elevation,
   Stroke,
-  Control } from '../../theme/designTokens';
+  Control,
+  HitSlop
+} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { triggerHaptic, HapticType } from '../../utils/haptics';
@@ -32,7 +36,7 @@ import type { InAppNotification, NotificationType } from '../../services/inAppNo
 // ---------------------------------------------------------------------------
 
 interface TypeConfig {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IoniconsGlyphName;
   /** Semantic accent color key from ThemeColors — the readable *Text
    *  foregrounds, since the accent drives icon + action text (F08). */
   accentKey:
@@ -78,6 +82,7 @@ export function InAppNotificationBanner({
   onAction,
   index = 0 }: InAppNotificationBannerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
 
@@ -199,21 +204,21 @@ export function InAppNotificationBanner({
         ]}
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
-        accessibilityLabel={`${notification.type} notification: ${notification.title}${
+        accessibilityLabel={`${notification.type} ${t('a11y.notification')}: ${notification.title}${
           notification.body ? `, ${notification.body}` : ''
-        }${notification.isDemo ? '. Demo notification' : ''}`}
+        }${notification.isDemo ? `. ${t('a11y.demoNotification')}` : ''}`}
       >
         {/* iOS-native icon container — a small rounded square with a
             subtle accent tint, echoing how iOS notifications show an
             app icon. The type icon sits inside with the accent colour.
             This replaces the custom-toast accent stripe. */}
         <View style={styles.content}>
-          <Ionicons
+          <AppIcon
             name={config.icon}
             size={Control.iconCompact}
             color={accentColor}
             style={styles.typeIcon}
-            accessibilityLabel={undefined}
+            accessible={false}
           />
 
           <View style={styles.textColumn}>
@@ -241,7 +246,7 @@ export function InAppNotificationBanner({
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityRole="button"
                 accessibilityLabel={notification.actionLabel}
-                accessibilityHint={`Opens ${notification.actionLabel}`}
+                accessibilityHint={t('a11y.opensAction', { label: notification.actionLabel })}
               >
                 <Text style={[styles.actionText, { color: accentColor }]} numberOfLines={1}>
                   {notification.actionLabel}
@@ -251,12 +256,12 @@ export function InAppNotificationBanner({
             <AnimatedPressable
               onPress={handleTapDismiss}
               style={styles.dismissBtn}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 10, right: 10 }}
               accessibilityRole="button"
-              accessibilityLabel="Dismiss notification"
-              accessibilityHint="Closes this notification"
+              accessibilityLabel={t('a11y.dismissNotification')}
+              accessibilityHint={t('a11y.dismissNotificationHint')}
             >
-              <Ionicons name="close" size={Control.iconCompact} color={colors.textSecondary} />
+              <AppIcon name="close" size={Control.iconCompact} color="textSecondary" />
             </AnimatedPressable>
           </View>
         </View>
@@ -322,7 +327,7 @@ const styles = StyleSheet.create({
   actionBtn: {
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center',
   },
   actionText: {

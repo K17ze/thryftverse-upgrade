@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Space.sm,
-    minHeight: 28,
+    minHeight: Control.row,
   },
   rowLabel: {
     flex: 1,

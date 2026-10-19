@@ -12,6 +12,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -66,20 +67,21 @@ export interface MultiSelectBadgeProps {
 
 export function MultiSelectBadge({ count, onCancel }: MultiSelectBadgeProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   return (
     <View style={styles.multiSelectBadge} pointerEvents="box-none">
       <View style={[styles.multiSelectPill, { backgroundColor: colors.overlay }]}>
         <Text style={[styles.multiSelectCountText, { color: colors.scrimTextPrimary }]}>
-          {count} selected
+          {t('selection.selectedCount', { count })}
         </Text>
         <Pressable
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           onPress={onCancel}
           accessibilityRole="button"
-          accessibilityLabel="Cancel multi-select"
-          accessibilityHint="Exits multi-select mode"
+          accessibilityLabel={t('selection.cancel')}
+          accessibilityHint={t('selection.cancelHint')}
         >
-          <Text style={[styles.multiSelectCancelText, { color: colors.scrimTextPrimary }]}>Cancel</Text>
+          <Text style={[styles.multiSelectCancelText, { color: colors.scrimTextPrimary }]}>{t('selection.cancelVisible')}</Text>
         </Pressable>
       </View>
     </View>
@@ -110,20 +112,21 @@ export function SelectionControls({
   onReorder,
   onComment,
   onDeleteItem }: SelectionControlsProps) {
+  const { t } = useAppTranslation('moodboard');
   if (multiSelectMode) {
     if (selectedCount < 2) return null;
     return (
       <View style={styles.selectionControlsRow} pointerEvents="box-none">
         <SelectionControl
           icon="arrow-up"
-          label="Bring all to front"
-          hint="Moves all selected items above the others"
+          label={t('selection.bringAllToFront')}
+          hint={t('selection.bringAllToFrontHint')}
           onPress={() => void onBringAllToFront()}
         />
         <SelectionControl
           icon="trash-outline"
-          label="Delete all selected"
-          hint="Deletes all selected items from the canvas"
+          label={t('selection.deleteSelected')}
+          hint={t('selection.deleteSelectedHint')}
           onPress={() => void onDeleteSelected()}
           destructive
         />
@@ -135,28 +138,28 @@ export function SelectionControls({
     <View style={styles.selectionControlsRow} pointerEvents="box-none">
       <SelectionControl
         icon="arrow-up"
-        label="Bring to front"
-        hint="Moves this item above all others"
+        label={t('selection.bringToFront')}
+        hint={t('selection.bringToFrontHint')}
         onPress={() => void onReorder(selectedItem.id, 'front')}
       />
       <SelectionControl
         icon="arrow-down"
-        label="Send to back"
-        hint="Moves this item below all others"
+        label={t('selection.sendToBack')}
+        hint={t('selection.sendToBackHint')}
         onPress={() => void onReorder(selectedItem.id, 'back')}
       />
       <SelectionControl
         icon="chatbubble-outline"
-        label="Comment"
-        hint="Add a comment anchored to this item"
+        label={t('selection.commentLabel')}
+        hint={t('selection.commentItem')}
         onPress={() => {
           onComment(selectedItem.id);
         }}
       />
       <SelectionControl
         icon="trash-outline"
-        label="Remove from moodboard"
-        hint="Deletes this item from the canvas"
+        label={t('selection.removeItem')}
+        hint={t('selection.removeItemHint')}
         onPress={() => void onDeleteItem(selectedItem.id)}
         destructive
       />

@@ -46,6 +46,8 @@ import {
   saveCustomPalette,
   type Palette,
   type PaletteName } from './DrawingPaletteSystem';
+import { DrawingGradientPicker } from './DrawingGradientPicker';
+import type { DrawingGradientMode } from './drawingGradient';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 
@@ -62,6 +64,8 @@ export interface DrawingPaletteBarProps {
   recents?: RecentColor[];
   /** Callback when recent is selected. */
   onCommitRecent?: (color: CreatorColor) => void;
+  /** Called once per committed gradient-bar pick (metrics). */
+  onGradientPickCommit?: (mode: DrawingGradientMode) => void;
   /** Accessibility label for the palette bar container. */
   accessibilityLabel?: string;
   /** Accessibility hint for the palette bar container. */
@@ -80,6 +84,7 @@ export function DrawingPaletteBar({
   onColorCommit,
   recents,
   onCommitRecent,
+  onGradientPickCommit,
   accessibilityLabel = 'Drawing color palette',
   accessibilityHint,
   style,
@@ -91,6 +96,7 @@ export function DrawingPaletteBar({
   const [activePalette, setActivePalette] = useState<PaletteName>('default');
   const [customColors, setCustomColors] = useState<string[]>([]);
   const [showColorPicker, setShowColorPicker] = useState(false);
+  const [showGradientPicker, setShowGradientPicker] = useState(false);
   const [showPaletteSheet, setShowPaletteSheet] = useState(false);
 
   const activeHex = useMemo(() => toHexString(normalize(color)), [color]);
@@ -210,7 +216,10 @@ export function DrawingPaletteBar({
           accessibilityHint="Shows the custom color picker"
           accessibilityRole="button"
           accessibilityState={{ expanded: showColorPicker }}
-          onPress={() => setShowColorPicker((v) => !v)}
+          onPress={() => {
+            setShowColorPicker((v) => !v);
+            setShowGradientPicker(false);
+          }}
           style={[
             styles.customColorBtn,
             {
@@ -252,6 +261,33 @@ export function DrawingPaletteBar({
             {getPaletteLabel(activePalette)}
           </Text>
         </PressScale>
+
+        {/* Gradient bars — Snap-style spectrum/bright/grayscale strips */}
+        <PressScale
+          accessibilityLabel="Gradient color bars"
+          accessibilityHint="Shows the spectrum, bright and grayscale color bars"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showGradientPicker }}
+          onPress={() => {
+            haptic.selection();
+            setShowGradientPicker((v) => !v);
+            setShowColorPicker(false);
+          }}
+          style={[
+            styles.customColorBtn,
+            {
+              backgroundColor: showGradientPicker ? colors.brandSubtle : colors.surfaceAlt,
+              borderColor: showGradientPicker ? colors.brand : colors.borderSubtle },
+          ]}
+        >
+          <AppIcon
+            name="contrast-outline"
+            size={IconSize.sm}
+            color={showGradientPicker ? 'brand' : 'textSecondary'}
+            opticalCenter={true}
+            accessible={false}
+          />
+        </PressScale>
       </ScrollView>
 
       {/* Shared CreatorColorPicker — compact row */}
@@ -284,6 +320,17 @@ export function DrawingPaletteBar({
             />
             <Text style={styles.saveCustomText}>Save to Custom</Text>
           </PressScale>
+        </View>
+      )}
+
+      {/* Gradient bars — draggable spectrum / bright / grayscale strips */}
+      {showGradientPicker && (
+        <View style={styles.colorPickerSection}>
+          <DrawingGradientPicker
+            onColorChange={handleColorChange}
+            onColorCommit={handleColorCommit}
+            onPickCommit={onGradientPickCommit}
+          />
         </View>
       )}
 
@@ -407,7 +454,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs,
       alignSelf: 'flex-start',
-      height: Control.hit,
+      height: Control.row,
       paddingHorizontal: Space.sm } as ViewStyle,
     saveCustomText: {
       fontFamily: FontFamily.medium,

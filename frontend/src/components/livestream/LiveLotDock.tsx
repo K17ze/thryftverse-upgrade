@@ -4,7 +4,7 @@
  * current lot, price, and bid / buy-now actions.
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useStore } from '../../store/useStore';
@@ -22,32 +22,8 @@ import {
   isWinningViewer,
   lotStatusColor,
   lotStatusLabel,
-  formatClock } from './livestreamUtils';
-
-/**
- * Seconds until the server-set closes_at deadline — ticks once a second while
- * the lot is active. Returns null when the lot carries no deadline (host
- * closes manually) so no countdown is ever fabricated.
- */
-function useServerCountdown(closesAt: string | null | undefined, active: boolean): number | null {
-  const [remaining, setRemaining] = useState<number | null>(null);
-  useEffect(() => {
-    if (!active || !closesAt) {
-      setRemaining(null);
-      return;
-    }
-    const target = Date.parse(closesAt);
-    if (!Number.isFinite(target)) {
-      setRemaining(null);
-      return;
-    }
-    const tick = () => setRemaining(Math.max(0, Math.floor((target - Date.now()) / 1000)));
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, [closesAt, active]);
-  return remaining;
-}
+  formatClock,
+  useServerCountdown } from './livestreamUtils';
 
 interface LiveLotDockProps {
   lot: LiveLot;
@@ -85,10 +61,15 @@ export function LiveLotDock({
   const isWinner = isWinningViewer(lot, viewerUserId);
   const timeRemaining = timeRemainingSec ?? 0;
   const buyNowPrice = lot.buyNowPrice ?? 0;
+  // Bidding is only honest while the lot is open server-side — a sold,
+  // passed or scheduled current lot keeps its status line but gets no
+  // bid/buy-now affordances that would just fail on submit.
+  const lotOpen = lot.status === 'active';
   // Anti-snipe budget — 'ext n/5' beside the clock while extensions remain,
   // 'final' once exhausted. Null until the first extension.
-  const extensionBudget = formatExtensionBudget(lot.extensionCount);
-  const extensionA11y = describeExtensionBudget(lot.extensionCount);
+  const extensionBudget = formatExtensionBudget(lot.extensionCount, t);
+  const extensionA11y = describeExtensionBudget(lot.extensionCount, t);
+  const lotTitleForA11y = lot.title || null;
 
   return (
     <>
@@ -105,7 +86,7 @@ export function LiveLotDock({
               style={[styles.checkoutBtn, { backgroundColor: colors.success }]}
               hapticFeedback="medium"
               accessibilityRole="button"
-              accessibilityLabel="Complete checkout for won lot"
+              accessibilityLabel={t('a11y.completeCheckout')}
               accessibilityState={{ busy: settlePending }}
             >
               {settlePending ? (
@@ -128,9 +109,11 @@ export function LiveLotDock({
           hapticFeedback="light"
           accessibilityRole="button"
           accessibilityLabel={
-            extensionA11y
-              ? `View ${lot.title} details, ${extensionA11y}`
-              : `View ${lot.title} details`
+            extensionA11y && lotTitleForA11y
+              ? t('a11y.viewLotDetailsExtended', { title: lotTitleForA11y, extension: extensionA11y })
+              : lotTitleForA11y
+                ? t('a11y.viewLotDetails', { title: lotTitleForA11y })
+                : t('a11y.viewLotDetailsFallback')
           }
         >
           {lot.imageUri ? (
@@ -159,9 +142,9 @@ export function LiveLotDock({
               {timeRemaining > 0 ? (
                 <Text
                   accessibilityRole="timer"
-                  accessibilityLabel={`Closes in ${formatClock(timeRemaining)}${
-                    extensionA11y ? ` — ${extensionA11y}` : ''
-                  }`}
+                  accessibilityLabel={extensionA11y
+                    ? t('a11y.closesInExtended', { time: formatClock(timeRemaining), extension: extensionA11y })
+                    : t('a11y.closesIn', { time: formatClock(timeRemaining) })}
                   style={[
                     styles.lotTimer,
                     { color: timeRemaining <= 10 ? colors.scrimDeltaNegative : colors.scrimTextSecondary },
@@ -173,44 +156,46 @@ export function LiveLotDock({
             </View>
           </View>
         </AnimatedPressable>
-        <View style={styles.lotActions}>
-          <AnimatedPressable
-            onPress={onOpenBidSheet}
-            disabled={bidPending}
-            style={[styles.bidBtn, { backgroundColor: colors.danger }]}
-            hapticFeedback="medium"
-            accessibilityRole="button"
-            accessibilityLabel={t('bid.placeBid')}
-            accessibilityState={{ busy: bidPending }}
-          >
-            {bidPending ? (
-              <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
-            ) : (
-              <Text style={[styles.bidBtnText, { color: colors.scrimTextPrimary }]}>
-                {t('bid.placeBid')}
-              </Text>
-            )}
-          </AnimatedPressable>
-          {buyNowPrice > 0 ? (
+        {lotOpen ? (
+          <View style={styles.lotActions}>
             <AnimatedPressable
-              onPress={onBuyNow}
-              disabled={buyNowPending}
-              style={[styles.buyNowBtn, { borderColor: colors.scrimTextTertiary }]}
+              onPress={onOpenBidSheet}
+              disabled={bidPending}
+              style={[styles.bidBtn, { backgroundColor: colors.danger }]}
               hapticFeedback="medium"
               accessibilityRole="button"
-              accessibilityLabel={`Buy now for ${currencySymbol}${buyNowPrice}`}
-              accessibilityState={{ busy: buyNowPending }}
+              accessibilityLabel={t('bid.placeBid')}
+              accessibilityState={{ busy: bidPending }}
             >
-              {buyNowPending ? (
+              {bidPending ? (
                 <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
               ) : (
-                <Text style={[styles.buyNowBtnText, { color: colors.scrimTextPrimary }]}>
-                  {t('bid.buyNow')} {currencySymbol}{buyNowPrice}
+                <Text style={[styles.bidBtnText, { color: colors.scrimTextPrimary }]}>
+                  {t('bid.placeBid')}
                 </Text>
               )}
             </AnimatedPressable>
-          ) : null}
-        </View>
+            {buyNowPrice > 0 ? (
+              <AnimatedPressable
+                onPress={onBuyNow}
+                disabled={buyNowPending}
+                style={[styles.buyNowBtn, { borderColor: colors.scrimTextTertiary }]}
+                hapticFeedback="medium"
+                accessibilityRole="button"
+                accessibilityLabel={t('a11y.buyNowFor', { price: `${currencySymbol}${buyNowPrice}` })}
+                accessibilityState={{ busy: buyNowPending }}
+              >
+                {buyNowPending ? (
+                  <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
+                ) : (
+                  <Text style={[styles.buyNowBtnText, { color: colors.scrimTextPrimary }]}>
+                    {t('bid.buyNow')} {currencySymbol}{buyNowPrice}
+                  </Text>
+                )}
+              </AnimatedPressable>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </>
   );
@@ -250,7 +235,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   lotThumb: {
     width: Space.xxl,
     height: Space.xxl,
@@ -284,7 +269,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm },
   bidBtn: {
     flex: 1,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -293,7 +278,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   buyNowBtn: {
     flex: 1,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     alignItems: 'center',

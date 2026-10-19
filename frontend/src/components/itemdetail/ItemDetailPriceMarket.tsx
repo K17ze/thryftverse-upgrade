@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import {
   CommerceDetailSection,
   CommerceDetailDisclosureRow,
@@ -31,8 +31,10 @@ export interface ItemDetailPriceMarketProps {
 /**
  * Price history & market — consolidated disclosure: one inline insight
  * surfaces the most material fact (price drop, sold comparables, etc.);
- * the full breakdown expands on tap. Includes the price-drop alert
- * switch when a discount makes the alert meaningful.
+ * the full breakdown expands on tap. The price-drop alert switch is
+ * offered for any purchasable listing — including one with no insight
+ * rows yet (a fresh listing is exactly where an alert earns its keep),
+ * so it must not be gated behind the insight breakdown existing.
  */
 export function ItemDetailPriceMarket({
   rows,
@@ -46,18 +48,23 @@ export function ItemDetailPriceMarket({
 }: ItemDetailPriceMarketProps) {
   const { colors } = useAppTheme();
 
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && !showPriceAlert) return null;
 
   return (
     <>
-      <CommerceDetailDisclosureRow
-        label={expanded ? 'Hide price history' : 'Price history & market'}
-        summary={summary}
-        onPress={onToggleExpanded}
-        leadingIcon="trending-up-outline"
-        accessibilityLabel="Toggle price history and market"
-      />
-      {expanded ? (
+      {rows.length > 0 ? (
+        <CommerceDetailDisclosureRow
+          label={expanded ? 'Hide price history' : 'Price history & market'}
+          summary={summary}
+          onPress={onToggleExpanded}
+          leadingIcon="trending-up-outline"
+          accessibilityLabel="Toggle price history and market"
+        />
+      ) : null}
+      {/* The breakdown renders expanded-only behind the disclosure row.
+          With no insight rows there is nothing to disclose — the alert
+          row is the entire section and renders directly. */}
+      {(rows.length > 0 ? expanded : true) ? (
         <CommerceDetailSection variant="continuation">
           {rows.map((row) => (
             <CommerceDetailMetricRow
@@ -83,10 +90,11 @@ export function ItemDetailPriceMarket({
               accessibilityLabel={priceAlertEnabled ? 'Disable price drop alert' : 'Enable price drop alert'}
             >
               <View style={styles.alertRowLeft}>
-                <Ionicons
-                  name={priceAlertEnabled ? 'notifications' : 'notifications-outline'}
-                  size={18}
-                  color={priceAlertEnabled ? colors.brand : colors.textSecondary}
+                <AppIcon
+                  name="notifications"
+                  focused={priceAlertEnabled}
+                  size={Control.iconCompact}
+                  color={priceAlertEnabled ? 'brand' : 'textSecondary'}
                 />
                 <Text style={[styles.alertRowLabel, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
                   Price drop alerts
@@ -110,7 +118,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
   },
   alertRowLeft: {
     flexDirection: 'row',

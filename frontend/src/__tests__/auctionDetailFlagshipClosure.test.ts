@@ -151,8 +151,11 @@ describe('auction-detail flagship closure (spec 02_AUCTION)', () => {
     });
 
     it('includes condition row inside Item details', () => {
-      // Owner layer: AuctionDetailInfoSections owns the rows.
-      expect(infoSections).toContain('itemDetailRow');
+      // Owner layer: AuctionDetailInfoSections owns the rows. The
+      // condition fact now rides the shared eBay-grammar spec row
+      // (two-column label/value with hairlines) instead of a bespoke
+      // itemDetailRow layout.
+      expect(infoSections).toContain('CommerceSpecRow');
       expect(infoSections).toContain('Condition');
     });
   });

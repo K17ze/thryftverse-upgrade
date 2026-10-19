@@ -35,16 +35,9 @@ interface GetSupportConversationResponse {
   conversation: SupportConversation;
 }
 
-interface ListSupportConversationsResponse {
-  ok: true;
-  items: SupportConversation[];
-  nextCursor: string | null;
-}
-
 interface ListSupportMessagesResponse {
   ok: true;
-  items: SupportMessage[];
-  nextCursor: string | null;
+  messages: SupportMessage[];
 }
 
 interface SendSupportMessageResponse {
@@ -59,6 +52,7 @@ interface RequestSupportHandoffResponse {
 
 interface ConfirmSupportResolutionResponse {
   ok: true;
+  conversation: SupportConversation;
 }
 
 interface SubmitSupportFeedbackResponse {
@@ -68,8 +62,7 @@ interface SubmitSupportFeedbackResponse {
 
 interface ListSupportCasesResponse {
   ok: true;
-  items: SupportCase[];
-  nextCursor: string | null;
+  cases: SupportCase[];
 }
 
 interface GetSupportCaseResponse {
@@ -140,13 +133,48 @@ export async function getSupportBootstrap(
 // CONVERSATIONS
 // ============================================================================
 
+/**
+ * Maps a SupportEntryContext onto the wire shape the route expects:
+ * `{ contextKind, contextId? }` — the discriminated-union id field
+ * (orderId, listingId, …) collapses into a single contextId. The route
+ * rejects non-general kinds without a contextId, so callers must supply
+ * one; this returns the pair verbatim and lets the route enforce it.
+ */
+function toConversationWireContext(
+  context: SupportEntryContext
+): { contextKind: SupportContextKind; contextId?: string } {
+  switch (context.kind) {
+    case 'general':
+      return { contextKind: 'general' };
+    case 'order':
+      return { contextKind: 'order', contextId: context.orderId };
+    case 'listing':
+      return { contextKind: 'listing', contextId: context.listingId };
+    case 'payout':
+      return { contextKind: 'payout', contextId: context.payoutId };
+    case 'report':
+      return { contextKind: 'report', contextId: context.reportId };
+    case 'auction':
+      return { contextKind: 'auction', contextId: context.auctionId };
+    case 'coown_asset':
+      return { contextKind: 'coown_asset', contextId: context.assetId };
+    case 'catalog_import':
+      return { contextKind: 'catalog_import', contextId: context.importJobId };
+    case 'media_job':
+      return { contextKind: 'media_job', contextId: context.mediaJobId };
+    default:
+      return { contextKind: 'general' };
+  }
+}
+
 export async function createSupportConversation(
   context: SupportEntryContext,
   locale?: string
 ): Promise<SupportConversation> {
+  const { contextKind, contextId } = toConversationWireContext(context);
   const res = await fetchJson<CreateSupportConversationResponse>('/support/conversations', {
     method: 'POST',
-    body: JSON.stringify({ context, locale }),
+    body: JSON.stringify({ contextKind, contextId, locale }),
   });
   return res.conversation;
 }
@@ -158,18 +186,11 @@ export async function getSupportConversation(id: string): Promise<SupportConvers
   return res.conversation;
 }
 
-export async function listSupportConversations(
-  limit?: number,
-  cursor?: string | null
-): Promise<{ items: SupportConversation[]; nextCursor: string | null }> {
-  const params: string[] = [];
-  if (limit !== undefined) params.push(`limit=${limit}`);
-  if (cursor) params.push(`cursor=${encodeURIComponent(cursor)}`);
-  const query = params.length > 0 ? `?${params.join('&')}` : '';
-  const res = await fetchJson<ListSupportConversationsResponse>(`/support/conversations${query}`);
-  return { items: res.items, nextCursor: res.nextCursor };
-}
-
+/**
+ * Pages messages oldest→newest (ASC). The route returns `{ messages }`
+ * with no cursor envelope, so the next cursor is the createdAt of the
+ * last message of a full page — `null` once a short page arrives.
+ */
 export async function listSupportMessages(
   conversationId: string,
   limit?: number,
@@ -182,7 +203,12 @@ export async function listSupportMessages(
   const res = await fetchJson<ListSupportMessagesResponse>(
     `/support/conversations/${encodeURIComponent(conversationId)}/messages${query}`
   );
-  return { items: res.items, nextCursor: res.nextCursor };
+  const items = res.messages;
+  const nextCursor =
+    limit !== undefined && items.length === limit && items.length > 0
+      ? items[items.length - 1].createdAt
+      : null;
+  return { items, nextCursor };
 }
 
 export async function sendSupportMessage(
@@ -217,14 +243,15 @@ export async function requestSupportHandoff(
 export async function confirmSupportResolution(
   conversationId: string,
   resolved: boolean
-): Promise<void> {
-  await fetchJson<ConfirmSupportResolutionResponse>(
+): Promise<SupportConversation> {
+  const res = await fetchJson<ConfirmSupportResolutionResponse>(
     `/support/conversations/${encodeURIComponent(conversationId)}/resolution`,
     {
       method: 'POST',
       body: JSON.stringify({ resolved }),
     }
   );
+  return res.conversation;
 }
 
 export async function submitSupportFeedback(
@@ -247,6 +274,11 @@ export async function submitSupportFeedback(
 // CASES
 // ============================================================================
 
+/**
+ * Pages cases newest→oldest (DESC). The route returns `{ cases }` with no
+ * cursor envelope, so the next cursor is the createdAt of the last case
+ * of a full page — `null` once a short page arrives.
+ */
 export async function listSupportCases(
   limit?: number,
   cursor?: string | null
@@ -256,7 +288,12 @@ export async function listSupportCases(
   if (cursor) params.push(`cursor=${encodeURIComponent(cursor)}`);
   const query = params.length > 0 ? `?${params.join('&')}` : '';
   const res = await fetchJson<ListSupportCasesResponse>(`/support/cases${query}`);
-  return { items: res.items, nextCursor: res.nextCursor };
+  const items = res.cases;
+  const nextCursor =
+    limit !== undefined && items.length === limit && items.length > 0
+      ? items[items.length - 1].createdAt
+      : null;
+  return { items, nextCursor };
 }
 
 export async function getSupportCase(

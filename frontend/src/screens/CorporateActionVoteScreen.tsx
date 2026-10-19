@@ -611,7 +611,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.bodyCopy.size,
       fontFamily: TypographyV2.bodyCopy.fontFamily,
       letterSpacing: TypographyV2.bodyCopy.letterSpacing,
-      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      lineHeight: TypographyV2.bodyCopy.lineHeight,
     },
     row: {
       flexDirection: 'row',
@@ -719,7 +719,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.smMd,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderWidth: Stroke.standard,
       borderRadius: Radius.md,
       paddingHorizontal: Space.smMd,

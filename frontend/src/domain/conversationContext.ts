@@ -26,4 +26,11 @@ export interface ConversationContext {
     status: 'active' | 'expired' | 'claimed' | 'resolved';
     expiresAt?: string;
   };
+  counterparty?: {
+    /** Seller-view only: delivered/completed orders where the viewer sold
+     *  to this DM counterparty (Depop "sold to this buyer before" parity).
+     *  Server-scoped to seller_id = viewer and emitted only when > 0 — a
+     *  buyer or a group thread never carries it. */
+    priorCompletedOrders: number;
+  };
 }

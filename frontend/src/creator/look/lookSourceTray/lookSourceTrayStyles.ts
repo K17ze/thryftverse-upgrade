@@ -53,7 +53,7 @@ export const styles = StyleSheet.create({
   tabBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     paddingHorizontal: Space.sm,
     height: 44,
     position: 'relative' },
@@ -81,7 +81,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.body.size,
-    paddingVertical: 4 },
+    paddingVertical: Space.xs },
   // ── State container (loading/empty) ──
   stateContainer: {
     flexDirection: 'row',
@@ -130,7 +130,7 @@ export const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontWeight: TypographyV2.meta.weight as TextStyle['fontWeight'],
-    marginTop: 2,
+    marginTop: Space.xxs,
     textAlign: 'center' },
   itemPrice: {
     fontFamily: TypographyV2.numericMeta.fontFamily,
@@ -143,7 +143,7 @@ export const styles = StyleSheet.create({
     position: 'absolute',
     width: PREVIEW_SIZE,
     alignItems: 'center',
-    gap: 2,
+    gap: Space.xxs,
     zIndex: 1000 },
   previewImage: {
     width: PREVIEW_SIZE,
@@ -154,7 +154,7 @@ export const styles = StyleSheet.create({
   previewTitle: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,
-    marginTop: 2,
+    marginTop: Space.xxs,
     textAlign: 'center' },
   previewPrice: {
     fontFamily: Typography.family.semibold,

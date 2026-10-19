@@ -5,6 +5,7 @@ import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface LookOverflowMenuProps {
   visible: boolean;
@@ -50,6 +51,7 @@ function LookOverflowMenuImpl({
 }: LookOverflowMenuProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('looks');
 
   // What the save row shows while it works. Built here rather than inside the
   // row so the row reads as one labelled control: the words are what size it,
@@ -67,12 +69,12 @@ function LookOverflowMenuImpl({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <Pressable style={styles.overflowBackdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close menu">
+      <Pressable style={styles.overflowBackdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('overflow.closeMenu')}>
         <Pressable
           style={styles.overflowSheet}
           onPress={(e) => e.stopPropagation()}
           accessibilityRole="menu"
-          accessibilityLabel="Look options menu"
+          accessibilityLabel={t('overflow.menu')}
         >
           <View style={styles.overflowHandle} />
 
@@ -84,13 +86,13 @@ function LookOverflowMenuImpl({
                   style={styles.overflowItem}
                   onPress={onSaveVideo}
                   accessibilityRole="menuitem"
-                  accessibilityLabel={saveVideoBusy ? 'Saving this video' : 'Save to camera roll'}
-                  accessibilityHint="Saves the published video file of this Look to your device"
+                  accessibilityLabel={saveVideoBusy ? t('overflow.savingVideoA11y') : t('overflow.saveVideo')}
+                  accessibilityHint={t('overflow.saveVideoHint')}
                   disabled={saveVideoBusy}
                 >
                   {saveRowGlyph}
                   <Text style={[styles.overflowItemText, saveVideoBusy && { color: colors.textMuted }]}>
-                    {saveVideoBusy ? 'Saving…' : 'Save to camera roll'}
+                    {saveVideoBusy ? t('overflow.savingVideo') : t('overflow.saveVideo')}
                   </Text>
                 </Pressable>
               ) : null}
@@ -99,11 +101,11 @@ function LookOverflowMenuImpl({
                 style={styles.overflowItem}
                 onPress={onEdit}
                 accessibilityRole="menuitem"
-                accessibilityLabel="Edit look"
-                accessibilityHint="Opens this Look in the creator studio so you can change it"
+                accessibilityLabel={t('overflow.edit')}
+                accessibilityHint={t('overflow.editHint')}
               >
                 <AppIcon name="edit" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
-                <Text style={styles.overflowItemText}>Edit look</Text>
+                <Text style={styles.overflowItemText}>{t('overflow.edit')}</Text>
               </Pressable>
               <View style={styles.overflowDivider} />
               {/* ── Destructive ── */}
@@ -111,11 +113,11 @@ function LookOverflowMenuImpl({
                 style={styles.overflowItem}
                 onPress={onDelete}
                 accessibilityRole="menuitem"
-                accessibilityLabel="Delete look"
-                accessibilityHint="Permanently removes this Look and is asked for first"
+                accessibilityLabel={t('overflow.delete')}
+                accessibilityHint={t('overflow.deleteHint')}
               >
                 <AppIcon name="trash" size={IconSize.md} color="dangerText" opticalCenter accessible={false} />
-                <Text style={[styles.overflowItemText, { color: colors.dangerText }]}>Delete look</Text>
+                <Text style={[styles.overflowItemText, { color: colors.dangerText }]}>{t('overflow.delete')}</Text>
               </Pressable>
             </>
           ) : (
@@ -125,18 +127,18 @@ function LookOverflowMenuImpl({
                 style={styles.overflowItem}
                 onPress={onRecreate}
                 accessibilityRole="menuitem"
-                accessibilityLabel="Recreate this look"
-                accessibilityHint="Open the creator studio seeded from this look to build your own version"
+                accessibilityLabel={t('overflow.recreate')}
+                accessibilityHint={t('overflow.recreateHint')}
               >
                 <AppIcon name="bulb-outline" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
-                <Text style={styles.overflowItemText}>Recreate this look</Text>
+                <Text style={styles.overflowItemText}>{t('overflow.recreate')}</Text>
               </Pressable>
               <Pressable
                 style={styles.overflowItem}
                 onPress={onRepost}
                 accessibilityRole="menuitem"
-                accessibilityLabel="Repost this look"
-                accessibilityHint="Re-publishes this look to your profile with attribution to the original creator"
+                accessibilityLabel={t('overflow.repostA11y')}
+                accessibilityHint={t('overflow.repostHint')}
                 disabled={repostBusy}
               >
                 {repostBusy ? (
@@ -145,7 +147,7 @@ function LookOverflowMenuImpl({
                   <AppIcon name="repeat" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
                 )}
                 <Text style={[styles.overflowItemText, repostBusy && { color: colors.textMuted }]}>
-                  {repostBusy ? 'Reposting…' : 'Repost'}
+                  {repostBusy ? t('overflow.reposting') : t('overflow.repost')}
                 </Text>
               </Pressable>
               <View style={styles.overflowDivider} />
@@ -154,11 +156,11 @@ function LookOverflowMenuImpl({
                 style={styles.overflowItem}
                 onPress={onReport}
                 accessibilityRole="menuitem"
-                accessibilityLabel="Report this look"
-                accessibilityHint="Reports the creator of this look"
+                accessibilityLabel={t('overflow.reportA11y')}
+                accessibilityHint={t('overflow.reportHint')}
               >
                 <AppIcon name="warning" size={IconSize.md} color="dangerText" opticalCenter accessible={false} />
-                <Text style={[styles.overflowItemText, { color: colors.dangerText }]}>Report</Text>
+                <Text style={[styles.overflowItemText, { color: colors.dangerText }]}>{t('overflow.report')}</Text>
               </Pressable>
             </>
           )}

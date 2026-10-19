@@ -13,6 +13,10 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { recordConsumerReport } from '../lib/safetyCaseService.js';
+import {
+  persistUgcReportEvidence,
+  validateUgcReportEvidence,
+} from '../lib/ugcReportEvidence.js';
 import { createRuntimeId } from '../lib/workerHelpers.js';
 
 type UgcReportRouteDependencies = {
@@ -72,6 +76,12 @@ const reportBodySchema = z.object({
   ]),
   details: z.string().trim().max(2000).optional(),
   idempotencyKey: z.string().min(2).max(200).optional(),
+  // Native attaches uploaded evidence URIs. They persist as structured
+  // ugc_report_evidence rows (never folded into `details`, which stays
+  // capped at 2000 chars for the reporter's own note) after per-attachment
+  // ownership + readiness validation — a URI that fails validation rejects
+  // the submission recoverably instead of being silently dropped.
+  evidence_uris: z.array(z.string().trim().min(1).max(2000)).max(6).optional(),
 });
 
 export function registerUgcReportRoutes({
@@ -102,6 +112,25 @@ export function registerUgcReportRoutes({
       return { ok: false, error: 'You cannot report your own content', code: 'UGC_REPORT_SELF' };
     }
 
+    // Per-attachment validation before anything persists: every URI must
+    // resolve to a media asset the reporter owns with durably verified
+    // bytes. Any rejection fails the whole submission recoverably (422 +
+    // per-URI codes) — evidence is never silently truncated or dropped.
+    const evidence = await validateUgcReportEvidence(
+      db,
+      reporterId,
+      payload.evidence_uris ?? [],
+    );
+    if (evidence.rejected.length > 0) {
+      reply.code(422);
+      return {
+        ok: false,
+        error: 'Some attachments could not be used as evidence',
+        code: 'UGC_REPORT_EVIDENCE_REJECTED',
+        rejectedEvidence: evidence.rejected,
+      };
+    }
+
     const { reportId, duplicated } = await recordConsumerReport(db, {
       kind: 'ugc',
       reportId: createRuntimeId('ugcrpt'),
@@ -114,10 +143,19 @@ export function registerUgcReportRoutes({
         subjectType: payload.subjectType,
         authorUserId: subject.author_id,
         parentContextId: subject.context_id ?? null,
+        // Evidence refs ride the notice snapshot too, so the safety case
+        // graph sees them even before an operator joins the evidence table.
+        evidenceUris: evidence.accepted.map((item) => item.uri),
+        evidenceMediaAssetIds: evidence.accepted.map((item) => item.mediaAssetId),
       },
     });
 
+    // Evidence rows attach after the report commit, keyed to the resolved
+    // report id — including on deduplicated replays, where the upsert heals
+    // rows a crashed first attempt never wrote.
+    await persistUgcReportEvidence(db, reportId, evidence.accepted);
+
     reply.code(duplicated ? 200 : 201);
-    return { ok: true, reportId, duplicated };
+    return { ok: true, reportId, duplicated, evidence: evidence.accepted };
   });
 }

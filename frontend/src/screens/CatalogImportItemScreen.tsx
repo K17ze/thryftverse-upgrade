@@ -23,7 +23,6 @@ import {
   Platform } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -50,6 +49,8 @@ import {
   type FieldCandidateDTO } from '../services/catalogImportApi';
 import { useExtractionCandidates } from '../hooks/useExtractionCandidates';
 import type { CatalogImportStackParamList } from './CatalogImportStartScreen';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 
 type Nav = NativeStackNavigationProp<CatalogImportStackParamList, 'CatalogImportItem'>;
 type ItemRoute = RouteProp<CatalogImportStackParamList, 'CatalogImportItem'>;
@@ -406,11 +407,7 @@ export default function CatalogImportItemScreen() {
             ))
           ) : (
             <View style={styles.mediaPlaceholder}>
-              <Ionicons
-                name="image-outline"
-                size={Control.icon}
-                color={colors.textMuted}
-              />
+              <AppIcon name="image-outline" size={Control.icon} color="textMuted" accessible={false} />
             </View>
           )}
         </ScrollView>
@@ -427,7 +424,7 @@ export default function CatalogImportItemScreen() {
         {/* ── Extraction error — compact inline, no toast ── */}
         {extraction.error ? (
           <View style={styles.extractionErrorRow}>
-            <Ionicons name="alert-circle" size={14} color={colors.warningText} />
+            <AppIcon name="alert-circle" size={IconSize.xs} color="warningText" accessible={false} />
             <Text style={styles.extractionErrorText} numberOfLines={2}>
               {extraction.error}
             </Text>
@@ -463,12 +460,7 @@ export default function CatalogImportItemScreen() {
                 style={i > 0 ? styles.issueSeparator : undefined}
               >
                 <View style={styles.issueRow}>
-                  <Ionicons
-                    name="alert-circle"
-                    size={WARNING_GLYPH_SIZE}
-                    color={colors.warningText}
-                    style={styles.issueGlyph}
-                  />
+                  <AppIcon name="alert-circle" size={WARNING_GLYPH_SIZE} color="warningText" style={styles.issueGlyph} accessible={false} />
                   <View style={styles.issueText}>
                     <Text style={styles.issueMessage}>{issue.message}</Text>
                     {issue.recoveryHint ? (
@@ -608,7 +600,7 @@ function BackButton({
       accessibilityLabel="Go back"
       style={stylesShared.backHit}
     >
-      <Ionicons name="chevron-back" size={Control.icon} color={colors.textPrimary} />
+      <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
     </AnimatedPressable>
   );
 }
@@ -673,7 +665,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.xs,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     scroll: {
       flex: 1 },
     scrollContent: {
@@ -697,7 +689,7 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: TypographyV2.sectionTitle.letterSpacing,
       color: colors.textPrimary },
     retryHit: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingHorizontal: Space.lg,
       alignItems: 'center',
       justifyContent: 'center' },
@@ -744,7 +736,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: Space.sm,
       paddingVertical: Space.sm },
     decisionButton: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.full,
       paddingVertical: Space.sm,
       paddingHorizontal: Space.smMd,
@@ -770,7 +762,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: Space.xs },
     issueGlyph: {
       flexShrink: 0,
-      marginTop: 2 },
+      marginTop: Space.xxs },
     issueText: {
       flex: 1,
       gap: Space.xxs },
@@ -828,7 +820,7 @@ const createStyles = (colors: ThemeColors) =>
       justifyContent: 'flex-end',
       gap: Space.xs },
     modalActionHit: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingHorizontal: Space.md,
       alignItems: 'center',
       justifyContent: 'center' },

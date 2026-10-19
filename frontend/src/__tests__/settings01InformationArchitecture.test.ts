@@ -177,7 +177,8 @@ describe('SETTINGS-01 — Settings information architecture, ownership and subpa
 
     it('supports download data (backend-backed)', () => {
       expect(controlSrc).toContain('requestMyDataExport');
-      expect(controlSrc).toContain('Download your data');
+      // Section title is i18n'd under settings.accountControl.exportTitle.
+      expect(controlSrc).toContain('accountControl.exportTitle');
     });
 
     it('does not surface unsupported deactivation in production UI', () => {

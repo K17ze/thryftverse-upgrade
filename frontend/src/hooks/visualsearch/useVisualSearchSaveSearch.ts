@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
 import { useHaptic } from '../useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Params {
   imageUri: string | null;
@@ -29,6 +30,7 @@ export function useVisualSearchSaveSearch({
   maxPrice }: Params) {
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('visualSearch');
   const addSavedSearch = useStore((state) => state.addSavedSearch);
   const savedSearches = useStore((state) => state.savedSearches);
 
@@ -37,8 +39,8 @@ export function useVisualSearchSaveSearch({
     if (description.trim()) parts.push(description.trim());
     else if (selectedCategory) parts.push(selectedCategory);
     if (brand.trim()) parts.push(brand.trim());
-    return parts.join(' · ') || 'Visual search';
-  }, [description, selectedCategory, brand]);
+    return parts.join(' · ') || t('results.fallbackLabel');
+  }, [description, selectedCategory, brand, t]);
 
   const isCurrentSaved = useMemo(() => {
     return savedSearches.some(
@@ -65,8 +67,8 @@ export function useVisualSearchSaveSearch({
         minPrice: typeof minPriceNum === 'number' && !Number.isNaN(minPriceNum) ? minPriceNum : undefined,
         maxPrice: typeof maxPriceNum === 'number' && !Number.isNaN(maxPriceNum) ? maxPriceNum : undefined },
       alertsEnabled: false });
-    show('Search saved — new matches won\'t be flagged', 'success');
-  }, [imageUri, saveSearchLabel, brand, selectedCategory, minPrice, maxPrice, addSavedSearch, show, haptic]);
+    show(t('results.saveToast'), 'success');
+  }, [imageUri, saveSearchLabel, brand, selectedCategory, minPrice, maxPrice, addSavedSearch, show, haptic, t]);
 
   return {
     isCurrentSaved,

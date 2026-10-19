@@ -92,6 +92,24 @@ export function isDefaultBackground(
   return bg.value === defaultValue;
 }
 
+/**
+ * hasUserEdit gating — Snapchat's `snap_editor_recovery` persists a
+ * recovery model only for sessions the user actually edited; a pristine
+ * session has nothing worth recovering.
+ *
+ * A document counts as edited when it carries any layer (including
+ * seeded acquisition media), more pages than the seeded single page, a
+ * non-default canvas background, or authored title/caption metadata.
+ * Session-only fields (playheadMs, selection) intentionally do not
+ * count — they are state, not content.
+ */
+export function documentHasUserEdits(doc: CreatorDocument): boolean {
+  if (doc.pages.length > 1) return true;
+  if (doc.pages.some((page) => page.layers.length > 0)) return true;
+  if (!isDefaultBackground(doc.canvas.background, doc.type)) return true;
+  return doc.metadata.title.length > 0 || doc.metadata.caption.length > 0;
+}
+
 // ── Document operations ────────────────────────────────────────────
 
 export function createEmptyDocument(type: 'look' | 'poster'): CreatorDocument {

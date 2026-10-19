@@ -32,7 +32,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 
-import type { NativeStackNavigationProp, RootStackParamList, CreatorInitialMedia } from '../../navigation/types';
+import type { NativeStackNavigationProp, RootStackParamList, CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import type { CreatorContentTransform } from '../studio/CreatorEntryEditorCrossfade';
 import type { CaptureViewport } from '../capture/CaptureViewport';
 
@@ -64,8 +64,13 @@ export interface UsePosterEntryTransitionResult {
   entrySourceTransform: CreatorContentTransform | null;
   /** Ref the camera reports its measured viewport into. */
   cameraViewportRef: RefObject<CaptureViewport | null>;
+  /** The review-surface intent carried by the capture confirm
+   *  ('caption' | 'send'), consumed once the editor lands. */
+  pendingEntryAction: CreatorEntryIntent | null;
+  /** Clears `pendingEntryAction` after the landing action fires. */
+  clearEntryAction: () => void;
   /** Called when the user selects media on the entry screen. */
-  handleEntryMediaSelected: (media: CreatorInitialMedia[]) => void;
+  handleEntryMediaSelected: (media: CreatorInitialMedia[], intent?: CreatorEntryIntent) => void;
   /** Called when the user chooses to start with a blank canvas. */
   handleEntryBlankStart: () => void;
   /** Called when the user closes the entry screen without selecting. */
@@ -103,8 +108,15 @@ export function usePosterEntryTransition({
   // The camera reports its measured viewport via onViewportChange so the
   // source transform is available when the capture commits.
   const cameraViewportRef = useRef<CaptureViewport | null>(null);
+  // Capture-review intent (preselected-plugin analog): the review surface
+  // can confirm with a verb — 'caption' lands with the text tool open,
+  // 'send' lands with the publish sheet open. Stored here so the composer
+  // applies it once the editor surface exists.
+  const [pendingEntryAction, setPendingEntryAction] = useState<CreatorEntryIntent | null>(null);
+  const clearEntryAction = useCallback(() => setPendingEntryAction(null), []);
 
-  const handleEntryMediaSelected = useCallback((media: CreatorInitialMedia[]) => {
+  const handleEntryMediaSelected = useCallback((media: CreatorInitialMedia[], intent: CreatorEntryIntent = 'edit') => {
+    setPendingEntryAction(intent === 'edit' ? null : intent);
     setEntryPinnedUri(media[0]?.uri ?? null);
     setEntryPinnedKind(media[0]?.kind ?? 'image');
     // Build the source content transform from the measured camera viewport
@@ -147,6 +159,8 @@ export function usePosterEntryTransition({
     entryPinnedKind,
     entrySourceTransform,
     cameraViewportRef,
+    pendingEntryAction,
+    clearEntryAction,
     handleEntryMediaSelected,
     handleEntryBlankStart,
     handleEntryClose,

@@ -10,6 +10,7 @@
  * only: all state, gestures, shared values and callbacks arrive as props.
  */
 import React from 'react';
+import type { MultiDragCommit } from '../../shared/useMultiSelect';
 import {
   View,
   Text,
@@ -28,8 +29,12 @@ import type { RouteProp } from '@react-navigation/native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 
 import type { ThemeColors } from '../../../theme/ThemeContext';
+import { ScrimChrome } from '../../shared/scrimChrome';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { CreatorCanvas, type VideoPlayerRef } from '../../studio/CreatorCanvas';
 import { InlineTextEditor } from '../../tools/text/InlineTextEditor';
+import { buildPosterTextLayer } from './buildPosterTextLayer';
+import { commitTextEdit, type TextLayer } from '../../studio/layers/textLayerFit';
 import { TrashZone } from '../../surfaces/TrashZone';
 import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
 import { safeZoneInsets } from '../../shared/safeZone';
@@ -100,13 +105,13 @@ export interface PosterCanvasStageProps {
   haptic: Haptic;
   handleLayerPress: (layerId: string) => void;
   handleCanvasPress: () => void;
-  commitLayerTransform: (id: string, updates: Partial<CreatorLayer>, label: string, isAutoLayout?: boolean) => void;
+  commitLayerTransform: (id: string, updates: Partial<CreatorLayer>, label: string) => void;
   handleOverlapCycle: (layerId: string) => void;
-  setEditingTextLayerId: (id: string | null) => void;
+  setEditingTextLayerId: React.Dispatch<React.SetStateAction<string | null>>;
   setMultiSelectMode: (active: boolean) => void;
   selectLayers: (ids: string[] | null) => void;
   handleMultiDragStart: () => void;
-  handleMultiDragCommit: (deltaXNorm: number, deltaYNorm: number) => void;
+  handleMultiDragCommit: MultiDragCommit;
   removeLayer: (id: string) => void;
   /** The single playback clock driving temporal layers. */
   playbackClock: PlaybackClock;
@@ -132,9 +137,11 @@ export interface PosterCanvasStageProps {
   /** Swipe-to-filter HUD (Instagram/Snapchat pattern). */
   filterHudName: string | null;
   filterHudAnimatedStyle: ReturnType<typeof useAnimatedStyle>;
-  /** In-place text editing target. */
+  /** In-place text editing target — also the draft id for a new caption. */
   editingTextLayerId: string | null;
   updateLayer: (id: string, updates: Partial<CreatorLayer>, label?: string) => void;
+  /** Commits a confirmed draft caption as a new layer. */
+  addLayer: (layer: CreatorLayer) => void;
   /** Draft loading / error / empty states. */
   isLoadingDraft: boolean;
   hasContent: boolean;
@@ -192,6 +199,7 @@ export function PosterCanvasStage({
   filterHudAnimatedStyle,
   editingTextLayerId,
   updateLayer,
+  addLayer,
   isLoadingDraft,
   hasContent,
   draftError,
@@ -200,6 +208,15 @@ export function PosterCanvasStage({
   retryDraftLoad,
   showSafeZone,
 }: PosterCanvasStageProps) {
+  const { t } = useAppTranslation('creator');
+  // An editingTextLayerId with no committed layer is a caption DRAFT —
+  // the editor renders from this template and nothing enters the document
+  // (or history) until the user types and confirms.
+  const draftTextLayer = React.useMemo<TextLayer | null>(() => (
+    editingTextLayerId && !page?.layers.some((l) => l.id === editingTextLayerId)
+      ? ({ ...buildPosterTextLayer(), id: editingTextLayerId } as TextLayer)
+      : null
+  ), [editingTextLayerId, page]);
   return (
     <GestureDetector gesture={frameSwipeGesture}>
       <View style={styles.canvasStage}>
@@ -302,10 +319,13 @@ export function PosterCanvasStage({
             type in place while the canvas stays visible. The modal
             TextEditorSheet is reserved for advanced styling (More button). */}
         {editingTextLayerId && (() => {
-          const editingTextLayer = page?.layers.find((l) => l.id === editingTextLayerId);
-          if (!editingTextLayer || editingTextLayer.type !== 'text') return null;
+          const found = page?.layers.find((l) => l.id === editingTextLayerId);
+          if (found && found.type !== 'text') return null;
+          const editingTextLayer = found ?? draftTextLayer;
+          if (!editingTextLayer) return null;
           return (
             <InlineTextEditor
+              key={JSON.stringify([document.id, page.id, editingTextLayer.id])}
               layer={editingTextLayer}
               canvasWidth={canvasWidth}
               canvasHeight={canvasHeight}
@@ -313,12 +333,19 @@ export function PosterCanvasStage({
               canvasLeftOffset={canvasHorizontalOffset}
               screenWidth={screenWidth}
               screenHeight={screenHeight}
-              onCommit={(text, styleUpdates) => {
-                updateLayer(editingTextLayer.id, {
-                  payload: { ...editingTextLayer.payload, text, ...(styleUpdates ?? {}) },
-                } as Partial<CreatorLayer>, 'Edit text content');
+              onCommit={(text, styleUpdates, fit) => {
+                commitTextEdit({
+                  isDraft: !found,
+                  layer: editingTextLayer,
+                  text,
+                  styleUpdates,
+                  fit,
+                  addLayer,
+                  updateLayer,
+                  removeLayer,
+                });
               }}
-              onDismiss={() => setEditingTextLayerId(null)}
+              onDismiss={() => setEditingTextLayerId(current => current === editingTextLayer.id ? null : current)}
             />
           );
         })()}
@@ -326,9 +353,11 @@ export function PosterCanvasStage({
         {/* Canvas loading overlay */}
         {isLoadingDraft && (
           <View style={styles.canvasLoadingOverlay} pointerEvents="none">
-            <View style={[styles.canvasLoadingPill, { backgroundColor: colors.surfaceElevated }]}>
-              <ActivityIndicator size="small" color={colors.textPrimary} />
-              <Text style={[styles.canvasLoadingText, { color: colors.textPrimary }]}>LoadingÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦</Text>
+            {/* Scrim chip — the pill floats over media in a dark room, not
+                on a themed surface that flips light/dark. */}
+            <View style={[styles.canvasLoadingPill, { backgroundColor: ScrimChrome.chip }]}>
+              <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
+              <Text style={[styles.canvasLoadingText, { color: colors.scrimTextPrimary }]}>{t('composer.loading')}</Text>
             </View>
           </View>
         )}
@@ -336,11 +365,11 @@ export function PosterCanvasStage({
         {/* Empty frame hint ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â authored two-line empty state */}
         {!hasContent && !isLoadingDraft && !draftError && entryComplete && !selectedLayer && (
           <View style={styles.canvasEmptyHint} pointerEvents="none">
-            <Text style={[styles.canvasEmptyHintTitle, { color: colors.textSecondary }]}>
-              Add media
+            <Text style={[styles.canvasEmptyHintTitle, { color: colors.scrimTextSecondary }]}>
+              {t('composer.addMedia')}
             </Text>
             <Text style={styles.canvasEmptyHintSubtitle}>
-              Add clips or capture video to start editing
+              {t('composer.addMediaSubtitle')}
             </Text>
           </View>
         )}
@@ -349,10 +378,10 @@ export function PosterCanvasStage({
         {!isLoadingDraft && draftError && (
           <View style={styles.canvasErrorOverlay}>
             <Ionicons name="alert-circle-outline" size={28} color={colors.dangerText} />
-            <Text style={[styles.canvasErrorTitle, { color: colors.textPrimary }]}>
-              Couldn't load draft
+            <Text style={[styles.canvasErrorTitle, { color: colors.scrimTextPrimary }]}>
+              {t('composer.draftErrorTitle')}
             </Text>
-            <Text style={[styles.canvasErrorSubtitle, { color: colors.textSecondary }]}>
+            <Text style={[styles.canvasErrorSubtitle, { color: colors.scrimTextSecondary }]}>
               {draftError}
             </Text>
             <Pressable
@@ -362,12 +391,12 @@ export function PosterCanvasStage({
               }}
               style={styles.canvasErrorRetry}
               hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
-              accessibilityLabel="Retry loading draft"
-              accessibilityHint="Reloads the draft"
+              accessibilityLabel={t('composer.draftRetry')}
+              accessibilityHint={t('composer.draftRetryHint')}
               accessibilityRole="button"
             >
               <Text style={[styles.canvasErrorRetryText, { color: colors.brand }]}>
-                Retry
+                {t('common:buttons.retry')}
               </Text>
             </Pressable>
           </View>

@@ -15,6 +15,7 @@ import { CapabilityRow } from './CapabilityRow';
 import { RISK_DOT, SUPPORTED_MODELS, type PlannedRiskGroup } from './botBuilderTypes';
 import type { BotBuilderStyles } from './botBuilderStyles';
 import type { ProviderConnectionInfo } from '../../services/botsApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Step 4: Model & permissions (collapsible, advanced) ──
 
@@ -54,18 +55,19 @@ export function ModelPermissionsStep({
   colors: ThemeColors;
   styles: BotBuilderStyles;
 }) {
+  const { t } = useAppTranslation('agents');
   return (
     <CollapsibleStep
       stepNumber={4}
-      title="Model & permissions"
-      detail="The AI model and what this agent can access."
+      title={t('builder.steps.modelPermissions')}
+      detail={t('builder.steps.modelPermissionsDetail')}
       complete={complete}
       open={open}
       onToggle={onToggle}
       colors={colors}
       styles={styles}
     >
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Model</Text>
+      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('builder.fields.model')}</Text>
       <ChoiceList
         options={SUPPORTED_MODELS}
         selected={modelId}
@@ -74,19 +76,19 @@ export function ModelPermissionsStep({
       <View style={styles.caution}>
         <AppIcon name="info" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} />
         <Text style={styles.cautionText}>
-          Agents run on the server runtime. This deployment supports the models listed here.
+          {t('builder.fields.modelCaution')}
         </Text>
       </View>
 
       {providerConnections.length > 0 ? (
         <>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Provider key</Text>
+          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('builder.fields.providerKey')}</Text>
           <ChoiceList
             options={[
               {
                 value: '',
-                label: 'Platform key',
-                detail: 'Runs on ThryftVerse infrastructure and billing',
+                label: t('builder.fields.platformKey'),
+                detail: t('builder.fields.platformKeyDetail'),
               },
               ...providerConnections.map((connection) => ({
                 value: connection.id,
@@ -100,22 +102,22 @@ export function ModelPermissionsStep({
           <View style={styles.caution}>
             <AppIcon name="key-outline" size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} />
             <Text style={styles.cautionText}>
-              Your own key is billed by that provider. Only OpenAI-compatible connections can run agents.
+              {t('builder.fields.providerKeyCaution')}
             </Text>
           </View>
         </>
       ) : null}
 
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>History limit</Text>
+      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('builder.fields.historyLimit')}</Text>
       <CapabilityRow
-        label="Conversation context"
+        label={t('builder.fields.conversationContext')}
         risk="low"
         enabled={conversationContext}
         onToggle={onToggleConversationContext}
       />
       {conversationContext ? (
         <>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Recent turns available</Text>
+          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('builder.fields.recentTurns')}</Text>
           <OptionGrid
             options={[
               { value: '8', label: '8' },
@@ -128,16 +130,16 @@ export function ModelPermissionsStep({
         </>
       ) : null}
 
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Permissions</Text>
+      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('builder.fields.permissions')}</Text>
       <View style={styles.capabilityGroup}>
-        <Text style={styles.capabilityGroupTitle}>Active capabilities</Text>
+        <Text style={styles.capabilityGroupTitle}>{t('builder.fields.activeCapabilities')}</Text>
         <View style={styles.permissionList}>
           {activeGrants.map((grant, index) => {
             const meta = CAPABILITY_RISK_LABELS[grant.capability];
             return (
               <View key={grant.capability}>
                 <CapabilityRow
-                  label={meta.label}
+                  label={t(`builder.capabilities.${grant.capability}`)}
                   risk={meta.risk}
                   enabled={grant.enabled}
                   onToggle={() => onGrantToggle(grant.capability, !grant.enabled)}
@@ -149,11 +151,12 @@ export function ModelPermissionsStep({
         </View>
       </View>
 
+      {plannedGrantsByRisk.length > 0 ? (
       <View style={styles.capabilityGroup}>
         <View style={styles.plannedHeader}>
-          <Text style={styles.capabilityGroupTitle}>Planned capabilities</Text>
+          <Text style={styles.capabilityGroupTitle}>{t('builder.fields.plannedCapabilities')}</Text>
           <Text style={styles.plannedHint}>
-            Coming soon — not yet available on this deployment.
+            {t('builder.fields.plannedHint')}
           </Text>
         </View>
         {plannedGrantsByRisk.map((group) => (
@@ -167,16 +170,15 @@ export function ModelPermissionsStep({
                   opticalCenter
                   accessible={false}
                 />
-                <Text style={styles.riskGroupTitle}>{group.title}</Text>
+                <Text style={styles.riskGroupTitle}>{t(`builder.riskGroups.${group.risk}.title`)}</Text>
               </View>
             </View>
             <View style={styles.permissionList}>
               {group.grants.map((grant, index) => {
-                const meta = CAPABILITY_RISK_LABELS[grant.capability];
                 return (
                   <View key={grant.capability}>
                     <CapabilityRow
-                      label={meta.label}
+                      label={t(`builder.capabilities.${grant.capability}`)}
                       risk={group.risk}
                       enabled={false}
                       planned
@@ -189,6 +191,7 @@ export function ModelPermissionsStep({
           </View>
         ))}
       </View>
+      ) : null}
     </CollapsibleStep>
   );
 }

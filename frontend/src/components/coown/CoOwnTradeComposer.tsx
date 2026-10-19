@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, PressScale } from '../../theme/designTokens';
+import { Control, PressScale, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnDepthPreview } from './CoOwnDepthPreview';
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Space.sm,
-    minHeight: 44,
+    minHeight: Control.row,
   },
   detailsToggleText: {
     fontSize: TypographyV2.body.size,
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 22,
+    paddingVertical: Space.xxs,
     gap: Space.md,
   },
   detailRowLabel: {

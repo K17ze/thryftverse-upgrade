@@ -18,8 +18,20 @@ public extension VideoExportResult {
   /**
    * Create a new instance of `VideoExportResult`.
    */
-  init(uri: String, width: Double, height: Double, durationMs: Double, sizeBytes: Double, mimeType: String) {
-    self.init(std.string(uri), width, height, durationMs, sizeBytes, std.string(mimeType))
+  init(uri: String, width: Double, height: Double, durationMs: Double, sizeBytes: Double, mimeType: String, requestedBitrateKbps: Double?, measuredBitrateKbps: Double?) {
+    self.init(std.string(uri), width, height, durationMs, sizeBytes, std.string(mimeType), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = requestedBitrateKbps {
+        return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = measuredBitrateKbps {
+        return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }())
   }
 
   @inline(__always)
@@ -50,5 +62,29 @@ public extension VideoExportResult {
   @inline(__always)
   var mimeType: String {
     return String(self.__mimeType)
+  }
+  
+  @inline(__always)
+  var requestedBitrateKbps: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__requestedBitrateKbps) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__requestedBitrateKbps)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var measuredBitrateKbps: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__measuredBitrateKbps) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__measuredBitrateKbps)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
   }
 }

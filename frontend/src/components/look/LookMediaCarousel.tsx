@@ -17,15 +17,18 @@ import {
   GestureDetector,
   Gesture,
   FlatList } from 'react-native-gesture-handler';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Image as ExpoImage } from 'expo-image';
+import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Control, Stroke, HitSlop } from '../../theme/designTokens';
+import { IconSize } from '../../theme/iconTokens';
+import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Motion } from '../../theme/motionTokens';
 
 // ── Zoom bounds (matches CommerceMediaStage gesture matrix) ──
@@ -56,6 +59,12 @@ export interface LookMediaCarouselPage {
    *  can be about the video a person is looking at rather than about slide 0.
    *  See hooks/lookdetail/publishedVideoSave.ts. */
   downloadUrl?: string | null;
+  /** Decodable BlurHash placeholder from the media pipeline, when produced. */
+  blurhash?: string | null;
+  /** 20px blurred-JPEG data URI — placeholder fallback when no blurhash exists. */
+  lqip?: string | null;
+  /** Authored focal point (unit-interval) → contentPosition on cover crops. */
+  focalPoint?: { x: number; y: number } | null;
 }
 
 interface LookMediaCarouselProps {
@@ -92,7 +101,7 @@ const createSubComponentStyles = (colors: ThemeColors) =>
       paddingVertical: Space.sm,
       borderRadius: Radius.full,
       backgroundColor: colors.surfaceAlt,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     retryText: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
@@ -123,6 +132,7 @@ const MediaPage = React.memo(function MediaPage({
   onMediaLoad }: MediaPageProps) {
   const reducedMotion = useReducedMotion();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('looks');
   const subComponentStyles = useMemo(() => createSubComponentStyles(colors), [colors]);
   const [failed, setFailed] = useState(false);
   // Retry key — incrementing forces expo-image to remount and re-fetch.
@@ -247,13 +257,13 @@ const MediaPage = React.memo(function MediaPage({
         style={[subComponentStyles.page, { width, height }, animStyle]}
         accessible
         accessibilityRole="imagebutton"
-        accessibilityLabel={`Look image ${pageIndex + 1} of ${totalPages}`}
+        accessibilityLabel={t('detail.imagePage', { page: pageIndex + 1, total: totalPages })}
         onAccessibilityTap={onSingleTap}
       >
         {failed || !item.uri ? (
           <ImageEmptyGraphic
             icon="image-outline"
-            label="Photo unavailable"
+            label={t('detail.photoUnavailable')}
             style={subComponentStyles.image}
           >
             <Pressable
@@ -262,28 +272,35 @@ const MediaPage = React.memo(function MediaPage({
                 setFailed(false);
                 setRetryKey((k) => k + 1);
               }}
-              accessibilityLabel="Retry loading image"
+              accessibilityLabel={t('detail.retryImage')}
               accessibilityRole="button"
             >
-              <Ionicons name="refresh-outline" size={18} color={colors.textSecondary} />
-              <Text style={subComponentStyles.retryText}>Retry</Text>
+              <AppIcon name="refresh-outline" size={18} color={colors.textSecondary} accessible={false} />
+              <Text style={subComponentStyles.retryText}>{t('common:buttons.retry')}</Text>
             </Pressable>
           </ImageEmptyGraphic>
         ) : (
-          <ExpoImage
+          // CachedImage is the canonical pipeline — blurhash → LQIP preview,
+          // authored focal point on cover crops, memory-disk cache — and it
+          // reports decoded source geometry so the contain/cover art direction
+          // still switches on the real natural ratio. Full resolution is
+          // intentional here: pinch-zoom needs the decoded file, not a rung.
+          <CachedImage
             key={retryKey}
-            source={{ uri: item.uri }}
+            uri={item.uri}
             style={subComponentStyles.image}
             contentFit={contentFit}
-            cachePolicy="memory-disk"
+            previewUri={item.lqip ?? undefined}
+            blurhash={item.blurhash ?? undefined}
+            focalPoint={item.focalPoint && contentFit === 'cover' ? item.focalPoint : undefined}
             transition={reducedMotion ? 0 : 240}
-            recyclingKey={item.uri}
             onLoad={(e) => {
               const { width: w, height: h } = e.source;
               if (w && h) setNaturalRatio(w / h);
               onMediaLoad?.();
             }}
             onError={() => setFailed(true)}
+            accessible={false}
           />
         )}
       </Reanimated.View>
@@ -323,6 +340,7 @@ const VideoPage = React.memo(function VideoPage({
   onMediaLoad }: VideoPageProps) {
   const [appIsActive, setAppIsActive] = useState(true);
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('looks');
   const subComponentStyles = useMemo(() => createSubComponentStyles(colors), [colors]);
   const reducedMotion = useReducedMotion();
 
@@ -448,19 +466,19 @@ const VideoPage = React.memo(function VideoPage({
   const togglePlayPause = useCallback(() => {
     setIsPlaying((prev) => {
       const next = !prev;
-      AccessibilityInfo.announceForAccessibility(next ? 'Video playing' : 'Video paused');
+      AccessibilityInfo.announceForAccessibility(next ? t('detail.videoPlaying') : t('detail.videoPaused'));
       return next;
     });
     showControls();
-  }, [showControls]);
+  }, [showControls, t]);
 
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => {
-      AccessibilityInfo.announceForAccessibility(prev ? 'Audio unmuted' : 'Audio muted');
+      AccessibilityInfo.announceForAccessibility(prev ? t('detail.audioUnmuted') : t('detail.audioMuted'));
       return !prev;
     });
     showControls();
-  }, [showControls]);
+  }, [showControls, t]);
 
   const handleScrub = useCallback((value: number) => {
     if (!player) return;
@@ -502,17 +520,17 @@ const VideoPage = React.memo(function VideoPage({
       <View
         style={[subComponentStyles.page, { width, height }]}
         accessibilityRole="imagebutton"
-        accessibilityLabel={`Look video ${pageIndex + 1} of ${totalPages}, unavailable`}
+        accessibilityLabel={t('detail.videoPageUnavailable', { page: pageIndex + 1, total: totalPages })}
       >
-        <ImageEmptyGraphic icon="videocam-outline" label="Video unavailable" style={subComponentStyles.image}>
+        <ImageEmptyGraphic icon="videocam-outline" label={t('detail.videoUnavailable')} style={subComponentStyles.image}>
           <Pressable
             style={subComponentStyles.retryBtn}
             onPress={() => setFailed(false)}
-            accessibilityLabel="Retry loading video"
+            accessibilityLabel={t('detail.retryVideo')}
             accessibilityRole="button"
           >
-            <Ionicons name="refresh-outline" size={18} color={colors.textSecondary} />
-            <Text style={subComponentStyles.retryText}>Retry</Text>
+            <AppIcon name="refresh-outline" size={18} color={colors.textSecondary} accessible={false} />
+            <Text style={subComponentStyles.retryText}>{t('common:buttons.retry')}</Text>
           </Pressable>
         </ImageEmptyGraphic>
       </View>
@@ -523,7 +541,7 @@ const VideoPage = React.memo(function VideoPage({
     <View
       style={[subComponentStyles.page, { width, height }]}
       accessibilityRole="imagebutton"
-      accessibilityLabel={`Look video ${pageIndex + 1} of ${totalPages}`}
+      accessibilityLabel={t('detail.videoPage', { page: pageIndex + 1, total: totalPages })}
     >
       <VideoView
         player={player}
@@ -537,13 +555,14 @@ const VideoPage = React.memo(function VideoPage({
           sources buffer before rendering, and a black viewport reads
           broken. */}
       {item.posterUri && !firstFrameRendered && (
-        <ExpoImage
-          source={{ uri: item.posterUri }}
+        <CachedImage
+          uri={item.posterUri}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
-          cachePolicy="memory-disk"
+          previewUri={item.lqip ?? undefined}
+          blurhash={item.blurhash ?? undefined}
           accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
+          accessible={false}
         />
       )}
 
@@ -551,7 +570,7 @@ const VideoPage = React.memo(function VideoPage({
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={handleVideoTap}
-        accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
+        accessibilityLabel={isPlaying ? t('detail.pauseVideo') : t('detail.playVideo')}
         accessibilityRole="button"
       />
 
@@ -570,11 +589,11 @@ const VideoPage = React.memo(function VideoPage({
             <Pressable
               style={videoControlStyles.centerPlayBtn}
               onPress={togglePlayPause}
-              accessibilityLabel="Play video"
+              accessibilityLabel={t('detail.playVideo')}
               accessibilityRole="button"
             
               hitSlop={Control.glyphHitSlop}>
-              <Ionicons name="play" size={32} color={colors.scrimTextPrimary} />
+              <AppIcon name="play" size={IconSize.hero} color={colors.scrimTextPrimary} accessible={false} />
             </Pressable>
           )}
 
@@ -583,11 +602,11 @@ const VideoPage = React.memo(function VideoPage({
             <Pressable
               style={videoControlStyles.controlBtn}
               onPress={togglePlayPause}
-              accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
+              accessibilityLabel={isPlaying ? t('detail.pauseVideo') : t('detail.playVideo')}
               accessibilityRole="button"
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.md)}
             >
-              <Ionicons name={isPlaying ? 'pause' : 'play'} size={20} color={colors.scrimTextPrimary} />
+              <AppIcon name={isPlaying ? 'pause' : 'play'} size={IconSize.md} color={colors.scrimTextPrimary} accessible={false} />
             </Pressable>
 
             {hasDuration && (
@@ -604,7 +623,7 @@ const VideoPage = React.memo(function VideoPage({
                   }}
                   onPressIn={handleScrubStart}
                   onPressOut={handleScrubEnd}
-                  accessibilityLabel="Video progress"
+                  accessibilityLabel={t('detail.videoProgress')}
                   accessibilityRole="adjustable"
                   accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(currentTime) }}
                   hitSlop={{ top: 12, bottom: 12 }}
@@ -623,21 +642,21 @@ const VideoPage = React.memo(function VideoPage({
             <Pressable
               style={videoControlStyles.controlBtn}
               onPress={toggleMute}
-              accessibilityLabel={isMuted ? 'Unmute video' : 'Mute video'}
+              accessibilityLabel={isMuted ? t('detail.unmuteVideo') : t('detail.muteVideo')}
               accessibilityRole="button"
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.md)}
             >
-              <Ionicons name={isMuted ? 'volume-mute' : 'volume-medium'} size={20} color={colors.scrimTextPrimary} />
+              <AppIcon name={isMuted ? 'volume-mute' : 'volume-medium'} size={IconSize.md} color={colors.scrimTextPrimary} accessible={false} />
             </Pressable>
 
             <Pressable
               style={videoControlStyles.controlBtn}
               onPress={handleFullscreen}
-              accessibilityLabel="Open video fullscreen"
+              accessibilityLabel={t('detail.openFullscreen')}
               accessibilityRole="button"
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.md)}
             >
-              <Ionicons name="expand" size={20} color={colors.scrimTextPrimary} />
+              <AppIcon name="expand" size={IconSize.md} color={colors.scrimTextPrimary} accessible={false} />
             </Pressable>
           </View>
         </>
@@ -682,7 +701,7 @@ const videoControlStyles = StyleSheet.create({
     justifyContent: 'center' },
   scrubTrack: {
     flex: 1,
-    height: Control.hit,
+    height: Control.row,
     justifyContent: 'center',
     paddingHorizontal: Space.xs },
   scrubTrackBg: {
@@ -765,8 +784,10 @@ function LookMediaCarouselImpl({
   onActiveIndexChange,
   onFullscreenRequest,
   onFirstMediaLoad,
-  accessibilityLabel = 'Look media carousel' }: LookMediaCarouselProps) {
+  accessibilityLabel }: LookMediaCarouselProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('looks');
+  const resolvedA11yLabel = accessibilityLabel ?? t('detail.carousel');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { width: screenWidth } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
@@ -825,11 +846,11 @@ function LookMediaCarouselImpl({
         setActiveIndex(next);
         onActiveIndexChangeRef.current?.(next);
         AccessibilityInfo.announceForAccessibility(
-          `Page ${next + 1} of ${pages.length}`,
+          t('detail.pageOf', { page: next + 1, total: pages.length }),
         );
       }
     },
-    [pages.length],
+    [pages.length, t],
   );
   const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 });
 
@@ -852,7 +873,7 @@ function LookMediaCarouselImpl({
       <View style={[styles.container, { width: screenWidth, height: carouselHeight }]}>
         <ImageEmptyGraphic
           icon="images-outline"
-          label="No photos yet"
+          label={t('detail.noPhotos')}
           style={{ width: screenWidth, height: carouselHeight }}
         />
       </View>
@@ -865,7 +886,7 @@ function LookMediaCarouselImpl({
   return (
     <View
       style={[styles.container, { width: screenWidth, height: carouselHeight }]}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={resolvedA11yLabel}
       accessibilityRole="image"
     >
       <FlatList
@@ -920,7 +941,7 @@ function LookMediaCarouselImpl({
       {showCounter && (
         <View
           style={styles.countBadge}
-          accessibilityLabel={`Page ${activeIndex + 1} of ${pages.length}`}
+          accessibilityLabel={t('detail.pageOf', { page: activeIndex + 1, total: pages.length })}
           accessibilityRole="text"
           pointerEvents="none"
         >
@@ -948,8 +969,8 @@ function LookMediaCarouselImpl({
       {/* Swipe hint — first slide only, multiple pages, auto-dismiss 2.8s. */}
       {!reducedMotion && pages.length > 1 && (
         <Reanimated.View style={[styles.swipeHint, swipeHintStyle]} pointerEvents="none">
-          <Text style={styles.swipeHintText}>Swipe</Text>
-          <Ionicons name="arrow-forward" size={14} color={colors.scrimTextSecondary} />
+          <Text style={styles.swipeHintText}>{t('detail.swipe')}</Text>
+          <AppIcon name="arrow-forward" size={IconSize.xs} color={colors.scrimTextSecondary} accessible={false} />
         </Reanimated.View>
       )}
     </View>

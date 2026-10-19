@@ -169,15 +169,25 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.body.fontFamily,
       letterSpacing: TypographyV2.body.letterSpacing,
       color: colors.textPrimary },
+    rowPriceRow: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: Space.xs,
+      minWidth: 0 },
     rowPrice: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       letterSpacing: TypographyV2.bodyStrong.letterSpacing,
       color: colors.textPrimary },
+    rowBidMeta: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textMuted,
+      flexShrink: 1 },
     rowMetaRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      flexWrap: 'wrap',
       gap: Space.sm },
     statusBadge: {
       flexDirection: 'row',
@@ -203,10 +213,6 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textMuted },
-    quickActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xs / 2 },
     rowSpinner: {
       marginRight: Space.sm },
     bulkBar: {
@@ -219,7 +225,16 @@ export function createInventoryScreenStyles(colors: ThemeColors) {
       borderTopColor: colors.border,
       backgroundColor: colors.surface },
     bulkBarInfo: {
-      flex: 1 },
+      flex: 1,
+      gap: Space.xs / 2 },
+    bulkSelectAllBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xs / 2 },
+    bulkSelectAllText: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.brand },
     bulkBarCount: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,

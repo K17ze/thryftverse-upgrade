@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, Stroke, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -16,6 +16,7 @@ import type { Conversation } from '../../domain';
 import { colorForId, initialsFromName } from '../../utils/avatarColor';
 import { deriveInboxCommerceBadge } from '../../utils/conversationClassification';
 import { useConversationTyping } from '../../services/realtimeClient';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatInboxTimestamp, deriveInboxDeliveryStatus } from './inboxViewModels';
 
 function ListingContextThumbnail({ itemId }: { itemId: string }) {
@@ -28,7 +29,7 @@ function ListingContextThumbnail({ itemId }: { itemId: string }) {
   if (!listing?.images?.[0]) {
     return (
       <View style={[styles.contextThumb, listingThemed.contextThumb]} accessible={false} importantForAccessibility="no-hide-descendants">
-        <Ionicons name="bag-handle-outline" size={14} color={colors.textMuted} />
+        <AppIcon name="bag-handle-outline" size="xs" color="textMuted" />
       </View>
     );
   }
@@ -53,11 +54,12 @@ function ListingContextThumbnail({ itemId }: { itemId: string }) {
  */
 function RequestListingLabel({ itemId, contextTitle }: { itemId: string; contextTitle?: string }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   const { listings } = useBackendData();
   const feedTitle = useMemo(() => listings.find((l) => l.id === itemId)?.title, [listings, itemId]);
   return (
     <Text style={[styles.requestListingText, { color: colors.textSecondary }]} numberOfLines={1}>
-      {contextTitle ?? feedTitle ?? 'About a listing'}
+      {contextTitle ?? feedTitle ?? t('requests.aboutListing')}
     </Text>
   );
 }
@@ -96,6 +98,7 @@ function InboxRowBase({
   onDeclineRequest,
 }: InboxRowProps) {
   const { colors } = useAppTheme();
+  const { t: tr } = useAppTranslation('messaging');
   const t = useMemo(() => ({
     rowSeparator: { backgroundColor: colors.border },
     groupAvatar: { backgroundColor: colors.surfaceAlt },
@@ -113,9 +116,9 @@ function InboxRowBase({
   const isGroup = item.type === 'group';
   const counterpartyId = item.participantIds?.find((id) => id !== 'me' && id !== currentUserId);
   const displayTitle = isGroup
-    ? item.title ?? 'Untitled Group'
-    : (counterpartyId ? participantNameLookup.get(counterpartyId) ?? 'Thryft user' : 'Thryft user');
-  const safeDisplayTitle = String(displayTitle ?? 'Thryft user');
+    ? item.title ?? tr('common.untitledGroup')
+    : (counterpartyId ? participantNameLookup.get(counterpartyId) ?? tr('common.thryftUser') : tr('common.thryftUser'));
+  const safeDisplayTitle = String(displayTitle ?? tr('common.thryftUser'));
 
   // Typing state — fed by useInboxTypingEvents (the inbox already subscribes
   // to every conversation topic; this reads the shared map, no per-row
@@ -146,7 +149,7 @@ function InboxRowBase({
       )}
       {(item.botIds?.length ?? 0) > 0 && (
         <View style={[styles.botIndicator, t.botIndicator]} accessible={false} importantForAccessibility="no-hide-descendants">
-          <Ionicons name="bulb-outline" size={14} color={colors.brand} />
+          <AppIcon name="bulb-outline" size="xs" color="brand" />
         </View>
       )}
     </View>
@@ -156,7 +159,7 @@ function InboxRowBase({
       size={44}
       isUnread={item.unread}
           ringWidth={2}
-      fallbackInitials={safeDisplayTitle === 'Thryft user' ? 'T' : safeDisplayTitle.slice(0, 2).toUpperCase()}
+      fallbackInitials={safeDisplayTitle === tr('common.thryftUser') ? 'T' : safeDisplayTitle.slice(0, 2).toUpperCase()}
       seedId={counterpartyId}
     />
   );
@@ -167,7 +170,7 @@ function InboxRowBase({
         <View style={styles.messageBody}>
           <View style={styles.messageTop}>
             <Text style={[styles.nameText, t.nameText, styles.nameUnread]}>{displayTitle}</Text>
-            <Caption color={colors.textMuted}>{formatInboxTimestamp(item.lastMessageTime)}</Caption>
+            <Caption color="textMuted">{formatInboxTimestamp(item.lastMessageTime)}</Caption>
           </View>
           <Text style={[styles.snippet, t.snippet]} numberOfLines={1}>{item.lastMessage}</Text>
           {item.itemId && (
@@ -183,10 +186,11 @@ function InboxRowBase({
               activeOpacity={0.85}
               scaleValue={0.96}
               hapticFeedback="light"
-              accessibilityLabel="Decline message request"
+              hitSlop={{ top: 4, bottom: 4 }}
+              accessibilityLabel={tr('requests.declineMessageRequest')}
               accessibilityRole="button"
             >
-              <Text style={[styles.requestBtnDeclineText, t.requestBtnDeclineText]}>Decline</Text>
+              <Text style={[styles.requestBtnDeclineText, t.requestBtnDeclineText]}>{tr('common.decline')}</Text>
             </AnimatedPressable>
             <AnimatedPressable
               style={[styles.requestBtnAccept, t.requestBtnAccept]}
@@ -194,10 +198,11 @@ function InboxRowBase({
               activeOpacity={0.85}
               scaleValue={0.96}
               hapticFeedback="medium"
-              accessibilityLabel="Accept message request"
+              hitSlop={{ top: 4, bottom: 4 }}
+              accessibilityLabel={tr('requests.acceptMessageRequest')}
               accessibilityRole="button"
             >
-              <Text style={[styles.requestBtnAcceptText, t.requestBtnAcceptText]}>Accept</Text>
+              <Text style={[styles.requestBtnAcceptText, t.requestBtnAcceptText]}>{tr('common.accept')}</Text>
             </AnimatedPressable>
           </View>
         </View>
@@ -245,7 +250,7 @@ function InboxRowBase({
       {isRequest ? requestRow : (
         <SwipeableRow
           accessibilityLabel={safeDisplayTitle}
-          accessibilityHint="Opens the conversation thread. Swipe right to mark read or unread, swipe left to archive, long press for quick actions"
+          accessibilityHint={tr('inbox.rowHint')}
           // The same handlers the inner row uses — the row is a single
           // grouped accessibility element, so activate/longpress and the
           // swipe actions are dispatched through SwipeableRow's
@@ -255,13 +260,13 @@ function InboxRowBase({
           onLongPress={() => onQuickActions(item.id)}
           leftAction={{
             icon: 'checkmark-done-outline',
-            label: item.unread ? 'Mark read' : 'Mark unread',
+            label: item.unread ? tr('inbox.markRead') : tr('inbox.markUnread'),
             onPress: () => onToggleRead(item.id),
             color: colors.brand,
           }}
           rightAction={{
             icon: 'archive-outline',
-            label: 'Archive',
+            label: tr('inbox.archive'),
             onPress: () => onArchive(item.id),
             color: colors.surfaceAlt,
           }}

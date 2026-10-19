@@ -75,6 +75,12 @@ enum VideoExportRequestAnalysis {
     if let speed = request.speed, speed < 0.01 || speed > 4.0 {
       throw VideoExportFailure.invalidInput("speed \(speed) is outside the supported range (0.01–4.0).")
     }
+    // A non-positive or non-finite bitrate can never be an encoder target —
+    // rejecting it beats silently picking a preset as though none was asked.
+    if let bitrate = request.outputBitrateKbps, !bitrate.isFinite || bitrate <= 0 {
+      throw VideoExportFailure.invalidInput(
+        "outputBitrateKbps \(bitrate) is not a usable target — it must be a finite value greater than 0.")
+    }
     if let start = request.trimStartMs, let end = request.trimEndMs, end <= start {
       throw VideoExportFailure.invalidInput("trimEndMs (\(end)) must be greater than trimStartMs (\(start)).")
     }

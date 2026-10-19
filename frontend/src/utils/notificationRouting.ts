@@ -247,7 +247,15 @@ export function resolveNotificationRoute(
     }
 
     const assetId = typeof payload.assetId === 'string' ? payload.assetId : null;
-    const demandId = typeof payload.demandId === 'number' ? payload.demandId : null;
+    // demandId is a BIGSERIAL — node-pg surfaces int8 ids as strings, so the
+    // stored payload may carry either shape. Normalise before validating.
+    const rawDemandId = payload.demandId;
+    const demandId =
+      typeof rawDemandId === 'number' && Number.isFinite(rawDemandId)
+        ? rawDemandId
+        : typeof rawDemandId === 'string' && rawDemandId.trim() !== '' && Number.isFinite(Number(rawDemandId))
+          ? Number(rawDemandId)
+          : null;
     if (assetId && demandId) {
       return { screen: 'VerificationResponse', params: { assetId, demandId } };
     }

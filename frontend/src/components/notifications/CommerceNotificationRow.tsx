@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   NotificationRowBase,
   NotificationThumbnail,
@@ -43,53 +44,70 @@ export interface CommerceNotificationRowProps {
 }
 
 interface CommerceVisual {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IoniconsGlyphName;
   accentKey: 'successText' | 'warningText' | 'dangerText' | 'brand' | 'commerceTrust';
   statusLabel: string;
 }
 
-function resolveCommerceVisual(eventType: NotificationEventV2['eventType']): CommerceVisual {
+/** The app's namespaced t — keys resolve against the notifications
+ *  namespace (plus common), not the legacy flat translation namespace. */
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
+
+function resolveCommerceVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): CommerceVisual {
+  const label = (key: string) => String(t(`rows.commerce.${key}`));
   switch (eventType) {
     case 'order_created':
-      return { icon: 'bag-outline', accentKey: 'brand', statusLabel: 'New order' };
+      return { icon: 'bag-outline', accentKey: 'brand', statusLabel: label('newOrder') };
     case 'order_paid':
-      return { icon: 'card-outline', accentKey: 'successText', statusLabel: 'Paid' };
+      return { icon: 'card-outline', accentKey: 'successText', statusLabel: label('paid') };
     case 'order_dispatched':
-      return { icon: 'car-outline', accentKey: 'commerceTrust', statusLabel: 'Dispatched' };
+      return { icon: 'car-outline', accentKey: 'commerceTrust', statusLabel: label('dispatched') };
     case 'order_in_transit':
-      return { icon: 'airplane-outline', accentKey: 'commerceTrust', statusLabel: 'In transit' };
+      return { icon: 'airplane-outline', accentKey: 'commerceTrust', statusLabel: label('inTransit') };
     case 'order_out_for_delivery':
-      return { icon: 'bicycle-outline', accentKey: 'warningText', statusLabel: 'Out for delivery' };
+      return { icon: 'bicycle-outline', accentKey: 'warningText', statusLabel: label('outForDelivery') };
     case 'order_delivered':
-      return { icon: 'checkmark-circle-outline', accentKey: 'successText', statusLabel: 'Delivered' };
+      return { icon: 'checkmark-circle-outline', accentKey: 'successText', statusLabel: label('delivered') };
     case 'order_cancelled':
-      return { icon: 'close-circle-outline', accentKey: 'dangerText', statusLabel: 'Cancelled' };
+      return { icon: 'close-circle-outline', accentKey: 'dangerText', statusLabel: label('cancelled') };
     case 'order_refunded':
-      return { icon: 'cash-outline', accentKey: 'warningText', statusLabel: 'Refunded' };
+      return { icon: 'cash-outline', accentKey: 'warningText', statusLabel: label('refunded') };
     case 'order_dispatch_sla_breach':
-      return { icon: 'alert-circle-outline', accentKey: 'dangerText', statusLabel: 'Dispatch overdue' };
+      return { icon: 'alert-circle-outline', accentKey: 'dangerText', statusLabel: label('dispatchOverdue') };
     case 'price_drop':
-      return { icon: 'trending-down-outline', accentKey: 'successText', statusLabel: 'Price drop' };
+      return { icon: 'trending-down-outline', accentKey: 'successText', statusLabel: label('priceDrop') };
     case 'saved_search_match':
-      return { icon: 'search-outline', accentKey: 'brand', statusLabel: 'Saved search match' };
+      return { icon: 'search-outline', accentKey: 'brand', statusLabel: label('savedSearchMatch') };
     case 'offer_created':
-      return { icon: 'pricetag-outline', accentKey: 'brand', statusLabel: 'New offer' };
+      return { icon: 'pricetag-outline', accentKey: 'brand', statusLabel: label('newOffer') };
     case 'offer_countered':
-      return { icon: 'swap-horizontal-outline', accentKey: 'warningText', statusLabel: 'Counter-offer' };
+      return { icon: 'swap-horizontal-outline', accentKey: 'warningText', statusLabel: label('counterOffer') };
     case 'offer_accepted':
-      return { icon: 'checkmark-circle-outline', accentKey: 'successText', statusLabel: 'Offer accepted' };
+      return { icon: 'checkmark-circle-outline', accentKey: 'successText', statusLabel: label('offerAccepted') };
     case 'offer_declined':
-      return { icon: 'close-circle-outline', accentKey: 'dangerText', statusLabel: 'Offer declined' };
+      return { icon: 'close-circle-outline', accentKey: 'dangerText', statusLabel: label('offerDeclined') };
     case 'offer_expired':
-      return { icon: 'time-outline', accentKey: 'warningText', statusLabel: 'Offer expired' };
+      return { icon: 'time-outline', accentKey: 'warningText', statusLabel: label('offerExpired') };
     case 'offer_cancelled':
-      return { icon: 'close-circle-outline', accentKey: 'warningText', statusLabel: 'Offer cancelled' };
+      return { icon: 'close-circle-outline', accentKey: 'warningText', statusLabel: label('offerCancelled') };
     case 'dispatch_extension_proposed':
-      return { icon: 'time-outline', accentKey: 'warningText', statusLabel: 'Extension requested' };
+      return { icon: 'time-outline', accentKey: 'warningText', statusLabel: label('extensionRequested') };
     case 'dispatch_extension_responded':
-      return { icon: 'time-outline', accentKey: 'brand', statusLabel: 'Extension update' };
+      return { icon: 'time-outline', accentKey: 'brand', statusLabel: label('extensionUpdate') };
+    case 'order_verification_verdict':
+      return { icon: 'shield-checkmark-outline', accentKey: 'brand', statusLabel: label('verificationResult') };
+    case 'order_verification_decision_required':
+      return { icon: 'shield-half-outline', accentKey: 'warningText', statusLabel: label('reviewVerification') };
+    case 'order_verification_sla_breached':
+      return { icon: 'time-outline', accentKey: 'warningText', statusLabel: label('verificationDelayed') };
+    case 'order_delivery_failed':
+      return { icon: 'alert-circle-outline', accentKey: 'dangerText', statusLabel: label('deliveryFailed') };
+    case 'order_parcel_lost':
+      return { icon: 'alert-circle-outline', accentKey: 'dangerText', statusLabel: label('parcelLost') };
+    case 'order_parcel_damaged':
+      return { icon: 'alert-circle-outline', accentKey: 'dangerText', statusLabel: label('parcelDamaged') };
     default:
-      return { icon: 'bag-outline', accentKey: 'brand', statusLabel: 'Order update' };
+      return { icon: 'bag-outline', accentKey: 'brand', statusLabel: label('orderUpdate') };
   }
 }
 
@@ -99,11 +117,8 @@ function resolveCommerceVisual(eventType: NotificationEventV2['eventType']): Com
  */
 type LifecycleStep = 'placed' | 'paid' | 'shipped' | 'delivered';
 const LIFECYCLE_STEPS: LifecycleStep[] = ['placed', 'paid', 'shipped', 'delivered'];
-const LIFECYCLE_LABELS: Record<LifecycleStep, string> = {
-  placed: 'Placed',
-  paid: 'Paid',
-  shipped: 'Shipped',
-  delivered: 'Delivered' };
+const lifecycleLabel = (step: LifecycleStep, t: AppTFunction): string =>
+  String(t(`rows.commerce.lifecycle.${step}`));
 
 /** Resolve the current lifecycle step for an event. Terminal/cancelled states return null. */
 function resolveLifecycleStep(eventType: NotificationEventV2['eventType']): LifecycleStep | null {
@@ -134,11 +149,12 @@ function OrderLifecycleStrip({
   accentColor: string;
   colors: ThemeColors;
 }) {
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStripStyles(colors), [colors]);
   const currentIndex = LIFECYCLE_STEPS.indexOf(currentStep);
 
   return (
-    <View style={styles.strip} accessibilityLabel={`Order progress: ${LIFECYCLE_LABELS[currentStep]}`}>
+    <View style={styles.strip} accessibilityLabel={t('a11y.orderProgress', { label: lifecycleLabel(currentStep, t) })}>
       {LIFECYCLE_STEPS.map((step, i) => {
         const isComplete = i < currentIndex;
         const isActive = i === currentIndex;
@@ -156,7 +172,7 @@ function OrderLifecycleStrip({
                 style={[styles.label, { color: accentColor, fontFamily: FontFamily.semibold }]}
                 numberOfLines={1}
               >
-                {LIFECYCLE_LABELS[step]}
+                {lifecycleLabel(step, t)}
               </Text>
             ) : null}
           </View>
@@ -177,14 +193,15 @@ export function CommerceNotificationRow({
   accessibilityActions,
   onAccessibilityAction }: CommerceNotificationRowProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const { currencySymbol } = useFormattedPrice();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const visual = useMemo(() => resolveCommerceVisual(event.eventType), [event.eventType]);
+  const visual = useMemo(() => resolveCommerceVisual(event.eventType, t), [event.eventType, t]);
   const accentColor = colors[visual.accentKey] ?? colors.brand;
   const isUnread = !event.readAt;
 
-  const objectLabel = event.objectRef?.label ?? 'your order';
+  const objectLabel = event.objectRef?.label ?? t('rows.commerce.yourOrder');
   const objectImage = event.objectRef?.imageUrl ?? event.imageUrl ?? undefined;
 
   const lifecycleStep = useMemo(() => resolveLifecycleStep(event.eventType), [event.eventType]);
@@ -205,13 +222,12 @@ export function CommerceNotificationRow({
   const description = priceMovement
     ? `${priceMovement} · ${objectLabel}`
     : `${visual.statusLabel} · ${objectLabel}`;
-  const accessibilityLabel = `${isUnread ? 'Unread. ' : ''}${visual.statusLabel}. ${objectLabel}. ${time}${showProgress ? `. Progress: ${LIFECYCLE_LABELS[lifecycleStep!]}` : ''}`;
+  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.actorRef?.displayName ? `${event.actorRef.displayName}. ` : ''}${visual.statusLabel}. ${objectLabel}. ${time}${showProgress ? `. ${t('a11y.progress', { label: lifecycleLabel(lifecycleStep!, t) })}` : ''}`;
 
   const leading = (
     <NotificationStatusIcon
       icon={visual.icon}
       accentColor={accentColor}
-      size={24}
     />
   );
 

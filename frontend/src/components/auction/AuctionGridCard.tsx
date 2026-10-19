@@ -62,6 +62,16 @@ function AuctionGridCardBase({
     : viewerState === 'leading' ? 'Leading'
     : null;
 
+  // The a11y label must carry every state the card marks visually —
+  // outbid/leading and the ended state are transaction facts, not chrome.
+  const a11yParts = [
+    title,
+    `${priceLabel ? `${priceLabel} ` : ''}${izeText}`,
+    countdownText,
+  ];
+  if (personalLabel) a11yParts.splice(1, 0, personalLabel);
+  if (bidCount > 0) a11yParts.push(`${bidCount} ${bidCount === 1 ? 'bid' : 'bids'}`);
+
   return (
     <AnimatedPressable
       style={[styles.card, { width: w }]}
@@ -69,7 +79,7 @@ function AuctionGridCardBase({
       activeOpacity={0.95}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${priceLabel ?? ''} ${izeText}, ${countdownText}${bidCount > 0 ? `, ${bidCount} ${bidCount === 1 ? 'bid' : 'bids'}` : ''}`}
+      accessibilityLabel={a11yParts.join(', ')}
       testID={testID}
     >
       <View style={styles.imageWrap}>

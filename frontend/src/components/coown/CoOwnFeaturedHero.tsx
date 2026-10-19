@@ -142,9 +142,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: Space.xsSm,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.full,
     borderWidth: Stroke.standard,
   },
@@ -193,7 +193,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textSecondary,
   },
   allocationRow: {
-    gap: 6,
+    gap: Space.xsSm,
     marginBottom: Space.sm,
   },
   allocationBarBg: {

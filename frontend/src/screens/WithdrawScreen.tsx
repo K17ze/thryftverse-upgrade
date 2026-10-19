@@ -113,7 +113,6 @@ export default function WithdrawScreen() {
     payoutAccount,
     currencyCode,
     fxRates,
-    availableBalance,
     setAvailableBalance,
     setAmount,
     ensurePayoutAccount,

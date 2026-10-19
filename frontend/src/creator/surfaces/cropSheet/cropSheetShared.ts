@@ -4,6 +4,7 @@
  * Extracted verbatim from CreatorCropSheet.tsx; consumed by the sheet
  * orchestrator and the extracted components/hooks under cropSheet/.
  */
+import type { CreatorLayer } from '../../core/projectStore/composition';
 
 /** Destination surface for safe-zone preview (see SAFE_ZONES). */
 export type CropDestination = 'story' | 'reels' | 'feed' | 'marketplace';
@@ -86,6 +87,74 @@ export function mapFocalToOutput(
   return {
     x: Math.min(1, Math.max(0, turned.x)),
     y: Math.min(1, Math.max(0, turned.y)) };
+}
+
+/** The one confirm payload: baked pixels, their size, and the focal point
+ *  re-normalized into output space. Hosts commit it as a single edit. */
+export interface CropResult {
+  uri: string;
+  width: number;
+  height: number;
+  focalPoint: { x: number; y: number };
+}
+
+/**
+ * Re-fit a layer box (normalized to the canvas) to a new source aspect.
+ * Keeps the box's longer on-canvas side, derives the other from the source
+ * aspect, then shrinks uniformly so the box never exceeds the canvas. A
+ * cover-fit media layer whose box keeps the pre-crop aspect would re-crop
+ * the baked pixels — this keeps canvas and export showing the user's crop.
+ */
+export function fitBoxToAspect(
+  box: { width: number; height: number },
+  sourceWidth: number,
+  sourceHeight: number,
+  canvasAspect: number,
+): { width: number; height: number } {
+  if (![box.width, box.height, sourceWidth, sourceHeight, canvasAspect].every(Number.isFinite)
+    || box.width <= 0 || box.height <= 0 || sourceWidth <= 0 || sourceHeight <= 0 || canvasAspect <= 0) {
+    return box;
+  }
+  const sourceAspect = sourceWidth / sourceHeight;
+  const longest = Math.max(box.width * canvasAspect, box.height);
+  let pxWidth = sourceAspect >= 1 ? longest : longest * sourceAspect;
+  let pxHeight = sourceAspect >= 1 ? longest / sourceAspect : longest;
+  const shrink = Math.min(1, canvasAspect / pxWidth, 1 / pxHeight);
+  pxWidth *= shrink;
+  pxHeight *= shrink;
+  return { width: pxWidth / canvasAspect, height: pxHeight };
+}
+
+type MediaLayer = Extract<CreatorLayer, { type: 'media' }>;
+
+/**
+ * The single document edit for a confirmed crop: new pixels, their focal
+ * point, the box re-fitted to the cropped aspect, and cleared upload
+ * evidence so publish must upload/finalize the edited bytes.
+ */
+export function buildCropCommit(layer: MediaLayer, result: CropResult, canvasAspect: number): Partial<MediaLayer> {
+  const box = fitBoxToAspect({ width: layer.width, height: layer.height }, result.width, result.height, canvasAspect);
+  return {
+    type: 'media',
+    width: box.width,
+    height: box.height,
+    payload: {
+      ...layer.payload,
+      mediaUri: result.uri,
+      focalPoint: result.focalPoint,
+      mediaFinalizationId: undefined,
+      mediaAssetId: undefined,
+    },
+  };
+}
+
+/** A cutout (mask/contain) or PNG source carries alpha a JPEG would flatten. */
+export function cropSourceHasAlpha(
+  layer: { maskRef?: string; payload: { mediaUri: string; contentFit?: string } },
+): boolean {
+  return Boolean(layer.maskRef)
+    || layer.payload.contentFit === 'contain'
+    || /\.png(\?|#|$)/i.test(layer.payload.mediaUri);
 }
 
 /** One undoable crop-sheet edit state (see the undo history block). */

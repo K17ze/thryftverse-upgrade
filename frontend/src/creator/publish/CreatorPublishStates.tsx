@@ -2,17 +2,17 @@ import React, { useMemo, useEffect } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
-import { IconGrammar } from '../../theme/designTokens';
+import { IconGrammar, Space } from '../../theme/designTokens';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { PressScale } from '../shared/CreatorAnimations';
 import type { useHaptic } from '../../hooks/useHaptic';
 import { Motion } from '../../theme/motionTokens';
 import { createPublishStyles as createStyles } from './CreatorPublishStyles';
-import { Space } from '../../../../../theme/designTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
-function humanizePublishError(error: string): string {
+function humanizePublishError(error: string, fallback: string): string {
   if (!error || /\b[45]\d{2}\b/.test(error) || /error[: ]|exception|abort|failed to fetch|network request failed/i.test(error)) {
-    return 'Something went wrong. Try again.';
+    return fallback;
   }
   return error;
 }
@@ -42,35 +42,32 @@ export function SharingStateView({
   isStalled,
   isOffline,
   etaSeconds }: SharingStateViewProps) {
+  const { t } = useAppTranslation('creator');
   const localStyles = useMemo(() => createStyles(colors), [colors]);
   const showCancel = stage === 'uploading' && !!onCancel;
-  const percentLabel = useMemo(() => {
-    const pct = Math.round(progressWidth.value * 100);
-    return `${Math.min(100, Math.max(0, pct))}%`;
-  }, [progressWidth.value]);
+  const pct = Math.min(100, Math.max(0, Math.round(progressWidth.value * 100)));
 
   // Truthful phase label — distinguishes "bytes transferring" from
   // "server confirming" from "stalled". Never shows 100% until the
   // server has confirmed the DB row + moderation (AGENTS.md §11).
   const phaseLabel = useMemo(() => {
-    if (stage !== 'uploading') return 'Sharing…';
+    if (stage !== 'uploading') return t('publish.sharing');
     // Parked queue (no route or captive portal) takes precedence over a
     // stall — the bytes aren't moving because nothing can leave the device.
-    if (isOffline) return 'Waiting for connection…';
-    if (isStalled) return 'Taking longer than usual…';
-    if (isConfirming) return 'Confirming…';
-    return `Uploading… ${percentLabel}`;
-  }, [stage, isOffline, isStalled, isConfirming, percentLabel]);
+    if (isOffline) return t('publish.waitingForConnection');
+    if (isStalled) return t('publish.takingLonger');
+    if (isConfirming) return t('publish.confirming');
+    return t('publish.uploadingPct', { pct });
+  }, [stage, isOffline, isStalled, isConfirming, pct, t]);
 
   // Time-remaining sublabel — only while a measured rate exists, so it
   // never appears fabricated during confirmation or stalls.
   const etaLabel = useMemo(() => {
     if (stage !== 'uploading' || isOffline || isStalled || isConfirming || etaSeconds === undefined) return null;
-    if (etaSeconds < 5) return 'A few seconds left';
-    if (etaSeconds < 60) return `About ${etaSeconds}s left`;
-    const minutes = Math.ceil(etaSeconds / 60);
-    return `About ${minutes} min left`;
-  }, [stage, isOffline, isStalled, isConfirming, etaSeconds]);
+    if (etaSeconds < 5) return t('publish.etaFewSeconds');
+    if (etaSeconds < 60) return t('publish.etaSeconds', { seconds: etaSeconds });
+    return t('publish.etaMinutes', { minutes: Math.ceil(etaSeconds / 60) });
+  }, [stage, isOffline, isStalled, isConfirming, etaSeconds, t]);
 
   return (
     <View style={localStyles.progressState}>
@@ -89,12 +86,12 @@ export function SharingStateView({
         <Pressable
           onPress={onCancel}
           style={localStyles.cancelUploadBtn}
-          accessibilityLabel="Cancel upload"
-          accessibilityHint="Cancels the in-progress upload and returns to review"
+          accessibilityLabel={t('publish.cancelUpload')}
+          accessibilityHint={t('publish.cancelUploadHint')}
           accessibilityRole="button"
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={localStyles.cancelUploadText}>Cancel</Text>
+          <Text style={localStyles.cancelUploadText}>{t('common:buttons.cancel')}</Text>
         </Pressable>
       )}
     </View>
@@ -117,6 +114,7 @@ export function ErrorStateView({
   errorMessage,
   onRetry,
   onSaveDraft }: ErrorStateViewProps) {
+  const { t } = useAppTranslation('creator');
   const localStyles = useMemo(() => createStyles(colors), [colors]);
   const opacity = useSharedValue(0);
 
@@ -134,27 +132,27 @@ export function ErrorStateView({
   return (
     <Reanimated.View style={[localStyles.centerState, animatedStyle]}>
       <Ionicons name="alert-circle-outline" size={24} color={colors.dangerText} aria-hidden={true} />
-      <Text style={localStyles.errorTitle}>Couldn't publish</Text>
-      <Text style={localStyles.errorDetail}>{humanizePublishError(errorMessage)}</Text>
+      <Text style={localStyles.errorTitle}>{t('publish.errorTitle')}</Text>
+      <Text style={localStyles.errorDetail}>{humanizePublishError(errorMessage, t('publish.genericError'))}</Text>
       <PressScale
         onPress={onRetry}
         style={localStyles.retryBtn}
-        accessibilityLabel="Retry publish"
-        accessibilityHint="Retries the failed publish attempt"
+        accessibilityLabel={t('publish.retryPublish')}
+        accessibilityHint={t('publish.retryPublishHint')}
         scale={0.95}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
-        <Text style={localStyles.retryBtnText}>Retry</Text>
+        <Text style={localStyles.retryBtnText}>{t('common:buttons.retry')}</Text>
       </PressScale>
       <Pressable
         onPress={onSaveDraft}
         style={localStyles.saveDraftLink}
-        accessibilityLabel="Save as draft"
-        accessibilityHint="Saves the current creation as a draft and closes the sheet"
+        accessibilityLabel={t('publish.saveAsDraft')}
+        accessibilityHint={t('publish.saveAsDraftHint')}
         accessibilityRole="button"
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
-        <Text style={localStyles.saveDraftLinkText}>Save as draft</Text>
+        <Text style={localStyles.saveDraftLinkText}>{t('publish.saveAsDraft')}</Text>
       </Pressable>
     </Reanimated.View>
   );
@@ -178,6 +176,7 @@ export function SuccessView({
   onDone,
   onView,
   onShare }: SuccessViewProps) {
+  const { t } = useAppTranslation('creator');
   const localStyles = useMemo(() => createStyles(colors), [colors]);
   const contentOpacity = useSharedValue(reduceMotion ? 1 : 0);
   const iconScale = useSharedValue(reduceMotion ? 1 : 0.7);
@@ -199,16 +198,16 @@ export function SuccessView({
       <Reanimated.View style={[localStyles.successCircle, iconStyle]}>
         <Ionicons name="checkmark" size={IconGrammar.hero} color={colors.successText} aria-hidden={true} />
       </Reanimated.View>
-      <Text style={localStyles.successTitle}>Shared</Text>
+      <Text style={localStyles.successTitle}>{t('publish.sharedTitle')}</Text>
       <PressScale
         onPress={onDone}
         style={localStyles.doneBtn}
-        accessibilityLabel="Done"
-        accessibilityHint="Closes the publish sheet"
+        accessibilityLabel={t('common:buttons.done')}
+        accessibilityHint={t('publish.doneHint')}
         scale={0.97}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
-        <Text style={localStyles.doneBtnText}>Done</Text>
+        <Text style={localStyles.doneBtnText}>{t('common:buttons.done')}</Text>
       </PressScale>
       <View style={localStyles.successLinks}>
         {onView && (
@@ -216,11 +215,11 @@ export function SuccessView({
             onPress={onView}
             style={localStyles.viewLink}
             accessibilityRole="button"
-            accessibilityLabel="View post"
-            accessibilityHint="Opens the published content"
+            accessibilityLabel={t('publish.viewPost')}
+            accessibilityHint={t('publish.viewPostHint')}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Text style={localStyles.viewLinkText}>View</Text>
+            <Text style={localStyles.viewLinkText}>{t('publish.view')}</Text>
           </Pressable>
         )}
         {onShare && (
@@ -228,11 +227,11 @@ export function SuccessView({
             onPress={onShare}
             style={localStyles.viewLink}
             accessibilityRole="button"
-            accessibilityLabel="Share post"
-            accessibilityHint="Opens the system share sheet for this post"
+            accessibilityLabel={t('publish.sharePost')}
+            accessibilityHint={t('publish.sharePostHint')}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Text style={localStyles.viewLinkText}>Share</Text>
+            <Text style={localStyles.viewLinkText}>{t('common:buttons.share')}</Text>
           </Pressable>
         )}
       </View>
@@ -256,7 +255,9 @@ export function UnknownOutcomeView({
   detail,
   isChecking,
   onCheck,
-  checkLabel = 'Check publication' }: UnknownOutcomeViewProps) {
+  checkLabel }: UnknownOutcomeViewProps) {
+  const { t } = useAppTranslation('creator');
+  const checkLabelText = checkLabel ?? t('publish.checkPublication');
   const localStyles = useMemo(() => createStyles(colors), [colors]);
   const opacity = useSharedValue(0);
 
@@ -277,9 +278,9 @@ export function UnknownOutcomeView({
       <View style={localStyles.unknownCircle}>
         <Ionicons name="help" size={IconGrammar.hero} color={colors.warningText} aria-hidden={true} />
       </View>
-      <Text style={localStyles.centerStateTitle}>Result unknown</Text>
+      <Text style={localStyles.centerStateTitle}>{t('publish.resultUnknown')}</Text>
       <Text style={localStyles.centerStateText}>
-        Connection lost. Your post may be live.
+        {t('publish.unknownBody')}
       </Text>
       {detail ? <Text style={localStyles.unknownDetail}>{detail}</Text> : null}
       <PressScale
@@ -288,14 +289,14 @@ export function UnknownOutcomeView({
         style={isChecking
           ? [localStyles.retryBtn, localStyles.publishBtnDisabled]
           : localStyles.retryBtn}
-        accessibilityLabel={isChecking ? 'Checking…' : checkLabel}
-        accessibilityHint="Checks the server before attempting another action"
+        accessibilityLabel={isChecking ? t('publish.checking') : checkLabelText}
+        accessibilityHint={t('publish.checkServerHint')}
         accessibilityState={{ disabled: isChecking, busy: isChecking }}
         scale={0.97}
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
       >
         <Ionicons name="refresh-outline" size={IconGrammar.metadata} color={colors.textInverse} style={{ marginRight: Space.sm }} aria-hidden={true} />
-        <Text style={localStyles.retryBtnText}>{isChecking ? 'Checking…' : checkLabel}</Text>
+        <Text style={localStyles.retryBtnText}>{isChecking ? t('publish.checking') : checkLabelText}</Text>
       </PressScale>
     </Reanimated.View>
   );
@@ -316,6 +317,7 @@ export function ConflictStateView({
   errorMessage,
   onReload,
   onDuplicate }: ConflictStateViewProps) {
+  const { t } = useAppTranslation('creator');
   const localStyles = useMemo(() => createStyles(colors), [colors]);
   const opacity = useSharedValue(0);
 
@@ -332,30 +334,30 @@ export function ConflictStateView({
       <View style={localStyles.errorCircle}>
         <Ionicons name="sync-outline" size={IconGrammar.hero} color={colors.warningText} aria-hidden={true} />
       </View>
-      <Text style={localStyles.centerStateTitle}>Document was edited elsewhere</Text>
+      <Text style={localStyles.centerStateTitle}>{t('publish.conflictTitle')}</Text>
       <Text style={localStyles.centerStateText}>
-        {errorMessage || 'Changed on another device. Reload or duplicate.'}
+        {errorMessage || t('publish.conflictFallback')}
       </Text>
       <View style={localStyles.successBtnGroup}>
         <PressScale
           onPress={onReload}
           style={localStyles.viewBtn}
-          accessibilityLabel="Reload from server"
-          accessibilityHint="Reloads the latest server version of the document"
+          accessibilityLabel={t('publish.reloadFromServer')}
+          accessibilityHint={t('publish.reloadFromServerHint')}
           scale={0.97}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={localStyles.viewBtnText}>Reload</Text>
+          <Text style={localStyles.viewBtnText}>{t('publish.reload')}</Text>
         </PressScale>
         <PressScale
           onPress={onDuplicate}
           style={localStyles.createBtn}
-          accessibilityLabel="Duplicate as new draft"
-          accessibilityHint="Creates a new document from your local changes"
+          accessibilityLabel={t('publish.duplicateAsDraft')}
+          accessibilityHint={t('publish.duplicateAsDraftHint')}
           scale={0.97}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={localStyles.createBtnText}>Duplicate</Text>
+          <Text style={localStyles.createBtnText}>{t('publish.duplicate')}</Text>
         </PressScale>
       </View>
     </Reanimated.View>
@@ -382,6 +384,7 @@ export function ScheduleFailedView({
   onRetrySchedule,
   onPublishNow,
   onBack }: ScheduleFailedViewProps) {
+  const { t } = useAppTranslation('creator');
   const localStyles = useMemo(() => createStyles(colors), [colors]);
   const opacity = useSharedValue(0);
 
@@ -401,9 +404,9 @@ export function ScheduleFailedView({
       <View style={localStyles.errorCircle}>
         <Ionicons name="time-outline" size={IconGrammar.hero} color={colors.dangerText} aria-hidden={true} />
       </View>
-      <Text style={localStyles.centerStateTitle}>Couldn't schedule</Text>
+      <Text style={localStyles.centerStateTitle}>{t('publish.scheduleFailedTitle')}</Text>
       <Text style={localStyles.centerStateText}>
-        Nothing was published. Retry the schedule or publish it now.
+        {t('publish.scheduleFailedBody')}
       </Text>
       {scheduleError ? (
         <Text style={localStyles.scheduleFailedDetail}>{scheduleError}</Text>
@@ -412,32 +415,32 @@ export function ScheduleFailedView({
         <PressScale
           onPress={onRetrySchedule}
           style={localStyles.viewBtn}
-          accessibilityLabel="Retry scheduling"
-          accessibilityHint="Attempts to schedule the content for the selected date"
+          accessibilityLabel={t('publish.retryScheduling')}
+          accessibilityHint={t('publish.retrySchedulingHint')}
           scale={0.97}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={localStyles.viewBtnText}>Retry schedule</Text>
+          <Text style={localStyles.viewBtnText}>{t('publish.retrySchedule')}</Text>
         </PressScale>
         <PressScale
           onPress={onPublishNow}
           style={localStyles.createBtn}
-          accessibilityLabel="Publish now instead"
-          accessibilityHint="Publishes the content immediately instead of scheduling"
+          accessibilityLabel={t('publish.publishNowInstead')}
+          accessibilityHint={t('publish.publishNowInsteadHint')}
           scale={0.97}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={localStyles.createBtnText}>Publish now</Text>
+          <Text style={localStyles.createBtnText}>{t('publish.publishNow')}</Text>
         </PressScale>
         <PressScale
           onPress={onBack}
           style={localStyles.scheduleFailedViewBtn}
-          accessibilityLabel="Back to publish options"
-          accessibilityHint="Returns to the publish sheet"
+          accessibilityLabel={t('publish.backToPublish')}
+          accessibilityHint={t('publish.backToPublishHint')}
           scale={0.97}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={localStyles.scheduleFailedViewText}>Back</Text>
+          <Text style={localStyles.scheduleFailedViewText}>{t('common:navigation.back')}</Text>
         </PressScale>
       </View>
     </Reanimated.View>

@@ -2,10 +2,18 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { MediaUploadQueue, type UploadQueueState } from '../../services/mediaUploadQueue';
 import {
+  getListingMediaSpec,
+  pickerMediaKindFilter,
+  resolveListingMediaSpec,
+  specValidationOptions,
+  type ListingMediaSpec,
+} from '../../services/listingMediaSpec';
+import {
   convertPickerAsset,
   convertCaptureUri,
   validateMediaAssets,
   type ListingMediaDraftItem,
+  type MediaEditResult,
   type MediaUploadAsset,
 } from '../../utils/mediaUploadAsset';
 import { hydrateEditListingMedia } from '../../components/listing/editListingViewModels';
@@ -13,7 +21,15 @@ import type { ListingApiItem } from '../../services/listingsApi';
 import { haptics } from '../../utils/haptics';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
-const MAX_MEDIA_COUNT = 10;
+/** Project the spec's accepted kinds onto the expo picker's media filter. */
+function pickerMediaTypes(spec: ListingMediaSpec) {
+  const filter = pickerMediaKindFilter(spec);
+  return filter === 'images'
+    ? ImagePicker.MediaTypeOptions.Images
+    : filter === 'videos'
+      ? ImagePicker.MediaTypeOptions.Videos
+      : ImagePicker.MediaTypeOptions.All;
+}
 
 /** Project a draft item onto the shape validateMediaAssets diff-checks. */
 function toExistingAsset(m: ListingMediaDraftItem) {
@@ -51,6 +67,20 @@ export function useEditListingMedia(
   const [remoteMediaOrder, setRemoteMediaOrder] = useState<string[]>([]);
   const [initialRemoteOrder, setInitialRemoteOrder] = useState<string[]>([]);
   const [cameraSheetVisible, setCameraSheetVisible] = useState(false);
+
+  // Server-driven media spec (docs 121 §C.2 / D14): accepted formats and
+  // caps come from GET /uploads/policy once per session, and that route now
+  // answers — the caps a seller sees are stated by the API. The pinned fallback
+  // (which mirrors the server's own defaults) is what an offline or failed read
+  // degrades to, so no fetch failure can strand the media strip.
+  const [mediaSpec, setMediaSpec] = useState<ListingMediaSpec>(resolveListingMediaSpec);
+  useEffect(() => {
+    let alive = true;
+    void getListingMediaSpec().then((spec) => {
+      if (alive) setMediaSpec(spec);
+    });
+    return () => { alive = false; };
+  }, []);
 
   /* ── upload queue ── */
   const uploadQueueRef = useRef(new MediaUploadQueue());
@@ -90,9 +120,9 @@ export function useEditListingMedia(
         height: asset.height,
         durationMs: asset.durationMs,
         status: 'draft' };
-      return [...prev, draftItem].slice(0, MAX_MEDIA_COUNT);
+      return [...prev, draftItem].slice(0, mediaSpec.maxCount);
     });
-  }, []);
+  }, [mediaSpec.maxCount]);
 
   const handlePickFromLibrary = useCallback(async () => {
     try {
@@ -102,14 +132,15 @@ export function useEditListingMedia(
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.All,
+        mediaTypes: pickerMediaTypes(mediaSpec),
         allowsMultipleSelection: true,
         allowsEditing: false,
+        selectionLimit: Math.max(1, mediaSpec.maxCount - mediaItems.length),
         quality: 0.9 });
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const assets = result.assets.map(convertPickerAsset);
         const existing = mediaItems.map(toExistingAsset);
-        const validation = validateMediaAssets(assets, existing, { maxTotalCount: MAX_MEDIA_COUNT });
+        const validation = validateMediaAssets(assets, existing, specValidationOptions(mediaSpec));
 
         if (validation.errors.length > 0) {
           const skipped = validation.errors.map((e) => e.message).join('. ');
@@ -126,7 +157,7 @@ export function useEditListingMedia(
     } catch {
       setErrorMsg(t('listing:edit.couldNotOpenLibrary'));
     }
-  }, [appendPhotoAsset, mediaItems, setErrorMsg, t]);
+  }, [appendPhotoAsset, mediaItems, mediaSpec, setErrorMsg, t]);
 
   const handlePickFromCamera = useCallback(async () => {
     try {
@@ -145,7 +176,7 @@ export function useEditListingMedia(
     if (uris.length === 0) return;
     const assets = uris.map(convertCaptureUri);
     const existing = mediaItems.map(toExistingAsset);
-    const validation = validateMediaAssets(assets, existing, { maxTotalCount: MAX_MEDIA_COUNT });
+    const validation = validateMediaAssets(assets, existing, specValidationOptions(mediaSpec));
     if (validation.errors.length > 0) {
       setErrorMsg(validation.errors.map((e) => e.message).join('. '));
     }
@@ -156,7 +187,7 @@ export function useEditListingMedia(
       haptics.success();
     }
     setCameraSheetVisible(false);
-  }, [appendPhotoAsset, mediaItems, setErrorMsg]);
+  }, [appendPhotoAsset, mediaItems, mediaSpec, setErrorMsg]);
 
   const handleRemoveItem = useCallback((id: string) => {
     const item = mediaItems.find((m) => m.id === id);
@@ -200,24 +231,30 @@ export function useEditListingMedia(
     return !!item;
   }, [mediaItems]);
 
-  // Transform item (crop/rotate/flip): a same-URI call is a focal-only
-  // update — store the point without resetting upload state. Only a real
-  // URI replacement re-queues the item.
-  const handleTransformItem = useCallback((id: string, transformedUri: string, focalPoint?: { x: number; y: number }) => {
+  // Transform item (crop/rotate/flip): the crop sheet hands back a typed
+  // MediaEditResult — output uri, measured output dims and output-space
+  // focal — stored verbatim on the item as `editResult` (the CroppingInfo
+  // analog, docs 121 §C.2). A same-URI result is a focal-only update; only
+  // a real URI replacement clears publicUrl and re-queues the item.
+  const handleTransformItem = useCallback((id: string, edit: MediaEditResult) => {
     setMediaItems((prev) =>
       prev.map((m) => {
         if (m.id !== id) return m;
-        const uriChanged = transformedUri !== m.uri;
+        const uriChanged = edit.uri !== m.uri;
         return {
           ...m,
-          ...(uriChanged ? { uri: transformedUri, publicUrl: undefined, status: 'draft' as const } : {}),
-          ...(focalPoint ? { focalPoint } : {}) };
+          ...(uriChanged ? { uri: edit.uri, publicUrl: undefined, status: 'draft' as const } : {}),
+          ...(edit.focalPoint ? { focalPoint: edit.focalPoint } : {}),
+          ...(edit.width !== undefined ? { width: edit.width } : {}),
+          ...(edit.height !== undefined ? { height: edit.height } : {}),
+          editResult: edit };
       })
     );
   }, []);
 
   return {
     mediaItems,
+    mediaSpec,
     setMediaItems,
     removedRemoteIds,
     remoteMediaOrder,

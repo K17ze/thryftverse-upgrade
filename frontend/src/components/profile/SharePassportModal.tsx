@@ -11,7 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, Control } from '../../theme/designTokens';
+import { Space, Radius, Stroke, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { ShareCard } from '../share/ShareCard';
@@ -90,7 +90,7 @@ export function SharePassportModal({
             <Pressable
               style={styles.closeBtn}
               onPress={onClose}
-              hitSlop={8}
+              hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 8, right: 8 }}
               accessibilityRole="button"
               accessibilityLabel="Close"
             >
@@ -209,7 +209,7 @@ function createStyles(colors: ThemeColors) {
     },
     actionBtn: {
       flex: 1,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.lg,
       flexDirection: 'row',
       justifyContent: 'center',

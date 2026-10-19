@@ -13,7 +13,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface CoOwnFeeScheduleEntry {
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Space.md,
     paddingVertical: Space.sm + 2,
-    minHeight: 44,
+    minHeight: Control.row,
   },
   labelCol: {
     flex: 1,

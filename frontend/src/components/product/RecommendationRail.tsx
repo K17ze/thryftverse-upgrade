@@ -8,7 +8,7 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Typography, Space, Radius, AspectRatio, Stroke} from '../../theme/designTokens';
+import { Typography, Space, Radius, AspectRatio, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { RecommendationSection, RecommendationLook } from '../../platform/product';
 import { isRecommendationLook } from '../../platform/product';
@@ -178,7 +178,7 @@ export function RecommendationRail({
               ProductAnalytics.recommendationSectionSeeAll(listingId, section.key);
               onSeeAll();
             }}
-            hitSlop={8}
+            hitSlop={HitSlop.around(14)}
             accessibilityLabel={`See all in ${section.title}`}
             accessibilityRole="button"
           >
@@ -266,7 +266,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: Stroke.standard,
       borderColor: colors.brand,
       borderRadius: Radius.xl,
-      padding: 2 },
+      padding: Space.xxs },
     cardImageWrap: {
       width: 160,
       height: 213,
@@ -286,7 +286,7 @@ function createStyles(colors: ThemeColors) {
       left: Space.xs,
       backgroundColor: colors.success,
       paddingHorizontal: Space.xs,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.sm },
     cardSoldText: {
       fontSize: TypographyV2.meta.size,

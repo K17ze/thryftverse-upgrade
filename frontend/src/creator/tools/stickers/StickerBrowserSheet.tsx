@@ -110,6 +110,20 @@ export function StickerBrowserSheet({
 
   const isSearching = query.trim().length > 0;
 
+  // ── Quick-create tiles (Snap sticker-drawer parity) ───────────────
+  // The reference drawer opens with a dedicated row of interactive
+  // sticker creators (poll, mention, question…) above the emoji grid.
+  // The row is sourced from the capability-filtered 'interactive'
+  // category, so it can never offer a sticker the backend/viewer cannot
+  // honor. Hidden while searching and while the Interactive tab itself
+  // is active — its grid already shows the same items.
+  const quickCreateStickers = useMemo<StickerDef[]>(
+    () => categories.find((c) => c.id === 'interactive')?.stickers ?? [],
+    [categories],
+  );
+  const showQuickCreate =
+    !isSearching && activeCategoryId !== 'interactive' && quickCreateStickers.length > 0;
+
   // ── Active category stickers ───────────────────────────────────────
   const activeCategory = useMemo<StickerCategory | undefined>(
     () => categories.find((c) => c.id === activeCategoryId),
@@ -274,6 +288,41 @@ export function StickerBrowserSheet({
           </ScrollView>
         )}
 
+        {/* Quick-create tiles — interactive sticker creators lead the
+            drawer, above the static sticker grid (Snap parity). */}
+        {showQuickCreate ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.quickTilesContent}
+            style={styles.quickTiles}
+          >
+            {quickCreateStickers.map((sticker) => (
+              <PressScale
+                key={sticker.id}
+                accessibilityLabel={`${sticker.name} sticker${sticker.description ? `, ${sticker.description}` : ''}`}
+                accessibilityHint="Adds this sticker to the canvas"
+                accessibilityRole="button"
+                onPress={() => handleSelect(sticker)}
+                style={styles.quickTile}
+              >
+                <View style={styles.quickTileIcon}>
+                  <AppIcon
+                    name={sticker.iconRef ?? 'shapes-outline'}
+                    size={IconSize.lg}
+                    color="brand"
+                    opticalCenter={true}
+                    accessible={false}
+                  />
+                </View>
+                <Text style={styles.quickTileLabel} numberOfLines={1}>
+                  {sticker.name}
+                </Text>
+              </PressScale>
+            ))}
+          </ScrollView>
+        ) : null}
+
         {/* Grid — or AutoStickerRail when the Auto category is active */}
         <View style={styles.gridWrap}>
           {!isSearching && activeCategoryId === AUTO_STICKER_CATEGORY.id ? (
@@ -386,7 +435,7 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       alignItems: 'center',
       justifyContent: 'center' } as ViewStyle,
     doneBtn: {
-      height: Control.hit,
+      height: Control.row,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: Space.xs } as ViewStyle,
@@ -439,6 +488,29 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       color: colors.textInverse } as TextStyle,
     categoryPillLabelInactive: {
       color: colors.textSecondary } as TextStyle,
+    quickTiles: {
+      flexGrow: 0,
+      marginBottom: Space.sm } as ViewStyle,
+    quickTilesContent: {
+      paddingRight: Space.md,
+      gap: Space.sm } as ViewStyle,
+    quickTile: {
+      width: 60,
+      alignItems: 'center' } as ViewStyle,
+    quickTileIcon: {
+      width: 52,
+      height: 52,
+      borderRadius: Radius.md,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center' } as ViewStyle,
+    quickTileLabel: {
+      marginTop: Space.xxs,
+      fontFamily: FontFamily.medium,
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      color: colors.textSecondary,
+      textAlign: 'center' } as TextStyle,
     gridWrap: {
       flex: 1 } as ViewStyle,
     autoRailWrap: {

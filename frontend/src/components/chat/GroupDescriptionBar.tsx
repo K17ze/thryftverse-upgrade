@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, StyleSheet, Pressable } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface GroupDescriptionBarProps {
@@ -46,7 +46,7 @@ export function GroupDescriptionBar({
       {onDismiss ? (
         <Pressable
           onPress={onDismiss}
-          hitSlop={8}
+          hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel="Dismiss group description"
         >

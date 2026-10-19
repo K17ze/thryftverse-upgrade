@@ -34,7 +34,7 @@ import {
   type LiveStreamChatMessage } from '../../services/liveShoppingApi';
 import { useToast } from '../../context/ToastContext';
 import { useStore } from '../../store/useStore';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatClock } from './liveSellerUtils';
 import { useSellerStyles } from './liveSellerStyles';
 import { LiveChatComposer } from './LiveChatComposer';
@@ -64,6 +64,10 @@ interface LiveSellerLivePhaseProps {
   /** Aggregate like counter — null until the first live.like event is
    *  observed; the meta chip renders only for a real count. */
   likeCount?: number | null;
+  /** True while the realtime transport is recovering — the chat/lot data
+   *  on stage is stale until replay or a resnapshot lands; the surface
+   *  says so rather than presenting it as fresh. */
+  sessionReconnecting?: boolean;
   /** Lot command surface — rendered between the preview and the chat. */
   lotPanel: React.ReactNode;
 }
@@ -82,8 +86,10 @@ export function LiveSellerLivePhase({
   messages,
   pinnedMessage,
   likeCount,
+  sessionReconnecting = false,
   lotPanel }: LiveSellerLivePhaseProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('liveSeller');
   const { height: SCREEN_HEIGHT } = useWindowDimensions();
   const styles = useSellerStyles();
   const chatListRef = useRef<FlatList<LiveStreamChatMessage>>(null);
@@ -124,24 +130,24 @@ export function LiveSellerLivePhase({
     const name = item.userName || item.userId;
     void moderateLiveStreamViewer(item.streamId, action, item.userId).then((res) => {
       if (!res.ok) {
-        show(t('liveModeration.failedToast'), 'error');
+        show(t('moderation.failedToast'), 'error');
         return;
       }
       if (action === 'mute') {
         setMutedViewerIds((prev) => new Set(prev).add(item.userId));
-        show(t('liveModeration.mutedToast', { name }), 'success');
+        show(t('moderation.mutedToast', { name }), 'success');
       } else if (action === 'unmute') {
         setMutedViewerIds((prev) => {
           const next = new Set(prev);
           next.delete(item.userId);
           return next;
         });
-        show(t('liveModeration.unmutedToast', { name }), 'success');
+        show(t('moderation.unmutedToast', { name }), 'success');
       } else {
-        show(t('liveModeration.kickedToast', { name }), 'success');
+        show(t('moderation.kickedToast', { name }), 'success');
       }
     });
-  }, [show]);
+  }, [show, t]);
 
   // Pinned chat (H-6): the host pins/unpins any visible message via
   // long-press. The pin write goes through the chat-pinned route; state
@@ -150,9 +156,9 @@ export function LiveSellerLivePhase({
   const runPinAction = useCallback((item: LiveStreamChatMessage) => {
     const isPinned = pinnedMessage?.id === item.id;
     void setLiveChatPinnedMessage(item.streamId, isPinned ? null : item.id).then((res) => {
-      if (!res.ok) show(t('liveModeration.failedToast'), 'error');
+      if (!res.ok) show(t('moderation.failedToast'), 'error');
     });
-  }, [pinnedMessage, show]);
+  }, [pinnedMessage, show, t]);
 
   const openMessageActions = useCallback((item: LiveStreamChatMessage) => {
     const name = item.userName || item.userId;
@@ -162,34 +168,34 @@ export function LiveSellerLivePhase({
     const moderatable = !item.isSeller && item.userId !== hostUserId;
     const isPinned = pinnedMessage?.id === item.id;
     Alert.alert(
-      moderatable ? t('liveModeration.actionsTitle') : t('liveModeration.messageActionsTitle'),
+      moderatable ? t('moderation.actionsTitle') : t('moderation.messageActionsTitle'),
       moderatable ? name : undefined,
       [
         {
           text: isPinned
-            ? t('liveModeration.unpinAction')
-            : t('liveModeration.pinAction'),
+            ? t('moderation.unpinAction')
+            : t('moderation.pinAction'),
           onPress: () => runPinAction(item),
         },
         ...(moderatable
           ? [
               {
                 text: isMuted
-                  ? t('liveModeration.unmuteAction')
-                  : t('liveModeration.muteAction'),
+                  ? t('moderation.unmuteAction')
+                  : t('moderation.muteAction'),
                 onPress: () => runViewerAction(item, isMuted ? 'unmute' : 'mute'),
               },
               {
-                text: t('liveModeration.kickAction'),
+                text: t('moderation.kickAction'),
                 style: 'destructive' as const,
                 onPress: () => runViewerAction(item, 'kick'),
               },
             ]
           : []),
-        { text: t('liveModeration.cancelAction'), style: 'cancel' as const },
+        { text: t('moderation.cancelAction'), style: 'cancel' as const },
       ],
     );
-  }, [hostUserId, mutedViewerIds, pinnedMessage, runPinAction, runViewerAction]);
+  }, [hostUserId, mutedViewerIds, pinnedMessage, runPinAction, runViewerAction, t]);
 
   // The pinned row itself offers unpin on long-press — the pinned message
   // can be older than the visible window and missing from the list, so
@@ -197,33 +203,33 @@ export function LiveSellerLivePhase({
   const confirmUnpin = useCallback(() => {
     if (!sessionId) return;
     Alert.alert(
-      t('liveModeration.messageActionsTitle'),
+      t('moderation.messageActionsTitle'),
       undefined,
       [
         {
-          text: t('liveModeration.unpinAction'),
+          text: t('moderation.unpinAction'),
           onPress: () => {
             void setLiveChatPinnedMessage(sessionId, null).then((res) => {
-              if (!res.ok) show(t('liveModeration.failedToast'), 'error');
+              if (!res.ok) show(t('moderation.failedToast'), 'error');
             });
           },
         },
-        { text: t('liveModeration.cancelAction'), style: 'cancel' },
+        { text: t('moderation.cancelAction'), style: 'cancel' },
       ],
     );
-  }, [sessionId, show]);
+  }, [sessionId, show, t]);
 
   // Stage caption — every publish state is stated truthfully; nothing
   // claims the camera is broadcasting when it is not.
   const previewCaption = (() => {
     if (publishState === 'published') {
-      return liveVideoTrack ? 'On air — this is what viewers see' : 'On air';
+      return liveVideoTrack ? t('live.captionOnAirFull') : t('live.captionOnAir');
     }
-    if (publishState === 'publishing') return 'Starting camera…';
+    if (publishState === 'publishing') return t('live.captionStartingCamera');
     if (publishState === 'unavailable') {
-      return 'Video unavailable — viewers still get lots and chat';
+      return t('live.captionVideoUnavailable');
     }
-    return liveKitState === 'connected' ? 'Preparing camera…' : 'Local camera preview';
+    return liveKitState === 'connected' ? t('live.captionPreparingCamera') : t('live.captionLocalPreview');
   })();
 
   const renderChatMessage = useCallback(({ item }: { item: LiveStreamChatMessage }) => {
@@ -250,14 +256,14 @@ export function LiveSellerLivePhase({
         accessibilityRole="button"
         accessibilityLabel={
           isPinned
-            ? `${item.userName}: ${item.message} — pinned`
-            : `${item.userName}: ${item.message}`
+            ? t('live.messagePinnedA11y', { name: item.userName, message: item.message })
+            : t('live.messageA11y', { name: item.userName, message: item.message })
         }
-        accessibilityHint={t('liveModeration.a11yHint')}
+        accessibilityHint={t('moderation.a11yHint')}
       >
         {isPinned ? (
           <Text style={[styles.chatMutedTag, { color: colors.textMuted }]}>
-            {t('liveChat.pinned')}{'  '}
+            {t('moderation.pinnedTag')}{'  '}
           </Text>
         ) : null}
         <Text style={styles.chatLine} numberOfLines={2}>
@@ -266,7 +272,7 @@ export function LiveSellerLivePhase({
           </Text>
           {isMuted ? (
             <Text style={[styles.chatMutedTag, { color: colors.textMuted }]}>
-              {t('liveModeration.mutedTag')}{'  '}
+              {t('moderation.mutedTag')}{'  '}
             </Text>
           ) : null}
           <Text style={[styles.chatText, { color: colors.textPrimary }]}>{item.message}</Text>
@@ -280,8 +286,8 @@ export function LiveSellerLivePhase({
       testID="live-seller-live"
       header={
         <FlagshipHeader
-          title={session?.title || 'Live'}
-          subtitle={session?.status === 'live' ? undefined : 'Starting…'}
+          title={session?.title || t('live.badgeLabel')}
+          subtitle={session?.status === 'live' ? undefined : t('live.starting')}
           rightAction={
             <AnimatedPressable
               onPress={onRequestEndStream}
@@ -289,13 +295,13 @@ export function LiveSellerLivePhase({
               style={styles.endHit}
               hapticFeedback="medium"
               accessibilityRole="button"
-              accessibilityLabel="End stream"
+              accessibilityLabel={t('live.endStreamA11y')}
               accessibilityState={{ busy: endingStream }}
             >
               {endingStream ? (
                 <ActivityIndicator size="small" color={colors.dangerText} />
               ) : (
-                <Text style={[styles.endText, { color: colors.dangerText }]}>End</Text>
+                <Text style={[styles.endText, { color: colors.dangerText }]}>{t('live.end')}</Text>
               )}
             </AnimatedPressable>
           }
@@ -317,12 +323,12 @@ export function LiveSellerLivePhase({
             facing="back"
             height={Math.round(SCREEN_HEIGHT * 0.3)}
             accessibilityLabel={
-              publishState === 'published' ? 'Broadcast camera feed' : 'Local camera preview'
+              publishState === 'published' ? t('live.broadcastA11y') : t('live.captionLocalPreview')
             }
             liveTrack={liveVideoTrack}
           />
           <View style={styles.liveChromeRow}>
-            <LiveBadge compact label="Live" />
+            <LiveBadge compact label={t('live.badgeLabel')} />
             <View style={styles.liveMetaCluster}>
               <View style={styles.liveMetaItem}>
                 <AppIcon name="eye" size={IconSize.xs} color="textSecondary" accessible={false} />
@@ -341,7 +347,7 @@ export function LiveSellerLivePhase({
               {likeCount != null && likeCount > 0 ? (
                 <View
                   style={styles.liveMetaItem}
-                  accessibilityLabel={`${likeCount} likes`}
+                  accessibilityLabel={t('live.likesA11y', { count: likeCount })}
                 >
                   <AppIcon name="heart" size={IconSize.xs} color="textSecondary" accessible={false} />
                   <Text style={[styles.liveMetaText, { color: colors.textSecondary }]}>
@@ -378,13 +384,13 @@ export function LiveSellerLivePhase({
             style={[styles.chatRow, styles.pinnedRow, { borderBottomColor: colors.border }]}
             onLongPress={confirmUnpin}
             accessibilityRole="button"
-            accessibilityLabel={`Pinned message from ${pinnedMessage.userName}: ${pinnedMessage.message}`}
-            accessibilityHint={t('liveModeration.unpinHint')}
+            accessibilityLabel={t('live.pinnedMessageA11y', { name: pinnedMessage.userName, message: pinnedMessage.message })}
+            accessibilityHint={t('moderation.unpinHint')}
           >
             <AppIcon name="pin" size={IconSize.xs} color="textMuted" accessible={false} />
             <Text style={styles.chatLine} numberOfLines={2}>
               <Text style={[styles.chatMutedTag, { color: colors.textMuted }]}>
-                {t('liveChat.pinned')}{'  '}
+                {t('moderation.pinnedTag')}{'  '}
               </Text>
               <Text style={[styles.chatSender, { color: colors.textMuted }]}>
                 {pinnedMessage.userName}{'  '}
@@ -406,10 +412,19 @@ export function LiveSellerLivePhase({
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <Text style={[styles.chatEmptyText, { color: colors.textMuted }]}>
-              Viewer chat appears here
+              {t('live.chatEmpty')}
             </Text>
           }
         />
+
+        {/* Stale-data honesty: while the realtime transport recovers, the
+            chat and lot state above may lag the room — say so rather than
+            presenting last-seen data as fresh. */}
+        {sessionReconnecting ? (
+          <Text style={[styles.previewCaption, { color: colors.warningText }]}>
+            {t('live.reconnecting')}
+          </Text>
+        ) : null}
 
         {/* Host composer — same component + send path as the viewer, on
             the canvas surface (not the dark stage overlay). Sent messages
@@ -420,7 +435,7 @@ export function LiveSellerLivePhase({
             onChangeText={setChatInput}
             onSend={handleHostSend}
             surface="canvas"
-            placeholder={t('liveChat.hostPlaceholder')}
+            placeholder={t('chat.hostPlaceholder')}
           />
         ) : null}
       </View>

@@ -13,11 +13,13 @@
  * a truthful backend flag — none is fabricated here).
  */
 import React, { useState, useCallback } from 'react';
+import { AppIcon } from '../../common/AppIcon';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius, Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { IconSize } from '../../../theme/iconTokens';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
 import { CommerceDetailMetricRow } from './CommerceDetailMetricRow';
@@ -76,6 +78,12 @@ export function ShippingReturnsInfo({
     ? 'Return policy confirmed at checkout'
     : returnsLabel;
   const summaryLine = `${shippingCostLabel} · ${returnsSummary}`;
+  // eBay delivery row reads "£3.49 Royal Mail" — carrier is a real
+  // contract field, so a known method rides the at-a-glance line. The
+  // a11y summary keeps its audited short form.
+  const deliveryFact = commerce.shippingMethod
+    ? `${shippingCostLabel} · ${commerce.shippingMethod}`
+    : shippingCostLabel;
 
   return (
     <View style={styles.container}>
@@ -91,15 +99,40 @@ export function ShippingReturnsInfo({
           <Text style={[styles.label, { color: colors.textPrimary }]}>
             Shipping & returns
           </Text>
-          <Text style={[styles.summary, { color: colors.textSecondary }]}>
-            {summaryLine}
-          </Text>
+          {/* eBay `vi_pages_icon_and_text_with_action` at-a-glance
+              grammar: delivery and returns are always-visible icon-led
+              facts, not a sentence the buyer must parse. The expanded
+              table below owns the detail. */}
+          <View style={styles.factRows}>
+            <View style={styles.factRow}>
+              <AppIcon
+                name="car-outline"
+                size={IconSize.sm}
+                color={colors.textSecondary}
+                decorative
+              />
+              <Text style={[styles.factText, { color: colors.textSecondary }]} numberOfLines={1}>
+                {deliveryFact}
+              </Text>
+            </View>
+            <View style={styles.factRow}>
+              <AppIcon
+                name="arrow-undo-outline"
+                size={IconSize.sm}
+                color={colors.textSecondary}
+                decorative
+              />
+              <Text style={[styles.factText, { color: colors.textSecondary }]} numberOfLines={1}>
+                {returnsSummary}
+              </Text>
+            </View>
+          </View>
         </View>
-        <Ionicons
+        <AppIcon
           name={expanded ? 'chevron-up' : 'chevron-down'}
-          size={Control.iconCompact}
+          size={IconSize.compact}
           color={colors.textMuted}
-          accessible={false}
+          decorative
         />
       </Pressable>
 
@@ -128,7 +161,12 @@ export function ShippingReturnsInfo({
           />
           {carbonNeutral ? (
             <View style={[styles.badgeRow, { backgroundColor: colors.successSubtle }]}>
-              <Ionicons name="leaf" size={14} color={colors.successText} />
+              <AppIcon
+                name="leaf"
+                size={IconSize.xs}
+                color={colors.successText}
+                decorative
+              />
               <Text style={[styles.badgeText, { color: colors.successText }]}>
                 Carbon-neutral shipping
               </Text>
@@ -177,7 +215,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Space.sm,
-    minHeight: 44 },
+    minHeight: Control.row },
   pressed: {
     opacity: 0.85 },
   headerLeft: {
@@ -187,10 +225,18 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
-  summary: {
+  factRows: {
+    gap: Space.xs / 2,
+    paddingTop: Space.xs / 2 },
+  factRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm },
+  factText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily },
+    fontFamily: TypographyV2.meta.fontFamily,
+    flexShrink: 1 },
   body: {
     paddingTop: Space.sm },
   groupLabel: {
@@ -214,6 +260,6 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily },
   conditions: {
     fontSize: TypographyV2.bodyCopy.size,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     fontFamily: TypographyV2.bodyCopy.fontFamily,
     paddingTop: Space.sm } });

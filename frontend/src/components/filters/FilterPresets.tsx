@@ -1,25 +1,32 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { Control } from '../../theme/designTokens';
 import { useSettingsPreferences } from '../../context/SettingsPreferencesContext';
 import { useToast } from '../../context/ToastContext';
 import type { FilterPreset } from '../../preferences/settingsPreferences';
 import type { ConditionOption, SortOption } from './filterTypes';
 import { createFilterStyles } from './filterStyles';
+// Side-effect import: initializes i18next for this component's namespaced
+// copy even when mounted outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   /** Whether any filter selection is active — gates the "Save current" affordances. */
   hasActiveSelection: boolean;
-  /** Current selection snapshot written into a saved preset. */
+  /** Current draft selection snapshot written into a saved preset. */
   selection: {
     sort: SortOption;
     brands: string[];
     sizes: string[];
     condition: ConditionOption;
+    priceMin: number | null;
+    priceMax: number | null;
   };
-  /** Applies a preset's sort/brand/size/condition values to the draft selection. */
+  /** Applies a preset's full selection values to the draft selection. */
   onApplyPreset: (preset: FilterPreset) => void;
 }
 
@@ -27,6 +34,7 @@ interface Props {
 // save-in-progress name input state; the applied selection lives upstream.
 function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('filters');
   const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
   const { filterPresets, saveFilterPreset, removeFilterPreset } = useSettingsPreferences();
   const { show } = useToast();
@@ -35,7 +43,7 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
 
   const handleApplyPreset = (preset: FilterPreset) => {
     onApplyPreset(preset);
-    show(`Applied preset "${preset.name}"`, 'success');
+    show(t('presets.appliedToast', { name: preset.name }), 'success');
   };
 
   const handleSavePreset = () => {
@@ -46,8 +54,10 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
       sort: selection.sort,
       brands: selection.brands,
       sizes: selection.sizes,
-      condition: selection.condition });
-    show(`Saved preset "${trimmed}"`, 'success');
+      condition: selection.condition,
+      priceMin: selection.priceMin,
+      priceMax: selection.priceMax });
+    show(t('presets.savedToast', { name: trimmed }), 'success');
     setPresetName('');
     setIsSavingPreset(false);
   };
@@ -58,14 +68,14 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
       {(filterPresets.length > 0 || isSavingPreset) && (
         <View style={styles.presetsWrap}>
           <View style={styles.presetsHeaderRow}>
-            <Text style={styles.presetsLabel}>Presets</Text>
+            <Text style={styles.presetsLabel}>{t('presets.title')}</Text>
             {!isSavingPreset && hasActiveSelection && (
               <AnimatedPressable
                 onPress={() => setIsSavingPreset(true)}
-                accessibilityLabel="Save current filters as a preset"
+                accessibilityLabel={t('presets.saveA11y')}
                 accessibilityRole="button"
               >
-                <Text style={styles.presetsSaveLink}>+ Save current</Text>
+                <Text style={styles.presetsSaveLink}>{t('presets.saveCurrent')}</Text>
               </AnimatedPressable>
             )}
           </View>
@@ -74,7 +84,7 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
             <View style={styles.presetInputWrap}>
               <TextInput
                 style={styles.presetInput}
-                placeholder="Preset name (e.g. Streetwear M)"
+                placeholder={t('presets.namePlaceholder')}
                 placeholderTextColor={colors.textMuted}
                 value={presetName}
                 onChangeText={setPresetName}
@@ -86,18 +96,18 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
               <AnimatedPressable
                 style={[styles.presetSaveBtn, !presetName.trim() && styles.presetSaveBtnDisabled]}
                 onPress={handleSavePreset}
-                accessibilityLabel="Save preset"
+                accessibilityLabel={t('presets.save')}
                 accessibilityRole="button"
               >
-                <Ionicons name="checkmark" size={18} color={colors.surface} aria-hidden={true} />
+                <AppIcon name="checkmark" size={Control.iconCompact} color={colors.surface} accessible={false} />
               </AnimatedPressable>
               <AnimatedPressable
                 style={styles.presetCancelBtn}
                 onPress={() => { setIsSavingPreset(false); setPresetName(''); }}
-                accessibilityLabel="Cancel saving preset"
+                accessibilityLabel={t('presets.cancel')}
                 accessibilityRole="button"
               >
-                <Ionicons name="close" size={18} color={colors.textMuted} aria-hidden={true} />
+                <AppIcon name="close" size={Control.iconCompact} color={colors.textMuted} accessible={false} />
               </AnimatedPressable>
             </View>
           ) : (
@@ -107,19 +117,19 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
                   <AnimatedPressable
                     style={styles.presetChip}
                     onPress={() => handleApplyPreset(preset)}
-                    accessibilityLabel={`Apply filter preset ${preset.name}`}
+                    accessibilityLabel={t('presets.applyA11y', { name: preset.name })}
                     accessibilityRole="button"
                   >
-                    <Ionicons name="bookmark" size={12} color={colors.brand} aria-hidden={true} />
+                    <AppIcon name="bookmark" size={12} color={colors.brand} accessible={false} />
                     <Text style={styles.presetChipText} numberOfLines={1}>{preset.name}</Text>
                   </AnimatedPressable>
                   <AnimatedPressable
                     style={styles.presetRemoveBtn}
                     onPress={() => removeFilterPreset(preset.id)}
-                    accessibilityLabel={`Remove filter preset ${preset.name}`}
+                    accessibilityLabel={t('presets.removeA11y', { name: preset.name })}
                     accessibilityRole="button"
                   >
-                    <Ionicons name="close-circle" size={16} color={colors.textMuted} aria-hidden={true} />
+                    <AppIcon name="close-circle" size={16} color={colors.textMuted} accessible={false} />
                   </AnimatedPressable>
                 </View>
               ))}
@@ -133,11 +143,11 @@ function FilterPresetsBase({ hasActiveSelection, selection, onApplyPreset }: Pro
         <AnimatedPressable
           style={styles.presetsEmptyCta}
           onPress={() => setIsSavingPreset(true)}
-          accessibilityLabel="Save current filters as a preset"
+          accessibilityLabel={t('presets.saveA11y')}
           accessibilityRole="button"
         >
-          <Ionicons name="bookmark-outline" size={16} color={colors.brand} aria-hidden={true} />
-          <Text style={styles.presetsEmptyCtaText}>Save current filters as a preset</Text>
+          <AppIcon name="bookmark-outline" size={Control.iconCompact} color={colors.brand} accessible={false} />
+          <Text style={styles.presetsEmptyCtaText}>{t('presets.emptyCta')}</Text>
         </AnimatedPressable>
       )}
     </>

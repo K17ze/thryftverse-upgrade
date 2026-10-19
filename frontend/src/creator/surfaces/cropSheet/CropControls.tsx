@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { IconGrammar } from '../../../theme/designTokens';
+import { IconGrammar, HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { PressScale } from '../../shared/CreatorAnimations';
@@ -202,7 +202,7 @@ export function CropControls({
             accessibilityLabel="Reset straighten to zero"
             accessibilityHint="Returns the angle to 0 degrees"
             accessibilityRole="button"
-            hitSlop={6}
+            hitSlop={HitSlop.around(18)}
           >
             <AppIcon name="arrow-undo-outline" size={18} color="textPrimary" opticalCenter={true} accessible={false} />
           </PressScale>

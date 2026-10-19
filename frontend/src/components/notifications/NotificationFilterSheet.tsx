@@ -1,14 +1,16 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { BottomSheet } from '../BottomSheet';
 import { haptics } from '../../utils/haptics';
-import { Radius, Space, Control, FontFamily } from '../../theme/designTokens';
+import { Radius, Space, Control, FontFamily, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import {
   OVERFLOW_FILTERS,
+  filterLabelForKey,
   type NotificationFilter } from './notificationViewModels';
 
 export interface NotificationFilterSheetProps {
@@ -33,6 +35,7 @@ export function NotificationFilterSheet({
   onSelect,
 }: NotificationFilterSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <BottomSheet
@@ -42,21 +45,22 @@ export function NotificationFilterSheet({
     >
       <View style={styles.overflowSheetContent}>
         <View style={styles.overflowSheetHeader}>
-          <Text style={styles.overflowSheetTitle}>Filter notifications</Text>
+          <Text style={styles.overflowSheetTitle}>{t('filters.sheetTitle')}</Text>
           <AnimatedPressable
             onPress={onDismiss}
             style={styles.overflowCloseBtn}
             accessibilityRole="button"
-            accessibilityLabel="Close filter sheet"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel={t('filters.closeSheetA11y')}
+            hitSlop={{ top: HitSlop.around(Control.iconCompact), bottom: HitSlop.around(Control.iconCompact), left: 8, right: 8 }}
           >
-            <Ionicons name="close" size={18} color={colors.textSecondary} />
+            <AppIcon name="close" size={Control.iconCompact} color="textSecondary" />
           </AnimatedPressable>
         </View>
         <View style={styles.overflowList}>
           {OVERFLOW_FILTERS.map((filter) => {
             const isActive = activeFilter === filter.key;
             const count = filterCounts[filter.key] ?? 0;
+            const label = filterLabelForKey(filter.key);
             return (
               <AnimatedPressable
                 key={filter.key}
@@ -72,7 +76,11 @@ export function NotificationFilterSheet({
                 scaleValue={0.985}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel={`Filter: ${filter.label}${count > 0 ? `, ${count} items` : ''}`}
+                accessibilityLabel={
+                  count > 0
+                    ? t('filters.rowA11yWithCount', { label, count })
+                    : t('filters.rowA11y', { label })
+                }
                 accessibilityState={{ selected: isActive }}
               >
                 <Text
@@ -81,14 +89,14 @@ export function NotificationFilterSheet({
                     isActive && styles.overflowRowTextActive,
                   ]}
                 >
-                  {filter.label}
+                  {label}
                 </Text>
                 <View style={styles.overflowRowRight}>
                   {count > 0 ? (
                     <Text style={styles.overflowCountText}>{count}</Text>
                   ) : null}
                   {isActive ? (
-                    <Ionicons name="checkmark" size={16} color={colors.brand} />
+                    <AppIcon name="checkmark" size="sm" color="brand" />
                   ) : null}
                 </View>
               </AnimatedPressable>
@@ -132,7 +140,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.sm + 2,
     borderRadius: Radius.lg,

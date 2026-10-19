@@ -362,7 +362,7 @@ function daysInMonth(year: number, month: number): number {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center' } as ViewStyle,
     label: {
       fontSize: TypographyV2.label.size,
@@ -377,7 +377,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: Stroke.standard,
       borderColor: colors.border,
       backgroundColor: colors.input,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center' } as ViewStyle,
     fieldValue: {
       fontSize: TypographyV2.bodyStrong.size,

@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, Alert, Modal, TextInput, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -22,6 +22,7 @@ import { AppSearchBar } from '../components/ui/AppSearchBar';
 import { Caption, BodyEmphasis, Meta } from '../components/ui/Text';
 import { EmptyState } from '../components/EmptyState';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewMessage'>;
 
@@ -36,7 +37,8 @@ interface ContactItem {
 }
 
 export default function NewMessageScreen({ navigation, route }: Props) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
 
   const styles = useMemo(() => StyleSheet.create({
     searchWrap: {
@@ -46,7 +48,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
     searchBar: {
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.full,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     quickActions: {
       paddingHorizontal: Space.md,
       paddingBottom: Space.md },
@@ -137,6 +139,8 @@ export default function NewMessageScreen({ navigation, route }: Props) {
   const [searchQuery, setSearchQuery] = useState('');
   const [remoteResults, setRemoteResults] = useState<UserSearchResult[]>([]);
   const [isSearchingRemote, setIsSearchingRemote] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const [searchToken, setSearchToken] = useState(0);
   const [isJoiningGroup, setIsJoiningGroup] = useState(false);
   const [joinModalVisible, setJoinModalVisible] = useState(false);
   const [joinLinkInput, setJoinLinkInput] = useState('');
@@ -162,16 +166,16 @@ export default function NewMessageScreen({ navigation, route }: Props) {
         : link;
       const result = await joinGroupByInviteOnApi(token);
       upsertConversation(result.conversation);
-      show('Joined group', 'success');
+      show(t('newMessage.joinedGroup'), 'success');
       navigation.navigate('GroupChat', {
         groupId: result.conversation.id,
         groupName: result.conversation.title ?? 'Group' });
     } catch (err) {
-      show(parseApiError(err, 'Could not join group. Check the link and try again.').message, 'error');
+      show(parseApiError(err, t('newMessage.joinError')).message, 'error');
     } finally {
       setIsJoiningGroup(false);
     }
-  }, [joinLinkInput, navigation, show, upsertConversation]);
+  }, [joinLinkInput, navigation, show, upsertConversation, t]);
 
   // Start a direct chat with an AI assistant — the REAL path, not the old
   // demo: create a solo group conversation (the caller becomes its owner),
@@ -190,11 +194,11 @@ export default function NewMessageScreen({ navigation, route }: Props) {
       setAgentPickerVisible(false);
       navigation.navigate('GroupChat', { groupId: convo.id, groupName: convo.title ?? agent.name });
     } catch (err) {
-      show(parseApiError(err, 'Could not start the assistant. Try again.').message, 'error');
+      show(parseApiError(err, t('newMessage.agentError')).message, 'error');
     } finally {
       setIsStartingAgentChat(false);
     }
-  }, [haptic, navigation, show, upsertConversation]);
+  }, [haptic, navigation, show, upsertConversation, t]);
 
   const recentContacts = useMemo<ContactItem[]>(() => {
     const seen = new Set<string>();
@@ -207,7 +211,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
       );
       if (!partnerId || seen.has(partnerId)) continue;
       seen.add(partnerId);
-      const name = convo.title ?? 'Thryft user';
+      const name = convo.title ?? t('common.thryftUser');
       const linkedListing = convo.itemId
         ? listings.find((l) => l.id === convo.itemId)
         : undefined;
@@ -223,14 +227,17 @@ export default function NewMessageScreen({ navigation, route }: Props) {
         isExisting: true });
     }
     return items;
-  }, [conversations, currentUser?.id, profileMediaOverrides, listings]);
+  }, [conversations, currentUser?.id, profileMediaOverrides, listings, t]);
 
   // ── Remote user search via API ──
+  // A failed search is NOT "no users found" — `searchFailed` drives an
+  // honest error state with a retry instead of a misleading empty result.
   useEffect(() => {
     const trimmed = searchQuery.trim();
     if (trimmed.length < 2) {
       setRemoteResults([]);
       setIsSearchingRemote(false);
+      setSearchFailed(false);
       return;
     }
 
@@ -242,10 +249,12 @@ export default function NewMessageScreen({ navigation, route }: Props) {
           if (cancelled) return;
           const filtered = results.filter((r) => r.id !== currentUser?.id);
           setRemoteResults(filtered);
+          setSearchFailed(false);
         })
         .catch(() => {
           if (cancelled) return;
           setRemoteResults([]);
+          setSearchFailed(true);
         })
         .finally(() => {
           if (!cancelled) setIsSearchingRemote(false);
@@ -256,7 +265,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchQuery, currentUser?.id]);
+  }, [searchQuery, currentUser?.id, searchToken]);
 
   // Merge recent contacts (filtered by query) with remote search results
   const filtered = useMemo(() => {
@@ -297,10 +306,10 @@ export default function NewMessageScreen({ navigation, route }: Props) {
           navigation.navigate('Chat', { conversationId: conversation.id, partnerUserId: preselectedUserId });
         })
         .catch(() => {
-          show(`Could not start a conversation with ${preselectedDisplayName}. Try again.`, 'error');
+          show(t('newMessage.preselectError', { name: preselectedDisplayName }), 'error');
         });
     }
-  }, [preselectedUserId, preselectedDisplayName, recentContacts, navigation, show]);
+  }, [preselectedUserId, preselectedDisplayName, recentContacts, navigation, show, t]);
 
   const handlePress = async (contact: ContactItem) => {
     haptic.light();
@@ -314,7 +323,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
         itemId: contact.listingId });
       navigation.navigate('Chat', { conversationId: conversation.id, partnerUserId: contact.userId });
     } catch {
-      show('Could not start conversation. Try again.', 'error');
+      show(t('newMessage.startError'), 'error');
     }
   };
 
@@ -325,7 +334,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
       activeOpacity={0.85}
       scaleValue={0.98}
       hapticFeedback="light"
-      accessibilityLabel={item.isExisting ? `Open conversation with ${item.name}` : `${item.name} — no conversation yet`}
+      accessibilityLabel={item.isExisting ? t('newMessage.openConversationWith', { name: item.name }) : t('newMessage.noConversationWith', { name: item.name })}
       accessibilityRole="button"
     >
       <View style={styles.contactAvatar}>
@@ -344,9 +353,9 @@ export default function NewMessageScreen({ navigation, route }: Props) {
             {item.listingTitle}
           </Caption>
         ) : item.isExisting ? (
-          <Caption color={colors.textMuted}>Existing conversation</Caption>
+          <Caption color={colors.textMuted}>{t('newMessage.existingConversation')}</Caption>
         ) : (
-          <Caption color={colors.textMuted}>No conversation yet — message from a listing</Caption>
+          <Caption color={colors.textMuted}>{t('newMessage.noConversationYetSub')}</Caption>
         )}
       </View>
       <Ionicons
@@ -361,14 +370,14 @@ export default function NewMessageScreen({ navigation, route }: Props) {
   const isSearching = searchQuery.trim().length > 0;
 
   return (
-    <FlagshipScreen header={<FlagshipHeader title="New Message" onBack={() => navigation.goBack()} />} scrollEnabled={false}>
+    <FlagshipScreen header={<FlagshipHeader title={t('newMessage.title')} onBack={() => navigation.goBack()} />} scrollEnabled={false}>
       <View style={styles.searchWrap}>
         <AppSearchBar
-          placeholder="Search by name or username"
+          placeholder={t('newMessage.searchPlaceholder')}
           value={searchQuery}
           onChangeText={setSearchQuery}
           containerStyle={styles.searchBar}
-          inputProps={{ autoCapitalize: 'none', autoCorrect: false, accessibilityLabel: 'Search users by name or username' }}
+          inputProps={{ autoCapitalize: 'none', autoCorrect: false, accessibilityLabel: t('newMessage.searchA11y') }}
         />
       </View>
 
@@ -381,16 +390,16 @@ export default function NewMessageScreen({ navigation, route }: Props) {
             activeOpacity={0.85}
             scaleValue={0.98}
             hapticFeedback="light"
-            accessibilityLabel="Start group chat"
-            accessibilityHint="Create a new group conversation with multiple people"
+            accessibilityLabel={t('newMessage.startGroup')}
+            accessibilityHint={t('newMessage.startGroupHint')}
             accessibilityRole="button"
           >
             <View style={styles.quickActionIcon}>
               <Ionicons name="people-outline" size={20} color={colors.brand} />
             </View>
             <View style={styles.quickActionBody}>
-              <BodyEmphasis numberOfLines={1}>Start group chat</BodyEmphasis>
-              <Caption color={colors.textMuted} numberOfLines={1}>Create a group with multiple people</Caption>
+              <BodyEmphasis numberOfLines={1}>{t('newMessage.startGroup')}</BodyEmphasis>
+              <Caption color={colors.textMuted} numberOfLines={1}>{t('newMessage.startGroupSub')}</Caption>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </AnimatedPressable>
@@ -402,16 +411,16 @@ export default function NewMessageScreen({ navigation, route }: Props) {
             activeOpacity={0.85}
             scaleValue={0.98}
             hapticFeedback="light"
-            accessibilityLabel="Join group by link"
-            accessibilityHint="Paste an invite link to join an existing group"
+            accessibilityLabel={t('newMessage.joinByLink')}
+            accessibilityHint={t('newMessage.joinByLinkHint')}
             accessibilityRole="button"
           >
             <View style={styles.quickActionIcon}>
               <Ionicons name="link-outline" size={20} color={colors.brand} />
             </View>
             <View style={styles.quickActionBody}>
-              <BodyEmphasis numberOfLines={1}>Join group by link</BodyEmphasis>
-              <Caption color={colors.textMuted} numberOfLines={1}>Have an invite link? Paste it here</Caption>
+              <BodyEmphasis numberOfLines={1}>{t('newMessage.joinByLink')}</BodyEmphasis>
+              <Caption color={colors.textMuted} numberOfLines={1}>{t('newMessage.joinByLinkSub')}</Caption>
             </View>
             {isJoiningGroup ? (
               <ActivityIndicator size="small" color={colors.brand} />
@@ -427,16 +436,16 @@ export default function NewMessageScreen({ navigation, route }: Props) {
             activeOpacity={0.85}
             scaleValue={0.98}
             hapticFeedback="light"
-            accessibilityLabel="Chat with AI assistant"
-            accessibilityHint="Start a conversation with an AI shopping, styling, or negotiation assistant"
+            accessibilityLabel={t('newMessage.aiAssistant')}
+            accessibilityHint={t('newMessage.aiAssistantHint')}
             accessibilityRole="button"
           >
             <View style={styles.quickActionIcon}>
               <Ionicons name="chatbubbles-outline" size={20} color={colors.brand} />
             </View>
             <View style={styles.quickActionBody}>
-              <BodyEmphasis numberOfLines={1}>Chat with AI assistant</BodyEmphasis>
-              <Caption color={colors.textMuted} numberOfLines={1}>Shopping, style and offer guidance</Caption>
+              <BodyEmphasis numberOfLines={1}>{t('newMessage.aiAssistant')}</BodyEmphasis>
+              <Caption color={colors.textMuted} numberOfLines={1}>{t('newMessage.aiAssistantSub')}</Caption>
             </View>
             {isStartingAgentChat ? (
               <ActivityIndicator size="small" color={colors.brand} />
@@ -453,15 +462,15 @@ export default function NewMessageScreen({ navigation, route }: Props) {
               activeOpacity={0.85}
               scaleValue={0.98}
               hapticFeedback="light"
-              accessibilityLabel={`${messageRequests.length} message requests`}
+              accessibilityLabel={t('newMessage.requestsA11y', { count: messageRequests.length })}
               accessibilityRole="button"
             >
               <View style={styles.quickActionIcon}>
                 <Ionicons name="mail-unread-outline" size={20} color={colors.textSecondary} />
               </View>
               <View style={styles.quickActionBody}>
-                <BodyEmphasis numberOfLines={1}>Message requests</BodyEmphasis>
-                <Caption color={colors.textMuted} numberOfLines={1}>{messageRequests.length} pending</Caption>
+                <BodyEmphasis numberOfLines={1}>{t('newMessage.requests')}</BodyEmphasis>
+                <Caption color={colors.textMuted} numberOfLines={1}>{t('newMessage.requestsPending', { count: messageRequests.length, plural: messageRequests.length === 1 ? '' : 's' })}</Caption>
               </View>
               <View style={styles.quickActionBadge}>
                 <Text style={styles.quickActionBadgeText}>{messageRequests.length}</Text>
@@ -476,7 +485,7 @@ export default function NewMessageScreen({ navigation, route }: Props) {
       {isSearching && isSearchingRemote && (
         <View style={styles.searchingRow}>
           <ActivityIndicator size="small" color={colors.brand} />
-          <Caption color={colors.textMuted}>Searching users…</Caption>
+          <Caption color={colors.textMuted}>{t('newMessage.searching')}</Caption>
         </View>
       )}
 
@@ -484,17 +493,27 @@ export default function NewMessageScreen({ navigation, route }: Props) {
         <View style={{ flex: 1 }}>
           {!isSearching && (
             <View style={styles.sectionLabelWrap}>
-              <Meta color={colors.textMuted}>RECENT CONTACTS</Meta>
+              <Meta color={colors.textMuted}>{t('newMessage.recentContacts')}</Meta>
             </View>
           )}
           {isSearching && !isSearchingRemote && filtered.length === 0 ? (
-            <EmptyState
-              icon="search-outline"
-              title="No users found"
-              subtitle="Try a different name or username."
-              ctaLabel="Browse listings"
-              onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
-            />
+            searchFailed ? (
+              <EmptyState
+                icon="cloud-offline-outline"
+                title={t('newMessage.searchError')}
+                subtitle={t('newMessage.searchErrorSubtitle')}
+                ctaLabel={t('common.retry')}
+                onCtaPress={() => setSearchToken((n) => n + 1)}
+              />
+            ) : (
+              <EmptyState
+                icon="search-outline"
+                title={t('newMessage.noUsers')}
+                subtitle={t('newMessage.noUsersSubtitle')}
+                ctaLabel={t('newMessage.browseListings')}
+                onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
+              />
+            )
           ) : (
             <FlashList
               data={filtered}
@@ -510,19 +529,29 @@ export default function NewMessageScreen({ navigation, route }: Props) {
         !isSearching ? (
           <EmptyState
             icon="people-outline"
-            title="No recent contacts yet"
-            subtitle="Start a chat or message a seller."
-            ctaLabel="Start group chat"
+            title={t('newMessage.noRecent')}
+            subtitle={t('newMessage.noRecentSubtitle')}
+            ctaLabel={t('newMessage.startGroup')}
             onCtaPress={() => navigation.navigate('CreateGroupChat')}
           />
         ) : !isSearchingRemote ? (
-          <EmptyState
-            icon="search-outline"
-            title="No users found"
-            subtitle="Try a different name or username."
-            ctaLabel="Browse listings"
-            onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
-          />
+          searchFailed ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              title={t('newMessage.searchError')}
+              subtitle={t('newMessage.searchErrorSubtitle')}
+              ctaLabel={t('common.retry')}
+              onCtaPress={() => setSearchToken((n) => n + 1)}
+            />
+          ) : (
+            <EmptyState
+              icon="search-outline"
+              title={t('newMessage.noUsers')}
+              subtitle={t('newMessage.noUsersSubtitle')}
+              ctaLabel={t('newMessage.browseListings')}
+              onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
+            />
+          )
         ) : null
       )}
 
@@ -547,39 +576,39 @@ export default function NewMessageScreen({ navigation, route }: Props) {
         >
           <View style={[joinStyles.sheet, { backgroundColor: colors.surface }]}>
             <Text style={[joinStyles.title, { color: colors.textPrimary }]}>
-              Join group
+              {t('newMessage.joinGroupTitle')}
             </Text>
             <Text style={[joinStyles.subtitle, { color: colors.textMuted }]}>
-              Paste the invite link you received.
+              {t('newMessage.joinGroupSubtitle')}
             </Text>
             <TextInput
               style={[joinStyles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary }]}
               value={joinLinkInput}
               onChangeText={setJoinLinkInput}
-              placeholder="Paste invite link"
+              placeholder={t('newMessage.inviteLinkPlaceholder')}
               placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
               autoFocus
-              accessibilityLabel="Invite link input"
+              accessibilityLabel={t('newMessage.inviteLinkA11y')}
             />
             <View style={joinStyles.actions}>
               <AnimatedPressable
                 onPress={() => setJoinModalVisible(false)}
                 style={joinStyles.actionBtn}
                 accessibilityRole="button"
-                accessibilityLabel="Cancel"
+                accessibilityLabel={t('common.cancel')}
               >
-                <Text style={[joinStyles.actionText, { color: colors.textMuted }]}>Cancel</Text>
+                <Text style={[joinStyles.actionText, { color: colors.textMuted }]}>{t('common.cancel')}</Text>
               </AnimatedPressable>
               <AnimatedPressable
                 onPress={handleConfirmJoinGroup}
                 disabled={!joinLinkInput.trim()}
                 style={[joinStyles.actionBtn, !joinLinkInput.trim() && { opacity: 0.4 }]}
                 accessibilityRole="button"
-                accessibilityLabel="Join group"
+                accessibilityLabel={t('newMessage.joinGroupTitle')}
               >
-                <Text style={[joinStyles.actionText, { color: colors.brand }]}>Join</Text>
+                <Text style={[joinStyles.actionText, { color: colors.brand }]}>{t('newMessage.join')}</Text>
               </AnimatedPressable>
             </View>
           </View>
@@ -607,7 +636,7 @@ const joinStyles = StyleSheet.create({
   subtitle: {
     fontSize: TypographyV2.meta.size },
   input: {
-    minHeight: 44,
+    minHeight: Control.row,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     paddingHorizontal: Space.md,
@@ -619,7 +648,7 @@ const joinStyles = StyleSheet.create({
     gap: Space.md,
     marginTop: Space.xs },
   actionBtn: {
-    minHeight: 44,
+    minHeight: Control.row,
     paddingHorizontal: Space.md,
     justifyContent: 'center' },
   actionText: {

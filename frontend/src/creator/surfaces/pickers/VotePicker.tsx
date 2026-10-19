@@ -9,9 +9,7 @@ import {
   TextInput,
   useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  Typography,
-  IconGrammar } from '../../../theme/designTokens';
+import { Typography, IconGrammar, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
@@ -19,7 +17,6 @@ import { useHaptic } from '../../../hooks/useHaptic';
 import { withAlpha } from '../../../components/poster/shared/colorUtils';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PickerShell, baseLayer, createStyles } from './pickerShared';
-import { Space } from '../../../../../../theme/designTokens';
 
 // ── Vote Picker ────────────────────────────────────────────────────
 

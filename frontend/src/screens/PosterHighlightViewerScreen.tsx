@@ -7,10 +7,10 @@ import {
   Pressable,
   useWindowDimensions,
   AccessibilityInfo,
+  AppState,
   BackHandler } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -25,6 +25,10 @@ import { fetchPosterHighlightById, type PosterHighlight } from '../services/post
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { isVideoUrl } from '../utils/posterPhysics';
+import { didVideoReachEnd, videoFrameProgress } from '../utils/posterPlayback';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Reanimated, {
   runOnJS } from 'react-native-reanimated';
@@ -32,9 +36,15 @@ import Reanimated, {
 type Props = NativeStackScreenProps<RootStackParamList, 'PosterHighlightViewer'>;
 
 const TICK_MS = 50;
+// Highlight frames don't carry duration_ms in the payload yet (contract
+// gap — the posters table has it, the highlight serializer omits it), so
+// image/text frames fall back to the platform default. Video frames
+// advance on playback end regardless.
 const DEFAULT_DURATION = 5000;
-const ERROR_ICON_SIZE = 40;
-const PAUSE_ICON_SIZE = 20;
+// Icon sizes ride the IconSize optical bands (display for state glyphs,
+// md for chrome) — no off-band literals.
+const ERROR_ICON_SIZE = IconSize.display;
+const PAUSE_ICON_SIZE = IconSize.md;
 const SWIPE_THRESHOLD = 40;
 
 export default function PosterHighlightViewerScreen({ route, navigation }: Props) {
@@ -43,6 +53,7 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
   const insets = useSafeAreaInsets();
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
+  const { t } = useAppTranslation('poster');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   const { highlightId } = route.params ?? {};
@@ -64,12 +75,8 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
   // Caption expand/collapse — 3-line clamp with "more" tap.
   const [captionExpanded, setCaptionExpanded] = React.useState(false);
 
-  // Load highlight data
-  // NOTE: The backend API exposes only a list endpoint
-  // (GET /users/:userId/poster-highlights) — there is no single-highlight
-  // fetch. We therefore fetch the user's highlights and find the matching
-  // id. When a GET /poster-highlights/:id endpoint becomes available,
-  // this should be replaced with a direct fetch.
+  // Load highlight data — direct fetch via GET /poster-highlights/:id so a
+  // deep link resolves without knowing the owner.
   React.useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -93,6 +100,10 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
   const activeFrame = highlight?.frames[frameIndex] ?? null;
   const isVideo = !!activeFrame && (activeFrame.mediaType === 'video' || isVideoUrl(activeFrame.mediaUrl));
 
+  // blockAutoAdvance veto — hold-to-pause or a media error freezes
+  // progression (and playback, via shouldPlay below).
+  const blockAutoAdvance = isPaused || mediaError;
+
   // Reset caption expansion whenever the frame changes so each frame starts
   // in its collapsed (3-line clamp) state.
   React.useEffect(() => {
@@ -111,6 +122,15 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
     });
     return () => subscription.remove();
   }, [navigation, haptic]);
+
+  // App backgrounding pauses playback — a story that keeps playing while
+  // the app is hidden resumes mid-frame and reads as broken.
+  React.useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') setIsPaused(true);
+    });
+    return () => sub.remove();
+  }, []);
 
   // Swipe-down to dismiss gesture — matches the main PosterViewerScreen's
   // primary exit gesture (Instagram/Snapchat pattern).
@@ -139,11 +159,11 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
       haptic.selection();
       setFrameIndex(frameIndex + 1);
       AccessibilityInfo.announceForAccessibility(
-        `Frame ${frameIndex + 2} of ${highlight.frames.length}`
+        t('highlight.frameA11y', { index: frameIndex + 2, total: highlight.frames.length })
       );
     }
     // At last frame, don't auto-exit — let user manually close.
-  }, [highlight, frameIndex, haptic]);
+  }, [highlight, frameIndex, haptic, t]);
 
   const goPrevFrame = React.useCallback(() => {
     setProgress(0);
@@ -152,10 +172,10 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
       haptic.selection();
       setFrameIndex(frameIndex - 1);
       AccessibilityInfo.announceForAccessibility(
-        `Frame ${frameIndex} of ${highlight?.frames.length ?? 1}`
+        t('highlight.frameA11y', { index: frameIndex, total: highlight?.frames.length ?? 1 })
       );
     }
-  }, [frameIndex, highlight, haptic]);
+  }, [frameIndex, highlight, haptic, t]);
 
   const handleRetryMedia = () => {
     setMediaError(false);
@@ -163,9 +183,10 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
     setProgress(0);
   };
 
-  // Auto-advance timer (image frames only; video frames use position tracking)
+  // Auto-advance timer (image frames only; video frames advance on
+  // playback end — a wall-clock duration would cut a longer video short).
   React.useEffect(() => {
-    if (!activeFrame || isPaused || isLoading) return;
+    if (!activeFrame || blockAutoAdvance || isLoading) return;
     if (frameIndex >= (highlight?.frames.length ?? 1) - 1) return;
     const isVideoFrame = activeFrame.mediaType === 'video' || isVideoUrl(activeFrame.mediaUrl);
     if (isVideoFrame) return;
@@ -187,18 +208,18 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
       });
     }, TICK_MS);
     return () => clearInterval(intervalId);
-  }, [activeFrame?.frameId, isPaused, isLoading, goNextFrame, reducedMotion, frameIndex, highlight?.frames.length]);
+  }, [activeFrame?.frameId, blockAutoAdvance, isLoading, goNextFrame, reducedMotion, frameIndex, highlight?.frames.length]);
 
-  // Video position-based progress + auto-advance at end
+  // Video end drives advance; progress tracks real playback position.
   React.useEffect(() => {
-    if (!isVideo || isPaused || isLoading) return;
+    if (!isVideo || blockAutoAdvance || isLoading) return;
     if (frameIndex >= (highlight?.frames.length ?? 1) - 1) return;
-    if (videoDuration > 0 && videoPosition >= videoDuration && videoPosition > 0) {
+    if (didVideoReachEnd(videoPosition, videoDuration)) {
       goNextFrame();
     }
-  }, [videoPosition, videoDuration, isVideo, isPaused, isLoading, frameIndex, highlight?.frames.length, goNextFrame]);
+  }, [videoPosition, videoDuration, isVideo, blockAutoAdvance, isLoading, frameIndex, highlight?.frames.length, goNextFrame]);
 
-  const videoProgress = videoDuration > 0 ? videoPosition / videoDuration : 0;
+  const videoProgress = videoFrameProgress(videoPosition, videoDuration);
 
   // Loading state
   if (isLoading) {
@@ -217,14 +238,14 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
     );
   }
 
-  // Error state
-  if (loadError || !highlight || !activeFrame) {
+  // Error state — fetch failed or highlight not found.
+  if (loadError || !highlight) {
     return (
       <View style={styles.container}>
         <StatusBar barStyle="light-content" />
         <View style={styles.errorBody}>
-          <Ionicons name="alert-circle-outline" size={ERROR_ICON_SIZE} color="rgba(255,255,255,0.6)" />
-          <Text style={styles.errorText}>Could not load highlight</Text>
+          <AppIcon name="alert-circle-outline" size={ERROR_ICON_SIZE} color="scrimTextSecondary" accessible={false} />
+          <Text style={styles.errorText}>{t('highlight.loadFailed')}</Text>
           <View style={styles.errorBtnRow}>
             <AnimatedPressable
               onPress={() => {
@@ -241,11 +262,39 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
               scaleValue={0.97}
               hapticFeedback="light"
               activeOpacity={0.85}
-              accessibilityLabel="Retry loading highlight"
-              accessibilityHint="Retries loading the highlight data"
+              accessibilityLabel={t('highlight.retryLabel')}
+              accessibilityHint={t('highlight.retryHint')}
               accessibilityRole="button"
             >
-              <Text style={styles.errorBtnText}>Retry</Text>
+              <Text style={styles.errorBtnText}>{t('common:buttons.retry')}</Text>
+            </AnimatedPressable>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // Honest empty state — the highlight exists but every frame was removed.
+  // Distinct from the load error: retrying won't conjure media that was
+  // never added, so only "close" is offered.
+  if (!activeFrame) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" />
+        <View style={styles.errorBody}>
+          <AppIcon name="bookmark-outline" size={ERROR_ICON_SIZE} color="scrimTextSecondary" accessible={false} />
+          <Text style={styles.errorText}>{t('highlight.empty')}</Text>
+          <View style={styles.errorBtnRow}>
+            <AnimatedPressable
+              onPress={() => navigation.goBack()}
+              style={styles.errorBtn}
+              scaleValue={0.97}
+              hapticFeedback="light"
+              activeOpacity={0.85}
+              accessibilityLabel={t('highlight.closeLabel')}
+              accessibilityRole="button"
+            >
+              <Text style={styles.errorBtnText}>{t('common:buttons.close')}</Text>
             </AnimatedPressable>
           </View>
         </View>
@@ -268,7 +317,7 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
             key={`hl-video-${activeFrame.frameId}-${mediaRetryKey}`}
             source={{ uri: activeFrame.mediaUrl }}
             style={styles.mediaFull}
-            shouldPlay={!isPaused}
+            shouldPlay={!blockAutoAdvance}
             isMuted={isMuted}
             isLooping={false}
             resizeMode="cover"
@@ -298,20 +347,20 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
       {/* Media error overlay with retry */}
       {mediaError && (
         <View style={styles.mediaErrorOverlay}>
-          <Ionicons name="alert-circle-outline" size={ERROR_ICON_SIZE} color="rgba(255,255,255,0.7)" />
-          <Text style={styles.mediaErrorText}>Unable to load media</Text>
+          <AppIcon name="alert-circle-outline" size={ERROR_ICON_SIZE} color="scrimTextSecondary" accessible={false} />
+          <Text style={styles.mediaErrorText}>{t('highlight.mediaError')}</Text>
           <AnimatedPressable
             onPress={handleRetryMedia}
             style={styles.retryBtn}
             scaleValue={0.97}
             hapticFeedback="medium"
             activeOpacity={0.85}
-            accessibilityLabel="Retry loading media"
-            accessibilityHint="Retries loading the media"
+            accessibilityLabel={t('highlight.mediaRetryLabel')}
+            accessibilityHint={t('highlight.mediaRetryHint')}
             accessibilityRole="button"
           >
-            <Ionicons name="refresh-outline" size={16} color="#fff" />
-            <Text style={styles.retryBtnText}>Retry</Text>
+            <AppIcon name="refresh-outline" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
+            <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
           </AnimatedPressable>
         </View>
       )}
@@ -319,7 +368,7 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
       {/* Pause indicator */}
       {isPaused && !mediaError && (
         <View style={styles.pauseIndicator} pointerEvents="none">
-          <Ionicons name="pause" size={PAUSE_ICON_SIZE} color="rgba(255,255,255,0.7)" />
+          <AppIcon name="pause" size={PAUSE_ICON_SIZE} color="scrimTextSecondary" accessible={false} />
         </View>
       )}
 
@@ -334,11 +383,11 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
           scaleValue={0.97}
           hapticFeedback="light"
           activeOpacity={0.85}
-          accessibilityLabel={isMuted ? 'Unmute video' : 'Mute video'}
-          accessibilityHint="Toggles video audio"
+          accessibilityLabel={isMuted ? t('viewer.unmute') : t('viewer.mute')}
+          accessibilityHint={t('viewer.muteHint')}
           accessibilityRole="button"
         >
-          <Ionicons name={isMuted ? 'volume-mute' : 'volume-high'} size={20} color="#fff" />
+          <AppIcon name={isMuted ? 'volume-mute-outline' : 'volume-high-outline'} size={IconSize.md} color="scrimTextPrimary" accessible={false} />
         </AnimatedPressable>
       )}
 
@@ -360,9 +409,9 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
               }
               haptic.light();
             }}
-            accessibilityLabel="Seek video"
+            accessibilityLabel={t('highlight.seekLabel')}
             accessibilityRole="adjustable"
-            accessibilityHint="Drag to seek through the video"
+            accessibilityHint={t('highlight.seekHint')}
           >
             <View style={styles.scrubberTrack}>
               <View style={[styles.scrubberFill, { width: videoProgress * (scrubberBarWidth.current || 0) }]} />
@@ -400,11 +449,11 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
           scaleValue={0.97}
           hapticFeedback="light"
           activeOpacity={0.85}
-          accessibilityLabel="Close highlight"
-          accessibilityHint="Closes the highlight viewer"
+          accessibilityLabel={t('highlight.closeLabel')}
+          accessibilityHint={t('highlight.closeHint')}
           accessibilityRole="button"
         >
-          <Ionicons name="close" size={26} color="#fff" />
+          <AppIcon name="close" size={IconSize.lg} color="scrimTextPrimary" accessible={false} />
         </AnimatedPressable>
         <Text style={styles.topTitle} numberOfLines={1}>{highlight.title}</Text>
         <View style={styles.iconBtn} />
@@ -436,17 +485,35 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
           <Pressable
             style={styles.tapLeft}
             onPress={goPrevFrame}
-            onLongPress={() => { setIsPaused(true); haptic.light(); }}
-            onPressOut={() => { if (isPaused) setIsPaused(false); }}
-            accessibilityLabel="Previous frame"
+            onLongPress={() => {
+              setIsPaused(true);
+              haptic.light();
+              AccessibilityInfo.announceForAccessibility(t('viewer.paused'));
+            }}
+            onPressOut={() => {
+              if (isPaused) {
+                setIsPaused(false);
+                AccessibilityInfo.announceForAccessibility(t('viewer.resumed'));
+              }
+            }}
+            accessibilityLabel={t('highlight.prevFrame')}
             accessibilityRole="button"
           />
           <Pressable
             style={styles.tapRight}
             onPress={goNextFrame}
-            onLongPress={() => { setIsPaused(true); haptic.light(); }}
-            onPressOut={() => { if (isPaused) setIsPaused(false); }}
-            accessibilityLabel="Next frame"
+            onLongPress={() => {
+              setIsPaused(true);
+              haptic.light();
+              AccessibilityInfo.announceForAccessibility(t('viewer.paused'));
+            }}
+            onPressOut={() => {
+              if (isPaused) {
+                setIsPaused(false);
+                AccessibilityInfo.announceForAccessibility(t('viewer.resumed'));
+              }
+            }}
+            accessibilityLabel={t('highlight.nextFrame')}
             accessibilityRole="button"
           />
         </View>
@@ -459,9 +526,9 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
         <Pressable
           style={[styles.captionWrap, { bottom: insets.bottom + 24 }]}
           onPress={() => { haptic.selection(); setCaptionExpanded((v) => !v); }}
-          accessibilityLabel={captionExpanded ? 'Collapse caption' : 'Expand caption'}
+          accessibilityLabel={captionExpanded ? t('viewer.captionCollapse') : t('viewer.captionExpand')}
           accessibilityRole="button"
-          accessibilityHint="Toggles caption expansion"
+          accessibilityHint={t('viewer.captionHint')}
         >
           <Text
             style={styles.captionText}
@@ -469,7 +536,7 @@ export default function PosterHighlightViewerScreen({ route, navigation }: Props
           >
             {activeFrame.caption}
             {!captionExpanded && (
-              <Text style={styles.captionMore}> … more</Text>
+              <Text style={styles.captionMore}>{t('viewer.captionMore')}</Text>
             )}
           </Text>
         </Pressable>
@@ -586,7 +653,7 @@ function createStyles(colors: ThemeColors) {
     captionText: {
       color: colors.scrimTextPrimary,
       fontSize: TypographyV2.bodyCopy.size,
-      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      lineHeight: TypographyV2.bodyCopy.lineHeight,
       fontFamily: TypographyV2.bodyCopy.fontFamily,
       textShadowColor: colors.overlay,
       textShadowOffset: { width: 0, height: 1 },
@@ -666,7 +733,7 @@ function createStyles(colors: ThemeColors) {
       right: Space.lg,
       zIndex: 11 },
     scrubberBar: {
-      height: Control.hit,
+      height: Control.row,
       justifyContent: 'center' },
     scrubberTrack: {
       height: 3,

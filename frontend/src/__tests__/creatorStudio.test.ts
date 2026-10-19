@@ -142,7 +142,7 @@ describe('HistoryStack', () => {
     h.push(doc2, 'Edit caption');
     expect(h.canUndo()).toBe(true);
     const undone = h.undo();
-    expect(undone).toEqual(doc);
+    expect(undone?.document).toEqual(doc);
     expect(h.canRedo()).toBe(true);
   });
 
@@ -153,7 +153,7 @@ describe('HistoryStack', () => {
     h.push(doc2, 'Edit caption');
     h.undo();
     const redone = h.redo();
-    expect(redone).toEqual(doc2);
+    expect(redone?.document).toEqual(doc2);
   });
 
   it('clears redo stack on new push', () => {
@@ -187,7 +187,7 @@ describe('HistoryStack', () => {
     h.push(doc3, 'Adjust opacity');
     expect(h.current()).toEqual(doc3);
     const undone = h.undo();
-    expect(undone).toEqual(doc);
+    expect(undone?.document).toEqual(doc);
     let count = 0;
     while (h.canUndo()) { h.undo(); count++; }
     expect(count).toBe(0);

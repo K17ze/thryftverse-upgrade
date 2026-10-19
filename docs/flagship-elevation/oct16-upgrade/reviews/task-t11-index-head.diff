@@ -1,0 +1,400 @@
+--- docs/flagship-elevation/oct16-upgrade/baseline/t11/index.ts	2026-10-16 16:24:07.537219800 +0100
++++ backend/api/src/index.ts	2026-10-16 17:54:34.147022600 +0100
+@@ -523,7 +523,10 @@
+   onezeUnitsToAmount,
+   readOnezeBalanceUnitsForUpdate,
+ } from './lib/commercePayments.js';
+-import type { OnezeDebitQuote } from './lib/commercePayments.js';
++import type {
++  OnezeDebitQuote,
++  StaleSubmissionDecision,
++} from './lib/commercePayments.js';
+ import { registerOrderFulfilmentRoutes } from './routes/orderFulfilment.js';
+ import { registerOrderSaleReceiptRoutes } from './routes/orderSaleReceipt.js';
+ import { registerOrderDropoffRoutes } from './routes/orderDropoff.js';
+@@ -845,12 +848,12 @@
+ void app.register(swagger, {
+   openapi: {
+     info: {
+-      title: 'ThryftVerse API',
++      title: 'Thryftverse API',
+       description:
+         'Marketplace API for buying, selling, and co-owning valuable items',
+       version: '1.0.0',
+       contact: {
+-        name: 'ThryftVerse Support',
++        name: 'Thryftverse Support',
+         url: 'https://thryftverse.com/support',
+         email: 'support@thryftverse.com',
+       },
+@@ -2088,7 +2091,11 @@
+   | 'succeeded'
+   | 'failed'
+   | 'cancelled'
+-  | 'provider_submission_pending';
++  | 'provider_submission_pending'
++  // Non-terminal unresolved state (migration 131): the provider outcome
++  // cannot be proven — operator-owned, still in-flight-shielded, and a late
++  // authoritative provider result can still settle it exactly once.
++  | 'unknown';
+ type PaymentIntentTerminalStatus = 'succeeded' | 'failed' | 'cancelled';
+ type PaymentIntentChannel = 'commerce' | 'co-own' | 'wallet_topup' | 'wallet_withdrawal' | 'oneze_wallet';
+ type MintOperationState =
+@@ -7517,6 +7524,47 @@
+ 
+   const isTerminal = ['succeeded', 'failed', 'cancelled'].includes(currentIntent.status);
+   if (isTerminal) {
++    // T11/R1 audited late-success reconciliation: a provider 'succeeded'
++    // arriving at an intent already 'failed'/'cancelled' means money was
++    // captured AFTER local compensation — the settle stays a no-op (never
++    // resurrect, never double-debit), but the contradiction must be
++    // recorded for ops instead of passing silently. 'paid' means the order
++    // already reconciled through another path.
++    if (
++      input.finalStatus === 'succeeded'
++      && currentIntent.status !== 'succeeded'
++      && currentIntent.channel === 'commerce'
++      && currentIntent.order_id
++    ) {
++      const lateOrderState = await client.query<{ status: string }>(
++        `SELECT status FROM orders WHERE id = $1 LIMIT 1`,
++        [currentIntent.order_id],
++      );
++      const lateOrderStatus = lateOrderState.rows[0]?.status ?? 'missing';
++      if (lateOrderStatus !== 'paid') {
++        const { flagged } = await flagOrphanedCommercePayment(client, {
++          orderId: currentIntent.order_id,
++          intentId: currentIntent.id,
++          gatewayId: currentIntent.gateway_id,
++          actorUserId: currentIntent.user_id,
++          orderStatus: lateOrderStatus,
++          amountGbp: Number(currentIntent.amount_gbp),
++          currency: currentIntent.amount_currency,
++        });
++        if (flagged) {
++          app.log.error(
++            {
++              intentId: currentIntent.id,
++              orderId: currentIntent.order_id,
++              orderStatus: lateOrderStatus,
++              gatewayId: currentIntent.gateway_id,
++              intentStatus: currentIntent.status,
++            },
++            'Late provider success arrived for a terminal payment intent — flagged for reconciliation'
++          );
++        }
++      }
++    }
+     return {
+       intent: toPaymentIntentPayload(currentIntent),
+       alreadyFinal: true,
+@@ -8799,8 +8847,17 @@
+ // forever. This sweep gives the provider a bounded TTL to report via webhook,
+ // then queries the provider when a deterministic client-side reference exists
+ // (Stripe pi_, Mollie tr_, Razorpay order_, Flutterwave tx_ref = intentId,
+-// Tap chg_). If nothing can be proven about the submission, the intent is
+-// failed and the bound order is compensated.
++// Tap chg_).
++//
++// T11/R1: only AUTHORITATIVE provider evidence settles or fails the intent.
++// An inconclusive lookup (query_failed / no reference / unmapped status) is
++// uncertainty, not failure — the sweep records a durable lookup attempt
++// (payment_attempts 'unknown' row + submission_lookup_attempts), schedules a
++// bounded-backoff retry via submission_next_retry_at, and on exhaustion
++// escalates the intent to 'unknown' — a non-terminal, in-flight-shielded,
++// operator-visible state worked from reconciliation_breaks. A late provider
++// 'succeeded' can still settle it exactly once; a terminal 'failed' is never
++// fabricated from an unavailable lookup.
+ const STALE_PROVIDER_SUBMISSION_TTL_MS = 15 * 60 * 1000;
+ const STALE_PROVIDER_SUBMISSION_SWEEP_LIMIT = 50;
+ const EXPIRED_CHECKOUT_RESERVATION_SWEEP_LIMIT = 100;
+@@ -8812,6 +8869,12 @@
+   channel: string;
+   order_id: string | null;
+   provider_intent_ref: string | null;
++  amount_gbp: number | string;
++  amount_currency: string;
++  amount_minor: number | string | null;
++  currency_exponent: number | null;
++  money_registry_version: string | null;
++  submission_lookup_attempts: number;
+ };
+ 
+ /**
+@@ -8946,28 +9009,59 @@
+ 
+ async function reconcileStaleProviderSubmissions(
+   reason: string
+-): Promise<{ scanned: number; settled: number; recovered: number; failed: number }> {
+-  const stale = await db.query<StaleSubmissionRow>(
+-    `SELECT id, user_id, gateway_id, channel, order_id, provider_intent_ref
+-     FROM payment_intents
+-     WHERE status = 'provider_submission_pending'
+-       AND updated_at <= NOW() - ($1 || ' milliseconds')::interval
+-     ORDER BY updated_at ASC
+-     LIMIT $2`,
+-    [String(STALE_PROVIDER_SUBMISSION_TTL_MS), STALE_PROVIDER_SUBMISSION_SWEEP_LIMIT]
+-  );
++): Promise<{
++  scanned: number;
++  settled: number;
++  recovered: number;
++  held: number;
++  escalated: number;
++}> {
++  let stale: { rows: StaleSubmissionRow[] };
++  try {
++    stale = await db.query<StaleSubmissionRow>(
++      `SELECT id, user_id, gateway_id, channel, order_id, provider_intent_ref,
++              amount_gbp, amount_currency, amount_minor, currency_exponent,
++              money_registry_version, submission_lookup_attempts
++       FROM payment_intents
++       WHERE status = 'provider_submission_pending'
++         AND updated_at <= NOW() - ($1 || ' milliseconds')::interval
++         AND (submission_next_retry_at IS NULL OR submission_next_retry_at <= NOW())
++       ORDER BY updated_at ASC
++       LIMIT $2`,
++      [String(STALE_PROVIDER_SUBMISSION_TTL_MS), STALE_PROVIDER_SUBMISSION_SWEEP_LIMIT]
++    );
++  } catch (error) {
++    // The retry-state columns (migration 375) may be absent on a partially
++    // migrated database — skipping the sweep is SAFE: doing nothing can
++    // never fabricate a terminal failure from an unverifiable submission.
++    app.log.warn(
++      { err: error, reason },
++      'Stale provider submission sweep skipped — retry-state columns unavailable'
++    );
++    return { scanned: 0, settled: 0, recovered: 0, held: 0, escalated: 0 };
++  }
+ 
+   let settled = 0;
+   let recovered = 0;
+-  let failed = 0;
++  let held = 0;
++  let escalated = 0;
+ 
+   for (const intent of stale.rows) {
+     // Provider I/O happens OUTSIDE the transaction — the §5.1 gate forbids
+     // external calls while holding row locks.
+     const queried = await queryProviderIntentStatus(intent);
+-    const decision = classifyStaleSubmission(queried);
++    const decision = classifyStaleSubmission(queried, {
++      attemptCount: Number(intent.submission_lookup_attempts ?? 0),
++    });
+ 
+     const client = await db.connect();
++    // Set when the intent escalates to 'unknown' this pass — the ops alert
++    // fires AFTER commit so alert delivery can never roll back the durable
++    // escalation artefacts.
++    let escalatedDecision: Extract<
++      StaleSubmissionDecision,
++      { action: 'escalate' }
++    > | null = null;
+     try {
+       await client.query('BEGIN');
+       // Re-check under lock — a webhook may have settled the intent between
+@@ -9004,17 +9098,196 @@
+         });
+         recovered += 1;
+       } else {
+-        settledResult = await settlePaymentIntent(client, {
+-          intentId: intent.id,
+-          finalStatus: 'failed',
+-          failureCode: 'PROVIDER_SUBMISSION_LOST',
+-          failureMessage:
+-            queried === 'query_failed'
+-              ? 'Provider submission could not be verified within the reconciliation window'
+-              : 'Payment submission never reached the provider',
+-          rawPayload: { source: 'stale_submission_reconcile', queriedStatus: queried, reason },
+-        });
+-        failed += 1;
++        // 'retry' | 'escalate': the lookup was inconclusive — uncertainty,
++        // not failure. Record a DURABLE attempt row keyed by
++        // (gateway_id, 'submission_lookup:<intentId>:<attempt>') so every
++        // provider lookup has a persistent identity alongside
++        // provider_intent_ref, then hold for a bounded backoff retry or —
++        // once the attempt budget is exhausted — escalate to 'unknown', the
++        // non-terminal operator-visible state (still in-flight-shielded, so
++        // the bound order/reservation are never released under an
++        // unverifiable submission, and a late provider result can still
++        // settle it exactly once through the normal path).
++        const lookupAttempt =
++          decision.action === 'retry' ? decision.attempt : decision.attempts;
++        await client.query(
++          `
++            INSERT INTO payment_attempts (
++              intent_id,
++              gateway_id,
++              status,
++              amount_gbp,
++              provider_fee_gbp,
++              amount_minor,
++              currency_code,
++              currency_exponent,
++              provider_fee_minor,
++              money_registry_version,
++              money_conversion_trace,
++              provider_attempt_ref,
++              raw_payload
++            )
++            VALUES ($1, $2, 'unknown', $3, 0, $4, $5, $6, 0, $7, $8::jsonb, $9, $10::jsonb)
++            ON CONFLICT (gateway_id, provider_attempt_ref)
++            DO NOTHING
++          `,
++          [
++            intent.id,
++            intent.gateway_id,
++            Number(intent.amount_gbp),
++            intent.amount_minor ?? null,
++            String(intent.amount_currency).toUpperCase(),
++            intent.currency_exponent ?? null,
++            intent.money_registry_version ?? MONEY_REGISTRY_VERSION,
++            toJsonString({ source: 'stale_submission_lookup' }),
++            `submission_lookup:${intent.id}:${lookupAttempt}`,
++            toJsonString({
++              source: 'stale_submission_reconcile',
++              queriedStatus: queried,
++              holdReason: decision.reason,
++              attempt: lookupAttempt,
++              providerIntentRef: intent.provider_intent_ref,
++              reason,
++            }),
++          ]
++        );
++
++        if (decision.action === 'retry') {
++          await client.query(
++            `UPDATE payment_intents
++             SET submission_lookup_attempts = submission_lookup_attempts + 1,
++                 submission_next_retry_at = NOW() + ($2 || ' milliseconds')::interval,
++                 metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
++                 updated_at = NOW()
++             WHERE id = $1`,
++            [
++              intent.id,
++              String(decision.retryDelayMs),
++              toJsonString({
++                submissionLookup: {
++                  attempt: lookupAttempt,
++                  reason: decision.reason,
++                  queriedStatus: queried,
++                  providerIntentRef: intent.provider_intent_ref,
++                  at: new Date().toISOString(),
++                },
++              }),
++            ]
++          );
++          held += 1;
++        } else {
++          // Attempt budget exhausted — escalate. 'unknown' is deliberately
++          // NON-terminal: settlePaymentIntent can still advance it to a
++          // late authoritative 'succeeded'/'failed'/'cancelled' exactly
++          // once, and the in-flight guards keep the order un-cancellable
++          // while a human works the reconciliation queue.
++          await transitionPaymentIntentStatus(client, {
++            intentId: intent.id,
++            nextStatus: 'unknown',
++            metadataPatch: {
++              escalatedBy: 'stale_submission_reconcile',
++              escalationReason: decision.reason,
++              submissionLookupAttempts: decision.attempts,
++              queriedStatus: queried,
++              sweepReason: reason,
++            },
++          });
++          await client.query(
++            `UPDATE payment_intents
++             SET submission_lookup_attempts = submission_lookup_attempts + 1,
++                 submission_escalated_at = NOW(),
++                 submission_next_retry_at = NULL
++             WHERE id = $1`,
++            [intent.id]
++          );
++
++          // Operator-visible work item on the reconciliation break queue —
++          // 'stale_unknown' is the vocabulary for exactly this break.
++          const breaksTable = await client.query<{ exists: boolean }>(
++            `SELECT to_regclass('public.reconciliation_breaks') IS NOT NULL AS exists`,
++          );
++          if (breaksTable.rows[0]?.exists) {
++            const amountMinor = Math.round(Number(intent.amount_gbp) * 100);
++            await client.query(
++              `INSERT INTO reconciliation_breaks (
++                 run_id, break_type, provider, provider_object_id,
++                 internal_entity_type, internal_entity_id, currency,
++                 provider_amount_minor, internal_amount_minor, difference_minor,
++                 severity, status, evidence, due_at
++               )
++               SELECT $1, 'stale_unknown', $2, $3, 'payment_intent', $4, $5, $6, $6, 0,
++                      'critical', 'open', $7::jsonb, NOW() + INTERVAL '4 hours'
++               WHERE NOT EXISTS (
++                 SELECT 1 FROM reconciliation_breaks
++                 WHERE internal_entity_type = 'payment_intent'
++                   AND internal_entity_id = $4
++                   AND break_type = 'stale_unknown'
++                   AND status IN ('open', 'investigating')
++               )`,
++              [
++                `stale_submission_${intent.id}`,
++                intent.gateway_id,
++                intent.provider_intent_ref ?? intent.id,
++                intent.id,
++                intent.amount_currency,
++                amountMinor,
++                toJsonString({
++                  intentId: intent.id,
++                  orderId: intent.order_id,
++                  providerIntentRef: intent.provider_intent_ref,
++                  holdReason: decision.reason,
++                  lookupAttempts: decision.attempts,
++                  queriedStatus: queried,
++                  reason: 'provider_submission_unverifiable',
++                }),
++              ]
++            );
++          }
++
++          // Audited lifecycle: a domain event on the payment aggregate and
++          // an order timeline row make the escalation reconstructable.
++          await appendDomainEvent(client, {
++            aggregateType: 'payment',
++            aggregateId: intent.id,
++            eventType: 'payment.submission_unresolved',
++            actorId: intent.user_id,
++            idempotencyKey: `${intent.id}:submission_unresolved`,
++            deduplicationKey: `payment.submission_unresolved:${intent.id}`,
++            payload: {
++              intentId: intent.id,
++              orderId: intent.order_id,
++              gatewayId: intent.gateway_id,
++              providerIntentRef: intent.provider_intent_ref,
++              holdReason: decision.reason,
++              lookupAttempts: decision.attempts,
++              queriedStatus: queried,
++            },
++          });
++          if (intent.order_id) {
++            await client.query(
++              `INSERT INTO order_events (
++                 order_id, event_type, actor_id, source, deduplication_key, metadata
++               )
++               VALUES ($1, 'payment.submission_escalated', $2, 'payment_reconcile', $3, $4::jsonb)
++               ON CONFLICT (order_id, deduplication_key)
++                 WHERE deduplication_key IS NOT NULL
++               DO NOTHING`,
++              [
++                intent.order_id,
++                intent.user_id,
++                `payment.submission_escalated:${intent.id}`,
++                toJsonString({
++                  intentId: intent.id,
++                  gatewayId: intent.gateway_id,
++                  holdReason: decision.reason,
++                  lookupAttempts: decision.attempts,
++                }),
++              ]
++            );
++          }
++          escalated += 1;
++          escalatedDecision = decision;
++        }

@@ -23,6 +23,7 @@ export function useEditListingForm() {
   const [description, setDescriptionRaw] = useState('');
   const [price, setPriceRaw] = useState('');
   const [originalPrice, setOriginalPriceRaw] = useState('');
+  const [minOfferPct, setMinOfferPctRaw] = useState('');
   const [category, setCategory] = useState('');
   const [brand, setBrand] = useState('');
   const [size, setSize] = useState('');
@@ -37,6 +38,7 @@ export function useEditListingForm() {
   const setDescription = useCallback((v: string) => { setDescriptionRaw(v); setErrorMsg(''); }, []);
   const setPrice = useCallback((v: string) => { setPriceRaw(v); setErrorMsg(''); }, []);
   const setOriginalPrice = useCallback((v: string) => { setOriginalPriceRaw(v); setErrorMsg(''); }, []);
+  const setMinOfferPct = useCallback((v: string) => { setMinOfferPctRaw(v); setErrorMsg(''); }, []);
 
   /** Hydrate every field slot from a freshly fetched listing record. */
   const hydrate = useCallback((l: ListingApiItem) => {
@@ -45,6 +47,7 @@ export function useEditListingForm() {
     setDescriptionRaw(f.description);
     setPriceRaw(f.price);
     setOriginalPriceRaw(f.originalPrice);
+    setMinOfferPctRaw(f.minOfferPct);
     setCategory(f.category);
     setBrand(f.brand);
     setSize(f.size);
@@ -58,13 +61,14 @@ export function useEditListingForm() {
     description,
     price,
     originalPrice,
+    minOfferPct,
     category,
     brand,
     size,
     condition,
     shippingMethod,
     shippingPayer }),
-  [title, description, price, originalPrice, category, brand, size, condition, shippingMethod, shippingPayer]);
+  [title, description, price, originalPrice, minOfferPct, category, brand, size, condition, shippingMethod, shippingPayer]);
 
   return {
     values,
@@ -72,6 +76,7 @@ export function useEditListingForm() {
     description, setDescription,
     price, setPrice,
     originalPrice, setOriginalPrice,
+    minOfferPct, setMinOfferPct,
     category, setCategory,
     brand, setBrand,
     size, setSize,

@@ -9,6 +9,9 @@ interface SellerInfo {
   id: string;
   username: string | null;
   avatar: string | null;
+  /** Optional seller trust facts — rendered on the item card when real. */
+  rating?: number | null;
+  reviewCount?: number | null;
 }
 
 interface Props {

@@ -7,7 +7,9 @@ import {
   TextInput,
   ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -18,7 +20,7 @@ import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Motion } from '../../theme/motionTokens';
-import { Space, Radius, Control, Stroke, Elevation } from '../../theme/designTokens';
+import { Space, Radius, Control, Stroke, Elevation, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type {
   PosterSticker as ApiPosterSticker,
@@ -64,6 +66,7 @@ export function StickerInteractionPanel({
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('poster');
   const styles = React.useMemo(() => createStickerPanelStyles(colors), [colors]);
 
   // Entrance animation — slide up + fade in
@@ -91,10 +94,10 @@ export function StickerInteractionPanel({
   };
 
   const stickerTypeLabel =
-    sticker.type === 'poll' ? 'Poll' :
-    sticker.type === 'quiz' ? 'Quiz' :
-    sticker.type === 'question' ? 'Question' :
-    sticker.type === 'style_vote' ? 'Style Vote' : 'Sticker';
+    sticker.type === 'poll' ? t('stickers.poll') :
+    sticker.type === 'quiz' ? t('stickers.quiz') :
+    sticker.type === 'question' ? t('stickers.question') :
+    sticker.type === 'style_vote' ? t('stickers.styleVote') : t('stickers.sticker');
 
   const hasVoted = !!pollResult || !!quizResult;
   const options = sticker.payload.options ?? [];
@@ -105,7 +108,7 @@ export function StickerInteractionPanel({
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={() => { haptic.light(); onDismiss(); }}
-        accessibilityLabel="Close sticker interaction"
+        accessibilityLabel={t('stickers.closeInteraction')}
         accessibilityRole="button"
       />
       <Reanimated.View
@@ -124,11 +127,11 @@ export function StickerInteractionPanel({
             scaleValue={0.97}
             activeOpacity={0.85}
             hapticFeedback="light"
-            accessibilityLabel="Close"
+            accessibilityLabel={t('common:buttons.close')}
             accessibilityRole="button"
-            hitSlop={8}
+            hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 8, right: 8 }}
           >
-            <Ionicons name="close" size={20} color={colors.textPrimary} />
+            <AppIcon name="close" size={IconSize.md} color="textPrimary" accessible={false} />
           </AnimatedPressable>
         </View>
 
@@ -158,9 +161,11 @@ export function StickerInteractionPanel({
                     isCorrectQuiz && styles.optionCorrect,
                     pressed && !hasVoted && styles.optionPressed,
                   ]}
-                  accessibilityLabel={`${opt.label}${percentage > 0 ? `, ${percentage}%` : ''}`}
+                  accessibilityLabel={percentage > 0
+                    ? t('stickers.optionA11y', { label: opt.label, percentage })
+                    : opt.label}
                   accessibilityRole="button"
-                  accessibilityHint={hasVoted ? 'Already voted' : 'Tap to vote'}
+                  accessibilityHint={hasVoted ? t('stickers.alreadyVoted') : t('stickers.tapToVote')}
                 >
                   {/* Progress fill bar showing vote percentage */}
                   {hasVoted && percentage > 0 && (
@@ -178,10 +183,10 @@ export function StickerInteractionPanel({
                     </Text>
                   )}
                   {isCorrectQuiz && (
-                    <Ionicons name="checkmark-circle" size={16} color={colors.successText} style={styles.optionIcon} />
+                    <AppIcon name="checkmark-circle" size={IconSize.sm} color="successText" accessible={false} style={styles.optionIcon} />
                   )}
                   {isSelected && !isCorrectQuiz && sticker.type === 'quiz' && (
-                    <Ionicons name="close-circle" size={16} color={colors.dangerText} style={styles.optionIcon} />
+                    <AppIcon name="close-circle" size={IconSize.sm} color="dangerText" accessible={false} style={styles.optionIcon} />
                   )}
                 </Pressable>
               );
@@ -195,14 +200,14 @@ export function StickerInteractionPanel({
             styles.resultSummary,
             { color: quizResult.isCorrect ? colors.successText : colors.dangerText },
           ]}>
-            {quizResult.isCorrect ? 'Correct!' : 'Incorrect'} • {quizResult.totalVotes} votes
+            {quizResult.isCorrect ? t('stickers.correct') : t('stickers.incorrect')} • {t('stickers.voteCount', { count: quizResult.totalVotes })}
           </Text>
         )}
 
         {/* Poll result summary */}
         {sticker.type === 'poll' && pollResult && (
           <Text style={styles.resultSummary}>
-            {pollResult.totalVotes} votes
+            {t('stickers.voteCount', { count: pollResult.totalVotes })}
           </Text>
         )}
 
@@ -211,14 +216,14 @@ export function StickerInteractionPanel({
           <View style={styles.questionInputArea}>
             {questionAnswerSent ? (
               <View style={styles.answerSentWrap}>
-                <Ionicons name="checkmark-circle" size={20} color={colors.successText} />
-                <Text style={styles.answerSentText}>Answer sent</Text>
+                <AppIcon name="checkmark-circle" size={IconSize.md} color="successText" accessible={false} />
+                <Text style={styles.answerSentText}>{t('stickers.answerSent')}</Text>
               </View>
             ) : (
               <View style={styles.questionInputRow}>
                 <TextInput
                   style={styles.questionInput}
-                  placeholder="Type your answer..."
+                  placeholder={t('stickers.answerPlaceholder')}
                   placeholderTextColor={colors.textMuted}
                   value={questionAnswer}
                   onChangeText={onQuestionAnswerChange}
@@ -226,8 +231,8 @@ export function StickerInteractionPanel({
                   returnKeyType="send"
                   onSubmitEditing={onQuestionSubmit}
                   editable={!isSubmitting}
-                  accessibilityLabel="Type your answer"
-                  accessibilityHint="Type a reply to this question sticker"
+                  accessibilityLabel={t('stickers.answerLabel')}
+                  accessibilityHint={t('stickers.answerHint')}
                 />
                 <AnimatedPressable
                   onPress={onQuestionSubmit}
@@ -239,13 +244,13 @@ export function StickerInteractionPanel({
                   scaleValue={0.97}
                   activeOpacity={0.85}
                   hapticFeedback="light"
-                  accessibilityLabel="Send answer"
+                  accessibilityLabel={t('stickers.sendAnswer')}
                   accessibilityRole="button"
                 >
                   {isSubmitting ? (
                     <ActivityIndicator size="small" color={colors.textPrimary} />
                   ) : (
-                    <Ionicons name="send" size={18} color={colors.textPrimary} />
+                    <AppIcon name="send" size={IconSize.sm} color="textPrimary" accessible={false} />
                   )}
                 </AnimatedPressable>
               </View>
@@ -300,7 +305,7 @@ function createStickerPanelStyles(colors: ReturnType<typeof useAppTheme>['colors
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: Control.hit + 4,
+    height: Control.row + 4,
     borderRadius: Radius.lg,
     backgroundColor: colors.brandSubtle,
     paddingHorizontal: Space.md,
@@ -351,7 +356,7 @@ function createStickerPanelStyles(colors: ReturnType<typeof useAppTheme>['colors
     gap: Space.sm },
   questionInput: {
     flex: 1,
-    height: Control.hit,
+    height: Control.row,
     borderRadius: Radius.full,
     backgroundColor: colors.input,
     color: colors.inputText,

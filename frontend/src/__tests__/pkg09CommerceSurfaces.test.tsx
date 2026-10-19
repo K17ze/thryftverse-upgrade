@@ -394,9 +394,23 @@ vi.mock('../components/commerce', () => ({
 vi.mock('@shopify/flash-list', () => {
   const React = require('react');
   return {
-    // Props-only element — tests assert on `data`/`scrollEnabled`, not on
-    // recycled cells (recycling is FlashList's own contract).
-    FlashList: (props: Record<string, unknown>) => React.createElement('FlashList', props),
+    // Host element keeps the 'FlashList' type name (tests assert on
+    // `data`/`scrollEnabled` props) and renders each datum through
+    // renderItem so populated-content assertions see real cells.
+    FlashList: (props: Record<string, unknown>) =>
+      React.createElement(
+        'FlashList',
+        props,
+        Array.isArray(props.data)
+          ? props.data.map((item: unknown, index: number) =>
+              React.createElement(
+                React.Fragment,
+                { key: props.keyExtractor ? (props.keyExtractor as (i: unknown, n: number) => string)(item, index) : index },
+                (props.renderItem as (a: { item: unknown; index: number }) => React.ReactNode)?.({ item, index }),
+              ),
+            )
+          : props.children,
+      ),
   };
 });
 
@@ -764,21 +778,20 @@ describe('FRESH-07 — reorder mounts the closet on a virtualized surface', () =
     isSaving: false,
     reducedMotion: true,
     onToggleReorder: vi.fn(),
-    onViewAll: vi.fn(),
     onStartSelling: vi.fn(),
     onImport: vi.fn(),
     renderItem: () => <React.Fragment />,
   });
 
-  it('the inline grid stays capped at the preview limit even in reorder mode', async () => {
+  it('the profile grid renders the full closet — the profile IS the inventory surface', async () => {
     const listings = makeListings(1000);
     const renderer = await mount(<ClosetGrid {...gridProps(listings, true)} />);
     const lists = findHost(renderer, 'FlashList');
-    // Old code: reorderMode ? listings : slice(0,12) on ONE non-scrolling
-    // list — 1000 media views mounted eagerly inside the profile ScrollView.
+    // No preview cap and no "View all" overflow — the whole closet renders
+    // on the profile grid (vertical stacking).
     const nonScrolling = lists.filter((n) => n.props.scrollEnabled === false);
     expect(nonScrolling.length).toBe(1);
-    expect((nonScrolling[0].props.data as unknown[]).length).toBeLessThanOrEqual(12);
+    expect((nonScrolling[0].props.data as unknown[]).length).toBe(1000);
   });
 
   it('the full closet renders inside a scrollable (virtualized) list, not the nested grid', async () => {

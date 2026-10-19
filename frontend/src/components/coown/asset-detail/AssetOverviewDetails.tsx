@@ -1,7 +1,8 @@
 import React from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Space, FontFamily, Radius } from '../../../theme/designTokens';
+import { Control, FontFamily, Radius, Space } from '../../../theme/designTokens';
 import { TypographyV2, typographyV2Style } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { formatCoOwnIze } from '../../../utils/currency';
@@ -143,7 +144,12 @@ export function AssetOverviewDetails({
           <Text style={[styles.diligenceLinkText, { color: colors.textSecondary }]}>
             Asset story & due diligence
           </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          <AppIcon
+            name="chevron-forward"
+            size={IconSize.sm}
+            color={colors.textMuted}
+            decorative
+          />
         </Pressable>
       </View>
 
@@ -208,7 +214,12 @@ export function AssetOverviewDetails({
           <Text style={[styles.disclosureLabel, styles.grow, { color: colors.textPrimary }]}>
             Valuation & asset details
           </Text>
-          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
+          <AppIcon
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={IconSize.md}
+            color={colors.textSecondary}
+            decorative
+          />
         </Pressable>
         {expanded ? (
           <View style={styles.details}>
@@ -237,7 +248,12 @@ export function AssetOverviewDetails({
                   accessibilityRole="link" accessibilityLabel={document.accessibilityLabel}
                   style={({ pressed }) => [styles.link, { opacity: pressed ? 0.7 : 1 }]}>
                   <Text style={[styles.linkText, styles.grow, { color: colors.brand }]}>{document.label}</Text>
-                  <Ionicons name="open-outline" size={18} color={colors.brand} />
+                  <AppIcon
+                    name="open-outline"
+                    size={IconSize.compact}
+                    color={colors.brand}
+                    decorative
+                  />
                 </Pressable>
               )) : (
                 <Text style={[styles.caption, { color: colors.textSecondary }]}>
@@ -306,7 +322,7 @@ const styles = StyleSheet.create({
   // A muted text link with a small chevron, not a prominent button.
   // The user has already read the excerpt; this is a "read more" path.
   diligenceLink: {
-    minHeight: 44,
+    minHeight: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
@@ -338,7 +354,7 @@ const styles = StyleSheet.create({
   navValueCluster: {
     alignItems: 'flex-end',
     flexShrink: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   navValue: {
     ...typographyV2Style('priceList'),
@@ -366,7 +382,7 @@ const styles = StyleSheet.create({
   },
   statCell: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   statLabel: {
     fontSize: TypographyV2.meta.size,
@@ -406,5 +422,5 @@ const styles = StyleSheet.create({
   },
   // ── Document links ──
   linkText: { fontSize: TypographyV2.body.size, fontFamily: FontFamily.semibold },
-  link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingVertical: Space.xs },
+  link: { minHeight: Control.row, flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingVertical: Space.xs },
 });

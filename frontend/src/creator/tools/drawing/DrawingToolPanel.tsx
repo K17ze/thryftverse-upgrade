@@ -7,6 +7,7 @@ import { CreatorSlider } from '../../controls';
 import { DrawingPaletteBar } from './DrawingPaletteBar';
 import { DrawingEmojiPanel } from './drawingEmojiPanel';
 import { DrawingToolBar, DrawingBrushPills } from './drawingToolbar';
+import { brushSpec } from './DrawingBrushes';
 import type { BrushType, EmojiBrushConfig } from './DrawingTypes';
 import { createDrawingWorkspaceStyles } from './drawingWorkspaceStyles';
 interface DrawingToolPanelProps {
@@ -17,6 +18,8 @@ interface DrawingToolPanelProps {
   brushOpacity: number;
   setBrushSize: (value: number) => void;
   setBrushOpacity: (value: number) => void;
+  /** Committed brush-size changes (Snap `brushResizeCount` metric). */
+  onBrushSizeCommit?: (value: number) => void;
   emojiBrush: EmojiBrushConfig;
   setEmojiBrush: React.Dispatch<React.SetStateAction<EmojiBrushConfig>>;
   showColorPicker: boolean;
@@ -35,6 +38,7 @@ export const DrawingToolPanel = React.memo(function DrawingToolPanel({
   brushOpacity,
   setBrushSize,
   setBrushOpacity,
+  onBrushSizeCommit,
   emojiBrush,
   setEmojiBrush,
   showColorPicker,
@@ -47,8 +51,8 @@ export const DrawingToolPanel = React.memo(function DrawingToolPanel({
 }: DrawingToolPanelProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createDrawingWorkspaceStyles(colors), [colors]);
-  const brushOpacityFactor = brushType === 'marker' ? 0.6 : brushType === 'highlighter' ? 0.3 : 1;
-  const previewBarHeight = Math.min(brushType === 'highlighter' ? brushSize * 1.8 : brushSize, 16);
+  const spec = brushSpec(brushType);
+  const previewBarHeight = Math.min(brushSize * spec.previewWidthFactor, 16);
   return (
     <Reanimated.View
       pointerEvents={busy ? 'none' : 'auto'}
@@ -93,18 +97,21 @@ export const DrawingToolPanel = React.memo(function DrawingToolPanel({
                       borderWidth: brushType === 'eraser' ? StrokeToken.standard : 0,
                       borderColor: colors.border,
                       opacity:
-                        brushType === 'eraser' ? 1 : (brushOpacity / 100) * brushOpacityFactor,
+                        brushType === 'eraser' ? 1 : (brushOpacity / 100) * spec.previewAlphaFactor,
                     },
                   ]}
                 />
               </View>
               <CreatorSlider
                 value={brushSize}
-                min={1}
-                max={50}
+                min={spec.minSize}
+                max={spec.maxSize}
                 step={1}
                 onValueChange={setBrushSize}
-                onCommit={setBrushSize}
+                onCommit={(value) => {
+                  setBrushSize(value);
+                  onBrushSizeCommit?.(value);
+                }}
                 accessibilityLabel="Brush size"
                 accessibilityHint="Adjusts the stroke width"
               />

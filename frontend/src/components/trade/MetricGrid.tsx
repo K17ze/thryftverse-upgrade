@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   label: {
-    marginTop: 2,
+    marginTop: Space.xxs,
     textAlign: 'center',
   },
 });

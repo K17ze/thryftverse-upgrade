@@ -1,7 +1,8 @@
 import React from 'react';
 import { ActivityIndicator, Image as RNImage, Pressable, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { HitSlop } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { EvidenceItem } from '../../utils/reportLogic';
 import type { ReportScreenStyles } from './reportScreenStyles';
@@ -38,7 +39,7 @@ export function ReportEvidenceGrid({ items, mode, styles, onRemove }: ReportEvid
               resizeMode="cover"
             />
             <View style={styles.evidenceStateBadge}>
-              <Ionicons name="checkmark" size={12} color={colors.textInverse} />
+              <AppIcon name="checkmark" size="micro" color="textInverse" />
             </View>
           </View>
         ))}
@@ -67,18 +68,18 @@ export function ReportEvidenceGrid({ items, mode, styles, onRemove }: ReportEvid
           ) : null}
           {item.state === 'attached' ? (
             <View style={styles.evidenceStateBadge}>
-              <Ionicons name="checkmark" size={12} color={colors.textInverse} />
+              <AppIcon name="checkmark" size="micro" color="textInverse" />
             </View>
           ) : null}
           {item.state === 'attached' ? (
             <Pressable
               style={styles.evidenceRemoveBtn}
               onPress={() => onRemove?.(item.id)}
-              hitSlop={8}
+              hitSlop={HitSlop.around(24)}
               accessibilityRole="button"
               accessibilityLabel={t('accessibility.removeEvidencePhoto', { index: i + 1 })}
             >
-              <Ionicons name="close-circle" size={22} color={colors.dangerText} />
+              <AppIcon name="close-circle" size="lg" color="dangerText" />
             </Pressable>
           ) : null}
         </View>

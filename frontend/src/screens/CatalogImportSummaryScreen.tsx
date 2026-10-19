@@ -16,7 +16,6 @@ import {
   ActivityIndicator,
   ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -35,6 +34,7 @@ import {
   CatalogImportError,
   type PublicationReceiptDTO } from '../services/catalogImportApi';
 import type { RootStackParamList } from '../navigation/types';
+import { AppIcon } from '../components/common/AppIcon';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'CatalogImportSummary'>;
 type SummaryRoute = RouteProp<RootStackParamList, 'CatalogImportSummary'>;
@@ -349,7 +349,7 @@ function BackButton({
       accessibilityLabel="Go back"
       style={backHitStyle}
     >
-      <Ionicons name="chevron-back" size={Control.icon} color={colors.textPrimary} />
+      <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
     </AnimatedPressable>
   );
 }
@@ -363,7 +363,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.xs,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     loadingWrap: {
       flex: 1,
       alignItems: 'center',
@@ -404,7 +404,7 @@ const createStyles = (colors: ThemeColors) =>
       borderRadius: Radius.sm,
       borderWidth: Stroke.standard,
       borderColor: colors.borderSubtle,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: Space.xs },

@@ -1,10 +1,13 @@
 import React, { useMemo } from 'react';
-import { View, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet } from 'react-native';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AnimatedPressable } from '../AnimatedPressable';
 import { EmptyState } from '../EmptyState';
 import { SkeletonLoader } from '../SkeletonLoader';
-import { Radius, Space } from '../../theme/designTokens';
+import { Control, Radius, Space } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   filterLabelForKey,
   type NotificationFilter } from './notificationViewModels';
@@ -31,9 +34,10 @@ function NotificationSkeletonRows({ count }: { count: number }) {
 /** Full-list loading skeleton shown while the first page is in flight. */
 export function NotificationListLoading() {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <View style={styles.notificationSkeletonList} accessibilityLabel="Loading notifications">
+    <View style={styles.notificationSkeletonList} accessibilityLabel={t('states.loading')}>
       <NotificationSkeletonRows count={5} />
     </View>
   );
@@ -41,20 +45,65 @@ export function NotificationListLoading() {
 
 /** Pagination footer skeleton shown while the next page is in flight. */
 export function NotificationListFooter() {
+  const { t } = useAppTranslation('notifications');
   return (
-    <View accessibilityLabel="Loading more notifications">
+    <View accessibilityLabel={t('states.loadingMore')}>
       <NotificationSkeletonRows count={2} />
     </View>
   );
 }
+
+/** Pagination failure footer — a failed page-2 must not silently swallow;
+ *  the user gets a retry affordance instead of a list that just stops. */
+export function NotificationListLoadMoreError({ onRetry }: { onRetry: () => void }) {
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
+  return (
+    <View style={footerErrorStyles.row}>
+      <Text style={[footerErrorStyles.message, { color: colors.textMuted }]} numberOfLines={1}>
+        {t('states.loadMoreFailed')}
+      </Text>
+      <AnimatedPressable
+        onPress={onRetry}
+        style={footerErrorStyles.retry}
+        accessibilityRole="button"
+        accessibilityLabel={t('states.retry')}
+        hapticFeedback="light"
+        hitSlop={8}
+      >
+        <Text style={[footerErrorStyles.retryText, { color: colors.brand }]}>
+          {t('states.retry')}
+        </Text>
+      </AnimatedPressable>
+    </View>
+  );
+}
+
+const footerErrorStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: Control.row,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.sm },
+  message: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily },
+  retry: {
+    minHeight: Control.row,
+    justifyContent: 'center',
+    paddingHorizontal: Space.sm },
+  retryText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily } });
 
 export interface NotificationListEmptyProps {
   isLoading: boolean;
   hasSyncError: boolean;
   /** Whether the currently rendered (filtered) list has items. */
   hasNotifications: boolean;
-  /** Whether the feed has any notifications across all filters. */
-  hasAnyNotifications: boolean;
   activeFilter: NotificationFilter;
   onRetry: () => void;
   onDiscover: () => void;
@@ -64,19 +113,21 @@ export interface NotificationListEmptyProps {
  * List empty state, in priority order:
  *   1. loading skeleton (first page in flight)
  *   2. sync error with no cached items (retryable)
- *   3. non-'all' filter with notifications present (filtered-empty)
+ *   3. non-'all' filter (filtered-empty — the filtered query proved this
+ *      bucket has no rows, so "No {filter} yet" is always honest even when
+ *      we don't know what other filters hold)
  *   4. fully caught up (discover CTA)
  */
 export function NotificationListEmpty({
   isLoading,
   hasSyncError,
   hasNotifications,
-  hasAnyNotifications,
   activeFilter,
   onRetry,
   onDiscover,
 }: NotificationListEmptyProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   if (isLoading) {
@@ -88,22 +139,22 @@ export function NotificationListEmpty({
       <EmptyState
         density="compact"
         icon="cloud-offline-outline"
-        title="Couldn't load notifications"
-        subtitle="Pull down to refresh and try again."
+        title={t('states.loadErrorTitle')}
+        subtitle={t('states.loadErrorSubtitle')}
         iconColor={colors.textMuted}
-        ctaLabel="Retry"
+        ctaLabel={t('states.retry')}
         onCtaPress={onRetry}
       />
     );
   }
 
-  if (activeFilter !== 'all' && hasAnyNotifications) {
+  if (activeFilter !== 'all') {
     return (
       <EmptyState
         density="compact"
         icon="notifications-outline"
-        title={`No ${filterLabelForKey(activeFilter).toLowerCase()} yet`}
-        subtitle="Switch to 'All' to see everything."
+        title={t('states.filteredEmptyTitle', { filter: filterLabelForKey(activeFilter).toLowerCase() })}
+        subtitle={t('states.filteredEmptySubtitle')}
         iconColor={colors.textMuted}
       />
     );
@@ -114,13 +165,13 @@ export function NotificationListEmpty({
       density="compact"
       graphic={
         <View style={styles.caughtUpGraphic}>
-          <Ionicons name="checkmark-circle" size={40} color={colors.brand} />
+          <AppIcon name="checkmark-circle" size="display" color="brand" />
         </View>
       }
-      title="You're all caught up"
-      subtitle="Nothing needs your attention right now."
-      hint="Explore new arrivals while you're here."
-      ctaLabel="Discover listings"
+      title={t('states.caughtUpTitle')}
+      subtitle={t('states.caughtUpSubtitle')}
+      hint={t('states.caughtUpHint')}
+      ctaLabel={t('states.discoverCta')}
       onCtaPress={onDiscover}
       iconColor={colors.brand}
     />

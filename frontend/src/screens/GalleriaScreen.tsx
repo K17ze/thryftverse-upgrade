@@ -187,7 +187,7 @@ export default function GalleriaScreen() {
         scrollEnabled={false}
         header={
           <FlagshipHeader
-            title="Galleria"
+            title={t('detail.title')}
             onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
             showBackButton={navigation.canGoBack()}
           />
@@ -218,7 +218,7 @@ export default function GalleriaScreen() {
         scrollEnabled={false}
         header={
           <FlagshipHeader
-            title="Galleria"
+            title={t('detail.title')}
             onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
             showBackButton={navigation.canGoBack()}
           />
@@ -245,7 +245,7 @@ export default function GalleriaScreen() {
       contentStyle={styles.screenContent}
       header={
         <FlagshipHeader
-          title="Galleria"
+          title={t('detail.title')}
           onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
           showBackButton={navigation.canGoBack()}
         />

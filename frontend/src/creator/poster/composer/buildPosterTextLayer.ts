@@ -1,17 +1,21 @@
 /**
- * buildPosterTextLayer — factory for the Poster composer's direct-on-
- * canvas text layer (Snapchat/Instagram pattern: tapping Text places a
- * layer on the canvas immediately, then opens the in-place editor).
+ * buildPosterTextLayer — factory for the composer's direct-on-canvas
+ * caption DRAFT (Snapchat/Instagram pattern: tapping Text opens the
+ * in-place editor over a template layer at canvas center). The draft is
+ * not committed to the document — the canvas stage renders it for the
+ * editor and a non-empty commit lands it as ONE addLayer (fitted box),
+ * while an empty dismiss leaves no layer and no history entry.
  *
- * Extracted from PosterComposerScreen's `handleAddText` (pure
- * extraction — no behavioral change).
+ * Extracted from PosterComposerScreen's `handleAddText`.
  */
 import { makeStableId } from '../../../utils/createStableId';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 
 /**
- * Returns a new empty text layer: centered, 70% wide, white "clean"
- * style. `addLayerToPage` re-assigns zIndex to maxZ + 1 on insert.
+ * Returns a new draft text layer: centered, 70% wide, white "clean"
+ * style, empty text. The committed layer's box is refitted to the
+ * measured text at confirm time. `addLayerToPage` re-assigns zIndex to
+ * maxZ + 1 on insert.
  */
 export function buildPosterTextLayer(): CreatorLayer {
   const newLayer: CreatorLayer = {

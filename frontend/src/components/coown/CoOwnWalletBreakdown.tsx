@@ -15,7 +15,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { haptics } from '../../utils/haptics';
@@ -92,7 +92,7 @@ export function CoOwnWalletBreakdown({
           <Text style={[styles.heroLabel, { color: colors.textMuted }]}>Spendable now</Text>
           {onTogglePrivacy && (
             <Pressable
-              hitSlop={12}
+              hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 12, right: 12 }}
               onPress={() => { haptics.tap(); onTogglePrivacy(); }}
               accessibilityRole="button"
               accessibilityLabel={balanceHidden ? 'Show balance' : 'Hide balance'}
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: Space.md,
-    minHeight: 24,
+    paddingVertical: Space.xxs,
   },
   balanceLabelCol: {
     flex: 1,

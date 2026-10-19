@@ -20,7 +20,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control, Stroke } from '../theme/designTokens';
+import { Space, Radius, Control, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
@@ -244,7 +244,7 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
                           onPress={() => { haptic.light(); handleDelete(alert); }}
                           accessibilityRole="button"
                           accessibilityLabel="Delete alert"
-                          hitSlop={12}
+                          hitSlop={HitSlop.around(18)}
                         >
                           <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
                         </Pressable>
@@ -314,7 +314,7 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
                           onPress={() => { haptic.light(); handleDelete(alert); }}
                           accessibilityRole="button"
                           accessibilityLabel="Delete alert"
-                          hitSlop={12}
+                          hitSlop={HitSlop.around(18)}
                         >
                           <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
                         </Pressable>
@@ -364,7 +364,7 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
                           onPress={() => { haptic.light(); handleDelete(alert); }}
                           accessibilityRole="button"
                           accessibilityLabel="Delete alert"
-                          hitSlop={12}
+                          hitSlop={HitSlop.around(18)}
                         >
                           <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
                         </Pressable>
@@ -428,7 +428,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
-      minHeight: Control.hit,
+      minHeight: Control.row,
     },
     alertInfo: {
       flexDirection: 'row',
@@ -473,7 +473,7 @@ function createStyles(colors: ThemeColors) {
     // Toggle
     toggleTarget: {
       padding: Space.xs,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       alignItems: 'center',
     },

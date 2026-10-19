@@ -31,11 +31,13 @@
  */
 
 import React from 'react';
+import { DiscoveryMediaPager } from './DiscoveryMediaPager';
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
+  ActivityIndicator,
   type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -46,16 +48,13 @@ import { DoubleTapHeart } from '../DoubleTapHeart';
 import { MediaPreview as CanonicalMediaPreview } from '../MediaPreview';
 import { useStore } from '../../store/useStore';
 import { useHaptic } from '../../hooks/useHaptic';
-import { ProductAnalytics } from '../../platform/product/productAnalytics';
+import { useProductSave } from '../../hooks/useProductSave';
+import { SaveToCollectionModal } from '../closet/SaveToCollectionModal';
 import { recordPromotionClick } from '../../services/promotionsApi';
-import { Space, FontFamily, Radius, Control, GlyphShadow } from '../../theme/designTokens';
+import { Space, FontFamily, Control, GlyphShadow } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
-
-// Large display glyph — not a typographic token. The brand monogram initial
-// IS the artwork, not a label, so it uses a display glyph size.
-const DISCOVERY_CARD_GLYPH_SIZE = 36;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type FormatPriceFn = (...args: any[]) => string;
@@ -84,8 +83,13 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
     item.routeId ? state.isWishlisted(item.routeId) : false
   );
   const haptic = useHaptic();
+  const [organizing, setOrganizing] = React.useState(false);
+  const organize = React.useCallback(() => setOrganizing(true), []);
+  const { saved, pending: savePending, toggle: toggleSaved } = useProductSave(item.routeId, organize);
+  React.useEffect(() => { setOrganizing(false); }, [item.routeId]);
 
-  const sharedTag = item.media.kind === 'image' && item.routeId
+  const hasGallery = (item.gallery?.length ?? 0) > 1;
+  const sharedTag = !hasGallery && item.media.kind === 'image' && item.routeId
     ? `image-${item.routeId}-0`
     : undefined;
 
@@ -96,18 +100,11 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
       // Double-tap never removes — the universal save convention (PDP
       // already refuses the unlike; this card previously toggled it off).
       toggleWishlist(item.routeId);
-      ProductAnalytics.itemSave(item.routeId);
       haptic.success();
     }
   }, [item.routeId, isWishlisted, toggleWishlist, haptic]);
 
-  const handleSavePress = React.useCallback(() => {
-    if (item.routeId) {
-      toggleWishlist(item.routeId);
-      ProductAnalytics.itemSave(item.routeId);
-      haptic.light();
-    }
-  }, [item.routeId, toggleWishlist, haptic]);
+  const handleSavePress = () => { void toggleSaved(); };
 
   // Paid-placement tap-through — record the click for seller stats, then
   // navigate. Fire-and-forget; analytics never blocks the press.
@@ -137,7 +134,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
     item.price.originalMinor ? `was ${formattedOriginalPrice}` : '',
     item.context?.text ?? '',
     item.likes > 10 ? `${item.likes} likes` : '',
-    item.saved ? 'saved' : '',
+    saved ? 'saved' : '',
   ]
     .filter(Boolean)
     .join(', ');
@@ -157,6 +154,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
     <View style={[styles.card, { width: tileWidth }]}>
       <AnimatedPressable
         style={styles.pressable}
+        accessible={!hasGallery}
         onPress={handleTilePress}
         onLongPress={() => onLongPress(item)}
         accessibilityLabel={accessibilityLabel}
@@ -166,14 +164,18 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
         {/* ── Media section ── */}
         <View style={[styles.mediaWrap, { height: mediaHeight }]}>
           <DoubleTapHeart
-            isLiked={item.saved}
+            isLiked={isWishlisted}
             onLike={handleDoubleTapLike}
           >
             <SharedTransitionView
               style={styles.sharedMedia}
               sharedTransitionTag={sharedTag}
             >
-              {item.media.uri ? (
+              {item.gallery && item.gallery.length > 1 ? (
+                <DiscoveryMediaPager key={`${item.routeId}:${tileWidth}:${item.gallery.map((media) => media.uri).join('|')}`}
+                  media={item.gallery} width={tileWidth} height={mediaHeight} title={item.identity.primary} onOpen={handleTilePress}
+                  onLongPress={() => onLongPress(item)} />
+              ) : item.media.uri ? (
                 <CanonicalMediaPreview
                   uri={item.media.uri}
                   // BlurHash wins when the pipeline produced one; the 20px
@@ -193,27 +195,8 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                 />
               ) : (
                 <View style={styles.mediaPlaceholder}>
-                  {getCategoryPlaceholderTint(item.category, colors) ? (
-                    <View style={[StyleSheet.absoluteFill, { backgroundColor: getCategoryPlaceholderTint(item.category, colors) }]} />
-                  ) : null}
-                  {(() => {
-                    const label = getCategoryPlaceholderLabel(item.category, item.identity.primary);
-                    // Brand initial → large confident monogram (art-directed,
-                    // not a tiny label). Category name → quieter but still
-                    // confident. The object is the label (AGENTS.md §4).
-                    if (label.length === 1) {
-                      return (
-                        <Text style={styles.mediaPlaceholderMonogram} numberOfLines={1}>
-                          {label}
-                        </Text>
-                      );
-                    }
-                    return (
-                      <Text style={styles.mediaPlaceholderText} numberOfLines={1}>
-                        {label}
-                      </Text>
-                    );
-                  })()}
+                  <Ionicons name="image-outline" size={24} color={colors.textMuted} accessible={false} />
+                  <Text style={styles.mediaPlaceholderText}>Photo unavailable</Text>
                 </View>
               )}
             </SharedTransitionView>
@@ -222,17 +205,22 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
           {/* Save glyph — 44pt transparent hit area, 22pt visible icon */}
           <Pressable
             onPress={handleSavePress}
+            onLongPress={organize}
+            disabled={savePending}
             style={styles.saveButton}
-            accessibilityLabel={item.saved ? 'Unsave item' : 'Save item'}
+            accessibilityLabel={savePending ? 'Updating Saved' : saved ? 'Remove from Saved' : 'Save item'}
             accessibilityRole="button"
-            accessibilityState={{ selected: item.saved }}
+            accessibilityState={{ selected: saved, busy: savePending, disabled: savePending }}
+            accessibilityHint="Long press to organize in a collection"
           >
+            {savePending ? <ActivityIndicator size="small" color={colors.scrimTextPrimary} /> : (
             <Ionicons
-              name={item.saved ? 'heart' : 'heart-outline'}
+              name={saved ? 'bookmark' : 'bookmark-outline'}
               size={22}
-              color={item.saved ? colors.dangerText : colors.scrimTextPrimary}
+              color={colors.scrimTextPrimary}
               style={styles.saveGlyph}
             />
+            )}
           </Pressable>
 
           {/* Overlay price for video tiles (editorial role) */}
@@ -254,7 +242,8 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
 
         {/* ── Identity + price below media (standard commerce tile) ── */}
         {!useOverlayPrice && (
-          <View style={styles.meta}>
+          <View style={styles.meta} accessible={hasGallery} accessibilityRole={hasGallery ? 'button' : undefined}
+            accessibilityLabel={hasGallery ? accessibilityLabel : undefined} onAccessibilityTap={handleTilePress}>
             {/* Paid-placement disclosure — server-stamped verbatim. Quiet
                 meta label above identity; never synthesised from promoted. */}
             {item.disclosure ? (
@@ -296,7 +285,8 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
 
         {/* Overlay price tiles still show identity below for commerce readability */}
         {useOverlayPrice && (
-          <View style={styles.meta}>
+          <View style={styles.meta} accessible={hasGallery} accessibilityRole={hasGallery ? 'button' : undefined}
+            accessibilityLabel={hasGallery ? accessibilityLabel : undefined} onAccessibilityTap={handleTilePress}>
             {item.disclosure ? (
               <Text style={styles.disclosureLabel} numberOfLines={1}>
                 {item.disclosure}
@@ -324,34 +314,15 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
           </View>
         )}
       </AnimatedPressable>
+      {organizing ? <SaveToCollectionModal
+        visible={organizing}
+        itemId={item.routeId}
+        itemPreview={{ title: item.identity.primary, imageUri: item.media.posterUri || item.media.uri }}
+        onClose={() => setOrganizing(false)}
+      /> : null}
     </View>
   );
 });
-
-// ── Category placeholder helpers ───────────────────────────────────────────
-
-/** Returns a subtle category-tinted background using existing *Subtle tokens,
- *  or undefined for the default cool-grey surfaceAlt. */
-function getCategoryPlaceholderTint(category: string | undefined, colors: ThemeColors): string | undefined {
-  const normalized = category?.toLowerCase() ?? '';
-  if (normalized.includes('bag')) return colors.warningSubtle;   // warm beige tint
-  if (normalized.includes('shoe')) return colors.brandSubtle;    // neutral brand tint
-  return undefined; // watches/jewellery/apparel → cool grey (surfaceAlt)
-}
-
-/** Returns the category label or brand initial for the placeholder's
- *  typographic treatment. Prefers brand initial when available. */
-function getCategoryPlaceholderLabel(category: string | undefined, brand?: string): string {
-  if (brand && brand.length > 0) {
-    return brand.charAt(0).toUpperCase();
-  }
-  const normalized = category?.toLowerCase() ?? '';
-  if (normalized.includes('shoe')) return 'Footwear';
-  if (normalized.includes('bag')) return 'Bags';
-  if (normalized.includes('jewel')) return 'Jewellery';
-  if (normalized.includes('watch')) return 'Watches';
-  return category ?? 'Thryftverse';
-}
 
 // ── Styles ────────────────────────────────────────────────────────────────
 
@@ -376,6 +347,8 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.surfaceAlt,
+      gap: Space.xs,
+      paddingHorizontal: Space.sm,
       overflow: 'hidden' },
     // Category label: 13sp, medium, letter-spaced — quiet but confident.
     mediaPlaceholderText: {
@@ -384,15 +357,6 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: FontFamily.medium,
       color: colors.textMuted,
       letterSpacing: 0.3 } as TextStyle,
-    // Brand monogram: 36sp, light weight, low opacity — art-directed
-    // typographic treatment. The initial IS the artwork, not a label.
-    mediaPlaceholderMonogram: {
-      fontSize: DISCOVERY_CARD_GLYPH_SIZE,
-      lineHeight: 40,
-      fontFamily: FontFamily.light,
-      color: colors.textMuted,
-      opacity: 0.5,
-      letterSpacing: -0.5 } as TextStyle,
     // Save glyph: 44pt transparent hit area, 22pt visible icon, top-right
     saveButton: {
       position: 'absolute',

@@ -27,7 +27,7 @@ import { FocusReticle } from '../camera/FocusReticle';
 import { PermissionState } from '../camera/PermissionState';
 import { useCameraEffectProcessor } from '../camera/useCameraEffectProcessor';
 import type { CameraEffectId } from '../camera/CameraEffectBar';
-import type { CreatorInitialMedia } from '../../navigation/types';
+import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import { useCreatorCapturePermissions } from './useCreatorCapturePermissions';
 import {
   useCaptureViewport,
@@ -41,6 +41,7 @@ import { CameraScrimGradients } from './composer/CameraScrimGradients';
 import { CaptureGuideOverlay } from './composer/CaptureGuideOverlay';
 import { CameraCountdownOverlay } from './composer/CameraCountdownOverlay';
 import { CameraTopBar } from './composer/CameraTopBar';
+import { CameraSideRail } from './composer/CameraSideRail';
 import { CaptureStagingTray } from './composer/CaptureStagingTray';
 import { CameraBottomBar } from './composer/CameraBottomBar';
 import { CameraStatusRegion } from './composer/CameraStatusRegion';
@@ -88,7 +89,7 @@ export interface CreatorCameraProps {
    *  capture in poster/look mode). Every capture is retained as a
    *  CreatorInitialMedia entry in deterministic order. When provided, this
    *  takes precedence over onCapture for poster/look modes. */
-  onCaptureBatch?: (captures: CreatorInitialMedia[]) => void;
+  onCaptureBatch?: (captures: CreatorInitialMedia[], intent?: CreatorEntryIntent) => void;
   /** Called when the user taps the gallery thumbnail */
   onGallery: () => void;
   /** Optional: called when the user long-presses the gallery thumbnail.
@@ -115,6 +116,12 @@ export interface CreatorCameraProps {
    *  refuses the next shutter press with honest feedback instead of
    *  silently accumulating media the caller cannot accept. */
   maxCaptures?: number;
+  /** When the host routes confirmed captures into a creator composer, the
+   *  review surface gains Snap's preview verbs (tap-to-caption, Send →).
+   *  Flows without a composer downstream (listing, visual search) keep the
+   *  minimal Retake/Use chrome so nothing pretends to open a surface the
+   *  host never shows. */
+  reviewComposerActions?: boolean;
 }
 
 export default function CreatorCamera({
@@ -128,7 +135,8 @@ export default function CreatorCamera({
   renderTopRightAccessory,
   onViewportChange,
   initialMultiCapture = false,
-  maxCaptures }: CreatorCameraProps) {
+  maxCaptures,
+  reviewComposerActions = false }: CreatorCameraProps) {
   const { show } = useToast();
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
@@ -500,11 +508,19 @@ export default function CreatorCamera({
         textStyle={countdownTextStyle}
       />
 
-      {/* Top controls — close (left), flash + tools (right) */}
+      {/* Top controls — close (left), accessory (right). Capture tools
+          live in the right-edge side rail (Snap grammar), not the header. */}
       <CameraTopBar
         insets={insets}
         onClose={onClose}
         renderTopRightAccessory={renderTopRightAccessory}
+      />
+
+      {/* Right-edge tool rail — Flip / Flash / Tools. Frees the bottom
+          bar to gallery + shutter only. */}
+      <CameraSideRail
+        insets={insets}
+        onFlip={toggleFacing}
         flash={flash}
         onCycleFlash={cycleFlash}
         onOpenTools={openToolsSheet}
@@ -527,7 +543,8 @@ export default function CreatorCamera({
         />
       )}
 
-      {/* Bottom controls — gallery (left), shutter (center), flip (right) */}
+      {/* Bottom controls — gallery (left), shutter (centered), lens strip
+          right of the shutter (Snap 01-launch lenses_camera_carousel). */}
       <CameraBottomBar
         insets={insets}
         lastItem={lastItem}
@@ -550,7 +567,9 @@ export default function CreatorCamera({
         recordingRingScale={recordingRingScale}
         speedMode={speedMode}
         videoCaptureEnabled={CAMERA_VIDEO_CAPTURE_ENABLED && cameraEffect === 'none'}
-        onFlip={toggleFacing}
+        showLensStrip={!isRecording && !isVisualSearch}
+        cameraEffect={cameraEffect}
+        onSelectEffect={handleEffectChange}
       />
 
       {/* ── Consolidated status region ───────────────────────────────────
@@ -622,6 +641,7 @@ export default function CreatorCamera({
         animatedStyle={reviewOpacityStyle}
         insets={insets}
         isVisualSearch={isVisualSearch}
+        composerActions={reviewComposerActions}
         onRetake={handleRetake}
         onConfirm={handleConfirmCapture}
       />

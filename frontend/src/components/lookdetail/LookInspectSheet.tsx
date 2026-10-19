@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, Modal } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
+import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -10,6 +10,7 @@ import { IconSize } from '../../theme/iconTokens';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import type { HydratedLookTag } from '../look/LookHotspots';
 import { tagToReference } from './tagToReference';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface LookInspectSheetProps {
   /** The tag being inspected — sheet is visible while non-null. */
@@ -29,6 +30,7 @@ export interface LookInspectSheetProps {
 function LookInspectSheetImpl({ tag, lookId, formatPrice, onClose, onViewDetails }: LookInspectSheetProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('looks');
 
   return (
     <Modal
@@ -37,17 +39,17 @@ function LookInspectSheetImpl({ tag, lookId, formatPrice, onClose, onViewDetails
       animationType="slide"
       onRequestClose={onClose}
     >
-      <Pressable style={styles.inspectBackdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close product preview">
+      <Pressable style={styles.inspectBackdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('inspect.closePreview')}>
         <Pressable
           style={styles.inspectSheet}
           onPress={(e) => e.stopPropagation()}
-          accessibilityLabel="Product preview"
+          accessibilityLabel={t('inspect.title')}
         accessibilityRole="button"
         >
           {(() => {
             if (!tag) return null;
             const tagImage = tag.image ?? tag.images?.[0];
-            const tagTitle = tag.title ?? tag.label ?? 'Tagged item';
+            const tagTitle = tag.title ?? tag.label ?? t('inspect.taggedItem');
             const ref = tagToReference(tag, lookId);
             return (
               <>
@@ -55,12 +57,16 @@ function LookInspectSheetImpl({ tag, lookId, formatPrice, onClose, onViewDetails
                 <View style={styles.inspectContent}>
                   <View style={styles.inspectImgWrap}>
                     {tagImage ? (
-                      <ExpoImage
-                        source={{ uri: tagImage }}
+                      <CachedImage
+                        uri={tagImage}
                         style={styles.inspectImg}
                         contentFit="cover"
-                        cachePolicy="memory-disk"
-                        recyclingKey={tagImage}
+                        blurhash={tag.imageMedia?.blurhash ?? undefined}
+                        previewUri={tag.imageMedia?.lqip ?? undefined}
+                        focalPoint={tag.imageMedia?.focalPoint ?? undefined}
+                        derivatives={tag.imageMedia?.derivatives}
+                        downscaleWidth={Space.xxl + Space.xl}
+                        accessible={false}
                       />
                     ) : (
                       <View style={styles.inspectImgEmpty}>
@@ -72,7 +78,7 @@ function LookInspectSheetImpl({ tag, lookId, formatPrice, onClose, onViewDetails
                   <View style={styles.inspectInfo}>
                     <Text style={styles.inspectTitle} numberOfLines={2}>{tagTitle}</Text>
                     {tag.isSold ? (
-                      <Text style={styles.inspectSold}>Sold</Text>
+                      <Text style={styles.inspectSold}>{t('inspect.soldBadge')}</Text>
                     ) : typeof tag.price === 'number' ? (
                       <Text style={styles.inspectPrice}>{formatPrice(tag.price, (tag.currency as SupportedCurrencyCode | undefined) ?? 'GBP')}</Text>
                     ) : null}
@@ -87,10 +93,10 @@ function LookInspectSheetImpl({ tag, lookId, formatPrice, onClose, onViewDetails
                   activeOpacity={0.9}
                   disabled={!ref}
                   accessibilityRole="button"
-                  accessibilityLabel="View product details"
+                  accessibilityLabel={ref ? t('inspect.viewDetailsHint') : t('inspect.unavailable')}
                 >
                   <Text style={styles.inspectCtaText}>
-                    {ref ? 'View details' : 'Unavailable'}
+                    {ref ? t('inspect.viewDetails') : t('inspect.unavailable')}
                   </Text>
                   <AppIcon name="forward" size={IconSize.sm} color="textInverse" opticalCenter accessible={false} />
                 </AnimatedPressable>

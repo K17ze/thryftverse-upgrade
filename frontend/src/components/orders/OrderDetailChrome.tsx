@@ -9,7 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Space, HitSlop } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import {
@@ -76,7 +76,7 @@ export function OrderDetailHeaderActions({
       <Pressable
         style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]}
         onPress={onRefresh}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={HitSlop.around(22)}
         accessibilityRole="button"
         accessibilityLabel="Refresh order"
         accessibilityState={{ busy: isRefreshing }}
@@ -90,7 +90,7 @@ export function OrderDetailHeaderActions({
       <Pressable
         style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]}
         onPress={onMore}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={HitSlop.around(22)}
         accessibilityRole="button"
         accessibilityLabel="More options"
       >

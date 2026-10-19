@@ -371,7 +371,7 @@ function useGridStyles(colors: ThemeColors) {
         cell: {
           flex: 1,
           alignItems: 'center',
-          minHeight: Control.hit } as ViewStyle,
+          minHeight: Control.row } as ViewStyle,
         thumbStack: {
           // Wrapper so the capability badge can overlay the thumbnail.
           alignItems: 'center' } as ViewStyle,

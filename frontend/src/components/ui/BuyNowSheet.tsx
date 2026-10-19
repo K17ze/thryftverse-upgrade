@@ -493,7 +493,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
   itemSeller: {
     fontSize: TypographyV2.meta.size,
     color: colors.textSecondary,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,

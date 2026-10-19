@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, Text, Pressable } from 'react-native';
+import { View, StyleSheet, Text, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../theme/ThemeContext';
 import { AnimatedPressable } from './AnimatedPressable';
@@ -12,6 +12,7 @@ import { CachedImage } from './CachedImage';
 import { AnimatedHeart } from './AnimatedHeart';
 import { ImageEmptyGraphic } from './ImageEmptyGraphic';
 import { useStore } from '../store/useStore';
+import { useProductSave } from '../hooks/useProductSave';
 import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useSignupWall } from '../hooks/useSignupWall';
@@ -26,10 +27,12 @@ import { useRenderTrace } from '../performance/renderTrace';
 import { SustainabilityBadge } from './product/SustainabilityBadge';
 import type { DiscoveryListingSummary } from '../contracts/DiscoveryListingSummary';
 
-import { Space, Radius, Control, AvatarSize, FontFamily } from '../theme/designTokens';
+import { Space, Radius, Control, AvatarSize, FontFamily, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { synthesizeListingIdentity } from '../services/listingMapper';
 import { recordPromotionClick } from '../services/promotionsApi';
+import { discoveryGallery } from '../presentation/discoveryGallery';
+import { DiscoveryMediaPager } from './discover/DiscoveryMediaPager';
 
 /** Shared text-shadow offset for glyph legibility on media surfaces.
  *  Extracted so all on-media glyphs use the same offset geometry. */
@@ -86,8 +89,7 @@ function ProductCardBase({
 }: ProductCardProps) {
   const isFav = useStore((state) => state.isWishlisted(item.id));
   const toggleFav = useStore((state) => state.toggleWishlist);
-  const isSaved = useStore((state) => state.isSavedProduct(item.id));
-  const toggleSaved = useStore((state) => state.toggleSavedProduct);
+  const { saved: isSaved, pending: savePending, toggle: toggleSaved } = useProductSave(item.id);
   const { show } = useToast();
   const haptic = useHaptic();
   const { requireAuth } = useSignupWall();
@@ -146,9 +148,7 @@ function ProductCardBase({
 
   const handleToggleSave = () => {
     if (!requireAuth('save_item')) return;
-    haptic.light();
-    toggleSaved(item.id);
-    show(isSaved ? 'Removed from saved' : 'Added to saved', 'info');
+    void toggleSaved();
   };
 
   // Paid-placement tap-through: record the click for the seller's stats
@@ -256,18 +256,19 @@ function ProductCardBase({
               style={styles.actionHitTarget}
               onPress={handleToggleSave}
               hapticFeedback="light"
-              hitSlop={6}
+              hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel={isSaved ? 'Remove from saved' : 'Save item'}
               accessibilityHint="Toggles this product in your saved page"
-              accessibilityState={{ checked: isSaved }}
+              disabled={savePending}
+              accessibilityState={{ selected: isSaved, busy: savePending, disabled: savePending }}
             >
-              <Ionicons
+              {savePending ? <ActivityIndicator size="small" color={colors.scrimTextPrimary} /> : <Ionicons
                 name={isSaved ? 'bookmark' : 'bookmark-outline'}
                 size={20}
                 color={isSaved ? colors.brand : colors.scrimTextPrimary}
                 style={styles.actionGlyph}
-              />
+              />}
             </AnimatedPressable>
           ) : null}
           <View style={styles.actionHitTarget}>
@@ -504,12 +505,15 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
   sellerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: Control.chromeCompact,
     marginTop: Space.xxs },
   sellerIdentity: {
     flex: 1,
     minWidth: 0,
-    minHeight: Control.chromeCompact,
+    // The visible shape stays compact (24pt avatar line); the pressable's
+    // default hitSlop (12pt each side) carries the target past the 44pt
+    // floor. Padding, not minHeight, keeps the line at its 32pt rhythm -
+    // the same drawn box, no chrome added.
+    paddingVertical: Space.xs,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs },
@@ -561,9 +565,8 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
 // ============================================================================
 // A recycling-safe discovery tile: media + price + optional condition badge.
 // No seller row, no full badge cascade, no description, no shipping info.
-// Images use expo-image directly with `recyclingKey` so recycled cells never
-// show stale media (FlashList v2 recycles aggressively). The tile holds NO
-// local state — nothing leaks across recycled instances. Honours the product
+// Photo inspection shares Home's pager; listing/media identity keys isolate
+// page state when FlashList recycles a cell. Honours the product
 // tile metadata budget (audit §02): media + title + price + one state marker.
 
 interface ProductDiscoveryTileProps {
@@ -606,6 +609,10 @@ function ProductDiscoveryTileBase({
   const { formatFromFiat, currencyCode } = useFormattedPrice();
   const haptic = useHaptic();
   const tileStyles = React.useMemo(() => createTileStyles(colors), [colors]);
+  const gallery = React.useMemo(() => discoveryGallery({ images: item.images, media: item.media }), [item.images, item.media]);
+  const [measuredWidth, setMeasuredWidth] = useState(0);
+  const tileWidth = downscaleWidth ?? measuredWidth;
+  const hasGallery = gallery.length > 1 && tileWidth > 0;
   useRenderTrace('ProductDiscoveryTile', { itemId: item.id, isSaved, aspectRatio });
   // Geometry truth order: explicit caller reservation → server geometry →
   // session-measured decoded pixels → the honest 3:4 portrait standard.
@@ -690,19 +697,28 @@ function ProductDiscoveryTileBase({
     onPress();
   }, [item.promotionId, onPress]);
 
+  const itemLabel = [item.disclosure, item.title, priceLabel ?? 'price unavailable', item.condition,
+    item.isSold ? 'Sold' : null, isSaved ? 'Saved' : null].filter(Boolean).join(', ');
+
   return (
     <AnimatedPressable
       onPress={handleTilePress}
       onLongPress={onLongPress}
       hapticFeedback="light"
       style={tileStyles.container}
+      accessible={!hasGallery}
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}, ${priceLabel ?? 'price unavailable'}${item.condition ? `, ${item.condition}` : ''}${item.isSold ? ', Sold' : ''}${isSaved ? ', Saved' : ''}`}
+      accessibilityLabel={itemLabel}
       accessibilityHint={onLongPress ? 'Opens item details. Long-press for feed controls.' : 'Opens item details'}
       testID={testID}
     >
-      <View style={[tileStyles.media, { aspectRatio: ratio, backgroundColor: colors.surfaceAlt }]}>
-        {primaryImage ? (
+      <View style={[tileStyles.media, { aspectRatio: ratio, backgroundColor: colors.surfaceAlt }]}
+        onLayout={downscaleWidth == null ? (event) => setMeasuredWidth(event.nativeEvent.layout.width) : undefined}>
+        {hasGallery ? (
+          <DiscoveryMediaPager key={JSON.stringify([item.id, tileWidth, gallery.map(photo => photo.uri)])}
+            media={gallery} width={tileWidth} height={tileWidth / ratio} title={item.title}
+            onOpen={handleTilePress} onLongPress={onLongPress} onCoverLoad={handleMediaLoad} />
+        ) : primaryImage ? (
           <CachedImage
             uri={primaryImage}
             style={StyleSheet.absoluteFill}
@@ -757,7 +773,10 @@ function ProductDiscoveryTileBase({
           leads (it's the actionable signal on a marketplace tile), the title
           follows as a quiet single-line label. No eyebrow stack, no seller
           row, no badge cascade — media + price + name is the whole budget. */}
-      <View style={tileStyles.info}>
+      <View style={tileStyles.info} accessible={hasGallery} accessibilityRole={hasGallery ? 'button' : undefined}
+        accessibilityLabel={hasGallery ? itemLabel : undefined}
+        accessibilityHint={hasGallery ? 'Opens item details' : undefined}
+        onAccessibilityTap={handleTilePress}>
         {/* Paid-placement disclosure — server-stamped only. Rendered
             verbatim from `item.disclosure`; the tile never infers
             sponsorship from isBumped or any local state. */}
@@ -781,7 +800,10 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
   media: {
     position: 'relative',
     overflow: 'hidden',
-    borderRadius: Radius.lg },
+    // 16pt media corner — Pinterest's shipped LEGO media radius
+    // (`dimen/corner_radius_gs_lego` = 16dp); matches the non-listing
+    // discovery tiles so the whole stagger shares one corner grammar.
+    borderRadius: Radius.xl },
   // Quiet missing-media state — flat tonal block (surfaceAlt comes from the
   // parent media frame) with a single muted glyph. No gradient, stripes,
   // or icon ring: chrome-free per the tile's restraint budget.
@@ -793,7 +815,7 @@ const createTileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => S
     bottom: Space.xs,
     left: Space.xs,
     height: 20,
-    paddingHorizontal: 6,
+    paddingHorizontal: Space.xsSm,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center' },

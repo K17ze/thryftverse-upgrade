@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Radius, AvatarSize, PressScale } from '../../../theme/designTokens';
+import { AvatarSize, Control, PressScale, Radius, Space } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     flexShrink: 1,
-    minHeight: 44 },
+    minHeight: Control.row },
   pressed: {
     opacity: 0.85,
     transform: [{ scale: PressScale.gentle }] },
@@ -303,5 +303,5 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily },
   actionHitTarget: {
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center' } });

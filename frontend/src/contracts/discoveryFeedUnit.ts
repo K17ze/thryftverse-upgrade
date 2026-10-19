@@ -27,6 +27,7 @@ import { mapListingToDiscoverySummary } from './DiscoveryListingSummary';
 import type { PosterStory } from '../services/postersApi';
 import type { LookApiItem } from '../services/looksApi';
 import type { Moodboard } from '../services/moodboardApi';
+import type { GalleriaCollection } from '../services/galleriaApi';
 
 // ============================================================================
 // FEED UNIT DISCRIMINATED UNION
@@ -38,6 +39,7 @@ export type DiscoveryFeedUnitType =
   | 'poster'
   | 'moodboard'
   | 'editorial'
+  | 'collection_rail'
   | 'recommendation_break';
 
 /**
@@ -91,6 +93,16 @@ export interface LookFeedUnit extends DiscoveryFeedUnitBase {
   coverImageUri: string;
   aspectRatio: number;
   itemIds: string[];
+  /**
+   * Decodable BlurHash LQIP for the cover, when the backend media pipeline
+   * produced one for the look's bound asset. Absent → the tile renders the
+   * designed no-placeholder state (fail-closed — never fabricated).
+   */
+  blurhash?: string;
+  /** 20px blurred-JPEG data-URI placeholder — used when no blurhash exists. */
+  lqip?: string;
+  /** Authored focal point of the cover media (unit-interval coordinates). */
+  focalPoint?: { x: number; y: number };
 }
 
 /**
@@ -102,6 +114,13 @@ export interface PosterFeedUnit extends DiscoveryFeedUnitBase {
   /** Cover media URI (first frame or composition thumbnail). */
   coverUri: string;
   aspectRatio: number;
+  /** Decodable BlurHash LQIP for the cover frame, when the bound media
+   *  asset produced one. Absent → no placeholder (fail-closed). */
+  blurhash?: string;
+  /** 20px blurred-JPEG data-URI placeholder — used when no blurhash exists. */
+  lqip?: string;
+  /** Authored focal point of the cover frame (unit-interval coordinates). */
+  focalPoint?: { x: number; y: number };
 }
 
 /**
@@ -114,6 +133,15 @@ export interface MoodboardFeedUnit extends DiscoveryFeedUnitBase {
   moodboard: Moodboard;
   coverUri: string;
   aspectRatio: number;
+  /** Decodable BlurHash LQIP for the cover cell, when the cover URL
+   *  resolves to a processed media asset or listing image. Absent → no
+   *  placeholder (fail-closed). Collage cells beyond the cover read
+   *  `moodboard.items[].blurhash`/`focalPoint` directly. */
+  blurhash?: string;
+  /** 20px blurred-JPEG data-URI placeholder — used when no blurhash exists. */
+  lqip?: string;
+  /** Authored focal point of the cover media (unit-interval coordinates). */
+  focalPoint?: { x: number; y: number };
 }
 
 /**
@@ -145,12 +173,32 @@ export interface RecommendationBreakFeedUnit extends DiscoveryFeedUnitBase {
   label: string;
 }
 
+/**
+ * A curated-collections rail woven into the feed — a horizontal media rail
+ * of real Galleria collections, not a fixed header module. Placing it as a
+ * feed unit keeps the first viewport media-dominant (chips → hero → tiles)
+ * while the rail interrupts the stagger at an authored depth.
+ *
+ * `refreshFailed` carries the module's staleness attribution (FRESH-10):
+ * when the collections refresh rejected but cached cards are on screen, the
+ * unit renders a restrained inline retry under the rail rather than the
+ * module silently going stale.
+ */
+export interface CollectionRailFeedUnit extends DiscoveryFeedUnitBase {
+  type: 'collection_rail';
+  /** Server-curated collections — never fewer than one when emitted. */
+  collections: GalleriaCollection[];
+  /** True when the module's last refresh rejected while stale data renders. */
+  refreshFailed?: boolean;
+}
+
 export type DiscoveryFeedUnit =
   | ListingFeedUnit
   | LookFeedUnit
   | PosterFeedUnit
   | MoodboardFeedUnit
   | EditorialFeedUnit
+  | CollectionRailFeedUnit
   | RecommendationBreakFeedUnit;
 
 // ============================================================================

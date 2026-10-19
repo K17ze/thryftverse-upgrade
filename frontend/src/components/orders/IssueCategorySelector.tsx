@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     paddingVertical: Space.sm + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   issueRowPressed: {
     opacity: 0.6 },
   issueRowText: {
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.sm + 2,
     marginTop: Space.sm,
     alignItems: 'center',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center' },
   issueCancelBtnPressed: {
     opacity: 0.6 },

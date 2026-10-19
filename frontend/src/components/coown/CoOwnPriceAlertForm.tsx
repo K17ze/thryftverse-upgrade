@@ -168,8 +168,8 @@ const priceAlertStyles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
-    borderTopLeftRadius: RadiusRoleValue.standalonePanel,
-    borderTopRightRadius: RadiusRoleValue.standalonePanel,
+    borderTopLeftRadius: RadiusRoleValue.elevatedPanel,
+    borderTopRightRadius: RadiusRoleValue.elevatedPanel,
     padding: Space.lg,
     paddingBottom: Space.xl,
   },

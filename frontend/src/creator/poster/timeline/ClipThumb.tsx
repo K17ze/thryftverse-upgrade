@@ -16,7 +16,10 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { ScrimChrome } from '../../shared/scrimChrome';
 import { formatTimecode, type PosterClip } from './TimelineTypes';
+import { beginTimelineGesture, endTimelineGesture } from './TimelineGestureRegistry';
 
 // ───────────────────────────────────────────────────────────────────────────
 // ClipThumb — a single clip thumbnail on the timeline track.
@@ -96,6 +99,7 @@ export const ClipThumb = React.memo(function ClipThumb({
   edgeScroll,
 }: ClipThumbProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const trackWidthSV = useSharedValue(width);
   const [isPressed, setIsPressed] = useState(false);
@@ -195,15 +199,27 @@ export const ClipThumb = React.memo(function ClipThumb({
           }
         }
       })
+      .onStart(() => {
+        'worklet';
+        runOnJS(beginTimelineGesture)(`trim-start:${clip.id}`);
+      })
       .onEnd(() => {
         'worklet';
         const deltaMs = pxToMs(trimDeltaSV.value);
         if (onTrimCommit) runOnJS(onTrimCommit)('start', deltaMs);
         runOnJS(haptic.light)();
         trimDeltaSV.value = 0;
+      })
+      .onFinalize(() => {
+        'worklet';
+        // cancelTrimGesture parity: onEnd only fires on a clean finish —
+        // a failed/cancelled trim must also restore the preview delta so
+        // the clip never renders displaced from its committed bounds.
+        trimDeltaSV.value = 0;
+        runOnJS(endTimelineGesture)(`trim-start:${clip.id}`);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pxToMs, onTrimCommit, haptic, trimDeltaSV, edgeScroll]
+    [pxToMs, onTrimCommit, haptic, trimDeltaSV, edgeScroll, clip.id]
   );
 
   const endTrimGesture = React.useMemo(() =>
@@ -226,15 +242,26 @@ export const ClipThumb = React.memo(function ClipThumb({
           }
         }
       })
+      .onStart(() => {
+        'worklet';
+        runOnJS(beginTimelineGesture)(`trim-end:${clip.id}`);
+      })
       .onEnd(() => {
         'worklet';
         const deltaMs = pxToMs(trimDeltaSV.value);
         if (onTrimCommit) runOnJS(onTrimCommit)('end', deltaMs);
         runOnJS(haptic.light)();
         trimDeltaSV.value = 0;
+      })
+      .onFinalize(() => {
+        'worklet';
+        // Same cancel-restore as the start handle — a cancelled trim
+        // restores committed bounds and clears the mid-gesture flag.
+        trimDeltaSV.value = 0;
+        runOnJS(endTimelineGesture)(`trim-end:${clip.id}`);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pxToMs, onTrimCommit, haptic, trimDeltaSV, edgeScroll]
+    [pxToMs, onTrimCommit, haptic, trimDeltaSV, edgeScroll, clip.id]
   );
 
   // ── Slip gesture (dedicated chip, selected video clips only) ────────
@@ -260,6 +287,10 @@ export const ClipThumb = React.memo(function ClipThumb({
         'worklet';
         slipDeltaSV.value = 0;
       })
+      .onStart(() => {
+        'worklet';
+        runOnJS(beginTimelineGesture)(`slip:${clip.id}`);
+      })
       .onChange((e) => {
         'worklet';
         slipDeltaSV.value = Math.max(
@@ -277,9 +308,10 @@ export const ClipThumb = React.memo(function ClipThumb({
       .onFinalize(() => {
         'worklet';
         slipDeltaSV.value = 0;
+        runOnJS(endTimelineGesture)(`slip:${clip.id}`);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canSlip, width, sourceWindowMs, slipHeadStartMs, slipHeadEndMs, onSlipCommit, haptic, slipDeltaSV]);
+  }, [canSlip, width, sourceWindowMs, slipHeadStartMs, slipHeadEndMs, onSlipCommit, haptic, slipDeltaSV, clip.id]);
 
   // The thumbnail slides opposite the finger while slipping — the clip
   // rect is the fixed window, the media moves beneath it.
@@ -302,6 +334,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         'worklet';
         isDraggingSV.value = withSpring(1, { damping: 18, stiffness: 220 });
         dragStartX.value = dragXSV.value;
+        runOnJS(beginTimelineGesture)(`reorder:${clip.id}`);
       })
       .onChange((e) => {
         'worklet';
@@ -327,6 +360,7 @@ export const ClipThumb = React.memo(function ClipThumb({
         // Ensure drag state resets if gesture is interrupted/cancelled.
         isDraggingSV.value = 0;
         dragXSV.value = 0;
+        runOnJS(endTimelineGesture)(`reorder:${clip.id}`);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canDrag, onDragReorder, clip.id, haptic, isDraggingSV, dragXSV, dragStartX, edgeScroll]);
@@ -377,9 +411,9 @@ export const ClipThumb = React.memo(function ClipThumb({
   const clipContent = (
     <Reanimated.View
       onLayout={handleLayout}
-      accessibilityLabel={`Clip, ${formatTimecode(clip.durationMs)}`}
+      accessibilityLabel={t('composer.clipLabel', { time: formatTimecode(clip.durationMs) })}
       accessibilityRole="button"
-      accessibilityHint="Selects this clip"
+      accessibilityHint={t('composer.selectClipHint')}
       style={[
         clipAnimStyle,
         {
@@ -391,17 +425,20 @@ export const ClipThumb = React.memo(function ClipThumb({
         onPress={() => { haptic.selection(); onPress(); }}
         onPressIn={() => setIsPressed(true)}
         onPressOut={() => setIsPressed(false)}
-        accessibilityLabel={`Clip, ${formatTimecode(clip.durationMs)}`}
-        accessibilityHint="Selects this clip"
+        accessibilityLabel={t('composer.clipLabel', { time: formatTimecode(clip.durationMs) })}
+        accessibilityHint={t('composer.selectClipHint')}
         accessibilityRole="button"
         style={[
           clipStyles.container,
           {
             width: '100%',
             height: '100%',
-            borderColor: isSelected ? colors.brand : colors.border,
-            borderWidth: isSelected ? 2 : 1,
-            backgroundColor: colors.surface,
+            // Selection = 2pt brand stroke (stroke grammar); unselected =
+            // a scrim hairline so clip edges read over any media in both
+            // themes. The well is a recessed scrim fill, not a themed card.
+            borderColor: isSelected ? colors.brand : ScrimChrome.thumbnailEdge,
+            borderWidth: isSelected ? 2 : StyleSheet.hairlineWidth,
+            backgroundColor: ScrimChrome.trackWell,
             opacity: isPressed ? 0.8 : 1,
           },
         ]}
@@ -412,7 +449,7 @@ export const ClipThumb = React.memo(function ClipThumb({
             style={clipStyles.thumb}
             contentFit="cover"
             recyclingKey={clip.id}
-            placeholder={colors.surfaceAlt}
+            placeholder={ScrimChrome.trackWell}
             transition={300}
           />
         </Reanimated.View>
@@ -425,9 +462,9 @@ export const ClipThumb = React.memo(function ClipThumb({
         )}
 
         {clip.locked && width > 44 && (
-          <View style={clipStyles.badgeRow} accessibilityLabel="Clip locked" accessibilityHint="Indicates the clip cannot be edited">
-            <View style={[clipStyles.badge, { backgroundColor: colors.surfaceAlt }]}>
-              <Ionicons name="lock-closed" size={10} color={colors.textPrimary} />
+          <View style={clipStyles.badgeRow} accessibilityLabel={t('composer.clipLocked')} accessibilityHint={t('composer.clipLockedHint')}>
+            <View style={[clipStyles.badge, { backgroundColor: ScrimChrome.chip }]}>
+              <Ionicons name="lock-closed" size={10} color={colors.scrimTextPrimary} />
             </View>
           </View>
         )}
@@ -435,49 +472,49 @@ export const ClipThumb = React.memo(function ClipThumb({
           <View style={[clipStyles.badgeRow, clip.locked && { top: Space.xs + 14 }]}>
             {showSpeed && (
               <View
-                style={[clipStyles.badge, { backgroundColor: colors.surfaceAlt }]}
-                accessibilityLabel={`Speed ${clip.speed}x`}
-                accessibilityHint="Shows the clip's playback speed"
+                style={[clipStyles.badge, { backgroundColor: ScrimChrome.chip }]}
+                accessibilityLabel={t('composer.speedLabel', { speed: clip.speed })}
+                accessibilityHint={t('composer.speedHint')}
               >
-                <Text style={[clipStyles.badgeText, { color: colors.textPrimary }]}>
+                <Text style={[clipStyles.badgeText, { color: colors.scrimTextPrimary }]}>
                   {clip.speed}x
                 </Text>
               </View>
             )}
             {showReversed && (
               <View
-                style={[clipStyles.badge, { backgroundColor: colors.surfaceAlt }]}
-                accessibilityLabel="Reversed playback"
-                accessibilityHint="Indicates the clip plays in reverse"
+                style={[clipStyles.badge, { backgroundColor: ScrimChrome.chip }]}
+                accessibilityLabel={t('composer.reversedLabel')}
+                accessibilityHint={t('composer.reversedHint')}
               >
-                <Ionicons name="play-skip-back" size={10} color={colors.textPrimary} />
+                <Ionicons name="play-skip-back" size={10} color={colors.scrimTextPrimary} />
               </View>
             )}
             {showFreeze && (
               <View
-                style={[clipStyles.badge, { backgroundColor: colors.surfaceAlt }]}
-                accessibilityLabel="Freeze frame"
-                accessibilityHint="Indicates the clip has a freeze frame"
+                style={[clipStyles.badge, { backgroundColor: ScrimChrome.chip }]}
+                accessibilityLabel={t('composer.freezeLabel')}
+                accessibilityHint={t('composer.freezeHint')}
               >
-                <Ionicons name="snow" size={10} color={colors.textPrimary} />
+                <Ionicons name="snow" size={10} color={colors.scrimTextPrimary} />
               </View>
             )}
             {showMuted && (
               <View
-                style={[clipStyles.badge, { backgroundColor: colors.surfaceAlt }]}
-                accessibilityLabel="Audio muted"
-                accessibilityHint="Indicates the clip's audio is muted"
+                style={[clipStyles.badge, { backgroundColor: ScrimChrome.chip }]}
+                accessibilityLabel={t('composer.mutedLabel')}
+                accessibilityHint={t('composer.mutedHint')}
               >
-                <Ionicons name="volume-mute" size={10} color={colors.textPrimary} />
+                <Ionicons name="volume-mute" size={10} color={colors.scrimTextPrimary} />
               </View>
             )}
             {showAudioBadge && !showMuted && (
               <View
-                style={[clipStyles.badge, { backgroundColor: colors.surfaceAlt }]}
-                accessibilityLabel={`Volume ${Math.round(clip.volume * 100)} percent`}
-                accessibilityHint="Shows the clip's audio volume"
+                style={[clipStyles.badge, { backgroundColor: ScrimChrome.chip }]}
+                accessibilityLabel={t('composer.volumeLabel', { pct: Math.round(clip.volume * 100) })}
+                accessibilityHint={t('composer.volumeHint')}
               >
-                <Ionicons name="volume-medium" size={10} color={colors.textPrimary} />
+                <Ionicons name="volume-medium" size={10} color={colors.scrimTextPrimary} />
               </View>
             )}
           </View>
@@ -488,11 +525,14 @@ export const ClipThumb = React.memo(function ClipThumb({
             <View
               style={[
                 clipStyles.slipChip,
-                { backgroundColor: colors.mediaOverlayScrim },
+                {
+                  backgroundColor: colors.mediaOverlayScrim,
+                  borderColor: ScrimChrome.hairline,
+                },
               ]}
-              accessibilityLabel="Slip clip source window"
+              accessibilityLabel={t('composer.slipLabel')}
               accessibilityRole="adjustable"
-              accessibilityHint="Drag left or right to change which part of the source media plays"
+              accessibilityHint={t('composer.slipHint')}
             >
               <Ionicons name="swap-horizontal" size={14} color={colors.scrimTextPrimary} />
             </View>
@@ -502,11 +542,15 @@ export const ClipThumb = React.memo(function ClipThumb({
           <View style={clipStyles.trimHitStart}>
             <GestureDetector gesture={startTrimGesture}>
               <View
-                style={[clipStyles.trimHandle, clipStyles.trimHandleStart, { backgroundColor: colors.brand }]}
-                accessibilityLabel="Trim start"
+                style={[clipStyles.trimHandle, clipStyles.trimHandleStart, { backgroundColor: colors.scrimTextPrimary }]}
+                accessibilityLabel={t('composer.trimStartLabel')}
                 accessibilityRole="adjustable"
-                accessibilityHint="Drag to change the clip start"
-              />
+                accessibilityHint={t('composer.trimStartHint')}
+              >
+                {/* Centered grip bar — CapCut/Edits trim grammar: the white
+                    handle is the affordance, the dark grip telegraphs drag. */}
+                <View style={clipStyles.trimGrip} />
+              </View>
             </GestureDetector>
           </View>
         )}
@@ -514,11 +558,13 @@ export const ClipThumb = React.memo(function ClipThumb({
           <View style={clipStyles.trimHitEnd}>
             <GestureDetector gesture={endTrimGesture}>
               <View
-                style={[clipStyles.trimHandle, clipStyles.trimHandleEnd, { backgroundColor: colors.brand }]}
-                accessibilityLabel="Trim end"
+                style={[clipStyles.trimHandle, clipStyles.trimHandleEnd, { backgroundColor: colors.scrimTextPrimary }]}
+                accessibilityLabel={t('composer.trimEndLabel')}
                 accessibilityRole="adjustable"
-                accessibilityHint="Drag to change the clip end"
-              />
+                accessibilityHint={t('composer.trimEndHint')}
+              >
+                <View style={clipStyles.trimGrip} />
+              </View>
             </GestureDetector>
           </View>
         )}
@@ -561,6 +607,7 @@ const clipStyles = StyleSheet.create({
     width: 40,
     height: 22,
     borderRadius: Radius.full,
+    borderWidth: StyleSheet.hairlineWidth,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -615,6 +662,14 @@ const clipStyles = StyleSheet.create({
     right: 0,
     borderTopRightRadius: RadiusRoleValue.mediaThumbnail,
     borderBottomRightRadius: RadiusRoleValue.mediaThumbnail,
+  },
+  // Grip bar inside the white trim handle — a narrow dark pill that reads
+  // as "drag me" without an icon font (works at 14pt handle width).
+  trimGrip: {
+    width: 4,
+    height: 18,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   badgeRow: {
     position: 'absolute',

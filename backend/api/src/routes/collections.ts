@@ -3,14 +3,61 @@ import type { FastifyInstance } from "fastify";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
 import { z } from "zod";
+import type { Pool } from "pg";
 import type { Database } from "../lib/database-types.js";
+import { loadListingMedia } from "../lib/media/listingMediaProjection.js";
 
 type CollectionRouteDependencies = {
   app: FastifyInstance;
   /** Kysely instance — type-safe query builder over the existing pg.Pool. */
   db: Kysely<Database>;
+  mediaDb: Pool;
   createApiError: (code: string, message: string) => Error;
 };
+
+type CollectionContent = { itemIds: string[]; coverImages: string[] };
+
+/** Membership and covers come from persisted rows, independently of feed pages. */
+async function loadCollectionContent(
+  db: Kysely<Database>, mediaDb: Pool, collectionIds: string[],
+): Promise<Map<string, CollectionContent>> {
+  const content = new Map<string, CollectionContent>();
+  if (!collectionIds.length) return content;
+  const { rows } = await sql<{
+    collection_id: string; listing_id: string; image_url: string | null; status: string | null;
+  }>`SELECT ci.collection_id, ci.listing_id, l.image_url, l.status
+     FROM collection_items ci LEFT JOIN listings l ON l.id = ci.listing_id
+     WHERE ci.collection_id = ANY(${collectionIds}::text[])
+     ORDER BY ci.added_at DESC, ci.listing_id`.execute(db);
+  const candidates = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const entry = content.get(row.collection_id) ?? { itemIds: [], coverImages: [] };
+    entry.itemIds.push(row.listing_id);
+    content.set(row.collection_id, entry);
+    const covers = candidates.get(row.collection_id) ?? [];
+    // Retain membership but never expose draft/deleted/risk media as covers.
+    if (covers.length < 3 && row.status && ['active', 'sold', 'paused'].includes(row.status)) {
+      covers.push(row);
+      candidates.set(row.collection_id, covers);
+    }
+  }
+  const listingIds = [...new Set([...candidates.values()].flatMap((items) => items.map((item) => item.listing_id)))];
+  const media = await loadListingMedia(mediaDb, listingIds);
+  for (const [collectionId, items] of candidates) {
+    const covers = items.flatMap((item) => {
+      const projected = media.get(item.listing_id) ?? [];
+      // An image loader must never receive an unprocessed video URI.
+      const still = projected.map((entry) => entry.kind === 'video' ? entry.poster : entry.uri).find(Boolean);
+      const legacyImage = !projected.length && item.image_url && !/\.(mp4|mov|webm|m3u8)(?:[?#]|$)/i.test(item.image_url)
+        ? item.image_url : null;
+      const cover = still || legacyImage;
+      return cover ? [cover] : [];
+    });
+    const entry = content.get(collectionId);
+    if (entry) entry.coverImages = [...new Set(covers)];
+  }
+  return content;
+}
 
 const createCollectionSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -65,6 +112,7 @@ const findOwnedCollection = async (
 export const registerCollectionRoutes = ({
   app,
   db,
+  mediaDb,
   createApiError,
 }: CollectionRouteDependencies) => {
   app.post("/collections", async (request, reply) => {
@@ -105,6 +153,7 @@ export const registerCollectionRoutes = ({
         description: row.description,
         isPrivate: row.is_private,
         itemIds: [],
+        coverImages: [],
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       },
@@ -132,26 +181,7 @@ export const registerCollectionRoutes = ({
       .execute();
 
     const collectionIds = collections.map((row) => row.id);
-    const itemsByCollection = new Map<string, string[]>();
-
-    if (collectionIds.length > 0) {
-      // Raw SQL escape hatch for ANY(array) — Kysely's sql tag parameterizes
-      // the array value automatically. This is the idiomatic pattern for
-      // array-column comparisons that the query builder doesn't express
-      // directly.
-      const itemsResult = await sql<{
-        collection_id: string;
-        listing_id: string;
-      }>`SELECT collection_id, listing_id FROM collection_items WHERE collection_id = ANY(${collectionIds}::text[]) ORDER BY added_at DESC`.execute(
-        db,
-      );
-
-      for (const item of itemsResult.rows) {
-        const itemIds = itemsByCollection.get(item.collection_id) ?? [];
-        itemIds.push(item.listing_id);
-        itemsByCollection.set(item.collection_id, itemIds);
-      }
-    }
+    const content = await loadCollectionContent(db, mediaDb, collectionIds);
 
     return {
       ok: true,
@@ -160,7 +190,8 @@ export const registerCollectionRoutes = ({
         name: row.name,
         description: row.description,
         isPrivate: row.is_private,
-        itemIds: itemsByCollection.get(row.id) ?? [],
+        itemIds: content.get(row.id)?.itemIds ?? [],
+        coverImages: content.get(row.id)?.coverImages ?? [],
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       })),
@@ -196,12 +227,7 @@ export const registerCollectionRoutes = ({
       return { ok: false, error: "Collection not found" };
     }
 
-    const items = await db
-      .selectFrom("collection_items")
-      .select("listing_id")
-      .where("collection_id", "=", collectionId)
-      .orderBy("added_at", "desc")
-      .execute();
+    const content = await loadCollectionContent(db, mediaDb, [collectionId]);
 
     return {
       ok: true,
@@ -210,7 +236,8 @@ export const registerCollectionRoutes = ({
         name: row.name,
         description: row.description,
         isPrivate: row.is_private,
-        itemIds: items.map((item) => item.listing_id),
+        itemIds: content.get(collectionId)?.itemIds ?? [],
+        coverImages: content.get(collectionId)?.coverImages ?? [],
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       },

@@ -9,7 +9,6 @@ import {
   Modal,
 } from 'react-native';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   SlideInDown,
   useSharedValue,
@@ -24,7 +23,9 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, Control, AvatarSize } from '../../theme/designTokens';
+import { Space, Radius, Stroke, Control, AvatarSize, IconGrammar, HitSlop } from '../../theme/designTokens';
+import { IconSize } from '../../theme/iconTokens';
+import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -45,6 +46,7 @@ import {
 } from '../../services/looksApi';
 import { formatRelativeTime } from '../../utils/dateFormat';
 import { makeStableId } from '../../utils/createStableId';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -153,6 +155,7 @@ function CommentLikeButton({
   onToggle: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('looks');
   const reducedMotion = useReducedMotion();
   const scale = useSharedValue(1);
 
@@ -182,15 +185,18 @@ function CommentLikeButton({
       onPress={handlePress}
       hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
       accessibilityRole="button"
-      accessibilityLabel={liked ? `Unlike comment, ${likeCount} likes` : `Like comment, ${likeCount} likes`}
+      accessibilityLabel={liked
+        ? t('comments.unlikeA11y', { count: likeCount })
+        : t('comments.likeA11y', { count: likeCount })}
       accessibilityState={{ selected: liked }}
     >
       <View style={likeButtonStyles.row}>
         <Reanimated.View style={animStyle}>
-          <Ionicons
+          <AppIcon
             name={liked ? 'heart' : 'heart-outline'}
-            size={16}
+            size={IconSize.sm}
             color={liked ? colors.dangerText : colors.textMuted}
+            accessible={false}
           />
         </Reanimated.View>
         {likeCount > 0 && (
@@ -251,6 +257,7 @@ const CommentRow = React.memo(function CommentRow({
   onRetry,
 }: CommentRowProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('looks');
   const rowStyles = React.useMemo(() => createRowStyles(colors), [colors]);
   const isReply = depth === 1;
   const avatarSize = isReply ? REPLY_AVATAR : ROOT_AVATAR;
@@ -280,7 +287,7 @@ const CommentRow = React.memo(function CommentRow({
       <View style={[rowStyles.row, isReply && rowStyles.replyRow]}>
         {isReply && <View style={rowStyles.connector} />}
         <View style={rowStyles.tombstoneBody}>
-          <Text style={rowStyles.tombstoneText}>Comment deleted</Text>
+          <Text style={rowStyles.tombstoneText}>{t('comments.deleted')}</Text>
         </View>
       </View>
     );
@@ -292,8 +299,8 @@ const CommentRow = React.memo(function CommentRow({
       delayLongPress={400}
       disabled={isPending || isFailed}
       accessibilityRole="button"
-      accessibilityLabel={`Comment by ${comment.author.username}`}
-      accessibilityActions={[{ name: 'longpress', label: 'Show comment actions' }]}
+      accessibilityLabel={t('comments.authorA11y', { username: comment.author.username ?? t('comments.unknownUser') })}
+      accessibilityActions={[{ name: 'longpress', label: t('comments.actions') }]}
       onAccessibilityAction={(e) => {
         if (e.nativeEvent.actionName === 'longpress') handleLongPress();
       }}
@@ -313,27 +320,27 @@ const CommentRow = React.memo(function CommentRow({
             contentFit="cover"
           />
         ) : (
-          <Ionicons name="person-circle" size={avatarSize} color={colors.textMuted} />
+          <AppIcon name="person-circle" size={avatarSize} color={colors.textMuted} accessible={false} />
         )}
       </View>
 
       <View style={[rowStyles.body, (isPending || isFailed) && rowStyles.bodyPending]}>
         <View style={rowStyles.authorRow}>
           <Text style={rowStyles.author} numberOfLines={1}>
-            {comment.author.username ?? 'unknown'}
+            {comment.author.username ?? t('comments.unknownUser')}
           </Text>
           {/* Fail-closed trust: badge only when a backend row evidences it */}
           {comment.author.verified && (
-            <Ionicons
+            <AppIcon
               name="checkmark-circle"
               size={13}
               color={colors.brand}
-              accessibilityLabel="Verified"
+              accessibilityLabel={t('comments.verified')}
             />
           )}
           {isLookAuthor && (
             <View style={rowStyles.authorChip}>
-              <Text style={rowStyles.authorChipText}>Author</Text>
+              <Text style={rowStyles.authorChipText}>{t('comments.authorBadge')}</Text>
             </View>
           )}
         </View>
@@ -344,9 +351,9 @@ const CommentRow = React.memo(function CommentRow({
             onPress={handleRetry}
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
             accessibilityRole="button"
-            accessibilityLabel="Retry posting comment"
+            accessibilityLabel={t('comments.retryPost')}
           >
-            <Text style={rowStyles.retryAction}>Tap to retry</Text>
+            <Text style={rowStyles.retryAction}>{t('comments.tapRetry')}</Text>
           </Pressable>
         ) : (
           <View style={rowStyles.metaRow}>
@@ -363,9 +370,9 @@ const CommentRow = React.memo(function CommentRow({
                 onPress={handleReply}
                 hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                 accessibilityRole="button"
-                accessibilityLabel="Reply to comment"
+                accessibilityLabel={t('comments.reply')}
               >
-                <Text style={rowStyles.replyAction}>Reply</Text>
+                <Text style={rowStyles.replyAction}>{t('comments.replyAction')}</Text>
               </Pressable>
             )}
 
@@ -492,6 +499,7 @@ export function LookCommentsSheet({
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('looks');
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const scrollTargetIdRef = useRef<string | null>(null);
   const [comments, setComments] = useState<LookCommentApiItem[]>([]);
@@ -592,10 +600,10 @@ export function LookCommentsSheet({
               : c,
           ),
         );
-        show('Failed to update like', 'error');
+        show(t('comments.likeFailed'), 'error');
       });
     },
-    [isAuthenticated, onSignInRequired, lookId, show],
+    [isAuthenticated, onSignInRequired, lookId, show, t],
   );
 
   // ── Reply target management ────────────────────────────────────────
@@ -768,10 +776,10 @@ export function LookCommentsSheet({
       } catch {
         setComments(prev);
         onCommentCountChange?.(prevCount);
-        show('Failed to delete comment', 'error');
+        show(t('comments.deleteFailed'), 'error');
       }
     },
-    [comments, lookId, haptic, show, onCommentCountChange],
+    [comments, lookId, haptic, show, t, onCommentCountChange],
   );
 
   // ── Long-press context menu (Reply / Copy text / Delete) ───────────
@@ -794,10 +802,10 @@ export function LookCommentsSheet({
   const handleMenuCopy = useCallback(async () => {
     if (menuComment?.body) {
       await Clipboard.setStringAsync(menuComment.body);
-      show('Copied', 'success');
+      show(t('comments.copied'), 'success');
     }
     setMenuComment(null);
-  }, [menuComment, show]);
+  }, [menuComment, show, t]);
 
   const handleMenuDelete = useCallback(() => {
     if (menuComment) void handleDelete(menuComment.id);
@@ -830,11 +838,11 @@ export function LookCommentsSheet({
             style={styles.showRepliesRow}
             onPress={() => toggleExpandReplies(item.parentId)}
             accessibilityRole="button"
-            accessibilityLabel={`Show ${item.count} more replies`}
+            accessibilityLabel={t('comments.moreRepliesA11y', { count: item.count })}
           >
             <View style={styles.showRepliesLine} />
             <Text style={styles.showRepliesText}>
-              View {item.count} more {item.count === 1 ? 'reply' : 'replies'}
+              {t('comments.moreReplies', { count: item.count })}
             </Text>
           </Pressable>
         );
@@ -846,10 +854,10 @@ export function LookCommentsSheet({
             style={styles.showRepliesRow}
             onPress={() => toggleExpandReplies(item.parentId)}
             accessibilityRole="button"
-            accessibilityLabel="Hide replies"
+            accessibilityLabel={t('comments.hideReplies')}
           >
             <View style={styles.showRepliesLine} />
-            <Text style={styles.showRepliesText}>Hide replies</Text>
+            <Text style={styles.showRepliesText}>{t('comments.hideReplies')}</Text>
           </Pressable>
         );
       }
@@ -887,6 +895,7 @@ export function LookCommentsSheet({
       handleRetry,
       toggleExpandReplies,
       styles,
+      t,
     ],
   );
 
@@ -934,27 +943,27 @@ export function LookCommentsSheet({
       return (
         <FlagshipState
           variant="error"
-          title="Couldn't load comments"
-          actionLabel="Retry"
+          title={t('comments.loadFailed')}
+          actionLabel={t('actions.retry')}
           onAction={loadComments}
-          style={{ marginTop: 40 }}
+          style={{ marginTop: Space.xlXxl }}
         />
       );
     }
     return (
       <View style={styles.emptyWrap}>
-        <Text style={styles.emptyText}>No comments yet</Text>
-        <Text style={styles.emptySubtext}>Start the conversation</Text>
+        <Text style={styles.emptyText}>{t('comments.empty')}</Text>
+        <Text style={styles.emptySubtext}>{t('comments.emptySub')}</Text>
       </View>
     );
-  }, [status, loadComments, styles]);
+  }, [status, loadComments, styles, t]);
 
   if (!visible) return null;
 
   const canSend = commentText.trim().length > 0 && !isSending;
   const placeholder = replyTarget
-    ? `Reply to ${replyTarget.author.username ?? 'unknown'}…`
-    : 'Add a comment…';
+    ? t('comments.replyPlaceholder', { username: replyTarget.author.username ?? t('comments.unknownUser') })
+    : t('comments.addPlaceholder');
 
   return (
     <Reanimated.View
@@ -964,15 +973,15 @@ export function LookCommentsSheet({
       <SafeAreaView style={styles.container} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Comments</Text>
+          <Text style={styles.headerTitle}>{t('comments.title')}</Text>
           <AnimatedPressable
             style={styles.closeBtn}
             onPress={onClose}
             activeOpacity={0.6}
             accessibilityRole="button"
-            accessibilityLabel="Close comments"
+            accessibilityLabel={t('comments.close')}
           >
-            <Ionicons name="close" size={22} color={colors.textPrimary} />
+            <AppIcon name="close" size={IconGrammar.standard} color={colors.textPrimary} accessible={false} />
           </AnimatedPressable>
         </View>
 
@@ -983,18 +992,18 @@ export function LookCommentsSheet({
               onPress={() => setSort('top')}
               accessibilityRole="button"
               accessibilityState={{ selected: sort === 'top' }}
-              accessibilityLabel="Sort by top"
+              accessibilityLabel={t('comments.sortTop')}
             >
-              <Text style={[styles.sortText, sort === 'top' && styles.sortTextActive]}>Top</Text>
+              <Text style={[styles.sortText, sort === 'top' && styles.sortTextActive]}>{t('comments.top')}</Text>
             </Pressable>
             <View style={styles.sortDivider} />
             <Pressable
               onPress={() => setSort('latest')}
               accessibilityRole="button"
               accessibilityState={{ selected: sort === 'latest' }}
-              accessibilityLabel="Sort by latest"
+              accessibilityLabel={t('comments.sortLatest')}
             >
-              <Text style={[styles.sortText, sort === 'latest' && styles.sortTextActive]}>Latest</Text>
+              <Text style={[styles.sortText, sort === 'latest' && styles.sortTextActive]}>{t('comments.latest')}</Text>
             </Pressable>
           </View>
         )}
@@ -1014,15 +1023,15 @@ export function LookCommentsSheet({
         {replyTarget && (
           <View style={styles.replyContextBar}>
             <Text style={styles.replyContextText} numberOfLines={1}>
-              Replying to {replyTarget.author.username ?? 'unknown'}
+              {t('comments.replyingTo', { username: replyTarget.author.username ?? t('comments.unknownUser') })}
             </Text>
             <Pressable
               onPress={cancelReply}
-              hitSlop={8}
+              hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 8, right: 8 }}
               accessibilityRole="button"
-              accessibilityLabel="Cancel reply"
+              accessibilityLabel={t('comments.cancelReply')}
             >
-              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+              <AppIcon name="close-circle" size={18} color={colors.textMuted} accessible={false} />
             </Pressable>
           </View>
         )}
@@ -1038,7 +1047,7 @@ export function LookCommentsSheet({
               placeholder={placeholder}
               placeholderTextColor={colors.textMuted}
               maxLength={1000}
-              accessibilityLabel={replyTarget ? 'Reply input' : 'Comment input'}
+              accessibilityLabel={replyTarget ? t('comments.replyInput') : t('comments.input')}
               multiline
             />
             <AnimatedPressable
@@ -1047,12 +1056,12 @@ export function LookCommentsSheet({
               activeOpacity={0.7}
               disabled={!canSend}
               accessibilityRole="button"
-              accessibilityLabel={replyTarget ? 'Send reply' : 'Send comment'}
+              accessibilityLabel={replyTarget ? t('comments.sendReply') : t('comments.send')}
             >
               {isSending ? (
                 <ActivityIndicator size="small" color={colors.textInverse} />
               ) : (
-                <Ionicons name="arrow-up" size={18} color={colors.textInverse} />
+                <AppIcon name="arrow-up" size={18} color={colors.textInverse} accessible={false} />
               )}
             </AnimatedPressable>
           </KeyboardStickyView>
@@ -1062,10 +1071,10 @@ export function LookCommentsSheet({
               style={styles.signInBtn}
               onPress={() => onSignInRequired?.()}
               accessibilityRole="button"
-              accessibilityLabel="Sign in to comment"
+              accessibilityLabel={t('comments.signIn')}
             >
-              <Ionicons name="log-in-outline" size={18} color={colors.brand} />
-              <Text style={styles.signInBtnText}>Sign in to comment</Text>
+              <AppIcon name="log-in-outline" size={18} color={colors.brand} accessible={false} />
+              <Text style={styles.signInBtnText}>{t('comments.signIn')}</Text>
             </Pressable>
           </View>
         )}
@@ -1073,35 +1082,35 @@ export function LookCommentsSheet({
 
       {/* Long-press context menu — destructive actions live one level deep */}
       <Modal transparent visible={menuComment !== null} animationType="fade" onRequestClose={closeMenu}>
-        <Pressable style={styles.menuBackdrop} onPress={closeMenu} accessibilityLabel="Close menu" accessibilityRole="button">
+        <Pressable style={styles.menuBackdrop} onPress={closeMenu} accessibilityLabel={t('comments.closeMenu')} accessibilityRole="button">
           <View style={styles.menuSheet}>
             <Text style={styles.menuTitle} numberOfLines={1}>
-              {menuComment?.author.username ?? 'Comment'}
+              {menuComment?.author.username ?? t('comments.menuFallback')}
             </Text>
-            <Pressable style={styles.menuItem} onPress={handleMenuReply} accessibilityRole="button" accessibilityLabel="Reply to comment" accessibilityHint="Opens reply composer">
-              <Ionicons name="arrow-undo" size={20} color={colors.textPrimary} />
-              <Text style={styles.menuItemText}>Reply</Text>
+            <Pressable style={styles.menuItem} onPress={handleMenuReply} accessibilityRole="button" accessibilityLabel={t('comments.reply')} accessibilityHint={t('comments.replyHint')}>
+              <AppIcon name="arrow-undo" size={IconSize.md} color={colors.textPrimary} accessible={false} />
+              <Text style={styles.menuItemText}>{t('comments.replyAction')}</Text>
             </Pressable>
             {!!menuComment?.body && (
-              <Pressable style={styles.menuItem} onPress={handleMenuCopy} accessibilityRole="button" accessibilityLabel="Copy comment text" accessibilityHint="Copies text to clipboard">
-                <Ionicons name="copy-outline" size={20} color={colors.textPrimary} />
-                <Text style={styles.menuItemText}>Copy text</Text>
+              <Pressable style={styles.menuItem} onPress={handleMenuCopy} accessibilityRole="button" accessibilityLabel={t('comments.copy')} accessibilityHint={t('comments.copyHint')}>
+                <AppIcon name="copy-outline" size={IconSize.md} color={colors.textPrimary} accessible={false} />
+                <Text style={styles.menuItemText}>{t('comments.copyText')}</Text>
               </Pressable>
             )}
             {menuComment && currentUserId !== menuComment.authorId && isAuthenticated && (
-              <Pressable style={styles.menuItem} onPress={handleMenuReport} accessibilityRole="button" accessibilityLabel="Report comment" accessibilityHint="Reports this comment for review">
-                <Ionicons name="flag-outline" size={20} color={colors.textPrimary} />
-                <Text style={styles.menuItemText}>Report</Text>
+              <Pressable style={styles.menuItem} onPress={handleMenuReport} accessibilityRole="button" accessibilityLabel={t('comments.report')} accessibilityHint={t('comments.reportHint')}>
+                <AppIcon name="flag-outline" size={IconSize.md} color={colors.textPrimary} accessible={false} />
+                <Text style={styles.menuItemText}>{t('comments.reportAction')}</Text>
               </Pressable>
             )}
             {menuComment && currentUserId === menuComment.authorId && isAuthenticated && (
-              <Pressable style={styles.menuItem} onPress={handleMenuDelete} accessibilityRole="button" accessibilityLabel="Delete comment" accessibilityHint="Removes this comment permanently">
-                <Ionicons name="trash-outline" size={20} color={colors.dangerText} />
-                <Text style={[styles.menuItemText, { color: colors.dangerText }]}>Delete comment</Text>
+              <Pressable style={styles.menuItem} onPress={handleMenuDelete} accessibilityRole="button" accessibilityLabel={t('comments.delete')} accessibilityHint={t('comments.deleteHint')}>
+                <AppIcon name="trash-outline" size={IconSize.md} color={colors.dangerText} accessible={false} />
+                <Text style={[styles.menuItemText, { color: colors.dangerText }]}>{t('comments.delete')}</Text>
               </Pressable>
             )}
-            <Pressable style={styles.menuCancel} onPress={closeMenu} accessibilityRole="button" accessibilityLabel="Cancel" accessibilityHint="Closes the menu">
-              <Text style={styles.menuCancelText}>Cancel</Text>
+            <Pressable style={styles.menuCancel} onPress={closeMenu} accessibilityRole="button" accessibilityLabel={t('comments.cancelMenu')} accessibilityHint={t('comments.cancelMenuHint')}>
+              <Text style={styles.menuCancelText}>{t('comments.cancelMenu')}</Text>
             </Pressable>
           </View>
         </Pressable>
@@ -1203,7 +1212,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.smMd,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.md,
       paddingHorizontal: Space.xs,
     },
@@ -1215,7 +1224,7 @@ const createStyles = (colors: ThemeColors) =>
     menuCancel: {
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       marginTop: Space.xs,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,
@@ -1325,7 +1334,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: Space.sm,
-      height: Control.hit,
+      height: Control.row,
       paddingHorizontal: Space.lg,
       borderRadius: Radius.full,
       borderWidth: Stroke.standard,

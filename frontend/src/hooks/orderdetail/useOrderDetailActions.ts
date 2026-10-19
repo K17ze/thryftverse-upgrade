@@ -285,9 +285,21 @@ export function useOrderDetailActions({
             variant: 'secondary',
             accessibilityLabel: t('orderDetail.action.reportIssueA11y') };
         case 'view_resolution':
+          // Capabilities emit this on the server-derived hasOpenResolution
+          // flag, which can lead the local ticket store by a frame — when
+          // openTicket is absent there is no ID to hand SupportTicketDetail,
+          // so fall back to the order support surface (it loads the ticket
+          // itself) instead of pushing a dead-end detail with an empty ID.
           return {
             label: t('orderDetail.action.viewResolution'),
-            onPress: () => { haptics.tap(); navigation.navigate('SupportTicketDetail', { ticketId: openTicket?.id ?? '' }); },
+            onPress: () => {
+              haptics.tap();
+              if (openTicket?.id) {
+                navigation.navigate('SupportTicketDetail', { ticketId: openTicket.id });
+              } else {
+                navigation.navigate('OrderSupport', { orderId });
+              }
+            },
             variant: 'secondary',
             accessibilityLabel: t('orderDetail.action.viewResolutionA11y') };
         case 'contact':

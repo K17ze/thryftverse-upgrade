@@ -18,6 +18,7 @@ import { GroupMembersAddRow } from '../components/groupmembers/GroupMembersAddRo
 import { GroupMembersAddSection } from '../components/groupmembers/GroupMembersAddSection';
 import { GroupMembersList } from '../components/groupmembers/GroupMembersList';
 import { GroupMembersSheets } from '../components/groupmembers/GroupMembersSheets';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import type { GroupMemberView } from '../components/groupmembers/groupMembersViewModels';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GroupMembers'>;
@@ -25,6 +26,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'GroupMembers'>;
 export default function GroupMembersScreen({ navigation, route }: Props) {
   const { conversationId } = route.params ?? {};
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('groups');
   const { isOffline } = useConnectivity();
 
   // Data: conversation, participant lookups, viewer role/capabilities,
@@ -77,16 +79,16 @@ export default function GroupMembersScreen({ navigation, route }: Props) {
 
   if (!conversation || conversation.type !== 'group') {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Members" onBack={() => navigation.goBack()} />} scrollEnabled={false}>
+      <FlagshipScreen header={<FlagshipHeader title={t('members.title')} onBack={() => navigation.goBack()} />} scrollEnabled={false}>
         <View style={styles.center}>
-          <Caption color={colors.textMuted}>Group not found</Caption>
+          <Caption color={colors.textMuted}>{t('info.notFound')}</Caption>
         </View>
       </FlagshipScreen>
     );
   }
 
   return (
-    <FlagshipScreen header={<FlagshipHeader title="Members" subtitle={`${members.length} total`} onBack={() => navigation.goBack()} />} scrollEnabled={false}>
+    <FlagshipScreen header={<FlagshipHeader title={t('members.title')} subtitle={t('members.totalCount', { count: members.length })} onBack={() => navigation.goBack()} />} scrollEnabled={false}>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <GroupMembersSearchRow value={searchQuery} onChangeText={setSearchQuery} />

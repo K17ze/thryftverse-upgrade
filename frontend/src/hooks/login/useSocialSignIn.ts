@@ -5,7 +5,9 @@ import * as Google from 'expo-auth-session/providers/google';
 import { loginWithAppleIdentityToken, loginWithGoogleIdToken } from '../../services/authApi';
 import { namespaceT } from '../../i18n/i18n';
 import {
+  authFailureMessage,
   hasGoogleOAuthConfig,
+  isAuthTransportError,
   type LoginAuthSuccessHandler,
 } from '../../components/login/loginViewModels';
 
@@ -53,7 +55,11 @@ export function useSocialSignIn({ isSubmitting, setErrorMsg, onAuthSuccess }: So
         const result = await loginWithGoogleIdToken(idToken);
         onAuthSuccess(result, 'google', 'login_complete_google');
       } catch (error) {
-        setErrorMsg(t('errors.googleFailed', { message: (error as Error).message }));
+        setErrorMsg(
+          isAuthTransportError(error)
+            ? authFailureMessage(error, (error as Error).message)
+            : t('errors.googleFailed', { message: (error as Error).message }),
+        );
       } finally {
         setSocialLoading(null);
       }
@@ -100,7 +106,11 @@ export function useSocialSignIn({ isSubmitting, setErrorMsg, onAuthSuccess }: So
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code !== 'ERR_REQUEST_CANCELED') {
-        setErrorMsg(t('errors.appleFailed', { message: (error as Error).message }));
+        setErrorMsg(
+          isAuthTransportError(error)
+            ? authFailureMessage(error, (error as Error).message)
+            : t('errors.appleFailed', { message: (error as Error).message }),
+        );
       }
     } finally {
       setSocialLoading(null);

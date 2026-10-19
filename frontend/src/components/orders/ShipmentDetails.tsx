@@ -13,6 +13,10 @@ interface Props {
   shipmentLastUpdated?: string;
   packageSummary: string | null;
   destinationSummary?: string | null;
+  /** The dispatch label is the seller's document — it carries the buyer's
+   *  address and the carrier account reference, and it has no buyer-side
+   *  use. Rendered only for the seller. */
+  isSeller: boolean;
   onCopyTracking: (trackingNumber: string) => void;
   onTrackOnCarrierSite: () => void;
   onOpenShippingLabel: (url: string) => void;
@@ -24,6 +28,7 @@ export function ShipmentDetails({
   shipmentLastUpdated,
   packageSummary,
   destinationSummary,
+  isSeller,
   onCopyTracking,
   onTrackOnCarrierSite,
   onOpenShippingLabel }: Props) {
@@ -75,7 +80,7 @@ export function ShipmentDetails({
       {destinationSummary ? (
         <DetailRow label="Destination" value={destinationSummary} />
       ) : null}
-      {order.shippingLabelUrl ? (
+      {isSeller && order.shippingLabelUrl ? (
         <Pressable
           style={styles.shippingLabelBtn}
           onPress={() => onOpenShippingLabel(order.shippingLabelUrl!)}
@@ -127,7 +132,7 @@ const styles = StyleSheet.create({
     gap: Space.xs + 2,
     paddingVertical: Space.sm + 2,
     marginTop: Space.xs,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   shippingLabelBtnText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -139,7 +144,7 @@ const styles = StyleSheet.create({
     gap: Space.xs,
     paddingVertical: Space.sm,
     marginTop: Space.xs,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   textLink: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

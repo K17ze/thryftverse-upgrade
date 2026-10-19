@@ -3,8 +3,8 @@ import {
   View,
   RefreshControl,
   StatusBar,
+  StyleSheet,
   Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -12,8 +12,15 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { RootStackParamList } from '../navigation/types';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useCurrencyContext } from '../context/CurrencyContext';
-import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { resolveAuctionTiming } from '../hooks/useServerClock';
+import { sellerAuctionBucket } from '../utils/sellerAuctionState';
+import { haptics } from '../utils/haptics';
+import { TypographyV2 } from '../theme/typography.v2';
 import { AppButton } from '../components/ui/AppButton';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { Space } from '../theme/designTokens';
@@ -35,10 +42,12 @@ type NavT = NativeStackNavigationProp<RootStackParamList>;
 
 export default function SellerAuctionCentreScreen() {
   const navigation = useNavigation<NavT>();
+  const { t } = useAppTranslation('commerce');
   const { formatFromFiat, currencyCode } = useFormattedPrice();
   const { fxRates } = useCurrencyContext();
   const { colors, isDark } = useAppTheme();
   const styles = useMemo(() => createSellerAuctionCentreScreenStyles(colors), [colors]);
+  const relistStyles = useMemo(() => createRelistStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
 
   const {
@@ -62,7 +71,9 @@ export default function SellerAuctionCentreScreen() {
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) navigation.goBack();
-    else navigation.navigate('AuctionHome');
+    // Canonical entry is the Seller Hub — a cold deep-link lands back there,
+    // not on the buyer-facing auction market.
+    else navigation.navigate('SellerHub');
   }, [navigation]);
 
   const navigateToDetail = useCallback((auctionId: string) => {
@@ -71,6 +82,14 @@ export default function SellerAuctionCentreScreen() {
 
   const navigateToCreate = useCallback(() => {
     navigation.navigate('CreateAuction');
+  }, [navigation]);
+
+  // Relist — the unsold lifecycle's truthful next step (eBay Unsold →
+  // Relist). The create flow reuses the same listing, pre-selected via
+  // the listingId route param; a new auction run is the relist.
+  const handleRelist = useCallback((listingId: string) => {
+    haptics.tap();
+    navigation.navigate('CreateAuction', { listingId });
   }, [navigation]);
 
   const tabs = useMemo(() => buildSellerTabs(stats), [stats]);
@@ -118,7 +137,11 @@ export default function SellerAuctionCentreScreen() {
       return renderEmpty();
     }
     if (item.type !== 'item') return null;
-    return (
+    const bucket = sellerAuctionBucket(
+      resolveAuctionTiming(item, secondClock).effectiveState,
+      item.bidCount,
+    );
+    const row = (
       <SellerAuctionRow
         item={item}
         clockMs={secondClock}
@@ -128,7 +151,23 @@ export default function SellerAuctionCentreScreen() {
         currencyCode={currencyCode}
       />
     );
-  }, [renderEmpty, secondClock, navigateToDetail, formatFromFiat, fxRates, currencyCode]);
+    if (bucket !== 'unsold') return row;
+    return (
+      <View>
+        {row}
+        <AnimatedPressable
+          style={relistStyles.action}
+          scaleValue={0.98}
+          onPress={() => handleRelist(item.listingId)}
+          accessibilityRole="button"
+          accessibilityLabel={t('auction.sellerCentre.relistA11y')}
+        >
+          <AppIcon name="repeat-outline" size={IconSize.sm} color="brand" />
+          <Text style={relistStyles.actionText}>{t('auction.sellerCentre.relist')}</Text>
+        </AnimatedPressable>
+      </View>
+    );
+  }, [renderEmpty, secondClock, navigateToDetail, formatFromFiat, fxRates, currencyCode, relistStyles, handleRelist, t]);
 
   const renderSeparator = useCallback(
     ({ leadingItem, trailingItem }: { leadingItem: FlatListItem; trailingItem: FlatListItem }) => {
@@ -182,12 +221,12 @@ export default function SellerAuctionCentreScreen() {
             accessibilityLabel="Go back"
             style={styles.headerIconBtn}
           >
-            <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
+            <AppIcon name="chevron-back" size={IconSize.lg} color="textPrimary" />
           </AnimatedPressable>
           <View style={styles.headerTitleWrap}>
             <Text style={styles.headerTitle} numberOfLines={1}>Your auctions</Text>
             <Text style={styles.headerSubtitle} numberOfLines={1}>
-              {stats.total > 0 ? `${stats.total} auctions` : 'Auction listings'}
+              {stats.total > 0 ? `${stats.total} ${stats.total === 1 ? 'auction' : 'auctions'}` : 'Auction listings'}
             </Text>
           </View>
           <AnimatedPressable
@@ -197,7 +236,7 @@ export default function SellerAuctionCentreScreen() {
             accessibilityLabel="Create new auction"
             style={styles.headerIconBtn}
           >
-            <Ionicons name="add" size={26} color={colors.textPrimary} />
+            <AppIcon name="add" size={IconSize.lg} color="textPrimary" />
           </AnimatedPressable>
         </View>
       </View>
@@ -253,4 +292,26 @@ export default function SellerAuctionCentreScreen() {
       )}
     </SafeAreaView>
   );
+}
+
+// ── Unsold-row relist affordance ──
+// Kept local to the screen (the shared row/style modules are owned by
+// another surface): a single quiet action row aligned with the row's
+// metadata rhythm — icon + wordmark, no filled chrome.
+function createRelistStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    action: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: Space.xs / 2,
+      paddingHorizontal: Space.md,
+      paddingBottom: Space.sm,
+      marginTop: -Space.xs },
+    actionText: {
+      fontSize: TypographyV2.captionElevated.size,
+      lineHeight: TypographyV2.captionElevated.lineHeight,
+      fontFamily: TypographyV2.captionElevated.fontFamily,
+      letterSpacing: TypographyV2.captionElevated.letterSpacing,
+      color: colors.brand } });
 }

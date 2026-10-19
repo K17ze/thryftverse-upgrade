@@ -6,6 +6,9 @@ import { Headline, BodyEmphasis } from '../ui/Text';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { useAuctionBidTerms } from './AuctionBidTermsContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 
 interface Props {
   visible: boolean;
@@ -22,6 +25,11 @@ const RULES: Array<{ title: string; description: string }> = [
     title: 'Outbid alerts',
     description:
       "If another bidder places a higher bid, you'll be notified immediately. Come back and place a new bid to reclaim the top spot.",
+  },
+  {
+    title: 'Extended bidding',
+    description:
+      'If a bid lands in the final minutes, the closing time extends so other bidders have a fair chance to respond. A last-second bid cannot win by running out the clock.',
   },
   {
     title: 'Winning the auction',
@@ -45,11 +53,76 @@ const RULES: Array<{ title: string; description: string }> = [
   },
 ];
 
+function formatWindowSeconds(seconds: number | null | undefined): string | null {
+  if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return null;
+  if (seconds % 3600 === 0) return `${seconds / 3600}h`;
+  if (seconds % 60 === 0) return `${seconds / 60}m`;
+  return `${seconds}s`;
+}
+
 /**
- * How bidding works bottom sheet — static educational content.
+ * How bidding works bottom sheet — static educational content, followed by
+ * the server-declared terms for this specific lot when the bid-terms read
+ * has landed (reserve state, anti-sniping policy, retraction window). The
+ * static rules explain the platform; the terms block states the facts.
  */
 export function AuctionRulesSheet({ visible, onDismiss }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
+  const { formatFromFiat } = useFormattedPrice();
+  const bidTerms = useAuctionBidTerms();
+
+  // Lot-specific terms — every line is server-derived; nothing here is
+  // computed from the detail payload or assumed from defaults.
+  const termsLines = React.useMemo(() => {
+    if (!bidTerms) return null;
+    const lines: string[] = [];
+
+    if (bidTerms.reserve.status === 'met') {
+      lines.push(t('auction.rules.reserveMet'));
+    } else if (bidTerms.reserve.status === 'not_met') {
+      lines.push(t('auction.rules.reserveNotMet'));
+    }
+    // The reserve figure is only ever shown to the seller — eBay never
+    // reveals the number to bidders, only the met/not-met state.
+    if (bidTerms.viewerRole === 'seller' && bidTerms.reserve.priceGbp != null) {
+      lines.push(
+        t('auction.rules.reservePrice', {
+          price: formatFromFiat(bidTerms.reserve.priceGbp, 'GBP'),
+        }),
+      );
+    }
+
+    const anti = bidTerms.antiSniping;
+    const windowLabel = formatWindowSeconds(anti.windowSeconds);
+    const extensionLabel = formatWindowSeconds(anti.extensionSeconds);
+    if (anti.enabled && windowLabel && extensionLabel) {
+      lines.push(
+        anti.maxExtensions != null
+          ? t('auction.rules.antiSnipingCapped', {
+              window: windowLabel,
+              extension: extensionLabel,
+              max: anti.maxExtensions,
+              used: anti.extensionsUsed,
+            })
+          : t('auction.rules.antiSniping', {
+              window: windowLabel,
+              extension: extensionLabel,
+            }),
+      );
+    } else {
+      lines.push(t('auction.rules.antiSnipingOff'));
+    }
+
+    lines.push(
+      t('auction.rules.retractionPolicy', {
+        minutes: bidTerms.retraction.recentBidMinutes,
+        hours: bidTerms.retraction.closeWindowHours,
+      }),
+    );
+
+    return lines;
+  }, [bidTerms, t, formatFromFiat]);
 
   return (
     <BottomSheet
@@ -75,6 +148,25 @@ export function AuctionRulesSheet({ visible, onDismiss }: Props) {
               </View>
             </View>
           ))}
+
+          {/* This lot's declared terms — hairline-separated plain rows,
+              not a card: the sheet already owns the surface. */}
+          {termsLines && termsLines.length > 0 ? (
+            <View style={[styles.termsBlock, { borderTopColor: colors.border }]}>
+              <Text style={[styles.termsHeading, { color: colors.textMuted }]}>
+                {t('auction.rules.termsHeading')}
+              </Text>
+              {termsLines.map((line, index) => (
+                <Text
+                  key={index}
+                  style={[styles.termsLine, { color: colors.textSecondary }]}
+                >
+                  {line}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+
           <View style={{ height: Space.xl }} />
         </View>
       </ScrollView>
@@ -113,7 +205,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   ruleNumberText: {
     fontSize: TypographyV2.body.size,
@@ -133,6 +225,25 @@ const styles = StyleSheet.create({
   ruleDescription: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: FontFamily.regular,
+  },
+  termsBlock: {
+    marginTop: Space.lg,
+    paddingTop: Space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: Space.xs,
+  },
+  termsHeading: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.medium,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    textTransform: 'uppercase',
+    marginBottom: Space.xxs,
+  },
+  termsLine: {
+    fontSize: TypographyV2.label.size,
+    lineHeight: TypographyV2.label.lineHeight,
     fontFamily: FontFamily.regular,
   },
 });

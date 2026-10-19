@@ -1,10 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { IconSize } from '../../theme/iconTokens';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Typography, Space } from '../../theme/designTokens';
+import { Typography, Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
 
 interface Props {
   kicker?: string;
@@ -35,12 +37,12 @@ export function DiscoverySectionHeader({
           style={styles.actionBtn}
           onPress={onAction}
           activeOpacity={0.8}
-          hitSlop={8}
+          hitSlop={{ top: HitSlop.around(IconSize.xs), bottom: HitSlop.around(IconSize.xs), left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel={`${actionLabel} ${title}`}
         >
           <Text style={styles.actionLabel}>{actionLabel}</Text>
-          <Ionicons name="arrow-forward" size={14} color={colors.brand} />
+          <AppIcon name="arrow-forward" size={IconSize.xs} color={colors.brand} accessible={false} />
         </AnimatedPressable>
       ) : null}
     </View>
@@ -52,7 +54,13 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    paddingHorizontal: Space.md,
+    // Titles ride the shared 8pt discovery rail so they land on the same
+    // edge as the tile media below — Pinterest's packaged section title
+    // (`layout/feed_section_title_view.xml`) is a lone start-aligned text
+    // at the grid edge, not an inset block.
+    paddingHorizontal: DISCOVERY_GRID_PADDING,
+    // 8pt below the title — matches the packaged `layout_marginBottom`
+    // (sema_space_200 = 8dp) on Pinterest's feed section title.
     marginBottom: Space.sm,
     gap: Space.sm },
   textBlock: {

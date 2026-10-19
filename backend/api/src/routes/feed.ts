@@ -25,6 +25,13 @@ import {
   reachJoinSql,
   reachRankMultiplierExpr,
 } from '../lib/sellerReach.js';
+import {
+  listingImagePlaceholderByUrlSql,
+  mediaAssetPlaceholderByIdSql,
+  mediaAssetPlaceholderByUrlSql,
+  projectMediaPlaceholder,
+  type MediaPlaceholderSource,
+} from '../lib/media/mediaPlaceholder.js';
 
 type FeedRouteDependencies = {
   app: FastifyInstance;
@@ -88,6 +95,11 @@ export type LookSummary = {
   creatorId: string;
   title: string;
   mediaUrl: string;
+  /** LQIP contract for the cover media — all null when the bound asset
+   *  hasn't produced a placeholder (fail-closed, never fabricated). */
+  blurhash: string | null;
+  lqip: string | null;
+  focalPoint: { x: number; y: number } | null;
   createdAt: string;
 };
 
@@ -103,6 +115,11 @@ export type PosterSummary = {
   creatorId: string;
   mediaUrl: string;
   caption: string;
+  /** LQIP contract for the cover frame — all null when the frame has no
+   *  bound media asset placeholder. */
+  blurhash: string | null;
+  lqip: string | null;
+  focalPoint: { x: number; y: number } | null;
   createdAt: string;
 };
 
@@ -112,6 +129,12 @@ export type MoodboardSummary = {
   title: string;
   description: string;
   coverImageUrl: string;
+  /** LQIP contract for coverImageUrl — resolved through the asset that
+   *  produced the cover URL (or its legacy listing_images row); all null
+   *  when the cover predates the pipeline. */
+  coverBlurhash: string | null;
+  coverLqip: string | null;
+  coverFocalPoint: { x: number; y: number } | null;
   theme: string;
   itemCount: number;
   createdAt: string;
@@ -307,11 +330,13 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       creator_id: string;
       title: string;
       media_url: string;
+      cover_media: MediaPlaceholderSource | null;
       created_at: string;
     }>(
       `
         SELECT id, creator_id, title,
                COALESCE(poster_url, media_url) AS media_url,
+               ${mediaAssetPlaceholderByIdSql('looks.media_asset_id')} AS cover_media,
                created_at
         FROM looks
         WHERE status = 'published'
@@ -336,6 +361,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
         title: row.title,
         description: '',
         coverImage: row.media_url,
+        ...projectMediaPlaceholder(row.cover_media),
         items: [] as Array<{ id: string; label: string }>,
         likes: 0,
         comments: 0,
@@ -444,12 +470,15 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       creator_id: string;
       media_url: string;
       caption: string;
+      frame_media: MediaPlaceholderSource | null;
       created_at: string;
     }>(
       `
         SELECT id, story_id, creator_id,
                COALESCE(poster_url, media_url) AS media_url,
-               caption, created_at
+               caption,
+               ${mediaAssetPlaceholderByIdSql('posters.media_asset_id')} AS frame_media,
+               created_at
         FROM posters
         WHERE status = 'published'
           ${postersCursorClause}
@@ -464,11 +493,13 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       creator_id: string;
       title: string;
       media_url: string;
+      cover_media: MediaPlaceholderSource | null;
       created_at: string;
     }>(
       `
         SELECT id, creator_id, title,
                COALESCE(poster_url, media_url) AS media_url,
+               ${mediaAssetPlaceholderByIdSql('looks.media_asset_id')} AS cover_media,
                created_at
         FROM looks
         WHERE status = 'published'
@@ -529,6 +560,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           creatorId: row.creator_id,
           mediaUrl: row.media_url,
           caption: row.caption,
+          ...projectMediaPlaceholder(row.frame_media),
           createdAt: row.created_at,
         },
       })),
@@ -540,6 +572,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           creatorId: row.creator_id,
           title: row.title,
           mediaUrl: row.media_url,
+          ...projectMediaPlaceholder(row.cover_media),
           createdAt: row.created_at,
         },
       })),
@@ -1120,11 +1153,13 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       creator_id: string;
       title: string;
       media_url: string;
+      cover_media: MediaPlaceholderSource | null;
       created_at: string;
     }>(
       `
         SELECT id, creator_id, title,
                COALESCE(poster_url, media_url) AS media_url,
+               ${mediaAssetPlaceholderByIdSql('looks.media_asset_id')} AS cover_media,
                created_at
         FROM looks
         WHERE status = 'published'
@@ -1141,12 +1176,15 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       creator_id: string;
       media_url: string;
       caption: string;
+      frame_media: MediaPlaceholderSource | null;
       created_at: string;
     }>(
       `
         SELECT id, story_id, creator_id,
                COALESCE(poster_url, media_url) AS media_url,
-               caption, created_at
+               caption,
+               ${mediaAssetPlaceholderByIdSql('posters.media_asset_id')} AS frame_media,
+               created_at
         FROM posters
         WHERE status = 'published'
           ${genericCursorCondition}
@@ -1162,6 +1200,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       title: string;
       description: string;
       cover_image_url: string;
+      cover_media: MediaPlaceholderSource | null;
       theme: string;
       created_at: string;
       updated_at: string;
@@ -1170,6 +1209,10 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       `
         SELECT m.id, m.creator_id, m.title, m.description,
                m.cover_image_url, m.theme, m.created_at, m.updated_at,
+               COALESCE(
+                 ${mediaAssetPlaceholderByUrlSql('m.cover_image_url')},
+                 ${listingImagePlaceholderByUrlSql('m.cover_image_url')}
+               ) AS cover_media,
                COALESCE(mi_count.c, 0)::text AS item_count
         FROM moodboards m
         LEFT JOIN (
@@ -1263,6 +1306,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       );
       const freshness = Math.exp(-ageHours / 168);
       const score = Math.min(1, 0.7 * freshness + 0.1);
+      const coverPlaceholder = projectMediaPlaceholder(row.cover_media);
 
       candidates.push({
         type: 'look',
@@ -1277,6 +1321,9 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           creatorId: row.creator_id,
           title: row.title,
           mediaUrl: row.media_url,
+          blurhash: coverPlaceholder.blurhash,
+          lqip: coverPlaceholder.lqip,
+          focalPoint: coverPlaceholder.focalPoint,
           createdAt: row.created_at,
         },
       });
@@ -1289,6 +1336,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       );
       const freshness = Math.exp(-ageHours / 48); // posters decay faster (2-day half-life)
       const score = Math.min(1, 0.7 * freshness + 0.1);
+      const framePlaceholder = projectMediaPlaceholder(row.frame_media);
 
       candidates.push({
         type: 'poster',
@@ -1304,6 +1352,9 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           creatorId: row.creator_id,
           mediaUrl: row.media_url,
           caption: row.caption,
+          blurhash: framePlaceholder.blurhash,
+          lqip: framePlaceholder.lqip,
+          focalPoint: framePlaceholder.focalPoint,
           createdAt: row.created_at,
         },
       });
@@ -1318,6 +1369,7 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
       const itemCount = Number(row.item_count);
       const richness = Math.min(0.2, itemCount * 0.04);
       const score = Math.min(1, 0.5 * freshness + richness + 0.1);
+      const coverPlaceholder = projectMediaPlaceholder(row.cover_media);
 
       candidates.push({
         type: 'moodboard',
@@ -1333,6 +1385,9 @@ export const registerFeedRoutes = ({ app, db, readDb }: FeedRouteDependencies): 
           title: row.title,
           description: row.description,
           coverImageUrl: row.cover_image_url,
+          coverBlurhash: coverPlaceholder.blurhash,
+          coverLqip: coverPlaceholder.lqip,
+          coverFocalPoint: coverPlaceholder.focalPoint,
           theme: row.theme,
           itemCount,
           createdAt: row.created_at,

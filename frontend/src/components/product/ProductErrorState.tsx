@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
     marginTop: Space.md },
   message: {
     fontSize: TypographyV2.bodyCopy.size,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     fontFamily: TypographyV2.bodyCopy.fontFamily,
     textAlign: 'center' },
   retryBtn: {
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.lg,
     paddingVertical: Space.md,
     borderRadius: Radius.md,
-    minHeight: 44,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
   retryText: {

@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing },
   description: {
     fontSize: TypographyV2.bodyCopy.size,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     fontFamily: TypographyV2.bodyCopy.fontFamily },
   toggleText: {
     fontSize: TypographyV2.meta.size,

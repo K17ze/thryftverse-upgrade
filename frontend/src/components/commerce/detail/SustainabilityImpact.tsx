@@ -10,10 +10,11 @@
  * permitted contained interaction.
  */
 import React, { useState, useEffect, useCallback } from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { View, StyleSheet, Text, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Space, Radius, Stroke } from '../../../theme/designTokens';
+import { Control, Radius, Space, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { fetchListingImpact, type ListingImpactResponse } from '../../../services/impactApi';
 
@@ -105,10 +106,11 @@ export function SustainabilityImpact({ listingId }: SustainabilityImpactProps) {
         <Text style={[styles.disclosureLabel, { color: colors.textSecondary }]}>
           Methodology
         </Text>
-        <Ionicons
+        <AppIcon
           name={expanded ? 'chevron-up' : 'chevron-down'}
-          size={14}
+          size={IconSize.xs}
           color={colors.textSecondary}
+          decorative
         />
       </Pressable>
 
@@ -206,14 +208,14 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.bodyStrong.fontFamily },
     summary: {
       fontSize: TypographyV2.bodyCopy.size,
-      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      lineHeight: TypographyV2.bodyCopy.lineHeight,
       fontFamily: TypographyV2.bodyCopy.fontFamily },
     disclosureTrigger: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingVertical: Space.xs,
-      minHeight: 44 },
+      minHeight: Control.row },
     disclosurePressed: {
       opacity: 0.85 },
     disclosureLabel: {
@@ -248,6 +250,6 @@ function createStyles(colors: ThemeColors) {
       fontVariant: ['tabular-nums'] },
     disclaimer: {
       fontSize: TypographyV2.metaCopy.size,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       fontFamily: TypographyV2.metaCopy.fontFamily } });
 }

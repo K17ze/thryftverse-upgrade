@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -28,7 +28,7 @@ export function ScamWarningCard({ dismissed, onDismiss, isMe }: ScamWarningCardP
       <Pressable
         style={styles.closeBtn}
         onPress={onDismiss}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={HitSlop.around(14)}
         accessibilityRole="button"
         accessibilityLabel={t('safety.dismiss')}
       >
@@ -60,11 +60,11 @@ const styles = StyleSheet.create({
   },
   body: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
   },
   closeBtn: {
-    paddingTop: 2,
+    paddingTop: Space.xxs,
     flexShrink: 0,
     minHeight: 32,
   },

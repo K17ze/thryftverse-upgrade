@@ -12,27 +12,26 @@ import {
   View,
   Text,
   StyleSheet,
-  ActivityIndicator,
-  type ImageStyle } from 'react-native';
-import { Image, type ImageContentFit } from 'expo-image';
+  ActivityIndicator } from 'react-native';
+import { CachedImage } from '../CachedImage';
 
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Control, GlyphShadow } from '../../theme/designTokens';
+import { Space, Radius, Control, GlyphShadow, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { HorizontalRail } from '../HorizontalRail';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type {
   MoodboardImportJob,
   MoodboardImportJobStage } from './useMoodboardImport';
 
 export const IMPORT_TRAY_TILE = 56;
 
-const COVER_FIT: ImageContentFit = 'cover';
+const COVER_FIT = 'cover' as const;
 const SPINNER_SIZE = 'small' as const;
 const POINTER_NONE = 'none' as const;
-const WAITING_FOR_CONNECTION = 'Waiting for connection';
 
 export interface MoodboardImportTrayProps {
   jobs: MoodboardImportJob[];
@@ -41,13 +40,13 @@ export interface MoodboardImportTrayProps {
   onDismiss: (jobId: string) => void;
 }
 
-const STAGE_LABEL: Record<MoodboardImportJobStage, string> = {
-  queued: 'Queued',
-  preparing: 'Preparing',
-  uploading: 'Uploading',
-  finalizing: 'Finishing',
-  added: 'Added',
-  failed: 'Retry',
+const STAGE_KEY: Record<MoodboardImportJobStage, string> = {
+  queued: 'import.stageQueued',
+  preparing: 'import.stagePreparing',
+  uploading: 'import.stageUploading',
+  finalizing: 'import.stageFinalizing',
+  added: 'import.stageAdded',
+  failed: 'import.stageFailed',
 };
 
 const ACTIVE_STAGES: ReadonlySet<MoodboardImportJobStage> = new Set([
@@ -66,9 +65,10 @@ function JobTile({
   onDismiss: (jobId: string) => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   const failed = job.stage === 'failed';
   const active = ACTIVE_STAGES.has(job.stage);
-  const fileLabel = job.asset.filename ?? 'media';
+  const fileLabel = job.asset.filename ?? t('import.media');
 
   return (
     <View style={styles.jobTile}>
@@ -81,16 +81,17 @@ function JobTile({
         accessibilityRole="button"
         accessibilityLabel={
           failed
-            ? `Retry import of ${fileLabel}`
-            : `Importing ${fileLabel}, ${STAGE_LABEL[job.stage]}`
+            ? t('import.retryJob', { name: fileLabel })
+            : t('import.importingJob', { name: fileLabel, stage: t(STAGE_KEY[job.stage]) })
         }
-        accessibilityHint={failed ? 'Retries this upload' : 'Upload in progress'}
+        accessibilityHint={failed ? t('import.retryHint') : t('import.busyHint')}
         accessibilityState={failed ? { disabled: false } : { busy: true }}
       >
-        <Image
-          source={{ uri: job.asset.uri }}
-          style={styles.jobThumb as ImageStyle}
+        <CachedImage
+          uri={job.asset.uri}
+          style={styles.jobThumb}
           contentFit={COVER_FIT}
+          accessible={false}
         />
         {/* Stage overlay — spinner for active work, refresh glyph for a
             failed job that can be retried by tapping the tile. */}
@@ -120,10 +121,10 @@ function JobTile({
             onPress={() => onDismiss(job.id)}
             activeOpacity={0.8}
             scaleValue={0.9}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={HitSlop.around(IconSize.micro)}
             accessibilityRole="button"
-            accessibilityLabel={`Remove ${fileLabel} from imports`}
-            accessibilityHint="Removes this item without adding it"
+            accessibilityLabel={t('import.removeJob', { name: fileLabel })}
+            accessibilityHint={t('import.removeJobHint')}
           >
             <AppIcon
               name="close"
@@ -141,7 +142,7 @@ function JobTile({
         ]}
         numberOfLines={1}
       >
-        {STAGE_LABEL[job.stage]}
+        {t(STAGE_KEY[job.stage])}
       </Text>
     </View>
   );
@@ -154,6 +155,7 @@ export const MoodboardImportTray = React.memo(function MoodboardImportTray({
   onDismiss,
 }: MoodboardImportTrayProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   if (jobs.length === 0) return null;
 
   const waiting = isOffline && jobs.some((job) => job.stage === 'queued');
@@ -170,7 +172,7 @@ export const MoodboardImportTray = React.memo(function MoodboardImportTray({
       </HorizontalRail>
       {waiting && (
         <Text style={[styles.waitingText, { color: colors.textMuted }]}>
-          {WAITING_FOR_CONNECTION}
+          {t('import.waitingOffline')}
         </Text>
       )}
     </View>

@@ -31,6 +31,7 @@ import {
   type CheckoutPostageOption,
   buildOrderSignature,
 } from '../../utils/checkoutFlow';
+import { checkoutTotalsDiverge } from '../../components/checkout/checkoutViewModels';
 import { calculatePlatformChargeGbp } from '../../utils/currencyAuthoringFlows';
 import { createStableId } from '../../utils/createStableId';
 import {
@@ -145,6 +146,13 @@ export interface UseCheckoutPaymentFlowOptions {
    *  known; the wallet debit is always computed server-side. */
   onezeRequiredEstimateIze?: number;
   setHasAttemptedPay: (value: boolean) => void;
+  /**
+   * Adopts a server-priced order as the totals source of truth. Called
+   * when the server reprices mid-checkout (stale listing price, bundle
+   * reprice, combined-postage change) so the displayed total always equals
+   * the amount the payment intent will charge.
+   */
+  applyServerOrder?: (order: CommerceOrder) => void;
 }
 
 /**
@@ -174,6 +182,7 @@ export function useCheckoutPaymentFlow({
   onezeBalance,
   onezeRequiredEstimateIze,
   setHasAttemptedPay,
+  applyServerOrder,
 }: UseCheckoutPaymentFlowOptions) {
   const navigation = useNavigation<any>();
   const queryClient = useQueryClient();
@@ -196,6 +205,19 @@ export function useCheckoutPaymentFlow({
   // response / WALLET_INSUFFICIENT_BALANCE payload. When set it gates the
   // 1ZE rail so a second insufficient attempt can't be submitted.
   const [onezeRequiredIze, setOnezeRequiredIze] = useState<number | null>(null);
+  // The listing reservation TTL the server wrote with this checkout's
+  // order (checkout_expires_at). Only known for orders this session
+  // created — GET /orders/:id does not serialize the deadline, so a
+  // bound-order checkout keeps null (honest absence) until the API emits it.
+  const [checkoutExpiresAt, setCheckoutExpiresAt] = useState<string | null>(null);
+
+  // Forward-compat: if a hydrated bound order ever carries the deadline,
+  // adopt it (and drop it once the order is gone).
+  useEffect(() => {
+    if (boundOrder?.checkoutExpiresAt != null) {
+      setCheckoutExpiresAt(boundOrder.checkoutExpiresAt);
+    }
+  }, [boundOrder?.checkoutExpiresAt]);
 
   const createdOrderIdRef = useRef<string | null>(null);
   const createdOrderSignatureRef = useRef<string | null>(null);
@@ -381,6 +403,7 @@ export function useCheckoutPaymentFlow({
       createdOrderSignatureRef.current = null;
       orderIdempotencyKeyRef.current = null;
       pendingIntentIdRef.current = null;
+      setCheckoutExpiresAt(null);
 
       // The cancelled order released its hold on the listing — invalidate
       // the cached detail, the seller's listings, and the feed so no
@@ -427,6 +450,7 @@ export function useCheckoutPaymentFlow({
     orderIdempotencyKeyRef.current = null;
     boundCheckoutSignatureRef.current = null;
     pendingIntentIdRef.current = null;
+    setCheckoutExpiresAt(null);
   }, []);
 
   /**
@@ -578,7 +602,7 @@ export function useCheckoutPaymentFlow({
             && (boundOrder.verificationRequested ?? false) === verificationRequested
           );
         if (!alreadyBound) {
-          await completeOrderCheckout(boundOrderId, {
+          const boundCheckout = await completeOrderCheckout(boundOrderId, {
             addressId: savedAddressId!,
             paymentMethodId: boundPaymentMethodId,
             shippingQuoteId: postageOption.quoteId!,
@@ -594,6 +618,43 @@ export function useCheckoutPaymentFlow({
           }
 
           boundCheckoutSignatureRef.current = boundSignature;
+
+          // The PATCH repriced the order server-side. If the new total is
+          // not the total the screen displayed, the intent would charge an
+          // amount the buyer never saw — push the server's figures into
+          // the order model, show an honest notice, and have the buyer
+          // confirm again rather than silently charging the new price.
+          const boundDisplayedTotal =
+            boundOrder.subtotalGbp +
+            boundOrder.platformChargeGbp +
+            boundOrder.postageFeeGbp;
+          if (
+            checkoutTotalsDiverge(
+              boundDisplayedTotal,
+              boundCheckout.checkout.totalGbp,
+            )
+          ) {
+            const repriced = boundCheckout.checkout;
+            applyServerOrder?.({
+              ...boundOrder,
+              addressId: savedAddressId!,
+              paymentMethodId: boundPaymentMethodId ?? null,
+              shippingCarrierId: postageOption.carrierId,
+              subtotalGbp: repriced.subtotalGbp,
+              platformChargeGbp: repriced.platformChargeGbp,
+              postageFeeGbp: repriced.postageFeeGbp,
+              totalGbp: repriced.totalGbp,
+              verificationRequested:
+                repriced.verificationRequested ??
+                boundOrder.verificationRequested,
+            });
+            setOrderError(
+              'The total changed while we refreshed the order — check the new amount, then tap Pay to confirm.',
+            );
+            setStage('idle');
+            stageRef.current = 'idle';
+            return;
+          }
         }
 
         orderId = boundOrderId;
@@ -659,6 +720,24 @@ export function useCheckoutPaymentFlow({
         orderId = order.id;
         createdOrderIdRef.current = orderId;
         createdOrderSignatureRef.current = signature;
+        setCheckoutExpiresAt(order.checkoutExpiresAt ?? null);
+
+        // The server priced this order from its own truth (current listing
+        // price, quote postage, protection fee). If the stored total is
+        // not the total this screen displayed, paying now would charge an
+        // amount the buyer never saw — adopt the server order so every
+        // displayed figure realigns, then have them confirm again.
+        const displayedTotalGbp =
+          itemPriceGbp + PLATFORM_CHARGE + POSTAGE_FEE;
+        if (checkoutTotalsDiverge(displayedTotalGbp, order.totalGbp)) {
+          applyServerOrder?.(order);
+          setOrderError(
+            'The total changed when we locked the order — check the new amount, then tap Pay to confirm.',
+          );
+          setStage('idle');
+          stageRef.current = 'idle';
+          return;
+        }
       }
 
       // Create payment intent
@@ -1057,6 +1136,60 @@ export function useCheckoutPaymentFlow({
           }
           return;
         }
+        // The order was repriced between checkout-lock and payment (bundle
+        // contents or seller postage changed elsewhere). Refetch the order,
+        // push its figures into the totals model, and have the buyer
+        // re-confirm on the new amount — charging the stale total is
+        // exactly what this code exists to prevent. If the order already
+        // left 'created', fall through to the honest unavailable state.
+        case 'BUNDLE_DISCOUNT_REPRICED': {
+          const repriceTarget = boundOrderId ?? createdOrderIdRef.current;
+          let refetched: CommerceOrder | null = null;
+          try {
+            if (repriceTarget) refetched = await getOrder(repriceTarget);
+          } catch {
+            refetched = null;
+          }
+          if (
+            !isMountedRef.current
+            || paymentAttemptRef.current !== attemptId
+          ) {
+            return;
+          }
+          pendingIntentIdRef.current = null;
+          if (refetched && refetched.status === 'created') {
+            applyServerOrder?.(refetched);
+            setStage('idle');
+            stageRef.current = 'idle';
+            setOrderError(
+              'The total changed while we prepared payment — check the new amount, then tap Pay to confirm.',
+            );
+          } else {
+            resetDeadOrderRefs();
+            if (boundOrderId) {
+              setBoundOrderIssue('unavailable');
+              setStage('idle');
+              stageRef.current = 'idle';
+            } else {
+              setStage('payment_failed');
+              setPaymentIssue('released');
+              setOrderError('This order is no longer payable. Tap “Buy again” to try once more.');
+            }
+          }
+          return;
+        }
+        // The replayed idempotency key carried a different payload — the
+        // server refused it rather than minting a second order, which is
+        // correct. Abandon the key so the next attempt mints a fresh one;
+        // the order under the stale key stays server-side and will be
+        // cancelled by the stale-order path or the expiry sweep.
+        case 'IDEMPOTENCY_PAYLOAD_MISMATCH': {
+          setStage('payment_failed');
+          pendingIntentIdRef.current = null;
+          orderIdempotencyKeyRef.current = null;
+          setOrderError('Your checkout details changed — tap Pay to try again.');
+          return;
+        }
         default:
           break;
       }
@@ -1204,6 +1337,7 @@ export function useCheckoutPaymentFlow({
     useOnezePayment,
     verificationRequested,
     setHasAttemptedPay,
+    applyServerOrder,
   ]);
 
   // Named-tender entry point for the Apple Pay / Google Pay buttons — keeps
@@ -1349,6 +1483,10 @@ export function useCheckoutPaymentFlow({
     /** Server-authoritative 1ZE requirement when known — overrides the
      *  client estimate for display and eligibility. */
     onezeRequiredIze,
+    /** Server-issued listing-hold deadline for this checkout's order
+     *  (checkout_expires_at / reservation expires_at), or null when the
+     *  contract does not surface it — never a client-side guess. */
+    checkoutExpiresAt,
     handlePay,
     /** The wallet tender (Apple Pay / Google Pay) does not require a saved
      *  card — separate eligibility so the card rail's saved-method gate does

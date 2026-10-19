@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   statusText: {
     flex: 1,
     gap: Space.xs / 2 },
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs + 2,
     paddingVertical: Space.xs,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   stepInText: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs + 2,
     paddingVertical: Space.xs,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   linkText: {
     flex: 1,
     fontSize: TypographyV2.bodyStrong.size,

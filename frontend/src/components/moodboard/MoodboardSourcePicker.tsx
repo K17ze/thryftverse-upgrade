@@ -54,13 +54,14 @@ import {
   PICKER_TILE_GAP } from './MoodboardPickerTile';
 import { MoodboardImportTray } from './MoodboardImportTray';
 import type { MoodboardImportController } from './useMoodboardImport';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Tabs ──
 type SourceTab = 'listings' | 'looks' | 'photos';
-const SOURCE_TABS: ReadonlyArray<{ key: SourceTab; label: string }> = [
-  { key: 'listings', label: 'Listings' },
-  { key: 'looks', label: 'Looks' },
-  { key: 'photos', label: 'Photos' },
+const SOURCE_TABS: ReadonlyArray<{ key: SourceTab; labelKey: string }> = [
+  { key: 'listings', labelKey: 'source.tabListings' },
+  { key: 'looks', labelKey: 'source.tabLooks' },
+  { key: 'photos', labelKey: 'source.tabPhotos' },
 ];
 
 // ── Look tile geometry ──
@@ -72,17 +73,6 @@ const PHOTOS_MAX_SELECTIONS = 10;
 const COVER_FIT: ImageContentFit = 'cover';
 const SPINNER_SIZE = 'small' as const;
 const POINTER_NONE = 'none' as const;
-
-/** Terse copy — kept out of JSX so literals stay extractable in one place. */
-const COPY = {
-  importLabel: 'Import',
-  listingsEmpty: 'No items available to add',
-  looksEmpty: 'No published looks',
-  looksError: 'Couldn’t load your looks',
-  looksAddError: 'Couldn’t add this look',
-  retry: 'Retry',
-  offlineNote: 'Offline — uploads start when you reconnect',
-} as const;
 
 // ---------------------------------------------------------------------------
 // useMyLooks — published looks for the current user, fetched once per
@@ -157,11 +147,12 @@ function ListingsPane({
   onAddListing: (item: MoodboardItem) => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   if (items.length === 0) {
     return (
       <View style={styles.paneEmpty}>
         <Text style={[styles.paneEmptyText, { color: colors.textMuted }]}>
-          {COPY.listingsEmpty}
+          {t('source.listingsEmpty')}
         </Text>
       </View>
     );
@@ -188,6 +179,7 @@ function LookTile({
   onPress: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   const width = Math.round(
     Math.min(LOOK_TILE_MAX_W, Math.max(LOOK_TILE_MIN_W, LOOK_TILE_HEIGHT * lookAspect(look))),
   );
@@ -199,8 +191,8 @@ function LookTile({
       activeOpacity={0.85}
       scaleValue={0.96}
       accessibilityRole="button"
-      accessibilityLabel={`Add look ${look.title || 'media'} to moodboard`}
-      accessibilityHint="Adds this look to the center of the canvas"
+      accessibilityLabel={t('source.addLookA11y', { title: look.title || t('import.media') })}
+      accessibilityHint={t('source.addLook')}
     >
       <CachedImage
         uri={lookCoverUri(look)}
@@ -245,22 +237,23 @@ function LooksPane({
   notice: string | null;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   if (state.status === 'error') {
     return (
       <View style={styles.paneEmpty}>
         <Text style={[styles.paneEmptyText, { color: colors.textMuted }]}>
-          {COPY.looksError}
+          {t('source.looksError')}
         </Text>
         <AnimatedPressable
           onPress={onRetry}
           activeOpacity={0.7}
           scaleValue={0.97}
           accessibilityRole="button"
-          accessibilityLabel="Retry loading looks"
-          accessibilityHint="Fetches your published looks again"
+          accessibilityLabel={t('source.retryLooks')}
+          accessibilityHint={t('source.retryLooksHint')}
         >
           <Text style={[styles.retryText, { color: colors.textPrimary }]}>
-            {COPY.retry}
+            {t('source.retry')}
           </Text>
         </AnimatedPressable>
       </View>
@@ -284,7 +277,7 @@ function LooksPane({
     return (
       <View style={styles.paneEmpty}>
         <Text style={[styles.paneEmptyText, { color: colors.textMuted }]}>
-          {COPY.looksEmpty}
+          {t('source.looksEmpty')}
         </Text>
       </View>
     );
@@ -319,6 +312,7 @@ function PhotosPane({
   onOpenBrowser: () => void;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   return (
     <View style={styles.photosPane}>
       <AnimatedPressable
@@ -327,8 +321,8 @@ function PhotosPane({
         activeOpacity={0.85}
         scaleValue={0.96}
         accessibilityRole="button"
-        accessibilityLabel="Import photos or videos"
-        accessibilityHint="Opens your photo library to add media to the canvas"
+        accessibilityLabel={t('source.importMedia')}
+        accessibilityHint={t('source.importMediaHint')}
       >
         <View
           style={[
@@ -344,12 +338,12 @@ function PhotosPane({
           />
         </View>
         <Text style={[styles.importLabel, { color: colors.textPrimary }]}>
-          {COPY.importLabel}
+          {t('source.importLabel')}
         </Text>
       </AnimatedPressable>
       {isOffline && (
         <Text style={[styles.offlineNote, { color: colors.textMuted }]}>
-          {COPY.offlineNote}
+          {t('source.offlineNote')}
         </Text>
       )}
     </View>
@@ -385,6 +379,7 @@ export function MoodboardSourcePicker({
   onItemAdded,
 }: MoodboardSourcePickerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
   const [tab, setTab] = useState<SourceTab>('listings');
@@ -417,12 +412,12 @@ export function MoodboardSourcePicker({
         await onItemAdded();
       } catch {
         haptic.error();
-        setLooksNotice(COPY.looksAddError);
+        setLooksNotice(t('source.looksAddError'));
       } finally {
         setPendingLookId(null);
       }
     },
-    [pendingLookId, haptic, onAddLook, moodboardId, onItemAdded],
+    [pendingLookId, haptic, onAddLook, moodboardId, onItemAdded, t],
   );
 
   return (
@@ -439,6 +434,7 @@ export function MoodboardSourcePicker({
       <View style={[styles.tabBar, { borderBottomColor: colors.borderSubtle }]}>
         {SOURCE_TABS.map((sourceTab) => {
           const active = tab === sourceTab.key;
+          const label = t(sourceTab.labelKey);
           return (
             <AnimatedPressable
               key={sourceTab.key}
@@ -447,8 +443,8 @@ export function MoodboardSourcePicker({
               activeOpacity={0.7}
               scaleValue={0.97}
               accessibilityRole="tab"
-              accessibilityLabel={sourceTab.label}
-              accessibilityHint={`Shows ${sourceTab.label.toLowerCase()} you can add to the canvas`}
+              accessibilityLabel={label}
+              accessibilityHint={t('source.tabHint', { tab: label.toLowerCase() })}
               accessibilityState={{ selected: active }}
             >
               <Text
@@ -457,7 +453,7 @@ export function MoodboardSourcePicker({
                   { color: active ? colors.textPrimary : colors.textMuted },
                 ]}
               >
-                {sourceTab.label}
+                {label}
               </Text>
               <View
                 style={[

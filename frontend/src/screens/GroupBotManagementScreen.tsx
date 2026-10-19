@@ -35,6 +35,7 @@ import type { ConversationBotDeployment } from '../domain';
 import { useStore } from '../store/useStore';
 import { Space, Radius, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GroupBotManagement'>;
 
@@ -52,6 +53,7 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
   const { conversationId } = route.params;
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('agents');
   const { show } = useToast();
   const haptic = useHaptic();
   const bots = useStore((state) => state.availableChatBots);
@@ -119,7 +121,7 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
       status: deployment.runtimeReady ? deployment.status : 'setup-required',
       description: deployment.runtimeReadinessReason
         ?? allBots.find(bot => bot.id === deployment.botId)?.description
-        ?? 'Connected to this chat',
+        ?? t('groupMgmt.connectedDescription'),
       commandHint: deployment.commandHint,
     })),
     [allBots, deployments]
@@ -161,12 +163,12 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
         if (connect) deployBotToConversation(conversationId, botId);
         else undeployBotFromConversation(conversationId, botId);
         haptic.success();
-        show(connect ? 'Agent connected' : 'Agent removed', 'success');
-      } else show('The change was not applied. Try again.', 'error');
+        show(connect ? t('groupMgmt.agentConnected') : t('groupMgmt.agentRemoved'), 'success');
+      } else show(t('groupMgmt.changeNotApplied'), 'error');
     } catch {
       if (epoch !== requestEpoch.current) return;
       setLoadError(true);
-      show('Could not confirm the change. Reload agents to check the result.', 'error');
+      show(t('groupMgmt.changeUnknown'), 'error');
     } finally {
       mutationPending.current = false;
       setPendingBotId(null);
@@ -175,8 +177,8 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
 
   const handleRemove = (botId: string, botName: string) => {
     if (isOffline || mutationPending.current) return;
-    setConfirmSheet({ visible: true, title: 'Remove agent?',
-      message: `${botName} will stop responding in this chat.`, confirmLabel: 'Remove', variant: 'danger',
+    setConfirmSheet({ visible: true, title: t('detail.removeTitle'),
+      message: t('groupMgmt.removeMessage', { name: botName }), confirmLabel: t('detail.removeConfirm'), variant: 'danger',
       onConfirm: () => {
         setConfirmSheet(current => ({ ...current, visible: false }));
         void changeDeployment(botId, false);
@@ -201,7 +203,7 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Chat agents"
+          title={t('groupMgmt.title')}
           onBack={() => navigation.goBack()}
           rightAction={
             <AnimatedPressable
@@ -210,7 +212,7 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
               scaleValue={0.985}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Your agents"
+              accessibilityLabel={t('directory.yourAgents')}
             >
               <View style={styles.headerAction}>
                 <AppIcon name="profile" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
@@ -239,20 +241,20 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
         ) : loadError ? (
           <FlagshipState
             variant={isOffline ? 'offline' : 'error'}
-            title={isOffline ? "You're offline" : "Couldn't load agents"}
+            title={isOffline ? t('common:states.youAreOffline') : t('directory.loadFailed')}
             subtitle={
               isOffline
-                ? 'Reconnect to manage chat agents.'
-                : 'Check your connection and try again.'
+                ? t('groupMgmt.loadFailedOfflineSub')
+                : t('directory.loadFailedSub')
             }
-            actionLabel="Try again"
+            actionLabel={t('common:buttons.retry')}
             onAction={() => void refresh()}
           />
         ) : (
           <>
         {deployedBots.length > 0 && (
           <AgentSection
-            title="Connected"
+            title={t('groupMgmt.sectionConnected')}
             agents={deployedBots}
             renderAgent={(bot) => renderAgent(bot, true)}
           />
@@ -260,7 +262,7 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
 
         {availableToDeploy.length > 0 && (
           <AgentSection
-            title="Available"
+            title={t('groupMgmt.sectionAvailable')}
             agents={availableToDeploy}
             renderAgent={(bot) => renderAgent(bot, false)}
           />
@@ -269,8 +271,8 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
         {deployedBots.length === 0 && availableToDeploy.length === 0 && (
           <EmptyState
             icon="bulb-outline"
-            title="No agents configured"
-            subtitle="No agents are ready to connect."
+            title={t('groupMgmt.emptyTitle')}
+            subtitle={t('groupMgmt.emptySubtitle')}
           />
         )}
           </>
@@ -281,7 +283,7 @@ export default function GroupBotManagementScreen({ navigation, route }: Props) {
         onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
         variant={confirmSheet.variant ?? 'danger'}
         onConfirm={confirmSheet.onConfirm}
       />
@@ -334,17 +336,18 @@ function AgentRow({
 }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('agents');
   const statusLabel =
     bot.status === 'available'
-      ? 'Ready'
+      ? t('directory.statusReady')
       : bot.status === 'local-only'
-        ? 'Limited runtime'
-        : 'Setup required';
+        ? t('detail.statusLimited')
+        : t('directory.statusSetup');
 
   return (
     <View style={styles.agentRow}>
       <AnimatedPressable onPress={onView} activeOpacity={0.7} scaleValue={0.985}
-        accessibilityRole="button" accessibilityLabel={`View ${bot.name}`}
+        accessibilityRole="button" accessibilityLabel={t('directory.viewA11y', { name: bot.name })}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: Space.sm }}>
         <View style={styles.agentIcon}>
           <AgentIcon
@@ -366,7 +369,7 @@ function AgentRow({
               style={styles.detailText}
               numberOfLines={1}
             >
-              {deployed ? bot.commandHint : bot.type === 'custom' ? 'Your agent' : 'ThryftVerse agent'}
+              {deployed ? bot.commandHint : bot.type === 'custom' ? t('detail.yourAgent') : t('detail.platformAgent')}
             </Caption>
             <View style={styles.metaDot} />
             <Caption color={colors.textMuted} style={styles.statusText} numberOfLines={1}>
@@ -390,7 +393,7 @@ function AgentRow({
             scaleValue={0.985}
             hapticFeedback={deployed ? 'medium' : 'light'}
             accessibilityRole="button"
-            accessibilityLabel={`${deployed ? 'Remove' : 'Connect'} ${bot.name}`}
+            accessibilityLabel={t(deployed ? 'groupMgmt.removeA11y' : 'groupMgmt.connectA11y', { name: bot.name })}
           >
             <View style={styles.rowAction}>
               <AppIcon
@@ -426,7 +429,7 @@ function createStyles(colors: ThemeColors) {
     gap: Space.smMd },
   agentIcon: {
     width: Space.xl + Space.xs,
-    height: Control.hit,
+    height: Control.row,
     justifyContent: 'center',
     alignItems: 'center' },
   agentText: {

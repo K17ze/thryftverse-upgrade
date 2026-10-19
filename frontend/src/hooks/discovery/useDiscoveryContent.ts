@@ -32,7 +32,10 @@ export function useDiscoveryContent() {
   const [collections, setCollections] = useState<GalleriaCollection[]>([]);
   const [editorials, setEditorials] = useState<GalleriaEditorial[]>([]);
   const [isDiscoveryLoading, setIsDiscoveryLoading] = useState(true);
-  const [discoveryError, setDiscoveryError] = useState<string | null>(null);
+  // A flag, not a message — the view layer owns the localized error copy
+  // (`feed.errorTitle` / `feed.errorSubtitle`); a fabricated sentence here
+  // could never be what the screen says.
+  const [discoveryFailed, setDiscoveryFailed] = useState(false);
   // Per-module freshness (F21/FRESH-10): modules that rejected their last
   // refresh, by identity. Their previous data stays visible, but the surface
   // must attribute the failure to the module — not a generic note.
@@ -51,7 +54,7 @@ export function useDiscoveryContent() {
   const loadDiscoveryContent = useCallback(async () => {
     const epoch = ++loadEpochRef.current;
     setIsDiscoveryLoading(true);
-    setDiscoveryError(null);
+    setDiscoveryFailed(false);
     const [looksRes, postersRes, moodboardsRes, colsRes, edsRes] = await Promise.allSettled([
       fetchLooksFromApi({ status: 'published', sort: 'foryou', limit: 6 }),
       fetchPosterStories({ active: true, limit: 4 }),
@@ -78,7 +81,7 @@ export function useDiscoveryContent() {
 
     // If every discovery endpoint failed, surface an error state.
     if (fulfilled === 0) {
-      setDiscoveryError('Discovery content is temporarily unavailable.');
+      setDiscoveryFailed(true);
     }
     setIsDiscoveryLoading(false);
   }, []);
@@ -94,7 +97,7 @@ export function useDiscoveryContent() {
     collections,
     editorials,
     isDiscoveryLoading,
-    discoveryError,
+    discoveryFailed,
     staleModules,
     loadDiscoveryContent,
   };

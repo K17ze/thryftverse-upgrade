@@ -293,6 +293,53 @@ async function fetchMediaAsset(assetId: string, signal?: AbortSignal): Promise<M
   return payload.asset;
 }
 
+/**
+ * The lean status-poll payload — `GET /media/assets/:id/status`. Depop's
+ * uploader polls a server-owned `MediaStatus` (AWAITING | PROGRESSING |
+ * COMPLETED | ERROR) until terminal; this is the same contract, with the
+ * raw internal lifecycle `status` carried beside the projection so a
+ * forward-version server can still surface truth the client has no enum
+ * member for.
+ */
+export interface MediaAssetStatusPoll {
+  id: string;
+  /** Raw internal lifecycle state (e.g. 'scan_pending', 'quarantined'). */
+  status: string;
+  /** Depop MediaStatus parity — the coarse state the poll loops on. */
+  mediaStatus: 'awaiting' | 'progressing' | 'completed' | 'error';
+  /** Pipeline stage the asset last occupied — drives progress copy. */
+  stage:
+    | 'upload'
+    | 'verification'
+    | 'processing'
+    | 'moderation'
+    | 'delivery'
+    | 'failed';
+  /** Poll can stop — completed, or a failure the pipeline cannot retry. */
+  terminal: boolean;
+  /** The pipeline may still recover without a re-upload (job retry). */
+  retryable: boolean;
+  /** Ready for the publish call — set independently of `mediaStatus`. */
+  publishable: boolean;
+  /** The asset still owes pipeline work before it can publish. */
+  processingRequired: boolean;
+  /** Typed failure — present iff mediaStatus === 'error'. */
+  failure: { code: string; message: string | null } | null;
+  failureCode: string | null;
+  updatedAt: string;
+}
+
+async function fetchMediaAssetStatus(
+  assetId: string,
+  signal?: AbortSignal,
+): Promise<MediaAssetStatusPoll> {
+  const payload = await fetchJson<{ ok: true; asset: MediaAssetStatusPoll }>(
+    `/media/assets/${encodeURIComponent(assetId)}/status`,
+    { signal },
+  );
+  return payload.asset;
+}
+
 export async function publishMediaAsset(assetId: string, signal?: AbortSignal): Promise<MediaAssetReceipt> {
   const payload = await fetchJson<{ ok: true; asset: MediaAssetReceipt }>(
     `/media/assets/${encodeURIComponent(assetId)}/publish`,
@@ -335,6 +382,19 @@ export class MediaProcessingError extends Error {
   }
 }
 
+/**
+ * Depop `PollFailure` parity — the status poll exhausted its window without
+ * the server reaching a terminal state. Distinct from MediaProcessingError:
+ * the pipeline may still finish, so the honest guidance is "keep the draft
+ * and retry", never a fabricated success.
+ */
+export class MediaPollTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MediaPollTimeoutError';
+  }
+}
+
 function hasCanonicalDelivery(asset: MediaAssetReceipt): asset is MediaAssetReceipt & { canonicalUrl: string } {
   return asset.publishable === true
     && typeof asset.canonicalUrl === 'string'
@@ -349,6 +409,19 @@ export function publishedMediaUrl(asset: MediaAssetReceipt): string {
   return asset.canonicalUrl;
 }
 
+/**
+ * Poll the server-owned media status until the pipeline reaches a terminal
+ * state (Depop `pollUploadStatus` parity). Upload success is never assumed
+ * from the PUT/finalize response alone:
+ *
+ *   publishable → POST /publish → verify the published canonical URL
+ *   completed   → fetch the receipt → verify the published canonical URL
+ *   error       → MediaProcessingError with the server's typed failure,
+ *                 unless the pipeline may still retry the job itself
+ *   awaiting/progressing → keep polling
+ *   deadline    → MediaPollTimeoutError (PollFailure parity), never a
+ *                 fabricated success
+ */
 export async function waitForPublishableMedia(
   assetId: string,
   signal?: AbortSignal,
@@ -366,25 +439,56 @@ export async function waitForPublishableMedia(
 
   while (Date.now() < deadline) {
     if (signal?.aborted) throw createAbortError();
-    let asset = await fetchMediaAsset(assetId, signal);
-    if (asset.status === 'publishable' && hasCanonicalDelivery(asset)) {
-      asset = await publishMediaAsset(assetId, signal);
-    }
-    if (asset.status === 'published' && hasCanonicalDelivery(asset)) {
-      return asset;
-    }
-    if (terminalFailureStatuses.has(asset.status)) {
+    const poll = await fetchMediaAssetStatus(assetId, signal);
+
+    // Fail closed on a terminal verdict from either field: the lean
+    // `mediaStatus` projection, or the raw lifecycle `status` carried
+    // beside it for servers that do not emit the projection fields.
+    // Polling a settled asset until the deadline would turn an explicit
+    // rejection into a fabricated "still checking" timeout.
+    const rawStatus = poll.status as MediaAssetReceipt['status'];
+    const projectedError = poll.mediaStatus === 'error'
+      && (poll.terminal || !poll.retryable);
+    const unprojectedTerminal = poll.mediaStatus == null
+      && terminalFailureStatuses.has(rawStatus);
+    if (projectedError || unprojectedTerminal) {
+      const receiptPoll = poll as MediaAssetStatusPoll & {
+        failureReason?: string | null;
+        quarantineReason?: string | null;
+      };
       throw new MediaProcessingError(
-        asset.status,
-        asset.failureReason
-        ?? asset.quarantineReason
-        ?? terminalStatusMessage(asset.status),
+        rawStatus,
+        poll.failure?.message
+        ?? receiptPoll.failureReason
+        ?? receiptPoll.quarantineReason
+        ?? terminalStatusMessage(rawStatus),
       );
     }
+
+    if (poll.publishable || poll.mediaStatus === 'completed') {
+      const asset = poll.publishable
+        ? await publishMediaAsset(assetId, signal)
+        : await fetchMediaAsset(assetId, signal);
+      if (asset.status === 'published' && hasCanonicalDelivery(asset)) {
+        return asset;
+      }
+      if (terminalFailureStatuses.has(asset.status)) {
+        throw new MediaProcessingError(
+          asset.status,
+          asset.failureReason
+          ?? asset.quarantineReason
+          ?? terminalStatusMessage(asset.status),
+        );
+      }
+      // The publish/read returned a still-in-flight receipt — keep polling
+      // until the projection and the delivery URL agree, or the deadline
+      // produces an honest timeout.
+    }
+
     await waitFor(MEDIA_PROCESSING_POLL_MS, signal);
   }
 
-  throw new Error(
+  throw new MediaPollTimeoutError(
     'Media is still being checked. Keep this draft and try publishing again shortly.',
   );
 }

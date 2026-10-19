@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   },
   detailIssuerCopy: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   detailPriceRow: {
     paddingHorizontal: Space.md,
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
   },
   hubHeadingSkeleton: {
     width: '100%',
-    minHeight: 28,
+    height: 28,
     paddingHorizontal: Space.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -405,11 +405,11 @@ const styles = StyleSheet.create({
     width: '100%',
     paddingLeft: Space.md,
     flexDirection: 'row',
-    gap: 12,
+    gap: Space.smMd,
   },
   hubIndicatorSkeleton: {
     width: '100%',
-    minHeight: 28,
+    height: 28,
     paddingHorizontal: Space.md,
     justifyContent: 'center',
   },
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
     width: '100%',
     paddingLeft: Space.md,
     flexDirection: 'row',
-    gap: 12,
+    gap: Space.smMd,
   },
   wrap: {
     paddingHorizontal: Space.md,

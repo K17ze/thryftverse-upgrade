@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useSettingsPreferences } from '../../context/SettingsPreferencesContext';
@@ -8,6 +9,10 @@ import { useToast } from '../../context/ToastContext';
 import { FilterSection } from './FilterSection';
 import { FilterOptionRow } from './FilterOptionRow';
 import { createFilterStyles } from './filterStyles';
+// Side-effect import: initializes i18next for this component's namespaced
+// copy even when mounted outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   expanded: boolean;
@@ -16,6 +21,8 @@ interface Props {
   sizeOptions: string[];
   selectedSizes: string[];
   onToggleSize: (size: string) => void;
+  /** Dynamic facet counts keyed by lowercased size value. */
+  counts?: Record<string, number>;
 }
 
 // Size section — a two-column grid of quiet cells. Snapshot sizes and saved
@@ -23,8 +30,9 @@ interface Props {
 // selectable even when absent from the snapshot); long-press still saves or
 // removes a size from the profile, and a quiet text action saves the whole
 // current selection.
-function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes, onToggleSize }: Props) {
+function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes, onToggleSize, counts }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('filters');
   const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
   const { mySizes, setMySizes, toggleMySize } = useSettingsPreferences();
   const { show } = useToast();
@@ -50,7 +58,7 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
   return (
     <FilterSection
       sectionKey="size"
-      title="Size"
+      title={t('sections.size')}
       expanded={expanded}
       onToggle={onToggle}
       count={selectedSizes.length}
@@ -72,22 +80,25 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
                     role="checkbox"
                     label={size}
                     selected={isActive}
+                    count={counts?.[size.toLowerCase()]}
                     showDivider={false}
                     showLeadingDivider={colIndex === 1}
                     marker={
                       isMySize ? (
-                        <Ionicons name="star" size={11} color={colors.brand} aria-hidden={true} />
+                        <AppIcon name="star" size={IconSize.micro} color="brand" accessible={false} />
                       ) : undefined
                     }
                     onPress={() => onToggleSize(size)}
                     onLongPress={() => {
                       toggleMySize(size);
                       show(
-                        isMySize ? `Removed ${size} from your sizes` : `Saved ${size} to your sizes`,
+                        isMySize ? t('sizes.removedToast', { size }) : t('sizes.savedToast', { size }),
                         'success'
                       );
                     }}
-                    accessibilityLabel={`${size}. Long press to ${isMySize ? 'remove from' : 'save to'} your sizes`}
+                    accessibilityLabel={t('sizes.cellA11y', {
+                      size,
+                      action: isMySize ? t('sizes.actionRemove') : t('sizes.actionSave') })}
                   />
                 );
               })}
@@ -97,16 +108,16 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
           ))}
         </View>
       ) : (
-        <Text style={styles.emptySectionText}>No sizes in this category yet.</Text>
+        <Text style={styles.emptySectionText}>{t('sizes.empty')}</Text>
       )}
 
       {/* Save current sizes as my sizes — quiet text action, not a button. */}
       {selectedSizes.length > 0 ? (
         allSelectedSaved ? (
           <View style={styles.optionQuietAction} accessibilityRole="text">
-            <Ionicons name="checkmark-circle" size={14} color={colors.textMuted} aria-hidden={true} />
+            <AppIcon name="checkmark-circle" size={IconSize.xs} color="textMuted" accessible={false} />
             <Text style={[styles.optionQuietActionText, { color: colors.textMuted }]}>
-              Saved to your sizes
+              {t('sizes.savedToYours')}
             </Text>
           </View>
         ) : (
@@ -119,13 +130,13 @@ function FilterSizeSectionBase({ expanded, onToggle, sizeOptions, selectedSizes,
               // Merge current selection into my sizes
               const merged = [...new Set([...mySizes, ...selectedSizes])];
               setMySizes(merged);
-              show(`Saved ${selectedSizes.length} size${selectedSizes.length === 1 ? '' : 's'} to your profile`, 'success');
+              show(t('sizes.savedCountToast', { count: selectedSizes.length }), 'success');
             }}
             accessibilityRole="button"
-            accessibilityLabel="Save current size selection to your profile"
+            accessibilityLabel={t('sizes.saveA11y')}
           >
-            <Ionicons name="bookmark-outline" size={14} color={colors.brand} aria-hidden={true} />
-            <Text style={styles.optionQuietActionText}>Save as my sizes</Text>
+            <AppIcon name="bookmark-outline" size={IconSize.xs} color="brand" accessible={false} />
+            <Text style={styles.optionQuietActionText}>{t('sizes.saveAsMine')}</Text>
           </AnimatedPressable>
         )
       ) : null}

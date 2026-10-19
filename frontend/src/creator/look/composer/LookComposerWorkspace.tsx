@@ -10,6 +10,9 @@
 
 import React from 'react';
 import { View } from 'react-native';
+// Always-dark editor canvas (EditorCanvas) — the composer is a dark room
+// in both app themes so scrim chrome and letterboxing read consistently.
+import { EditorCanvas } from '../../../theme/designTokens';
 import { CreatorEntryScreen } from '../../studio/CreatorEntryScreen';
 import { CreatorEntryEditorCrossfade } from '../../studio/CreatorEntryEditorCrossfade';
 import { lookComposerStyles as styles } from '../LookComposerStyles';
@@ -42,6 +45,7 @@ export function LookComposerWorkspace({
     page,
     selectedLayer,
     showEntryScreen,
+    videoPlayerRef,
     // creator context
     document,
     selectedLayerId,
@@ -197,7 +201,7 @@ export function LookComposerWorkspace({
   ) : null;
 
   const editorContent = (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <View style={[styles.container, { backgroundColor: EditorCanvas }]}>
       {/* ── Crash recovery banner ──────────────────────────────────── */}
       <LookRecoveryBanner
         autosaveStatus={autosaveStatus}
@@ -214,6 +218,7 @@ export function LookComposerWorkspace({
         handleCanvasLayout={handleCanvasLayout}
         document={document}
         page={page}
+        layoutPreviewPage={vm.layoutPreviewPage}
         canvasWidth={canvasWidth}
         canvasHeight={canvasHeight}
         selectedLayerId={selectedLayerId}
@@ -235,12 +240,14 @@ export function LookComposerWorkspace({
         manipulationActiveSV={manipulationActiveSV}
         setIsManipulating={setIsManipulating}
         isInTrashZoneSV={isInTrashZoneSV}
+        videoPlayerRef={videoPlayerRef}
         floatingMenuVisible={floatingMenuVisible}
         isManipulating={isManipulating}
         floatingMenuActions={floatingMenuActions}
         floatingMenuPos={floatingMenuPos}
         editingTextLayerId={editingTextLayerId}
         updateLayer={updateLayer}
+        addLayer={addLayer}
         screenWidth={screenWidth}
         screenHeight={screenHeight}
         isLoadingSourceLook={isLoadingSourceLook}
@@ -287,7 +294,6 @@ export function LookComposerWorkspace({
         chromeFadeStyle={chromeFadeStyle}
         isManipulating={isManipulating}
         sourcePeekThumbs={sourcePeekThumbs}
-        selectedLayerId={selectedLayerId}
         handleOpenItems={handleOpenItems}
         activeToolContext={activeToolContext}
         toolGroups={toolGroups}
@@ -299,6 +305,8 @@ export function LookComposerWorkspace({
         onCanvasListingIds={onCanvasListingIds}
         colors={colors}
         mediaLayers={mediaLayers}
+        includePositionedPhotos={vm.includePositionedPhotos}
+        setIncludePositionedPhotos={vm.setIncludePositionedPhotos}
         mediaAssetUris={mediaAssetUris}
         mediaFocalPoints={mediaFocalPoints}
         allLayouts={allLayouts}

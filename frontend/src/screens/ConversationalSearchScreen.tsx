@@ -478,7 +478,7 @@ export default function ConversationalSearchScreen({ navigation }: Props) {
         {suggestionsLoading ? (
           <View style={localStyles.suggestionSkeletonRow}>
             {[120, 168, 140].map((w) => (
-              <SkeletonBlock key={w} width={w} height={Control.hit} radius={Radius.full} />
+              <SkeletonBlock key={w} width={w} height={Control.row} radius={Radius.full} />
             ))}
           </View>
         ) : (
@@ -733,7 +733,7 @@ const localStyles = StyleSheet.create({
     borderRadius: Radius.full,
     paddingVertical: Space.sm + 2,
     paddingHorizontal: Space.md,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   viewResultsText: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,

@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -19,11 +18,13 @@ import {
   unblockUser,
   getBlockedUsers,
   type BlockedUserEntry } from '../services/profileApi';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BlockedUsers'>;
 
 export default function BlockedUsersScreen({ navigation }: Props) {
   const { show } = useToast();
+  const { t } = useAppTranslation('messaging');
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const blockedIds = useStore((state) => state.blockedUsers);
@@ -61,9 +62,9 @@ export default function BlockedUsersScreen({ navigation }: Props) {
       // Optimistic removal — the effect refetches on `blockedIds` change,
       // but the row should disappear immediately.
       setServerEntries((prev) => prev?.filter((e) => e.userId !== userId) ?? prev);
-      show('Account unblocked', 'success');
+      show(t('blockedUsers.unblocked'), 'success');
     } catch {
-      show('Could not unblock this account. Try again.', 'error');
+      show(t('blockedUsers.unblockError'), 'error');
     } finally {
       setPendingId(null);
     }
@@ -84,7 +85,7 @@ export default function BlockedUsersScreen({ navigation }: Props) {
   }, [entries, query]);
 
   const renderRow = (entry: BlockedUserEntry, isLast: boolean) => {
-    const displayName = entry.displayName || entry.username || 'Account unavailable';
+    const displayName = entry.displayName || entry.username || t('blockedUsers.accountUnavailable');
     return (
       <View
         key={entry.userId}
@@ -110,9 +111,11 @@ export default function BlockedUsersScreen({ navigation }: Props) {
           <Text style={[styles.userName, { color: colors.textPrimary }]} numberOfLines={1}>
             {displayName}
           </Text>
-          <Text style={[styles.userMeta, { color: colors.textMuted }]} numberOfLines={1}>
-            {`@${entry.username}`}
-          </Text>
+          {entry.username ? (
+            <Text style={[styles.userMeta, { color: colors.textMuted }]} numberOfLines={1}>
+              {`@${entry.username}`}
+            </Text>
+          ) : null}
         </View>
 
         <AnimatedPressable
@@ -121,7 +124,7 @@ export default function BlockedUsersScreen({ navigation }: Props) {
           scaleValue={0.96}
           hapticFeedback="light"
           disabled={pendingId !== null}
-          accessibilityLabel={`Unblock ${displayName}`}
+          accessibilityLabel={t('blockedUsers.unblockA11y', { name: displayName })}
           accessibilityRole="button"
           accessibilityState={{
             busy: pendingId === entry.userId,
@@ -130,7 +133,7 @@ export default function BlockedUsersScreen({ navigation }: Props) {
           {pendingId === entry.userId ? (
             <ActivityIndicator size="small" color={colors.textPrimary} />
           ) : (
-            <Text style={[styles.unblockText, { color: colors.textPrimary }]}>Unblock</Text>
+            <Text style={[styles.unblockText, { color: colors.textPrimary }]}>{t('blockedUsers.unblock')}</Text>
           )}
         </AnimatedPressable>
       </View>
@@ -141,8 +144,8 @@ export default function BlockedUsersScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Blocked accounts"
-          subtitle={entries.length > 0 ? `${entries.length} blocked` : 'Accounts that cannot contact you'}
+          title={t('blockedUsers.title')}
+          subtitle={entries.length > 0 ? t('blockedUsers.subtitleCount', { count: entries.length }) : t('blockedUsers.subtitleEmpty')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -152,16 +155,16 @@ export default function BlockedUsersScreen({ navigation }: Props) {
       ) : loadError && serverEntries === null ? (
         <EmptyState
           icon="offline"
-          title="Couldn't load blocked accounts"
-          subtitle="Check your connection and try again."
-          ctaLabel="Retry"
+          title={t('blockedUsers.loadError')}
+          subtitle={t('blockedUsers.loadErrorSub')}
+          ctaLabel={t('common.retry')}
           onCtaPress={() => { setServerEntries(null); setReloadToken((n) => n + 1); }}
         />
       ) : entries.length === 0 ? (
         <EmptyState
           icon="lock"
-          title="You haven't blocked anyone"
-          subtitle="Blocked accounts appear here."
+          title={t('blockedUsers.emptyTitle')}
+          subtitle={t('blockedUsers.emptySub')}
         />
       ) : (
         <>
@@ -172,16 +175,16 @@ export default function BlockedUsersScreen({ navigation }: Props) {
                 style={styles.searchInput}
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Search blocked accounts"
+                placeholder={t('blockedUsers.searchPlaceholder')}
                 placeholderTextColor={colors.textMuted}
-                accessibilityLabel="Search blocked accounts"
+                accessibilityLabel={t('blockedUsers.searchPlaceholder')}
               />
               {query.length > 0 && (
                 <AnimatedPressable
                   onPress={() => setQuery('')}
                   scaleValue={0.9}
                   hapticFeedback="light"
-                  accessibilityLabel="Clear search"
+                  accessibilityLabel={t('inbox.clearSearch')}
                   accessibilityRole="button"
                   style={styles.clearBtn}
                 >
@@ -194,8 +197,8 @@ export default function BlockedUsersScreen({ navigation }: Props) {
           {filteredEntries.length === 0 ? (
             <EmptyState
               icon="search"
-              title="No matches"
-              subtitle="No blocked accounts match your search."
+              title={t('blockedUsers.noMatches')}
+              subtitle={t('blockedUsers.noMatchesSub')}
               density="compact"
             />
           ) : (
@@ -240,7 +243,7 @@ function createStyles(colors: ThemeColors) {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderBottomWidth: StyleSheet.hairlineWidth },
     userRow: {
-      minHeight: Control.hit + Space.lg,
+      minHeight: Control.row + Space.lg,
       marginLeft: Space.md,
       flexDirection: 'row',
       alignItems: 'center',

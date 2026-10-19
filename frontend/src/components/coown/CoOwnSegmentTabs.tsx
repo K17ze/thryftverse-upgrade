@@ -80,7 +80,7 @@ export function CoOwnSegmentTabs({ activeSegment, counts, onSelect }: CoOwnSegme
 
 const styles = StyleSheet.create({
   surface: {
-    minHeight: Control.hit + 6,
+    minHeight: Control.row + 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   },
   tab: {
     minWidth: 0,
-    minHeight: Control.hit + 5,
+    minHeight: Control.row + 5,
     flex: 1,
     paddingHorizontal: Space.xs,
     alignItems: 'center',

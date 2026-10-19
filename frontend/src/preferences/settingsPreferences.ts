@@ -76,6 +76,25 @@ const LANGUAGE_OPTION_TO_LOCALE: Record<string, string> = {
   'Indonesian (ID)': 'id',
 };
 
+/**
+ * Resolve a server-stored locale code ('en', 'pt-BR', 'zh-Hans', …) to the
+ * closest language option. The server's base subtag is compared case-
+ * insensitively; returns null for absent or unsupported values so callers
+ * keep the current selection rather than snapping to a guess.
+ */
+export function resolveLanguageOptionFromLocale(
+  locale: string | null | undefined
+): SupportedLanguageOption | null {
+  if (!locale) return null;
+  const base = locale.trim().toLowerCase().split(/[-_]/)[0];
+  if (!base) return null;
+  return (
+    LANGUAGE_OPTIONS.find(
+      (option) => LANGUAGE_OPTION_TO_LOCALE[option] === base
+    ) ?? null
+  );
+}
+
 export interface QuietHoursSettings {
   enabled: boolean;
   startHour: number; // 0-23
@@ -89,6 +108,10 @@ export interface FilterPreset {
   brands: string[];
   sizes: string[];
   condition: string;
+  /** Optional price bounds (GBP) — a preset named "current filters" must
+   *  capture the full selection, not silently drop the price range. */
+  priceMin?: number | null;
+  priceMax?: number | null;
   createdAt: string;
 }
 

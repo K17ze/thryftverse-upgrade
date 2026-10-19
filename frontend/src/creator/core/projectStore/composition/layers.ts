@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_TEXT_COLOR_RANGES } from '../../../../../modules/thryft-media-export/src/textColorRanges';
 
 // ── Layer payload schemas ──────────────────────────────────────────
 
@@ -101,6 +102,14 @@ export type MaskRef = {
   strokeCount?: number;   // number of manual refinement strokes applied
 };
 
+const TextFillSchema = z.object({
+  space: z.literal('srgb'),
+  r: z.number().min(0).max(1),
+  g: z.number().min(0).max(1),
+  b: z.number().min(0).max(1),
+  a: z.number().min(0).max(1).default(1),
+});
+
 const TextLayerPayloadSchema = z.object({
   text: z.string().min(1).max(500),
   textStyle: z.enum(['headline', 'editorial', 'clean', 'compact', 'handwritten', 'bubble', 'deco', 'poster', 'squeeze', 'signature']).default('clean'),
@@ -108,13 +117,14 @@ const TextLayerPayloadSchema = z.object({
   // text color (spec 06_TEXT_TYPOGRAPHY §1). Optional — the migration
   // function and renderer default to white when absent, preserving
   // backward compat with legacy text layers that only have textColor.
-  fill: z.object({
-    space: z.literal('srgb'),
-    r: z.number().min(0).max(1),
-    g: z.number().min(0).max(1),
-    b: z.number().min(0).max(1),
-    a: z.number().min(0).max(1).default(1),
-  }).optional(),
+  fill: TextFillSchema.optional(),
+  // UTF-16 source offsets match native selection. Empty regions use `fill`.
+  colorRanges: z.array(z.object({
+    start: z.number().int().min(0),
+    end: z.number().int().min(0),
+    fill: TextFillSchema,
+  }).refine(range => range.end > range.start, 'A text color range must contain text'))
+    .max(MAX_TEXT_COLOR_RANGES).optional(),
   // Backward compat: legacy textColor string. Migrated to `fill` on load
   // by migrateTextLayerPayload. Kept optional so old documents validate.
   textColor: z.string().optional(),

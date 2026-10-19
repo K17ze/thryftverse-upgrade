@@ -42,7 +42,12 @@ interface ApiConversationPayload {
   markedUnread?: boolean;
   /** Server-derived count of messages after the viewer's last_read_at. */
   unreadCount?: number;
-  /** Server-derived transaction context (listing/offer/order/protection). */
+  /** Server-derived count of shared media in the conversation — the same
+   *  visibility predicates as GET /conversations/:id/media. Optional: only
+   *  the detail endpoint emits it today. */
+  mediaCount?: number;
+  /** Server-derived transaction context (listing/offer/order/protection)
+   *  plus seller-scoped counterparty commerce history. */
   context?: ConversationContext | null;
 }
 
@@ -365,6 +370,7 @@ function mapApiConversationToApp(
     // count correctly treats NULL as "everything is unread".
     unread: (payload.unreadCount ?? 0) > 0 || payload.unread || (payload.markedUnread ?? false),
     unreadCount: payload.unreadCount ?? 0,
+    mediaCount: typeof payload.mediaCount === 'number' ? payload.mediaCount : undefined,
     messages: resolvedMessages,
     memberRoles: normalizeMemberRoles(payload.memberRoles),
     isMuted: payload.isMuted ?? false,
@@ -940,6 +946,8 @@ export async function fetchConversationFromApi(conversationId: string): Promise<
   botInstalls: { botId: string; installedAt: string; status: string }[];
   createdAt: string;
   updatedAt: string;
+  /** Server-truth shared-media count (same predicates as the media index). */
+  mediaCount?: number;
 }> {
   const payload = await fetchJson<{
     ok: true;
@@ -959,6 +967,7 @@ export async function fetchConversationFromApi(conversationId: string): Promise<
       botInstalls: { botId: string; installedAt: string; status: string }[];
       createdAt: string;
       updatedAt: string;
+      mediaCount?: number;
     };
   }>(`/chat/conversations/${encodeURIComponent(conversationId)}`);
 
@@ -1146,10 +1155,8 @@ export async function updateGroupSettingsOnApi(
   return payload.settings;
 }
 
-export async function fetchConversationMediaFromApi(
-  conversationId: string,
-  options?: { limit?: number; before?: string },
-): Promise<Array<{
+/** A single row of the server media index (GET /chat/conversations/:id/media). */
+export interface ConversationMediaItem {
   id: string;
   mediaUri: string;
   mediaType: 'image' | 'video' | 'document';
@@ -1158,26 +1165,47 @@ export async function fetchConversationMediaFromApi(
   createdAt: string;
   documentName?: string;
   documentMimeType?: string;
-}>> {
-  try {
-    const query = options?.limit ? `?limit=${encodeURIComponent(options.limit)}` : '';
-    const payload = await fetchJson<{
-      ok: true;
-      items: Array<{
-        id: string;
-        mediaUri: string;
-        mediaType: 'image' | 'video' | 'document';
-        posterUri?: string;
-        senderUserId: string | null;
-        createdAt: string;
-        documentName?: string;
-        documentMimeType?: string;
-      }>;
-    }>(`/chat/conversations/${encodeURIComponent(conversationId)}/media${query}`);
-    return payload.items ?? [];
-  } catch {
-    return [];
-  }
+}
+
+/**
+ * One keyset page of the media index. `nextCursor` is the composite
+ * `createdAt|id` cursor to pass back as `before` for the next (older) page;
+ * null once the index is exhausted. Mirrors the /messages `before` contract.
+ */
+export interface ConversationMediaPage {
+  items: ConversationMediaItem[];
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+export async function fetchConversationMediaFromApi(
+  conversationId: string,
+  options?: { limit?: number; before?: string },
+): Promise<ConversationMediaPage> {
+  // Errors propagate — callers own honest error/retry states (shared-media
+  // grid, group info media row). Swallowing a failure as `[]` would collapse
+  // "couldn't load" into "no shared media yet", which lies about the outcome.
+  // `before` accepts the composite `createdAt|id` cursor this endpoint hands
+  // back as `nextCursor`, or a bare media/message id the server resolves to
+  // its (createdAt, id) keyset.
+  const params = new URLSearchParams();
+  if (options?.limit) params.set('limit', String(options.limit));
+  if (options?.before) params.set('before', options.before);
+  const query = params.toString();
+  const payload = await fetchJson<{
+    ok: true;
+    items: ConversationMediaItem[];
+    hasMore?: boolean;
+    nextCursor?: string | null;
+  }>(`/chat/conversations/${encodeURIComponent(conversationId)}/media${query ? `?${query}` : ''}`);
+  return {
+    items: payload.items ?? [],
+    // hasMore/nextCursor are contract fields on the current backend; the ??
+    // guards keep older payloads honest (single page, no cursor) instead of
+    // inventing a cursor the server never issued.
+    hasMore: payload.hasMore ?? false,
+    nextCursor: payload.nextCursor ?? null,
+  };
 }
 
 // ---------------------------------------------------------------------------

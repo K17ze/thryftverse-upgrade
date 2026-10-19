@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   withdrawRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: Space.xxs,
     paddingVertical: Space.sm,
     marginTop: Space.xs },
   withdrawRowText: {
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.md },
   emptyScheduleText: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     letterSpacing: TypographyV2.metaCopy.letterSpacing },
   scheduleList: {

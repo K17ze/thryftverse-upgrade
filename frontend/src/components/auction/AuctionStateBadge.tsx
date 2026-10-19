@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 type AuctionState = 'live' | 'upcoming' | 'ended' | 'cancelled' | 'settled';
 
@@ -27,7 +29,7 @@ export function AuctionStateBadge({ state, compact }: Props) {
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const CONFIG = getConfig(colors);
   const cfg = CONFIG[state] ?? CONFIG.ended;
-  const size = compact ? 18 : 20;
+  const size = compact ? IconSize.sm : IconSize.md;
   return (
     <View
       style={[styles.badge, { backgroundColor: cfg.bg, paddingHorizontal: compact ? Space.sm : Space.md }]}
@@ -36,7 +38,7 @@ export function AuctionStateBadge({ state, compact }: Props) {
       accessibilityLabel={`Auction status: ${cfg.label}`}
     >
       {cfg.dot && <View style={[styles.dot, { width: compact ? 5 : 6, height: compact ? 5 : 6 }]} />}
-      {cfg.icon && <Ionicons name={cfg.icon} size={size} color={cfg.fg} />}
+      {cfg.icon && <AppIcon name={cfg.icon} size={size} color={cfg.fg} />}
       <Text style={[styles.label, { color: cfg.fg, fontSize: TypographyV2.meta.size }]}>{cfg.label}</Text>
     </View>
   );

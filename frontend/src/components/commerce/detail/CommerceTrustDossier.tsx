@@ -3,6 +3,8 @@ import { View, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { Space, Control } from '../../../theme/designTokens';
+import { IconSize } from '../../../theme/iconTokens';
+import { AppIcon } from '../../common/AppIcon';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { formatShortDate } from '../../../utils/dateFormat';
@@ -36,14 +38,15 @@ export function CommerceTrustDossier({
     <>
 
       {/* ── Zone C — Trust facts (max 3) ──
-          Seller rating and dispatch time — the facts a buyer needs
-          to decide whether to keep reading. Condition is already
-          shown in the attribute row above, so it is not repeated
-          here. Full commerce details (protection, returns,
-          authenticity) live in the Shipping & returns section below.
-          Flat rows with hairline separators — no chips, no cards.
-          Each row is one fact with an icon + label, separated by
-          hairlines for clear scanning. */}
+          eBay's at-a-glance ordering: the transactional facts a buyer
+          needs to decide whether to keep reading — seller rating,
+          delivery, returns, buyer protection — before chatter facts
+          like response time. Condition is already shown in the
+          attribute row above, so it is not repeated here. Full
+          commerce detail (carrier, return conditions, authenticity)
+          lives in the Shipping & returns section below. Flat rows
+          with hairline separators — no chips, no cards. Each row is
+          one fact with an icon + label for clear scanning. */}
       {(() => {
         const trustRows: { icon: keyof typeof Ionicons.glyphMap; label: string; dotColor?: string }[] = [];
         // 0. Seller away — holiday mode pauses the shop; checkout and
@@ -71,21 +74,11 @@ export function CommerceTrustDossier({
             icon: 'star',
             label:
               seller.reviewCount != null && seller.reviewCount > 0
-                ? `${seller.rating.toFixed(1)} · ${seller.reviewCount} reviews`
+                ? `${seller.rating.toFixed(1)} · ${seller.reviewCount} ${seller.reviewCount === 1 ? 'review' : 'reviews'}`
                 : `${seller.rating.toFixed(1)} seller rating`,
           });
         }
-        // 3. Response time — "Usually responds in 2h" signal. Gated on
-        // real measured hours: the backend infers responseTimeLabel from
-        // response-rate bands when avgResponseHours is null, and that
-        // inferred label is not a measured response time — do not render it.
-        if (seller?.responseTimeLabel && seller.avgResponseHours != null) {
-          trustRows.push({
-            icon: 'chatbubble-ellipses-outline',
-            label: seller.responseTimeLabel,
-          });
-        }
-        // 4. Delivery — when will it arrive? Only the seller's dispatch
+        // 3. Delivery — when will it arrive? Only the seller's dispatch
         // promise or the emitted shipping method qualify; the contract's
         // estimatedDeliveryStart/End fields are dead (never emitted by the
         // PDP endpoint), so no delivery window is fabricated here.
@@ -104,15 +97,38 @@ export function CommerceTrustDossier({
               : commerce.shippingMethod,
           });
         }
-        // 5. Buyer protection fallback — per research doc M1: when no
-        // seller rating or dispatch time exists, the first viewport
-        // must still carry at least one trust signal. For a
-        // stranger-to-stranger marketplace, buyer protection / escrow
-        // is the baseline trust guarantee.
-        if (trustRows.length === 0 && commerce.protectionPolicy?.available) {
+        // 4. Returns — eBay's at-a-glance strip elevates the positive
+        // returns fact (free_returns icon). A refusal to accept returns
+        // is still truthful but is stated once, in the Shipping &
+        // returns section — it is not a trust signal to elevate here.
+        if (commerce.returnPolicy?.accepted === true) {
+          trustRows.push({
+            icon: 'arrow-undo-outline',
+            label: commerce.returnPolicy.windowDays
+              ? `${commerce.returnPolicy.windowDays}-day returns`
+              : 'Returns accepted',
+          });
+        }
+        // 5. Buyer protection — eBay elevates money-back as an at-a-
+        // glance icon beside delivery/returns; it is also the M1
+        // fallback trust signal for sellers with no reputation yet.
+        if (commerce.protectionPolicy?.available) {
           trustRows.push({
             icon: 'checkmark-circle-outline',
             label: commerce.protectionPolicy.label ?? 'Buyer Protection',
+          });
+        }
+        // 6. Response time — "Usually responds in 2h" signal. Useful but
+        // ranked below the transactional facts, matching eBay's at-a-
+        // glance ordering (delivery/returns/guarantee before chatter).
+        // Gated on real measured hours: the backend infers
+        // responseTimeLabel from response-rate bands when
+        // avgResponseHours is null, and that inferred label is not a
+        // measured response time — do not render it.
+        if (seller?.responseTimeLabel && seller.avgResponseHours != null && Number.isFinite(seller.avgResponseHours) && seller.avgResponseHours >= 0) {
+          trustRows.push({
+            icon: 'chatbubble-ellipses-outline',
+            label: `Usually responds ${seller.responseTimeLabel}`,
           });
         }
         if (trustRows.length === 0) return null;
@@ -130,7 +146,12 @@ export function CommerceTrustDossier({
                 {row.dotColor ? (
                   <View style={[styles.trustFactDot, { backgroundColor: row.dotColor }]} />
                 ) : (
-                  <Ionicons name={row.icon} size={16} color={colors.textSecondary} />
+                  <AppIcon
+                    name={row.icon}
+                    size={IconSize.sm}
+                    color={colors.textSecondary}
+                    decorative
+                  />
                 )}
                 <Text style={[styles.trustFactText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
                   {row.label}
@@ -158,7 +179,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingVertical: Space.sm + 2,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: 'transparent', // overridden inline with theme color
   },

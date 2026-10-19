@@ -242,8 +242,8 @@ const styles = StyleSheet.create({
     paddingVertical: Space.xs,
     borderRadius: Radius.sm },
   blockSizeMd: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xsSm,
     borderRadius: Radius.md },
   dot: {
     width: 6,

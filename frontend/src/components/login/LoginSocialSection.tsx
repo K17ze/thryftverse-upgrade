@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { createLoginScreenStyles } from './loginScreenStyles';
 
@@ -59,7 +60,7 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
             <ActivityIndicator color={colors.textPrimary} size="small" />
           ) : (
             <>
-              <Ionicons name="logo-apple" size={20} color={colors.textPrimary} />
+              <AppIcon name="logo-apple" size={IconSize.md} color="textPrimary" accessible={false} />
               <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>{t('signIn.continueWithApple')}</Text>
             </>
           )}
@@ -79,7 +80,7 @@ export const LoginSocialSection: React.FC<LoginSocialSectionProps> = ({
               <ActivityIndicator color={colors.textPrimary} size="small" />
             ) : (
               <>
-                <Ionicons name="logo-google" size={18} color={colors.textPrimary} />
+                <AppIcon name="logo-google" size={18} color="textPrimary" accessible={false} />
                 <Text style={styles.socialFullText} maxFontSizeMultiplier={1.2}>{t('signIn.continueWithGoogle')}</Text>
               </>
             )}

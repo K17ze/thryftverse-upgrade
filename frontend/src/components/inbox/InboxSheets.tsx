@@ -1,11 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Space, Control, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { ConfirmationSheet } from '../ConfirmationSheet';
 import { ActionSheet } from '../sheets';
 import type { InboxConfirmSheetState, InboxActionSheetState } from '../../hooks/inbox';
@@ -30,6 +31,7 @@ export function InboxSheets({
   onDeleteConversation,
 }: InboxSheetsProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   return (
     <>
       <ConfirmationSheet
@@ -37,7 +39,7 @@ export function InboxSheets({
         onDismiss={onDismissConfirmSheet}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
       />
@@ -48,7 +50,7 @@ export function InboxSheets({
       >
         <View style={styles.actionSheetBody}>
           <Text style={[styles.actionSheetTitle, { color: colors.textPrimary }]}>
-            Conversation
+            {t('inbox.conversationSheetTitle')}
           </Text>
           <View style={[styles.actionSheetList, { borderColor: colors.border }]}>
             <AnimatedPressable
@@ -62,15 +64,15 @@ export function InboxSheets({
               scaleValue={0.98}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel={actionSheet.isMuted ? 'Unmute conversation' : 'Mute conversation'}
+              accessibilityLabel={actionSheet.isMuted ? t('inbox.unmuteConversation') : t('inbox.muteConversation')}
             >
-              <Ionicons
+              <AppIcon
                 name={actionSheet.isMuted ? 'notifications-outline' : 'notifications-off-outline'}
-                size={22}
-                color={colors.brand}
+                size={Control.icon}
+                color="brand"
               />
               <Text style={[styles.actionSheetRowLabel, { color: colors.textPrimary }]}>
-                {actionSheet.isMuted ? 'Unmute' : 'Mute'}
+                {actionSheet.isMuted ? t('muted.unmute') : t('inbox.mute')}
               </Text>
             </AnimatedPressable>
             <View style={[styles.actionSheetDivider, { backgroundColor: colors.border }]} />
@@ -85,15 +87,15 @@ export function InboxSheets({
               scaleValue={0.98}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel={actionSheet.isPinned ? 'Unpin conversation' : 'Pin conversation'}
+              accessibilityLabel={actionSheet.isPinned ? t('inbox.unpinConversation') : t('inbox.pinConversation')}
             >
-              <Ionicons
+              <AppIcon
                 name={actionSheet.isPinned ? 'pin-outline' : 'pin'}
-                size={22}
-                color={colors.brand}
+                size={Control.icon}
+                color="brand"
               />
               <Text style={[styles.actionSheetRowLabel, { color: colors.textPrimary }]}>
-                {actionSheet.isPinned ? 'Unpin' : 'Pin'}
+                {actionSheet.isPinned ? t('inbox.unpin') : t('inbox.pin')}
               </Text>
             </AnimatedPressable>
             <View style={[styles.actionSheetDivider, { backgroundColor: colors.border }]} />
@@ -108,11 +110,11 @@ export function InboxSheets({
               scaleValue={0.98}
               hapticFeedback="medium"
               accessibilityRole="button"
-              accessibilityLabel="Delete conversation"
+              accessibilityLabel={t('inbox.deleteConversation')}
             >
-              <Ionicons name="trash-outline" size={22} color={colors.dangerText} />
+              <AppIcon name="trash-outline" size={Control.icon} color="dangerText" />
               <Text style={[styles.actionSheetRowLabel, { color: colors.dangerText }]}>
-                Delete
+                {t('common.delete')}
               </Text>
             </AnimatedPressable>
           </View>
@@ -123,10 +125,10 @@ export function InboxSheets({
             scaleValue={0.98}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="Cancel"
+            accessibilityLabel={t('common.cancel')}
           >
             <Text style={[styles.actionSheetCancelText, { color: colors.textPrimary }]}>
-              Cancel
+              {t('common.cancel')}
             </Text>
           </AnimatedPressable>
         </View>
@@ -159,7 +161,7 @@ const styles = StyleSheet.create({
     gap: Space.smMd,
     paddingVertical: Space.sm + 4,
     paddingHorizontal: Space.md,
-    minHeight: 44,
+    minHeight: Control.row,
   },
   actionSheetRowLabel: {
     fontSize: TypographyV2.body.size,
@@ -171,7 +173,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: Space.sm,
     borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
   },
   actionSheetCancelText: {

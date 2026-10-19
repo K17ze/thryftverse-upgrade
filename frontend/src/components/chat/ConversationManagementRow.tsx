@@ -7,13 +7,21 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { formatActivityTimestamp } from '../../utils/dateFormat';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
-function resolveIdentity(conversation: Conversation, currentUserId?: string) {
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
+
+function resolveIdentity(
+  conversation: Conversation,
+  currentUserId: string | undefined,
+  t: AppTFunction
+) {
   if (conversation.type === 'group') {
     return {
-      title: conversation.title?.trim() || 'Group conversation',
+      title: conversation.title?.trim() || t('common.untitledGroup'),
       avatar: conversation.avatar || null,
       isGroup: true };
   }
@@ -26,9 +34,22 @@ function resolveIdentity(conversation: Conversation, currentUserId?: string) {
     title:
       participant?.displayName?.trim() ||
       participant?.username?.trim() ||
-      'Conversation',
+      t('common.conversationFallback'),
     avatar: participant?.avatar || conversation.avatar || null,
     isGroup: false };
+}
+
+/**
+ * Shared identity resolution for conversation-management surfaces so the row
+ * and any confirmation copy (delete sheet titles, accessibility labels) name
+ * the same participant the row renders.
+ */
+export function resolveConversationIdentity(
+  conversation: Conversation,
+  currentUserId: string | undefined,
+  t: AppTFunction
+) {
+  return resolveIdentity(conversation, currentUserId, t);
 }
 
 
@@ -60,8 +81,8 @@ export function ConversationManagementRow({
 }) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
-  const identity = resolveIdentity(conversation, currentUserId);
-  const actionColor = destructive ? colors.dangerText : colors.textPrimary;
+  const identity = resolveIdentity(conversation, currentUserId, t);
+  const actionColor = destructive ? 'dangerText' : 'textPrimary';
 
   return (
     <View style={[styles.row, !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle }]}>
@@ -82,10 +103,12 @@ export function ConversationManagementRow({
           />
         ) : (
           <View style={[styles.avatarFallback, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons
+            <AppIcon
               name={identity.isGroup ? 'people-outline' : 'person-outline'}
-              size={20}
-              color={colors.textSecondary}
+              size={IconSize.md}
+              color="textSecondary"
+              opticalCenter
+              accessible={false}
             />
           </View>
         )}
@@ -100,7 +123,7 @@ export function ConversationManagementRow({
             </Text>
           </View>
           <Text style={[styles.preview, { color: colors.textMuted }]} numberOfLines={1}>
-            {conversation.lastMessage?.trim() || 'No messages yet'}
+            {conversation.lastMessage?.trim() || t('common.noMessages')}
           </Text>
         </View>
       </AnimatedPressable>
@@ -114,7 +137,7 @@ export function ConversationManagementRow({
         accessibilityRole="button"
         accessibilityLabel={t('inbox.performAction', { action: actionLabel, title: identity.title })}
       >
-        <Ionicons name={actionIcon} size={20} color={actionColor} />
+        <AppIcon name={actionIcon} size={IconSize.md} color={actionColor} opticalCenter accessible={false} />
       </AnimatedPressable>
       {secondaryActionIcon && secondaryActionLabel && onSecondaryAction ? (
         <AnimatedPressable
@@ -124,12 +147,16 @@ export function ConversationManagementRow({
           scaleValue={0.94}
           hapticFeedback={secondaryDestructive ? 'medium' : 'light'}
           accessibilityRole="button"
-          accessibilityLabel={`${secondaryActionLabel} ${identity.title}`}
+          accessibilityLabel={t('inbox.performSecondaryAction', {
+            action: secondaryActionLabel,
+            title: identity.title })}
         >
-          <Ionicons
+          <AppIcon
             name={secondaryActionIcon}
-            size={19}
-            color={secondaryDestructive ? colors.dangerText : colors.textPrimary}
+            size={IconSize.md}
+            color={secondaryDestructive ? 'dangerText' : 'textPrimary'}
+            opticalCenter
+            accessible={false}
           />
         </AnimatedPressable>
       ) : null}
@@ -191,7 +218,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center' },
   secondaryAction: {
-    width: 44,
+    width: 52,
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center' } });

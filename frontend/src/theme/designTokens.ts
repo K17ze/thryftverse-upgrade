@@ -17,24 +17,49 @@
  * Use these tokens instead of random inline values.
  */
 
+import { IconHitTarget, IconSize } from './iconTokens';
+
 // ============================================================================
-// SPACING SCALE (4px base grid)
+// SPACING SCALE (4px base grid, with the reference stops named beside it)
 // ============================================================================
+// Midpoints of two published rungs compound the two rung names (`smMd`,
+// `xsSm`, `mdLg`, `xlXxl`). A stop that is not such a midpoint takes
+// `<lower rung>Plus` (`smPlus`) and states its evidence in its own comment.
+// The two off-grid stops — 6 and 10 — are registered in
+// src/__tests__/spacingGridContract.test.ts, the same mechanism the shape
+// contract uses for Radius.plate/rail/chat.
 export const Space = {
   /** 2px - Hairline gaps, sub-token adjustments */
   xxs: 2,
   /** 4px - Micro adjustments, icon gaps */
   xs: 4,
+  /** 6px - Midpoint of xs(4) and sm(8). Off the 4px base on purpose: the
+   *  reference applications ship 6dp as a named step (Depop `space_6dp` x35,
+   *  eBay x34, Pinterest x144, Snapchat x90 in the decoded arsc histograms),
+   *  and ~49 call sites here wrote `gap: 6` / `padding: 6` with nothing to
+   *  name it by. Registered off-grid in spacingGridContract. */
+  xsSm: 6,
   /** 8px - Tight spacing, inline elements, grid gaps */
   sm: 8,
+  /** 10px - Between sm(8) and smMd(12) - not a midpoint of two rungs, so the
+   *  pair name would stutter. Depop names `space_10dp` outright, 10dp is
+   *  Snapchat's second most common dimension (x155), and ~17 call sites wrote
+   *  it. Registered off-grid in spacingGridContract. */
+  smPlus: 10,
   /** 12px - Medium-tight spacing, grid gaps, rail gaps */
   smMd: 12,
   /** 16px - Default padding, card padding, section gaps */
   md: 16,
+  /** 20px - Midpoint of md(16) and lg(24). The heaviest missing stop in every
+   *  reference table: Depop x36, eBay x43, Pinterest x135, Snapchat x100. */
+  mdLg: 20,
   /** 24px - Section breaks, major separators */
   lg: 24,
   /** 32px - Major sections, hero spacing */
   xl: 32,
+  /** 40px - Midpoint of xl(32) and xxl(48). All four references use 40dp
+   *  heavily (x22/32/39/76); sheet/panel paddings here wrote it ~11 times. */
+  xlXxl: 40,
   /** 48px - Large hero sections, onboarding */
   xxl: 48 } as const;
 
@@ -42,25 +67,60 @@ export const Space = {
 // BORDER RADIUS (Intentional, consistent shapes)
 // ============================================================================
 export const Radius = {
-  /** 0 - Images (full-bleed), sharp edges */
+  /** 0 - Images (full-bleed), sharp edges. This is the most common shape in every
+   *  reference application: eBay names it `card_corner_radius = 0dp`, and 104 of
+   *  Depop's own shape drawables, 87 of eBay's and 115 of Pinterest's draw a corner
+   *  radius of zero. Media that carries meaning meets the edge. */
   none: 0,
-  /** 4px - Buttons, inputs, small elements */
+  /** 2px - The hairline corner: rounding a small media bar, a skeleton line, a
+   *  gallery thumbnail - a corner that should read as not-quite-sharp without
+   *  becoming a visible shape. Off the four-unit base and registered in the
+   *  shape contract alongside rail/plate/chat. Reference grammar: Pinterest's
+   *  dimen table ships 2dp corner radii (e.g.
+   *  `ad_quiz_results_image_corner_radius`), and five call sites here already
+   *  drew 2px without a name. */
+  xs: 2,
+  /** 4px - Buttons, inputs, small elements. Every published step here is a multiple
+   *  of four, which is also how the references derive theirs: Pinterest ships a
+   *  primitive named `base_rounding_unit` worth 4dp, and its whole rounding system
+   *  (`sema_rounding_*`) is generated from it. */
   sm: 4,
-  /** 8px - Small cards, chips, badges */
+  /** 8px - Small cards, chips, badges. eBay's `corner_radius_medium` is 8dp and
+   *  `rounded_corner_radius` (8dp) is referenced by 41 of its own drawables - the
+   *  single most-used shape value in that application. */
   md: 8,
-  /** 12px - Modals, sheets, medium cards */
+  /** 12px - Grouped content blocks and larger panels: eBay's `corner_radius_large`.
+   *  Not a sheet: a sheet is `Radius.sheet`. */
   lg: 12,
-  /** 16px - Large cards, containers */
+  /** 16px - Inset dialogs and menus that float above the page. eBay's
+   *  `dialog_rounded_corner_radius` is 16dp. */
   xl: 16,
-  /** 20px - Chat bubbles (WhatsApp 2026 fully-rounded look) */
+  /** 20px - Chat bubbles, and capsules generally: eBay's `capsule_corner_radius` is
+   *  20dp. A bubble is a capsule, so the two share one value deliberately. */
   chat: 20,
-  /** 24px - Navigation docks and genuinely dominant panels only */
+  /** 24px - Navigation docks and genuinely dominant panels only. */
   xxl: 24,
-  /** 20px - Sheet top corners (collapses EditorRadius.sheet into Radius). */
-  sheet: 20,
-  /** 18px - Floating rail / dock capsule corners (collapses EditorRadius.rail). */
+  /** A bottom sheet is a takeover surface: it covers the page it came from. eBay's
+   *  `bottom_sheet_corner_radius` is 24dp and 27 of its shape drawables reference it.
+   *  This used to be 20, which was not a value any reference application uses for a
+   *  sheet (Depop puts its sheets at `space_8dp` and eBay at 24) and which contradicted
+   *  the published `sheetDialog` role in surfaceRadiusRules.ts, which mapped "sheet"
+   *  to 12. One surface had two published numbers; 20 belonged to neither.
+   *  Not device-verified: no Android device is connected in this environment. */
+  sheet: 24,
+  /** 18px - Floating rail / dock capsule corners. Kept: it is a rounded bar rather
+   *  than a card, and Pinterest's own radius table includes 18dp. Registered as an
+   *  off-ladder value in the shape contract rather than rounded to a step. */
   rail: 18,
-  /** 999px - Pills, avatars, floating buttons, tags */
+  /** 10px - On-media tool backplates (a 32pt plate with softened corners). A
+   *  rectangle that must read as pressable but not as a card. Depop's own radius
+   *  values include 10dp. Moved here from the deprecated EditorRadius table, which
+   *  held a duplicate copy of every shape token. */
+  plate: 10,
+  /** 999px - Pills, avatars, floating buttons, tags. 999 is what the references write
+   *  for "fully rounded": Pinterest's radius table uses 999dp at twelve named entries.
+   *  React Native clamps a corner to half the shorter side, so one value produces a
+   *  perfect circle at any size and nothing has to be halved by hand. */
   full: 999 } as const;
 
 // ============================================================================
@@ -350,8 +410,14 @@ export const DockConstants = {
   stackedActionHeight: 188,
   /** Primary button height per Design.md button-primary spec (52px) */
   primaryButtonHeight: 52,
-  /** Secondary/quiet button height per Design.md button-quiet spec (44px) */
-  secondaryButtonHeight: 44,
+  /** The quiet button in a dock: the same box as `Control.row` (48pt).
+   *  It used to be 44 - the floor a glyph-only control gets. eBay sizes a text
+   *  button from `ui_ebaybutton_height` = 48dp and Depop from
+   *  `min_touch_area_size` = 48dp, and Design.md's own bands run to 48.
+   *  This table is defined before `Control`, so it states the number rather than
+   *  reading the token. The two dock call sites keep naming this field - a dock's
+   *  arithmetic belongs in one place - and read 48 from it. */
+  secondaryButtonHeight: 48,
   /** Dock top padding — breathing room above action buttons */
   dockTopPadding: 10 } as const;
 
@@ -412,31 +478,153 @@ export const Numeric = {
 // CONTROL GEOMETRY (hit area and visible chrome are deliberately separate)
 // ============================================================================
 export const Control = {
-  /** 44pt legacy default. In practice it is used as a *visible* box size in around 800 places (minHeight/width), which is the opposite of what this comment claimed. Hit-only decisions now derive from IconHitTarget.preferred (48). Separating the visible-box use from the hit-target use is open debt, recorded in the implementation log. */
+  /**
+   * The box a full-width control declares for itself: a list row, a settings
+   * row, a dock button. 48pt, read out of the reference applications' compiled
+   * layouts rather than their resource tables (.flagship/w101/axml-surface-census.py,
+   * 4,126 layouts; every `@dimen` they cite resolved against that same package's
+   * aapt2-decoded table):
+   *   - eBay declares `min_touch_target_unit` = 48dp and uses it 154 times across
+   *     73 layouts (53 of them as `layout_height`, 42 as `minHeight`), plus
+   *     `ui_ebaybutton_height` = 48dp 20 times across 14 layouts.
+   *   - Depop declares `space_48dp` = 48dp and uses it 251 times across 126
+   *     layouts (112 `minHeight`, 82 `layout_height`), plus `min_touch_area_size`
+   *     = 48dp 36 times.
+   *   - Pinterest declares `button_height_large` = 48dp (20 uses) and reaches
+   *     Material's `mtrl_min_touch_target_size` = 48dp 13 times.
+   * In all four packages' dimension tables 48dp is the second most common value
+   * in the 24-72dp band and it outweighs 44dp in every one of them - 52 to 8 in
+   * Depop, 63 to 3 in eBay, 81 to 43 in Pinterest, 73 to 27 in Snapchat, whose
+   * dimension names its build strips (3,809 of 3,864), so that pair of counts is
+   * by value alone. See docs/flagship-elevation/REA-SURFACE-GEOMETRY-2026-10.md.
+   *
+   * This replaced `Control.hit` at 349 `minHeight` declarations and at the
+   * default `minHeight` of FlatRow and FlagshipNavigationRow. Rows stack, so a
+   * taller row does not run into a neighbour; square icon controls did not move,
+   * and the reason is written on `hit`.
+   *
+   * Not looked at on a device - there is no device in this environment. Rows are
+   * 4pt taller than they were, stated here rather than claimed as seen.
+   */
+  row: 48,
+  /** The floor every target must reach.
+   *
+   * For a square icon-only control - a header action, a toolbar glyph - this is
+   * also the right box: the box *is* the minimum target, and what it draws is
+   * smaller (`chrome`, `chromeCompact`). That is what the references do at the
+   * other end of the range too: Pinterest names
+   * `closeup_action_button_size` = 44dp and uses it 25 times across 7 layouts,
+   * `anket_inline_survey_btn_height` = 44dp 10 times, while eBay sizes the same
+   * control from `min_touch_target_unit` = 48dp (`layout_width` 46 uses,
+   * `layout_height` 53). The references disagree, so a control that sits beside
+   * other controls in a bar 52-58pt tall keeps the lower of the two, and the
+   * move to 48 stays open debt rather than a guess made without a device.
+   *
+   * It is not a row height. A full-width control declares `row`. */
   hit: 44,
   /** Compact visible background used only when a control needs containment. */
   chromeCompact: 32,
-  /** Standard visible background used for prominent contained controls. */
+  /** Visible background a contained control draws. Deliberately smaller than the
+   *  box the control declares: a 44pt box with 36pt of chrome reads as a control
+   *  you can press; a 44pt grey square reads as a tile. */
   chrome: 36,
-  /** Standard navigation/action glyph. */
-  icon: 22,
-  /** Compact inline glyph. */
-  iconCompact: 18,
+  /** Standard navigation/action glyph. An alias, not a second answer: the
+   *  number is owned by `IconSize.standard`, which is where a glyph size is
+   *  named. Kept under `Control` because a control reaches for its glyph size
+   *  from its own scale. */
+  icon: IconSize.standard,
+  /** Compact inline glyph. Alias of `IconSize.compact`. */
+  iconCompact: IconSize.compact,
   /** Extra touch area for a control whose only content is a glyph, so that its
    *  target reaches IconHitTarget.preferred (48) - (48 - 18) / 2 = 15 - and
    *  covers the compact glyph and covers `icon` too. This is for glyph-only
    *  controls. 48 is measured here, not inherited: the reference APKs' compiled
    *  resource tables use 48dp far more often than 44dp in the 40-64dp band (52,
-   *  58, 80, 60 entries versus 8, 3, 43, 25). A control that declares its own target box, or that is sized by a text label, does not need this - padding overlaps a neighbour and makes it harder to hit. */
+   *  58, 80, 60 entries versus 8, 3, 43, 25). A control that declares its own target box, or that is sized by a text label, does not need this - padding overlaps a neighbour and makes it harder to hit.
+   *  This is `HitSlop.around(Control.iconCompact)` - the same number, and the
+   *  shape contract test fails if the two ever disagree. */
   glyphHitSlop: 15 } as const;
+
+// ============================================================================
+// TOUCH AREA DERIVATION (a control's box, plus what is left up to the target)
+// ============================================================================
+/**
+ * A touch area is a derived quantity: the box a control draws, plus what is left
+ * between that box and the target every default control meets. `hitSlop={8}` states
+ * the remainder without stating the box, which is how the same kind of control ends
+ * up with 8 on one screen and 10 on another.
+ *
+ * Measured, not assumed. Across this app's own stylesheets
+ * (.flagship/w101/measure-hit-slop.mjs, 682 `hitSlop` call sites) the hand-written
+ * values produced 212 controls whose drawn box plus slop falls below the 44pt floor
+ * this theme already declares: a 16pt glyph given 8pt of slop is a 32pt target, and
+ * nothing at the call site says so. The largest groups - 8pt at 230 sites, 12pt at
+ * 202 - were written as though every small control were the same size.
+ *
+ * The reference applications declare the box instead of padding around it. Depop's
+ * in-app message close button declares `click_area_height = 48dp`; ExoPlayer's
+ * scrubber declares `exo_styled_progress_touch_target_height = 48dp`; Android's own
+ * `abc_action_button_min_height_material` is 48dp. In all four reference APKs the
+ * named touch dimensions are 48dp and they live in the resource table, not in a
+ * layout file. Evidence and how it was decoded:
+ * docs/flagship-elevation/REA-SURFACE-GEOMETRY-2026-10.md.
+ *
+ * `HitSlop.around(<the box the control draws>)` makes the call site state the box
+ * and compute the remainder, so the number carries its own reason and follows the
+ * glyph it belongs to. Where a control's box can be grown rather than padded, grow
+ * the box - `Control.chrome`, `Control.hit` and the icon ramp are the boxes.
+ */
+const HIT_TARGET = IconHitTarget.preferred;
+
+/** What is left between a control that draws `drawnBox` and the target. */
+export const hitSlopFor = (drawnBox: number, target: number = HIT_TARGET): number =>
+  Math.max(0, Math.ceil((target - drawnBox) / 2));
+
+export const HitSlop = {
+  /** 48pt - every reference application's own named touch dimension. */
+  target: HIT_TARGET,
+  /** 44pt - nothing may be smaller than this, and 212 sites currently are. */
+  floor: IconHitTarget.min,
+  /** Prefer the derivation: it follows the box the control actually draws. */
+  around: hitSlopFor,
+  /** Visible control boxes this system ships. */
+  chrome: hitSlopFor(Control.chrome),
+  chromeCompact: hitSlopFor(Control.chromeCompact),
+  icon: hitSlopFor(Control.icon),
+  iconCompact: hitSlopFor(Control.iconCompact),
+  /** Glyph-only controls: a glyph with no box of its own is the box. */
+  glyphMicro: hitSlopFor(IconSize.micro),
+  glyphXs: hitSlopFor(IconSize.xs),
+  glyphSm: hitSlopFor(IconSize.sm),
+  glyphMd: hitSlopFor(IconSize.md),
+  glyphLg: hitSlopFor(IconSize.lg),
+  glyphXl: hitSlopFor(IconSize.xl) } as const;
 
 export const Stroke = {
   /** Subtle separators and grouped-list hairlines. */
   hairline: 0.5,
-  /** Fields and intentionally outlined controls. */
+  /** Fields and intentionally outlined controls. One point is what the references
+   *  write for an outline: Depop's circular-border drawable points its stroke at
+   *  @dimen/space_1dp, 1dp is the dominant named stroke width in Pinterest's table
+   *  (193 entries), and eBay's are written as 1px hairlines - one device pixel,
+   *  deliberately thinner than a dp. Nothing in between: 1.5pt is in no grammar,
+   *  and a 1.5pt ring beside a 1pt field outline is the kind of near-miss that
+   *  makes an interface read as assembled rather than designed. */
   standard: 1,
   /** Selection/focus only; never routine card decoration. */
-  emphasis: 2 } as const;
+  emphasis: 2,
+  /** A ring whose job is to separate media from media, not to outline a control:
+   *  overlapping avatars in a group hero, the cut-out around a skeleton avatar, the
+   *  selected swatch in a colour picker. The chrome grammar above has no role for
+   *  this surface, so nine call sites had been writing 3pt, 4pt and 2.5pt for the
+   *  same thing - three numbers for one purpose, which is the defect, not the
+   *  numbers themselves. The references name these per purpose rather than reusing
+   *  a chrome value: eBay's own resource table carries `partial_error_border_width`,
+   *  `member_chat_filter_counter_icon_stroke_width` and `camera_focus_thickness` as
+   *  named dimensions. This is the same move, at the size the media here needs.
+   *  Three of those nine call sites drew 4pt and one drew 2.5pt; they now draw 3.
+   *  That is a visible change on group-photo stacks and it is not device-verified. */
+  mediaRing: 3 } as const;
 
 // ============================================================================
 // THUMBNAIL & AVATAR SIZES — canonical dimensions for card media and identity
@@ -476,13 +664,13 @@ export const AvatarSize = {
 // ============================================================================
 export const IconGrammar = {
   /** Standard navigation/action glyph. 20–24pt optical band. */
-  standard: 22,
+  standard: IconSize.standard,
   /** Compact inline glyph for metadata rows. 14–18pt optical band. */
-  metadata: 16,
+  metadata: IconSize.sm,
   /** Small badge/indicator glyph. 12–14pt optical band. */
-  badge: 12,
+  badge: IconSize.micro,
   /** Hero/empty-state glyph. 28–32pt optical band. */
-  hero: 28,
+  hero: IconSize.xl,
   /** Outline = default/resting state. Filled = selected/active/saved.
    *  Only filled (selected-state) glyph names belong here — outline names
    *  are the default, not a filled state. Used by semantic state pairs at
@@ -575,10 +763,10 @@ export const ProfileLayout = {
   avatarPublic: 88,
   /** Edit preview avatar — smaller for edit profile sheet */
   avatarEdit: 76,
-  /** Skeleton avatar — matches avatarIdentity */
-  avatarSkeleton: 84,
-  /** Avatar overlap into cover (half the standard avatar) */
-  avatarOverlap: 44,
+  /** Skeleton avatar — matches the rendered seam avatar (Depop avatar_large / profile_image_large_size = 100dp) */
+  avatarSkeleton: 100,
+  /** Avatar overlap into cover — half the rendered 100pt seam avatar */
+  avatarOverlap: 50,
   /** Stats row height in seam composition */
   statsRowHeight: 44,
   /** Tab rail height (44pt touch target per AGENTS.md §13) */
@@ -728,19 +916,21 @@ export const EditorMaterial = {
 export const EditorCanvas = '#0C0C0D';
 
 /**
- * @deprecated Role-based radii for editor chrome. Collapses into `Radius`
- * (Radius.sheet, Radius.rail). Kept for backward compatibility with external
- * consumers; do not add new uses — use `Radius.sheet` / `Radius.rail` instead.
+ * @deprecated Role-based radii for editor chrome. Every value here is now an alias of
+ * the one shape table above, so there is no second place to edit. Kept for backward
+ * compatibility with external consumers; new code uses `Radius.sheet`, `Radius.rail`,
+ * `Radius.plate`, `Radius.full` and the roles in surfaceRadiusRules.ts.
  */
 export const EditorRadius = {
-  /** Sheet top corners (replaces mixed 16/20). */
-  sheet: 20,
-  /** Floating rail / dock capsule corners. */
-  rail: 18,
-  /** Tool backplate (replaces Radius.sm=4 — the biggest "2015" tell). */
-  plate: 10,
-  /** Slider thumbs / pills. */
-  thumb: 999 } as const;
+  /** Sheet top corners. Alias of `Radius.sheet` (24) - it was 20 here and 12 in the
+   *  role table at the same time, which is how one surface ended up with two numbers. */
+  sheet: Radius.sheet,
+  /** Floating rail / dock capsule corners. Alias of `Radius.rail`. */
+  rail: Radius.rail,
+  /** Tool backplate. Alias of `Radius.plate`. */
+  plate: Radius.plate,
+  /** Slider thumbs / pills. Alias of `Radius.full`. */
+  thumb: Radius.full } as const;
 
 /** On-media glyph & text legibility — single source of truth.
  *  Replaces 26+ files of hand-rolled textShadow values with divergent

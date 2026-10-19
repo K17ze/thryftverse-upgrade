@@ -17,7 +17,7 @@ import { SharedTransitionImage } from './SharedTransitionImage';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { isVideoUri } from '../utils/media';
 
-import { Radius } from '../theme/designTokens';
+import { Space,  Radius } from '../theme/designTokens';
 import { Motion } from '../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 const MAX_ZOOM = 4;
@@ -30,12 +30,13 @@ interface ImagePageProps {
   onDoubleTap?: () => void;
   sharedTransitionTag?: string;
   screenWidth: number;
+  pageHeight: number;
 }
 
-function ImagePage({ uri, onDoubleTap, sharedTransitionTag, screenWidth }: ImagePageProps) {
+function ImagePage({ uri, onDoubleTap, sharedTransitionTag, screenWidth, pageHeight }: ImagePageProps) {
   const reducedMotionEnabled = useReducedMotion();
   const { colors } = useAppTheme();
-  const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
+  const styles = React.useMemo(() => createStyles(colors, screenWidth, pageHeight), [colors, screenWidth, pageHeight]);
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
   const translateX = useSharedValue(0);
@@ -73,7 +74,7 @@ function ImagePage({ uri, onDoubleTap, sharedTransitionTag, screenWidth }: Image
       const zoomLevel = Math.max(scale.value, savedScale.value);
       if (zoomLevel > 1) {
         const maxTransX = (screenWidth * (zoomLevel - 1)) / 2;
-        const maxTransY = (screenWidth * (zoomLevel - 1)) / 2;
+        const maxTransY = (pageHeight * (zoomLevel - 1)) / 2;
         const nextX = savedTranslateX.value + e.translationX;
         const nextY = savedTranslateY.value + e.translationY;
         translateX.value = applyRubberBand(nextX, -maxTransX, maxTransX);
@@ -92,7 +93,7 @@ function ImagePage({ uri, onDoubleTap, sharedTransitionTag, screenWidth }: Image
       }
 
       const maxTransX = (screenWidth * (zoomLevel - 1)) / 2;
-      const maxTransY = (screenWidth * (zoomLevel - 1)) / 2;
+      const maxTransY = (pageHeight * (zoomLevel - 1)) / 2;
       const projectedX = translateX.value + e.velocityX * 0.08;
       const projectedY = translateY.value + e.velocityY * 0.08;
       const targetX = clamp(projectedX, -maxTransX, maxTransX);
@@ -152,10 +153,10 @@ function ImagePage({ uri, onDoubleTap, sharedTransitionTag, screenWidth }: Image
   );
 }
 
-function VideoPage({ uri, shouldPlay }: { uri: string; shouldPlay: boolean }) {
+function VideoPage({ uri, shouldPlay, pageHeight }: { uri: string; shouldPlay: boolean; pageHeight: number }) {
   const { colors } = useAppTheme();
   const { width: W } = useWindowDimensions();
-  const styles = React.useMemo(() => createStyles(colors, W), [colors, W]);
+  const styles = React.useMemo(() => createStyles(colors, W, pageHeight), [colors, W, pageHeight]);
   return (
     <View style={styles.page}>
       <Video
@@ -241,12 +242,13 @@ export function ImageViewer({ images, height, onDoubleTap, itemId, onIndexChange
         viewabilityConfig={viewabilityConfig.current}
         renderItem={({ item, index }) => (
           isVideoUri(item) ? (
-            <VideoPage uri={item} shouldPlay={index === activeIndex} />
+            <VideoPage uri={item} shouldPlay={index === activeIndex} pageHeight={resolvedHeight} />
           ) : (
             <ImagePage
               uri={item}
               onDoubleTap={onDoubleTap}
               screenWidth={W}
+              pageHeight={resolvedHeight}
               sharedTransitionTag={index === 0 && itemId ? `image-${itemId}-0` : undefined}
             />
           )
@@ -263,10 +265,13 @@ export function ImageViewer({ images, height, onDoubleTap, itemId, onIndexChange
   );
 }
 
-const createStyles = (colors: ThemeColors, W: number) => StyleSheet.create({
+const createStyles = (colors: ThemeColors, W: number, H: number = W) => StyleSheet.create({
   page: {
+    // Pages are as tall as the viewer's declared height — a square page in a
+    // taller viewport leaves a bare band under the media (the defect the
+    // listing preview hero showed).
     width: W,
-    height: W,
+    height: H,
     backgroundColor: colors.background,
   },
   image: {
@@ -280,7 +285,7 @@ const createStyles = (colors: ThemeColors, W: number) => StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 6,
+    gap: Space.xsSm,
     alignItems: 'center',
   },
   dot: {

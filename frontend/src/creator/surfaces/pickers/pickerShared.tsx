@@ -11,7 +11,9 @@ import {
   Radius,
   Typography,
   Stroke,
-  Elevation } from '../../../theme/designTokens';
+  Elevation,
+  HitSlop
+} from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import {
   useAppTheme,
@@ -39,7 +41,7 @@ export function PickerShell({ title, onClose, children, compact }: { title: stri
     <SheetContainer visible={true} onClose={onClose} compact={compact}>
       <KeyboardAwareScrollView contentContainerStyle={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ maxHeight: '100%' }}>
         <View style={styles.header}>
-          <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}>
             <Ionicons name="close" size={22} color={colors.textSecondary} aria-hidden={true} />
           </PressScale>
           <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
@@ -427,7 +429,7 @@ function createTextPickerStyles(colors: ThemeColors) {
     styleOptionActive: { borderColor: colors.brand, backgroundColor: withAlpha(colors.brand, 0.09), borderWidth: Stroke.emphasis },
     styleOptionText: { fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, color: colors.textPrimary },
     styleOptionTextActive: { color: colors.brand },
-    colorRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+    colorRow: { flexDirection: 'row', gap: Space.smPlus, flexWrap: 'wrap' },
     colorOption: { width: 44, height: 44, borderRadius: Radius.full, borderWidth: Stroke.emphasis, borderColor: 'transparent', ...Elevation.card },
     colorOptionActive: { borderColor: colors.brand, shadowColor: colors.brand, shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: { width: 0, height: 0 }, elevation: 2 },
     colorOptionTransparent: { borderWidth: Stroke.standard, borderColor: colors.border, justifyContent: 'center', alignItems: 'center' },
@@ -435,7 +437,7 @@ function createTextPickerStyles(colors: ThemeColors) {
     alignmentOption: { width: 44, height: 44, borderRadius: Radius.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, justifyContent: 'center', alignItems: 'center' },
     alignmentOptionActive: { borderColor: colors.brand, backgroundColor: withAlpha(colors.brand, 0.08) },
     shapeGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Space.md, paddingVertical: Space.lg, paddingHorizontal: Space.md },
-    shapeOption: { alignItems: 'center', gap: 6, width: 80, paddingVertical: Space.sm },
+    shapeOption: { alignItems: 'center', gap: Space.xsSm, width: 80, paddingVertical: Space.sm },
     shapeLabel: { fontFamily: TypographyV2.meta.fontFamily, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
   });
 }
@@ -592,7 +594,7 @@ function createChipStyles(colors: ThemeColors) {
     brushChip: { width: 48, height: 48, borderRadius: Radius.lg, backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center', marginRight: Space.sm },
     brushChipActive: { backgroundColor: colors.brand },
     // ── Shape preview box ──
-    shapePreviewBox: { width: 56, height: 56, borderRadius: Radius.lg, backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center', marginBottom: 6 },
+    shapePreviewBox: { width: 56, height: 56, borderRadius: Radius.lg, backgroundColor: colors.surfaceAlt, justifyContent: 'center', alignItems: 'center', marginBottom: Space.xsSm },
     // ── GIF category chips ──
     gifCategoryScroll: { marginHorizontal: -Space.md, marginBottom: Space.sm },
     gifCategoryContent: { paddingHorizontal: Space.md, gap: Space.sm },

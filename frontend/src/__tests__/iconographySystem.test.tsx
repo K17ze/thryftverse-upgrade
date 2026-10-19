@@ -69,6 +69,7 @@ describe('Iconography Design Tokens', () => {
     expect(IconSize.lg).toBe(24);
     expect(IconSize.xl).toBe(28);
     expect(IconSize.hero).toBe(32);
+    expect(IconSize.xxl).toBe(40);
     expect(IconSize.display).toBe(48);
   });
 

@@ -10,6 +10,7 @@ import { Space, Radius, FontFamily} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { CreatorLayer, CreatorDocument, CreatorPage } from '../core/projectStore/composition';
+import type { MultiDragCommit } from '../shared/useMultiSelect';
 import { getVisibleLayersSorted, hasFullBleedMedia, isDefaultBackground } from '../core/projectStore/composition';
 // Scene evaluator + render profiles — the single pure owner of scene state.
 // The canvas evaluates the scene once per render and passes resolved
@@ -81,7 +82,7 @@ export interface CreatorCanvasProps {
   // values — the parent only receives the start snapshot request and the
   // final commit, so no per-frame JS bridge traffic during the gesture.
   onMultiDragStart?: () => void;
-  onMultiDragCommit?: (deltaXNorm: number, deltaYNorm: number) => void;
+  onMultiDragCommit?: MultiDragCommit;
   // Context menu actions (long-press). Optional — when omitted the context
   // menu shows only the actions that can be served by onLayerTransformChange.
   onLayerDuplicate?: (layerId: string) => void;
@@ -204,6 +205,7 @@ export function CreatorCanvas({
   const multiDragActive = useSharedValue(0);
   const multiDragOwner = useSharedValue('');
   const multiDragEpoch = useSharedValue(0);
+  const multiDragRegistry = useSharedValue<LayerPositionRegistry>({});
   const multiDrag = useMemo<MultiDragChannel>(
     () => ({
       dx: multiDragDX,
@@ -211,8 +213,9 @@ export function CreatorCanvas({
       active: multiDragActive,
       owner: multiDragOwner,
       epoch: multiDragEpoch,
+      registry: multiDragRegistry,
     }),
-    [multiDragDX, multiDragDY, multiDragActive, multiDragOwner, multiDragEpoch],
+    [multiDragDX, multiDragDY, multiDragActive, multiDragOwner, multiDragEpoch, multiDragRegistry],
   );
   // Registry of each multi-selected layer's position shared values. On
   // multi-drag commit the owner writes every peer's committed position
@@ -405,7 +408,7 @@ export function CreatorCanvas({
           : 0;
         return (
         <LayerRenderer
-          key={layer.id}
+          key={JSON.stringify([document.id, page.id, layer.id])}
           layer={layer}
           siblingLayers={siblingLayersByLayerId.get(layer.id) ?? EMPTY_LAYERS}
           documentType={document.type}

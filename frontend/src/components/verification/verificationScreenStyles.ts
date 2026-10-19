@@ -34,7 +34,7 @@ export function createVerificationScreenStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     marginBottom: Space.xs },
   input: {
-    height: Control.hit,
+    height: Control.row,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     paddingHorizontal: Space.sm,
@@ -44,95 +44,13 @@ export function createVerificationScreenStyles(colors: ThemeColors) {
     flexDirection: 'row',
     gap: Space.sm },
   fieldHalf: { flex: 1 },
-  docOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    padding: Space.sm,
-    borderRadius: Radius.md,
-    borderWidth: Stroke.standard },
-  docOptionText: {
-    flex: 1,
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily },
-  uploadPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.xs,
-    paddingVertical: Space.lg,
-    borderRadius: Radius.md,
-    borderWidth: Stroke.standard,
-    borderColor: colors.border,
-    borderStyle: 'dashed' },
-  uploadText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    textAlign: 'center',
-    paddingHorizontal: Space.md },
-  uploadBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Space.md,
-    paddingVertical: Space.xs,
-    borderRadius: Radius.sm,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: Stroke.standard,
-    borderColor: colors.border,
-    marginTop: Space.xs },
-  uploadBtnRow: {
-    flexDirection: 'row',
-    gap: Space.sm,
-    marginTop: Space.xs },
-  uploadBtnText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textPrimary },
-  uploadPreview: {
-    borderRadius: Radius.md,
-    borderWidth: Stroke.standard,
-    borderColor: colors.border,
-    overflow: 'hidden' },
-  previewImage: {
-    width: '100%',
-    height: 180,
-    backgroundColor: colors.surfaceAlt },
-  previewActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.sm,
-    paddingVertical: Space.sm },
-  previewActionText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily },
-  previewActionDivider: {
-    width: 1,
-    height: 16 },
-  reviewDocumentPreview: {
-    borderRadius: Radius.md,
-    borderWidth: Stroke.standard,
-    borderColor: colors.border,
-    overflow: 'hidden',
-    marginTop: Space.xs },
-  reviewDocumentImage: {
-    width: '100%',
-    height: 120,
-    backgroundColor: colors.surfaceAlt },
-  reviewDocumentInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs,
-    padding: Space.sm },
-  reviewDocumentText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily },
   flowNavRow: {
     flexDirection: 'row',
     gap: Space.sm,
     marginTop: Space.sm },
   flowBackBtn: {
     flex: 1,
-    height: Control.hit,
+    height: Control.row,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     borderColor: colors.border,
@@ -144,7 +62,7 @@ export function createVerificationScreenStyles(colors: ThemeColors) {
     color: colors.textSecondary },
   flowPrimaryBtn: {
     flex: 1,
-    height: Control.hit,
+    height: Control.row,
     borderRadius: Radius.md,
     backgroundColor: colors.brand,
     alignItems: 'center',

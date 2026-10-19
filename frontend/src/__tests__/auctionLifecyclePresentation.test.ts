@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   resolveAuctionPresentationState,
+  resolveExtensionState,
   type AuctionDetailInput,
   type AuctionPresentationLabel,
 } from '../utils/auctionDetailLogic';
@@ -614,5 +615,80 @@ describe('type-level verification — lifecycle state coverage', () => {
     expect(states).toContain('won');
     expect(states).toContain('seller');
     expect(states).toContain('outbid');
+  });
+});
+
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// resolveExtensionState - anti-sniping / extended-bidding grammar
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// eBay-parity three states: 'none' (silent), 'may_extend' (a bid inside
+// the trigger window WILL move the close), 'extended' (a committed bid
+// already moved it). The resolver reads only the authoritative
+// extensionCount + antiSniping config - it never invents extension.
+
+describe('resolveExtensionState - extended bidding', () => {
+  const armedAntiSniping = {
+    enabled: true,
+    windowSeconds: 300,
+    extensionSeconds: 300,
+    maxExtensions: 10,
+  };
+
+  it('live lot inside the trigger window reports may_extend', () => {
+    const auction = makeAuctionInput({ antiSniping: armedAntiSniping, extensionCount: 0 });
+    const state = resolveExtensionState(auction, { effectiveState: 'live', msToEnd: 120_000 });
+    expect(state).toBe('may_extend');
+  });
+
+  it('live lot outside the trigger window stays silent', () => {
+    const auction = makeAuctionInput({ antiSniping: armedAntiSniping, extensionCount: 0 });
+    const state = resolveExtensionState(auction, { effectiveState: 'live', msToEnd: 600_000 });
+    expect(state).toBe('none');
+  });
+
+  it('a lot that has been extended reports extended - a persistent fact', () => {
+    const auction = makeAuctionInput({ antiSniping: armedAntiSniping, extensionCount: 2 });
+    expect(resolveExtensionState(auction, { effectiveState: 'live', msToEnd: 120_000 })).toBe('extended');
+    // Even outside the window - the lot WAS extended; the state is
+    // historical truth, not a per-viewer claim.
+    expect(resolveExtensionState(auction, { effectiveState: 'live', msToEnd: 3_600_000 })).toBe('extended');
+  });
+
+  it('non-live lots never surface extension state', () => {
+    const auction = makeAuctionInput({ antiSniping: armedAntiSniping, extensionCount: 0 });
+    for (const effectiveState of ['upcoming', 'ended', 'cancelled', 'settled', 'awaiting_payment'] as AuctionEffectiveState[]) {
+      expect(resolveExtensionState(auction, { effectiveState, msToEnd: 120_000 })).toBe('none');
+    }
+  });
+
+  it('disabled anti-sniping never reports may_extend', () => {
+    const auction = makeAuctionInput({
+      antiSniping: { ...armedAntiSniping, enabled: false },
+      extensionCount: 0,
+    });
+    expect(resolveExtensionState(auction, { effectiveState: 'live', msToEnd: 120_000 })).toBe('none');
+  });
+
+  it('null anti-sniping config stays silent', () => {
+    const auction = makeAuctionInput({ antiSniping: null, extensionCount: 0 });
+    expect(resolveExtensionState(auction, { effectiveState: 'live', msToEnd: 120_000 })).toBe('none');
+  });
+
+  it('a spent cap inside the window does not promise may_extend', () => {
+    // extensionCount 0 + maxExtensions 0: the armed check fails, so a
+    // bid would NOT extend - the surface must not claim it might.
+    const auction = makeAuctionInput({
+      antiSniping: { ...armedAntiSniping, maxExtensions: 0 },
+      extensionCount: 0,
+    });
+    expect(resolveExtensionState(auction, { effectiveState: 'live', msToEnd: 120_000 })).toBe('none');
+  });
+
+  it('an uncapped live lot with zero extensionSeconds stays silent', () => {
+    const auction = makeAuctionInput({
+      antiSniping: { ...armedAntiSniping, extensionSeconds: 0 },
+      extensionCount: 0,
+    });
+    expect(resolveExtensionState(auction, { effectiveState: 'live', msToEnd: 120_000 })).toBe('none');
   });
 });

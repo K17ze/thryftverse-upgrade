@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily,
   },
   measure: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
-  action: { minHeight: Control.hit, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: Space.md },
+  action: { minHeight: Control.row, justifyContent: 'center', alignSelf: 'flex-start', paddingRight: Space.md },
   actionLabel: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,

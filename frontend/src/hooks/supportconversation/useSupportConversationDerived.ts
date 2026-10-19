@@ -2,6 +2,7 @@ import type {
   SupportConversation,
   ConversationOwnershipState,
   SupportContextKind } from '../../contracts/support';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   headerSubtitleFor,
   resolveSupportContext,
@@ -31,11 +32,12 @@ export function useSupportConversationDerived({
   conversation,
   routeContextKind,
   routeContextId }: UseSupportConversationDerivedOptions): SupportConversationDerived {
+  const { t } = useAppTranslation('support');
   const ownershipState: ConversationOwnershipState = conversation?.ownershipState ?? 'ai_active';
   const canRequestHandoff = ownershipState === 'ai_active';
-  const title = conversation?.title ?? 'Support';
-  const headerSubtitle = headerSubtitleFor(ownershipState);
-  const context = resolveSupportContext(conversation, routeContextKind, routeContextId);
+  const title = conversation?.title ?? t('conversation.screenTitle');
+  const headerSubtitle = headerSubtitleFor(ownershipState, t);
+  const context = resolveSupportContext(conversation, routeContextKind, routeContextId, t);
 
   return {
     ownershipState,

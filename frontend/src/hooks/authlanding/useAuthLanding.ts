@@ -9,6 +9,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Linking from 'expo-linking';
 import { useStore } from '../../store/useStore';
 import { consumeMagicLink, loginWithAppleIdentityToken, loginWithGoogleIdToken, type MagicLinkConsumeError } from '../../services/authApi';
+import { authFailureMessage, isAuthTransportError } from '../../components/login/loginViewModels';
 import { isPasskeySupported, loginWithPasskey } from '../../services/passkeyApi';
 import { useAppleSignInAvailability } from '../login/useAppleSignInAvailability';
 
@@ -121,6 +122,10 @@ export function useAuthLanding() {
           setMagicLinkTwoFactorCode('');
           setMagicLinkRecoveryCode('');
           setMagicLinkUseRecovery(false);
+        } else if (isAuthTransportError(magicLinkError)) {
+          // Offline / rate-limited — name the real failure instead of
+          // blaming the link.
+          setAuthError(authFailureMessage(magicLinkError, magicLinkError.message));
         } else {
           setAuthError(t('errors.magicLinkFailed', { message: (error as Error).message }));
         }
@@ -168,7 +173,7 @@ export function useAuthLanding() {
     } catch (error) {
       // Token is not consumed on TWO_FACTOR_REQUIRED — keep it so the
       // user can retry with a corrected code.
-      setMagicLinkTwoFactorError((error as Error).message || t('twoFactor.verifyFailed'));
+      setMagicLinkTwoFactorError(authFailureMessage(error, t('twoFactor.verifyFailed')));
     } finally {
       setIsMagicLinkTwoFactorVerifying(false);
     }
@@ -237,7 +242,13 @@ export function useAuthLanding() {
         setTwoFactorEnabled(result.user.twoFactorEnabled);
         navigation.replace('MainTabs');
       } catch (error) {
-        setAuthError(t('errors.googleFailed', { message: (error as Error).message }));
+        // Offline / rate-limited failures name themselves rather than
+        // blaming the Google hand-off.
+        setAuthError(
+          isAuthTransportError(error)
+            ? authFailureMessage(error, (error as Error).message)
+            : t('errors.googleFailed', { message: (error as Error).message }),
+        );
       } finally {
         setSocialLoading(null);
       }
@@ -320,7 +331,11 @@ export function useAuthLanding() {
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code !== 'ERR_REQUEST_CANCELED') {
-        setAuthError(t('errors.appleFailed', { message: (error as Error).message }));
+        setAuthError(
+          isAuthTransportError(error)
+            ? authFailureMessage(error, (error as Error).message)
+            : t('errors.appleFailed', { message: (error as Error).message }),
+        );
       }
     } finally {
       setSocialLoading(null);

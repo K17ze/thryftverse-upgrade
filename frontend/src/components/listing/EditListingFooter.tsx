@@ -205,7 +205,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    gap: 6 },
+    gap: Space.xsSm },
   saveBtnSuccess: {
     backgroundColor: colors.success },
   saveBtnWarning: {

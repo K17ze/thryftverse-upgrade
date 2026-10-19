@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, Control } from '../../theme/designTokens';
+import { Space, FontFamily, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface Props {
@@ -19,7 +19,7 @@ function CheckoutHeaderBase({ onClose, closeAccessibilityLabel }: Props) {
       <Pressable
         style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
         onPress={onClose}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}
         accessibilityRole="button"
         accessibilityLabel={closeAccessibilityLabel}
       >

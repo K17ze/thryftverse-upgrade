@@ -13,11 +13,13 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
+import { useToast } from '../context/ToastContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useSavedSearchAlerts } from '../hooks/useSavedSearchAlerts';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { EmptyState } from '../components/EmptyState';
-import { Typography, Space, Radius, Stroke } from '../theme/designTokens';
+import { Typography, Space, Radius, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SavedSearches'>;
@@ -37,6 +39,8 @@ function relativeTime(isoTs?: string): string | null {
 
 export default function SavedSearchesScreen({ navigation }: Props) {
   const { colors, isDark } = useAppTheme();
+  const { show: showToast } = useToast();
+  const { t } = useAppTranslation('closet');
   const savedSearches = useStore((s) => s.savedSearches);
   const removeSavedSearch = useStore((s) => s.removeSavedSearch);
   const toggleSavedSearchAlerts = useStore((s) => s.toggleSavedSearchAlerts);
@@ -115,9 +119,29 @@ export default function SavedSearchesScreen({ navigation }: Props) {
     );
   };
 
+  // Depop destructive grammar: deleting a saved search asks first
+  // ("Are you sure you want to delete this saved search?",
+  // saved_search_delete_description), then confirms ("Saved search
+  // deleted", saved_search_deleted). A one-tap trash icon with no
+  // confirmation loses an alert pipeline the user deliberately built.
   const handleRemoveSearch = (id: string) => {
-    removeSavedSearch(id).catch(() =>
-      Alert.alert('Couldn’t remove saved search', 'Check your connection and try again.')
+    Alert.alert(
+      t('searches.deleteTitle'),
+      t('searches.deleteBody'),
+      [
+        { text: t('common:buttons.cancel'), style: 'cancel' },
+        {
+          text: t('common:buttons.delete'),
+          style: 'destructive',
+          onPress: () => {
+            removeSavedSearch(id)
+              .then(() => showToast(t('searches.deleted'), 'success'))
+              .catch(() =>
+                Alert.alert('Couldn’t remove saved search', 'Check your connection and try again.')
+              );
+          },
+        },
+      ]
     );
   };
 
@@ -260,7 +284,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40, flexGrow: 1 }}
+        contentContainerStyle={{ paddingBottom: Space.xlXxl, flexGrow: 1 }}
       >
         {savedSearches.length === 0 ? (
           <EmptyState
@@ -324,7 +348,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                   <Pressable
                     style={styles.searchMain}
                     onPress={() => handleSearchPress(search)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 8, right: 8 }}
                     accessibilityLabel={`Search for ${search.query}${newCount > 0 ? `, ${newCount} new matches` : ''}`}
                     accessibilityRole="button"
                   >

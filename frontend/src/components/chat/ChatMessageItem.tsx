@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { HitSlop } from '../../theme/designTokens';
 
 import {
   View,
@@ -372,7 +373,7 @@ export function ChatMessageItem({
           onPress={() => onToggleMessageSelection(msg.id)}
           activeOpacity={0.7}
           hapticFeedback="light"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={HitSlop.around(14)}
           accessibilityRole="button"
           accessibilityLabel={
             selectedMessageIds.has(msg.id)

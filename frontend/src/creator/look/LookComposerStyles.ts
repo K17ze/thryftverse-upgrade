@@ -58,7 +58,7 @@ export const lookComposerStyles = StyleSheet.create({
   topCenter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.xsSm,
     flex: 1,
     justifyContent: 'center' },
   doneText: {
@@ -133,7 +133,7 @@ export const lookComposerStyles = StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     marginTop: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderWidth: Stroke.standard,
     borderRadius: Radius.md },
   aiEffectsBtnText: {
@@ -149,8 +149,6 @@ export const lookComposerStyles = StyleSheet.create({
     zIndex: 100 },
   bottomBar: {
     paddingVertical: Space.xs },
-  toolRail: {
-    flex: 1 },
   // ── Layout panel ──
   layoutPanel: {
     maxHeight: '70%' },

@@ -193,8 +193,10 @@ describe('startOnDeviceVideoSave — the session', () => {
     }));
 
     const started = startOnDeviceVideoSave(lookDoc([mediaLayer()]), 'page_1', { quality: 'feed', jobId: 'j' });
-    // Let the request build resolve, then stop.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The commit boundary yields to the UI before the encode starts (the
+    // split-yield stage seam), so a fixed sleep races the request build —
+    // wait until the native session is actually running, then stop it.
+    await vi.waitFor(() => { expect(exportVideoMock).toHaveBeenCalled(); });
     started.cancel();
 
     await expect(started.promise).rejects.toEqual({ type: 'cancelled' });

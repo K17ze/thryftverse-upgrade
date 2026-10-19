@@ -5,7 +5,6 @@ import {
   StyleSheet,
   RefreshControl,
   ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
@@ -20,9 +19,11 @@ import {
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import { FlashList } from '@shopify/flash-list';
 
-import { Space, Radius, Stroke } from '../theme/designTokens';
+import { Space, Radius, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { t } from '../i18n';
 
@@ -104,8 +105,27 @@ export default function SavedAddressesScreen({ navigation }: Props) {
         if (isRefresh) {
           show(parsed.message, 'error');
         }
-        // Fall back to store-only address if backend fails
-        if (savedAddress) {
+        // Fall back to the locally cached address only when it can populate
+        // the list honestly — claiming 'populated' with an empty array
+        // renders "0 addresses" plus a blank list, a fabricated state.
+        if (savedAddress && addresses.length === 0) {
+          setAddresses([{
+            id: savedAddress.id ?? -1,
+            userId: currentUser?.id ?? '',
+            name: savedAddress.name,
+            streetAddress: savedAddress.streetAddress,
+            apartment: savedAddress.apartment,
+            city: savedAddress.city,
+            region: savedAddress.region,
+            postalCode: savedAddress.postalCode,
+            countryCode: savedAddress.countryCode,
+            country: savedAddress.country,
+            isDefault: savedAddress.isDefault ?? false,
+            createdAt: '',
+            updatedAt: '',
+          }]);
+          setLoadState('populated');
+        } else if (addresses.length > 0) {
           setLoadState('populated');
         } else {
           setLoadState('error');
@@ -114,7 +134,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
         setIsRefreshing(false);
       }
     },
-    [currentUser?.id, savedAddress, saveAddress, clearSavedAddress, show]
+    [currentUser?.id, savedAddress, addresses.length, saveAddress, clearSavedAddress, show]
   );
 
   useEffect(() => {
@@ -208,7 +228,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
               <View style={styles.addressCardHeaderLeft}>
                 {isDefault ? (
                   <View style={[styles.defaultBadge, { backgroundColor: colors.brandSubtle }]}>
-                    <Ionicons name="checkmark-circle-outline" size={11} color={colors.brand} />
+                    <AppIcon name="checkmark-circle-outline" size={IconSize.micro} color="brand" opticalCenter accessible={false} />
                     <Text style={[styles.defaultBadgeText, { color: colors.brand }]}>DEFAULT</Text>
                   </View>
                 ) : null}
@@ -226,7 +246,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
                 </AnimatedPressable>
                 <AnimatedPressable
                   onPress={() => handleDelete(address)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
                   scaleValue={0.95}
                   hapticFeedback="light"
                   disabled={isDeleting}
@@ -236,7 +256,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
                   {isDeleting ? (
                     <ActivityIndicator size="small" color={colors.dangerText} />
                   ) : (
-                    <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
+                    <AppIcon name="trash-outline" size={IconSize.sm} color="dangerText" opticalCenter accessible={false} />
                   )}
                 </AnimatedPressable>
               </View>
@@ -286,7 +306,7 @@ export default function SavedAddressesScreen({ navigation }: Props) {
               accessibilityRole="button"
               accessibilityLabel="Add new address"
             >
-              <Ionicons name="add" size={22} color={colors.textPrimary} />
+              <AppIcon name="add" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
             </AnimatedPressable>
           }
         />
@@ -449,7 +469,7 @@ const styles = StyleSheet.create({
   addressLine: {
     fontSize: TypographyV2.bodyCopy.size,
     fontFamily: TypographyV2.bodyCopy.fontFamily,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     letterSpacing: TypographyV2.bodyCopy.letterSpacing },
   addressDetail: {
     fontSize: TypographyV2.meta.size,
@@ -460,7 +480,7 @@ const styles = StyleSheet.create({
   listFootnote: {
     fontSize: TypographyV2.metaCopy.size,
     fontFamily: TypographyV2.metaCopy.fontFamily,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     letterSpacing: TypographyV2.metaCopy.letterSpacing,
     textAlign: 'center',
     marginTop: Space.sm,

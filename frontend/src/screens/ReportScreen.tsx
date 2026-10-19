@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -51,6 +51,19 @@ export default function ReportScreen({ navigation, route }: Props) {
   const { selectedReason, setSelectedReason, details, setDetails, canSubmit } =
     useReportForm({ targetId, isSubmitting, isUploading });
 
+  /**
+   * One key per form session. The backend resolves `reportId` on a duplicate
+   * key, so a retry after a failed submission MUST reuse this value — minting
+   * a fresh key per attempt would create duplicate reports.
+   */
+  const idempotencyKey = useRef(
+    `rpt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`,
+  ).current;
+
+  // A UGC report without a subject type cannot be routed to a real endpoint —
+  // fail closed rather than mis-filing it as a listing report.
+  const routeMissingSubject = type === 'ugc' && !ugcSubjectType;
+
   const handleSubmit = useCallback(async () => {
     if (!canSubmit || !selectedReason || !targetId) return;
     const evidenceUris = attachedEvidenceUris(evidenceItems);
@@ -58,7 +71,13 @@ export default function ReportScreen({ navigation, route }: Props) {
     const detailsParam = details.trim() || undefined;
     const succeeded = await submit(async () => {
       if (type === 'user') {
-        return reportUser(targetId, selectedReason, detailsParam, evidenceParam);
+        return reportUser(
+          targetId,
+          selectedReason,
+          detailsParam,
+          evidenceParam,
+          idempotencyKey,
+        );
       }
       if (type === 'group') {
         return reportConversationOnApi(
@@ -66,7 +85,7 @@ export default function ReportScreen({ navigation, route }: Props) {
           selectedReason,
           detailsParam,
           undefined,
-          undefined,
+          idempotencyKey,
           evidenceParam,
         );
       }
@@ -76,13 +95,16 @@ export default function ReportScreen({ navigation, route }: Props) {
           targetId,
           selectedReason as UgcReportReason,
           detailsParam,
+          evidenceParam,
+          idempotencyKey,
         );
       }
       return reportListing(
         targetId,
         selectedReason as ListingReportReason,
         detailsParam,
-        evidenceParam
+        evidenceParam,
+        idempotencyKey,
       );
     }, { targetId, reason: selectedReason });
     if (succeeded) markEvidenceSubmitted();
@@ -94,6 +116,7 @@ export default function ReportScreen({ navigation, route }: Props) {
     ugcSubjectType,
     details,
     evidenceItems,
+    idempotencyKey,
     submit,
     markEvidenceSubmitted,
   ]);
@@ -123,7 +146,7 @@ export default function ReportScreen({ navigation, route }: Props) {
     );
   }
 
-  if (!targetId) {
+  if (!targetId || routeMissingSubject) {
     return (
       <FlagshipScreen
         header={

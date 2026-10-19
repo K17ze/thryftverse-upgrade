@@ -7,18 +7,21 @@ import {
   useWindowDimensions,
   Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
-import { Space, DockConstants, Radius, Control, Stroke } from '../theme/designTokens';
+import { Space, DockConstants, Radius, Control, Scrim, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useStore } from '../store/useStore';
 import { haptics } from '../utils/haptics';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import { ImageViewer } from '../components/ImageViewer';
+import { CommerceSpecTable, type CommerceSpecRowItem } from '../components/commerce/detail/CommerceSpecTable';
 import { ListingIdentityBlock } from '../components/listing/ListingIdentityBlock';
 import { ListingPreviewFooter } from '../components/listing/ListingPreviewFooter';
 import { CachedImage } from '../components/CachedImage';
@@ -38,7 +41,7 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
   const styles = useMemo(() => createStyles(colors, SCREEN_W, HERO_HEIGHT), [colors, SCREEN_W, HERO_HEIGHT]);
 
   const photos = preview?.photos ?? [];
-  const title = preview?.title?.trim() || 'Untitled listing';
+  const title = preview?.title?.trim() || t('preview.untitled');
   const hasRealTitle = !!preview?.title?.trim();
   const priceText = preview?.price != null
     ? formatFromFiat(preview.price, 'GBP', { displayMode: 'fiat' })
@@ -48,35 +51,54 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
     : null;
   const hasDiscount = priceText != null && originalPriceText != null && preview!.originalPrice! > (preview!.price ?? 0);
 
-  const specs = useMemo(() => {
-    const rows: { label: string; value: string }[] = [];
-    if (preview?.size) rows.push({ label: 'Size', value: preview.size });
-    if (preview?.condition) rows.push({ label: 'Condition', value: preview.condition });
-    if (preview?.category) rows.push({ label: 'Category', value: preview.category });
-    if (preview?.brand) rows.push({ label: 'Brand', value: preview.brand });
+  const specs = useMemo<CommerceSpecRowItem[]>(() => {
+    const rows: CommerceSpecRowItem[] = [];
+    if (preview?.size) rows.push({ key: 'size', label: t('preview.spec.size'), value: preview.size });
+    if (preview?.condition) rows.push({ key: 'condition', label: t('preview.spec.condition'), value: preview.condition });
+    if (preview?.category) rows.push({ key: 'category', label: t('preview.spec.category'), value: preview.category });
+    if (preview?.brand) rows.push({ key: 'brand', label: t('preview.spec.brand'), value: preview.brand });
     if (preview?.shippingMethod) {
       const method = preview.shippingMethod.charAt(0).toUpperCase() + preview.shippingMethod.slice(1);
-      const payer = preview.shippingPayer === 'seller' ? 'Free shipping' : 'Buyer pays';
-      rows.push({ label: 'Shipping', value: `${method} · ${payer}` });
+      const payer = preview.shippingPayer === 'seller' ? t('preview.freeShipping') : t('preview.buyerPays');
+      rows.push({ key: 'shipping', label: t('preview.spec.shipping'), value: `${method} · ${payer}` });
     } else {
-      rows.push({ label: 'Shipping', value: 'Confirmed at checkout' });
+      rows.push({ key: 'shipping', label: t('preview.spec.shipping'), value: t('preview.checkoutConfirmed') });
     }
     return rows;
   }, [preview]);
 
+  const shippingRows = useMemo<CommerceSpecRowItem[]>(() => [
+    {
+      key: 'shippingMethod',
+      label: t('preview.spec.shippingMethod'),
+      value: preview?.shippingMethod
+        ? preview.shippingMethod.charAt(0).toUpperCase() + preview.shippingMethod.slice(1)
+        : t('preview.checkoutConfirmed'),
+    },
+    {
+      key: 'shippingCost',
+      label: t('preview.spec.shippingCost'),
+      value: preview?.shippingPayer === 'seller'
+        ? t('preview.freeShipping')
+        : preview?.shippingPayer === 'buyer'
+        ? t('preview.buyerPays')
+        : t('preview.checkoutConfirmed'),
+    },
+    {
+      key: 'payment',
+      label: t('preview.spec.payment'),
+      value: t('preview.paymentVia'),
+    },
+  ], [preview]);
+
   const description = preview?.description?.trim();
-  const sellerName = currentUser?.displayName || currentUser?.username || 'You';
+  const sellerName = currentUser?.displayName || currentUser?.username || t('preview.you');
   const sellerAvatar = currentUser?.avatar || null;
 
   const handleBack = () => {
     haptics.press();
     navigation.goBack();
   };
-
-  const modeLabel =
-    preview.listingMode === 'auction' ? 'Auction' :
-    preview.listingMode === 'co_own' ? 'Co-Own' :
-    'Fixed price';
 
   return (
     <View style={styles.container}>
@@ -93,29 +115,43 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
               onIndexChange={() => {}}
             />
           ) : (
-            <View style={[styles.heroWrap, styles.heroEmpty]}>
-              <Ionicons name="image-outline" size={48} color={colors.textMuted} />
-              <Text style={styles.heroEmptyText}>No photos added</Text>
+            <View style={styles.heroEmpty}>
+              <AppIcon name="image" size={IconSize.display} color="textMuted" opticalCenter accessible={false} />
+              <Text style={styles.heroEmptyText}>{t('preview.noPhotos')}</Text>
             </View>
           )}
 
-          {/* Top scrim + floating controls */}
-          <View style={styles.topScrim} />
+          {/* Top scrim — Scrim.top grammar (codebase convention:
+              expo-linear-gradient fading to transparent), not a solid band. */}
+          <LinearGradient
+            colors={Scrim.top.colors}
+            locations={Scrim.top.locations}
+            style={[
+              styles.topScrim,
+              { height: Math.max(insets.top, 20) + Control.hit + Space.lg },
+            ]}
+            pointerEvents="none"
+            accessibilityElementsHidden
+          />
           <View style={[styles.floatingHeader, { paddingTop: Math.max(insets.top, 20) }]}>
             <Pressable
               style={({ pressed }) => [styles.controlBtn, pressed && { opacity: 0.6 }]}
               onPress={handleBack}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={{ top: HitSlop.around(Control.hit), bottom: HitSlop.around(Control.hit), left: 12, right: 12 }}
               accessibilityRole="button"
-              accessibilityLabel="Go back"
+              accessibilityLabel={t('preview.goBack')}
             >
-              <Ionicons name="arrow-back" size={24} color={colors.surface} />
+              {/* 44pt transparent target; the visible plate is the smaller
+                  scrim circle (CameraLensStrip grammar). */}
+              <View style={styles.controlBtnPlate}>
+                <AppIcon name="back" size={IconSize.lg} color="scrimTextPrimary" opticalCenter accessible={false} />
+              </View>
             </Pressable>
           </View>
 
-          {/* PREVIEW indicator */}
+          {/* PREVIEW indicator — mediaOverlayScrim plate on the hero. */}
           <View style={styles.previewBadge}>
-            <Text style={styles.previewBadgeText}>PREVIEW</Text>
+            <Text style={styles.previewBadgeText}>{t('preview.badge')}</Text>
           </View>
         </View>
 
@@ -130,56 +166,45 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
           />
 
         {!hasRealTitle && (
-          <Text style={styles.authoringHint}>Untitled listing — add a title before publishing.</Text>
+          <Text style={styles.authoringHint}>{t('preview.untitledHint')}</Text>
         )}
         </View>
 
         {/* ── 3. PURCHASE CONTEXT ── */}
         <View>
           <View style={styles.contextRow}>
-            <Ionicons name="information-circle-outline" size={14} color={colors.textMuted} />
+            <AppIcon name="info" size={IconSize.xs} color="textMuted" opticalCenter accessible={false} />
             <Text style={styles.contextText}>
-              Payment and delivery options are confirmed at checkout.
+              {t('preview.checkoutNote')}
             </Text>
           </View>
         </View>
 
-        {/* ── 4. SPECIFICATIONS ── */}
+        {/* ── 4. SPECIFICATIONS ──
+            eBay vi_pages_labels_values_table grammar: flat canvas, hairline
+            separators, label ~65% / value ~35% — no boxed border. */}
         {specs.length > 0 && (
           <View style={styles.sectionGroup}>
-            <Text style={styles.sectionHeading}>Specifications</Text>
-            <View style={styles.specGrid}>
-              {specs.map((spec, i) => (
-                <View
-                  key={spec.label}
-                  style={[
-                    styles.specRow,
-                    i < specs.length - 1 && styles.specRowBorder,
-                  ]}
-                >
-                  <Text style={styles.specLabel}>{spec.label}</Text>
-                  <Text style={styles.specValue}>{spec.value}</Text>
-                </View>
-              ))}
-            </View>
+            <Text style={styles.sectionHeading}>{t('preview.section.specs')}</Text>
+            <CommerceSpecTable items={specs} />
           </View>
         )}
 
         {/* ── 5. DESCRIPTION ── */}
         <View style={styles.sectionGroup}>
-          <Text style={styles.sectionHeading}>Description</Text>
+          <Text style={styles.sectionHeading}>{t('preview.section.description')}</Text>
           {description ? (
             <Text style={styles.descriptionText}>{description}</Text>
           ) : (
             <Text style={styles.descriptionPlaceholder}>
-              No description added yet.
+              {t('preview.noDescription')}
             </Text>
           )}
         </View>
 
         {/* ── 6. SELLER PREVIEW ── */}
         <View style={styles.sectionGroup}>
-          <Text style={styles.sectionHeading}>Seller</Text>
+          <Text style={styles.sectionHeading}>{t('preview.section.seller')}</Text>
           <View style={styles.sellerRow}>
             {sellerAvatar ? (
               <CachedImage
@@ -190,43 +215,20 @@ export default function ListingPreviewScreen({ navigation, route }: Props) {
               />
             ) : (
               <View style={[styles.sellerAvatar, styles.sellerAvatarFallback]}>
-                <Ionicons name="person" size={18} color={colors.textMuted} />
+                <AppIcon concept="profile" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
               </View>
             )}
             <View style={styles.sellerInfo}>
               <Text style={styles.sellerName} numberOfLines={1}>{sellerName}</Text>
-              <Text style={styles.sellerSubtext}>Seller preview</Text>
+              <Text style={styles.sellerSubtext}>{t('preview.sellerPreview')}</Text>
             </View>
           </View>
         </View>
 
         {/* ── 7. SHIPPING & PAYMENT ── */}
         <View style={styles.sectionGroup}>
-          <Text style={styles.sectionHeading}>Shipping & Payment</Text>
-          <View style={styles.specGrid}>
-            <View style={[styles.specRow, styles.specRowBorder]}>
-              <Text style={styles.specLabel}>Shipping method</Text>
-              <Text style={styles.specValue}>
-                {preview?.shippingMethod
-                  ? preview.shippingMethod.charAt(0).toUpperCase() + preview.shippingMethod.slice(1)
-                  : 'Confirmed at checkout'}
-              </Text>
-            </View>
-            <View style={[styles.specRow, styles.specRowBorder]}>
-              <Text style={styles.specLabel}>Shipping cost</Text>
-              <Text style={styles.specValue}>
-                {preview?.shippingPayer === 'seller'
-                  ? 'Free shipping'
-                  : preview?.shippingPayer === 'buyer'
-                  ? 'Buyer pays'
-                  : 'Confirmed at checkout'}
-              </Text>
-            </View>
-            <View style={styles.specRow}>
-              <Text style={styles.specLabel}>Payment</Text>
-              <Text style={styles.specValue}>Through ThryftVerse checkout</Text>
-            </View>
-          </View>
+          <Text style={styles.sectionHeading}>{t('preview.section.shipping')}</Text>
+          <CommerceSpecTable items={shippingRows} />
         </View>
 
         <View style={{ height: DockConstants.singleActionHeight }} />
@@ -255,6 +257,8 @@ function createStyles(colors: ThemeColors, screenWidth: number, heroHeight: numb
     backgroundColor: colors.surfaceAlt,
     overflow: 'hidden' },
   heroEmpty: {
+    // Fills heroWrap; the hero dims live on the parent, not twice.
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.sm },
@@ -266,9 +270,7 @@ function createStyles(colors: ThemeColors, screenWidth: number, heroHeight: numb
     position: 'absolute',
     top: 0,
     left: 0,
-    right: 0,
-    height: Space.xxl + Space.xxl + Space.xxl + Space.xs,
-    backgroundColor: colors.overlay },
+    right: 0 },
   floatingHeader: {
     position: 'absolute',
     top: 0,
@@ -279,24 +281,34 @@ function createStyles(colors: ThemeColors, screenWidth: number, heroHeight: numb
     paddingHorizontal: Space.md,
     zIndex: 10 },
   controlBtn: {
+    // 44pt transparent target — the visible shape is the plate inside.
     width: Control.hit,
     height: Control.hit,
-    borderRadius: Radius.xxl,
-    backgroundColor: colors.overlay,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  controlBtnPlate: {
+    // Compact scrim plate (Control.chrome) for media contrast — not a
+    // 44pt tile.
+    width: Control.chrome,
+    height: Control.chrome,
+    borderRadius: Radius.full,
+    backgroundColor: colors.mediaOverlayScrim,
     alignItems: 'center',
     justifyContent: 'center' },
   previewBadge: {
     position: 'absolute',
     bottom: Space.md,
     left: Space.md,
-    backgroundColor: colors.overlay,
-    paddingHorizontal: Space.sm + 2,
+    backgroundColor: colors.mediaOverlayScrim,
+    paddingHorizontal: Space.smMd,
     paddingVertical: Space.xs,
     borderRadius: Radius.md },
   previewBadgeText: {
+    // scrimTextPrimary — textInverse flips to black in dark mode and would
+    // sit unreadable on the fixed-dark mediaOverlayScrim plate.
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textInverse,
+    color: colors.scrimTextPrimary,
     letterSpacing: 0.8 },
   authoringHint: {
     fontSize: TypographyV2.meta.size,
@@ -313,49 +325,28 @@ function createStyles(colors: ThemeColors, screenWidth: number, heroHeight: numb
     paddingVertical: Space.sm },
   contextText: {
     flex: 1,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.metaCopy.size,
+    fontFamily: TypographyV2.metaCopy.fontFamily,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     color: colors.textMuted },
   sectionGroup: {
     paddingHorizontal: Space.md,
     paddingTop: Space.lg },
   sectionHeading: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    // The canonical caps label role owns uppercase + tracking.
+    fontSize: TypographyV2.label.size,
+    fontFamily: TypographyV2.label.fontFamily,
     color: colors.textSecondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: TypographyV2.label.letterSpacing,
     marginBottom: Space.sm },
-  specGrid: {
-    borderWidth: Stroke.hairline,
-    borderColor: colors.border,
-    borderRadius: Radius.md,
-    overflow: 'hidden' },
-  specRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: Space.sm + Space.xs,
-    paddingHorizontal: Space.sm + Space.xs,
-    minHeight: Control.hit },
-  specRowBorder: {
-    borderBottomWidth: Stroke.hairline,
-    borderBottomColor: colors.border },
-  specLabel: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textSecondary },
-  specValue: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textPrimary,
-    textAlign: 'right',
-    flexShrink: 1 },
   descriptionText: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    // Reading-length copy: regular weight, the bodyCopy line box — not the
+    // semibold emphasis role that made the whole description read bold.
+    fontSize: TypographyV2.bodyCopy.size,
+    fontFamily: TypographyV2.bodyCopy.fontFamily,
     color: colors.textPrimary,
-    lineHeight: TypographyV2.body.lineHeight + Space.xs },
+    lineHeight: TypographyV2.bodyCopy.lineHeight },
   descriptionPlaceholder: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -377,8 +368,9 @@ function createStyles(colors: ThemeColors, screenWidth: number, heroHeight: numb
   sellerInfo: {
     flex: 1 },
   sellerName: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
+    // One weight delta names the seller; the meta subline stays quiet.
+    fontSize: TypographyV2.bodyStrong.size,
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
     color: colors.textPrimary },
   sellerSubtext: {
     fontSize: TypographyV2.meta.size,

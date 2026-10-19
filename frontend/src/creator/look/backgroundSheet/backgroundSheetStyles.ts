@@ -110,7 +110,7 @@ export function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: Space.xs,
-      minHeight: 44,
+      minHeight: Control.row,
       paddingVertical: Space.sm,
       borderRadius: Radius.md,
       borderWidth: Stroke.standard },
@@ -125,7 +125,7 @@ export function createStyles(colors: ThemeColors) {
       borderWidth: StyleSheet.hairlineWidth,
       borderRadius: Radius.lg,
       borderStyle: 'dashed',
-      minHeight: 44 },
+      minHeight: Control.row },
     imagePickerEmptyTitle: {
       fontFamily: Typography.family.semibold,
       fontSize: TypographyV2.body.size,

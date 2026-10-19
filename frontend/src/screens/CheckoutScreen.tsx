@@ -39,9 +39,11 @@ import { CheckoutBalanceSection } from '../components/checkout/CheckoutBalanceSe
 import { CheckoutVerificationSection } from '../components/checkout/CheckoutVerificationSection';
 import { CheckoutOrderError } from '../components/checkout/CheckoutOrderError';
 import { CheckoutCapabilityError } from '../components/checkout/CheckoutCapabilityError';
+import { CheckoutReservationNotice } from '../components/checkout/CheckoutReservationNotice';
 import { CheckoutFooter } from '../components/checkout/CheckoutFooter';
 import { CheckoutSheets } from '../components/checkout/CheckoutSheets';
 import { isPlatformPaySupported } from '@stripe/stripe-react-native';
+import { isStripeMobileReady, subscribeStripeMobileReady } from '../platform/payments/stripeMobile';
 import { STAGE_LABELS, SELLER_COVERED_POSTAGE_LABEL } from '../utils/checkoutFlow';
 import { CommerceDetailOfflineBanner } from '../components/commerce/detail';
 import { BuyerProtectionStrip } from '../components/product';
@@ -123,6 +125,7 @@ export default function CheckoutScreen() {
     isHydrating,
     isRefreshing,
     boundOrder,
+    applyServerOrder,
     boundOrderLoadFailed,
     boundOrderNotPayable,
     backendAddresses,
@@ -197,6 +200,7 @@ export default function CheckoutScreen() {
     boundOrderIssue,
     paymentIssue,
     onezeRequiredIze,
+    checkoutExpiresAt,
     handlePay,
     platformPayEligible,
     handlePlatformPay,
@@ -223,6 +227,7 @@ export default function CheckoutScreen() {
     onezeBalance,
     onezeRequiredEstimateIze: onezeRequiredEstimate,
     setHasAttemptedPay,
+    applyServerOrder,
   });
 
   // Order-bound checkout: hydrate the stored verification flag once the
@@ -450,7 +455,9 @@ export default function CheckoutScreen() {
   // Device-level platform-pay support — queried once on mount. Lives above
   // every early return: hooks must run unconditionally.
   const [platformPaySupported, setPlatformPaySupported] = useState(false);
+  const stripeReady = React.useSyncExternalStore(subscribeStripeMobileReady, isStripeMobileReady, () => false);
   useEffect(() => {
+    if (!stripeReady) return;
     let cancelled = false;
     // Web/SSR-safe: the shim resolves false where the native module is absent.
     void isPlatformPaySupported()
@@ -461,7 +468,7 @@ export default function CheckoutScreen() {
         if (!cancelled) setPlatformPaySupported(false);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [stripeReady]);
 
   // --- Render ---
 
@@ -772,8 +779,12 @@ export default function CheckoutScreen() {
             id: resolvedSeller.id,
             username: resolvedSeller.username,
             avatar: resolvedSeller.avatar,
+            // Seller trust facts for the eBay item-card feedback line —
+            // the trust query wins over the order snapshot's seller stub.
+            rating: checkoutSellerTrust?.rating ?? (resolvedSeller as { rating?: number | null }).rating ?? null,
+            reviewCount: checkoutSellerTrust?.reviewCount ?? (resolvedSeller as { reviewCount?: number | null }).reviewCount ?? null,
           }}
-          priceLabel={formatFromFiat(displayItem.price, 'GBP')}
+          priceLabel={formatFromFiat(orderSubtotal, 'GBP')}
           onPressSeller={
             resolvedSeller.id
               ? () => { haptics.tap(); openProfile(navigation, resolvedSeller.id, currentUser?.id); }
@@ -911,6 +922,14 @@ export default function CheckoutScreen() {
           />
         ) : null}
 
+        {/* 6b. Listing-hold deadline — the server holds the item for the
+            reservation TTL written with this order (checkout_expires_at).
+            Shown verbatim from the order payload; absent data renders
+            nothing — a guessed countdown is worse than none. */}
+        {checkoutExpiresAt ? (
+          <CheckoutReservationNotice expiresAt={checkoutExpiresAt} />
+        ) : null}
+
         {/* 7. Transaction feedback — canonical PaymentStateBanner (audit P0) */}
         {stage !== 'idle' ? (
           <PaymentStateBanner
@@ -973,7 +992,7 @@ export default function CheckoutScreen() {
 
       {/* 8. Sticky compact order summary + trust badges + Pay footer */}
       <CheckoutFooter
-        itemLabel={formatFromFiat(displayItem.price, 'GBP')}
+        itemLabel={formatFromFiat(orderSubtotal, 'GBP')}
         deliveryLabel={formatFromFiat(POSTAGE_FEE, 'GBP')}
         protectionLabel={formatFromFiat(PLATFORM_CHARGE, 'GBP')}
         verificationLabel={verificationRequested ? 'Free' : undefined}
@@ -1028,7 +1047,7 @@ export default function CheckoutScreen() {
         breakdownSheetVisible={breakdownSheetVisible}
         onDismissBreakdown={() => setBreakdownSheetVisible(false)}
         breakdown={{
-          itemLabel: formatFromFiat(displayItem.price, 'GBP'),
+          itemLabel: formatFromFiat(orderSubtotal, 'GBP'),
           protectionLabel: formatFromFiat(PLATFORM_CHARGE, 'GBP'),
           deliveryRowLabel: `Delivery${postageOption.liveQuote ? '' : ' (Estimated)'}`,
           deliveryLabel: postageDisplayLabel,

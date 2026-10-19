@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, ScrollView, Image, AccessibilityInfo
 import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS, type SharedValue } from 'react-native-reanimated';
-import { Space, FontFamily, Stroke } from '../../theme/designTokens';
+import { Space, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
 import { IconGrammar } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
@@ -197,7 +197,7 @@ function FrameThumb({
                 accessibilityHint={videoInfoOpen ? 'Hides trim info' : 'Shows trim info'}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: videoInfoOpen }}
-                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+                hitSlop={{ top: HitSlop.around(8), bottom: HitSlop.around(8), left: 4, right: 4 }}
               >
                 <Ionicons name="play" size={8} color={colors.scrimTextPrimary} />
                 <Text style={[styles.durationText, { color: colors.scrimTextPrimary }]}>

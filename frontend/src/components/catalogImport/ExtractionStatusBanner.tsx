@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
@@ -9,6 +8,7 @@ import {
   Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { ExtractionRunDTO, ExtractionOutcome } from '../../services/catalogImportApi';
+import { AppIcon } from '../../components/common/AppIcon';
 
 interface Props {
   run: ExtractionRunDTO | null;
@@ -68,7 +68,7 @@ export function ExtractionStatusBanner({
           accessibilityRole="button"
           accessibilityLabel="Extract fields from photo"
         >
-          <Ionicons name="scan-outline" size={Control.iconCompact} color={colors.brand} />
+          <AppIcon name="scan-outline" size={Control.iconCompact} color="brand" accessible={false} />
           <Text style={styles.triggerText}>Extract fields from photo</Text>
         </AnimatedPressable>
       </View>
@@ -81,7 +81,7 @@ export function ExtractionStatusBanner({
   if (outcome === 'unavailable_no_model') {
     return (
       <View style={styles.row}>
-        <Ionicons name="bag-handle-outline" size={Control.iconCompact} color={colors.textMuted} />
+        <AppIcon name="bag-handle-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
         <Text style={styles.statusText}>Extraction unavailable — fill fields manually</Text>
       </View>
     );
@@ -90,7 +90,7 @@ export function ExtractionStatusBanner({
   if (outcome === 'source_missing') {
     return (
       <View style={styles.row}>
-        <Ionicons name="image-outline" size={Control.iconCompact} color={colors.textMuted} />
+        <AppIcon name="image-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
         <Text style={styles.statusText}>No photo to extract from</Text>
       </View>
     );
@@ -99,7 +99,7 @@ export function ExtractionStatusBanner({
   if (outcome === 'failed') {
     return (
       <View style={styles.row}>
-        <Ionicons name="alert-circle" size={Control.iconCompact} color={colors.warningText} />
+        <AppIcon name="alert-circle" size={Control.iconCompact} color="warningText" accessible={false} />
         <Text style={styles.statusText}>Extraction failed — fill fields manually</Text>
       </View>
     );
@@ -108,7 +108,7 @@ export function ExtractionStatusBanner({
   if (outcome === 'outcome_unknown') {
     return (
       <View style={styles.row}>
-        <Ionicons name="help-circle-outline" size={Control.iconCompact} color={colors.warningText} />
+        <AppIcon name="help-circle-outline" size={Control.iconCompact} color="warningText" accessible={false} />
         <Text style={styles.statusText}>Extraction result unclear — check and fill manually</Text>
       </View>
     );
@@ -117,7 +117,7 @@ export function ExtractionStatusBanner({
   if (outcome === 'cancelled') {
     return (
       <View style={styles.row}>
-        <Ionicons name="close-circle-outline" size={Control.iconCompact} color={colors.textMuted} />
+        <AppIcon name="close-circle-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
         <Text style={styles.statusText}>Extraction cancelled — fill fields manually</Text>
       </View>
     );
@@ -126,7 +126,7 @@ export function ExtractionStatusBanner({
   if (outcome === 'ineligible') {
     return (
       <View style={styles.row}>
-        <Ionicons name="ban-outline" size={Control.iconCompact} color={colors.textMuted} />
+        <AppIcon name="ban-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
         <Text style={styles.statusText}>This item can’t be extracted — fill manually</Text>
       </View>
     );
@@ -136,7 +136,7 @@ export function ExtractionStatusBanner({
   if (run.isEmpty && (outcome === 'partial' || outcome === 'succeeded')) {
     return (
       <View style={styles.row}>
-        <Ionicons name="search-outline" size={Control.iconCompact} color={colors.textMuted} />
+        <AppIcon name="search-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
         <Text style={styles.statusText}>No fields detected — fill manually</Text>
       </View>
     );
@@ -168,7 +168,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       flex: 1 },
     triggerText: {
       fontFamily: FontFamily.semibold,

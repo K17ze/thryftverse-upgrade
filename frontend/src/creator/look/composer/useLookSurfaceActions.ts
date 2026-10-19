@@ -8,6 +8,7 @@
  */
 
 import { useCallback } from 'react';
+import { makeStableId } from '../../../utils/createStableId';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { LookComposerStateResult } from './useLookComposerState';
 import type { HapticApi } from './useLookMultiSelectActions';
@@ -24,6 +25,7 @@ export function useLookSurfaceActions({
   const {
     setBottomSurface,
     setPickerMode,
+    setEditingTextLayerId,
     cutoutSupported,
     setCutoutPreviewTarget,
     setCutoutTarget,
@@ -52,8 +54,10 @@ export function useLookSurfaceActions({
 
   const handleAddText = useCallback(() => {
     haptic.light();
-    setPickerMode('text');
-  }, [haptic, setPickerMode]);
+    // Text starts as an inline DRAFT — the stage renders the editor over
+    // a template layer that enters the document only on non-empty commit.
+    setEditingTextLayerId(makeStableId('text'));
+  }, [haptic, setEditingTextLayerId]);
 
   // Cutout from the default toolbar — opens true subject segmentation
   // (CutoutPreviewSheet) when the native backend is available, or falls

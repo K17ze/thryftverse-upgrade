@@ -5,7 +5,7 @@ import {
   StyleSheet,
   Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -192,7 +192,7 @@ export function VoiceMessageBubble({
     <Pressable
       onPress={handlePress}
       style={styles.container}
-      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 12, right: 12 }}
       accessibilityLabel={
         accessibilityLabel ??
         `Voice message, ${formatDuration(fetchedDuration)} long${isPlaying ? ', playing' : ''}`
@@ -284,7 +284,7 @@ const createStyles = (colors: ThemeColors, isMe: boolean) =>
       gap: Space.sm,
       minWidth: 180,
       maxWidth: 260,
-      paddingVertical: 2 },
+      paddingVertical: Space.xxs },
     playBtn: {
       width: 32,
       height: 32,
@@ -299,7 +299,7 @@ const createStyles = (colors: ThemeColors, isMe: boolean) =>
     barRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 2,
+      gap: Space.xxs,
       height: BAR_MAX_HEIGHT },
     bar: {
       flex: 1,
@@ -327,7 +327,7 @@ const createStyles = (colors: ThemeColors, isMe: boolean) =>
       fontVariant: ['tabular-nums'] },
     speedPill: {
       paddingHorizontal: Space.xs + 2,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.full,
       // TODO: no textSecondarySubtle token available
       backgroundColor: isMe ? `${colors.textInverse}26` : `${colors.textSecondary}15` },

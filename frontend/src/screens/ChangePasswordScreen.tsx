@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
-import { Space, FontFamily } from '../theme/designTokens';
+import { Space, FontFamily, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
@@ -74,7 +74,7 @@ export default function ChangePasswordScreen() {
   };
 
   const eyeIcon = (
-    <AnimatedPressable onPress={() => setIsSecure(!isSecure)} hitSlop={10} accessibilityRole="button" accessibilityLabel={isSecure ? 'Show passwords' : 'Hide passwords'}>
+    <AnimatedPressable onPress={() => setIsSecure(!isSecure)} hitSlop={HitSlop.around(20)} accessibilityRole="button" accessibilityLabel={isSecure ? 'Show passwords' : 'Hide passwords'}>
       <Ionicons
         name={isSecure ? 'eye-off-outline' : 'eye-outline'}
         size={20}
@@ -244,7 +244,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       lineHeight: TypographyV2.meta.lineHeight,
       letterSpacing: TypographyV2.meta.letterSpacing,
-      marginTop: 2 },
+      marginTop: Space.xxs },
     intro: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.regular,

@@ -16,6 +16,7 @@
 
 import { makeStableId } from '../utils/createStableId';
 import { fetchJson } from '../lib/apiClient';
+import { namespaceT } from '../i18n/i18n';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -246,27 +247,53 @@ export function extractFilters(query: string): SearchFilters {
 }
 
 /**
- * Build an honest, human-readable summary of the matched keywords so the
- * assistant message can show what was extracted without claiming AI inference.
+ * Whether any keyword dimension matched — the honest "did we understand
+ * anything" test, independent of which language the summary is rendered in.
  */
-export function summariseFilters(filters: SearchFilters): string {
-  const parts: string[] = [];
-  if (filters.brands?.length) parts.push(`Brand: ${filters.brands.join(', ')}`);
-  if (filters.categories?.length) parts.push(`Category: ${filters.categories.join(', ')}`);
-  if (filters.sizes?.length) parts.push(`Size: ${filters.sizes.join(', ')}`);
-  if (filters.conditions?.length) parts.push(`Condition: ${filters.conditions.join(', ')}`);
-  if (filters.colors?.length) parts.push(`Colour: ${filters.colors.join(', ')}`);
-  if (filters.styles?.length) parts.push(`Style: ${filters.styles.join(', ')}`);
-  if (filters.priceRange) {
-    const { min, max } = filters.priceRange;
-    if (min !== undefined && max !== undefined) parts.push(`Price: £${min}–£${max}`);
-    else if (max !== undefined) parts.push(`Price: under £${max}`);
-    else if (min !== undefined) parts.push(`Price: over £${min}`);
-  }
-  if (filters.sustainableOnly) parts.push('Sustainable only');
-  return parts.length ? parts.join('  ·  ') : 'No specific keywords matched';
+function hasMatchedKeywords(filters: SearchFilters): boolean {
+  return Boolean(
+    filters.brands?.length ||
+    filters.categories?.length ||
+    filters.sizes?.length ||
+    filters.conditions?.length ||
+    filters.colors?.length ||
+    filters.styles?.length ||
+    filters.priceRange ||
+    filters.sustainableOnly,
+  );
 }
 
+/**
+ * Build an honest, human-readable summary of the matched keywords so the
+ * assistant message can show what was extracted without claiming AI inference.
+ * Labels resolve through the conversationalSearch catalogue — the same keys
+ * the screen's filter chips read — so the message is written in the person's
+ * language, not pinned to the parser's.
+ */
+export function summariseFilters(filters: SearchFilters): string {
+  const t = namespaceT('conversationalSearch');
+  const parts: string[] = [];
+  if (filters.brands?.length) parts.push(t('filters.brand', { value: filters.brands.join(', ') }));
+  if (filters.categories?.length) parts.push(t('filters.category', { value: filters.categories.join(', ') }));
+  if (filters.sizes?.length) parts.push(t('filters.size', { value: filters.sizes.join(', ') }));
+  if (filters.conditions?.length) parts.push(t('filters.condition', { value: filters.conditions.join(', ') }));
+  if (filters.colors?.length) parts.push(t('filters.colour', { value: filters.colors.join(', ') }));
+  if (filters.styles?.length) parts.push(t('filters.style', { value: filters.styles.join(', ') }));
+  if (filters.priceRange) {
+    const { min, max } = filters.priceRange;
+    let priceLabel = t('filters.priceLabel');
+    if (min !== undefined && max !== undefined) priceLabel += `£${min}–£${max}`;
+    else if (max !== undefined) priceLabel += t('filters.priceUnder', { value: `£${max}` });
+    else if (min !== undefined) priceLabel += t('filters.priceOver', { value: `£${min}` });
+    parts.push(priceLabel);
+  }
+  if (filters.sustainableOnly) parts.push(t('filters.sustainableOnly'));
+  return parts.length ? parts.join('  ·  ') : t('summary.none');
+}
+
+// Refinement suggestions double as the follow-up queries the person sends —
+// they are inputs to the English-only keyword parser, not display copy, so
+// they deliberately stay in the parser's language rather than localising.
 function buildRefinementSuggestions(filters: SearchFilters): string[] {
   const suggestions: string[] = [];
   if (filters.priceRange?.max === undefined) {
@@ -286,11 +313,13 @@ function buildRefinementSuggestions(filters: SearchFilters): string[] {
 }
 
 function buildAssistantContent(filters: SearchFilters): string {
-  const summary = summariseFilters(filters);
-  if (summary === 'No specific keywords matched') {
-    return "I couldn't pick out specific keywords from that. Try describing the item, brand, size, or price range — for example \"vintage Levi's denim under £50\".";
+  const t = namespaceT('conversationalSearch');
+  if (!hasMatchedKeywords(filters)) {
+    return t('assistant.noMatch');
   }
-  return `I matched these keywords:\n${summary}\n\nTap "View results" to see matches, or refine below.`;
+  return t('assistant.matched', {
+    summary: summariseFilters(filters),
+    action: t('actions.viewResults') });
 }
 
 // ---------------------------------------------------------------------------

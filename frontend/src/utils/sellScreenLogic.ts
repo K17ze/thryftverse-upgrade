@@ -135,6 +135,51 @@ export function buildPublishErrors(input: PublishErrorInput): Record<string, str
   return nextErrors;
 }
 
+/**
+ * Compose the persisted listing description. The listings contract has no
+ * `tags` column — the durable, searchable representation of the collected
+ * tags is hashtags in the description body (the same mechanism Depop uses).
+ * Tags are already normalized to lowercase whitespace-free tokens at input
+ * time (handleTagSubmit splits on commas/whitespace), so `#tag` rendering
+ * is safe. Without this, every collected tag was silently dropped at
+ * publish.
+ */
+export function composeDescriptionWithTags(description: string, tags: string[]): string {
+  const cleaned = tags
+    .map((tag) =>
+      tag
+        .trim()
+        .toLowerCase()
+        .replace(/^#+/, '')
+        .replace(/\s+/g, '_')
+        // Hashtag charset — punctuation like hyphens would split the token.
+        .replace(/[^a-z0-9_]+/g, ''))
+    .filter(Boolean);
+  if (cleaned.length === 0) return description;
+  const hashtags = cleaned.map((tag) => `#${tag}`).join(' ');
+  return description ? `${description}\n\n${hashtags}` : hashtags;
+}
+
+/**
+ * Parse the seller-declared minimum-offer field.
+ * The contract is `minOfferPct`: an integer 0–100, or null when the seller
+ * leaves the field empty (no floor). Rejects non-integers and out-of-range
+ * values so a malformed floor never reaches the write path.
+ */
+export function parseMinOfferPct(
+  raw: string,
+): { ok: true; value: number | null } | { ok: false } {
+  const trimmed = raw.trim();
+  if (trimmed === '') return { ok: true, value: null };
+  const n = Number(trimmed);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0 || n > 100) {
+    return { ok: false };
+  }
+  // 0 is preserved verbatim — the contract treats 0 and null alike
+  // ("no floor"), so the value the seller typed is what gets sent.
+  return { ok: true, value: n };
+}
+
 export function formatShippingSummary(
   shippingMethod: 'standard' | 'express' | null,
   shippingPayer: 'buyer' | 'seller' | null,

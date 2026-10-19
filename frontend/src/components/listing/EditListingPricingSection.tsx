@@ -16,6 +16,9 @@ interface EditListingPricingSectionProps {
   onChangePrice: (v: string) => void;
   originalPrice: string;
   onChangeOriginalPrice: (v: string) => void;
+  /** Seller-declared minimum offer as % of list price (0–100). '' = none. */
+  minOfferPct: string;
+  onChangeMinOfferPct: (v: string) => void;
   hasValidPrice: boolean;
   hasDiscount: boolean;
   discountPercent: number;
@@ -37,6 +40,8 @@ export function EditListingPricingSection({
   onChangePrice,
   originalPrice,
   onChangeOriginalPrice,
+  minOfferPct,
+  onChangeMinOfferPct,
   hasValidPrice,
   hasDiscount,
   discountPercent,
@@ -80,7 +85,7 @@ export function EditListingPricingSection({
         {soldComps.hasComps && soldComps.minPrice != null && soldComps.maxPrice != null ? (
           <View style={styles.priceSuggestionBlock}>
             <View style={styles.soldCompsHint}>
-              <AppIcon name="cash-outline" size={12} color="textMuted" opticalCenter accessible={false} />
+              <AppIcon name="cash-outline" size="micro" color="textMuted" opticalCenter accessible={false} />
               <Text style={[styles.soldCompsText, themed.soldCompsText]}>
                 {soldCompsWindow
                   ? t('comps.soldRangeWindow', { min: `${currencySymbol}${soldComps.minPrice.toFixed(0)}`, max: `${currencySymbol}${soldComps.maxPrice.toFixed(0)}`, count: soldComps.sampleSize, window: soldCompsWindow })
@@ -89,7 +94,7 @@ export function EditListingPricingSection({
             </View>
             {soldComps.medianPrice != null && (
               <View style={styles.soldCompsHint}>
-                <AppIcon name="bulb-outline" size={12} color="brand" opticalCenter accessible={false} />
+                <AppIcon name="bulb-outline" size="micro" color="brand" opticalCenter accessible={false} />
                 <Text style={[styles.soldCompsText, themed.priceSuggestion]}>
                   {t('listing.create.suggestedPrice', { amount: `${currencySymbol}${soldComps.medianPrice.toFixed(0)}` })}
                 </Text>
@@ -97,7 +102,7 @@ export function EditListingPricingSection({
             )}
             {priceVsMarket === 'above' && (
               <View style={styles.soldCompsHint}>
-                <AppIcon name="trending-up-outline" size={12} color="warningText" opticalCenter accessible={false} />
+                <AppIcon name="trending-up-outline" size="micro" color="warningText" opticalCenter accessible={false} />
                 <Text style={[styles.soldCompsText, themed.priceMarketHigh]}>
                   {t('listing.create.pricedAboveRange')}
                 </Text>
@@ -105,7 +110,7 @@ export function EditListingPricingSection({
             )}
             {priceVsMarket === 'below' && (
               <View style={styles.soldCompsHint}>
-                <AppIcon name="trending-down-outline" size={12} color="textMuted" opticalCenter accessible={false} />
+                <AppIcon name="trending-down-outline" size="micro" color="textMuted" opticalCenter accessible={false} />
                 <Text style={[styles.soldCompsText, themed.priceMarketLow]}>
                   {t('listing.create.pricedBelowRange')}
                 </Text>
@@ -113,7 +118,7 @@ export function EditListingPricingSection({
             )}
             {priceVsMarket === 'in_range' && (
               <View style={styles.soldCompsHint}>
-                <AppIcon name="checkmark-circle" size={12} color="successText" opticalCenter accessible={false} />
+                <AppIcon name="checkmark-circle" size="micro" color="successText" opticalCenter accessible={false} />
                 <Text style={[styles.soldCompsText, themed.priceMarketGood]}>
                   {t('listing.create.pricedInRange')}
                 </Text>
@@ -122,7 +127,7 @@ export function EditListingPricingSection({
           </View>
         ) : (
           <View style={styles.soldCompsHint}>
-            <AppIcon name="information-circle-outline" size={12} color="textMuted" opticalCenter accessible={false} />
+            <AppIcon name="information-circle-outline" size="micro" color="textMuted" opticalCenter accessible={false} />
             <Text style={[styles.soldCompsText, themed.priceNoCompsHint]}>
               {t('listing.create.priceCompetitively')}
             </Text>
@@ -145,6 +150,42 @@ export function EditListingPricingSection({
             editable={!isEditingRestricted}
           />
         </View>
+      </View>
+
+      {/* Minimum offer floor — % of list price below which offers are
+          rejected server-side (OFFER_BELOW_FLOOR). Empty = no floor. */}
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.minOfferLabel')}</Text>
+        <View style={styles.priceRow}>
+          <TextInput
+            style={[styles.fieldInput, themed.fieldInput, styles.priceInput, isEditingRestricted && styles.fieldInputDisabled]}
+            value={minOfferPct}
+            onChangeText={onChangeMinOfferPct}
+            placeholder={t('listing.create.minOfferPlaceholder')}
+            placeholderTextColor={colors.textMuted}
+            keyboardType="number-pad"
+            maxLength={3}
+            editable={!isEditingRestricted}
+            accessibilityLabel={t('listing.create.minOfferLabel')}
+          />
+          <Text style={[styles.currencySymbol, themed.currencySymbol]}>%</Text>
+        </View>
+        {(() => {
+          const trimmed = minOfferPct.trim();
+          const numericPrice = Number(price);
+          const pct = Number(trimmed);
+          if (trimmed !== '' && Number.isFinite(numericPrice) && numericPrice > 0 && Number.isInteger(pct) && pct >= 0 && pct <= 100) {
+            return (
+              <Text style={[styles.soldCompsText, themed.soldCompsText]}>
+                {t('listing.create.minOfferFloorHint', { amount: `${currencySymbol}${((numericPrice * pct) / 100).toFixed(2)}` })}
+              </Text>
+            );
+          }
+          if (trimmed === '') {
+            return <Text style={[styles.soldCompsText, themed.soldCompsText]}>{t('listing.create.minOfferHelper')}</Text>;
+          }
+          return null;
+        })()}
       </View>
     </View>
   );

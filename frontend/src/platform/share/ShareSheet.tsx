@@ -17,7 +17,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius, FontFamily } from '../../theme/designTokens';
+import { Control, FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { BottomSheet } from '../../components/BottomSheet';
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center' },
   previewTextCol: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   previewTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
     marginTop: Space.xs,
     paddingVertical: Space.md,
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center' },
   cancelText: {
     fontSize: TypographyV2.bodyStrong.size,

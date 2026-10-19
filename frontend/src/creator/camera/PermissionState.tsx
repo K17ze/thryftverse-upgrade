@@ -147,7 +147,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   content: {
     alignItems: 'center',
     gap: Space.smMd,
-    paddingHorizontal: 40 },
+    paddingHorizontal: Space.xlXxl },
   unavailableIcon: {
     marginBottom: Space.xs },
   title: {

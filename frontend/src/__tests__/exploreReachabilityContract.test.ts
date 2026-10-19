@@ -170,9 +170,7 @@ describe('Registered routes stay reachable', () => {
     'Create',
     'ExploreCollection',
     'KYCVerification',
-    'PosterArchive',
     'SellerVerification',
-    'SustainabilityPreferences',
   ].sort();
 
   it('has no built-and-registered surface beyond the known list of unreachable ones', () => {

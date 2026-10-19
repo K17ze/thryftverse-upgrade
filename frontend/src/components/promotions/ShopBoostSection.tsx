@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Radius, Space } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { IconSize } from '../../theme/iconTokens';
 import { SkeletonBlock, SkeletonCircle, SkeletonTextLine } from '../flagship';
@@ -351,7 +351,7 @@ export function ShopBoostSection({
                         haptic.light();
                         setListingsOpen((v) => !v);
                       }}
-                      hitSlop={8}
+                      hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
                       scaleValue={0.97}
                       hapticFeedback="none"
                       accessibilityRole="button"
@@ -609,7 +609,7 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'flex-start',
       gap: Space.sm },
     icon: {
-      marginTop: 2 },
+      marginTop: Space.xxs },
     body: {
       flex: 1,
       gap: Space.xs / 2,
@@ -644,7 +644,7 @@ const createStyles = (colors: ThemeColors) =>
     action: {
       flexShrink: 0 },
     retryAction: {
-      minHeight: 44,
+      minHeight: Control.row,
       justifyContent: 'center',
       paddingHorizontal: Space.xs },
     retryText: {
@@ -661,7 +661,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      minHeight: 44 },
+      minHeight: Control.row },
     disclosureCount: {
       marginRight: 'auto' },
     enrolRow: {

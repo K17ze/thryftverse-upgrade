@@ -20,6 +20,7 @@ import { haptics } from '../utils/haptics';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { sessionStorage } from '../storage/mmkv';
+import { makeStableId } from '../utils/createStableId';
 import {
   CoOwnStateCanvas,
   CoOwnStickyActionDock } from '../components/coown';
@@ -210,7 +211,10 @@ export default function BuyoutScreen() {
         const storageKey = `buyout-pending:${asset.id}`;
         let idempotencyKey = pendingIdempotencyKey;
         if (!idempotencyKey) {
-          idempotencyKey = `buyout-${asset.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+          // Crypto-backed stable id (same generator the order ticket uses)
+          // — no Math.random/Date.now collision risk on the identity that
+          // dedupes a real money commitment.
+          idempotencyKey = `buyout-${asset.id}-${makeStableId('key')}`;
           sessionStorage.set(storageKey, idempotencyKey);
           setPendingIdempotencyKey(idempotencyKey);
         }
@@ -559,9 +563,19 @@ export default function BuyoutScreen() {
                                 });
                                 haptics.success();
                                 show(`Accepted ${commit} units at £${offer.offerPriceGbp.toFixed(2)} per unit`, 'success');
-                                // Refresh offers to reflect updated accepted_units.
-                                const refreshed = await listCoOwnBuyoutOffers(asset.id, { status: 'open', limit: 20 });
+                                // Refresh offers to reflect updated accepted_units,
+                                // AND the holder's own units — a stale sharesOwned
+                                // would leave maxAccept overstated and let the UI
+                                // invite an over-commit the server then rejects.
+                                const [refreshed, refreshedHoldings] = await Promise.all([
+                                  listCoOwnBuyoutOffers(asset.id, { status: 'open', limit: 20 }),
+                                  fetchCoOwnHoldings(currentUser.id).catch(() => null),
+                                ]);
                                 setBuyoutOffers(refreshed);
+                                if (refreshedHoldings) {
+                                  const holding = refreshedHoldings.find((h) => h.assetId === asset.id);
+                                  setSharesOwned(holding?.unitsOwned ?? 0);
+                                }
                                 setAcceptUnits((prev) => {
                                   const next = { ...prev };
                                   delete next[offer.id];
@@ -787,7 +801,7 @@ const styles = StyleSheet.create({
   offerHeaderLeft: {
     flex: 1,
     minWidth: 0,
-    gap: 2 },
+    gap: Space.xxs },
   offerPrice: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,

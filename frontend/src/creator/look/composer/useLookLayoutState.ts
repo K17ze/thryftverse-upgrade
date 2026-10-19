@@ -2,17 +2,15 @@
  * useLookLayoutState — layout preview rail + canvas-derived tray data for
  * the Look composer.
  *
- * Extracted from LookComposerScreen — pure relocation, no changes.
- * Owns the derived media-layer lists, the source-tray dedup set and peek
- * thumbnails, the autoCompose layout previews, and the long-press layout
- * preview machinery (snapshot → updateLayerLive → restore).
+ * Owns derived media lists and a render-only layout proposal. Applying a
+ * proposal is one document transaction; previewing never changes the draft.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useBackendData } from '../../../context/BackendDataContext';
 import { autoCompose } from '../layout/autoCompose';
 import type { AssetTransform, LayoutPreview, LayoutId } from '../layout/layoutTypes';
-import type { CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
+import type { CreatorPage } from '../../core/projectStore/composition';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
 import type { HapticApi } from './useLookMultiSelectActions';
 
@@ -22,16 +20,16 @@ export function useLookLayoutState({
   page,
   canvasWidth,
   canvasHeight,
-  commitLayerTransform,
-  updateLayerLive,
+  isLayoutPanelOpen,
+  applyLayerLayout,
   haptic,
 }: {
   page: CreatorPage | undefined;
   canvasWidth: number;
   canvasHeight: number;
-  commitLayerTransform: CreatorContextValue['commitLayerTransform'];
-  updateLayerLive: CreatorContextValue['updateLayerLive'];
-  haptic: HapticApi;
+  isLayoutPanelOpen: boolean;
+  applyLayerLayout: CreatorContextValue['applyLayerLayout'];
+  haptic: Pick<HapticApi, 'selection'>;
 }) {
   // ── Layout preview rail (autoCompose) ────────────────────────────────
   // Replaces the blind "Try arrangement" cycling button. When the user
@@ -42,6 +40,10 @@ export function useLookLayoutState({
     () => page?.layers.filter((l) => l.type === 'media') ?? [],
     [page],
   );
+  const [includePositionedPhotos, setIncludePositionedPhotos] = useState(false);
+  const layoutMediaLayers = useMemo(() => mediaLayers.filter(layer =>
+    !layer.locked && !layer.hidden && (!layer.manuallyPositioned || includePositionedPhotos)
+    && layer.type === 'media' && !!layer.payload.mediaUri), [mediaLayers, includePositionedPhotos]);
 
   // ── Canvas listing IDs for source tray dedup (§8.3) ──────────────────
   // The set of listing IDs already on the canvas as product layers.
@@ -70,16 +72,16 @@ export function useLookLayoutState({
   }, [backendListings]);
 
   const mediaAssetUris = useMemo(
-    () => mediaLayers.map((l) => l.type === 'media' ? l.payload.mediaUri : '').filter(Boolean),
-    [mediaLayers],
+    () => layoutMediaLayers.map((l) => l.type === 'media' ? l.payload.mediaUri : ''),
+    [layoutMediaLayers],
   );
   const mediaFocalPoints = useMemo(
-    () => mediaLayers
+    () => layoutMediaLayers
       .filter((l): l is typeof l & { type: 'media' } => l.type === 'media' && !!l.payload.mediaUri)
       .map((l) => l.payload.focalPoint),
-    [mediaLayers],
+    [layoutMediaLayers],
   );
-  const hasMultipleMedia = mediaAssetUris.length >= 2;
+  const hasMultipleMedia = mediaLayers.filter(layer => layer.type === 'media' && !!layer.payload.mediaUri).length >= 2;
 
   const { defaultLayout, alternatives } = useMemo(
     () => autoCompose(mediaAssetUris, canvasWidth, canvasHeight),
@@ -90,8 +92,6 @@ export function useLookLayoutState({
     () => [defaultLayout, ...alternatives],
     [defaultLayout, alternatives],
   );
-
-  const [selectedLayoutId, setSelectedLayoutId] = useState<LayoutId | null>(null);
 
   // Convert an AssetTransform (top-left normalized coords) to the
   // center-based coordinates used by CreatorLayer.
@@ -106,77 +106,56 @@ export function useLookLayoutState({
 
   const handleLayoutSelect = useCallback((id: LayoutId) => {
     const layout = allLayouts.find((l) => l.id === id);
-    if (!layout || mediaLayers.length === 0) return;
-
-    // Apply transforms to each media layer. The autoCompose engine
-    // produces transforms in asset order; we map them to the media
-    // layers in their current order. Each update is a committed
-    // transform (single history entry per layout application).
-    const updates = layout.transforms;
-    mediaLayers.forEach((layer, i) => {
-      const t = updates[i];
-      if (!t) return;
-      commitLayerTransform(layer.id, transformToLayerUpdate(t), `Apply ${layout.name} layout`, true);
+    if (!page || !layout || layoutMediaLayers.length === 0) return;
+    const updates = layoutMediaLayers.flatMap((layer, index) => {
+      const transform = layout.transforms[index];
+      return transform && transform.overflowCount === undefined ? [{ id: layer.id, updates: transformToLayerUpdate(transform) }] : [];
     });
-    setSelectedLayoutId(id);
+    applyLayerLayout(page.id, updates, `Apply ${layout.name} layout`, { includePositioned: includePositionedPhotos });
+    setPreview(null);
     haptic.selection();
-  }, [allLayouts, mediaLayers, commitLayerTransform, transformToLayerUpdate, haptic]);
+  }, [page, allLayouts, layoutMediaLayers, applyLayerLayout, transformToLayerUpdate, haptic, includePositionedPhotos]);
 
-  // Temporary preview state — long-press shows the layout without
-  // committing. We snapshot the media layers' current transforms on
-  // preview start and restore them on release. Everything goes through
-  // updateLayerLive so no history entries are pushed and nothing is
-  // persisted unless the user taps the layout to actually apply it.
-  const [previewLayoutId, setPreviewLayoutId] = useState<LayoutId | null>(null);
-  const previewSnapshotRef = useRef<Map<string, Partial<CreatorLayer>> | null>(null);
+  const [preview, setPreview] = useState<{ id: LayoutId; page: CreatorPage } | null>(null);
+  useEffect(() => { if (preview && (preview.page !== page || !isLayoutPanelOpen)) setPreview(null); }, [preview, page, isLayoutPanelOpen]);
 
   const handleLayoutPreview = useCallback((id: LayoutId) => {
-    // Snapshot current transforms so release can restore them.
-    const snapshot = new Map<string, Partial<CreatorLayer>>();
-    mediaLayers.forEach((layer) => {
-      const s: Partial<CreatorLayer> = {};
-      PREVIEW_FIELDS.forEach((f) => { (s as Record<string, unknown>)[f] = layer[f]; });
-      snapshot.set(layer.id, s);
-    });
-    previewSnapshotRef.current = snapshot;
-    setPreviewLayoutId(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mediaLayers]);
+    if (isLayoutPanelOpen && page && layoutMediaLayers.length > 0 && allLayouts.some(layout => layout.id === id)) setPreview({ id, page });
+  }, [isLayoutPanelOpen, page, layoutMediaLayers.length, allLayouts]);
 
   const handleLayoutPreviewEnd = useCallback(() => {
-    const snapshot = previewSnapshotRef.current;
-    previewSnapshotRef.current = null;
-    setPreviewLayoutId(null);
-    if (snapshot) {
-      snapshot.forEach((restore, id) => updateLayerLive(id, restore));
-    }
-  }, [updateLayerLive]);
+    setPreview(null);
+  }, []);
 
-  // Apply preview transforms to the document without committing to
-  // history. Uses updateLayerLive (no history entry) for a live preview.
-  // NOTE: mediaLayers is intentionally excluded from the dependency array.
-  // Including it would cause an infinite loop: the effect calls
-  // updateLayerLive → document changes → page changes → mediaLayers
-  // changes (new array from .filter()) → effect re-runs → ...
-  // Instead, we read mediaLayers via a ref so the effect only re-runs when
-  // previewLayoutId or allLayouts changes (the actual triggers for a
-  // preview application).
-  const mediaLayersRef = useRef(mediaLayers);
-  mediaLayersRef.current = mediaLayers;
-  useEffect(() => {
-    if (previewLayoutId === null) return;
-    const layout = allLayouts.find((l) => l.id === previewLayoutId);
-    if (!layout) return;
-    mediaLayersRef.current.forEach((layer, i) => {
-      const t = layout.transforms[i];
-      if (!t) return;
-      updateLayerLive(layer.id, transformToLayerUpdate(t));
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previewLayoutId, allLayouts, updateLayerLive, transformToLayerUpdate]);
+  const layoutPreviewPage = useMemo(() => {
+    if (!isLayoutPanelOpen || !page || !preview || preview.page !== page) return null;
+    const layout = allLayouts.find(candidate => candidate.id === preview.id);
+    if (!layout) return null;
+    const updates = new Map(layoutMediaLayers.flatMap((layer, index) => {
+      const transform = layout.transforms[index];
+      return transform && transform.overflowCount === undefined ? [[layer.id, transformToLayerUpdate(transform)] as const] : [];
+    }));
+    return { ...page, layers: page.layers.map(layer => {
+      const transform = updates.get(layer.id);
+      return transform ? { ...layer, ...transform } : layer;
+    }) };
+  }, [isLayoutPanelOpen, preview, page, allLayouts, layoutMediaLayers, transformToLayerUpdate]);
+
+  // A selected chip describes the current document, including Undo/Redo.
+  const selectedLayoutId = useMemo(() => allLayouts.find(layout => layoutMediaLayers.length > 0 &&
+    layoutMediaLayers.every((layer, index) => {
+      const transform = layout.transforms[index];
+      if (!transform || transform.overflowCount !== undefined) return false;
+      const values = transformToLayerUpdate(transform);
+      return PREVIEW_FIELDS.every(field => Math.abs(layer[field] - values[field]) < 0.000001);
+    }))?.id ?? null, [allLayouts, layoutMediaLayers, transformToLayerUpdate]);
 
   return {
     mediaLayers,
+    includePositionedPhotos,
+    setIncludePositionedPhotos,
+    layoutMediaLayers,
+    layoutPreviewPage,
     onCanvasListingIds,
     sourcePeekThumbs,
     mediaAssetUris,

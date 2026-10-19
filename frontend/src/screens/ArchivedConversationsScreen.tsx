@@ -10,13 +10,16 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { EmptyState } from '../components/EmptyState';
 import { ConversationListSkeleton } from '../components/SkeletonLoader';
-import { ConversationManagementRow } from '../components/chat/ConversationManagementRow';
+import {
+  ConversationManagementRow,
+  resolveConversationIdentity } from '../components/chat/ConversationManagementRow';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import type { Conversation } from '../domain';
-import { deleteConversationOnApi, unarchiveConversationOnApi } from '../services/chatApi';
+import { deleteConversationOnApi } from '../services/chatApi';
+import { useConversationManagementData } from '../hooks/useConversationManagementData';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -27,11 +30,11 @@ export default function ArchivedConversationsScreen() {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
   const conversations = useStore((s) => s.conversations);
-  const conversationsLoaded = useStore((s) => s.conversationsLoaded);
   const archivedIds = useStore((s) => s.archivedConversationIds);
   const toggleArchived = useStore((s) => s.toggleArchivedConversation);
   const deleteConversation = useStore((s) => s.deleteConversation);
   const currentUser = useStore((s) => s.currentUser);
+  const { ready, loadError, retry } = useConversationManagementData();
 
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -48,36 +51,41 @@ export default function ArchivedConversationsScreen() {
     return conversations.filter((c) => archivedIds.includes(c.id));
   }, [conversations, archivedIds]);
 
-  const handleRestore = async (id: string) => {
-    try {
-      await unarchiveConversationOnApi(id);
-      toggleArchived(id);
-      show(t('archived.restored'), 'success');
-    } catch {
-      show(t('archived.restoreError'), 'error');
-    }
-  };
+  // toggleArchivedConversation owns the unarchive call, the optimistic flip
+  // and the rollback — calling the API separately here used to fire the
+  // DELETE twice per restore.
+  const handleRestore = useCallback(
+    (id: string) => {
+      toggleArchived(id)
+        .then(() => show(t('archived.restored'), 'success'))
+        .catch(() => show(t('archived.restoreError'), 'error'));
+    },
+    [toggleArchived, show, t]
+  );
 
-  const handleDelete = (id: string, title: string) => {
-    setConfirmSheet({
-      visible: true,
-      title: t('archived.removeConfirmationTitle'),
-      message: t('archived.removeConfirmationMessage', { title }),
-      confirmLabel: t('common.remove'),
-      variant: 'danger',
-      onConfirm: async () => {
-        setConfirmSheet((s) => ({ ...s, visible: false }));
-        try {
-          await deleteConversationOnApi(id, 'me');
-          deleteConversation(id);
-          show(t('archived.removed'), 'info');
-        } catch {
-          show(t('archived.removeError'), 'error');
-        }
-      } });
-  };
+  const handleDelete = useCallback(
+    (id: string, title: string) => {
+      setConfirmSheet({
+        visible: true,
+        title: t('archived.removeConfirmationTitle'),
+        message: t('archived.removeConfirmationMessage', { title }),
+        confirmLabel: t('common.remove'),
+        variant: 'danger',
+        onConfirm: async () => {
+          setConfirmSheet((s) => ({ ...s, visible: false }));
+          try {
+            await deleteConversationOnApi(id, 'me');
+            deleteConversation(id);
+            show(t('archived.removed'), 'info');
+          } catch {
+            show(t('archived.removeError'), 'error');
+          }
+        } });
+    },
+    [deleteConversation, show, t]
+  );
 
-  const handleClearAll = () => {
+  const handleClearAll = useCallback(() => {
     if (archivedConversations.length === 0) return;
     setConfirmSheet({
       visible: true,
@@ -104,7 +112,7 @@ export default function ArchivedConversationsScreen() {
           show(t('archived.cleared'), 'info');
         }
       } });
-  };
+  }, [archivedConversations, deleteConversation, show, t]);
 
   const renderItem = useCallback(
     ({ item: convo, index }: { item: Conversation; index: number }) => {
@@ -117,19 +125,11 @@ export default function ArchivedConversationsScreen() {
           actionLabel={t('common.restore')}
           onAction={() => handleRestore(convo.id)}
           secondaryActionIcon="trash-outline"
-          secondaryActionLabel="Delete"
+          secondaryActionLabel={t('common.delete')}
           onSecondaryAction={() =>
             handleDelete(
               convo.id,
-              convo.type === 'group'
-                ? convo.title || 'Group conversation'
-                : convo.participantProfiles?.find(
-                    (profile) => profile.id !== currentUser?.id && profile.id !== 'me'
-                  )?.displayName ||
-                  convo.participantProfiles?.find(
-                    (profile) => profile.id !== currentUser?.id && profile.id !== 'me'
-                  )?.username ||
-                  'Conversation'
+              resolveConversationIdentity(convo, currentUser?.id, t).title
             )
           }
           secondaryDestructive
@@ -137,7 +137,7 @@ export default function ArchivedConversationsScreen() {
         />
       );
     },
-    [navigation, currentUser, handleRestore, handleDelete, archivedConversations]
+    [navigation, currentUser, handleRestore, handleDelete, archivedConversations, t]
   );
 
   return (
@@ -163,17 +163,25 @@ export default function ArchivedConversationsScreen() {
         />
       }
     >
-      {!conversationsLoaded ? (
+      {!ready ? (
         <View style={styles.skeletonWrap}>
           <ConversationListSkeleton count={5} />
         </View>
+      ) : loadError && archivedConversations.length === 0 ? (
+        <FlagshipState
+          variant="error"
+          title={t('archived.loadError')}
+          subtitle={t('archived.loadErrorSubtitle')}
+          actionLabel={t('common.retry')}
+          onAction={retry}
+        />
       ) : archivedConversations.length === 0 ? (
         <EmptyState
           icon="archive-outline"
           title={t('archived.noArchived')}
           subtitle={t('archived.noArchivedSubtitle')}
-          ctaLabel="Browse conversations"
-          onCtaPress={() => navigation.goBack()}
+          ctaLabel={t('archived.browseCta')}
+          onCtaPress={() => navigation.navigate('MainTabs', { screen: 'Inbox' })}
         />
       ) : (
         <FlashList
@@ -189,7 +197,7 @@ export default function ArchivedConversationsScreen() {
         onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
       />

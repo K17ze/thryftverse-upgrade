@@ -16,8 +16,10 @@ import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { Motion } from '../../../theme/motionTokens';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { resolveTextTypography } from '../../../../modules/thryft-media-export/src/textTypography';
+import { textColorSegments } from '../../../../modules/thryft-media-export/src/textColorRanges';
 import { toRgbaString } from '../../color/ColorMath';
 import { useCreatorFont } from '../../tools/text/useCreatorFont';
+import { TEXT_LAYER_PAD_X, TEXT_LAYER_PAD_Y } from './textLayerFit';
 
 export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<CreatorLayer, { type: 'text' }>; canvasWidth: number }) {
   const { payload } = layer;
@@ -145,6 +147,11 @@ export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<Creato
     payload.alignment ? { textAlign: payload.alignment } : null,
   ].filter(Boolean) as TextStyle[];
 
+  const coloredText = payload.colorRanges?.length
+    ? textColorSegments(typewriterText, payload.colorRanges).map((segment, index) => (
+      <Text key={index} style={segment.fill ? { color: toRgbaString(segment.fill) } : undefined}>{segment.text}</Text>
+    )) : typewriterText;
+
   const textBody = strokeOffsets ? (
     <View>
       {strokeOffsets.map((offset, i) => (
@@ -166,19 +173,19 @@ export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<Creato
         </Text>
       ))}
       <Text allowFontScaling={false} style={[...textBase, effectStyle]}>
-        {typewriterText}
+        {coloredText}
       </Text>
     </View>
   ) : (
     <Text allowFontScaling={false} style={[...textBase, effectStyle, legacyOutline]}>
-      {typewriterText}
+      {coloredText}
     </Text>
   );
 
   return (
     <View
       style={[
-        textStyles.container, { paddingHorizontal: Space.smMd * unitScale, paddingVertical: Space.sm * unitScale },
+        textStyles.container, { paddingHorizontal: TEXT_LAYER_PAD_X * unitScale, paddingVertical: TEXT_LAYER_PAD_Y * unitScale },
         { opacity: payload.opacity ?? 1 },
         payload.background
           ? {

@@ -89,7 +89,7 @@ const createStyles = (colors: ThemeColors) =>
     scrollContent: {
       paddingHorizontal: Space.md,
       gap: Space.sm - 1,
-      paddingVertical: 2 },
+      paddingVertical: Space.xxs },
     pill: {
       flexDirection: 'row',
       alignItems: 'center',

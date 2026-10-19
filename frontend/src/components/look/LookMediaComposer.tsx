@@ -20,7 +20,9 @@ import {
   Radius,
   Stroke,
   Control,
-  ThumbSize } from '../../theme/designTokens';
+  ThumbSize,
+  HitSlop
+} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { makeStableId } from '../../utils/createStableId';
@@ -35,6 +37,7 @@ import Reanimated, {
   withSpring } from 'react-native-reanimated';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { REDUCED_SPRING } from '../../theme/motionTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface OutfitTag {
   id: string;
@@ -87,6 +90,7 @@ export function LookMediaComposer({
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('looks');
   const reducedMotion = useReducedMotion();
   const [isPicking, setIsPicking] = useState(false);
   const [activeTagId, setActiveTagId] = useState<string | null>(null);
@@ -120,7 +124,7 @@ export function LookMediaComposer({
     ) => {
       if (isPicking) return;
       if (multiMode && mode === 'add' && safeItems.length >= maxItemsClamped) {
-        show(`You can add up to ${maxItemsClamped} photos`, 'error');
+        show(t('composer.maxPhotos', { count: maxItemsClamped }), 'error');
         return;
       }
       setIsPicking(true);
@@ -129,7 +133,7 @@ export function LookMediaComposer({
           const permission =
             await ImagePicker.requestMediaLibraryPermissionsAsync();
           if (!permission.granted) {
-            show('Allow photo library access', 'error');
+            show(t('composer.allowLibrary'), 'error');
             return;
           }
           if (multiMode) {
@@ -183,7 +187,7 @@ export function LookMediaComposer({
         } else {
           const permission = await ImagePicker.requestCameraPermissionsAsync();
           if (!permission.granted) {
-            show('Allow camera access', 'error');
+            show(t('composer.allowCamera'), 'error');
             return;
           }
           const result = await ImagePicker.launchCameraAsync({
@@ -210,7 +214,7 @@ export function LookMediaComposer({
           }
         }
       } catch {
-        show('Failed to pick image', 'error');
+        show(t('composer.pickFailed'), 'error');
       } finally {
         setIsPicking(false);
       }
@@ -225,6 +229,7 @@ export function LookMediaComposer({
       onImageChange,
       haptic,
       show,
+      t,
     ]
   );
 
@@ -299,18 +304,18 @@ export function LookMediaComposer({
           style={styles.placeholderBtn}
           onPress={() => handlePickImage('gallery', 'add')}
           accessibilityRole="button"
-          accessibilityLabel="Choose photo from gallery"
+          accessibilityLabel={t('composer.choosePhoto')}
         >
           {isPicking ? (
             <ActivityIndicator size="large" color={colors.brand} />
           ) : (
             <>
               <AppIcon name="camera-outline" size={IconSize.hero} color="textMuted" accessible={false} />
-              <Text style={styles.placeholderTitle}>Add your outfit photo</Text>
+              <Text style={styles.placeholderTitle}>{t('composer.placeholderTitle')}</Text>
               <Text style={styles.placeholderSubtitle}>
                 {multiMode
-                  ? `Add up to ${maxItemsClamped} photos`
-                  : 'Tap to choose from gallery or camera'}
+                  ? t('composer.placeholderSubtitleMulti', { count: maxItemsClamped })
+                  : t('composer.choosePhotoHint')}
               </Text>
             </>
           )}
@@ -320,19 +325,19 @@ export function LookMediaComposer({
             style={styles.sourceBtn}
             onPress={() => handlePickImage('gallery', 'add')}
             accessibilityRole="button"
-            accessibilityLabel="Pick from gallery"
+            accessibilityLabel={t('composer.pickGallery')}
           >
             <AppIcon name="images-outline" size={IconSize.md} color="textSecondary" accessible={false} />
-            <Text style={styles.sourceBtnText}>Gallery</Text>
+            <Text style={styles.sourceBtnText}>{t('composer.gallery')}</Text>
           </Pressable>
           <Pressable
             style={styles.sourceBtn}
             onPress={() => handlePickImage('camera', 'add')}
             accessibilityRole="button"
-            accessibilityLabel="Take a photo"
+            accessibilityLabel={t('composer.takePhoto')}
           >
             <AppIcon name="camera-outline" size={IconSize.md} color="textSecondary" accessible={false} />
-            <Text style={styles.sourceBtnText}>Camera</Text>
+            <Text style={styles.sourceBtnText}>{t('composer.camera')}</Text>
           </Pressable>
         </View>
       </View>
@@ -374,14 +379,14 @@ export function LookMediaComposer({
               </Pressable>
               {isActive && editable && (
                 <View style={styles.tagEditor}>
-                  <Text style={styles.tagEditorLabel}>Label</Text>
-                  <Text style={styles.tagEditorHint}>Tap to toggle</Text>
+                  <Text style={styles.tagEditorLabel}>{t('composer.label')}</Text>
+                  <Text style={styles.tagEditorHint}>{t('composer.toggleHint')}</Text>
                   <Pressable
                     style={styles.tagRemoveBtn}
-                    hitSlop={8}
+                    hitSlop={HitSlop.around(IconSize.md)}
                     onPress={() => handleTagRemove(tag.id)}
                     accessibilityRole="button"
-                    accessibilityLabel="Remove tag"
+                    accessibilityLabel={t('composer.removeTag')}
                   >
                     <AppIcon name="close-circle" size={IconSize.md} color="dangerText" accessible={false} />
                   </Pressable>
@@ -399,19 +404,19 @@ export function LookMediaComposer({
         {editable && (
           <Pressable
             style={styles.changePhotoBtn}
-            hitSlop={8}
+            hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
             onPress={() => handlePickImage('gallery', multiMode ? 'replace' : 'add')}
             accessibilityRole="button"
-            accessibilityLabel="Change photo"
+            accessibilityLabel={t('composer.changePhoto')}
           >
             <AppIcon name="swap-horizontal" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
-            <Text style={styles.changePhotoText}>Change</Text>
+            <Text style={styles.changePhotoText}>{t('composer.change')}</Text>
           </Pressable>
         )}
 
         {editable && tags.length === 0 && (
           <View style={styles.tapHint}>
-            <Text style={styles.tapHintText}>Tap on the photo to tag a piece</Text>
+            <Text style={styles.tapHintText}>{t('composer.tagHint')}</Text>
           </View>
         )}
       </View>
@@ -464,6 +469,7 @@ function ThumbnailStrip({
   onReorder,
   onAdd }: ThumbnailStripProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('looks');
   const { width: screenWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
   const [reorderIndex, setReorderIndex] = useState<number | null>(null);
@@ -506,10 +512,10 @@ function ThumbnailStrip({
         {editable && items.length < maxItems && (
           <Pressable
             style={styles.addTile}
-            hitSlop={4}
+            hitSlop={HitSlop.around(IconSize.lg)}
             onPress={onAdd}
             accessibilityRole="button"
-            accessibilityLabel="Add more photos"
+            accessibilityLabel={t('composer.addPhotos')}
           >
             <AppIcon name="add" size={IconSize.lg} color="textSecondary" accessible={false} />
           </Pressable>
@@ -548,6 +554,7 @@ function ThumbItem({
   onLongPress,
   onMove }: ThumbItemProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('looks');
   const { spring } = useMotionConfig();
   const { width: screenWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors, screenWidth), [colors, screenWidth]);
@@ -623,15 +630,15 @@ function ThumbItem({
           dragStyle,
         ]}
         accessibilityRole="button"
-        accessibilityLabel={`Photo ${index + 1} of ${total}`}
+        accessibilityLabel={t('composer.photoOf', { index: index + 1, total })}
         onAccessibilityAction={(e) => {
           const action = (e.nativeEvent as { actionName?: string }).actionName;
           if (action === 'remove') onRemove();
           else if (action === 'activate') onSelect();
         }}
         accessibilityActions={[
-          { name: 'activate', label: 'Set as active photo' },
-          { name: 'remove', label: 'Remove photo' },
+          { name: 'activate', label: t('composer.setActive') },
+          { name: 'remove', label: t('composer.removePhoto') },
         ]}
       >
         <Pressable
@@ -654,10 +661,10 @@ function ThumbItem({
         {editable && (
           <Pressable
             style={styles.thumbRemove}
-            hitSlop={8}
+            hitSlop={HitSlop.around(IconSize.xs)}
             onPress={onRemove}
             accessibilityRole="button"
-            accessibilityLabel={`Remove photo ${index + 1}`}
+            accessibilityLabel={t('composer.removePhotoAt', { index: index + 1 })}
           >
             <AppIcon name="close" size={IconSize.xs} color="scrimTextPrimary" accessible={false} />
           </Pressable>
@@ -667,21 +674,21 @@ function ThumbItem({
           <View style={styles.reorderArrowRow}>
             <Pressable
               style={styles.reorderArrowBtn}
-              hitSlop={6}
+              hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 6, right: 6 }}
               disabled={index === 0}
               onPress={() => onMove(-1)}
               accessibilityRole="button"
-              accessibilityLabel="Move photo earlier"
+              accessibilityLabel={t('composer.moveEarlier')}
             >
               <AppIcon name="chevron-back" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
             </Pressable>
             <Pressable
               style={styles.reorderArrowBtn}
-              hitSlop={6}
+              hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 6, right: 6 }}
               disabled={index === total - 1}
               onPress={() => onMove(1)}
               accessibilityRole="button"
-              accessibilityLabel="Move photo later"
+              accessibilityLabel={t('composer.moveLater')}
             >
               <AppIcon name="chevron-forward" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
             </Pressable>
@@ -768,7 +775,7 @@ const createStyles = (colors: ThemeColors, screenWidth: number) => {
     top: 24,
     backgroundColor: colors.overlay,
     borderRadius: Radius.lg,
-    paddingHorizontal: 10,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: Space.xs,
     maxWidth: 120 },
   tagPillText: {

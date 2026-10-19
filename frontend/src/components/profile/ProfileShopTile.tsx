@@ -6,10 +6,12 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { SharedTransitionView } from '../SharedTransitionView';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, IconGrammar, GlyphShadow } from '../../theme/designTokens';
+import { Space, IconGrammar, GlyphShadow } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SupportedCurrencyCode } from '../../constants/currencies';
 import { CurrencyDisplayMode } from '../../utils/currency';
+import { isVideoUri, getCategoryFocalPoint } from '../../utils/media';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ListingApiItem } from '../../services/listingsApi';
 
 type PriceFormatter = (
@@ -28,11 +30,15 @@ interface ProfileShopTileProps {
 }
 
 /**
- * Shop tile — 3:4 portrait, price/brand hierarchy.
- * Sold treatment: quiet lower-edge marker, not aggressive all-caps stamp.
- * The garment stays readable; sold inventory feels historical, not disabled.
- * 3-column density: price + brand only, size/condition omitted for scannability.
+ * Shop tile — Depop `item_grid_square_product` grammar: a square, media-only
+ * cell in the edge-to-edge 3-column mosaic (grid_spacing = 2dp). No price or
+ * brand caption under the tile — the garment is the label; price lives on the
+ * PDP and in the accessibility label so screen-reader users still get it.
+ * Sold treatment: quiet lower-edge marker, not an aggressive all-caps stamp —
+ * the image stays readable and sold reads as history, not a disabled state.
  * Pinned/featured listings show a small pin glyph in the top-left corner.
+ * Video-backed tiles carry a play glyph so motion inventory reads honestly
+ * (Depop: "Product has video" / `ic_sold` badge grammar).
  */
 const ProfileShopTile = React.memo(function ProfileShopTile({
   item,
@@ -42,19 +48,42 @@ const ProfileShopTile = React.memo(function ProfileShopTile({
   cardWidth,
   cardHeight }: ProfileShopTileProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const showSold = isSold || item.status === 'sold';
+
+  // Canonical media record for the rendered cover — supplies the pipeline
+  // blurhash/LQIP placeholder, authored focal crop and the derivatives
+  // rendition ladder, so tiles never flash a bare grey rect and garments
+  // are art-directed rather than centre-cropped (same contract as the
+  // owner ClosetGridItem).
   const imageUri = item.images?.[0] ?? item.imageUrl ?? '';
   const hasImage = imageUri.length > 0;
+  const coverIsVideo = isVideoUri(imageUri);
+  const primaryMedia = (item.media ?? []).find(
+    (m) => m.uri === imageUri || m.url === imageUri,
+  ) ?? (item.media ?? []).find((m) => m.kind === 'image') ?? null;
   const isFeatured = item.featured === true;
+  const priceText = formatPrice(item.priceGbp, 'GBP', { displayMode: 'fiat' });
+  // Media-only mosaic means the price is not visible — it belongs in the
+  // accessibility label instead, alongside the sold/pinned state (Depop
+  // tile grammar: "Item N of M · Product is sold · Product has video").
+  const a11yLabel = [
+    isFeatured
+      ? t('tile.openListingPinnedA11y', { title: item.title })
+      : t('tile.openListingA11y', { title: item.title }),
+    priceText,
+    showSold ? t('tile.sold') : null,
+    coverIsVideo ? t('tile.hasVideo') : null,
+  ].filter(Boolean).join(', ');
   return (
     <AnimatedPressable
-      style={[styles.gridCard, { width: cardWidth, marginBottom: Space.sm }]}
+      style={[styles.gridCard, { width: cardWidth }]}
       activeOpacity={0.9}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Open listing ${item.title}${isFeatured ? ', pinned' : ''}`}
-      accessibilityHint="Opens listing details"
+      accessibilityLabel={a11yLabel}
+      accessibilityHint={t('tile.opensListingHint')}
     >
       <SharedTransitionView
         style={[styles.gridImageWrap, { width: cardWidth, height: cardHeight }]}
@@ -62,10 +91,14 @@ const ProfileShopTile = React.memo(function ProfileShopTile({
       >
         {hasImage ? (
           <CachedImage
-            uri={imageUri}
+            uri={coverIsVideo ? (primaryMedia?.poster ?? imageUri) : imageUri}
             style={styles.gridImage}
-            containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.sm }}
+            containerStyle={{ width: '100%', height: '100%' }}
             contentFit="cover"
+            blurhash={primaryMedia?.blurhash ?? undefined}
+            previewUri={primaryMedia?.blurhash ? undefined : (primaryMedia?.lqip ?? undefined)}
+            focalPoint={primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.subcategory || item.category)}
+            derivatives={coverIsVideo ? undefined : primaryMedia?.derivatives}
             downscaleWidth={cardWidth}
           />
         ) : (
@@ -79,6 +112,12 @@ const ProfileShopTile = React.memo(function ProfileShopTile({
             <Ionicons name="pin" size={11} color={colors.scrimTextPrimary} />
           </View>
         ) : null}
+        {/* Video glyph — honest media type, bottom-right, no label */}
+        {coverIsVideo ? (
+          <View style={styles.videoBadge} pointerEvents="none">
+            <Ionicons name="play" size={10} color={colors.scrimTextPrimary} />
+          </View>
+        ) : null}
         {/* Quiet lower-edge sold marker — real short fade, image stays readable */}
         {showSold ? (
           <>
@@ -88,29 +127,21 @@ const ProfileShopTile = React.memo(function ProfileShopTile({
               pointerEvents="none"
             />
             <View style={styles.soldLabelWrap}>
-              <Text style={styles.soldText}>Sold</Text>
+              <Text style={styles.soldText}>{t('tile.sold')}</Text>
             </View>
           </>
         ) : null}
       </SharedTransitionView>
-      <Text style={styles.gridPrice} numberOfLines={1}>
-        {formatPrice(item.priceGbp, 'GBP', { displayMode: 'fiat' })}
-      </Text>
-      {/* Brand when available, otherwise listing title — never price-only */}
-      {item.brand ? (
-        <Text style={styles.gridBrand} numberOfLines={1}>{item.brand}</Text>
-      ) : (
-        <Text style={styles.gridBrand} numberOfLines={1}>{item.title}</Text>
-      )}
     </AnimatedPressable>
   );
 });
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+  // Square corners — the dense mosaic butts tiles edge-to-edge; a radius
+  // would break the wall of media (Depop grid tiles are square).
   gridCard: {},
   gridImageWrap: {
-    borderRadius: Radius.md,
     overflow: 'hidden',
     position: 'relative' },
   gridImage: { width: '100%', height: '100%' },
@@ -131,7 +162,17 @@ function createStyles(colors: ThemeColors) {
     left: 6,
     width: 20,
     height: 20,
-    borderRadius: Radius.full,
+    borderRadius: 999,
+    backgroundColor: colors.overlay,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  videoBadge: {
+    position: 'absolute',
+    right: 6,
+    bottom: 6,
+    width: 18,
+    height: 18,
+    borderRadius: 999,
     backgroundColor: colors.overlay,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -152,9 +193,7 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: 0.2,
     ...GlyphShadow.label,
-    textShadowColor: colors.shadow },
-  gridPrice: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textPrimary, marginTop: Space.xs + 1, fontVariant: ['tabular-nums'] as ['tabular-nums'] },
-  gridBrand: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary, marginTop: Space.xxs } });
+    textShadowColor: colors.shadow } });
 }
 
 export { ProfileShopTile };

@@ -334,6 +334,97 @@ describe('PinterestMasonryGrid — verification glyph contrast (finding 19)', ()
 });
 
 // ============================================================================
+// GAP (blurhash audit) — server-truth LQIP + focal forwarding
+//
+// Look/poster/moodboard units now carry optional blurhash/lqip/focalPoint,
+// sourced from the media asset behind the rendered URI. DiscoveryMediaImage
+// forwards them through the same placeholder/contentPosition contract
+// CachedImage uses — absent values mean NO placeholder, never a fabricated
+// one.
+// ============================================================================
+describe('PinterestMasonryGrid — placeholder + focal forwarding (blurhash audit)', () => {
+  it('look cover forwards blurhash as the LQIP placeholder and focalPoint as contentPosition', async () => {
+    const renderer = await renderGrid([lookUnit({
+      blurhash: 'LGF5]+Yk^6#M@-5c,1J5@[or[Q6.',
+      focalPoint: { x: 0.4, y: 0.6 },
+    })]);
+
+    const image = findImages(renderer.root)[0];
+    expect(image.props.placeholder).toEqual({ blurhash: 'LGF5]+Yk^6#M@-5c,1J5@[or[Q6.' });
+    // Same unit-interval → % mapping CachedImage applies.
+    expect(image.props.contentPosition).toEqual({ top: '60%', left: '40%' });
+
+    await act(async () => renderer.unmount());
+  });
+
+  it('falls back to the lqip data-URI placeholder when no blurhash exists', async () => {
+    const renderer = await renderGrid([lookUnit({
+      lqip: 'data:image/jpeg;base64,AAAA',
+    })]);
+
+    const image = findImages(renderer.root)[0];
+    expect(image.props.placeholder).toEqual({ uri: 'data:image/jpeg;base64,AAAA' });
+    expect(image.props.contentPosition).toBeUndefined();
+
+    await act(async () => renderer.unmount());
+  });
+
+  it('fail-closed: a unit without placeholder fields renders no placeholder and no focal crop', async () => {
+    const renderer = await renderGrid([lookUnit(), posterUnit()]);
+
+    for (const image of findImages(renderer.root)) {
+      expect(image.props.placeholder).toBeUndefined();
+      expect(image.props.contentPosition).toBeUndefined();
+    }
+
+    await act(async () => renderer.unmount());
+  });
+
+  it('poster cover forwards the frame asset placeholder', async () => {
+    const renderer = await renderGrid([posterUnit({
+      blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+      focalPoint: { x: 0.5, y: 0.25 },
+    })]);
+
+    const image = findImages(renderer.root)[0];
+    expect(image.props.placeholder).toEqual({ blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj' });
+    expect(image.props.contentPosition).toEqual({ top: '25%', left: '50%' });
+
+    await act(async () => renderer.unmount());
+  });
+
+  it('moodboard cells read per-source placeholders — cover from the unit, cells from items', async () => {
+    const renderer = await renderGrid([moodboardUnit({
+      blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH',
+      focalPoint: { x: 0.3, y: 0.7 },
+      moodboard: {
+        id: 'mb-1',
+        title: 'Autumn tones',
+        curator: 'Studio K',
+        items: [
+          { imageUri: 'https://img.test/mb-a.jpg', blurhash: 'LGF5]+Yk^6#M@-5c,1J5@[or[Q6.', focalPoint: { x: 0.5, y: 0.5 } },
+          { imageUri: 'https://img.test/mb-b.jpg' }, // no source metadata — no placeholder
+        ],
+      },
+    })]);
+
+    const images = findImages(renderer.root);
+    expect(images).toHaveLength(3);
+    // Cover cell — unit-level cover_* contract.
+    expect(images[0].props.placeholder).toEqual({ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' });
+    expect(images[0].props.contentPosition).toEqual({ top: '70%', left: '30%' });
+    // Item A — its own media-asset placeholder.
+    expect(images[1].props.placeholder).toEqual({ blurhash: 'LGF5]+Yk^6#M@-5c,1J5@[or[Q6.' });
+    expect(images[1].props.contentPosition).toEqual({ top: '50%', left: '50%' });
+    // Item B — nothing borrowed from siblings.
+    expect(images[2].props.placeholder).toBeUndefined();
+    expect(images[2].props.contentPosition).toBeUndefined();
+
+    await act(async () => renderer.unmount());
+  });
+});
+
+// ============================================================================
 // Finding 20 — reduced motion disables media transitions
 // ============================================================================
 describe('PinterestMasonryGrid — reduced motion (finding 20)', () => {
@@ -361,5 +452,34 @@ describe('PinterestMasonryGrid — reduced motion (finding 20)', () => {
     }
 
     await act(async () => renderer.unmount());
+  });
+});
+
+// ============================================================================
+// Saved state — a save toggle reaches the visible tile without a recycle
+// ============================================================================
+describe('PinterestMasonryGrid — saved state freshness', () => {
+  it('re-renders visible listing tiles when the saved set changes', async () => {
+    const { useStore } = await import('../store/useStore');
+    const previous = useStore.getState().savedProducts;
+    act(() => { useStore.setState({ savedProducts: [] }); });
+    const listingUnit = {
+      id: 'listing:l1',
+      type: 'listing',
+      span: 1,
+      listing: { id: 'l1', title: 'Coat', images: ['https://img.test/l1.jpg'], price: 40 },
+    } as unknown as DiscoveryFeedUnit;
+    // A stable store function — identical across renders, exactly like the
+    // screens pass `useStore((s) => s.isSavedProduct)`.
+    const isItemSaved = (id: string) => useStore.getState().savedProducts.includes(id);
+    const renderer = await renderGrid([listingUnit], { isItemSaved });
+    const tile = () => renderer.root.findAll((n) => n.type === ('ProductDiscoveryTile' as unknown))[0];
+    expect(tile().props.isSaved).toBe(false);
+
+    await act(async () => { useStore.setState({ savedProducts: ['l1'] }); });
+    expect(tile().props.isSaved).toBe(true);
+
+    await act(async () => renderer.unmount());
+    act(() => { useStore.setState({ savedProducts: previous }); });
   });
 });

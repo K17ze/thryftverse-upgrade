@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { BRUSH_SPECS, SELECTABLE_BRUSHES, brushSpec } from './DrawingBrushes';
+import type { BrushType } from './DrawingTypes';
+
+const ALL_BRUSHES: BrushType[] = ['pen', 'marker', 'highlighter', 'neon', 'eraser', 'emoji'];
+
+describe('DrawingBrushes — parametric brush metadata', () => {
+  it('ships a spec for every brush type the stroke schema accepts', () => {
+    for (const type of ALL_BRUSHES) {
+      expect(BRUSH_SPECS[type].type).toBe(type);
+    }
+    expect(Object.keys(BRUSH_SPECS).sort()).toEqual([...ALL_BRUSHES].sort());
+  });
+
+  it('keeps authored size bounds sane — default inside [min, max]', () => {
+    for (const spec of Object.values(BRUSH_SPECS)) {
+      expect(spec.minSize).toBeGreaterThan(0);
+      expect(spec.minSize).toBeLessThan(spec.maxSize);
+      expect(spec.defaultSize).toBeGreaterThanOrEqual(spec.minSize);
+      expect(spec.defaultSize).toBeLessThanOrEqual(spec.maxSize);
+      expect(spec.defaultOpacity).toBeGreaterThan(0);
+      expect(spec.defaultOpacity).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('marks eraser and emoji as non-color brushes — the palette stays hidden', () => {
+    expect(brushSpec('eraser').usesColor).toBe(false);
+    expect(brushSpec('emoji').usesColor).toBe(false);
+    for (const type of ['pen', 'marker', 'highlighter', 'neon'] as const) {
+      expect(brushSpec(type).usesColor).toBe(true);
+    }
+  });
+
+  it('mirrors the rasterizer: highlighter previews wider and fainter, marker fainter', () => {
+    expect(brushSpec('highlighter').previewWidthFactor).toBeCloseTo(1.8);
+    expect(brushSpec('highlighter').previewAlphaFactor).toBeCloseTo(0.3);
+    expect(brushSpec('marker').previewAlphaFactor).toBeCloseTo(0.6);
+    expect(brushSpec('pen').previewAlphaFactor).toBe(1);
+    for (const spec of Object.values(BRUSH_SPECS)) {
+      expect(spec.previewWidthFactor).toBeGreaterThan(0);
+      expect(spec.previewAlphaFactor).toBeGreaterThan(0);
+      expect(spec.previewAlphaFactor).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('offers every brush once, in toolbar order, with a label', () => {
+    expect(SELECTABLE_BRUSHES.map((spec) => spec.type)).toEqual(ALL_BRUSHES);
+    for (const spec of SELECTABLE_BRUSHES) {
+      expect(spec.label.length).toBeGreaterThan(0);
+      expect(spec).toBe(BRUSH_SPECS[spec.type]);
+    }
+  });
+});

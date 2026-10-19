@@ -6,6 +6,7 @@ import {
   ScrollView,
   RefreshControl,
   Pressable,
+  TextInput,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -103,6 +104,13 @@ export default function AssetDueDiligenceScreen() {
   const assetId = route.params?.assetId;
 
   const [isRefreshingAppraisal, setIsRefreshingAppraisal] = React.useState(false);
+  // Issuer appraisal form — the endpoint records a *fresh third-party
+  // appraisal* into the trust-audit log. It must never be submitted with a
+  // recycled old value or a fabricated valuer name, so the issuer enters
+  // both fields explicitly before the write happens.
+  const [appraisalFormOpen, setAppraisalFormOpen] = React.useState(false);
+  const [appraisalValueInput, setAppraisalValueInput] = React.useState('');
+  const [appraisalValuerInput, setAppraisalValuerInput] = React.useState('');
   const [verificationDemandLoading, setVerificationDemandLoading] = React.useState(false);
   const [rightsSheetVisible, setRightsSheetVisible] = React.useState(false);
   const [supplySheetVisible, setSupplySheetVisible] = React.useState(false);
@@ -545,34 +553,109 @@ export default function AssetDueDiligenceScreen() {
                     label="Appraisal"
                     value={`Stale · ${asset.appraisalStaleDays}d since last valuation`}
                   />
-                  {isIssuer && (
+                  {isIssuer && !appraisalFormOpen && (
                     <Pressable
-                      style={[styles.refreshBtn, { borderColor: colors.border, opacity: isRefreshingAppraisal ? 0.5 : 1 }]}
+                      style={[styles.refreshBtn, { borderColor: colors.border }]}
+                      onPress={() => {
+                        haptic.light();
+                        setAppraisalFormOpen(true);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Record a new appraisal"
+                    >
+                      <Text style={[styles.refreshBtnText, { color: colors.brand }]}>
+                        Record new appraisal
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+              {/* Issuer appraisal form — the endpoint writes whatever value
+                  and valuer it is given straight into the trust-audit log,
+                  so both must come from the issuer's real third-party
+                  appraisal. Never pre-fill or fabricate them. */}
+              {isIssuer && appraisalFormOpen && (
+                <View style={[styles.appraisalForm, { borderColor: colors.borderSubtle }]}>
+                  <Text style={[styles.appraisalFormLabel, { color: colors.textSecondary }]}>
+                    New appraisal value (GBP £)
+                  </Text>
+                  <TextInput
+                    style={[styles.appraisalInput, { borderColor: colors.border, color: colors.textPrimary, backgroundColor: colors.background }]}
+                    value={appraisalValueInput}
+                    onChangeText={setAppraisalValueInput}
+                    placeholder="e.g. 12500.00"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="decimal-pad"
+                    accessibilityLabel="New appraisal value in pounds"
+                  />
+                  <Text style={[styles.appraisalFormLabel, { color: colors.textSecondary }]}>
+                    Valuer
+                  </Text>
+                  <TextInput
+                    style={[styles.appraisalInput, { borderColor: colors.border, color: colors.textPrimary, backgroundColor: colors.background }]}
+                    value={appraisalValuerInput}
+                    onChangeText={setAppraisalValuerInput}
+                    placeholder="Name of the third-party valuer"
+                    placeholderTextColor={colors.textMuted}
+                    accessibilityLabel="Third-party valuer name"
+                  />
+                  <View style={styles.appraisalFormActions}>
+                    <Pressable
+                      style={[styles.refreshBtn, { borderColor: colors.border }]}
+                      disabled={isRefreshingAppraisal}
+                      onPress={() => {
+                        haptic.light();
+                        setAppraisalFormOpen(false);
+                        setAppraisalValueInput('');
+                        setAppraisalValuerInput('');
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Cancel appraisal entry"
+                    >
+                      <Text style={[styles.refreshBtnText, { color: colors.textSecondary }]}>
+                        Cancel
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      style={[styles.refreshBtn, { borderColor: colors.brand, opacity: isRefreshingAppraisal ? 0.5 : 1 }]}
                       disabled={isRefreshingAppraisal}
                       onPress={async () => {
                         if (isRefreshingAppraisal || !assetId) return;
+                        const valueNum = parseFloat(appraisalValueInput);
+                        if (!Number.isFinite(valueNum) || valueNum <= 0) {
+                          show('Enter a valid appraisal value', 'error');
+                          return;
+                        }
+                        const valuer = appraisalValuerInput.trim();
+                        if (valuer.length < 2) {
+                          show('Enter the third-party valuer name', 'error');
+                          return;
+                        }
                         setIsRefreshingAppraisal(true);
                         try {
                           await refreshCoOwnAppraisal(assetId, {
-                            appraisalValueGbp: asset.appraisalValueGbp ?? 0,
-                            appraisalValuer: 'Issuer refresh',
+                            appraisalValueGbp: valueNum,
+                            appraisalValuer: valuer,
                           });
-                          show('Appraisal refresh requested', 'success');
+                          show('New appraisal recorded', 'success');
+                          setAppraisalFormOpen(false);
+                          setAppraisalValueInput('');
+                          setAppraisalValuerInput('');
                           await assetQuery.refetch();
                         } catch {
-                          show('Unable to refresh appraisal', 'error');
+                          show('Unable to record appraisal', 'error');
                         } finally {
                           setIsRefreshingAppraisal(false);
                         }
                       }}
                       accessibilityRole="button"
-                      accessibilityLabel={isRefreshingAppraisal ? 'Refreshing appraisal' : 'Refresh appraisal'}
+                      accessibilityLabel={isRefreshingAppraisal ? 'Recording appraisal' : 'Submit new appraisal'}
                     >
                       <Text style={[styles.refreshBtnText, { color: colors.brand }]}>
-                        {isRefreshingAppraisal ? 'Refreshing…' : 'Refresh'}
+                        {isRefreshingAppraisal ? 'Recording…' : 'Submit'}
                       </Text>
                     </Pressable>
-                  )}
+                  </View>
                 </View>
               )}
             </>
@@ -1016,10 +1099,43 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.sm,
     borderRadius: RadiusRoleValue.mediaThumbnail,
     borderWidth: Stroke.standard,
+    // 44pt target — the bordered affordance is the touch target itself.
+    minHeight: Control.row,
+    justifyContent: 'center',
   },
   refreshBtnText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.semibold,
+  },
+  // ── Issuer appraisal form — flat, hairline-bounded, matches the
+  //    section's editorial grammar. Min 44pt on the submit/cancel
+  //    affordances via the shared refreshBtn padding + explicit height. ──
+  appraisalForm: {
+    marginTop: Space.sm,
+    paddingTop: Space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: Space.xs,
+  },
+  appraisalFormLabel: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.regular,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+  },
+  appraisalInput: {
+    borderWidth: Stroke.standard,
+    borderRadius: RadiusRoleValue.mediaThumbnail,
+    paddingHorizontal: Space.sm,
+    minHeight: Control.row,
+    fontSize: TypographyV2.body.size,
+    fontFamily: FontFamily.regular,
+    fontVariant: ['tabular-nums'],
+  },
+  appraisalFormActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: Space.sm,
+    marginTop: Space.xs,
   },
   // ── Supply summary ──
   supplySummary: {
@@ -1088,7 +1204,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs,
     paddingVertical: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
   },
   linkText: {
     fontSize: TypographyV2.body.size,
@@ -1187,7 +1303,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingVertical: Space.sm + 2,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   documentInfo: {

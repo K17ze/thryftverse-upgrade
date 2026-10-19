@@ -3,8 +3,9 @@ import {
   View,
   StyleSheet,
   Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { SupportedCurrencyCode } from '../../constants/currencies';
@@ -103,7 +104,7 @@ export function SellerAuctionRow({
           />
         ) : (
           <View style={styles.rowImagePlaceholder}>
-            <Ionicons name="image-outline" size={22} color={colors.textMuted} />
+            <AppIcon name="image-outline" size={IconGrammar.standard} color="textMuted" />
           </View>
         )}
         {presentation.showLiveDot && <View style={styles.rowLiveDot} />}
@@ -128,10 +129,10 @@ export function SellerAuctionRow({
           </Text>
           <View style={styles.rowAction}>
             <Text style={styles.rowActionLabel}>{presentation.actionLabel}</Text>
-            <Ionicons
+            <AppIcon
               name="chevron-forward"
-              size={IconGrammar.metadata}
-              color={colors.textMuted}
+              size={IconSize.sm}
+              color="textMuted"
             />
           </View>
         </View>

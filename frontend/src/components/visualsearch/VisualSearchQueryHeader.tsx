@@ -1,8 +1,11 @@
 import React from 'react';
-import { View, Text, Image } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { IconSize } from '../../theme/iconTokens';
+import { IconGrammar, HitSlop } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createVisualSearchStyles } from './visualSearchStyles';
 import { VisualSearchRegionCropper } from './VisualSearchRegionCropper';
@@ -55,15 +58,15 @@ function VisualSearchQueryHeaderBase({
       <View style={styles.queryThumbWrap}>
         {previewFailed ? (
           <View style={styles.queryThumb}>
-            <Ionicons name="image-outline" size={24} color={colors.textMuted} />
+            <AppIcon name="image-outline" size={IconSize.lg} color={colors.textMuted} accessible={false} />
           </View>
         ) : (
-          <Image
-            source={{ uri: imageUri }}
+          <CachedImage
+            uri={imageUri}
             style={styles.queryThumb}
-            resizeMode="cover"
+            contentFit="cover"
             onError={onPreviewError}
-            accessibilityLabel="Your selected image for visual search"
+            accessibilityLabel={t('query.imageA11y')}
             accessibilityRole="image"
           />
         )}
@@ -73,10 +76,10 @@ function VisualSearchQueryHeaderBase({
           activeOpacity={0.85}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Remove photo and start over"
-          accessibilityHint="Removes the photo and returns to the camera"
+          accessibilityLabel={t('query.removePhoto')}
+          accessibilityHint={t('query.removePhotoHint')}
         >
-          <Ionicons name="close-circle" size={22} color={colors.textInverse} />
+          <AppIcon name="close-circle" size={IconGrammar.standard} color={colors.textInverse} accessible={false} />
         </AnimatedPressable>
       </View>
 
@@ -85,41 +88,42 @@ function VisualSearchQueryHeaderBase({
           style={styles.queryActionBtn}
           onPress={onRetake}
           activeOpacity={0.85}
-          hitSlop={12}
+          hitSlop={HitSlop.around(18)}
           accessibilityRole="button"
-          accessibilityLabel="Retake photo with camera"
-          accessibilityHint="Returns to the camera to capture a new photo"
+          accessibilityLabel={t('query.retakeLabel')}
+          accessibilityHint={t('query.retakeHint')}
         >
-          <Ionicons name="camera-outline" size={18} color={colors.textPrimary} />
-          <Text style={styles.queryActionText}>Retake</Text>
+          <AppIcon name="camera-outline" size={18} color={colors.textPrimary} accessible={false} />
+          <Text style={styles.queryActionText}>{t('query.retake')}</Text>
         </AnimatedPressable>
         <AnimatedPressable
           style={styles.queryActionBtn}
           onPress={onReplace}
           activeOpacity={0.85}
-          hitSlop={12}
+          hitSlop={HitSlop.around(18)}
           accessibilityRole="button"
-          accessibilityLabel="Replace photo from gallery"
-          accessibilityHint="Opens your photo library to pick a different image"
+          accessibilityLabel={t('query.swapLabel')}
+          accessibilityHint={t('query.swapHint')}
         >
-          <Ionicons name="swap-horizontal-outline" size={18} color={colors.textPrimary} />
-          <Text style={styles.queryActionText}>Replace</Text>
+          <AppIcon name="swap-horizontal-outline" size={18} color={colors.textPrimary} accessible={false} />
+          <Text style={styles.queryActionText}>{t('query.swap')}</Text>
         </AnimatedPressable>
         <AnimatedPressable
           style={styles.queryActionBtn}
           onPress={() => setCropVisible(true)}
           disabled={previewFailed}
           activeOpacity={0.85}
-          hitSlop={12}
+          hitSlop={HitSlop.around(18)}
           accessibilityRole="button"
           accessibilityLabel={t('frame.actionLabel')}
           accessibilityHint={t('frame.actionHint')}
           accessibilityState={{ selected: region !== null }}
         >
-          <Ionicons
+          <AppIcon
             name="crop-outline"
             size={18}
             color={region ? colors.brand : colors.textPrimary}
+            accessible={false}
           />
           <Text style={[styles.queryActionText, region !== null && { color: colors.brand }]}>
             {t('frame.action')}

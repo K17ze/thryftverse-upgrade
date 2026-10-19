@@ -206,7 +206,7 @@ describe('E2E smoke test plan — critical user journeys', () => {
   describe('Search', () => {
     it('should open search from the Explore tab — journey owned', () => {
       const journey = 'should open search from the Explore tab';
-      expectScreen('SearchScreen.tsx', journey);
+      expectScreen('UnifiedDiscoveryScreen.tsx', journey);
       expectMaestroFlow('search-flow.yml', journey);
     });
 

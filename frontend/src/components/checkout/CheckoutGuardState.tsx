@@ -69,7 +69,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: Space.sm,
     paddingVertical: Space.md - 2,
     paddingHorizontal: Space.xl,
-    borderRadius: RadiusRoleValue.sheetDialog,
+    borderRadius: RadiusRoleValue.contentBlock,
     minHeight: Space.xxl,
     alignItems: 'center',
     justifyContent: 'center',

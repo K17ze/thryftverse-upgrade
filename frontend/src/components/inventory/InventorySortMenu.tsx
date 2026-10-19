@@ -1,11 +1,13 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Typography } from '../../theme/designTokens';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { INVENTORY_SORT_OPTIONS, type InventorySortOption } from '../../hooks/inventory/types';
 import type { InventoryScreenStyles } from './inventoryScreenStyles';
+import { AppIcon } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface InventorySortMenuProps {
   sortOption: InventorySortOption;
@@ -16,7 +18,8 @@ export interface InventorySortMenuProps {
   styles: InventoryScreenStyles;
 }
 
-/** Sort trigger row plus the inline dropdown menu it opens. */
+/** Sort trigger row plus the inline dropdown menu it opens.
+ *  Option grammar mirrors eBay seller_listings_impl_list_sort_*. */
 export function InventorySortMenu({
   sortOption,
   sortMenuOpen,
@@ -26,6 +29,10 @@ export function InventorySortMenu({
   styles,
 }: InventorySortMenuProps) {
   const haptic = useHaptic();
+  const { t } = useAppTranslation('inventory');
+  const activeLabel = t(
+    INVENTORY_SORT_OPTIONS.find((o) => o.key === sortOption)?.labelKey ?? 'sort.label',
+  );
 
   return (
     <>
@@ -34,13 +41,13 @@ export function InventorySortMenu({
           onPress={onToggleMenu}
           style={styles.sortTrigger}
           accessibilityRole="button"
-          accessibilityLabel={`Sort by ${INVENTORY_SORT_OPTIONS.find((o) => o.key === sortOption)?.label}`}
+          accessibilityLabel={t('a11y.sortBy', { option: activeLabel })}
         >
-          <Ionicons name="swap-vertical-outline" size={14} color={colors.textMuted} />
+          <AppIcon name="swap-vertical-outline" size={IconSize.xs} color="textMuted" accessible={false} />
           <Text style={styles.sortTriggerText} numberOfLines={1}>
-            {INVENTORY_SORT_OPTIONS.find((o) => o.key === sortOption)?.label ?? 'Sort'}
+            {activeLabel}
           </Text>
-          <Ionicons name={sortMenuOpen ? 'chevron-up' : 'chevron-down'} size={12} color={colors.textMuted} />
+          <AppIcon name={sortMenuOpen ? 'chevron-up' : 'chevron-down'} size={IconSize.micro} color="textMuted" accessible={false} />
         </Pressable>
       </View>
 
@@ -49,13 +56,14 @@ export function InventorySortMenu({
         <View style={styles.sortMenu}>
           {INVENTORY_SORT_OPTIONS.map((opt) => {
             const isActive = opt.key === sortOption;
+            const label = t(opt.labelKey);
             return (
               <Pressable
                 key={opt.key}
                 onPress={() => { haptic.selection(); onSelectOption(opt.key); }}
                 style={[styles.sortMenuItem, opt.key === INVENTORY_SORT_OPTIONS[INVENTORY_SORT_OPTIONS.length - 1].key && { borderBottomWidth: 0 }]}
                 accessibilityRole="button"
-                accessibilityLabel={`Sort by ${opt.label}`}
+                accessibilityLabel={t('a11y.sortBy', { option: label })}
               >
                 <Text
                   style={[
@@ -64,9 +72,9 @@ export function InventorySortMenu({
                     isActive && { fontFamily: Typography.family.semibold },
                   ]}
                 >
-                  {opt.label}
+                  {label}
                 </Text>
-                {isActive ? <Ionicons name="checkmark" size={16} color={colors.brand} /> : null}
+                {isActive ? <AppIcon name="checkmark" size={IconSize.sm} color="brand" accessible={false} /> : null}
               </Pressable>
             );
           })}

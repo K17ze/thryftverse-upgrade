@@ -58,9 +58,11 @@ export function useConvertData({ userId, currencyCode }: UseConvertDataOptions) 
 
   const reloadBalance = () => setReloadNonce((n) => n + 1);
 
+  // The setter stays private: consumers must never write a balance locally —
+  // after a money mutation they call reloadBalance and render the server's
+  // spendable position, not client-side arithmetic.
   return {
     availableIze,
-    setAvailableIze,
     isHydratingBalance,
     balanceError,
     reloadBalance,

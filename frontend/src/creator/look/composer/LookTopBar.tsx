@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { IconGrammar, Scrim } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
 import type { CreatorLayer, CreatorPage } from '../../core/projectStore/composition';
 import { PressScale } from '../../shared/CreatorAnimations';
@@ -63,6 +64,7 @@ export function LookTopBar({
   setShowPublish: (show: boolean) => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
+  const { t } = useAppTranslation('creator');
   return (
     <>
       {/* ── Top bar — minimal, neutral ─────────────────────────────── */}
@@ -83,17 +85,17 @@ export function LookTopBar({
                 <PressScale
                   onPress={exitMultiSelect}
                   style={styles.topBtn}
-                  accessibilityLabel="Done"
-                  accessibilityHint="Exit multi-select"
+                  accessibilityLabel={t('common:buttons.done')}
+                  accessibilityHint={t('composer.exitMultiSelectHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Text style={[styles.doneText, { color: colors.textPrimary }]}>Done</Text>
+                  <Text style={[styles.doneText, { color: colors.scrimTextPrimary }]}>{t('common:buttons.done')}</Text>
                 </PressScale>
 
                 <View style={styles.topCenter}>
                   <View style={[styles.selectionCountBadge, { backgroundColor: colors.brand }]}>
                     <Text style={[styles.selectionCountText, { color: colors.textInverse }]}>
-                      {selectedLayerIds.length} selected
+                      {t('composer.selectedCount', { count: selectedLayerIds.length })}
                     </Text>
                   </View>
                 </View>
@@ -107,11 +109,11 @@ export function LookTopBar({
                       selectLayers(visible.map((l) => l.id));
                     }}
                     style={styles.topBtn}
-                    accessibilityLabel="Select all"
-                    accessibilityHint="Select all objects"
+                    accessibilityLabel={t('composer.selectAll')}
+                    accessibilityHint={t('composer.selectAllHint')}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons name="checkmark-done-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+                    <Ionicons name="checkmark-done-outline" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                   </PressScale>
                 </View>
               </>
@@ -120,11 +122,11 @@ export function LookTopBar({
                 <PressScale
                   onPress={() => { haptic.light(); selectLayer(null); }}
                   style={styles.topBtn}
-                  accessibilityLabel="Done"
-                  accessibilityHint="Deselect object"
+                  accessibilityLabel={t('common:buttons.done')}
+                  accessibilityHint={t('composer.deselectHint')}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Text style={[styles.doneText, { color: colors.textPrimary }]}>Done</Text>
+                  <Text style={[styles.doneText, { color: colors.scrimTextPrimary }]}>{t('common:buttons.done')}</Text>
                 </PressScale>
 
                 <View style={styles.topCenter} />
@@ -133,11 +135,11 @@ export function LookTopBar({
                   <PressScale
                     onPress={() => { haptic.light(); setShowOverflow(true); }}
                     style={styles.topBtn}
-                    accessibilityLabel="More options"
-                    accessibilityHint="Open more options"
+                    accessibilityLabel={t('composer.moreOptions')}
+                    accessibilityHint={t('composer.moreOptionsHint')}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons name="ellipsis-horizontal" size={IconGrammar.standard} color={colors.textPrimary} />
+                    <Ionicons name="ellipsis-horizontal" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                   </PressScale>
                 </View>
               </>
@@ -147,14 +149,14 @@ export function LookTopBar({
                   <PressScale
                     onPress={handleBack}
                     style={styles.topBtn}
-                    accessibilityLabel="Close editor"
-                    accessibilityHint="Close and save draft"
+                    accessibilityLabel={t('composer.closeEditor')}
+                    accessibilityHint={t('composer.closeEditorHint')}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons name="close" size={IconGrammar.standard} color={colors.textPrimary} />
+                    <Ionicons name="close" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                   </PressScale>
                   {isDirty && (
-                    <View style={[styles.unsavedDot, { backgroundColor: colors.brand }]} />
+                    <View style={[styles.unsavedDot, { backgroundColor: colors.scrimTextPrimary }]} />
                   )}
                 </View>
 
@@ -163,25 +165,25 @@ export function LookTopBar({
                     onPress={handleUndo}
                     disabled={!canUndo}
                     style={[styles.topBtn, { opacity: canUndo ? 0.6 : 0.2 }]}
-                    accessibilityLabel="Undo"
-                    accessibilityHint={undoLabel ? `Undo ${undoLabel}` : 'Undo last edit'}
+                    accessibilityLabel={t('composer.undo')}
+                    accessibilityHint={undoLabel ? t('composer.undoNamed', { label: undoLabel }) : t('composer.undoHint')}
                     accessibilityRole="button"
                     accessibilityState={{ disabled: !canUndo }}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons name="arrow-undo" size={IconGrammar.standard} color={colors.textPrimary} />
+                    <Ionicons name="arrow-undo" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                   </PressScale>
                   <PressScale
                     onPress={handleRedo}
                     disabled={!canRedo}
                     style={[styles.topBtn, { opacity: canRedo ? 0.6 : 0.2 }]}
-                    accessibilityLabel="Redo"
-                    accessibilityHint={redoLabel ? `Redo ${redoLabel}` : 'Redo last edit'}
+                    accessibilityLabel={t('composer.redo')}
+                    accessibilityHint={redoLabel ? t('composer.redoNamed', { label: redoLabel }) : t('composer.redoHint')}
                     accessibilityRole="button"
                     accessibilityState={{ disabled: !canRedo }}
                     hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                   >
-                    <Ionicons name="arrow-redo" size={IconGrammar.standard} color={colors.textPrimary} />
+                    <Ionicons name="arrow-redo" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                   </PressScale>
                 </View>
 
@@ -190,22 +192,22 @@ export function LookTopBar({
                     <PressScale
                       onPress={() => { haptic.light(); setInstantCutVisible(true); }}
                       style={styles.topBtn}
-                      accessibilityLabel="Instant Cut"
-                      accessibilityHint="Auto-compose and publish instantly"
+                      accessibilityLabel={t('composer.instantCut')}
+                      accessibilityHint={t('composer.instantCutHint')}
                       hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                     >
-                      <Ionicons name="flash-outline" size={IconGrammar.standard} color={colors.textPrimary} />
+                      <Ionicons name="flash-outline" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
                     </PressScale>
                   ) : null}
                   <PressScale
                     onPress={() => { haptic.medium(); setShowPublish(true); }}
                     style={[styles.publishBtn, { backgroundColor: colors.brand }]}
-                    accessibilityLabel="Next"
-                    accessibilityHint="Review and publish"
+                    accessibilityLabel={t('composer.next')}
+                    accessibilityHint={t('composer.nextHint')}
                     scale={0.97}
                     hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
                   >
-                    <Text style={[styles.publishBtnText, { color: colors.textInverse }]}>Next</Text>
+                    <Text style={[styles.publishBtnText, { color: colors.textInverse }]}>{t('composer.next')}</Text>
                   </PressScale>
                 </View>
               </>

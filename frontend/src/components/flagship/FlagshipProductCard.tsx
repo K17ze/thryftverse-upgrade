@@ -159,7 +159,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     left: Space.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     backgroundColor: colors.overlay,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,

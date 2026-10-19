@@ -78,6 +78,7 @@ export function SettingsAccountSection({ isBiometricAvailable }: SettingsAccount
       <SettingsRow
         glyph="history-clock"
         title={ts('rows.devicesSessions')}
+        subtitle={ts('rows.devicesSessionsSubtitle')}
         onPress={() => navigation.navigate('AccountSecurity')}
       />
       <SettingsRow
@@ -124,7 +125,7 @@ export function SettingsAccountSection({ isBiometricAvailable }: SettingsAccount
       <SettingsRow
         icon="ban"
         title={ts('rows.blockedUsers')}
-        subtitle={blockedCount > 0 ? `${blockedCount} blocked` : 'None'}
+        subtitle={blockedCount > 0 ? ts('rows.blockedCount', { count: blockedCount }) : ts('privacySettings.rows.noneBlocked')}
         onPress={() => navigation.navigate('BlockedUsers')}
         isLast
       />

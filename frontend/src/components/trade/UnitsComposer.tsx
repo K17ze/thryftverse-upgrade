@@ -209,13 +209,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   quoteLabel: {
     color: colors.textSecondary,
-    marginBottom: 2,
+    marginBottom: Space.xxs,
   },
   quoteValue: {
     color: colors.textPrimary,
   },
   quoteSub: {
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   quoteRealized: {
     marginTop: Space.xs,

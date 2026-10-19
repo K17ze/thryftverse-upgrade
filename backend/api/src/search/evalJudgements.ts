@@ -19,6 +19,16 @@
  * fixture corpus. They are not a production relevance judgement set.
  */
 
+/**
+ * Revision pins published on every eval run and written into every
+ * baseline, so a score is always attributable to the exact judgement +
+ * corpus revision that produced it. `JUDGED_CORPUS_VERSION` tracks the
+ * evalCorpus.ts snapshot this judgement set is authored against (that
+ * file carries no own constant — bump it here when the corpus changes).
+ */
+export const JUDGEMENT_SET_VERSION = 'judgements-t8-v2';
+export const JUDGED_CORPUS_VERSION = 'corpus-w32-v1';
+
 export interface JudgedQuery {
   id: string;
   q: string;
@@ -35,7 +45,29 @@ export interface JudgedQuery {
   /** Fixture ids judged relevant — drives recall@k. Fixture-mode only:
    *  skipped under --live since real listing ids differ. */
   relevantIds?: string[];
-  /** Precision predicates — apply in fixture AND live modes. */
+  /**
+   * Graded product-level relevance, fixture listing id → grade 0–3
+   * (3 = ideal intent match, 2 = relevant, 1 = marginal, 0 = explicitly
+   * NOT relevant for this intent).
+   *
+   * When present this IS the authoritative intent judgement for fixture
+   * mode (qrels-style): an item with no explicit grade and no relevantIds
+   * entry scores 0 even when a brandIn/categoryIn predicate matches —
+   * which is how 'chanel bag' can keep a non-bag Chanel row honest
+   * instead of counting it relevant on brand alone. An explicit grade
+   * also overrides a relevantIds listing. Under --live the graded ids
+   * are unverifiable, so relevance falls back to the brandIn/categoryIn
+   * predicates exactly as before.
+   *
+   * Binary relevance for precision@k/recall@k/hit stays grade ≥ 1, and
+   * queries without relevanceGrades score exactly as they always did —
+   * the field is purely additive. Graded queries feed NDCG@k/MRR with
+   * real gains instead of treating every predicate hit as equal.
+   */
+  relevanceGrades?: Record<string, number>;
+  /** Precision predicates — apply in fixture AND live modes. For graded
+   *  queries they document the intent surface but do not confer fixture-
+   *  mode relevance (see relevanceGrades). */
   brandIn?: string[];
   categoryIn?: string[];
   expect: {
@@ -53,9 +85,10 @@ export const JUDGED_QUERIES: JudgedQuery[] = [
     id: 'brand-nike',
     q: 'nike',
     relevantIds: ['evl_nike_jordan', 'evl_nike_dunk'],
+    relevanceGrades: { evl_nike_jordan: 3, evl_nike_dunk: 2 },
     brandIn: ['Nike'],
     expect: { minTotal: 2 },
-    note: 'brand substring + FTS; sold Nike crewneck stays excluded by default',
+    note: 'brand substring + FTS; sold Nike crewneck stays excluded by default. Graded: Jordan is the stronger intent match — reordering the two against a grade-0 row now moves NDCG@k',
   },
   {
     id: 'brand-levis-synonymish',
@@ -77,16 +110,19 @@ export const JUDGED_QUERIES: JudgedQuery[] = [
     id: 'brand-chanel-bag',
     q: 'chanel bag',
     relevantIds: ['evl_chanel_flap'],
+    relevanceGrades: { evl_chanel_flap: 3 },
     brandIn: ['Chanel'],
     expect: { minTotal: 1 },
+    note: 'graded intent: a non-bag Chanel row surfacing here scores grade 0 — brandIn alone no longer confers fixture relevance',
   },
   {
     id: 'desc-term-trainers',
     q: 'trainers',
     relevantIds: ['evl_nike_jordan', 'evl_adidas_samba'],
+    relevanceGrades: { evl_nike_jordan: 3, evl_adidas_samba: 2 },
     categoryIn: ['sneakers'],
     expect: { minTotal: 2 },
-    note: 'term lives in descriptions, not titles — exercises the description leg of search_vector',
+    note: 'term lives in descriptions, not titles — exercises the description leg of search_vector. Graded: the two judged trainers carry distinct gains; a sneakers-category row without the term would grade 0',
   },
   {
     id: 'category-filter-dress',
@@ -101,9 +137,11 @@ export const JUDGED_QUERIES: JudgedQuery[] = [
     id: 'electronics-iphone',
     q: 'iphone 13',
     relevantIds: ['evl_iphone13'],
+    relevanceGrades: { evl_iphone13: 3 },
     brandIn: ['Apple'],
     categoryIn: ['electronics'],
     expect: { minTotal: 1 },
+    note: 'graded: electronics-category or Apple-brand rows that are not the iPhone 13 would grade 0 under the authoritative judged set',
   },
   {
     id: 'accent-fold-pokemon',
@@ -352,8 +390,9 @@ export const JUDGED_QUERIES: JudgedQuery[] = [
     id: 'attr-cashmere',
     q: 'cashmere',
     relevantIds: ['evl_johnstons_jumper', 'evl_maxmara_coat'],
+    relevanceGrades: { evl_johnstons_jumper: 3, evl_maxmara_coat: 2 },
     expect: { minTotal: 2, maxTotal: 2 },
-    note: "material term — Max Mara's 'wool-cashmere blend' is a legitimate second hit",
+    note: "material term — Max Mara's 'wool-cashmere blend' is a legitimate second hit (grade 2 vs the pure-cashmere grade 3)",
   },
   {
     id: 'attr-leather-jacket',

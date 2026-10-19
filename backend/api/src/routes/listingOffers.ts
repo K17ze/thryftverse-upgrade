@@ -33,6 +33,10 @@ const createOfferSchema = z.object({
   expiryHours: z.number().int().min(MIN_OFFER_HOURS).max(MAX_OFFER_HOURS).default(48),
   conversationId: z.string().min(2).max(120).optional(),
   idempotencyKey: z.string().min(8).max(140).optional(),
+  // Optional note the offer card renders (eBay "add a message" parity).
+  // Stored on the offer row's metadata.offerMessage — never a separate
+  // channel — so it travels with the negotiation record.
+  message: z.string().trim().min(1).max(500).optional(),
   metadata: z.record(z.unknown()).default({}),
 });
 
@@ -41,6 +45,7 @@ const counterOfferSchema = z.object({
   expiryHours: z.number().int().min(MIN_OFFER_HOURS).max(MAX_OFFER_HOURS).default(48),
   conversationId: z.string().min(2).max(120).optional(),
   idempotencyKey: z.string().min(8).max(140),
+  message: z.string().trim().min(1).max(500).optional(),
 });
 
 const offerIdParamsSchema = z.object({
@@ -81,6 +86,29 @@ const listQuerySchema = z.object({
     .optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
+
+const offerQuoteQuerySchema = z.object({
+  amount: z.coerce.number().positive().max(1_000_000),
+});
+
+/**
+ * Seller-declared offer floor (migration 362): `listings.min_offer_pct` is a
+ * percentage of the CURRENT list price, so the floor tracks repricing
+ * automatically. Returns the floor in GBP rounded half-up to pence, or null
+ * when the listing carries no floor (0 and NULL are equivalent — any
+ * positive offer is admissible).
+ */
+export function computeOfferFloorGbp(
+  priceGbp: number,
+  minOfferPct: number | null | undefined,
+): number | null {
+  if (!Number.isFinite(priceGbp) || priceGbp <= 0) return null;
+  if (minOfferPct == null || !Number.isFinite(minOfferPct) || minOfferPct <= 0) {
+    return null;
+  }
+  const pct = Math.min(minOfferPct, 100);
+  return Math.round(priceGbp * pct) / 100;
+}
 
 export type ListingOfferRow = {
   id: string;
@@ -380,8 +408,9 @@ export const registerListingOfferRoutes = ({
         seller_id: string;
         price_gbp: string;
         status: string;
+        min_offer_pct: number | null;
       }>(
-        `SELECT id, seller_id, price_gbp::text, status
+        `SELECT id, seller_id, price_gbp::text, status, min_offer_pct
          FROM listings
          WHERE id = $1
          LIMIT 1
@@ -473,6 +502,25 @@ export const registerListingOfferRoutes = ({
         return { ok: false, error: 'Offer amount is unreasonably high' };
       }
 
+      // Seller-declared offer floor (migration 362): a percentage of the
+      // current list price below which offers are rejected outright. The
+      // response carries the computed floor and a messageSeller signal so
+      // the composer can reroute the buyer into the conversation instead of
+      // a dead submission — same shape GET offer-quote returns. An offer at
+      // exactly the floor is admissible.
+      const offerFloorGbp = computeOfferFloorGbp(originalPriceGbp, listing.min_offer_pct);
+      if (offerFloorGbp !== null && payload.offerPriceGbp < offerFloorGbp) {
+        await client.query('ROLLBACK');
+        reply.code(422);
+        return {
+          ok: false,
+          error: `This seller is not accepting offers below ${offerFloorGbp.toFixed(2)} GBP`,
+          code: 'OFFER_BELOW_FLOOR',
+          floorPriceGbp: offerFloorGbp,
+          messageSeller: true,
+        };
+      }
+
       // Cancel any prior pending offers by this buyer on the same listing —
       // only one active offer per buyer/listing at a time. Each cancelled
       // offer gets its own `offer.cancelled` domain event (same event the
@@ -539,7 +587,10 @@ export const registerListingOfferRoutes = ({
           originalPriceGbp,
           expiresAt,
           payload.conversationId ?? null,
-          JSON.stringify(payload.metadata ?? {}),
+          JSON.stringify({
+            ...(payload.metadata ?? {}),
+            ...(payload.message ? { offerMessage: payload.message } : {}),
+          }),
           payload.idempotencyKey ?? null,
           requestHash,
         ],
@@ -562,6 +613,10 @@ export const registerListingOfferRoutes = ({
           expiresAt,
           counterRound: 0,
           conversationId: payload.conversationId ?? null,
+          // Extra keys are stripped by the drain's non-strict payload
+          // schema; the durable row's metadata.offerMessage is the
+          // canonical store — this echo is for future card renderers.
+          message: payload.message ?? null,
         },
       });
 
@@ -739,8 +794,12 @@ export const registerListingOfferRoutes = ({
         }
       }
 
-      const listing = await client.query<{ status: string; price_gbp: string }>(
-        `SELECT status, price_gbp::text
+      const listing = await client.query<{
+        status: string;
+        price_gbp: string;
+        min_offer_pct: number | null;
+      }>(
+        `SELECT status, price_gbp::text, min_offer_pct
          FROM listings
          WHERE id = $1
          LIMIT 1
@@ -756,6 +815,31 @@ export const registerListingOfferRoutes = ({
         await client.query('ROLLBACK');
         reply.code(422);
         return { ok: false, error: 'Counter amount is unreasonably high' };
+      }
+
+      // Same seller-declared floor as offer creation (migration 362): the
+      // floor binds every buyer submission, not just the opener — without
+      // it a buyer could counter below the floor the create route and the
+      // offer-quote advisory both enforce. Seller-authored counters are
+      // the seller's own price and are never floor-checked. Response shape
+      // matches POST /listings/:id/offers so the composer reuses one
+      // below-floor path.
+      if (actorUserId === parent.buyer_id) {
+        const counterFloorGbp = computeOfferFloorGbp(
+          Number(listing.rows[0].price_gbp),
+          listing.rows[0].min_offer_pct,
+        );
+        if (counterFloorGbp !== null && payload.offerPriceGbp < counterFloorGbp) {
+          await client.query('ROLLBACK');
+          reply.code(422);
+          return {
+            ok: false,
+            error: `This seller is not accepting offers below ${counterFloorGbp.toFixed(2)} GBP`,
+            code: 'OFFER_BELOW_FLOOR',
+            floorPriceGbp: counterFloorGbp,
+            messageSeller: true,
+          };
+        }
       }
 
       // Same contract as create: an explicitly-passed conversationId must
@@ -804,7 +888,7 @@ export const registerListingOfferRoutes = ({
            conversation_id, parent_offer_id, metadata,
            offered_by_user_id, idempotency_key, request_hash
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, '{}'::jsonb, $11, $12, $13)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $14::jsonb, $11, $12, $13)
          RETURNING id, listing_id, buyer_id, seller_id,
                    offer_price_gbp::text, original_price_gbp::text,
                    counter_round, status, expires_at::text,
@@ -825,6 +909,7 @@ export const registerListingOfferRoutes = ({
           actorUserId,
           payload.idempotencyKey,
           requestHash,
+          JSON.stringify(payload.message ? { offerMessage: payload.message } : {}),
         ],
       );
       await appendDomainEvent(client, {
@@ -846,6 +931,7 @@ export const registerListingOfferRoutes = ({
           offerPriceGbp: payload.offerPriceGbp,
           expiresAt,
           conversationId: inserted.rows[0].conversation_id,
+          message: payload.message ?? null,
         },
       });
       await client.query('COMMIT');
@@ -886,6 +972,65 @@ export const registerListingOfferRoutes = ({
     } finally {
       client.release();
     }
+  });
+
+  // ── Offer price quote ────────────────────────────────────────────
+  //
+  // GET /listings/:listingId/offer-quote?amount=X
+  //
+  // Cheap advisory read the make-offer composer consults (debounced) while
+  // the buyer types an amount. Reports whether the offer would clear the
+  // seller-declared floor so the composer can show the real floor and a
+  // "Message seller" path instead of submitting a doomed write. Advisory
+  // only — POST /listings/:id/offers re-enforces the same floor inside the
+  // listing row lock.
+  app.get('/listings/:listingId/offer-quote', async (request, reply) => {
+    resolveAuthenticatedUserId(request);
+    const { listingId } = z
+      .object({ listingId: z.string().min(2).max(120) })
+      .parse(request.params);
+    const { amount } = offerQuoteQuerySchema.parse(request.query ?? {});
+
+    const listingResult = await db.query<{
+      status: string;
+      price_gbp: string;
+      min_offer_pct: number | null;
+    }>(
+      `SELECT status, price_gbp::text, min_offer_pct
+       FROM listings
+       WHERE id = $1
+       LIMIT 1`,
+      [listingId],
+    );
+    if (!listingResult.rowCount) {
+      reply.code(404);
+      return { ok: false, error: 'Listing not found' };
+    }
+    const listing = listingResult.rows[0];
+    const floorPriceGbp = computeOfferFloorGbp(Number(listing.price_gbp), listing.min_offer_pct);
+
+    if (listing.status !== 'active') {
+      return {
+        ok: true,
+        accepted: false,
+        reason: 'listing_unavailable',
+        ...(floorPriceGbp !== null ? { floorPriceGbp } : {}),
+      };
+    }
+    if (floorPriceGbp !== null && amount < floorPriceGbp) {
+      return {
+        ok: true,
+        accepted: false,
+        reason: 'below_floor',
+        floorPriceGbp,
+        messageSeller: true,
+      };
+    }
+    return {
+      ok: true,
+      accepted: true,
+      ...(floorPriceGbp !== null ? { floorPriceGbp } : {}),
+    };
   });
 
   app.get('/listings/:listingId/offers', async (request) => {

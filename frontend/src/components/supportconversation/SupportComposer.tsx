@@ -3,11 +3,12 @@ import {
   View,
   StyleSheet,
   ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { Space, Radius, Control } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { AppInput } from '../ui/AppInput';
 
 export interface SupportComposerProps {
@@ -27,6 +28,7 @@ export function SupportComposer({
   isSending,
   onSend }: SupportComposerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('support');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
 
@@ -35,7 +37,7 @@ export function SupportComposer({
       <AppInput
         value={input}
         onChangeText={onChangeInput}
-        placeholder="Message..."
+        placeholder={t('conversation.composerPlaceholder')}
         editable={composerEnabled}
         multiline
         maxLength={2000}
@@ -52,16 +54,16 @@ export function SupportComposer({
         ]}
         hapticFeedback="medium"
         accessibilityRole="button"
-        accessibilityLabel="Send message"
+        accessibilityLabel={t('conversation.composerSendA11y')}
         disabled={!canSend}
       >
         {isSending ? (
           <ActivityIndicator size="small" color={colors.background} />
         ) : (
-          <Ionicons
+          <AppIcon
             name="arrow-up"
-            size={18}
-            color={canSend ? colors.background : colors.textMuted}
+            size="md"
+            color={canSend ? 'background' : 'textMuted'}
           />
         )}
       </AnimatedPressable>
@@ -88,8 +90,8 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.xs,
       maxHeight: 100 },
     sendBtn: {
-      width: 40,
-      height: 40,
+      width: Control.hit,
+      height: Control.hit,
       borderRadius: Radius.full,
       justifyContent: 'center',
       alignItems: 'center',

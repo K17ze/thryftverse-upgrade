@@ -1004,7 +1004,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingVertical: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
     },
     toggleLabelWrap: {
       flex: 1,
@@ -1015,7 +1015,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       color: colors.textPrimary,
       lineHeight: TypographyV2.bodyStrong.lineHeight,
-      marginBottom: 2,
+      marginBottom: Space.xxs,
     },
     toggleSubtitle: {
       fontSize: TypographyV2.caption.size,
@@ -1041,7 +1041,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       gap: Space.md,
     },
     skeletonField: {
@@ -1057,7 +1057,7 @@ function createStyles(colors: ThemeColors) {
     },
     recoveryButton: {
       paddingVertical: Space.xs,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     editPictureActionText: {

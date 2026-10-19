@@ -19,14 +19,14 @@ export function SettingsIdentityRow() {
   const currentUser = useStore((state) => state.currentUser);
 
   const avatarUri = currentUser?.avatar || null;
-  const displayName = currentUser?.displayName ?? currentUser?.username ?? 'Not signed in';
+  const displayName = currentUser?.displayName ?? currentUser?.username ?? ts('identity.notSignedIn');
   const username = currentUser?.username ?? '';
 
   return (
     <FlatRow
       label={displayName}
       labelStyle={{ color: colors.textPrimary }}
-      secondary={username ? `@${username}${currentUser?.email ? ` · ${currentUser.email}` : ''}` : (currentUser?.email ?? 'Not signed in')}
+      secondary={username ? `@${username}${currentUser?.email ? ` · ${currentUser.email}` : ''}` : (currentUser?.email ?? ts('identity.notSignedIn'))}
       imageUri={avatarUri ?? undefined}
       imageSize={48}
       imageRadius={24}

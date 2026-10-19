@@ -17,6 +17,35 @@ export type IoniconsGlyphName = string;
 // ============================================================================
 // OPTICAL SIZE SCALE
 // ============================================================================
+/**
+ * THE ONE ICON SIZE SCALE.
+ *
+ * Every glyph size in the app is named here, and only here. Two other files
+ * used to publish glyph sizes under their own names — `Control.icon` /
+ * `Control.iconCompact` in `designTokens.ts`, and `IconGrammar.standard` /
+ * `metadata` / `badge` / `hero` in the same file. The numbers agreed with
+ * these ones; the *ownership* did not, so nothing kept them aligned, and a
+ * call site that wanted 18pt or 22pt could not name it in this scale at all
+ * and wrote the literal instead. Measured consequence (`npm run check:icons`,
+ * 2026-10-18, 2,258 glyph usages): 25 distinct numeric sizes, of which 18pt
+ * appears 157 times and 22pt 67 times — the two sizes this scale did not
+ * offer and the other two files did.
+ *
+ * `compact` and `standard` are therefore not new sizes. They are the sizes
+ * `Control.iconCompact` (18) and `Control.icon` / `IconGrammar.standard` (22)
+ * already publish, given their real role — a glyph inside a compact control,
+ * and a standard navigation/action glyph — in the scale that owns them.
+ * `designTokens.ts` now aliases them to this table; the contract test
+ * `iconScaleSingleSourceContract.test.ts` fails if a number ever appears in
+ * the other files again.
+ *
+ * Reference practice: the four REA'd APKs reference dimensions by name rather
+ * than writing numbers per widget (`.flagship/oct13-rea/digest-*.md`,
+ * `docs/flagship-elevation/REA-SURFACE-GEOMETRY-2026-10.md`), and the
+ * reference glyph systems ship more than one small size with stated roles
+ * (eBay's `xo_uxcomp_loadable_icon` and `xo_uxcomp_loadable_icon_small` are
+ * the same primitive at two sizes, not two primitives).
+ */
 export const IconSize = {
   /** 12pt - Micro inline tags, subtle timestamps, tiny indicators */
   micro: 12,
@@ -24,14 +53,28 @@ export const IconSize = {
   xs: 14,
   /** 16pt - Form helper icons, compact list badges, input prefixes */
   sm: 16,
+  /** 18pt - The glyph inside a compact control, and the affordance glyph on a
+   *  detail row (chevron, disclosure, open). Named here so the row grammar has
+   *  one answer; `Control.iconCompact` is an alias of this value. */
+  compact: 18,
   /** 20pt - Standard list row icons, secondary buttons, form inputs */
   md: 20,
+  /** 22pt - Standard navigation/action glyph. Alias target of `Control.icon`
+   *  and `IconGrammar.standard`. A step above `md`, not a synonym for `lg`. */
+  standard: 22,
   /** 24pt - Navigation bars, primary action buttons, tab bar items */
   lg: 24,
   /** 28pt - Bottom sheets, prominent tool controls */
   xl: 28,
   /** 32pt - Empty states, verification prompts, modal headers */
   hero: 32,
+  /** 40pt - The large state glyph: offline/empty/error iconography that
+   *  dominates a state canvas without becoming a banner. Measured demand:
+   *  eight call sites wrote `size={40}` for exactly that job (offline cloud,
+   *  image placeholder, person silhouette) with no band to name it, and 40dp
+   *  is a heavily used value in all four reference tables (Depop x22, eBay
+   *  x32, Pinterest x39, Snapchat x76). Midpoint of hero(32) and display(48). */
+  xxl: 40,
   /** 48pt - Feature banners, success celebration states */
   display: 48,
 } as const;
@@ -40,10 +83,13 @@ export type IconSizeKey =
   | 'micro'
   | 'xs'
   | 'sm'
+  | 'compact'
   | 'md'
+  | 'standard'
   | 'lg'
   | 'xl'
   | 'hero'
+  | 'xxl'
   | 'display';
 
 // ============================================================================

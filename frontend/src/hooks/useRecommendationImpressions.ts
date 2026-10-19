@@ -19,7 +19,7 @@ function viewTokenListingId(token: ViewToken): string | null {
   if (item && typeof item === 'object') {
     // Home's heterogeneous grid has rendering keys such as item_<id>.
     // Only the canonical listing identity can match a persisted impression.
-    if ((item as { type?: unknown }).type === 'looks') return null;
+    if (['looks', 'support'].includes(String((item as { type?: unknown }).type))) return null;
     if ('routeId' in item) {
       return typeof item.routeId === 'string' && item.routeId.trim().length > 0
         ? item.routeId

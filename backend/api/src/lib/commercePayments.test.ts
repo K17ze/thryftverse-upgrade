@@ -11,6 +11,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { QueryResult, QueryResultRow } from "pg";
 
@@ -20,6 +21,10 @@ import {
   isRetriableProviderPaymentFailure,
   onezeUnitsToAmount,
   readOnezeBalanceUnitsForUpdate,
+  STALE_SUBMISSION_MAX_LOOKUP_ATTEMPTS,
+  STALE_SUBMISSION_RETRY_BASE_DELAY_MS,
+  STALE_SUBMISSION_RETRY_MAX_DELAY_MS,
+  staleSubmissionRetryDelayMs,
 } from "./commercePayments.js";
 
 const GBP_TO_USD = 0.79; // 1 GBP = 1/0.79 USD… wait: fxRate is USD-per-GBP here
@@ -215,8 +220,139 @@ test("classifyStaleSubmission recovers intents still actionable at the provider"
   });
 });
 
-test("classifyStaleSubmission fails submissions with no provable provider state", () => {
-  assert.deepEqual(classifyStaleSubmission(null), { action: "fail" });
-  assert.deepEqual(classifyStaleSubmission("query_failed"), { action: "fail" });
-  assert.deepEqual(classifyStaleSubmission("something_unmapped"), { action: "fail" });
+test("classifyStaleSubmission never fails a submission on unverifiable provider state", () => {
+  // T11/R1: an unavailable lookup is uncertainty, not evidence of failure —
+  // remote acceptance + response loss means the provider may already have
+  // captured the money. The unsafe { action: 'fail' } mapping is gone.
+  for (const queried of [null, "query_failed", "something_unmapped"] as const) {
+    const decision = classifyStaleSubmission(queried);
+    assert.equal(decision.action, "retry", `'${queried}' must hold, not fail`);
+  }
+});
+
+test("classifyStaleSubmission classifies WHY the lookup was inconclusive", () => {
+  assert.equal(
+    (classifyStaleSubmission("query_failed") as { reason: string }).reason,
+    "provider_lookup_unavailable",
+  );
+  assert.equal(
+    (classifyStaleSubmission(null) as { reason: string }).reason,
+    "no_provider_reference",
+  );
+  assert.equal(
+    (classifyStaleSubmission("something_unmapped") as { reason: string }).reason,
+    "unmapped_provider_status",
+  );
+});
+
+test("classifyStaleSubmission retries with bounded exponential backoff", () => {
+  const first = classifyStaleSubmission("query_failed", { attemptCount: 0 });
+  assert.deepEqual(first, {
+    action: "retry",
+    reason: "provider_lookup_unavailable",
+    attempt: 1,
+    retryDelayMs: STALE_SUBMISSION_RETRY_BASE_DELAY_MS,
+  });
+
+  const second = classifyStaleSubmission("query_failed", { attemptCount: 1 });
+  assert.equal(second.action, "retry");
+  assert.equal((second as { retryDelayMs: number }).retryDelayMs, STALE_SUBMISSION_RETRY_BASE_DELAY_MS * 2);
+
+  // Backoff grows but is capped — the sweep can never stall forever.
+  const capped = classifyStaleSubmission("query_failed", { attemptCount: 3, maxAttempts: 10 });
+  assert.equal(capped.action, "retry");
+  assert.ok(
+    (capped as { retryDelayMs: number }).retryDelayMs <= STALE_SUBMISSION_RETRY_MAX_DELAY_MS,
+    "retry delay must stay under the cap",
+  );
+});
+
+test("classifyStaleSubmission escalates to operator-visible unresolved, never fails, at the attempt bound", () => {
+  const lastRetry = classifyStaleSubmission("query_failed", {
+    attemptCount: STALE_SUBMISSION_MAX_LOOKUP_ATTEMPTS - 2,
+  });
+  assert.equal(lastRetry.action, "retry");
+
+  const exhausted = classifyStaleSubmission("query_failed", {
+    attemptCount: STALE_SUBMISSION_MAX_LOOKUP_ATTEMPTS - 1,
+  });
+  assert.deepEqual(exhausted, {
+    action: "escalate",
+    reason: "provider_lookup_unavailable",
+    attempts: STALE_SUBMISSION_MAX_LOOKUP_ATTEMPTS,
+  });
+
+  // Even far past the bound the outcome is escalation — an inconclusive
+  // lookup can NEVER produce a local terminal failure.
+  const wayPast = classifyStaleSubmission(null, { attemptCount: 99 });
+  assert.equal(wayPast.action, "escalate");
+  assert.equal((wayPast as { reason: string }).reason, "no_provider_reference");
+});
+
+test("classifyStaleSubmission: authoritative evidence always wins, regardless of attempt count", () => {
+  // A late provider answer must still settle/recover even after the retry
+  // budget is notionally spent — uncertainty never masks real evidence.
+  for (const attemptCount of [0, STALE_SUBMISSION_MAX_LOOKUP_ATTEMPTS - 1, 42]) {
+    assert.deepEqual(classifyStaleSubmission("succeeded", { attemptCount }), {
+      action: "settle",
+      finalStatus: "succeeded",
+    });
+    assert.deepEqual(classifyStaleSubmission("cancelled", { attemptCount }), {
+      action: "settle",
+      finalStatus: "cancelled",
+    });
+    assert.deepEqual(classifyStaleSubmission("processing", { attemptCount }), {
+      action: "recover",
+      status: "processing",
+    });
+  }
+});
+
+test("staleSubmissionRetryDelayMs: deterministic backoff schedule with a hard cap", () => {
+  assert.equal(staleSubmissionRetryDelayMs(1), STALE_SUBMISSION_RETRY_BASE_DELAY_MS);
+  assert.equal(staleSubmissionRetryDelayMs(2), STALE_SUBMISSION_RETRY_BASE_DELAY_MS * 2);
+  assert.equal(staleSubmissionRetryDelayMs(3), STALE_SUBMISSION_RETRY_BASE_DELAY_MS * 4);
+  assert.equal(staleSubmissionRetryDelayMs(4), STALE_SUBMISSION_RETRY_MAX_DELAY_MS);
+  assert.equal(staleSubmissionRetryDelayMs(10), STALE_SUBMISSION_RETRY_MAX_DELAY_MS);
+  // Degenerate inputs never produce a zero/negative delay.
+  assert.equal(staleSubmissionRetryDelayMs(0), STALE_SUBMISSION_RETRY_BASE_DELAY_MS);
+});
+
+// ── Reconciler wiring (source-level regression guards) ──────────────────────
+// These pin the index.ts side of the lifecycle: the sweep must persist the
+// durable attempt, respect the retry deadline, escalate to 'unknown' onto the
+// ops break queue, and must NEVER route an inconclusive lookup into a
+// terminal 'failed' settle (the T11/R1 defect).
+
+test("reconciler passes the persisted attempt count into the classifier", () => {
+  const index = readFileSync(new URL("../index.ts", import.meta.url), "utf8").replace(/\s+/g, " ");
+  assert.ok(
+    index.includes("attemptCount: Number(intent.submission_lookup_attempts"),
+    "the sweep must feed the durable attempt counter into classifyStaleSubmission",
+  );
+  assert.ok(
+    index.includes("submission_next_retry_at IS NULL OR submission_next_retry_at <= NOW()"),
+    "the sweep must honour the persisted next-retry deadline",
+  );
+});
+
+test("reconciler can no longer fabricate a terminal failure from an unverifiable submission", () => {
+  const index = readFileSync(new URL("../index.ts", import.meta.url), "utf8");
+  assert.ok(
+    !index.includes("PROVIDER_SUBMISSION_LOST"),
+    "the PROVIDER_SUBMISSION_LOST settle-fail path must be gone — inconclusive lookups hold or escalate",
+  );
+  assert.ok(index.includes("nextStatus: 'unknown'"), "escalation must park the intent in 'unknown'");
+  assert.ok(
+    index.includes("'stale_unknown'"),
+    "escalation must raise a 'stale_unknown' reconciliation break for operators",
+  );
+});
+
+test("settlement treats a late provider success on a terminal intent as an audited break", () => {
+  const index = readFileSync(new URL("../index.ts", import.meta.url), "utf8").replace(/\s+/g, " ");
+  assert.ok(
+    index.includes("Late provider success arrived for a terminal payment intent"),
+    "a 'succeeded' arriving at a failed/cancelled intent must flag reconciliation, not pass silently",
+  );
 });

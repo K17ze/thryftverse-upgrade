@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useHaptic } from '../../hooks/useHaptic';
+import { t } from '../../i18n';
 import { useConnectivity } from '../../hooks/useConnectivity';
 import { useRealtimeEvent } from '../../platform/realtime/useRealtimeEvent';
 import { useStore } from '../../store/useStore';
@@ -27,12 +28,16 @@ import {
   fetchMoodboardThemes,
   fetchPickerItems,
   createMoodboard,
+  fetchMoodboardByCreationKey,
   getThemeById,
   submitMoodboardOperation,
   type Moodboard,
   type MoodboardItem,
   type MoodboardTheme,
   type MoodboardOperationResponse } from '../../services/moodboardApi';
+import {
+  beginMoodboardCreation,
+  markMoodboardCreationResolved } from '../../services/moodboardCreationSession';
 import type { MoodboardQueuedOp } from './moodboardHistory';
 
 export const DEFAULT_THEME_ID = 'theme-linen';
@@ -123,6 +128,12 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
     }
   }, [moodboard]);
 
+  // The board this mount created while the route still has no moodboardId.
+  // Once set, re-runs of loadAll (identity change, remote-op refetch) must
+  // refresh THAT board — never mint a second "Untitled" through the create
+  // branch.
+  const createdMoodboardIdRef = useRef<string | null>(null);
+
   // ── Data loading ──
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -138,24 +149,63 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
       if (moodboardId) {
         const mb = await fetchMoodboardDetail(moodboardId);
         if (!mb) {
-          setError('This moodboard could not be found.');
+          setError(t('moodboard.hooks.notFound'));
           return;
         }
         setMoodboard(mb);
         setActiveThemeId(mb.theme);
       } else {
-        // New moodboard — create immediately so the editor has a real entity.
-        const mb = await createMoodboard('Untitled moodboard', DEFAULT_THEME_ID);
+        // New moodboard — create immediately so the editor has a real
+        // entity. Authoring-session identity (R4): the persisted creation
+        // key survives retries and relaunches, and the backend dedupes on
+        // (creator, key) replaying the original board — so a dropped
+        // response can never mint a duplicate "Untitled" board. The key is
+        // marked resolved only once a board is confirmed; an unresolved
+        // outcome keeps it so the next attempt lands in the same dedupe
+        // slot.
+        if (createdMoodboardIdRef.current) {
+          // A board was already created this mount — refresh it instead of
+          // creating. If it is no longer reachable under the current
+          // identity (sign-in/out mid-session), surface not-found honestly
+          // rather than silently minting a second board.
+          const existing = await fetchMoodboardDetail(createdMoodboardIdRef.current);
+          if (!existing) {
+            setError(t('moodboard.hooks.notFound'));
+            return;
+          }
+          setMoodboard(existing);
+          setActiveThemeId(existing.theme);
+          return;
+        }
+        const creationKey = await beginMoodboardCreation(currentUserId || undefined);
+        let mb: Moodboard | null = null;
+        try {
+          mb = await createMoodboard(
+            t('moodboard.hooks.untitled'),
+            DEFAULT_THEME_ID,
+            { creationKey },
+          );
+        } catch {
+          // The create may have committed while its response was lost —
+          // resolve the orphan through the creation-key lookup before
+          // reporting failure.
+          mb = await fetchMoodboardByCreationKey(creationKey).catch(() => null);
+        }
+        if (!mb) {
+          throw new Error('moodboard creation unresolved');
+        }
+        await markMoodboardCreationResolved(currentUserId || undefined, creationKey, mb.id);
+        createdMoodboardIdRef.current = mb.id;
         setMoodboard(mb);
         setActiveThemeId(mb.theme);
         track('moodboard_created', { moodboard_id: mb.id });
       }
     } catch {
-      setError('We couldn\u2019t load the moodboard editor. Try again.');
+      setError(t('moodboard.hooks.loadError'));
     } finally {
       setLoading(false);
     }
-  }, [moodboardId]);
+  }, [moodboardId, currentUserId]);
 
   useEffect(() => {
     void loadAll();
@@ -220,7 +270,7 @@ export function useMoodboardBoard({ moodboardId }: { moodboardId?: string }) {
       setSyncStatus('error');
       setConflictDetail({
         currentRevision: boardRevisionRef.current,
-        message: 'We couldn\u2019t verify the latest board state. Your canvas may be out of date — retry sync when you\u2019re back online.' });
+        message: t('moodboard.hooks.verifyFailed') });
       return false;
     }
   }, [moodboard]);

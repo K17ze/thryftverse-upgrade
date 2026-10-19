@@ -62,7 +62,7 @@ export function SettingsExperienceSection({
       />
       <SettingsRow
         icon="color-palette-outline"
-        title="Accent colour"
+        title={ts('rows.accentColour')}
         value={getAccentPresetLabel(accentPreset)}
         onPress={onOpenAccentPicker}
       />
@@ -101,6 +101,15 @@ export function SettingsExperienceSection({
         title={ts('rows.yourFeed')}
         subtitle={ts('rows.yourFeedSubtitle')}
         onPress={() => navigation.navigate('YourAlgorithm')}
+      />
+      {/* Sustainability — registered route with real backend prefs; the row
+          was the missing entry point (destination existed, no way to reach
+          it from the settings hub). */}
+      <SettingsRow
+        icon="leaf-outline"
+        title={ts('rows.sustainability')}
+        subtitle={ts('rows.sustainabilitySubtitle')}
+        onPress={() => navigation.navigate('SustainabilityPreferences')}
       />
       <SettingsRow
         icon="accessibility"

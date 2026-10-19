@@ -3,6 +3,8 @@ import { View, Text } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { formatTimelineDate } from '../../utils/orderDetailLogic';
 import { DispatchCountdown } from './DispatchCountdown';
+import { OrderHoldNotice } from './OrderHoldNotice';
+import type { CommerceOrder } from '../../services/commerceApi';
 import {
   orderDetailScreenStyles as styles,
   createOrderDetailThemedStyles } from './orderDetailScreenStyles';
@@ -17,6 +19,11 @@ interface OrderDetailStatusHeaderProps {
   canDispatch: boolean | undefined;
   shipByDate: string | null;
   shipped: boolean;
+  /** Checkout-hold contract — rendered only while the order awaits payment. */
+  orderStatus?: string;
+  checkoutExpiresAt?: string | null;
+  reservationStatus?: CommerceOrder['reservationStatus'];
+  isBuyer?: boolean;
 }
 
 /**
@@ -33,7 +40,11 @@ export function OrderDetailStatusHeader({
   updatedAt,
   canDispatch,
   shipByDate,
-  shipped }: OrderDetailStatusHeaderProps) {
+  shipped,
+  orderStatus,
+  checkoutExpiresAt,
+  reservationStatus,
+  isBuyer = false }: OrderDetailStatusHeaderProps) {
   const { colors } = useAppTheme();
   const themed = useMemo(() => createOrderDetailThemedStyles(colors), [colors]);
 
@@ -54,6 +65,16 @@ export function OrderDetailStatusHeader({
           Last updated {formatTimelineDate(updatedAt)}
         </Text>
       ) : null}
+
+      {/* Checkout-hold deadline — the reservation TTL an unpaid order must
+          be paid within. Self-gates to 'created'; absent fields render
+          nothing rather than a guessed deadline. */}
+      <OrderHoldNotice
+        status={orderStatus}
+        expiresAt={checkoutExpiresAt}
+        reservationStatus={reservationStatus}
+        isBuyer={isBuyer}
+      />
 
       {/* Dispatch countdown for seller when order needs shipping */}
       {canDispatch && (

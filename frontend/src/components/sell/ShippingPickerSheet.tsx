@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, Modal, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -8,6 +7,8 @@ import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Radius, FontFamily, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
+import { AppIcon } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface ShippingPickerSheetProps {
   visible: boolean;
@@ -62,7 +63,7 @@ function ShippingPickerSheet({
                 accessibilityRole="button"
                 accessibilityLabel={t('shipping.close')}
               >
-                <Ionicons name="close" size={22} color={colors.textMuted} aria-hidden={true} />
+                <AppIcon name="close" size={IconSize.md} color="textMuted" accessible={false} />
               </Pressable>
             </View>
           </View>
@@ -79,7 +80,7 @@ function ShippingPickerSheet({
                 accessibilityLabel={`${t('shipping.title')}: ${m === 'standard' ? t('shipping.standard') : t('shipping.express')}`}
                 accessibilityState={{ selected: active }}
               >
-                <Ionicons name={m === 'standard' ? 'car-outline' : 'flash-outline'} size={22} color={colors.textPrimary} style={{ marginRight: Space.md }} aria-hidden={true} />
+                <AppIcon name={m === 'standard' ? 'car-outline' : 'flash-outline'} size={IconSize.md} color="textPrimary" style={{ marginRight: Space.md }} accessible={false} />
                 <Text style={[styles.shippingSheetRowLabel, { color: colors.textPrimary }]}>
                   {m === 'standard' ? t('shipping.standard') : t('shipping.express')}
                 </Text>
@@ -103,7 +104,7 @@ function ShippingPickerSheet({
                 accessibilityLabel={`${t('shipping.whoPays')}: ${p === 'buyer' ? t('shipping.buyerPays') : t('shipping.sellerPays')}`}
                 accessibilityState={{ selected: active }}
               >
-                <Ionicons name={p === 'buyer' ? 'person-outline' : 'storefront-outline'} size={22} color={colors.textPrimary} style={{ marginRight: Space.md }} aria-hidden={true} />
+                <AppIcon name={p === 'buyer' ? 'person-outline' : 'storefront-outline'} size={IconSize.md} color="textPrimary" style={{ marginRight: Space.md }} accessible={false} />
                 <Text style={[styles.shippingSheetRowLabel, { color: colors.textPrimary }]}>
                   {p === 'buyer' ? t('shipping.buyerPays') : t('shipping.sellerPays')}
                 </Text>
@@ -113,6 +114,14 @@ function ShippingPickerSheet({
               </Pressable>
             );
           })}
+
+          {/* Payer consequence hint — Depop's `listing_offer_free_shipping_*_tip`
+              pattern: the pitch ("free shipping helps it sell") shows while the
+              option is off; once seller-pays is on, the tip becomes the
+              mechanism note (cost deducted from the sale). */}
+          <Text style={[styles.shippingSheetHint, { color: colors.textMuted }]}>
+            {shippingPayer === 'seller' ? t('shipping.sellerPaysHint') : t('shipping.freeShippingHint')}
+          </Text>
         </View>
       </Pressable>
     </Modal>
@@ -159,7 +168,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: Space.sm + Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderBottomWidth: StyleSheet.hairlineWidth },
   shippingSheetRowLabel: {
     flex: 1,
@@ -176,4 +185,9 @@ const styles = StyleSheet.create({
   shippingSheetRadioInner: {
     width: 10,
     height: 10,
-    borderRadius: Radius.full } });
+    borderRadius: Radius.full },
+  shippingSheetHint: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.regular,
+    marginTop: Space.sm } });

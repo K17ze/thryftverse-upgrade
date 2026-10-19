@@ -119,7 +119,7 @@ export function createOverlayStyles(colors: ThemeColors) {
     overlayInputAffordance: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: Space.xsSm,
       backgroundColor: colors.surfaceAlt,
       borderRadius: Radius.md,
       paddingHorizontal: Space.sm + 2,

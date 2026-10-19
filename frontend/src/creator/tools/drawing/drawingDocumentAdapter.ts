@@ -2,6 +2,7 @@ import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { DrawingDocument } from './DrawingTypes';
 import { drawingWidthScale } from '../../../../modules/thryft-media-export/src/drawingGeometry';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
+import { migrateDrawPayload } from './drawingMigrator';
 
 type DrawPayload = Extract<CreatorLayer, { type: 'draw' }>['payload'];
 
@@ -21,7 +22,10 @@ export function compositionDrawingStrokes(drawing: DrawingDocument): DrawPayload
 }
 
 export function workspaceDrawing(payload: DrawPayload, width: number, height: number): DrawingDocument {
-  return { width, height, strokes: payload.strokes.map((stroke, index) => {
+  // SnapDoc-style migrator seam — persisted payloads pass through the
+  // versioned migrator before the workspace reads them.
+  const migrated = migrateDrawPayload(payload);
+  return { width, height, strokes: migrated.strokes.map((stroke, index) => {
     const scale = drawingWidthScale(stroke.sourceWidth, width);
     return { id: `restored_${index}`, brushType: stroke.tool, color: stroke.color,
       size: stroke.width * scale, opacity: stroke.opacity,

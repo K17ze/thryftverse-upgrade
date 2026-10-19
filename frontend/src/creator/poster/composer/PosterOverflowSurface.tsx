@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { Control, IconGrammar, Radius } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { OverflowItem } from '../../studio/OverflowMenu';
 import type { ToolDefinition } from '../../core/toolRegistry';
 import type { ActiveSheet } from '../useActiveSheet';
@@ -147,13 +148,20 @@ export function PosterOverflowSurface({
   overflowSections,
   overflowDestructive,
 }: PosterOverflowSurfaceProps) {
+  const { t } = useAppTranslation('creator');
+  const sectionTitle = (title: PosterOverflowSection['title']): string =>
+    title === 'Advanced editing'
+      ? t('composer.overflowAdvanced')
+      : title === 'Accessibility'
+        ? t('composer.overflowAccessibility')
+        : t('composer.overflowProject');
   return (
     <View style={styles.overflowContainer}>
       <Pressable
         style={styles.overflowBackdrop}
         onPress={closeSheet}
-        accessibilityLabel="Close tools"
-        accessibilityHint="Closes the tools overflow"
+        accessibilityLabel={t('composer.closeTools')}
+        accessibilityHint={t('composer.closeToolsHint')}
         accessibilityRole="button"
       />
       <View
@@ -170,11 +178,12 @@ export function PosterOverflowSurface({
             onPress={closeSheet}
             style={({ pressed }) => [styles.overflowClose, pressed && styles.overflowClosePressed]}
             accessibilityRole="button"
-            accessibilityLabel="Close tools"
-            accessibilityHint="Closes the tools overflow"
-          
+            accessibilityLabel={t('composer.closeTools')}
+            accessibilityHint={t('composer.closeToolsHint')}
             hitSlop={Control.glyphHitSlop}>
-            <Ionicons name="close" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
+            {/* Themed sheet chrome — the sheet surface follows the app
+                theme, so scrim (white) chrome would vanish on light themes. */}
+            <Ionicons name="close" size={IconGrammar.standard} color={colors.textPrimary} />
           </Pressable>
         </View>
         <ScrollView
@@ -188,7 +197,7 @@ export function PosterOverflowSurface({
               style={[styles.overflowGroup, sectionIndex > 0 && styles.overflowGroupGap]}
             >
               <Text style={[styles.overflowSectionTitle, { color: colors.textMuted }]}>
-                {section.title}
+                {sectionTitle(section.title)}
               </Text>
               {section.tools.map((tool) => (
                 <OverflowItem
@@ -203,34 +212,34 @@ export function PosterOverflowSurface({
             </View>
           ))}
           <View style={[styles.overflowGroup, styles.overflowGroupGap]}>
-            <Text style={[styles.overflowSectionTitle, { color: colors.textMuted }]}>Accessibility</Text>
+            <Text style={[styles.overflowSectionTitle, { color: colors.textMuted }]}>{t('composer.overflowAccessibility')}</Text>
             <OverflowItem
               icon="accessibility-outline"
-              label="Move precisely"
+              label={t('composer.movePrecisely')}
               onPress={() => { openSheet('a11yMove'); closeSheet(); }}
             />
             <OverflowItem
               icon="swap-vertical-outline"
-              label="Arrange precisely"
+              label={t('composer.arrangePrecisely')}
               onPress={() => { openSheet('a11yZOrder'); closeSheet(); }}
             />
             <OverflowItem
               icon="resize-outline"
-              label="Resize & rotate"
+              label={t('composer.resizeRotate')}
               onPress={() => { openSheet('a11yTransform'); closeSheet(); }}
             />
           </View>
           <View style={[styles.overflowGroup, styles.overflowGroupGap]}>
-            <Text style={[styles.overflowSectionTitle, { color: colors.textMuted }]}>Project</Text>
+            <Text style={[styles.overflowSectionTitle, { color: colors.textMuted }]}>{t('composer.overflowProject')}</Text>
             <OverflowItem
               icon="help-circle-outline"
-              label="Help & shortcuts"
+              label={t('composer.helpShortcuts')}
               onPress={() => { openSheet('help'); closeSheet(); }}
             />
           </View>
           {overflowDestructive.length > 0 && (
             <View style={[styles.overflowGroup, styles.overflowGroupGap]}>
-              <Text style={[styles.overflowSectionTitle, { color: colors.textMuted }]}>Advanced editing</Text>
+              <Text style={[styles.overflowSectionTitle, { color: colors.textMuted }]}>{t('composer.overflowAdvanced')}</Text>
               {overflowDestructive.map((tool) => (
                 <OverflowItem
                   key={tool.id}

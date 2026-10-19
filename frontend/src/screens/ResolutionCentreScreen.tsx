@@ -13,6 +13,7 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Typography, Radius, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useStore } from '../store/useStore';
+import { useToast } from '../context/ToastContext';
 import { haptics } from '../utils/haptics';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { SettingsInfoBanner } from '../components/settings/SettingsInfoBanner';
@@ -63,28 +64,48 @@ export default function ResolutionCentreScreen() {
   const [filter, setFilter] = useState<TicketFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const supportTickets = useStore((state) => state.supportTickets);
   const loadSupportTicketsFromApi = useStore((state) => state.loadSupportTicketsFromApi);
+  const { show } = useToast();
+
+  const loadTickets = useCallback(async () => {
+    setLoadError(false);
+    try {
+      await loadSupportTicketsFromApi();
+    } catch {
+      setLoadError(true);
+      // With no cached rows the full error state covers this; with rows
+      // already on screen, surface the refresh failure instead of silently
+      // showing stale data.
+      if (useStore.getState().supportTickets.length > 0) {
+        show(t('resolutionCentre.errorSubtitle'), 'error');
+      }
+    }
+  }, [loadSupportTicketsFromApi, show, t]);
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
       setLoading(true);
-      loadSupportTicketsFromApi()
-        .catch(() => {})
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
+      loadTickets().finally(() => {
+        if (!cancelled) setLoading(false);
+      });
       return () => { cancelled = true; };
-    }, [loadSupportTicketsFromApi])
+    }, [loadTickets])
   );
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
-    await loadSupportTicketsFromApi().catch(() => {});
+    await loadTickets();
     setRefreshing(false);
-  }, [loadSupportTicketsFromApi]);
+  }, [loadTickets]);
+
+  const handleRetryLoad = useCallback(() => {
+    setLoading(true);
+    void loadTickets().finally(() => setLoading(false));
+  }, [loadTickets]);
 
   const filteredTickets = filter === 'all'
     ? [...supportTickets].sort((a, b) => b.updatedAt - a.updatedAt)
@@ -98,8 +119,15 @@ export default function ResolutionCentreScreen() {
   // all visible ticket rows on every parent state change.
   // (Audit §FlashList v2 / LIST_RENDERING_POLICY.md §3.1)
   const renderTicketItem = useCallback(({ item }: { item: SupportTicket; index: number }) => {
-    const statusCfg = statusConfig[item.status] ?? statusConfig.open;
-    const statusLabel = t(statusCfg.labelKey);
+    // Never mislabel: if the backend emits a status this build doesn't
+    // know, render the raw token instead of pretending it is "open".
+    const statusCfg = statusConfig[item.status] ?? {
+      labelKey: null,
+      color: colors.textMuted,
+      icon: 'ellipse-outline' };
+    const statusLabel = statusCfg.labelKey
+      ? t(statusCfg.labelKey)
+      : item.status.replace(/_/g, ' ');
     return (
       <View>
         <Pressable
@@ -162,6 +190,7 @@ export default function ResolutionCentreScreen() {
               key={opt.value}
               style={({ pressed }) => [styles.filterChip, isActive && styles.filterChipActive, pressed && { opacity: 0.7 }]}
               onPress={() => { haptics.selection(); setFilter(opt.value); }}
+              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
               accessibilityRole="button"
               accessibilityLabel={t(opt.accessibilityKey)}
             >
@@ -178,6 +207,14 @@ export default function ResolutionCentreScreen() {
 
       {loading && supportTickets.length === 0 ? (
         <FlagshipState variant="loading" />
+      ) : loadError && supportTickets.length === 0 ? (
+        <FlagshipState
+          variant="error"
+          title={t('resolutionCentre.errorTitle')}
+          subtitle={t('resolutionCentre.errorSubtitle')}
+          actionLabel={t('resolutionCentre.retry')}
+          onAction={handleRetryLoad}
+        />
       ) : filteredTickets.length === 0 ? (
         <FlagshipState
           variant="empty"

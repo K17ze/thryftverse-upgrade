@@ -17,12 +17,19 @@ import {
   type ClosetTabKey,
   type ClosetSortOption,
 } from '../../domain/closet';
+import {
+  countLiveAuctions,
+  filterLiveAuctionsSoonest,
+} from '../../components/saved/savedItemSignals';
 
 interface UseClosetDataParams {
   activeTab: ClosetTabKey;
   searchQuery: string;
   sortBy: ClosetSortOption;
   showPriceDropsOnly: boolean;
+  /** Narrow the item grid to live auctions ordered soonest-first. The
+   *  screen only exposes the toggle while `endingSoonCount > 0`. */
+  endingSoonOnly: boolean;
   activeBrand: string | null;
 }
 
@@ -39,6 +46,7 @@ export function useClosetData({
   searchQuery,
   sortBy,
   showPriceDropsOnly,
+  endingSoonOnly,
   activeBrand,
 }: UseClosetDataParams) {
   const wishlistIds = useStore((state) => state.wishlist);
@@ -57,19 +65,35 @@ export function useClosetData({
   // saved listing not in a loaded page invisible).
   const [hydratedSavedItems, setHydratedSavedItems] = useState<Listing[]>([]);
   const [hydratedWishlistItems, setHydratedWishlistItems] = useState<Listing[]>([]);
+  // Saved-list fetch truthfulness: `savedListsError` distinguishes a failed
+  // sync from an empty list — previously a failed hydrate silently fell
+  // through to the "No saved products yet" empty state, which lied about
+  // the user's server-side saved items. `savedListsLoaded` gates the empty
+  // state so the first fetch renders the skeleton, not a false "empty".
+  const [savedListsError, setSavedListsError] = useState(false);
+  const [savedListsLoaded, setSavedListsLoaded] = useState(false);
 
   const loadSavedLists = useCallback(async () => {
-    const [wishlistRes, savedRes] = await Promise.all([
-      fetchSavedList('wishlist'),
-      fetchSavedList('saved'),
-    ]);
-    setHydratedWishlistItems(wishlistRes.items);
-    setHydratedSavedItems(savedRes.items);
-    // Keep the id lists (heart/bookmark state) in sync with the server.
-    useStore.setState({
-      wishlist: wishlistRes.itemIds,
-      savedProducts: savedRes.itemIds,
-    });
+    try {
+      const [wishlistRes, savedRes] = await Promise.all([
+        fetchSavedList('wishlist'),
+        fetchSavedList('saved'),
+      ]);
+      setHydratedWishlistItems(wishlistRes.items);
+      setHydratedSavedItems(savedRes.items);
+      // Keep the id lists (heart/bookmark state) in sync with the server.
+      useStore.setState({
+        wishlist: wishlistRes.itemIds,
+        savedProducts: savedRes.itemIds,
+      });
+      setSavedListsError(false);
+    } catch {
+      // Keep the last-good hydrated items — the banner tells the user the
+      // grid is a stale copy instead of pretending the sync succeeded.
+      setSavedListsError(true);
+    } finally {
+      setSavedListsLoaded(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -78,7 +102,7 @@ export function useClosetData({
     void loadCollectionsFromApi()
       .then(() => { if (mounted) { setCollectionsSyncError(false); setCollectionsLoading(false); } })
       .catch(() => { if (mounted) { setCollectionsSyncError(true); setCollectionsLoading(false); } });
-    void loadSavedLists().catch(() => undefined);
+    void loadSavedLists();
     return () => {
       mounted = false;
       if (refreshTimerRef.current) {
@@ -90,6 +114,8 @@ export function useClosetData({
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
+      // loadSavedLists owns its own error flag — a saved-list failure must
+      // not masquerade as a collections sync error in the banner copy.
       await Promise.all([refreshListings(), loadCollectionsFromApi(), loadSavedLists()]);
       setCollectionsSyncError(false);
     } catch {
@@ -134,22 +160,33 @@ export function useClosetData({
     [sortBy, activeTab, wishlistIds, savedProductIds]
   );
 
-  const filteredSaved = useMemo(
-    () =>
-      sortItems(filterClosetListings(savedItems, { searchQuery, activeBrand })),
-    [savedItems, searchQuery, sortItems, activeBrand]
-  );
+  const filteredSaved = useMemo(() => {
+    const filtered = sortItems(
+      filterClosetListings(savedItems, { searchQuery, activeBrand })
+    );
+    return endingSoonOnly ? filterLiveAuctionsSoonest(filtered, Date.now()) : filtered;
+  }, [savedItems, searchQuery, sortItems, activeBrand, endingSoonOnly]);
 
-  const filteredWishlist = useMemo(
-    () =>
-      sortItems(
-        filterClosetListings(wishlistItems, {
-          searchQuery,
-          activeBrand,
-          priceDropsOnly: showPriceDropsOnly,
-        })
-      ),
-    [wishlistItems, searchQuery, sortItems, showPriceDropsOnly, activeBrand]
+  const filteredWishlist = useMemo(() => {
+    const filtered = sortItems(
+      filterClosetListings(wishlistItems, {
+        searchQuery,
+        activeBrand,
+        priceDropsOnly: showPriceDropsOnly,
+      })
+    );
+    return endingSoonOnly ? filterLiveAuctionsSoonest(filtered, Date.now()) : filtered;
+  }, [wishlistItems, searchQuery, sortItems, showPriceDropsOnly, activeBrand, endingSoonOnly]);
+
+  // Live-auction counts per tab — the "Ending soon" segment chip is only
+  // offered while the data supports it (server-sourced auctionEndsAt).
+  const savedEndingSoonCount = useMemo(
+    () => countLiveAuctions(savedItems, Date.now()),
+    [savedItems]
+  );
+  const wishlistEndingSoonCount = useMemo(
+    () => countLiveAuctions(wishlistItems, Date.now()),
+    [wishlistItems]
   );
 
   const filteredCollections = useMemo(
@@ -220,6 +257,8 @@ export function useClosetData({
     refreshing,
     collectionsLoading,
     collectionsSyncError,
+    savedListsError,
+    savedListsLoaded,
     // derived projections
     filteredSaved,
     filteredWishlist,
@@ -227,6 +266,8 @@ export function useClosetData({
     collectionBoards,
     outfitCards,
     priceDropCount,
+    savedEndingSoonCount,
+    wishlistEndingSoonCount,
     closetStats,
     availableBrands,
     tabCount,

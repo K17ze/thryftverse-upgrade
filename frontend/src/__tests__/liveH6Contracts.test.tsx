@@ -89,11 +89,49 @@ const themeColors = {
 vi.mock('../theme/ThemeContext', () => ({
   useAppTheme: () => ({ colors: themeColors, isDark: false }),
 }));
-const stableT = (key: string) => key;
+// Resolve through the real en.json catalogue so assertions can pin the
+// English the device renders — a stubbed t would only prove a key exists.
+const enCatalogue = vi.hoisted(() => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const en = require('../i18n/locales/en.json') as Record<string, Record<string, unknown>>;
+  const lookup = (ns: string, key: string, options?: Record<string, unknown>): string => {
+    const walk = (node: unknown, parts: string[]): string | undefined => {
+      if (parts.length === 0) return typeof node === 'string' ? node : undefined;
+      if (node === null || typeof node !== 'object') return undefined;
+      return walk((node as Record<string, unknown>)[parts[0]], parts.slice(1));
+    };
+    const count = typeof options?.count === 'number' ? (options.count as number) : null;
+    const pluralKey = count === 1 ? `${key}_one` : `${key}_other`;
+    let value = walk(en[ns], key.split('.'))
+      ?? (count !== null ? walk(en[ns], pluralKey.split('.')) : undefined);
+    if (value === undefined) return key;
+    if (options) {
+      for (const [k, v] of Object.entries(options)) {
+        value = value.replaceAll(`{{${k}}}`, String(v));
+      }
+    }
+    return value;
+  };
+  return { lookup };
+});
+const stableT = (ns: string) => (key: string, options?: Record<string, unknown>) => {
+  const colon = key.indexOf(':');
+  return colon >= 0
+    ? enCatalogue.lookup(key.slice(0, colon), key.slice(colon + 1), options)
+    : enCatalogue.lookup(ns, key, options);
+};
 vi.mock('../i18n/useAppTranslation', () => ({
-  useAppTranslation: () => ({ t: stableT }),
+  useAppTranslation: (ns: string) => ({ t: stableT(ns) }),
 }));
-vi.mock('../i18n', () => ({ t: (key: string) => key }));
+// The real module (index.ts) is partially mocked, not replaced: i18n.ts is
+// NOT mocked and reaches './index' for EN_TRANSLATIONS and the locale patches
+// when it builds its resource table at module scope (readerLocale → i18n/i18n).
+// A bare `{ t }` mock swallows those exports and the suite dies at import.
+// Only `t` stays stubbed to identity — no assertion reads legacy copy.
+vi.mock('../i18n', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../i18n')>();
+  return { ...actual, t: (key: string) => key };
+});
 let authed = true;
 vi.mock('../store/useStore', () => ({
   useStore: (selector: (s: unknown) => unknown) =>
@@ -416,7 +454,7 @@ describe('H-6 — buy-now visibility gate (LiveLotDock)', () => {
     const renderer = renderDock(makeLot({ buyNowPrice: undefined }));
     expect(hasA11yLabel(renderer, 'Buy now for')).toBe(false);
     // The bid action still renders — the lot itself is live.
-    expect(hasA11yLabel(renderer, 'bid.placeBid')).toBe(true);
+    expect(hasA11yLabel(renderer, 'Bid')).toBe(true);
   });
 
   it('a zero price is honest absence, not a free button', () => {

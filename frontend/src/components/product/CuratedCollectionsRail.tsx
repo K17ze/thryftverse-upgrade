@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -178,7 +178,7 @@ function createStyles(colors: ThemeColors) {
     letterSpacing: 0.8,
     textTransform: 'uppercase' },
   seeAllButton: {
-    minHeight: 44,
+    minHeight: Control.row,
     paddingLeft: Space.sm,
     flexDirection: 'row',
     alignItems: 'center',

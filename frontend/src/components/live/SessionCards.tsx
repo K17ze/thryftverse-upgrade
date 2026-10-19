@@ -63,6 +63,15 @@ export const LiveSessionCard = React.memo(function LiveSessionCard({
   const { t } = useAppTranslation('liveShopping');
   const bidLabel = session.currentBid != null ? formatBid(session.currentBid) : null;
   const hasMedia = !!session.thumbnail;
+  // Screen-reader summary mirrors what the card actually shows: the
+  // viewer count is omitted at zero (the chip renders nothing then),
+  // seller and bid clauses only when present.
+  const a11ySummary = [
+    session.title,
+    session.sellerName ? t('card.a11yBy', { name: session.sellerName }) : null,
+    session.viewerCount > 0 ? t('card.a11yViewers', { count: session.viewerCount }) : null,
+    bidLabel ? t('card.a11yBid', { price: bidLabel }) : null,
+  ].filter(Boolean).join('. ');
 
   return (
     <AnimatedPressable
@@ -71,7 +80,7 @@ export const LiveSessionCard = React.memo(function LiveSessionCard({
       activeOpacity={0.9}
       scaleValue={0.98}
       accessibilityRole="button"
-      accessibilityLabel={`${session.title}${session.sellerName ? ` by ${session.sellerName}` : ''}. ${session.viewerCount} viewers${bidLabel ? `, current bid ${bidLabel}` : ''}. Tap to watch.`}
+      accessibilityLabel={`${a11ySummary}. ${t('card.a11yTap')}.`}
     >
       <View style={[styles.liveMedia, { backgroundColor: colors.surfaceAlt }]}>
         {hasMedia ? (
@@ -150,12 +159,18 @@ export const UpcomingSessionRow = React.memo(function UpcomingSessionRow({
   const { t } = useAppTranslation('liveShopping');
   const scheduledLabel = session.scheduledAt ? formatScheduled(session.scheduledAt) : '';
   const reminded = session.reminderSet === true;
+  const a11ySummary = [
+    session.title,
+    session.sellerName ? t('card.a11yBy', { name: session.sellerName }) : null,
+    scheduledLabel || null,
+    reminded ? t('upcoming.notified') : null,
+  ].filter(Boolean).join('. ');
 
   return (
     <View
       style={[styles.upcomingRow, { borderBottomColor: colors.border }]}
       accessibilityRole="text"
-      accessibilityLabel={`${session.title}${session.sellerName ? ` by ${session.sellerName}` : ''}. ${scheduledLabel}.${reminded ? ` ${t('upcoming.notified')}.` : ''}`}
+      accessibilityLabel={`${a11ySummary}.`}
     >
       <View style={[styles.upcomingThumb, { backgroundColor: colors.surfaceAlt }]}>
         {session.thumbnail ? (
@@ -271,7 +286,14 @@ export const ReplaySessionCard = React.memo(function ReplaySessionCard({
       activeOpacity={0.9}
       scaleValue={0.98}
       accessibilityRole="button"
-      accessibilityLabel={`Replay: ${session.title}${session.sellerName ? ` by ${session.sellerName}` : ''}. ${endedLabel}${durationLabel ? `, ${durationLabel}` : ''}.`}
+      accessibilityLabel={t('card.a11yReplay', {
+        summary: [
+          session.title,
+          session.sellerName ? t('card.a11yBy', { name: session.sellerName }) : null,
+          endedLabel || null,
+          durationLabel || null,
+        ].filter(Boolean).join('. '),
+      })}
     >
       <View style={[styles.replayMedia, { backgroundColor: colors.surfaceAlt }]}>
         {session.thumbnail ? (

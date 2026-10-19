@@ -10,6 +10,7 @@ import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
+import { HitSlop } from '../../../theme/designTokens';
 import type { MediaBrowserStyles } from './mediaBrowserStyles';
 
 // ── SheetHeader — title + close button ──────────────────────────────
@@ -30,7 +31,7 @@ export function SheetHeader({ title, onClose, colors, styles }: SheetHeaderProps
         style={styles.closeBtn}
         accessibilityLabel="Close"
         accessibilityHint="Closes the media browser"
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={HitSlop.around(IconSize.lg)}
       >
         <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
       </PressScale>

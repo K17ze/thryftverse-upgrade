@@ -16,6 +16,7 @@ import type { CreatorDocument } from '../core/projectStore/composition';
 import { createStableId } from '../../utils/createStableId';
 import type { PublishGuard } from '../core/projectStore/compositionContract';
 import type { useToast } from '../../context/ToastContext';
+import { toPublishFlowError } from './publishErrors';
 import { REVIEW_STATE, type PublishState } from './publishWorkflowShared';
 
 export interface PublishConflictHandlersParams {
@@ -41,7 +42,7 @@ export function usePublishConflictHandlers({
       const fresh = await fetchCreatorDocument(document.id);
       const freshDoc = safeValidateDocument(fresh.documentJson);
       if (!freshDoc.success || !freshDoc.data) {
-        setPublishState({ tag: 'error', message: 'The server version could not be read. Try duplicating instead.', canRetry: true, canSaveDraft: true });
+        setPublishState({ tag: 'error', reason: 'raw', message: 'The server version could not be read. Try duplicating instead.', canRetry: true, canSaveDraft: true });
         return;
       }
       setDocument(freshDoc.data);
@@ -61,8 +62,8 @@ export function usePublishConflictHandlers({
       const gone = err instanceof ApiRequestError && err.status === 404;
       serverDocMetaRef.current = null;
       setPublishState(gone
-        ? { tag: 'error', message: 'This document no longer exists on the server. Save as draft to keep a local copy.', canRetry: false, canSaveDraft: true }
-        : { tag: 'error', message: 'Could not load the latest version. Try again.', canRetry: true, canSaveDraft: true });
+        ? { tag: 'error', reason: 'document_gone', message: 'This document no longer exists on the server. Save as draft to keep a local copy.', canRetry: false, canSaveDraft: true }
+        : { tag: 'error', reason: toPublishFlowError(err).reason, message: 'Could not load the latest version. Try again.', canRetry: true, canSaveDraft: true });
     }
   }, [document.id, setDocument, showToast, progressWidth, serverDocMetaRef, publishGuardRef, setPublishState]);
 

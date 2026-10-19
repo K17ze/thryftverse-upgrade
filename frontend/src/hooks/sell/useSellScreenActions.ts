@@ -1,18 +1,28 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 
 import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
 import {
+  composeDescriptionWithTags,
   getPickerOptionsForMode,
   sanitizeShareCountInput,
 } from '../../utils/sellScreenLogic';
 import { haptics } from '../../utils/haptics';
 import {
+  getListingMediaSpec,
+  pickerMediaKindFilter,
+  resolveListingMediaSpec,
+  specValidationOptions,
+  type ListingMediaSpec,
+} from '../../services/listingMediaSpec';
+import {
   convertPickerAsset,
   convertCaptureUri,
   validateMediaAssets,
   type ListingMediaDraftItem,
+  type MediaEditResult,
   type MediaUploadAsset,
+  type MediaValidationOptions,
 } from '../../utils/mediaUploadAsset';
 import { t } from '../../i18n';
 import {
@@ -48,7 +58,12 @@ export interface SellScreenActionsResult {
   removeItem: (itemId: string) => void;
   handleRetryItem: (itemId: string) => void;
   handleReorderIds: (newOrderedIds: string[]) => void;
-  handleTransformItem: (itemId: string, transformedUri: string) => void;
+  /** Typed edit result (uri + output dims + focal) — the CroppingInfo
+   *  analog carried on the item as `editResult` (docs 121 §C.2 / D14). */
+  handleTransformItem: (itemId: string, edit: MediaEditResult) => void;
+  /** The resolved listing media spec (server policy or pinned fallback) —
+   *  the picker cap and format contract for this surface. */
+  mediaSpec: ListingMediaSpec;
 
   // Price handlers
   handlePriceChange: (text: string) => void;
@@ -64,8 +79,14 @@ export interface SellScreenActionsResult {
 
   // Publish pipeline
   isPublishing: boolean;
+  /** True while a server-side draft save is in flight. */
+  isSavingDraft: boolean;
   publicationStage: ReturnType<typeof useListingPublishPipeline>['publicationStage'];
   handlePublish: () => Promise<void>;
+  /** Persist the current draft server-side (status 'draft'). Resolves true
+   *  only when the write was committed — callers must not claim a save
+   *  otherwise. */
+  handleSaveDraft: () => Promise<boolean>;
   publishDisabled: boolean;
 }
 
@@ -99,10 +120,11 @@ function buildExistingMediaList(
 function processValidatedAssets(
   assets: MediaUploadAsset[],
   existing: MediaUploadAsset[],
+  options: MediaValidationOptions,
   appendFn: (asset: MediaUploadAsset) => void,
   setErrorMsg: (msg: string) => void,
 ): number {
-  const validation = validateMediaAssets(assets, existing, { maxTotalCount: 10 });
+  const validation = validateMediaAssets(assets, existing, options);
   if (validation.errors.length > 0) {
     const skipped = validation.errors.map((e) => e.message).join('. ');
     if (skipped) setErrorMsg(skipped);
@@ -131,7 +153,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   } = data;
 
   const {
-    title, desc, price, originalPrice, tags, tagInput, category, subcategory, brand, size, condition,
+    title, desc, price, originalPrice, minOfferPct, tags, tagInput, category, subcategory, brand, size, condition,
     shippingMethod, shippingPayer, listingMode, coOwnEnabled,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid,
@@ -150,6 +172,20 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   // in-app CreatorCamera via ListingCameraSheet. The sheet is rendered by
   // SellScreen and controlled by this visibility state.
   const [cameraSheetVisible, setCameraSheetVisible] = useState(false);
+
+  // Server-driven media spec (docs 121 §C.2 / D14): accepted formats and
+  // caps come from GET /uploads/policy once per session, and that route now
+  // answers — the caps a seller sees are stated by the API. The pinned fallback
+  // (which mirrors the server's own defaults) is what an offline or failed read
+  // degrades to, so no fetch failure can strand photo picking.
+  const [mediaSpec, setMediaSpec] = useState<ListingMediaSpec>(resolveListingMediaSpec);
+  useEffect(() => {
+    let alive = true;
+    void getListingMediaSpec().then((spec) => {
+      if (alive) setMediaSpec(spec);
+    });
+    return () => { alive = false; };
+  }, []);
 
   /* -- autofill -- */
   const handleApplyAutofill = useCallback(() => {
@@ -190,11 +226,11 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   const appendPhotoAsset = useCallback((asset: MediaUploadAsset) => {
     setMediaDraftItems((prev) => {
       // Safety net: validation in handlePickFromLibrary/handleCameraCapture is
-      // the single gatekeeper against the 10-item limit. If we are already at
+      // the single gatekeeper against the spec's maxCount. If we are already at
       // the limit (e.g. a race between validation and append), drop silently
       // rather than slicing — slicing could evict a different item than the
       // one that exceeded the budget.
-      if (prev.length >= 10) return prev;
+      if (prev.length >= mediaSpec.maxCount) return prev;
       if (prev.some((m) => m.uri === asset.uri)) return prev;
       const draftItem: ListingMediaDraftItem = {
         id: asset.id,
@@ -216,7 +252,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
       }
       return next;
     });
-  }, [listingMode, coOwnEnabled, authPhotos.length, setMediaDraftItems, setPhotos, setAuthPhotos]);
+  }, [listingMode, coOwnEnabled, authPhotos.length, mediaSpec.maxCount, setMediaDraftItems, setPhotos, setAuthPhotos]);
 
   const handlePickFromLibrary = useCallback(async () => {
     try {
@@ -225,15 +261,24 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         setErrorMsg(t('listing.create.errorGalleryAccess'));
         return;
       }
+      // The spec drives what the picker even offers — a policy that accepts
+      // only images must not present videos for the validator to reject.
+      const kindFilter = pickerMediaKindFilter(mediaSpec);
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.All,
+        mediaTypes: kindFilter === 'images'
+          ? ImagePicker.MediaTypeOptions.Images
+          : kindFilter === 'videos'
+            ? ImagePicker.MediaTypeOptions.Videos
+            : ImagePicker.MediaTypeOptions.All,
         allowsMultipleSelection: true,
         allowsEditing: false,
+        selectionLimit: Math.max(1, mediaSpec.maxCount - mediaDraftItems.length),
         quality: 0.9 });
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const assets = result.assets.map(convertPickerAsset);
         const existing = buildExistingMediaList(mediaDraftItems);
-        const appended = processValidatedAssets(assets, existing, appendPhotoAsset, setErrorMsg);
+        const appended = processValidatedAssets(
+          assets, existing, specValidationOptions(mediaSpec), appendPhotoAsset, setErrorMsg);
         if (appended > 0) {
           haptics.success();
         }
@@ -241,7 +286,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     } catch (e) {
       setErrorMsg(t('listing.create.errorPhotoLibrary'));
     }
-  }, [appendPhotoAsset, mediaDraftItems, setErrorMsg]);
+  }, [appendPhotoAsset, mediaDraftItems, mediaSpec, setErrorMsg]);
 
   const handlePickFromCamera = useCallback(async () => {
     try {
@@ -262,12 +307,13 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     if (uris.length === 0) return;
     const assets = uris.map(convertCaptureUri);
     const existing = buildExistingMediaList(mediaDraftItems);
-    const appended = processValidatedAssets(assets, existing, appendPhotoAsset, setErrorMsg);
+    const appended = processValidatedAssets(
+      assets, existing, specValidationOptions(mediaSpec), appendPhotoAsset, setErrorMsg);
     if (appended > 0) {
       haptics.success();
     }
     setCameraSheetVisible(false);
-  }, [appendPhotoAsset, mediaDraftItems, setErrorMsg]);
+  }, [appendPhotoAsset, mediaDraftItems, mediaSpec, setErrorMsg]);
 
   const removeItem = useCallback((itemId: string) => {
     setMediaDraftItems((prev) => {
@@ -306,18 +352,24 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   }, [setMediaDraftItems, setPhotos]);
 
   // ── Transform item (crop/rotate/flip) ──
-  // Replaces the item's URI with the transformed result and syncs the
-  // photos array. A same-URI call is a focal-only update: it must keep the
-  // item's uploaded state — only a real URI replacement clears publicUrl
-  // and re-queues the item (mirrors EditListingScreen).
-  const handleTransformItem = useCallback((itemId: string, transformedUri: string) => {
+  // The crop sheet hands back a typed MediaEditResult — output uri,
+  // measured output dims and output-space focal — stored verbatim on the
+  // item as `editResult` (the CroppingInfo analog, docs 121 §C.2). A
+  // same-URI result is a focal-only update: it must keep the item's
+  // uploaded state — only a real URI replacement clears publicUrl and
+  // re-queues the item (mirrors EditListingScreen).
+  const handleTransformItem = useCallback((itemId: string, edit: MediaEditResult) => {
     setMediaDraftItems((prev) => {
       const next = prev.map((m) => {
         if (m.id !== itemId) return m;
-        const uriChanged = transformedUri !== m.uri;
+        const uriChanged = edit.uri !== m.uri;
         return {
           ...m,
-          ...(uriChanged ? { uri: transformedUri, publicUrl: undefined, status: 'draft' as const } : {}) };
+          ...(uriChanged ? { uri: edit.uri, publicUrl: undefined, status: 'draft' as const } : {}),
+          ...(edit.focalPoint ? { focalPoint: edit.focalPoint } : {}),
+          ...(edit.width !== undefined ? { width: edit.width } : {}),
+          ...(edit.height !== undefined ? { height: edit.height } : {}),
+          editResult: edit };
       });
       setPhotos(next.map((m) => m.publicUrl || m.uri));
       return next;
@@ -334,12 +386,14 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   }, [setShareCountInput]);
 
   /* -- publish pipeline (media-upload → create-listing → attach-media) -- */
-  const { isPublishing, publicationStage, handlePublish } = useListingPublishPipeline({
+  const { isPublishing, isSavingDraft, publicationStage, handlePublish, handleSaveDraft } = useListingPublishPipeline({
     listingMode,
     title,
     desc,
+    tags,
     price,
     originalPrice,
+    minOfferPct,
     category,
     subcategory,
     brand,
@@ -413,13 +467,15 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
         condition: condition || undefined,
         category: category || undefined,
         size: size || undefined,
-        description: desc.trim() || undefined,
+        // Preview what publish actually writes — tags persist as hashtags
+        // in the description body (see composeDescriptionWithTags).
+        description: composeDescriptionWithTags(desc.trim(), tags) || undefined,
         photos,
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
         listingMode },
       origin: 'sell' });
-  }, [title, price, originalPrice, brand, condition, category, size, desc, photos, shippingMethod, shippingPayer, listingMode, navigation]);
+  }, [title, price, originalPrice, brand, condition, category, size, desc, tags, photos, shippingMethod, shippingPayer, listingMode, navigation]);
 
   return {
     handleTagSubmit,
@@ -435,6 +491,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     handleRetryItem,
     handleReorderIds,
     handleTransformItem,
+    mediaSpec,
     handlePriceChange,
     handleShareCountChange,
     getPickerOptions,
@@ -442,8 +499,10 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     handlePickerSelect,
     handlePreview,
     isPublishing,
+    isSavingDraft,
     publicationStage,
     handlePublish,
+    handleSaveDraft,
     publishDisabled,
   };
 }

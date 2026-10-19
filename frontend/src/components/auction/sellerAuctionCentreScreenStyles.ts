@@ -18,7 +18,7 @@ export function createSellerAuctionCentreScreenStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     headerIconBtn: {
       width: Control.hit,
       height: Control.hit,

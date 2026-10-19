@@ -56,21 +56,32 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     setPriceMax('');
   }, []);
 
-  // Applies a saved preset's sort/brand/size/condition values to the draft.
+  // Applies a saved preset's full selection — sort, brands, sizes,
+  // condition AND price bounds (older presets simply carry none).
   const applyPresetSelection = useCallback((preset: FilterPreset) => {
     setActiveSort(preset.sort as SortOption);
     setSelectedBrands(preset.brands);
     setSelectedSizes(preset.sizes);
     setSelectedCondition(preset.condition as ConditionOption);
+    setPriceMin(preset.priceMin != null ? String(preset.priceMin) : '');
+    setPriceMax(preset.priceMax != null ? String(preset.priceMax) : '');
   }, []);
 
   // Snapshot of the fields a preset persists — passed to FilterPresets.
-  const presetSelection = useMemo(() => ({
-    sort: activeSort,
-    brands: selectedBrands,
-    sizes: selectedSizes,
-    condition: selectedCondition }),
-  [activeSort, selectedBrands, selectedSizes, selectedCondition]);
+  // Price inputs are parsed the same way Apply parses them: blank is
+  // "no bound" (null), non-numeric degrades to null rather than NaN.
+  const presetSelection = useMemo(() => {
+    const parsedMin = priceMin.trim() ? Number(priceMin.trim()) : null;
+    const parsedMax = priceMax.trim() ? Number(priceMax.trim()) : null;
+    return {
+      sort: activeSort,
+      brands: selectedBrands,
+      sizes: selectedSizes,
+      condition: selectedCondition,
+      priceMin: parsedMin != null && !Number.isNaN(parsedMin) ? parsedMin : null,
+      priceMax: parsedMax != null && !Number.isNaN(parsedMax) ? parsedMax : null };
+  },
+  [activeSort, selectedBrands, selectedSizes, selectedCondition, priceMin, priceMax]);
 
   const hasActiveSelection =
     selectedBrands.length > 0 || selectedSizes.length > 0 || selectedCondition !== 'Any' || activeSort !== 'Recommended' || priceMin.trim() !== '' || priceMax.trim() !== '';

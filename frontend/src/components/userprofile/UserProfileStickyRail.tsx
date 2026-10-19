@@ -9,6 +9,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { TabRail, SegmentedControl, type TabKey } from '../profile/ProfileTabRail';
 import { COLLAPSED_BAR_HEIGHT } from '../../hooks/userprofile';
 import type { UserProfileTab, UserProfileShopSegment } from '../../hooks/userprofile';
@@ -44,6 +45,7 @@ export function UserProfileStickyRail({
 }: UserProfileStickyRailProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const BG = colors.background;
   const BORDER = colors.border;
 
@@ -68,7 +70,7 @@ export function UserProfileStickyRail({
       {activeTab === 'Listings' ? (
         <View style={styles.stickySegmentWrap}>
           <SegmentedControl
-            segments={[{ key: 'forsale', label: 'For sale' }, { key: 'sold', label: 'Sold' }]}
+            segments={[{ key: 'forsale', label: t('segments.forSale') }, { key: 'sold', label: t('segments.sold') }]}
             activeKey={shopSegment}
             onChange={(k) => onSegmentChange(k)}
             reducedMotion={reducedMotion}

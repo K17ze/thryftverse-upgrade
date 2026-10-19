@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useRef, useMem
 import type { CreatorDocument, CreatorLayer, CreatorPage } from '../core/projectStore/composition';
 import { createEmptyDocument } from '../core/projectStore/composition';
 import { useHistoryStack } from '../core/projectStore/useHistoryStack';
+import type { HistoryContext, HistoryRestore } from '../core/projectStore/history';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
 import { haptics } from '../../utils/haptics';
 import type { CreatorInitialMedia } from '../../navigation/types';
@@ -14,7 +15,7 @@ import { useDocumentBootstrap } from './context/useDocumentBootstrap';
 import { useAutosave } from './context/useAutosave';
 import { DrawingEditSession, type DrawingLayer } from '../core/projectStore/DrawingEditSession';
 import { useDocumentOps } from './context/useDocumentOps';
-import { useLayerOps } from './context/useLayerOps';
+import { useLayerOps, type UseLayerOps } from './context/useLayerOps';
 import { usePageOps } from './context/usePageOps';
 import { useClipboard } from './context/useClipboard';
 import { useMultiSelectOps } from './context/useMultiSelectOps';
@@ -52,7 +53,8 @@ export interface CreatorContextValue {
    *  entries. Callers are responsible for committing via updateLayer or
    *  reverting when the preview ends. */
   updateLayerLive: (id: string, updates: Partial<CreatorLayer>) => void;
-  commitLayerTransform: (id: string, updates: Partial<CreatorLayer>, label: string, isAutoLayout?: boolean) => void;
+  commitLayerTransform: UseLayerOps['commitLayerTransform'];
+  applyLayerLayout: UseLayerOps['applyLayerLayout'];
   removeLayer: (id: string) => void;
   duplicateLayer: (id: string) => void;
   reorderLayer: (id: string, direction: 'front' | 'forward' | 'backward' | 'back') => void;
@@ -210,6 +212,23 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     toggleMultiSelect,
     clearMultiSelect,
   } = useSelection();
+
+  // Mirrors read at history-push time so each entry records where the edit
+  // happened without re-creating callbacks on every selection change.
+  const activePageIndexRef = useRef(activePageIndex);
+  activePageIndexRef.current = activePageIndex;
+  const selectedLayerIdRef = useRef(selectedLayerId);
+  selectedLayerIdRef.current = selectedLayerId;
+  const selectedLayerIdsRef = useRef(selectedLayerIds);
+  selectedLayerIdsRef.current = selectedLayerIds;
+
+  const getHistoryContext = useCallback((): HistoryContext => ({
+    pageId: documentRef.current.pages[activePageIndexRef.current]?.id ?? null,
+    selectedLayerIds: selectedLayerIdsRef.current.length
+      ? [...selectedLayerIdsRef.current]
+      : (selectedLayerIdRef.current ? [selectedLayerIdRef.current] : []),
+  }), []);
+
   const {
     canUndo,
     canRedo,
@@ -218,13 +237,14 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     undo: undoHistory,
     redo: redoHistory,
     push: pushHistory,
+    notePreview,
     reset: resetHistory,
-  } = useHistoryStack(initialDoc);
+  } = useHistoryStack(initialDoc, getHistoryContext);
   const [isDirty, setIsDirty] = useState(false);
   const lastSavedDocRef = useRef(JSON.stringify(initialDoc));
 
   const commit = useCallback((doc: CreatorDocument, label: string) => {
-    pushHistory(doc, label);
+    pushHistory(doc, label, false);
     setDocumentState(doc);
     setIsDirty(true);
   }, [pushHistory]);
@@ -239,27 +259,49 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     lastSavedDocRef.current = JSON.stringify(doc);
   }, [resetHistory, setSelectedLayerId, setSelectedLayerIds]);
 
-  const undo = useCallback(() => {
-    const doc = undoHistory();
-    if (doc) {
-      setDocumentState(doc);
-      setIsDirty(JSON.stringify(doc) !== lastSavedDocRef.current);
-      setSelectedLayerId(null);
+  // Restores the page and selection captured when the undone/redone action
+  // happened. A null context means an uncommitted preview was discarded —
+  // the current page and selection are kept.
+  const applyHistoryContext = useCallback((restore: HistoryRestore) => {
+    const context = restore.context;
+    if (!context) return;
+    const pageIndex = context.pageId != null
+      ? restore.document.pages.findIndex((page) => page.id === context.pageId)
+      : -1;
+    if (pageIndex >= 0) setActivePageIndex(pageIndex);
+    const page = pageIndex >= 0
+      ? restore.document.pages[pageIndex]
+      : restore.document.pages[activePageIndexRef.current];
+    const surviving = context.selectedLayerIds.filter((id) =>
+      page?.layers.some((layer) => layer.id === id));
+    if (surviving.length > 1) {
+      setSelectedLayerIds(surviving);
+      setSelectedLayerId(surviving[0]);
+    } else {
+      setSelectedLayerId(surviving[0] ?? null);
       setSelectedLayerIds([]);
+    }
+  }, [setSelectedLayerId, setSelectedLayerIds]);
+
+  const undo = useCallback(() => {
+    const restore = undoHistory();
+    if (restore) {
+      setDocumentState(restore.document);
+      setIsDirty(JSON.stringify(restore.document) !== lastSavedDocRef.current);
+      applyHistoryContext(restore);
       CreatorAnalytics.undo(document.type);
     }
-  }, [undoHistory, document.type, setSelectedLayerId, setSelectedLayerIds]);
+  }, [undoHistory, applyHistoryContext, document.type]);
 
   const redo = useCallback(() => {
-    const doc = redoHistory();
-    if (doc) {
-      setDocumentState(doc);
-      setIsDirty(JSON.stringify(doc) !== lastSavedDocRef.current);
-      setSelectedLayerId(null);
-      setSelectedLayerIds([]);
+    const restore = redoHistory();
+    if (restore) {
+      setDocumentState(restore.document);
+      setIsDirty(JSON.stringify(restore.document) !== lastSavedDocRef.current);
+      applyHistoryContext(restore);
       CreatorAnalytics.redo(document.type);
     }
-  }, [redoHistory, document.type, setSelectedLayerId, setSelectedLayerIds]);
+  }, [redoHistory, applyHistoryContext, document.type]);
 
   useEntryMediaSeeding({
     initialType,
@@ -277,7 +319,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     recoverCrashedProject,
     dismissRecovery,
     importAsset,
-  } = useProjectStore({ initialType, setDocument, setIsDirty });
+  } = useProjectStore({ initialType, setDocument, setIsDirty, draftId, initialMedia, initialMediaUri });
 
   useUploadReconcile();
 
@@ -330,6 +372,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     updateLayer,
     updateLayerLive,
     commitLayerTransform,
+    applyLayerLayout,
     removeLayer,
     duplicateLayer,
     reorderLayer,
@@ -343,6 +386,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     activePageIndex,
     setDocumentState,
     pushHistory,
+    notePreview,
     setIsDirty,
     setSelectedLayerId,
   });
@@ -377,14 +421,15 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     bringSelectedToFront,
     sendSelectedToBack,
   } = useMultiSelectOps({
+    document,
     selectedLayerIds,
     activePageIndex,
     setDocumentState,
     pushHistory,
+    notePreview,
     setIsDirty,
     setSelectedLayerId,
     setSelectedLayerIds,
-    removeLayer,
   });
 
   const {
@@ -466,6 +511,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       addLayer,
       updateLayer,
       commitLayerTransform,
+      applyLayerLayout,
       removeLayer,
       duplicateLayer,
       reorderLayer,
@@ -542,6 +588,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       addLayer,
       updateLayer,
       commitLayerTransform,
+      applyLayerLayout,
       removeLayer,
       duplicateLayer,
       reorderLayer,

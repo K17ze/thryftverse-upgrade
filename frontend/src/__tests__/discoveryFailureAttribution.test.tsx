@@ -67,7 +67,7 @@ const h = vi.hoisted(() => {
       collections: [] as unknown[],
       editorials: [] as unknown[],
       isDiscoveryLoading: false,
-      discoveryError: null as string | null,
+      discoveryFailed: false,
       staleModules: [] as string[],
       loadDiscoveryContent: vi.fn(async () => {}),
     },
@@ -124,6 +124,12 @@ const h = vi.hoisted(() => {
       activeSearchFilterCount: 0,
       clearSearchFilters: vi.fn(),
       handleSubmitSearch: vi.fn(),
+    },
+    typeahead: {
+      recentSearches: [] as string[],
+      trendingSearches: [] as string[],
+      suggestions: [] as unknown[],
+      clearRecent: vi.fn(),
     },
   };
 });
@@ -193,10 +199,42 @@ vi.mock('../components/flagship', async () => {
 
 vi.mock('../components/discover/PinterestMasonryGrid', async () => {
   const React = await import('react');
+  const { DiscoveryCollectionRailCard } = await import(
+    '../components/discovery/DiscoveryCollectionRailCard');
+  const { namespaceT } = await import('../i18n/i18n');
+  const discoveryT = namespaceT('discovery');
   return {
     PinterestMasonryGrid: (props: any) => {
       h.gridProps.current = props;
-      return React.createElement('MasonryGrid', props, props.listHeaderComponent);
+      // The real grid renders `collection_rail` units through its internal
+      // renderItem; this shallow mock reproduces just the rail's contract
+      // nodes — the cached cards and, when the unit carries `refreshFailed`,
+      // its inline retry — so module-attribution assertions still run
+      // against the real composed feed units.
+      const unitNodes = (props.items ?? []).flatMap((item: any) => {
+        if (item?.type !== 'collection_rail') return [];
+        const label = discoveryT('feed.moduleCollections');
+        return [
+          ...(item.collections ?? []).map((c: any) =>
+            React.createElement(DiscoveryCollectionRailCard, {
+              key: c.id,
+              collection: c,
+              onPress: () => {},
+            })),
+          ...(item.refreshFailed
+            ? [React.createElement('Pressable', {
+                key: `${item.id}-retry`,
+                accessibilityRole: 'button',
+                accessibilityLabel: discoveryT('feed.moduleFailedA11y', { label }),
+              })]
+            : []),
+        ];
+      });
+      return React.createElement(
+        'MasonryGrid',
+        props,
+        [props.listHeaderComponent, ...unitNodes],
+      );
     },
   };
 });
@@ -235,6 +273,9 @@ vi.mock('../hooks/discovery', () => ({
   useDiscoveryCategories: () => h.categories,
   useDiscoveryFeed: () => h.feed,
   useDiscoverySearch: () => h.search,
+  // Same barrel stub as the four hooks above: the screen reads the landing
+  // sources off `typeahead.*`, so the mock mirrors the hook's return shape.
+  useDiscoveryTypeahead: () => h.typeahead,
 }));
 
 vi.mock('../components/discovery', () => ({
@@ -264,6 +305,14 @@ vi.mock('../hooks/useConnectivity', () => ({
 }));
 vi.mock('../hooks/useHaptic', () => ({
   useHaptic: () => ({ light: vi.fn(), medium: vi.fn(), selection: vi.fn(), success: vi.fn() }),
+}));
+// The results view formats price chips via the currency context; the test
+// renders it bare, so a GBP-shaped stub stands in for the provider.
+vi.mock('../hooks/useFormattedPrice', () => ({
+  useFormattedPrice: () => ({
+    formatFromFiat: (amount: number) => `£${amount}`,
+    currencySymbol: '£',
+  }),
 }));
 vi.mock('../hooks/useSaveToCollectionPicker', () => ({
   useSaveToCollectionPicker: () => ({

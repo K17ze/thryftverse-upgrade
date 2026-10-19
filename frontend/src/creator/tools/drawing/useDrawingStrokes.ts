@@ -25,41 +25,17 @@ import type { BrushType, EmojiBrushConfig, Stroke } from './DrawingTypes';
 import { skiaAvailable, smoothPathToSkia, type SkPath } from './drawingSkia';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
 import { drawingPointFromViewport, drawingPointIsInside, type DrawingInputTransform } from './drawingViewport';
+import { simplifyStrokePoints } from './drawingSmoothing';
+import {
+  drawingHistory,
+  restoredHistory,
+  MAX_UNDO_LEVELS,
+  type DrawingHistory,
+  type HistoryAction,
+} from './drawingHistory';
 
-export const MAX_UNDO_LEVELS = 50;
+export { MAX_UNDO_LEVELS };
 let strokeIdCounter = 0;
-
-type DrawingEdit = { type: 'append'; stroke: Stroke } | { type: 'clear'; strokes: Stroke[] };
-interface DrawingHistory { strokes: Stroke[]; past: DrawingEdit[]; future: DrawingEdit[] }
-type HistoryAction = { type: 'restore'; strokes: Stroke[] } | { type: 'append'; stroke: Stroke }
-  | { type: 'clear' } | { type: 'undo' } | { type: 'redo' };
-
-function restoredHistory(strokes: Stroke[]): DrawingHistory {
-  return { strokes, past: strokes.slice(-MAX_UNDO_LEVELS).map(stroke => ({ type: 'append', stroke })), future: [] };
-}
-
-/** Bound reversible operations, never authored content. A clear retains the
- * complete stroke array by reference and is undone as one operation. */
-function drawingHistory(state: DrawingHistory, action: HistoryAction): DrawingHistory {
-  if (action.type === 'restore') return restoredHistory(action.strokes);
-  if (action.type === 'append') return { strokes: [...state.strokes, action.stroke],
-    past: [...state.past, action].slice(-MAX_UNDO_LEVELS), future: [] };
-  if (action.type === 'clear') {
-    if (!state.strokes.length) return state;
-    return { strokes: [], past: [...state.past, { type: 'clear' as const, strokes: state.strokes }]
-      .slice(-MAX_UNDO_LEVELS), future: [] };
-  }
-  if (action.type === 'undo') {
-    const edit = state.past[state.past.length - 1];
-    if (!edit) return state;
-    return { strokes: edit.type === 'clear' ? edit.strokes : state.strokes.slice(0, -1),
-      past: state.past.slice(0, -1), future: [...state.future, edit] };
-  }
-  const edit = state.future[state.future.length - 1];
-  if (!edit) return state;
-  return { strokes: edit.type === 'clear' ? [] : [...state.strokes, edit.stroke],
-    past: [...state.past, edit].slice(-MAX_UNDO_LEVELS), future: state.future.slice(0, -1) };
-}
 
 interface UseDrawingStrokesParams {
   brushType: BrushType;
@@ -227,7 +203,10 @@ export function useDrawingStrokes({
       const meta = liveMetaRef.current;
       liveMetaRef.current = null;
       setLiveMeta(null);
-      if (meta && points.length > 0) appendStroke({ ...meta, points });
+      // SolidPathBuilder semantics: persist the simplified point set — the
+      // Catmull-Rom render hides sub-tolerance jitter anyway. Never applied
+      // to emoji strokes (stamp layout derives spacing from raw points).
+      if (meta && points.length > 0) appendStroke({ ...meta, points: simplifyStrokePoints(points) });
       acknowledgeCommit();
     },
     [appendStroke, acknowledgeCommit],

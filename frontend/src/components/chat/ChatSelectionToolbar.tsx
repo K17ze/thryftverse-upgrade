@@ -1,9 +1,9 @@
 import React, { useMemo } from "react";
+import { HitSlop } from '../../theme/designTokens';
 
 import { View, StyleSheet } from "react-native";
 
-import { Ionicons } from "@expo/vector-icons";
-
+import { AppIcon } from "../common/AppIcon";
 import { AnimatedPressable } from "../AnimatedPressable";
 import { Caption } from "../ui/Text";
 
@@ -42,15 +42,15 @@ export function ChatSelectionToolbar({
         activeOpacity={0.7}
         scaleValue={0.92}
         hapticFeedback="light"
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={{ top: HitSlop.around(24), bottom: HitSlop.around(24), left: 12, right: 12 }}
         accessibilityRole="button"
         accessibilityLabel="Exit selection mode"
         accessibilityHint="Closes the message selection toolbar"
       >
-        <Ionicons
-          name="close-outline"
-          size={24}
-          color={colors.textPrimary}
+        <AppIcon
+          name="close"
+          size="lg"
+          color="textPrimary"
         />
       </AnimatedPressable>
       <Caption
@@ -64,12 +64,12 @@ export function ChatSelectionToolbar({
         activeOpacity={0.7}
         scaleValue={0.92}
         hapticFeedback="medium"
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 12, right: 12 }}
         accessibilityLabel="Delete selected messages"
         accessibilityRole="button"
         accessibilityHint="Permanently removes the selected messages from this conversation"
       >
-        <Ionicons name="trash-outline" size={Control.icon} color={colors.dangerText} />
+        <AppIcon name="trash" size={Control.icon} color="dangerText" />
       </AnimatedPressable>
     </View>
   );

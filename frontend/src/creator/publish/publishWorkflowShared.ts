@@ -14,12 +14,18 @@ import { walkMediaReferences, isLocalUri as isLocalUriWalker } from '../core/pro
 import { queryClient, queryKeys } from '../../platform/server';
 export { replaceMediaReference as replaceUriInDoc } from '../core/projectStore/mediaReferenceReplacement';
 import { CreatorDraftService } from '../core/projectStore/drafts';
+import type { PublishFailureReason } from './publishErrors';
 
 /**
  * Discriminated union for the publish sheet's finite state machine.
  * Each tag carries exactly the data it needs — impossible states (e.g.
  * "success" without a publishedId, "error" without a message) are
  * unrepresentable at the type level.
+ *
+ * Every failure-bearing state also carries a typed `reason` (the
+ * sendFlowReason contract — see publishErrors.ts) so UI, the persisted
+ * attempt record and analytics branch on a closed union rather than
+ * stringly error text.
  */
 export type PublishState =
   | { tag: 'review' }
@@ -27,13 +33,13 @@ export type PublishState =
   | { tag: 'uploading'; progress: number }
   | { tag: 'processing' }
   | { tag: 'publishing' }
-  | { tag: 'error'; message: string; canRetry: boolean; canSaveDraft: boolean }
+  | { tag: 'error'; message: string; reason: PublishFailureReason; canRetry: boolean; canSaveDraft: boolean }
   | { tag: 'success'; publishedId: string }
   | { tag: 'scheduled'; dueAt: string }
-  | { tag: 'unknown'; detail: string }
-  | { tag: 'scheduleUnknown'; detail: string }
-  | { tag: 'scheduleFailed'; error: string }
-  | { tag: 'conflict'; message: string };
+  | { tag: 'unknown'; detail: string; reason: PublishFailureReason }
+  | { tag: 'scheduleUnknown'; detail: string; reason: PublishFailureReason }
+  | { tag: 'scheduleFailed'; error: string; reason: PublishFailureReason }
+  | { tag: 'conflict'; message: string; reason: PublishFailureReason };
 
 export const REVIEW_STATE: PublishState = { tag: 'review' };
 

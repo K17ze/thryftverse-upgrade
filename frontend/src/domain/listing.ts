@@ -52,7 +52,7 @@ export interface Listing {
    */
   promotionId?: string | null;
   isSold?: boolean;
-  status?: 'draft' | 'active' | 'paused' | 'reserved' | 'sold' | 'deleted' | 'removed' | 'unknown';
+  status?: 'draft' | 'active' | 'paused' | 'reserved' | 'sold' | 'deleted' | 'removed' | 'risk_pending' | 'unknown';
   sellerId: string;
   seller?: ListingSeller | null;
   category: string;

@@ -4,8 +4,9 @@ import {
   StyleSheet,
   Pressable,
   Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -40,7 +41,8 @@ export const ResultRow = memo(function ResultRow({
   const continuationLabel = item.viewerState === 'won' ? 'Continue'
     : item.viewerState === 'lost' ? 'View'
     : null;
-  const a11yLabel = `${item.title}. ${resultText}. ${item.bidCount > 0 ? `${item.bidCount} bids` : 'No bids'}. ${valueLockup.izeText}`;
+  const bidCountText = `${item.bidCount} ${item.bidCount === 1 ? 'bid' : 'bids'}`;
+  const a11yLabel = `${item.title}. ${resultText}. ${item.bidCount > 0 ? bidCountText : 'No bids'}. ${valueLockup.izeText}`;
 
   return (
     <Pressable
@@ -64,7 +66,7 @@ export const ResultRow = memo(function ResultRow({
       </View>
       <View style={styles.resultBody}>
         <Text style={styles.resultTitle} numberOfLines={1}>{item.title}</Text>
-        <Text style={[styles.resultOutcome, { color: resultColor }]}>{resultText}{item.bidCount > 0 ? ` · ${item.bidCount} bids` : ''}</Text>
+        <Text style={[styles.resultOutcome, { color: resultColor }]}>{resultText}{item.bidCount > 0 ? ` · ${bidCountText}` : ''}</Text>
         {item.bidCount > 0 ? (
           <AuctionValueLockup
             izeText={valueLockup.izeText}
@@ -77,7 +79,7 @@ export const ResultRow = memo(function ResultRow({
       {continuationLabel && (
         <View style={styles.resultActionWrap}>
           <Text style={styles.resultActionLabel}>{continuationLabel}</Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+          <AppIcon name="chevron-forward" size={IconSize.xs} color="textMuted" />
         </View>
       )}
     </Pressable>

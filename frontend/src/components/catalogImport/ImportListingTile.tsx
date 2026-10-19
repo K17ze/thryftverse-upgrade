@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
@@ -15,6 +14,7 @@ import type {
   ImportItemDTO,
   ImportMediaDTO,
   ItemReadiness } from '../../services/catalogImportApi';
+import { AppIcon } from '../../components/common/AppIcon';
 
 interface Props {
   item: ImportItemDTO;
@@ -117,11 +117,7 @@ export function ImportListingTile({ item, onPress }: Props) {
           />
         ) : (
           <View style={styles.placeholder}>
-            <Ionicons
-              name="image-outline"
-              size={Control.iconCompact}
-              color={colors.textMuted}
-            />
+            <AppIcon name="image-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
           </View>
         )}
 

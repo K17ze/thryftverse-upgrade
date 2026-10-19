@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import {
@@ -48,6 +49,7 @@ export function SocialNotificationRow({
   accessibilityActions,
   onAccessibilityAction }: SocialNotificationRowProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const actor = event.actorRef;
@@ -56,16 +58,19 @@ export function SocialNotificationRow({
   const objectImage = event.objectRef?.imageUrl ?? event.imageUrl ?? undefined;
 
   // Build the description text from structured data, not regex.
+  const primaryActor = aggregatedActors?.[0] ?? actor?.displayName ?? t('rows.social.someone');
   const actorName = aggregatedCount && aggregatedCount > 1
-    ? `${aggregatedActors?.[0] ?? actor?.displayName ?? 'Someone'} and ${aggregatedCount - 1} other${aggregatedCount - 1 === 1 ? '' : 's'}`
-    : actor?.displayName ?? 'Someone';
+    ? t(aggregatedCount - 1 === 1 ? 'rows.social.andOther' : 'rows.social.andOthers', {
+        actor: primaryActor,
+        count: aggregatedCount - 1 })
+    : primaryActor;
 
   const description = useMemo(
-    () => describeSocialEvent(event, actorName, objectLabel),
-    [event, actorName, objectLabel]
+    () => describeSocialEvent(event, actorName, objectLabel, t),
+    [event, actorName, objectLabel, t]
   );
 
-  const accessibilityLabel = `${isUnread ? 'Unread. ' : ''}${description}, ${time}${onActorPress ? '. Tap to open' : ''}`;
+  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${description}, ${time}${onActorPress ? `. ${t('a11y.tapToOpen')}` : ''}`;
 
   // Leading: actor avatar (unread state shown via dot in the base).
   // The avatar is its own press target — tapping it opens the actor's
@@ -78,7 +83,7 @@ export function SocialNotificationRow({
     />
   ) : (
     <View style={[styles.avatar, styles.avatarFallback]}>
-      <Ionicons name="person" size={18} color={colors.textSecondary} />
+      <AppIcon name="person" size="md" color="textSecondary" />
     </View>
   );
   const leading = onActorPress ? (
@@ -86,7 +91,7 @@ export function SocialNotificationRow({
       onPress={onActorPress}
       style={styles.avatarWrap}
       accessibilityRole="button"
-      accessibilityLabel={`View ${actorName}'s profile`}
+      accessibilityLabel={t('a11y.viewProfile', { name: actorName })}
       hitSlop={8}
       hapticFeedback="light"
     >
@@ -140,30 +145,32 @@ export function SocialNotificationRow({
 function describeSocialEvent(
   event: NotificationEventV2,
   actorName: string,
-  objectLabel: string | undefined
+  objectLabel: string | undefined,
+  t: ReturnType<typeof useAppTranslation>['t']
 ): string {
+  const vars = { actor: actorName, object: objectLabel };
   switch (event.eventType) {
     case 'review_received':
-      return `${actorName} reviewed ${objectLabel ?? 'your item'}`;
+      return t('rows.social.reviewed', { ...vars, object: objectLabel ?? t('rows.social.yourItem') });
     case 'review_response_received':
-      return `${actorName} responded to your review`;
+      return t('rows.social.reviewResponse', vars);
     case 'chat_message':
       return objectLabel
-        ? `${actorName} messaged you about ${objectLabel}`
-        : `${actorName} sent you a message`;
+        ? t('rows.social.messagedAbout', vars)
+        : t('rows.social.sentMessage', vars);
     case 'new_follower':
     case 'follow_received':
-      return `${actorName} started following you`;
+      return t('rows.social.startedFollowing', vars);
     case 'new_listing_from_followed_seller':
-      return `${actorName} listed ${objectLabel ?? 'a new item'}`;
+      return t('rows.social.listed', { ...vars, object: objectLabel ?? t('rows.social.newItem') });
     case 'live_started':
       return objectLabel
-        ? `${actorName} is live — ${objectLabel}`
-        : `${actorName} is live`;
+        ? t('rows.social.isLiveAbout', vars)
+        : t('rows.social.isLive', vars);
     default:
       return objectLabel
-        ? `${actorName} interacted with ${objectLabel}`
-        : `${actorName} interacted with you`;
+        ? t('rows.social.interactedWith', vars)
+        : t('rows.social.interactedWithYou', vars);
   }
 }
 

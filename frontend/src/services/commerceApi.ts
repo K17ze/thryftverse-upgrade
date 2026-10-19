@@ -167,6 +167,22 @@ export interface CommerceOrder {
    */
   fulfilmentSnapshot?: FulfilmentSnapshot | null;
   /**
+   * Checkout reservation deadline — the hold POST /orders places on the
+   * listing. GET /orders/:id serializes it (reservation TTL preferred over
+   * orders.checkout_expires_at — the same precedence the payment-intent
+   * paths apply); createOrder also folds the POST response's `checkout`
+   * block in here. Absent on orders that took no hold (honest absence —
+   * surfaces render no countdown rather than a guessed one).
+   */
+  checkoutExpiresAt?: string | null;
+  /**
+   * The listing_checkout_reservations row bound to this order — its
+   * identity and live status so a surface can tell an active hold from a
+   * released one. Null when the order took no reservation.
+   */
+  reservationId?: string | null;
+  reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
+  /**
    * Server-derived ship-by deadline (ISO 8601). The seller must dispatch by
    * this date or risk cancellation / SLA penalties. Server-computed: the
    * latest accepted dispatch extension wins, otherwise paid_at +
@@ -281,6 +297,14 @@ interface ListPaymentMethodsResponse {
 interface CreateOrderResponse {
   ok: true;
   order: CommerceOrder;
+  /** POST /orders emits the listing reservation it took out alongside the
+   *  order — the checkout_expires_at TTL the buyer must pay within. */
+  checkout?: {
+    reservationId?: string;
+    expiresAt?: string | null;
+    quoteVersion?: string;
+    quoteHash?: string;
+  };
 }
 
 interface GetOrderResponse {
@@ -352,6 +376,16 @@ export interface CommerceUserOrder {
   sellerUsername: string | null;
   /** Server-derived ship-by deadline (ISO 8601). Optional for older orders. */
   shipByDate?: string | null;
+  /**
+   * Checkout-reservation deadline the list endpoint now emits per row —
+   * the same projection GET /orders/:id ships (reservation TTL wins over
+   * orders.checkout_expires_at). Absent on orders that took no hold.
+   */
+  checkoutExpiresAt?: string | null;
+  /** The listing_checkout_reservations row bound to this order (id + live
+   *  status) so a list row can tell an active hold from a released one. */
+  reservationId?: string | null;
+  reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
   /** Immutable purchased-service snapshot (optional for older orders). */
   fulfilmentSnapshot?: FulfilmentSnapshot | null;
   /** Whether a buyer-authored review exists for this order (server-derived). */
@@ -583,7 +617,13 @@ export async function createOrder(input: CreateOrderInput): Promise<CommerceOrde
     body: JSON.stringify(input),
   });
 
-  return payload.order;
+  // Fold the reservation deadline into the order shape — the checkout
+  // block is order metadata, not a separate resource the caller should
+  // have to track.
+  return {
+    ...payload.order,
+    checkoutExpiresAt: payload.checkout?.expiresAt ?? payload.order.checkoutExpiresAt ?? null,
+  };
 }
 
 export async function completeOrderCheckout(

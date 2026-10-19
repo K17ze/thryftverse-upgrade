@@ -244,7 +244,7 @@ function createStyles(colors: ThemeColors) {
       paddingRight: Space.md,
       position: 'relative' },
     emojiTab: {
-      height: Control.hit,
+      height: Control.row,
       alignItems: 'center',
       justifyContent: 'center' },
     emojiTabUnderline: {

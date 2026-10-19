@@ -40,6 +40,7 @@ export function BrowseExploreEntries({ styles, colors }: BrowseExploreEntriesPro
   const navigation = useNavigation<any>();
   const { t: searchT } = useAppTranslation('search');
   const { t: filtersT } = useAppTranslation('filters');
+  const { t: discoveryT } = useAppTranslation('discovery');
 
   const entries = [
     {
@@ -49,6 +50,15 @@ export function BrowseExploreEntries({ styles, colors }: BrowseExploreEntriesPro
       hint: filtersT('categoryTreeHint'),
       testID: 'browse-open-category-tree',
       onPress: () => navigation.navigate('CategoryTree'),
+    },
+    {
+      // PulseFeed is registered + deep-linked but had no in-app entry.
+      key: 'pulse',
+      concept: 'fire' as const,
+      label: discoveryT('modes.pulse'),
+      hint: undefined,
+      testID: 'browse-open-pulse-feed',
+      onPress: () => navigation.navigate('PulseFeed'),
     },
     {
       key: 'saved-searches',
@@ -80,7 +90,6 @@ export function BrowseExploreEntries({ styles, colors }: BrowseExploreEntriesPro
           />
           <View style={{ flex: 1 }}>
             <Text style={styles.exploreEntryLabel}>{entry.label}</Text>
-            {entry.hint ? <Text style={styles.exploreEntryHint}>{entry.hint}</Text> : null}
           </View>
           <AppIcon concept="forward" size={IconSize.sm} color="textMuted" accessible={false} />
         </AnimatedPressable>

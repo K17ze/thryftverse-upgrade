@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { IconSize } from '../../theme/iconTokens';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -68,7 +69,7 @@ export function VisualCategoryTile({
         ) : null}
         {count !== undefined ? (
           <View style={styles.countRow}>
-            <Ionicons name="shirt-outline" size={10} color={colors.scrimTextSecondary} />
+            <AppIcon name="shirt-outline" size={IconSize.micro} color={colors.scrimTextSecondary} accessible={false} />
             <Text style={styles.countText}>{count} items</Text>
           </View>
         ) : null}
@@ -108,7 +109,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    marginTop: 6 },
+    marginTop: Space.xsSm },
   countText: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size,

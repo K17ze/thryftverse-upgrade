@@ -6,6 +6,7 @@ import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/fla
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { useConnectivity } from '../hooks/useConnectivity';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { KeyboardStickyView } from '../platform/keyboard/KeyboardProvider';
 import type { SupportContextKind } from '../contracts/support';
@@ -30,6 +31,7 @@ export default function SupportConversationScreen({ navigation, route }: Props) 
   const { show } = useToast();
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
+  const { t } = useAppTranslation('support');
 
   // ── Data: conversation + message list, pagination, reload ──
   const {
@@ -83,6 +85,7 @@ export default function SupportConversationScreen({ navigation, route }: Props) 
     isHandingOff,
     handleHandoff,
     showFeedback,
+    resolutionAnswered,
     isConfirming,
     handleConfirmResolution,
     handleFeedback } = useSupportConversationActions({
@@ -97,11 +100,11 @@ export default function SupportConversationScreen({ navigation, route }: Props) 
     return (
       <FlagshipScreen
         scrollEnabled={false}
-        header={<FlagshipHeader title="Support" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('conversation.screenTitle')} onBack={() => navigation.goBack()} />}
       >
         <FlagshipState
           variant="loading"
-          title="Loading conversation"
+          title={t('conversation.loadingTitle')}
           style={{ flex: 1 }}
         />
       </FlagshipScreen>
@@ -113,13 +116,13 @@ export default function SupportConversationScreen({ navigation, route }: Props) 
     return (
       <FlagshipScreen
         scrollEnabled={false}
-        header={<FlagshipHeader title="Support" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('conversation.screenTitle')} onBack={() => navigation.goBack()} />}
       >
         <FlagshipState
           variant="error"
-          title="Could not load"
+          title={t('conversation.loadErrorTitle')}
           subtitle={loadError}
-          actionLabel="Try again"
+          actionLabel={t('conversation.tryAgain')}
           onAction={handleRetryLoad}
           style={{ flex: 1 }}
         />
@@ -153,6 +156,7 @@ export default function SupportConversationScreen({ navigation, route }: Props) 
           <SupportStateBanner
             ownershipState={ownershipState}
             showFeedback={showFeedback}
+            resolutionAnswered={resolutionAnswered}
             isConfirming={isConfirming}
             onFeedback={handleFeedback}
             onConfirmResolution={handleConfirmResolution}
@@ -170,7 +174,7 @@ export default function SupportConversationScreen({ navigation, route }: Props) 
     >
       {/* Offline banner — does not block interaction */}
       {isOffline && (
-        <OfflineBanner message="You are offline. Messages may not send." />
+        <OfflineBanner message={t('conversation.offlineBanner')} />
       )}
 
       {/* Context bar — flat row, no card */}

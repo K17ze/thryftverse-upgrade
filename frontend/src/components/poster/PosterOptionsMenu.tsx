@@ -5,6 +5,7 @@ import { Control, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface PosterOptionsMenuProps {
   visible: boolean;
@@ -41,6 +42,7 @@ function PosterOptionsMenuImpl({
   onReport,
 }: PosterOptionsMenuProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('poster');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -50,13 +52,13 @@ function PosterOptionsMenuImpl({
       animationType="slide"
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close menu">
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('options.closeMenu')}>
         <Pressable
           style={styles.sheet}
           onPress={(e) => e.stopPropagation()}
           accessibilityRole="menu"
-          accessibilityLabel="Story options menu"
-        
+          accessibilityLabel={t('options.menuLabel')}
+
           hitSlop={Control.glyphHitSlop}>
           <View style={styles.handle} />
 
@@ -64,10 +66,10 @@ function PosterOptionsMenuImpl({
             style={styles.item}
             onPress={onCopyLink}
             accessibilityRole="menuitem"
-            accessibilityLabel="Copy link"
+            accessibilityLabel={t('options.copyLink')}
           >
             <AppIcon name="link" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
-            <Text style={styles.itemText}>Copy link</Text>
+            <Text style={styles.itemText}>{t('options.copyLink')}</Text>
           </Pressable>
 
           {canSaveMedia && (
@@ -75,11 +77,11 @@ function PosterOptionsMenuImpl({
               style={styles.item}
               onPress={onSaveToCameraRoll}
               accessibilityRole="menuitem"
-              accessibilityLabel="Save to camera roll"
-              accessibilityHint="Downloads the published media to your device"
+              accessibilityLabel={t('options.saveToCameraRoll')}
+              accessibilityHint={t('options.saveToCameraRollHint')}
             >
               <AppIcon name="download-outline" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
-              <Text style={styles.itemText}>Save to camera roll</Text>
+              <Text style={styles.itemText}>{t('options.saveToCameraRoll')}</Text>
             </Pressable>
           )}
 
@@ -90,10 +92,10 @@ function PosterOptionsMenuImpl({
                 style={styles.item}
                 onPress={onReport}
                 accessibilityRole="menuitem"
-                accessibilityLabel="Report story"
+                accessibilityLabel={t('options.reportStory')}
               >
                 <AppIcon name="flag" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
-                <Text style={styles.itemText}>Report story</Text>
+                <Text style={styles.itemText}>{t('options.reportStory')}</Text>
               </Pressable>
             </>
           )}
@@ -105,19 +107,19 @@ function PosterOptionsMenuImpl({
                 style={styles.item}
                 onPress={onArchive}
                 accessibilityRole="menuitem"
-                accessibilityLabel="Archive story"
+                accessibilityLabel={t('options.archiveStory')}
               >
                 <AppIcon name="archive-outline" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
-                <Text style={styles.itemText}>Archive story</Text>
+                <Text style={styles.itemText}>{t('options.archiveStory')}</Text>
               </Pressable>
               <Pressable
                 style={styles.item}
                 onPress={onDelete}
                 accessibilityRole="menuitem"
-                accessibilityLabel="Delete story"
+                accessibilityLabel={t('options.deleteStory')}
               >
                 <AppIcon name="trash" size={IconSize.md} color="dangerText" opticalCenter accessible={false} />
-                <Text style={[styles.itemText, { color: colors.dangerText }]}>Delete story</Text>
+                <Text style={[styles.itemText, { color: colors.dangerText }]}>{t('options.deleteStory')}</Text>
               </Pressable>
             </>
           )}

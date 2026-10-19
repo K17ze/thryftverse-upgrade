@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { Typography, Radius, Space, Stroke } from '../../theme/designTokens';
+import { Typography, Radius, Space, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 // ── CreatorCamera styles ──────────────────────────────────────────────
@@ -232,6 +232,21 @@ export const styles = StyleSheet.create({
   topIconBtnActive: {
     // backgroundColor applied inline via colors.scrimTextTertiary
   },
+  // ── Right-edge side rail (Snap grammar) ──
+  // Flip / Flash / Tools stacked vertically at the right edge, below the
+  // top bar. Transparent 44pt targets; the top scrim carries legibility.
+  sideRail: {
+    position: 'absolute',
+    right: Space.smMd,
+    flexDirection: 'column',
+    gap: Space.xs,
+    zIndex: 20 },
+  sideRailBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center' },
   // ── Multi-snap staging tray ──
   // A persistent horizontal row of captured thumbnails below the top bar.
   // Flat canvas, hairline-edged thumbs, no enclosing card.
@@ -241,7 +256,7 @@ export const styles = StyleSheet.create({
     right: 12,
     zIndex: 15 },
   stagingTrayContent: {
-    gap: 6,
+    gap: Space.xsSm,
     alignItems: 'center' },
   stagingThumbWrap: {
     position: 'relative' },
@@ -292,8 +307,9 @@ export const styles = StyleSheet.create({
     // color applied inline via colors.scrimTextPrimary
     fontSize: TypographyV2.caption.size,
     fontFamily: Typography.family.semibold },
-  // Bottom bar — gallery (left) | shutter (center) | flip (right).
-  // The viewfinder dominates; controls are compact and purposeful.
+  // Bottom bar — gallery (left) | shutter (centered overlay) | lens
+  // strip (right of shutter, edge-clipped). The viewfinder dominates;
+  // controls are compact and purposeful.
   bottomBar: {
     position: 'absolute',
     left: 0,
@@ -301,10 +317,44 @@ export const styles = StyleSheet.create({
     bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
+    // flex-start: the only in-flow child is the gallery thumbnail; the
+    // shutter and lens strip are absolute overlays (centered / right of
+    // the shutter respectively).
+    justifyContent: 'flex-start',
     paddingHorizontal: Space.lg,
-    paddingTop: 10,
+    paddingTop: Space.smPlus,
     minHeight: 100 },
+  // Shutter is a centered absolute overlay (Snap 01-launch.xml: the
+  // shutter's center is the viewport's center). A third in-flow sibling
+  // for the lens strip would push it off-center under space-around.
+  // top/bottom are overridden at the call site with the bar's content-box
+  // bounds so the shutter shares the gallery midline and clears the
+  // bottom safe-area inset — centering on the padded bar sinks it into
+  // the gesture zone.
+  shutterCenter: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    // pointerEvents="box-none" is set at the call site so taps through
+    // the overlay's empty regions still reach the viewfinder.
+  },
+  // Lens strip — overlay from the shutter's right edge to the screen
+  // edge. 51pt = half the 78pt shutter ring + 12pt gap (Snap's strip
+  // starts flush at the shutter bounds). Vertically centered on the
+  // shutter (top/bottom bounded to the bar's content box at the call
+  // site); content scrolls off the right edge.
+  lensStrip: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: '50%',
+    marginLeft: 51,
+    right: 0,
+    justifyContent: 'center' },
   // Slide-to-lock pill — floats up-left of the shutter while a hold
   // recording is live (Snap grammar). pointerEvents none; hit-tested
   // against the held finger's screen coordinates.
@@ -377,7 +427,7 @@ export const styles = StyleSheet.create({
     paddingTop: Space.md },
   reviewBtn: {
     alignItems: 'center',
-    gap: 6 },
+    gap: Space.xsSm },
   reviewBtnLabel: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.captionElevated.size,
@@ -433,12 +483,6 @@ export const styles = StyleSheet.create({
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.body.size,
   },
-  reviewPrimaryWrap: {
-    position: 'absolute',
-    left: Space.md,
-    right: Space.md,
-    bottom: 0,
-  },
   reviewPrimaryFullBtn: {
     height: 52,
     borderRadius: Radius.full,
@@ -449,6 +493,71 @@ export const styles = StyleSheet.create({
     fontFamily: Typography.family.bold,
     fontSize: TypographyV2.bodyStrong.size,
   },
+  // ── Snap-parity review chrome (04-capture-review.xml) ──
+  // Preview verbs: bottom scrim, centered caption affordance, and a
+  // Save | (Use | Send) action row — Save low-key on the left, send the
+  // dominant filled pill on the right.
+  reviewBottomScrim: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 160 },
+  reviewCaptionAnchor: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    // Bias above true centre — where the caption field sits in the
+    // reference preview rather than dead-centre of the frame.
+    paddingBottom: 120 },
+  reviewCaptionChip: {
+    paddingHorizontal: Space.lg,
+    paddingVertical: Space.sm + 2,
+    borderRadius: Radius.full },
+  reviewCaptionChipText: {
+    fontFamily: Typography.family.semibold,
+    fontSize: TypographyV2.bodyStrong.size },
+  reviewActionRow: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Space.sm,
+    paddingHorizontal: Space.md },
+  reviewSaveBtn: {
+    minHeight: Control.hit,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    paddingHorizontal: Space.xs },
+  reviewSaveLabel: {
+    fontFamily: Typography.family.semibold,
+    fontSize: TypographyV2.bodyStrong.size },
+  reviewActionRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm },
+  reviewSecondaryPill: {
+    height: 52,
+    paddingHorizontal: Space.lg,
+    borderRadius: Radius.full,
+    borderWidth: Stroke.standard,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  reviewSecondaryPillLabel: {
+    fontFamily: Typography.family.semibold,
+    fontSize: TypographyV2.bodyStrong.size },
+  reviewSendPill: {
+    height: 52,
+    paddingHorizontal: Space.lg,
+    borderRadius: Radius.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.xs },
   // ── Green screen thumbnail (used inside the consolidated status pill) ──
   greenScreenThumb: {
     width: 24,

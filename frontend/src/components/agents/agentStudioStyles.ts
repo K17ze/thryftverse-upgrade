@@ -31,7 +31,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       gap: Space.sm,
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm + Space.xs,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     flatRowText: {
       flex: 1,
       minWidth: 0 },
@@ -184,7 +184,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       fontSize: TypographyV2.metaCopy.size,
       fontFamily: TypographyV2.metaCopy.fontFamily,
       letterSpacing: TypographyV2.metaCopy.letterSpacing,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+      lineHeight: TypographyV2.metaCopy.lineHeight },
     testResult: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -198,7 +198,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
       borderRadius: Radius.md,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       alignItems: 'center',
       justifyContent: 'center' },
     primaryBtnText: {
@@ -210,7 +210,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       paddingVertical: Space.sm,
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       alignItems: 'center',
       justifyContent: 'center' },
     secondaryBtnText: {
@@ -234,7 +234,7 @@ export function createAgentStudioStyles(colors: ThemeColors) {
     securityBody: {
       fontSize: TypographyV2.metaCopy.size,
       fontFamily: TypographyV2.metaCopy.fontFamily,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       letterSpacing: TypographyV2.metaCopy.letterSpacing },
     // Server connections (Phase 3)
     connectFormBody: {
@@ -360,13 +360,13 @@ export function createAgentStudioStyles(colors: ThemeColors) {
       gap: Space.xs,
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm + Space.xs,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     createAgentText: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
       letterSpacing: TypographyV2.body.letterSpacing },
     pendingAction: {
-      minHeight: 44,
+      minHeight: Control.row,
       justifyContent: 'center',
       marginTop: Space.xs,
       paddingVertical: Space.xs },

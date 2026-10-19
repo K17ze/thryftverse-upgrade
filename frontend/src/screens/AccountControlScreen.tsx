@@ -10,6 +10,7 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useHaptic } from '../hooks/useHaptic';
 import { parseApiError } from '../lib/apiClient';
 import { requestMyDataExport } from '../services/accountApi';
@@ -25,6 +26,7 @@ export default function AccountControlScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const currentUser = useStore((state) => state.currentUser);
   const { show } = useToast();
+  const { t: ts } = useAppTranslation('settings');
   const haptic = useHaptic();
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -33,16 +35,16 @@ export default function AccountControlScreen({ navigation }: Props) {
 
   const handleDownloadData = useCallback(async () => {
     if (!currentUser?.id) {
-      show('Sign in before requesting a data export.', 'error');
+      show(ts('accountControl.signInRequired'), 'error');
       return;
     }
     setIsExporting(true);
     try {
       const result = await requestMyDataExport();
       const recordText = result.estimatedRecords > 0 ? ` (${result.estimatedRecords} records)` : '';
-      show(`Data export generated${recordText}. Request ID: ${result.requestId}`, 'success');
+      show(ts('accountControl.exportSuccess', { records: recordText, requestId: result.requestId }), 'success');
     } catch (error) {
-      const parsed = parseApiError(error, 'Unable to export account data right now.');
+      const parsed = parseApiError(error, ts('accountControl.exportFailed'));
       show(parsed.message, 'error');
     } finally {
       setIsExporting(false);
@@ -53,7 +55,7 @@ export default function AccountControlScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Account control"
+          title={ts('accountControl.title')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -69,8 +71,8 @@ export default function AccountControlScreen({ navigation }: Props) {
       >
         {/* Download data — flat section, no card wrapper or decorative icon circle */}
         <SettingsSection
-          title="Download your data"
-          description="We'll generate a data export covering your addresses, payment methods, orders, bids, co-own holdings and consent records. A request ID is issued for tracking."
+          title={ts('accountControl.exportTitle')}
+          description={ts('accountControl.exportDescription')}
         >
           <View style={styles.optionActionWrap}>
             <AnimatedPressable
@@ -81,13 +83,13 @@ export default function AccountControlScreen({ navigation }: Props) {
               scaleValue={0.98}
               hapticFeedback="medium"
               accessibilityRole="button"
-              accessibilityLabel="Download your data"
+              accessibilityLabel={ts('accountControl.requestExportA11y')}
               accessibilityState={{ disabled: isExporting }}
             >
               {isExporting ? (
                 <ActivityIndicator size="small" color={colors.textPrimary} />
               ) : (
-                <Text style={[styles.optionBtnText, { color: colors.textPrimary }]}>Request export</Text>
+                <Text style={[styles.optionBtnText, { color: colors.textPrimary }]}>{ts('accountControl.requestExport')}</Text>
               )}
             </AnimatedPressable>
           </View>
@@ -113,7 +115,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   optionBtnText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

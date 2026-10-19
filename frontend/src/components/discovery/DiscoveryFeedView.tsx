@@ -9,15 +9,14 @@ import { OfflineBanner } from '../OfflineBanner';
 import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
 import { FlagshipState } from '../flagship';
 import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
-import { DISCOVERY_FEED_COLUMNS } from '../../utils/discoveryFeedAssembly';
-import { HorizontalRail } from '../HorizontalRail';
-import { DiscoveryCollectionRailCard } from './DiscoveryCollectionRailCard';
+import { DISCOVERY_FEED_COLUMNS, insertCollectionRailUnit } from '../../utils/discoveryFeedAssembly';
 import { createUnifiedDiscoveryStyles } from './unifiedDiscoveryStyles';
 import type { DiscoveryFeedUnit } from '../../contracts/discoveryFeedUnit';
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
 import type { GalleriaCollection, GalleriaEditorial } from '../../services/galleriaApi';
 import type { DiscoveryModuleId } from '../../hooks/discovery/useDiscoveryContent';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ============================================================================
 // DISCOVERY FEED VIEW — the unified personalised surface
@@ -27,13 +26,13 @@ import type { DiscoveryModuleId } from '../../hooks/discovery/useDiscoveryConten
 // restrained retry row at its own position — never silently absent, never a
 // generic note over healthy modules. `staleModules` names the content
 // modules; `listingsError` covers the listings sync on a populated feed.
-const MODULE_LABELS: Record<DiscoveryModuleId, string> = {
-  looks: 'Looks',
-  posters: 'Posters',
-  moodboards: 'Moodboards',
-  collections: 'Collections',
-  editorials: 'Editorial',
-};
+const MODULE_LABEL_KEYS = {
+  looks: 'feed.moduleLooks',
+  posters: 'feed.modulePosters',
+  moodboards: 'feed.moduleMoodboards',
+  collections: 'feed.moduleCollections',
+  editorials: 'feed.moduleEditorials',
+} as const satisfies Record<DiscoveryModuleId, string>;
 
 export function DiscoveryFeedView({
   units,
@@ -111,7 +110,33 @@ export function DiscoveryFeedView({
   isItemSaved?: (listingId: string) => boolean;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('discovery');
   const styles = useMemo(() => createUnifiedDiscoveryStyles(colors), [colors]);
+
+  const MODULE_LABELS = useMemo<Record<DiscoveryModuleId, string>>(
+    () => Object.fromEntries(
+      (Object.entries(MODULE_LABEL_KEYS) as [DiscoveryModuleId, string][])
+        .map(([id, key]) => [id, t(key)]),
+    ) as Record<DiscoveryModuleId, string>,
+    [t]);
+
+  // Weave the collections rail into the feed: a `collection_rail` unit
+  // interrupts the stagger ~6 listings deep rather than stacking above the
+  // grid as a second header module — the first viewport stays chips → hero
+  // → tiles. When its last refresh failed while cached cards render, the
+  // unit carries the retry attribution itself; suppressed offline, where
+  // the banner owns the state (FRESH-10).
+  const collectionsStale =
+    !isOffline && staleModules?.includes('collections') === true;
+  const gridUnits = useMemo(
+    () => insertCollectionRailUnit(
+      units,
+      collections,
+      DISCOVERY_FEED_COLUMNS,
+      { refreshFailed: collectionsStale },
+    ),
+    [units, collections, collectionsStale],
+  );
 
   // A failed module's inline retry — hairline row, meta copy, brand text
   // action. Reuses the active-filters row grammar; no new chrome.
@@ -120,14 +145,14 @@ export function DiscoveryFeedView({
       key={label}
       onPress={onRefresh}
       accessibilityRole="button"
-      accessibilityLabel={`${label} couldn't load. Tap to retry.`}
+      accessibilityLabel={t('feed.moduleFailedA11y', { label })}
       style={({ pressed }) => [styles.activeFiltersRow, { opacity: pressed ? 0.6 : 1 }]}
     >
       <Text style={styles.activeFiltersText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-        {label} couldn't load
+        {t('feed.moduleFailed', { label })}
       </Text>
       <Text style={styles.clearFiltersText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-        Retry
+        {t('common:buttons.retry')}
       </Text>
     </Pressable>
   );
@@ -140,9 +165,25 @@ export function DiscoveryFeedView({
       {(['looks', 'posters', 'moodboards'] as const)
         .filter((m) => staleModules?.includes(m))
         .map((m) => renderModuleRetry(MODULE_LABELS[m]))}
-      {listingsError ? renderModuleRetry('Latest items') : null}
+      {listingsError ? renderModuleRetry(t('feed.latestItems')) : null}
     </>
   ) : null;
+
+  // Offline honesty (FRESH): with no content on screen, connectivity — not
+  // absence — is the truthful state. The registry's generic offline copy
+  // says exactly that; claiming "nothing to explore" while offline would lie
+  // about the catalogue. When cached content IS on screen, the header banner
+  // owns the offline signal instead.
+  if (isOffline && (showError || showEmpty)) {
+    return (
+      <View style={styles.stateWrap}>
+        <FlagshipState
+          variant="offline"
+          onAction={onRefresh}
+        />
+      </View>
+    );
+  }
 
   if (showError) {
     return (
@@ -150,9 +191,9 @@ export function DiscoveryFeedView({
         <FlagshipState
           variant="error"
           icon="cloud-offline-outline"
-          title="Discovery unavailable"
-          subtitle="We couldn't load discovery right now. Check your connection and try again."
-          actionLabel="Retry"
+          title={t('feed.errorTitle')}
+          subtitle={t('feed.errorSubtitle')}
+          actionLabel={t('common:buttons.retry')}
           onAction={onRefresh}
         />
       </View>
@@ -165,9 +206,9 @@ export function DiscoveryFeedView({
         <FlagshipState
           variant="empty"
           icon="bag-handle-outline"
-          title={`No ${activeCategory.toLowerCase()} items yet`}
-          subtitle="Try another category or check back soon."
-          actionLabel="Browse all"
+          title={t('feed.filteredEmptyTitle', { category: activeCategory.toLowerCase() })}
+          subtitle={t('feed.filteredEmptySubtitle')}
+          actionLabel={t('feed.browseAll')}
           onAction={() => onCategoryChange('All')}
         />
       </View>
@@ -180,9 +221,9 @@ export function DiscoveryFeedView({
         <FlagshipState
           variant="empty"
           icon="search-outline"
-          title="Nothing to explore yet"
-          subtitle="New items are uploaded every day. Check back soon."
-          actionLabel="Refresh"
+          title={t('feed.emptyTitle')}
+          subtitle={t('feed.emptySubtitle')}
+          actionLabel={t('common:buttons.refresh')}
           onAction={onRefresh}
         />
       </View>
@@ -217,54 +258,71 @@ export function DiscoveryFeedView({
 
   // Header composition for the masonry grid — media-dominant, near-
   // chromeless (Pinterest/Depop explore grammar):
-  //   chips → hero editorial (edge-to-edge media) → collections rail → feed
+  //   chips → hero editorial (edge-to-edge media) → feed
+  // The collections rail is deliberately NOT here — it interrupts the
+  // stagger as a `collection_rail` feed unit instead, so the first viewport
+  // carries feed tiles, not a second chrome band.
   // `headerBleed` opts the whole stack out of the grid's content inset, so
-  // the hero reaches the screen edge while Space.md content padding keeps
-  // the first chip / rail card / retry row on the same 16pt gutter as the
-  // tiles. No greeting, no duplicated headings — the media is the label.
+  // the hero reaches the screen edge while DISCOVERY_GRID_PADDING keeps the
+  // first chip and retry rows on the same 8pt rail as the tiles below.
+  // No greeting, no duplicated headings — the media is the label.
+  //
+  // The chip bar is one element shared by the populated header and the
+  // loading skeleton, so the resolve never pops chrome in on top of tiles.
+  const categoryBar = (
+    // Category pills — horizontal scroll, dynamically driven by the user's
+    // algorithm. Wrapped in a ScrollView so 8+ pills scroll on narrow
+    // screens with a partial next pill visible at the edge.
+    <View style={styles.categoryBar}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoryBarContent}
+      >
+        {categoryPills.map((chip) => {
+          const isSelected = activeCategory === chip.label;
+          // 'All' / 'New' are rail chrome — resolved through the catalogue.
+          // Every other label is an entity name (brand, topic, taxonomy
+          // category, recent search) — real data, rendered as authored.
+          const pillLabel =
+            chip.kind === 'all' ? t('feed.pillAll')
+            : chip.filterKey === 'new' ? t('feed.pillNew')
+            : chip.label;
+          return (
+            <Pressable
+              key={`pill-${chip.id}-${chip.filterKey}`}
+              onPress={() => onCategoryChange(chip.label)}
+              style={[
+                styles.categoryPill,
+                isSelected && styles.categoryPillActive,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={t('feed.categoryFilterA11y', { label: pillLabel, personalized: chip.isPersonalized ? t('feed.personalized') : '' })}
+              accessibilityState={{ selected: isSelected }}
+            >
+              {chip.isPersonalized && chip.kind !== 'all' && chip.filterKey !== 'new' ? (
+                <View style={[styles.categoryDot, isSelected && styles.categoryDotActive]} />
+              ) : null}
+              <Text
+                style={[
+                  styles.categoryPillText,
+                  isSelected && styles.categoryPillTextActive,
+                ]}
+               maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                {pillLabel}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+
   const listHeader = (
     <View style={styles.headerBleed}>
       {isOffline && <OfflineBanner onRetry={onRefresh} />}
 
-      {/* Category pills — horizontal scroll, dynamically driven by user algorithm.
-          Wrapped in a ScrollView so 8+ pills scroll on narrow screens with a
-          partial next pill visible at the edge (paddingRight: Space.md). */}
-      <View style={styles.categoryBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryBarContent}
-        >
-          {categoryPills.map((chip) => {
-            const isSelected = activeCategory === chip.label;
-            return (
-              <Pressable
-                key={`pill-${chip.id}-${chip.filterKey}`}
-                onPress={() => onCategoryChange(chip.label)}
-                style={[
-                  styles.categoryPill,
-                  isSelected && styles.categoryPillActive,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Filter by ${chip.label}${chip.isPersonalized ? ', personalized' : ''}`}
-                accessibilityState={{ selected: isSelected }}
-              >
-                {chip.isPersonalized && chip.kind !== 'all' && chip.filterKey !== 'new' ? (
-                  <View style={[styles.categoryDot, isSelected && styles.categoryDotActive]} />
-                ) : null}
-                <Text
-                  style={[
-                    styles.categoryPillText,
-                    isSelected && styles.categoryPillTextActive,
-                  ]}
-                 maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                  {chip.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
+      {categoryBar}
 
       {/* Hero editorial — editorial media, not a banner card: edge-to-edge
           bleed at a 3:2 crop with the title and byline set over a scrim.
@@ -280,7 +338,7 @@ export function DiscoveryFeedView({
             style={({ pressed }) => [styles.heroWrap, { opacity: pressed ? 0.85 : 1 }]}
             accessibilityRole="button"
             accessibilityLabel={heroEditorial.title}
-            accessibilityHint="Read the full story"
+            accessibilityHint={t('feed.editorialHint')}
           >
             {heroMedia}
           </Pressable>
@@ -296,35 +354,14 @@ export function DiscoveryFeedView({
         ? renderModuleRetry(MODULE_LABELS.editorials)
         : null}
 
-      {/* Curated collections rail — one quiet header marks the content-type
-          change; the cards already carry theme + title + curator, so nothing
-          else is labelled. A failed collections module keeps its position:
-          cached cards stay on screen and the retry row attributes the stale
-          refresh inline. */}
-      {collections.length > 0 || (!isOffline && staleModules?.includes('collections')) ? (
-        <View style={styles.collectionsSection}>
-          <Text style={styles.sectionTitle} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
-            Curated collections
-          </Text>
-          {collections.length > 0 ? (
-            <HorizontalRail
-              contentContainerStyle={styles.railContent}
-              showsHorizontalScrollIndicator={false}
-            >
-              {collections.map((collection) => (
-                <DiscoveryCollectionRailCard
-                  key={collection.id}
-                  collection={collection}
-                  onPress={() => onCollectionPress(collection.id)}
-                />
-              ))}
-            </HorizontalRail>
-          ) : null}
-          {!isOffline && staleModules?.includes('collections')
-            ? renderModuleRetry(MODULE_LABELS.collections)
-            : null}
-        </View>
-      ) : null}
+      {/* Collections rail lives in the feed units now (a `collection_rail`
+          unit interrupting the stagger) so tiles reach the first viewport.
+          When the module failed AND no cached cards exist, its position
+          degrades to the same restrained retry row at the top of the feed —
+          the attribution never silently vanishes (FRESH-10). */}
+      {!isOffline && staleModules?.includes('collections') && collections.length === 0
+        ? renderModuleRetry(MODULE_LABELS.collections)
+        : null}
 
       {feedModuleRetryRows}
 
@@ -333,12 +370,16 @@ export function DiscoveryFeedView({
     </View>
   );
 
-  // Loading skeleton — use the shared MasonrySkeleton so the loading frame
-  // matches the final FlashList masonry layout (no loading→final geometry
-  // shift). AGENTS.md §4 / §14: skeletons should resemble the final layout.
+  // Loading skeleton — the shared MasonrySkeleton keeps the final FlashList
+  // geometry (no loading→final layout shift), and the real chip bar stays
+  // mounted above it so resolving content only fills the media area.
+  // The skeleton still invents no hero or rail module — those belong to the
+  // response, not the frame.
   if (isLoading) {
     return (
       <View style={styles.skeletonWrap}>
+        {isOffline && <OfflineBanner onRetry={onRefresh} />}
+        {categoryBar}
         <MasonrySkeleton numColumns={DISCOVERY_FEED_COLUMNS} itemCount={6} />
       </View>
     );
@@ -346,7 +387,7 @@ export function DiscoveryFeedView({
 
   return (
     <PinterestMasonryGrid
-      items={units}
+      items={gridUnits}
       onItemPress={onListingPress}
       onLookPress={onLookPress}
       onPosterPress={onPosterPress}
@@ -371,6 +412,8 @@ export function DiscoveryFeedView({
       onItemSaveLongPress={onItemSaveLongPress}
       onListingLongPress={onListingLongPress}
       isItemSaved={isItemSaved}
+      onCollectionPress={onCollectionPress}
+      onModuleRetry={onRefresh}
     />
   );
 }

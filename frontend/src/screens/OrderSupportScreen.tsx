@@ -2,10 +2,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
-  Pressable,
-  ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+  StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -28,19 +25,21 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { normaliseOrderStatus } from '../components/orders/orderCapabilities';
 import { CachedImage } from '../components/CachedImage';
 import { getListingCoverUri } from '../utils/media';
-import * as ImagePicker from 'expo-image-picker';
-import { uploadMedia } from '../services/mediaUpload';
+import { useSupportEvidenceFiles } from '../hooks/support/useSupportEvidenceFiles';
+import { SupportEvidenceFileList } from '../components/support/SupportEvidenceFileList';
 import { parseApiError, ApiRequestError } from '../lib/apiClient';
-import { t } from '../i18n';
+import { AppIcon } from '../components/common/AppIcon';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import type { IoniconsGlyphName } from '../theme/iconTokens';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'OrderSupport'>;
 
 interface SupportTopic extends SupportTopicRule {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: IoniconsGlyphName;
 }
 
-const TOPIC_ICONS: Record<string, SupportTopic['icon']> = {
+const TOPIC_ICONS: Record<string, IoniconsGlyphName> = {
   not_received: 'car-outline',
   not_as_described: 'alert-circle-outline',
   damaged: 'bandage-outline',
@@ -56,35 +55,72 @@ const ALL_SUPPORT_TOPICS: SupportTopic[] = SUPPORT_TOPIC_RULES.map((rule) => ({
 }));
 
 /**
+ * Localised display copy keyed by topic id. The canonical English `label`
+ * stays on the rule and is what gets stored on the ticket — these keys only
+ * drive what the picker renders.
+ */
+const TOPIC_LABEL_KEY: Record<string, string> = {
+  not_received: 'orderSupport.topicNotReceived',
+  not_as_described: 'orderSupport.topicNotAsDescribed',
+  damaged: 'orderSupport.topicDamaged',
+  wrong_item: 'orderSupport.topicWrongItem',
+  return: 'orderSupport.topicReturn',
+  payment_issue: 'orderSupport.topicPayment',
+  other: 'orderSupport.topicOther' };
+
+const TOPIC_DESC_KEY: Record<string, string> = {
+  not_received: 'orderSupport.topicNotReceivedDesc',
+  not_as_described: 'orderSupport.topicNotAsDescribedDesc',
+  damaged: 'orderSupport.topicDamagedDesc',
+  wrong_item: 'orderSupport.topicWrongItemDesc',
+  return: 'orderSupport.topicReturnDesc',
+  payment_issue: 'orderSupport.topicPaymentDesc',
+  other: 'orderSupport.topicOtherDesc' };
+
+/**
  * Reason-specific evidence guidance.
  * The report (§11.4) requires that we only ask for evidence needed by the
  * chosen reason — no accusatory photo theatre for change-of-mind returns.
  */
-const EVIDENCE_GUIDANCE: Record<string, { needsPhotos: boolean; hint: string }> = {
-  not_received: { needsPhotos: false, hint: '' },
-  not_as_described: { needsPhotos: true, hint: 'Attach photos showing how the item differs from the listing.' },
-  damaged: { needsPhotos: true, hint: 'Attach photos of the damage and original packaging.' },
-  wrong_item: { needsPhotos: true, hint: 'Attach photos of the received item.' },
-  return: { needsPhotos: false, hint: '' },
-  payment_issue: { needsPhotos: false, hint: '' },
-  other: { needsPhotos: false, hint: 'Photos optional.' } };
+const EVIDENCE_GUIDANCE: Record<string, { needsPhotos: boolean; hintKey: string | null }> = {
+  not_received: { needsPhotos: false, hintKey: null },
+  not_as_described: { needsPhotos: true, hintKey: 'orderSupport.evidenceHintDiscrepancy' },
+  damaged: { needsPhotos: true, hintKey: 'orderSupport.evidenceHintDamage' },
+  wrong_item: { needsPhotos: true, hintKey: 'orderSupport.evidenceHintWrongItem' },
+  return: { needsPhotos: false, hintKey: null },
+  payment_issue: { needsPhotos: false, hintKey: null },
+  other: { needsPhotos: false, hintKey: 'orderSupport.evidenceHintOptional' } };
+
+/**
+ * Per-topic "what happens next" body — process descriptions only, never a
+ * response-time commitment (the backend does not publish one for tickets).
+ */
+const GUIDANCE_KEY: Record<string, string> = {
+  not_received: 'orderSupport.guidanceNotReceived',
+  not_as_described: 'orderSupport.guidanceNotAsDescribed',
+  damaged: 'orderSupport.guidanceDamaged',
+  wrong_item: 'orderSupport.guidanceWrongItem',
+  return: 'orderSupport.guidanceReturn',
+  payment_issue: 'orderSupport.guidancePayment',
+  other: 'orderSupport.guidanceOther' };
 
 /**
  * One-line outcome preview shown as a final confirmation right before the
  * submit button. Reduces uncertainty about what happens next.
  */
-const OUTCOME_PREVIEW: Record<string, string> = {
-  not_received: "We'll contact the seller to confirm dispatch.",
-  not_as_described: "We'll compare your photos against the listing.",
-  damaged: "We'll assess the damage and arrange a resolution.",
-  wrong_item: "We'll review the photos and coordinate a return.",
-  return: "We'll review your return eligibility.",
-  payment_issue: "We'll investigate the payment discrepancy.",
-  other: 'Our team will review and respond.' };
+const OUTCOME_KEY: Record<string, string> = {
+  not_received: 'orderSupport.outcomeNotReceived',
+  not_as_described: 'orderSupport.outcomeNotAsDescribed',
+  damaged: 'orderSupport.outcomeDamaged',
+  wrong_item: 'orderSupport.outcomeWrongItem',
+  return: 'orderSupport.outcomeReturn',
+  payment_issue: 'orderSupport.outcomePayment',
+  other: 'orderSupport.outcomeOther' };
 
 export default function OrderSupportScreen({ navigation, route }: Props) {
   const { orderId, categoryId } = route.params ?? {};
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('support');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { show } = useToast();
   const haptic = useHaptic();
@@ -103,8 +139,15 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submittedTicketId, setSubmittedTicketId] = useState<string | null>(null);
   const [order, setOrder] = React.useState<CommerceOrder | null>(null);
-  const [evidenceUris, setEvidenceUris] = useState<string[]>([]);
-  const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
+  // Typed evidence file list — per-file uploading/uploaded/failed state with
+  // server file ids (eBay AfterSalesFileListUploader parity, docs 121 D15).
+  // The ticket contract accepts at most 5 evidence URLs; this surface keeps
+  // the established 3-file product cap.
+  const evidence = useSupportEvidenceFiles({
+    maxFiles: 3,
+    show,
+    haptic: { light: haptic.light },
+  });
   // Partial refund request — only shown for the 'return' topic. Prefilled
   // with the order total; the buyer can lower it for a partial refund.
   const [refundAmountText, setRefundAmountText] = useState('');
@@ -165,50 +208,16 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
     }
   }, [order, selectedTopic, availableTopics]);
 
-  const canSubmit = selectedTopic && details.trim().length > 10 && !isSubmitting && !isSubmitted && !isUploadingEvidence;
+  // In-flight uploads block submit (the URL isn't verified yet) and failed
+  // rows block it too — the user must retry or detach the file explicitly;
+  // silently submitting without their chosen evidence is the dishonest path.
+  const canSubmit = selectedTopic && details.trim().length > 10 && !isSubmitting && !isSubmitted && !evidence.isUploading && !evidence.hasFailedFiles;
 
   // Reason-specific evidence: only show the photo section when the chosen
   // reason actually needs it (or allows it as optional for "other").
   const evidenceConfig = selectedTopic ? EVIDENCE_GUIDANCE[selectedTopic] : null;
   const showEvidence = !!(evidenceConfig && (evidenceConfig.needsPhotos || selectedTopic === 'other'));
 
-  const handlePickEvidence = useCallback(async () => {
-    if (evidenceUris.length >= 3) {
-      show('Attach up to 3 photos.', 'info');
-      return;
-    }
-    haptic.light();
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        show('Allow gallery access to upload evidence.', 'error');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: false,
-        quality: 0.85,
-        selectionLimit: 3 - evidenceUris.length });
-      if (result.canceled || !result.assets?.length) return;
-      setIsUploadingEvidence(true);
-      const uploaded: string[] = [];
-      for (const asset of result.assets) {
-        const uploadedMedia = await uploadMedia(asset.uri, 'evidence');
-        uploaded.push(uploadedMedia.publicUrl);
-      }
-      setEvidenceUris((prev) => [...prev, ...uploaded]);
-      show(`${uploaded.length} photo${uploaded.length > 1 ? 's' : ''} attached.`, 'success');
-    } catch {
-      show('Unable to upload photo(s). Try again.', 'error');
-    } finally {
-      setIsUploadingEvidence(false);
-    }
-  }, [evidenceUris.length, haptic, show]);
-
-  const handleRemoveEvidence = useCallback((index: number) => {
-    haptic.light();
-    setEvidenceUris((prev) => prev.filter((_, i) => i !== index));
-  }, [haptic]);
 
   const handleSubmit = useCallback(async () => {
     if (!canSubmit) return;
@@ -225,10 +234,11 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
         if (result.error) {
           setRefundAmountError(
             result.error === 'exceeds_total'
-              ? `Enter an amount up to ${formatFromFiat(order.totalGbp, 'GBP', { displayMode: 'fiat' })}.`
+              ? t('orderSupport.refundAmountExceeds', {
+                  amount: formatFromFiat(order.totalGbp, 'GBP', { displayMode: 'fiat' }) })
               : result.error === 'required'
-                ? 'Enter a refund amount.'
-                : 'Enter a valid amount.'
+                ? t('orderSupport.refundAmountRequired')
+                : t('orderSupport.refundAmountInvalid')
           );
           haptic.light();
           return;
@@ -238,7 +248,9 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
         const parsed = validateRequestedRefundAmount(refundAmountText, Number.MAX_SAFE_INTEGER);
         if (parsed.error && parsed.error !== 'exceeds_total') {
           setRefundAmountError(
-            parsed.error === 'required' ? 'Enter a refund amount.' : 'Enter a valid amount.'
+            parsed.error === 'required'
+              ? t('orderSupport.refundAmountRequired')
+              : t('orderSupport.refundAmountInvalid')
           );
           haptic.light();
           return;
@@ -250,7 +262,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
     setIsSubmitting(true);
 
     try {
-      const topic = ALL_SUPPORT_TOPICS.find((t) => t.id === selectedTopic)!;
+      const topic = ALL_SUPPORT_TOPICS.find((tp) => tp.id === selectedTopic)!;
 
       // A return request opens a real return case — the authoritative record
       // the seller and platform act on — before the support ticket that
@@ -261,7 +273,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
           await requestReturn(orderId, {
             reason: 'return',
             description: details.trim(),
-            evidenceMediaUrls: evidenceUris.length > 0 ? evidenceUris : undefined,
+            evidenceMediaUrls: evidence.uploadedUrls.length > 0 ? evidence.uploadedUrls : undefined,
             requestedAmountGbp });
         } catch (returnError) {
           const alreadyOpen =
@@ -280,22 +292,22 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
         topicId: topic.id,
         topicLabel: topic.label,
         details: ticketDetails,
-        evidenceMediaUrls: evidenceUris.length > 0 ? evidenceUris : undefined });
+        evidenceMediaUrls: evidence.uploadedUrls.length > 0 ? evidence.uploadedUrls : undefined });
 
       setIsSubmitting(false);
       setIsSubmitted(true);
       setSubmittedTicketId(ticketId);
-      show('Support request submitted. We\'ll review and respond as soon as possible.', 'success');
+      show(t('orderSupport.submittedToast'), 'success');
     } catch (err) {
       setIsSubmitting(false);
       const parsed = parseApiError(err);
       show(parsed.message, 'error');
     }
-  }, [canSubmit, haptic, createSupportTicketOnApi, orderId, selectedTopic, details, evidenceUris, show, order, refundAmountText, formatFromFiat]);
+  }, [canSubmit, haptic, createSupportTicketOnApi, orderId, selectedTopic, details, evidence.uploadedUrls, show, order, refundAmountText, formatFromFiat, t]);
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Order Support" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('header.orderSupport')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
@@ -330,14 +342,14 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
           {openTicket && !isSubmitted && (
             <View style={styles.existingTicketCard}>
               <View style={styles.existingTicketRow}>
-                <Ionicons name="help-circle-outline" size={22} color={colors.brand} />
+                <AppIcon name="help-circle-outline" size="md" color="brand" />
                 <View style={{ flex: 1, marginLeft: Space.smMd }}>
-                  <Text style={styles.existingTicketLabel}>Open support request</Text>
+                  <Text style={styles.existingTicketLabel}>{t('orderSupport.openTicketTitle')}</Text>
                   <Caption color={colors.textMuted}>{openTicket.topicLabel}</Caption>
                 </View>
               </View>
               <AppButton
-                title="View ticket"
+                title={t('orderSupport.viewTicket')}
                 variant="secondary"
                 size="sm"
                 onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: openTicket.id })}
@@ -361,22 +373,22 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
                     scaleValue={0.99}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: isActive }}
-                    accessibilityLabel={topic.label}
+                    accessibilityLabel={t(TOPIC_LABEL_KEY[topic.id] ?? 'orderSupport.topicOther')}
                   >
                     <View style={[styles.topicRow, !isLast && styles.topicRowSeparator, isActive && styles.topicRowActive]}>
                       <View style={styles.topicText}>
                         <Text style={[styles.topicLabel, isActive && styles.topicLabelActive]}>
-                          {topic.label}
+                          {t(TOPIC_LABEL_KEY[topic.id] ?? 'orderSupport.topicOther')}
                         </Text>
                         <Caption
                           color={isActive ? colors.brand : colors.textMuted}
                           numberOfLines={2}
                         >
-                          {topic.description}
+                          {t(TOPIC_DESC_KEY[topic.id] ?? 'orderSupport.topicOtherDesc')}
                         </Caption>
                       </View>
                       {isActive && (
-                        <Ionicons name="checkmark" size={20} color={colors.brand} />
+                        <AppIcon name="checkmark" size="md" color="brand" />
                       )}
                     </View>
                   </AnimatedPressable>
@@ -387,30 +399,34 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
 
           {/* What happens next — contextual guidance after topic selection */}
           {selectedTopic && !isSubmitted && (() => {
-            const topic = ALL_SUPPORT_TOPICS.find((t) => t.id === selectedTopic);
+            const topic = ALL_SUPPORT_TOPICS.find((tp) => tp.id === selectedTopic);
             if (!topic) return null;
-            const isEscrowHeld = orderStatus === 'paid' || orderStatus === 'shipped' || orderStatus === 'in transit' || orderStatus === 'out for delivery';
-            const guidance: Record<string, string> = {
-              not_received: 'We\'ll contact the seller to confirm dispatch and tracking. If the item cannot be located, we\'ll work with you on a resolution.',
-              not_as_described: 'Provide photos showing the discrepancy. We\'ll compare against the listing and help resolve this with the seller.',
-              damaged: 'Attach photos of the damage and original packaging. We\'ll assess the situation and help arrange a resolution.',
-              wrong_item: 'Attach photos of the received item. We\'ll review and help coordinate a return or resolution.',
-              return: 'We\'ll review your return eligibility and guide you through the next steps.',
-              payment_issue: 'We\'ll investigate the payment and billing discrepancy and correct any erroneous charges.',
-              other: 'Describe the issue in detail below. Our support team will review and respond.' };
+            // Mirrors the escrow truth used across the order surfaces:
+            // funds are held from payment capture until delivery is
+            // confirmed or the case resolves — which includes the
+            // inspection window ('delivered') and carrier-failure states
+            // where the parcel stopped moving but the money is still in
+            // flight ('delivery failed'/'returned').
+            const isEscrowHeld =
+              orderStatus === 'paid' || orderStatus === 'shipped'
+              || orderStatus === 'in transit' || orderStatus === 'out for delivery'
+              || orderStatus === 'delivered'
+              || orderStatus === 'delivery failed' || orderStatus === 'returned';
             return (
               <View>
                 <View style={styles.guidanceCard}>
                   <View style={styles.guidanceHeader}>
-                    <Ionicons name="information-circle-outline" size={16} color={colors.brand} />
-                    <Text style={styles.guidanceTitle}>What happens next</Text>
+                    <AppIcon name="information-circle-outline" size="sm" color="brand" />
+                    <Text style={styles.guidanceTitle}>{t('orderSupport.whatHappensNext')}</Text>
                   </View>
-                  <Text style={styles.guidanceBody}>{guidance[topic.id] ?? guidance.other}</Text>
+                  <Text style={styles.guidanceBody}>
+                    {t(GUIDANCE_KEY[topic.id] ?? 'orderSupport.guidanceOther')}
+                  </Text>
                   {isEscrowHeld && (
                     <View style={styles.escrowNoticeRow}>
-                      <Ionicons name="lock-closed" size={12} color={colors.successText} />
+                      <AppIcon name="lock-closed" size="micro" color="successText" />
                       <Text style={styles.escrowNoticeText}>
-                        Your funds remain held in escrow while this request is open.
+                        {t('orderSupport.escrowHeld')}
                       </Text>
                     </View>
                   )}
@@ -424,11 +440,11 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
               <AppInput
                 value={details}
                 onChangeText={setDetails}
-                placeholder="Describe your issue in detail..."
+                placeholder={t('orderSupport.detailsPlaceholder')}
                 multiline
                 maxLength={800}
                 inputContainerStyle={styles.textArea}
-                accessibilityLabel="Support details input"
+                accessibilityLabel={t('orderSupport.detailsA11y')}
               />
               <Text style={styles.charCount}>{details.length}/800</Text>
             </View>
@@ -439,7 +455,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
           {!isSubmitted && selectedTopic === 'return' && (
             <View>
               <Meta color={colors.textMuted} style={styles.sectionLabel}>
-                Refund amount
+                {t('orderSupport.refundAmount')}
               </Meta>
               <View style={styles.detailsCard}>
                 <AppInput
@@ -454,10 +470,11 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
                   errorText={refundAmountError ?? undefined}
                   helperText={
                     order
-                      ? `You paid ${formatFromFiat(order.totalGbp, 'GBP', { displayMode: 'fiat' })}. Keep the full amount or enter a partial refund.`
-                      : 'Enter the refund amount in GBP.'
+                      ? t('orderSupport.refundAmountPaid', {
+                          amount: formatFromFiat(order.totalGbp, 'GBP', { displayMode: 'fiat' }) })
+                      : t('orderSupport.refundAmountFallback')
                   }
-                  accessibilityLabel="Refund amount in GBP"
+                  accessibilityLabel={t('orderSupport.refundAmountA11y')}
                 />
               </View>
             </View>
@@ -468,48 +485,23 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
           {!isSubmitted && showEvidence && evidenceConfig && (
             <View>
               <Meta color={colors.textMuted} style={styles.sectionLabel}>
-                {evidenceConfig.needsPhotos ? 'Evidence' : 'Evidence (optional)'}
+                {evidenceConfig.needsPhotos
+                  ? t('orderSupport.evidence')
+                  : t('orderSupport.evidenceOptional')}
               </Meta>
               <View style={styles.evidenceCard}>
-                {evidenceConfig.hint ? (
-                  <Text style={styles.evidenceHint}>{evidenceConfig.hint}</Text>
+                {evidenceConfig.hintKey ? (
+                  <Text style={styles.evidenceHint}>{t(evidenceConfig.hintKey)}</Text>
                 ) : null}
-                {evidenceUris.length > 0 && (
-                  <View style={styles.evidenceThumbs}>
-                    {evidenceUris.map((uri, index) => (
-                      <View key={uri} style={styles.evidenceThumbWrap}>
-                        <CachedImage uri={uri} style={styles.evidenceThumb} contentFit="cover" />
-                        <Pressable
-                          style={styles.evidenceRemoveBtn}
-                          onPress={() => handleRemoveEvidence(index)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          accessibilityRole="button"
-                          accessibilityLabel="Remove evidence photo"
-                        >
-                          <Ionicons name="close-circle" size={20} color={colors.textInverse} />
-                        </Pressable>
-                      </View>
-                    ))}
-                  </View>
-                )}
-                {evidenceUris.length < 3 && (
-                  <Pressable
-                    style={styles.evidenceAddBtn}
-                    onPress={handlePickEvidence}
-                    disabled={isUploadingEvidence}
-                    accessibilityRole="button"
-                    accessibilityLabel="Add evidence photo"
-                  >
-                    {isUploadingEvidence ? (
-                      <ActivityIndicator size="small" color={colors.brand} />
-                    ) : (
-                      <>
-                        <Ionicons name="camera-outline" size={22} color={colors.brand} />
-                        <Text style={styles.evidenceAddText}>Add photo ({evidenceUris.length}/3)</Text>
-                      </>
-                    )}
-                  </Pressable>
-                )}
+                <SupportEvidenceFileList
+                  files={evidence.files}
+                  maxFiles={3}
+                  canAdd={evidence.canAdd}
+                  onAddPhotos={evidence.pickPhotos}
+                  onAddDocument={evidence.pickDocument}
+                  onRetry={evidence.retryFile}
+                  onRemove={evidence.removeFile}
+                />
               </View>
             </View>
           )}
@@ -519,34 +511,46 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
               <View style={styles.timelineStep}>
                 <View style={styles.timelineMarker}>
                   <View style={styles.timelineCheck}>
-                    <Ionicons name="checkmark" size={18} color={colors.surface} />
+                    <AppIcon name="checkmark" size="sm" color="surface" />
                   </View>
                 </View>
                 <View style={styles.timelineStepContent}>
-                  <Text style={styles.timelineStepTitle}>Case submitted</Text>
+                  <Text style={styles.timelineStepTitle}>{t('orderSupport.submittedTitle')}</Text>
                   <Caption color={colors.textSecondary} style={styles.timelineStepSub}>
-                    We'll review your case and respond within 24 hours.
+                    {t('orderSupport.submittedTicket', {
+                      id: submittedTicketId.slice(-8).toUpperCase() })}
                   </Caption>
-                </View>
-              </View>
-
-              <View style={styles.timelineConnector} />
-
-              <View style={styles.timelineStep}>
-                <View style={styles.timelineMarker}>
-                  <View style={styles.timelineDot} />
-                </View>
-                <View style={styles.timelineStepContent}>
-                  <Text style={styles.timelineStepLabel}>Next: Seller response</Text>
                   <Caption color={colors.textMuted} style={styles.timelineStepSub}>
-                    The seller has 3 days to respond.
+                    {t('orderSupport.submittedNote')}
                   </Caption>
                 </View>
               </View>
+
+              {/* The seller-response window only exists on a return case —
+                  SELLER_RESPONSE_WINDOW_HOURS (72h) is enforced server-side
+                  in the returns route. Other topics go straight to support,
+                  so no fabricated next-step theatre is rendered for them. */}
+              {selectedTopic === 'return' && (
+                <>
+                  <View style={styles.timelineConnector} />
+
+                  <View style={styles.timelineStep}>
+                    <View style={styles.timelineMarker}>
+                      <View style={styles.timelineDot} />
+                    </View>
+                    <View style={styles.timelineStepContent}>
+                      <Text style={styles.timelineStepLabel}>{t('orderSupport.sellerResponseTitle')}</Text>
+                      <Caption color={colors.textMuted} style={styles.timelineStepSub}>
+                        {t('orderSupport.sellerResponseBody')}
+                      </Caption>
+                    </View>
+                  </View>
+                </>
+              )}
 
               <View style={styles.timelineActions}>
                 <AppButton
-                  title="View case details"
+                  title={t('orderSupport.viewCaseDetails')}
                   variant="secondary"
                   size="md"
                   onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: submittedTicketId })}
@@ -558,7 +562,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
           {!isSubmitted && selectedTopic && (
             <View style={styles.outcomePreview}>
               <Caption color={colors.textMuted} style={styles.outcomePreviewText}>
-                Next: {OUTCOME_PREVIEW[selectedTopic] ?? OUTCOME_PREVIEW.other}
+                {t(OUTCOME_KEY[selectedTopic] ?? 'orderSupport.outcomeOther')}
               </Caption>
             </View>
           )}
@@ -566,23 +570,23 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
         <View style={styles.footer}>
           {isSubmitted ? (
             <AppButton
-              title="Done"
+              title={t('orderSupport.done')}
               onPress={() => navigation.goBack()}
               variant="primary"
               size="lg"
               hapticFeedback="medium"
-              accessibilityLabel="Close support request"
+              accessibilityLabel={t('orderSupport.doneA11y')}
             />
           ) : (
             <AppButton
-              title={isSubmitting ? 'Submitting...' : 'Submit support request'}
+              title={isSubmitting ? t('orderSupport.submitting') : t('orderSupport.submit')}
               onPress={handleSubmit}
               disabled={!canSubmit}
               variant="primary"
               size="lg"
               style={[!canSubmit && styles.btnDisabled]}
               hapticFeedback="medium"
-              accessibilityLabel="Submit support request"
+              accessibilityLabel={t('orderSupport.submit')}
             />
           )}
         </View>
@@ -777,35 +781,5 @@ function createStyles(colors: ThemeColors) {
     color: colors.textPrimary },
   evidenceCard: {
     padding: Space.md },
-  evidenceThumbs: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Space.sm,
-    marginBottom: Space.sm },
-  evidenceThumbWrap: {
-    position: 'relative' },
-  evidenceThumb: {
-    width: Space.xl + Space.xl + Space.sm,
-    height: Space.xl + Space.xl + Space.sm,
-    borderRadius: Radius.md },
-  evidenceRemoveBtn: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    backgroundColor: colors.textPrimary,
-    borderRadius: Radius.full },
-  evidenceAddBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.sm,
-    paddingVertical: Space.smMd,
-    borderRadius: Radius.md,
-    borderWidth: Stroke.standard,
-    borderStyle: 'dashed',
-    borderColor: colors.border },
-  evidenceAddText: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.brand } });
+ });
 }

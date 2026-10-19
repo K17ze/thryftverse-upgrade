@@ -25,8 +25,8 @@ import { parseApiError } from '../lib/apiClient';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'VerificationStatus'>;
 
-// Effective verification status — merges local + backend into one of four states.
-type EffectiveStatus = 'unverified' | 'in_review' | 'verified' | 'rejected';
+// Effective verification status — derived from the backend status only.
+type EffectiveStatus = 'unverified' | 'in_review' | 'verified' | 'rejected' | 'expired';
 
 interface TimelineStep {
   label: string;
@@ -84,13 +84,15 @@ export default function VerificationStatusScreen({ navigation }: Props) {
   const backendVerified = backendStatus?.status === 'verified';
   const backendPending = backendStatus?.status === 'pending';
   const backendRejected = backendStatus?.status === 'rejected';
+  const backendExpired = backendStatus?.status === 'expired';
 
   const effectiveStatus: EffectiveStatus = useMemo(() => {
     if (backendVerified) return 'verified';
     if (backendRejected) return 'rejected';
+    if (backendExpired) return 'expired';
     if (backendPending) return 'in_review';
     return 'unverified';
-  }, [backendVerified, backendRejected, backendPending]);
+  }, [backendVerified, backendRejected, backendExpired, backendPending]);
 
   const handleStartVerification = useCallback(() => {
     haptic.light();
@@ -166,6 +168,8 @@ export default function VerificationStatusScreen({ navigation }: Props) {
             ? 'In review'
             : effectiveStatus === 'rejected'
             ? 'Declined'
+            : effectiveStatus === 'expired'
+            ? 'Expired'
             : 'Awaiting submission',
         status:
           effectiveStatus === 'verified'
@@ -277,6 +281,31 @@ export default function VerificationStatusScreen({ navigation }: Props) {
                 <BenefitItem icon="trending-up-outline" text="Higher listing visibility in search and discovery" colors={colors} styles={styles} />
                 <BenefitItem icon="layers-outline" text="Higher selling limits and Co-Own eligibility" colors={colors} styles={styles} />
                 <BenefitItem icon="people-outline" text="Buyer trust — verified sellers sell faster" colors={colors} styles={styles} />
+              </View>
+            </FlagshipFormSection>
+          </View>
+        )}
+
+        {effectiveStatus === 'expired' && (
+          <View>
+            <FlagshipFormSection
+              variant="flat"
+              title="Renew your verification"
+              style={styles.section}
+            >
+              <View style={styles.panelContent}>
+                <Text style={[styles.panelBody, { color: colors.textSecondary }]}>
+                  Identity verifications lapse over time. Renewing restores your verified badge, listing visibility and selling limits.
+                </Text>
+                <AnimatedPressable
+                  style={styles.primaryBtn}
+                  onPress={handleResubmit}
+                  hapticFeedback="medium"
+                  accessibilityRole="button"
+                  accessibilityLabel="Renew verification"
+                >
+                  <Text style={styles.primaryBtnText}>Renew verification</Text>
+                </AnimatedPressable>
               </View>
             </FlagshipFormSection>
           </View>
@@ -408,7 +437,12 @@ const STATUS_HERO_CONFIG: Record<
     title: 'Verification declined',
     subtitle: 'Your submission could not be verified. Resubmit to try again.',
     icon: 'close-circle-outline',
-    accent: 'danger' } };
+    accent: 'danger' },
+  expired: {
+    title: 'Verification expired',
+    subtitle: 'A previously confirmed verification has lapsed. Renew to keep the verified badge.',
+    icon: 'time-outline',
+    accent: 'warning' } };
 
 // ── Sub-components ──
 function ReviewCheckItem({
@@ -500,7 +534,7 @@ function createStyles(colors: ThemeColors) {
     statusHeroTitle: {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: TypographyV2.sectionTitle.fontFamily,
-      marginBottom: 2 },
+      marginBottom: Space.xxs },
     statusHeroSubtitle: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily },
@@ -534,7 +568,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily },
     primaryBtn: {
-      height: Control.hit + 2,
+      height: Control.row + 2,
       borderRadius: Radius.md,
       backgroundColor: colors.brand,
       alignItems: 'center',
@@ -549,7 +583,7 @@ function createStyles(colors: ThemeColors) {
     timelineRow: {
       flexDirection: 'row',
       gap: Space.sm,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     timelineRowLast: {
       minHeight: 0 },
     timelineMarkerCol: {

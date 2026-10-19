@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { HitSlop } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
 import type { DispatchExtension } from '../orders/orderCapabilities';
 import { formatShipByDate } from './fulfilmentViewModels';
@@ -52,7 +53,7 @@ export function DispatchExtensionSection({
       <Pressable
         style={styles.extensionToggle}
         onPress={() => { haptics.tap(); onToggle(); }}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        hitSlop={HitSlop.around(14)}
         accessibilityRole="button"
         accessibilityLabel="Request more time to dispatch"
         accessibilityState={{ expanded: pickerOpen }}

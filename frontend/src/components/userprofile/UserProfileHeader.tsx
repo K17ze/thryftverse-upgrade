@@ -16,11 +16,9 @@ import type {
 } from '../../services/profileApi';
 import type { SellerTrustSummary } from '../../platform/product';
 import type { SellerReviewSummary } from '../../services/sellerReviewsApi';
-import type { PosterHighlight } from '../../services/postersApi';
 import { ProfileHero } from '../profile/ProfileHero';
 import { TabRail, SegmentedControl, type TabKey } from '../profile/ProfileTabRail';
 import { ReviewSummaryBlock } from '../profile/ProfileReviews';
-import { PosterHighlightsRail } from '../poster/PosterHighlightsRail';
 import { ShopRail, type ShopRailItem } from '../profile/ShopRail';
 import type { UserProfileTab, UserProfileShopSegment } from '../../hooks/userprofile';
 import { formatShortDate } from '../../utils/dateFormat';
@@ -41,7 +39,7 @@ interface UserProfileHeaderProps {
   traderDisclosure: PublicProfileTrader | null;
   awayState: PublicProfileAway | null;
   storefrontSummary: PublicProfileStorefrontSummary | null;
-  highlights: PosterHighlight[];
+
   shopRailItems: ShopRailItem[];
   followPending: boolean;
   isBlocked: boolean;
@@ -58,13 +56,13 @@ interface UserProfileHeaderProps {
   onTabChange: (tab: UserProfileTab) => void;
   onSegmentChange: (segment: UserProfileShopSegment) => void;
   onTabRailLayout: (y: number) => void;
-  onOpenHighlight: (highlightId: string) => void;
+
   onPressShopItem: (id: string) => void;
 }
 
 /**
  * The list header for the public profile: identity hero, away-mode banner,
- * storefront announcement, DSA trader disclosure, story highlights rail,
+ * storefront announcement, DSA trader disclosure,
  * curated shop window, and the tab rail (whose layout Y seeds the sticky
  * rail threshold) with its For sale / Sold segment.
  */
@@ -83,7 +81,7 @@ export function UserProfileHeader({
   traderDisclosure,
   awayState,
   storefrontSummary,
-  highlights,
+
   shopRailItems,
   followPending,
   isBlocked,
@@ -100,7 +98,7 @@ export function UserProfileHeader({
   onTabChange,
   onSegmentChange,
   onTabRailLayout,
-  onOpenHighlight,
+
   onPressShopItem,
 }: UserProfileHeaderProps) {
   const { colors } = useAppTheme();
@@ -178,8 +176,8 @@ export function UserProfileHeader({
         <View style={styles.traderDisclosureWrap}>
           <Text style={[styles.traderClassification, { color: TEXT }]}>
             {traderDisclosure.classification === 'trader'
-              ? 'Business seller'
-              : 'Private seller'}
+              ? t('trader.business')
+              : t('trader.private')}
           </Text>
           {traderDisclosure.classification === 'trader' && traderDisclosure.legalName ? (
             <Text style={[styles.traderDetail, { color: MUTED }]}>
@@ -193,12 +191,12 @@ export function UserProfileHeader({
           ) : null}
           {traderDisclosure.classification === 'trader' && traderDisclosure.registrationNumber ? (
             <Text style={[styles.traderDetail, { color: MUTED }]}>
-              Reg: {traderDisclosure.registrationNumber}
+              {t('trader.reg', { value: traderDisclosure.registrationNumber })}
             </Text>
           ) : null}
           {traderDisclosure.classification === 'trader' && traderDisclosure.vatNumber ? (
             <Text style={[styles.traderDetail, { color: MUTED }]}>
-              VAT: {traderDisclosure.vatNumber}
+              {t('trader.vat', { value: traderDisclosure.vatNumber })}
             </Text>
           ) : null}
           {traderDisclosure.classification === 'trader' && traderDisclosure.contactEmail ? (
@@ -208,25 +206,6 @@ export function UserProfileHeader({
           ) : null}
         </View>
       ) : null}
-
-      {/* Story highlights rail — renders only when highlights exist.
-          No "New" tile for public profiles (viewer is not the owner). */}
-      {highlights.length > 0 ? (
-        <PosterHighlightsRail
-          highlights={highlights}
-          isOwner={false}
-          onOpenHighlight={onOpenHighlight}
-          onHighlightLongPress={onOpenHighlight}
-        />
-      ) : null}
-
-      {/* Curated shop window — horizontal rail of featured listings.
-          Renders only when the storefront aggregate provides featured IDs
-          and matching listings are loaded (ShopRail returns null when empty). */}
-      <ShopRail
-        items={shopRailItems}
-        onPressItem={onPressShopItem}
-      />
 
       {/* Tab rail - measures Y for sticky threshold */}
       <View onLayout={(e) => onTabRailLayout(e.nativeEvent.layout.y)}>
@@ -239,14 +218,23 @@ export function UserProfileHeader({
       </View>
 
       {activeTab === 'Listings' ? (
-        <View style={styles.segmentWrap}>
-          <SegmentedControl
-            segments={[{ key: 'forsale', label: 'For sale' }, { key: 'sold', label: 'Sold' }]}
-            activeKey={shopSegment}
-            onChange={(k) => onSegmentChange(k)}
-            reducedMotion={reducedMotion}
+        <>
+          {/* Curated shop window — featured rail leads the shop grid inside
+              the Listings tab (ShopRail returns null when empty), keeping
+              the tab rail pinned under the identity block. */}
+          <ShopRail
+            items={shopRailItems}
+            onPressItem={onPressShopItem}
           />
-        </View>
+          <View style={styles.segmentWrap}>
+            <SegmentedControl
+              segments={[{ key: 'forsale', label: t('segments.forSale') }, { key: 'sold', label: t('segments.sold') }]}
+              activeKey={shopSegment}
+              onChange={(k) => onSegmentChange(k)}
+              reducedMotion={reducedMotion}
+            />
+          </View>
+        </>
       ) : null}
 
       {activeTab === 'Reviews' && reviewSummary && reviewCount > 0 ? (
@@ -269,7 +257,7 @@ const styles = StyleSheet.create({
     marginBottom: Space.sm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.md - 2,
-    borderRadius: RadiusRoleValue.sheetDialog,
+    borderRadius: RadiusRoleValue.contentBlock,
     borderWidth: StyleSheet.hairlineWidth,
   },
   awayBannerTextWrap: {

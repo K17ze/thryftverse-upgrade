@@ -8,7 +8,7 @@ import {
   TextInputProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, Stroke  } from '../../theme/designTokens';
+import { Space, Radius, Control, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 
@@ -74,7 +74,7 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
           hapticFeedback="light"
           scaleValue={0.96}
           activeOpacity={0.65}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={HitSlop.around(IconSize.md)}
           accessibilityLabel="Clear search"
           accessibilityRole="button"
         >
@@ -92,7 +92,7 @@ export const AppSearchBar = forwardRef<TextInput, AppSearchBarProps>(function Ap
           hapticFeedback="light"
           scaleValue={0.95}
           activeOpacity={0.7}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={HitSlop.around(20)}
           accessibilityLabel="Visual camera search"
           accessibilityRole="button"
           accessibilityHint="Open camera to search for items visually"
@@ -117,7 +117,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     gap: Space.sm,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   containerFocused: {
     borderWidth: Stroke.standard,
     borderColor: colors.textSecondary },

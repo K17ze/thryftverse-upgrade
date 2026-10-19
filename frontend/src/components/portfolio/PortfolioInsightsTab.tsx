@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
@@ -32,6 +32,18 @@ export interface PortfolioInsightsTabProps {
   onToggleAllocation: () => void;
   onPositionPress: (position: CoOwnPositionVM) => void;
   onOpenWatchlist: () => void;
+}
+
+/** Format age in seconds to a human-readable string (same grammar as
+ *  CoOwnPositionCard's mark age). */
+function formatMarkAge(ageSeconds: number): string {
+  if (ageSeconds < 60) return 'just now';
+  const mins = Math.floor(ageSeconds / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
 }
 
 /**
@@ -97,15 +109,28 @@ export function PortfolioInsightsTab({
         </View>
       )}
 
-      {/* Phase 6: Portfolio storytelling — premium of last/NAV explanation */}
-      {performers.best && performers.best.avgEntryPriceGbp > 0 && (
-        <CoOwnPortfolioStorytelling
-          premiumPct={null}
-          lastPriceLabel={formatFromFiat(performers.best.currentValueGbp / performers.best.unitsOwned, 'GBP')}
-          markSourceLabel="Last trade"
-          markAgeLabel={undefined}
-        />
-      )}
+      {/* Phase 6: Portfolio storytelling — premium of last/NAV explanation.
+          The mark label must come from the VM's mark provenance: a
+          reference-priced position labelled "Last trade" lies about where
+          the price came from. */}
+      {performers.best && performers.best.avgEntryPriceGbp > 0 && (() => {
+        const bestMark = performers.best.mark;
+        const markSourceLabel = bestMark?.source === 'last' ? 'Last trade' : 'Reference price';
+        const markAgeLabel = bestMark?.ageSeconds != null
+          ? formatMarkAge(bestMark.ageSeconds)
+          : bestMark ? 'unknown' : undefined;
+        return (
+          <CoOwnPortfolioStorytelling
+            premiumPct={null}
+            lastPriceLabel={formatFromFiat(
+              bestMark?.price ?? performers.best.markedValueGbp / performers.best.unitsOwned,
+              'GBP')}
+            markSourceLabel={markSourceLabel}
+            markAgeLabel={markAgeLabel}
+            isStaleMark={bestMark?.isStale}
+          />
+        );
+      })()}
 
       {/* Watchlist summary */}
       {watchlistCount > 0 && (
@@ -123,14 +148,14 @@ export function PortfolioInsightsTab({
               {watchlistCount} {watchlistCount === 1 ? 'asset' : 'assets'} watched
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
+          <AppIcon name="chevron-forward" size="sm" color="textMuted" accessible={false} />
         </AnimatedPressable>
       )}
 
       {/* Ownership rights — what Co-Own entitles */}
       <View style={[styles.rightsCard, { borderBottomColor: colors.border }]}>
         <View style={styles.rightsHeader}>
-          <Ionicons name="document-text-outline" size={14} color={colors.textSecondary} />
+          <AppIcon name="document-text-outline" size="xs" color="textSecondary" accessible={false} />
           <Text style={[styles.rightsTitle, { color: colors.textPrimary }]}>Rights depend on the instrument</Text>
         </View>
         <Text style={[styles.rightsText, { color: colors.textSecondary }]}>Open a position to review.</Text>

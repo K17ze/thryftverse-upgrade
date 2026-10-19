@@ -17,37 +17,19 @@ import {
 import { Control, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { SkeletonLoader } from '../components/SkeletonLoader';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GroupPermissions'>;
 type EditablePermission = 'editGroupInfo' | 'sendMessages' | 'addMembers';
 
-const PERMISSIONS: Array<{
-  key: EditablePermission;
-  title: string;
-  description: string;
-}> = [
-  {
-    key: 'editGroupInfo',
-    title: 'Edit group info',
-    description: 'Change the name, description and group photo.',
-  },
-  {
-    key: 'sendMessages',
-    title: 'Send messages',
-    description: 'Choose whether the group is collaborative or announcement-only.',
-  },
-  {
-    key: 'addMembers',
-    title: 'Add and invite members',
-    description: 'Add people directly or create a group invite link.',
-  },
-];
+const PERMISSIONS: EditablePermission[] = ['editGroupInfo', 'sendMessages', 'addMembers'];
 
 export default function GroupPermissionsScreen({ navigation, route }: Props) {
   const { conversationId } = route.params ?? {};
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('groups');
   const { show } = useToast();
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
@@ -110,19 +92,19 @@ export default function GroupPermissionsScreen({ navigation, route }: Props) {
         setSettings(reconciled.settings);
         setCapabilities(reconciled.capabilities);
         if (reconciled.settings[key] === value) {
-          show('Permission updated', 'success');
+          show(t('permissions.updated'), 'success');
         } else {
-          show('Could not update this permission', 'error');
+          show(t('permissions.updateFailed'), 'error');
         }
       } catch {
         if (sequence !== requestSequence.current) return;
         setState('error');
-        show('Could not confirm the change. Check your connection and try again.', 'error');
+        show(t('permissions.updateUnknown'), 'error');
       }
     } finally {
       if (sequence === requestSequence.current) setPendingKey(null);
     }
-  }, [settings, capabilities?.canManage, conversationId, haptic, pendingKey, show, isOffline]);
+  }, [settings, capabilities?.canManage, conversationId, haptic, pendingKey, show, isOffline, t]);
 
   // Intro doubles as the read-only explainer: the reason changes are
   // unavailable sits directly above the first affected control, not below
@@ -131,16 +113,16 @@ export default function GroupPermissionsScreen({ navigation, route }: Props) {
   const introBlock = (
     <View style={styles.intro}>
       <Text style={styles.introCopy}>
-        Owners and admins retain access. Changes apply to the whole group.
+        {t('permissions.intro')}
       </Text>
       {capabilities && !capabilities.canManage ? (
         <Text style={styles.introCopy}>
-          You can review these settings, but only an owner or admin can change them.
+          {t('permissions.readOnlyNotice')}
         </Text>
       ) : null}
       {isOffline ? (
         <Text style={styles.introCopy}>
-          Offline — reconnect to change permissions.
+          {t('permissions.offlineNotice')}
         </Text>
       ) : null}
     </View>
@@ -148,7 +130,7 @@ export default function GroupPermissionsScreen({ navigation, route }: Props) {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Group permissions" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('permissions.title')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
     >
       {state === 'loading' ? (
@@ -157,13 +139,13 @@ export default function GroupPermissionsScreen({ navigation, route }: Props) {
         <View
           style={styles.content}
           accessible
-          accessibilityLabel="Loading group permissions"
+          accessibilityLabel={t('permissions.loadingA11y')}
         >
           {introBlock}
           <View style={styles.permissionList} testID="group-permissions-skeleton">
-            {PERMISSIONS.map((permission, index) => (
+            {PERMISSIONS.map((permissionKey, index) => (
               <View
-                key={permission.key}
+                key={permissionKey}
                 style={[styles.permissionBlock, index > 0 && styles.permissionDivider]}
               >
                 <View style={styles.permissionHeading}>
@@ -189,13 +171,13 @@ export default function GroupPermissionsScreen({ navigation, route }: Props) {
       ) : state === 'error' ? (
         <FlagshipState
           variant={isOffline ? 'offline' : 'error'}
-          title="Permissions unavailable"
+          title={t('permissions.loadFailed')}
           subtitle={
             isOffline
-              ? 'You are offline. Reconnect to view and change group permissions.'
-              : 'Check your connection, then try again.'
+              ? t('permissions.loadFailedOfflineSub')
+              : t('permissions.loadFailedSub')
           }
-          actionLabel="Retry"
+          actionLabel={t('common:buttons.retry')}
           onAction={() => void load()}
         />
       ) : (
@@ -206,37 +188,52 @@ export default function GroupPermissionsScreen({ navigation, route }: Props) {
           {introBlock}
 
           <View style={styles.permissionList}>
-            {PERMISSIONS.map((permission, index) => (
+            {PERMISSIONS.map((permissionKey, index) => {
+              const permissionTitle = t(`permissions.items.${permissionKey}.title`);
+              const scopeLabel = settings?.[permissionKey] === 'everyone'
+                ? t('permissions.scope.everyone')
+                : t('permissions.scope.adminsOnly');
+              return (
               <View
-                key={permission.key}
+                key={permissionKey}
                 style={[styles.permissionBlock, index > 0 && styles.permissionDivider]}
               >
                 <Pressable
                   style={({ pressed }) => [styles.permissionHeading, pressed && styles.pressed]}
-                  onPress={() => setExpandedKey(expandedKey === permission.key ? null : permission.key)}
+                  onPress={() => setExpandedKey(expandedKey === permissionKey ? null : permissionKey)}
                   accessibilityRole="button"
-                  accessibilityState={{ expanded: expandedKey === permission.key }}
-                  accessibilityLabel={`${permission.title}, ${settings?.[permission.key] === 'everyone' ? 'Everyone' : 'Admins only'}`}
+                  accessibilityState={{ expanded: expandedKey === permissionKey }}
+                  accessibilityLabel={`${permissionTitle}, ${scopeLabel}`}
                 >
                   <View style={styles.permissionCopy}>
-                    <Text style={styles.permissionTitle}>{permission.title}</Text>
-                    <Text style={styles.permissionDescription}>{settings?.[permission.key] === 'everyone' ? 'Everyone' : 'Admins only'}</Text>
+                    <Text style={styles.permissionTitle}>{permissionTitle}</Text>
+                    <Text style={styles.permissionDescription}>{scopeLabel}</Text>
                   </View>
-                  {pendingKey === permission.key ? (
+                  {pendingKey === permissionKey ? (
                     <ActivityIndicator size="small" color={colors.textMuted} />
-                  ) : <Ionicons name={expandedKey === permission.key ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />}
+                  ) : (
+                    <AppIcon
+                      name={expandedKey === permissionKey ? 'chevronUp' : 'chevronDown'}
+                      size="md"
+                      color="textMuted"
+                      accessible={false}
+                    />
+                  )}
                 </Pressable>
 
-                {expandedKey === permission.key ? <>
-                <Text style={styles.permissionDescription}>{permission.description}</Text>
+                {expandedKey === permissionKey ? <>
+                <Text style={styles.permissionDescription}>{t(`permissions.items.${permissionKey}.description`)}</Text>
                 <View style={styles.scopeControl} accessibilityRole="radiogroup">
                   {(['everyone', 'admins'] as const).map((scope) => {
-                    const selected = settings?.[permission.key] === scope;
+                    const selected = settings?.[permissionKey] === scope;
                     const disabled = !capabilities?.canManage || pendingKey !== null || isOffline;
+                    const optionLabel = scope === 'everyone'
+                      ? t('permissions.scope.everyone')
+                      : t('permissions.scope.adminsOnly');
                     return (
                       <Pressable
                         key={scope}
-                        onPress={() => void updatePermission(permission.key, scope)}
+                        onPress={() => void updatePermission(permissionKey, scope)}
                         disabled={disabled}
                         style={({ pressed }) => [
                           styles.scopeOption,
@@ -245,19 +242,20 @@ export default function GroupPermissionsScreen({ navigation, route }: Props) {
                         ]}
                         accessibilityRole="radio"
                         accessibilityState={{ checked: selected, disabled }}
-                        accessibilityLabel={`${permission.title}: ${scope === 'everyone' ? 'Everyone' : 'Admins only'}`}
+                        accessibilityLabel={`${permissionTitle}: ${optionLabel}`}
                       >
                         <Text style={[styles.scopeLabel, selected && styles.scopeLabelSelected]}>
-                          {scope === 'everyone' ? 'Everyone' : 'Admins only'}
+                          {optionLabel}
                         </Text>
-                        {selected ? <Ionicons name="checkmark" size={20} color={colors.textPrimary} /> : null}
+                        {selected ? <AppIcon name="check" size="md" color="textPrimary" accessible={false} /> : null}
                       </Pressable>
                     );
                   })}
                 </View>
                 </> : null}
               </View>
-            ))}
+              );
+            })}
           </View>
         </ScrollView>
       )}
@@ -300,7 +298,7 @@ function createStyles(colors: ThemeColors) {
       borderTopColor: colors.borderSubtle,
     },
     permissionHeading: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: Space.md,
@@ -329,7 +327,7 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.md,
     },
     scopeOption: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',

@@ -24,7 +24,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { FontFamily } from '../../theme/fontFamily';
 
@@ -185,20 +185,20 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: Control.row,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   iconArea: {
     width: 44,
-    minHeight: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   body: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
     minWidth: 0,
   },
   title: {
@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
   },
   statusChip: {
     paddingHorizontal: Space.sm - 2,
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     borderRadius: Radius.full,
   },
   statusText: {

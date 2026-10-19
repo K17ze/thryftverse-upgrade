@@ -3,6 +3,7 @@ import { useConnectivity } from '../../hooks/useConnectivity';
 import { CommerceDetailOfflineBanner, CommerceDetailFreshnessBanner } from '../commerce/detail';
 import { AuctionCountdownBar } from '../auction/AuctionCountdownBar';
 import { AuctionPostEndBanners } from '../auction/AuctionPostEndBanners';
+import type { AuctionExtensionState } from '../../utils/auctionDetailLogic';
 
 interface Props {
   // Countdown bar
@@ -10,6 +11,8 @@ interface Props {
   liveMsToEnd: number;
   isUpcoming: boolean;
   liveMsToStart: number;
+  // Extended bidding — quiet suffix on the countdown bar
+  extensionState?: AuctionExtensionState;
   // Freshness
   isTransitionRefreshing: boolean;
   refreshing: boolean;
@@ -48,6 +51,7 @@ export function AuctionDetailStatusBanners({
   liveMsToEnd,
   isUpcoming,
   liveMsToStart,
+  extensionState,
   isTransitionRefreshing,
   refreshing,
   needsResync,
@@ -71,6 +75,7 @@ export function AuctionDetailStatusBanners({
         liveMsToEnd={liveMsToEnd}
         isUpcoming={isUpcoming}
         liveMsToStart={liveMsToStart}
+        extensionState={extensionState}
       />
       <CommerceDetailOfflineBanner isOffline={isOffline} />
       <CommerceDetailFreshnessBanner

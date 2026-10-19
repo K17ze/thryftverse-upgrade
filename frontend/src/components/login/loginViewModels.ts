@@ -143,6 +143,54 @@ export function formatOtpErrorMessage(error: unknown): string {
     : baseMessage;
 }
 
+/**
+ * Transport failure codes emitted by the authApi error converters. These are
+ * request-never-answered failures — distinct from credential rejections,
+ * which always arrive as a server response with its own `error` message.
+ */
+const OFFLINE_AUTH_CODES: ReadonlySet<string> = new Set([
+  'NETWORK_UNREACHABLE',
+  'OFFLINE_UNREACHABLE',
+  'OFFLINE_WRITE_QUEUED',
+]);
+
+function authErrorCode(error: unknown): string | undefined {
+  const code = (error as { code?: unknown })?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/**
+ * True when the failure happened before the server could judge the request —
+ * offline, DNS/timeout, or rate-limited at the edge. A wrong password or a
+ * consumed token is NOT a transport error and keeps its server message.
+ */
+export function isAuthTransportError(error: unknown): boolean {
+  const code = authErrorCode(error);
+  return (
+    code === 'RATE_LIMITED' ||
+    (code != null && OFFLINE_AUTH_CODES.has(code)) ||
+    (error as { status?: number })?.status === 429
+  );
+}
+
+/**
+ * Maps an auth failure to the message a surface should render. Rate-limit
+ * and connectivity failures get fixed catalogue copy in the reader's
+ * language; every other failure keeps the server-provided reason so the
+ * distinction the backend made stays visible.
+ */
+export function authFailureMessage(error: unknown, fallback: string): string {
+  const t = namespaceT('auth');
+  const code = authErrorCode(error);
+  if (code === 'RATE_LIMITED' || (error as { status?: number })?.status === 429) {
+    return t('errors.rateLimited');
+  }
+  if (code != null && OFFLINE_AUTH_CODES.has(code)) {
+    return t('errors.offline');
+  }
+  return (error as Error)?.message || fallback;
+}
+
 /** Post-request info copy for the OTP challenge. */
 export function otpRequestInfoMessage(result: { developmentCode?: string }): string {
   // The development branch names a code handed to the developer, not to a user, so it stays

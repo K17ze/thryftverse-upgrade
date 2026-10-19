@@ -564,7 +564,7 @@ function createStyles(colors: ThemeColors) {
       marginRight: Space.md },
     sessionContent: {
       flex: 1,
-      gap: 2 },
+      gap: Space.xxs },
     sessionDevice: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,

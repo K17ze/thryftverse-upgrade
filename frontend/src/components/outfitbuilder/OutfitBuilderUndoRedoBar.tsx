@@ -76,7 +76,7 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: Space.sm + 2,
     paddingVertical: Space.xs,
     borderRadius: Radius.md,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   undoRedoBtnDisabled: {
     opacity: 0.4 },
   undoRedoLabel: {

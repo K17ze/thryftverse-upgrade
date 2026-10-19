@@ -33,6 +33,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Space, Radius, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import {
@@ -50,12 +51,10 @@ const CARBON_TARGETS: (number | null)[] = [null, 10, 25, 50, 100, 250];
 // Secondhand ratio goal options (percentage of purchases that are secondhand). null = no target.
 const RATIO_TARGETS: (number | null)[] = [null, 25, 50, 75, 100];
 
-const METHODOLOGY_TEXT =
-  'Thryftverse calculates net avoided emissions using verified emissions factors (DEFRA 2024, Higg MSI v3.7). We subtract resale shipping and packaging emissions from the avoided production and end-of-life emissions, applying a displacement rate and rebound effect based on WRAP/Vestiaire methodology.';
-
 export default function SustainabilityPreferencesScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t: ts } = useAppTranslation('settings');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   const [impactLedger, setImpactLedger] = useState<ImpactLedgerResponse | null>(null);
@@ -156,49 +155,49 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Sustainability"
+          title={ts('sustainability.title')}
           onBack={() => navigation.goBack()}
         />
       }
     >
       {/* ── Impact summary — dominant hero panel ── */}
       <View style={styles.summaryBlock}>
-        <Text style={[styles.summaryTitle, { color: colors.textPrimary }]}>Your impact</Text>
+        <Text style={[styles.summaryTitle, { color: colors.textPrimary }]}>{ts('sustainability.impactTitle')}</Text>
 
         {impactLoading ? (
           <View style={[styles.heroPanel, { backgroundColor: colors.surfaceAlt }]}>
             <Text style={[styles.heroStat, { color: colors.textSecondary }]}>
-              Loading your impact…
+              {ts('sustainability.impactLoading')}
             </Text>
           </View>
         ) : hasImpact ? (
           <View style={[styles.heroPanel, { backgroundColor: colors.surfaceAlt }]}>
             <Text style={[styles.heroStat, { color: colors.textPrimary }]}>
-              {impactLedger!.totalCo2eAvoidedKg.toLocaleString()} kg CO₂e avoided
+              {ts('sustainability.impactStat', { kg: impactLedger!.totalCo2eAvoidedKg.toLocaleString() })}
             </Text>
             <Text style={[styles.heroSecondary, { color: colors.textSecondary }]}>
-              {impactLedger!.itemCount} {impactLedger!.itemCount === 1 ? 'item' : 'items'} kept in circulation
+              {ts('sustainability.impactItems', { count: impactLedger!.itemCount })}
             </Text>
           </View>
         ) : (
           <View style={[styles.heroPanel, { backgroundColor: colors.surfaceAlt }]}>
             <Ionicons name="leaf-outline" size={20} color={colors.textSecondary} />
             <Text style={[styles.emptyStateText, { color: colors.textSecondary }]}>
-              No completed purchases yet. Your impact will appear here once you buy your first pre-owned item.
+              {ts('sustainability.impactEmpty')}
             </Text>
           </View>
         )}
       </View>
 
       {/* ── Sustainability goals ── */}
-      <SettingsSection title="Sustainability goals" noCard>
+      <SettingsSection title={ts('sustainability.goalsSection')} noCard>
         <View style={styles.goalRow}>
-          <Text style={[styles.goalLabel, { color: colors.textPrimary }]}>Carbon saving target</Text>
-          <Text style={[styles.goalHint, { color: colors.textMuted }]}>kg CO₂ per year</Text>
+          <Text style={[styles.goalLabel, { color: colors.textPrimary }]}>{ts('sustainability.carbonTarget')}</Text>
+          <Text style={[styles.goalHint, { color: colors.textMuted }]}>{ts('sustainability.carbonTargetHint')}</Text>
           <View style={styles.chipRow}>
             {CARBON_TARGETS.map((target) => {
               const selected = carbonTarget === target;
-              const label = target === null ? 'None' : String(target);
+              const label = target === null ? ts('sustainability.targetNone') : String(target);
               return (
                 <Pressable
                   key={label}
@@ -209,7 +208,7 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
                   ]}
                   onPress={() => selectCarbonTarget(target)}
                   accessibilityRole="button"
-                  accessibilityLabel={target === null ? 'Clear carbon saving target' : `Set carbon saving target to ${target} kilograms`}
+                  accessibilityLabel={target === null ? ts('sustainability.carbonTargetClearA11y') : ts('sustainability.carbonTargetA11y', { target })}
                   accessibilityState={{ selected }}
                 >
                   <Text style={[styles.chipText, { color: colors.textPrimary }, selected && { color: colors.textInverse }]}>
@@ -221,12 +220,12 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
           </View>
         </View>
         <View style={[styles.goalRow, styles.goalRowLast]}>
-          <Text style={[styles.goalLabel, { color: colors.textPrimary }]}>Secondhand ratio goal</Text>
-          <Text style={[styles.goalHint, { color: colors.textMuted }]}>share of purchases that are secondhand</Text>
+          <Text style={[styles.goalLabel, { color: colors.textPrimary }]}>{ts('sustainability.ratioTarget')}</Text>
+          <Text style={[styles.goalHint, { color: colors.textMuted }]}>{ts('sustainability.ratioTargetHint')}</Text>
           <View style={styles.chipRow}>
             {RATIO_TARGETS.map((target) => {
               const selected = ratioTarget === target;
-              const label = target === null ? 'None' : `${target}%`;
+              const label = target === null ? ts('sustainability.targetNone') : `${target}%`;
               return (
                 <Pressable
                   key={label}
@@ -237,7 +236,7 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
                   ]}
                   onPress={() => selectRatioTarget(target)}
                   accessibilityRole="button"
-                  accessibilityLabel={target === null ? 'Clear secondhand ratio goal' : `Set secondhand ratio goal to ${target} percent`}
+                  accessibilityLabel={target === null ? ts('sustainability.ratioTargetClearA11y') : ts('sustainability.ratioTargetA11y', { target })}
                   accessibilityState={{ selected }}
                 >
                   <Text style={[styles.chipText, { color: colors.textPrimary }, selected && { color: colors.textInverse }]}>
@@ -251,11 +250,11 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
       </SettingsSection>
 
       {/* ── Shipping & packaging ── */}
-      <SettingsSection title="Shipping & packaging" noCard>
+      <SettingsSection title={ts('sustainability.shippingSection')} noCard>
         <SettingsRow
           icon="leaf-outline"
-          title="Plastic-free packaging"
-          subtitle="Prefer sellers using plastic-free packaging"
+          title={ts('sustainability.plasticFree')}
+          subtitle={ts('sustainability.plasticFreeSub')}
           toggleValue={plasticFreePackaging}
           onToggle={toggleWithHaptic(setPlasticFreePackaging)}
           isFirst
@@ -264,26 +263,26 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
       </SettingsSection>
 
       {/* ── Display & tracking ── */}
-      <SettingsSection title="Display & tracking" noCard>
+      <SettingsSection title={ts('sustainability.displaySection')} noCard>
         <SettingsRow
           icon="ribbon-outline"
-          title="Sustainability badges"
-          subtitle="Show sustainability badges on listings"
+          title={ts('sustainability.badges')}
+          subtitle={ts('sustainability.badgesSub')}
           toggleValue={showBadges}
           onToggle={toggleWithHaptic(setShowBadges)}
           isFirst
         />
         <SettingsRow
           icon="leaf-outline"
-          title="Impact tracking"
-          subtitle="Track your personal sustainability impact"
+          title={ts('sustainability.tracking')}
+          subtitle={ts('sustainability.trackingSub')}
           toggleValue={trackImpact}
           onToggle={toggleWithHaptic(setTrackImpact)}
         />
         <SettingsRow
           icon="navigate-outline"
-          title="Local first"
-          subtitle="Prioritise local listings in search and feed"
+          title={ts('sustainability.localFirst')}
+          subtitle={ts('sustainability.localFirstSub')}
           toggleValue={localFirst}
           onToggle={toggleWithHaptic(setLocalFirst)}
           isLast
@@ -296,10 +295,10 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
           style={styles.methodologyToggle}
           onPress={showMethodology}
           accessibilityRole="button"
-          accessibilityLabel="How we calculate impact"
+          accessibilityLabel={ts('sustainability.methodology')}
         >
           <Text style={[styles.methodologyLink, { color: colors.textSecondary }]}>
-            How we calculate impact
+            {ts('sustainability.methodology')}
           </Text>
           <Ionicons
             name={methodologyOpen ? 'chevron-up-outline' : 'chevron-down-outline'}
@@ -309,7 +308,7 @@ export default function SustainabilityPreferencesScreen({ navigation }: Props) {
         </Pressable>
         {methodologyOpen && (
           <Text style={[styles.methodologyText, { color: colors.textMuted }]}>
-            {METHODOLOGY_TEXT}
+            {ts('sustainability.methodologyBody')}
           </Text>
         )}
       </View>

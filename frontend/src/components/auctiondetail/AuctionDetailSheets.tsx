@@ -27,6 +27,7 @@ import type {
   AuctionDetailResponse,
   BidRetractionReason,
   BuyNowResult,
+  MarketAuctionBidResult,
   PlaceAuctionPreBidResult,
 } from '../../services/marketApi';
 import type { AuctionDetailPresentation } from '../../hooks/auctiondetail/useAuctionDetailPresentation';
@@ -60,7 +61,9 @@ interface Props {
   onOpenCollectionPicker: () => void;
   onToggleLike: () => void;
   onDismissBidSheet: () => void;
-  onSubmitBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<void>;
+  /** Returns the committed bid's own response — `auction.extended` is
+   *  the truthful per-bid extension signal the sheet renders. */
+  onSubmitBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<MarketAuctionBidResult>;
   // Scheduled-auction pre-bid — the sheet owns its own stage machine;
   // these perform the write + authoritative refresh (useAuctionDetail).
   onDismissPreBidSheet: () => void;
@@ -193,6 +196,7 @@ export function AuctionDetailSheets({
           sellerName: auction.seller.displayName ?? auction.seller.username,
           effectiveState: effectiveState ?? 'upcoming',
           isSeller,
+          extensionState: derived.extensionState,
           countdownText: isLive && liveMsToEnd > 0
             ? `Ends in ${formatCountdownSentence(liveMsToEnd)}`
             : isUpcoming && liveMsToStart > 0
@@ -293,7 +297,7 @@ export function AuctionDetailSheets({
           referenceKind: 'listing', canonicalId: auction.listingId!, sourceSurface: 'AuctionSellerActions',
         }) : undefined}
         onViewOrder={auctionFulfilment?.orderId ? () => navigation.navigate('OrderDetail', { orderId: auctionFulfilment.orderId! }) : undefined}
-        onViewAll={() => navigation.navigate('SellerAuctionCentre')}
+
         onCancel={isLive || isUpcoming ? onCancelAuction : undefined}
         cancelPending={isCancelLoading}
       />

@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useBackendData } from '../../context/BackendDataContext';
 import { useForYouFeed } from '../useForYouFeed';
 import { matchesSignal, type DynamicSignalChip } from '../../services/algorithmicSignalsService';
-import { assembleDiscoveryFeed, DISCOVERY_FEED_COLUMNS } from '../../utils/discoveryFeedAssembly';
+import { assembleDiscoveryFeed, DISCOVERY_FEED_COLUMNS, mergeRankedWithBackfill } from '../../utils/discoveryFeedAssembly';
 import type { LookApiItem } from '../../services/looksApi';
 import type { PosterStory } from '../../services/postersApi';
 import type { Moodboard } from '../../services/moodboardApi';
@@ -15,7 +15,7 @@ interface UseDiscoveryFeedInput {
   posters: PosterStory[];
   moodboards: Moodboard[];
   isDiscoveryLoading: boolean;
-  discoveryError: string | null;
+  discoveryFailed: boolean;
 }
 
 /**
@@ -33,23 +33,19 @@ export function useDiscoveryFeed({
   posters,
   moodboards,
   isDiscoveryLoading,
-  discoveryError }: UseDiscoveryFeedInput) {
+  discoveryFailed }: UseDiscoveryFeedInput) {
   const { listings: backendListings, refreshListings, isSyncing, lastError, hasMore, isLoadingMore, loadMoreListings } = useBackendData();
   const forYouFeed = useForYouFeed('discovery');
 
-  // ── Personalised listings: For You feed when available, else backend cursor ──
-  const baseListings = useMemo(() => {
-    if (forYouFeed.listings.length > 0) return forYouFeed.listings;
-    return backendListings;
-  }, [forYouFeed.listings, backendListings]);
-
-  // ── Pagination — the recommendations API serves a fixed page, so the
-  //  For You path honestly reports no further pages. When the shared
-  //  listings cursor is the base, it paginates normally. ──
-  const usingForYouPage = forYouFeed.listings.length > 0;
-  const feedHasMore = !usingForYouPage && hasMore;
-  const feedIsLoadingMore = !usingForYouPage && isLoadingMore;
-  const loadMore = usingForYouPage ? undefined : () => void loadMoreListings();
+  // ── Personalised listings: the For You slate leads, the backend cursor
+  //  continues beneath it, so pagination always extends the feed. ──
+  const baseListings = useMemo(
+    () => mergeRankedWithBackfill(forYouFeed.listings, backendListings),
+    [forYouFeed.listings, backendListings],
+  );
+  const feedHasMore = hasMore;
+  const feedIsLoadingMore = isLoadingMore;
+  const loadMore = () => void loadMoreListings();
 
   // ── Category filter — dynamically matches category, brand, style or recency ──
   const personalisedListings = useMemo(() => {
@@ -75,7 +71,7 @@ export function useDiscoveryFeed({
 
   const hasAnyContent = personalisedListings.length > 0 || looks.length > 0 || posters.length > 0 || moodboards.length > 0;
   const showLoadingSkeleton = !hasAnyContent && (isDiscoveryLoading || forYouFeed.isLoading || (isSyncing && !lastError));
-  const showError = !hasAnyContent && (Boolean(lastError) || Boolean(discoveryError)) && !isSyncing && !isDiscoveryLoading && !forYouFeed.isLoading;
+  const showError = !hasAnyContent && (Boolean(lastError) || discoveryFailed) && !isSyncing && !isDiscoveryLoading && !forYouFeed.isLoading;
   const showEmpty = !hasAnyContent && !isSyncing && !lastError && !isDiscoveryLoading && !forYouFeed.isLoading;
   // Filtered-empty: a category pill is selected but returns 0 listings. This
   // is distinct from the generic empty state (no data at all) — here we have

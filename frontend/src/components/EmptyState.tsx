@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Radius, Space, Stroke } from '../theme/designTokens';
+import { Control, Radius, Space, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -293,7 +293,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     paddingVertical: Space.md - 2,
     borderRadius: Radius.xxl },
   ctaCompact: {
-    minHeight: 44,
+    minHeight: Control.row,
     marginTop: Space.smMd,
     paddingVertical: Space.sm + 3,
     borderRadius: Radius.xl },

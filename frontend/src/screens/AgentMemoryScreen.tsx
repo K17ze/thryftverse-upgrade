@@ -189,7 +189,7 @@ export default function AgentMemoryScreen({ navigation }: Props) {
               isFirst
             />
             <SettingsRow
-              icon="sparkles-outline"
+              icon="sparkles"
               title="Learn from chats"
               subtitle="Agents may save durable facts and preferences after a conversation"
               toggleValue={settings?.extractionEnabled ?? false}

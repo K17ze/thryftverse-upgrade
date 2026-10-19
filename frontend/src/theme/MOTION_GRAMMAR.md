@@ -237,7 +237,6 @@ follow-up migration to the grammar. Grouped by defect type.
 | `screens/GalleriaScreen.tsx` | 583 | `250` | `listReveal` |
 | `screens/OnboardingScreen.tsx` | 169, 215 | `SlideInRight.springify()`, `220` | `modalPush` |
 | `components/EmptyState.tsx` | 39 | `300` | `stateTransition` |
-| `components/animations/AnimatedEmptyState.tsx` | 64 | `300` | `stateTransition` |
 | `platform/monitoring/AppErrorBoundary.tsx` | 182 | `300` | `stateTransition` |
 | `screens/LiveStreamViewerScreen.tsx` | 752 | `300` | `stateTransition` |
 | `components/product/FullscreenMediaViewer.tsx` | 403, 404 | `200` | `mediaExpand` |

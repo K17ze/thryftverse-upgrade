@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
@@ -28,39 +29,40 @@ export function NotificationHeaderActions({
   onMarkAllRead,
 }: NotificationHeaderActionsProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   return (
     <View style={styles.headerActions}>
       <AnimatedPressable
         style={styles.headerAction}
         onPress={() => { haptics.tap(); onOpenFilters(); }}
-        accessibilityLabel="Filter notifications"
+        accessibilityLabel={t('header.filterA11y')}
         accessibilityRole="button"
         hapticFeedback="light"
       >
-        <Ionicons
+        <AppIcon
           name={activeFilter !== 'all' ? 'filter' : 'filter-outline'}
-          size={20}
-          color={activeFilter !== 'all' ? colors.brand : colors.textSecondary}
+          size="md"
+          color={activeFilter !== 'all' ? 'brand' : 'textSecondary'}
         />
       </AnimatedPressable>
       <AnimatedPressable
         style={styles.headerAction}
         onPress={onOpenPreferences}
-        accessibilityLabel="Manage notification preferences"
+        accessibilityLabel={t('header.preferencesA11y')}
         accessibilityRole="button"
         hapticFeedback="light"
       >
-        <Ionicons name="settings-outline" size={20} color={colors.textSecondary} />
+        <AppIcon name="settings-outline" size="md" color="textSecondary" />
       </AnimatedPressable>
       {unreadCount > 0 ? (
         <AnimatedPressable
           style={styles.headerAction}
           onPress={onMarkAllRead}
           accessibilityRole="button"
-          accessibilityLabel={`Mark all ${unreadCount} notifications as read`}
+          accessibilityLabel={t('header.markAllReadA11y', { count: unreadCount })}
           hapticFeedback="light"
         >
-          <Ionicons name="checkmark-done-outline" size={22} color={colors.textPrimary} />
+          <AppIcon name="checkmark-done-outline" size={Control.icon} color="textPrimary" />
         </AnimatedPressable>
       ) : null}
     </View>

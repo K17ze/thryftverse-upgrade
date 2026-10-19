@@ -1,5 +1,20 @@
-export { OfferRow, effectiveOfferStatus, resolveOfferActions } from './OfferRow';
-export type { OfferRowAction, OfferRowProps } from './OfferRow';
+export {
+  OfferRow,
+  effectiveOfferStatus,
+  resolveOfferActions,
+  offerActionCopyKey,
+  offerStatusCopyKey,
+  formatOfferTimeLeft,
+} from './OfferRow';
+export type { OfferRowAction, OfferRowProps, OfferStatusCopyKey } from './OfferRow';
+export {
+  negotiationKey,
+  negotiationRows,
+  priorChainRows,
+  offerAuthorId,
+  isLikerOffer,
+  chainHistorySummary,
+} from './offerChains';
 export { MakeOfferItemSummary, type MakeOfferItemSummaryProps } from './MakeOfferItemSummary';
 export { MakeOfferPriceSection, type MakeOfferPriceSectionProps } from './MakeOfferPriceSection';
 export { MakeOfferExpirySection, type MakeOfferExpirySectionProps } from './MakeOfferExpirySection';

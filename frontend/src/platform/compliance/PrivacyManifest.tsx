@@ -559,7 +559,7 @@ export function PrivacyManifest({
       height: 8,
       borderRadius: Radius.full,
       backgroundColor: colors.warning,
-      marginRight: 6,
+      marginRight: Space.xsSm,
     },
     trackingText: {
       fontSize: TypographyV2.meta.size,

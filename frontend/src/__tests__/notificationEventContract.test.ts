@@ -8,6 +8,7 @@ import {
 import {
   mapEventToCard,
   FILTER_EVENT_TYPES,
+  resolveCardActionLabel,
 } from '../components/notifications/notificationViewModels';
 
 /**
@@ -24,6 +25,21 @@ const NEW_EVENT_TYPES = [
   'order_parcel_damaged',
   'coown_price_alert_triggered',
   'coown_drip_receipt',
+] as const satisfies readonly NotificationEventType[];
+
+// Second-wave contract drift: event types the backend declared and emitted
+// (verification-record lifecycle, live outbid, auction bid ledger, co-own
+// demands) that were absent from the frontend union — they rendered as
+// generic system rows and had no filter bucket.
+const SECOND_WAVE_EVENT_TYPES = [
+  'order_verification_verdict',
+  'order_verification_decision_required',
+  'order_verification_sla_breached',
+  'order_verification_refund_initiated',
+  'auction_prebid',
+  'auction_bid_retracted',
+  'live_outbid',
+  'coown_verification_demanded',
 ] as const satisfies readonly NotificationEventType[];
 
 function makeEvent(eventType: string, payload: Record<string, unknown> = {}): NotificationEvent {
@@ -100,5 +116,126 @@ describe('card presentation and filtering', () => {
     for (const t of ['order_delivered', 'order_delivery_failed', 'order_parcel_lost', 'order_parcel_damaged']) {
       expect(order).toContain(t);
     }
+  });
+});
+
+describe('second-wave emitted types are first-class registry entries', () => {
+  it.each(SECOND_WAVE_EVENT_TYPES)('%s resolves to a registry entry, not generic', (eventType) => {
+    expect(eventType in NotificationEventRegistry).toBe(true);
+    const v2 = upgradeToV2(makeEvent(eventType, { orderId: 'ord_1', assetId: 'ast_1', sessionId: 'ses_1', auctionId: 'auc_1' }));
+    expect(v2.semanticRole).not.toBe('system');
+  });
+
+  it.each([
+    ['order_verification_verdict', 'commerce', 'important', false],
+    ['order_verification_decision_required', 'commerce', 'action', true],
+    ['order_verification_sla_breached', 'commerce', 'important', false],
+    ['order_verification_refund_initiated', 'financial', 'important', false],
+  ] as const)('%s mirrors the backend semantic role', (eventType, role, attention, requiresAction) => {
+    const v2 = upgradeToV2(makeEvent(eventType, { orderId: 'ord_9' }));
+    expect(v2.semanticRole).toBe(role);
+    expect(v2.attention).toBe(attention);
+    expect(v2.requiresAction).toBe(requiresAction);
+    expect(v2.aggregationKey).toBe(`${eventType}:ord_9`);
+  });
+
+  it.each([
+    ['auction_prebid', 'info'],
+    ['auction_bid_retracted', 'important'],
+  ] as const)('%s is an auction event with backend-mirrored attention', (eventType, attention) => {
+    const v2 = upgradeToV2(makeEvent(eventType, { auctionId: 'auc_3' }));
+    expect(v2.semanticRole).toBe('auction');
+    expect(v2.attention).toBe(attention);
+    expect(v2.requiresAction).toBe(false);
+  });
+
+  it('live_outbid is action-gated and aggregates per session', () => {
+    const v2 = upgradeToV2(makeEvent('live_outbid', { sessionId: 'ses_4' }));
+    expect(v2.semanticRole).toBe('auction');
+    expect(v2.attention).toBe('action');
+    expect(v2.requiresAction).toBe(true);
+    expect(v2.aggregationKey).toBe('live_outbid:ses_4');
+  });
+
+  it('coown_verification_demanded is the action-gated co-own event', () => {
+    // demandId arrives as a string on the wire (BIGSERIAL via node-pg).
+    const v2 = upgradeToV2(makeEvent('coown_verification_demanded', { assetId: 'ast_2', demandId: '7' }));
+    expect(v2.semanticRole).toBe('financial');
+    expect(v2.attention).toBe('action');
+    expect(v2.requiresAction).toBe(true);
+    expect(v2.aggregationKey).toBe('coown_verification_demanded:coown_demand:7');
+  });
+
+  it.each([
+    ['order_verification_verdict', 'order'],
+    ['order_verification_decision_required', 'order'],
+    ['order_verification_sla_breached', 'order'],
+    ['order_verification_refund_initiated', 'order'],
+    ['auction_prebid', 'auction'],
+    ['auction_bid_retracted', 'auction'],
+    ['live_outbid', 'auction'],
+    ['coown_verification_demanded', 'order'],
+  ] as const)('%s is reachable from the %s filter bucket', (eventType, bucket) => {
+    expect(FILTER_EVENT_TYPES[bucket]).toContain(eventType);
+  });
+});
+
+describe('fail-closed unknown event types', () => {
+  it('an unregistered event type upgrades to system/generic semantics', () => {
+    const v2 = upgradeToV2(makeEvent('brand_new_backend_type', { orderId: 'ord_1' }));
+    expect(v2.semanticRole).toBe('system');
+    expect(v2.requiresAction).toBe(false);
+  });
+
+  it('an unknown event type still produces a renderable card', () => {
+    // Fail closed, never silently dropped: the row must surface under the
+    // 'all' feed as an honest generic card.
+    const card = mapEventToCard(makeEvent('brand_new_backend_type'));
+    expect(card.type).toBe('generic');
+    expect(card.title).toBe('t');
+    expect(card.body).toBe('b');
+  });
+});
+
+describe('filter ↔ card coherence', () => {
+  it('every bucketed event type maps to a non-generic card type', () => {
+    const cardTypeFor = { order: 'order', new_item: 'new_item', review: 'review', price: 'price', auction: 'auction' } as const;
+    for (const [bucket, types] of Object.entries(FILTER_EVENT_TYPES)) {
+      for (const type of types) {
+        const card = mapEventToCard(makeEvent(type));
+        expect(card.type, `${type} in bucket '${bucket}' mapped to '${card.type}'`).toBe(cardTypeFor[bucket as keyof typeof cardTypeFor]);
+      }
+    }
+  });
+
+  it('no event type sits in two buckets (badge double-count)', () => {
+    const seen = new Map<string, string>();
+    for (const [bucket, types] of Object.entries(FILTER_EVENT_TYPES)) {
+      for (const type of types) {
+        expect(seen.has(type), `${type} is in both '${seen.get(type)}' and '${bucket}'`).toBe(false);
+        seen.set(type, bucket);
+      }
+    }
+  });
+});
+
+describe('action labels for action-gated cards', () => {
+  const actionCard = (eventType: string, screen: string) => ({
+    ...mapEventToCard(makeEvent(eventType)),
+    requiresAction: true,
+    route: { screen },
+  });
+
+  it.each([
+    ['order_verification_decision_required', 'OrderDetail', 'Review report'],
+    ['coown_verification_demanded', 'VerificationResponse', 'Respond'],
+    ['live_outbid', 'LiveStreamViewer', 'Bid again'],
+  ] as const)('%s → %s reads "%s"', (eventType, screen, label) => {
+    expect(resolveCardActionLabel(actionCard(eventType, screen) as Parameters<typeof resolveCardActionLabel>[0])).toBe(label);
+  });
+
+  it('no action label without a resolved route', () => {
+    const card = { ...mapEventToCard(makeEvent('live_outbid')), requiresAction: true, route: null };
+    expect(resolveCardActionLabel(card as Parameters<typeof resolveCardActionLabel>[0])).toBeUndefined();
   });
 });

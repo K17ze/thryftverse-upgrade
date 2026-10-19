@@ -155,3 +155,59 @@ export function walkMediaReferences(doc: CreatorDocument): MediaReference[] {
 
   return refs;
 }
+
+// ── Recovery media identity ─────────────────────────────────────────
+// Snapchat's snap_editor_recovery validates the saved document against
+// the session's incoming media before restoring ("Recovery media
+// doesn't match incoming media") so a stale model can never hijack a
+// session built from different source media.
+
+/**
+ * The media identity of a recovery candidate — the set of source-media
+ * URIs the document was built against. Only acquisition-level refs
+ * identify a session: primary media layers and the canvas background.
+ * Derived artifacts (thumbnails, masks, gif stills) and catalog
+ * snapshots (product/look) are not session media.
+ */
+export function documentRecoveryMediaUris(doc: CreatorDocument): Set<string> {
+  const uris = new Set<string>();
+  for (const ref of walkMediaReferences(doc)) {
+    if ((ref.role === 'primary' || ref.role === 'canvas-background') && ref.uri) {
+      uris.add(ref.uri);
+    }
+  }
+  return uris;
+}
+
+/**
+ * Media-identity validation: a recovery model is restored only onto a
+ * session built from the same source media. Every incoming URI must be
+ * represented in the recovered document's media identity — media added
+ * during editing is allowed (the model still belongs to this session's
+ * source media), but any incoming URI the model never saw proves it was
+ * captured from a different acquisition.
+ *
+ * `resolveSourceUri` maps a project-owned URI back to its acquisition
+ * URI (`ProjectAssetEntry.sourceUri`): persisted drafts rewrite layer
+ * URIs into project storage, so both the owned path and its source are
+ * valid identities for the same media.
+ *
+ * With no incoming media there is nothing to mismatch — the check is
+ * vacuously true (draft-list opens, template sessions).
+ */
+export function recoveryMediaMatches(
+  recovered: CreatorDocument,
+  incomingUris: readonly string[],
+  resolveSourceUri?: (ownedUri: string) => string | undefined,
+): boolean {
+  if (incomingUris.length === 0) return true;
+  const identity = documentRecoveryMediaUris(recovered);
+  const expanded = new Set<string>(identity);
+  if (resolveSourceUri) {
+    for (const uri of identity) {
+      const source = resolveSourceUri(uri);
+      if (source) expanded.add(source);
+    }
+  }
+  return incomingUris.every((uri) => expanded.has(uri));
+}

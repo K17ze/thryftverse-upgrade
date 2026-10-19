@@ -79,6 +79,7 @@
     "noResults": "No results found",
     "mediaUpload": {
       "preparing": "Preparing file",
+      "processing": "Processing",
       "queued": "Queued for upload",
       "waitingForConnection": "Waiting for a connection",
       "uploading": "Uploading",
@@ -87,6 +88,12 @@
       "video": "video",
       "retryItem": "Retry uploading {{kind}} {{position}}",
       "retryCoverItem": "Retry uploading cover {{kind}}"
+    },
+    "listingMedia": {
+      "photoCount": "{{count}} of {{max}}",
+      "photoCountA11y": "{{count}} of {{max}} photos added",
+      "coverTag": "Cover",
+      "limitReached": "Photo limit reached — remove one to add more"
     },
     "accessibility": {
       "closePicker": "Close picker",
@@ -107,6 +114,11 @@
     }
   },
   "home": {
+    "context": {
+      "priceDrop": "Price dropped",
+      "sizeMatch": "Size {{size}}",
+      "following": "Following"
+    },
     "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "For you",
@@ -167,6 +179,11 @@
       "refreshHint": "Loads the newest items",
       "tune": "Tune",
       "tuneHint": "Opens your feed tuning controls"
+    },
+    "grid": {
+      "endOfList": "You've reached the end",
+      "emptyTitle": "Nothing here yet",
+      "emptySubtitle": "Check back soon for new finds."
     }
   },
   "share": {
@@ -300,7 +317,9 @@
       "minA11y": "Minimum price",
       "maxA11y": "Maximum price",
       "applyPreset": "Set the price range to {{label}}",
-      "invalidRange": "Min must be lower than max"
+      "invalidRange": "Min must be lower than max",
+      "clear": "Clear",
+      "clearA11y": "Clear the price range"
     },
     "presets": {
       "title": "Saved filters",
@@ -314,6 +333,18 @@
       "appliedToast": "Applied {{name}}",
       "savedToast": "Saved {{name}}",
       "emptyCta": "Save current filters"
+    },
+    "clearAll": "Clear all",
+    "clearAllA11y": "Clear all filters",
+    "applied": {
+      "sort": "Sort: {{value}}",
+      "removeSortA11y": "Remove the {{value}} sort",
+      "removeA11y": "Remove the {{value}} filter",
+      "priceRange": "{{min}} – {{max}}",
+      "priceUnder": "Under {{max}}",
+      "priceOver": "Over {{min}}",
+      "clearAll": "Clear all",
+      "clearAllA11y": "Clear all filters"
     }
   },
   "search": {
@@ -563,43 +594,44 @@
       "instantExportA11y": "Generates a quick copy of your data and downloads it as JSON",
       "instantGenerating": "Generating…",
       "instantSummaryTitle": "What we found",
-    "emptyTitle": "Nothing was found for your account",
-    "emptyBody": "The export completed and reported no records in any category. Request it again if you expected data here.",      "instantSummaryRecords_one": "{{count}} record across the categories listed below",
+      "emptyTitle": "Nothing was found for your account",
+      "emptyBody": "The export completed and reported no records in any category. Request it again if you expected data here.",
+      "instantSummaryRecords_one": "{{count}} record across the categories listed below",
       "instantSummaryRecords_other": "{{count}} records across the categories listed below",
       "groups": {
-      "account": {
-        "title": "Your account",
-        "detail": "The profile on your account, saved addresses and payment methods, and the sessions signed in on your devices."
+        "account": {
+          "title": "Your account",
+          "detail": "The profile on your account, saved addresses and payment methods, and the sessions signed in on your devices."
+        },
+        "trade": {
+          "title": "What you bought and sold",
+          "detail": "Listings you created, orders, auction bids you placed, and reviews you wrote or received."
+        },
+        "coown": {
+          "title": "Co-Own holdings",
+          "detail": "Shares you hold through Co-Own and the orders attached to them."
+        },
+        "money": {
+          "title": "Wallet and payouts",
+          "detail": "Wallet ledger entries, 1ZE operations and payout requests, with the amounts attached to each."
+        },
+        "activity": {
+          "title": "Your activity",
+          "detail": "Interactions recorded on listings and results, saved listings and searches, and AI-assisted actions you asked for."
+        },
+        "network": {
+          "title": "Your network",
+          "detail": "Conversations you sent, accounts you follow and accounts you blocked."
+        },
+        "identity": {
+          "title": "Identity, safety and compliance",
+          "detail": "Identity verification cases, anti-money-laundering checks and the compliance profile held for your account."
+        },
+        "choices": {
+          "title": "Your choices and requests",
+          "detail": "Consents you recorded, notification and email preferences, and the data requests you have made before."
+        }
       },
-      "trade": {
-        "title": "What you bought and sold",
-        "detail": "Listings you created, orders, auction bids you placed, and reviews you wrote or received."
-      },
-      "coown": {
-        "title": "Co-Own holdings",
-        "detail": "Shares you hold through Co-Own and the orders attached to them."
-      },
-      "money": {
-        "title": "Wallet and payouts",
-        "detail": "Wallet ledger entries, 1ZE operations and payout requests, with the amounts attached to each."
-      },
-      "activity": {
-        "title": "Your activity",
-        "detail": "Interactions recorded on listings and results, saved listings and searches, and AI-assisted actions you asked for."
-      },
-      "network": {
-        "title": "Your network",
-        "detail": "Conversations you sent, accounts you follow and accounts you blocked."
-      },
-      "identity": {
-        "title": "Identity, safety and compliance",
-        "detail": "Identity verification cases, anti-money-laundering checks and the compliance profile held for your account."
-      },
-      "choices": {
-        "title": "Your choices and requests",
-        "detail": "Consents you recorded, notification and email preferences, and the data requests you have made before."
-      }
-    },
       "categories": {
         "addresses": "Addresses",
         "paymentMethods": "Payment methods",
@@ -614,20 +646,20 @@
         "amlAlerts": "AML alerts",
         "aiUsageEvents": "AI usage events",
         "gdprHistory": "GDPR requests",
-      "user": "Account profile",
-      "listings": "Listings",
-      "chatMessages": "Messages",
-      "walletLedger": "Wallet ledger",
-      "walletOperations": "1ZE operations",
-      "payoutRequests": "Payout requests",
-      "orderReviews": "Reviews",
-      "savedListings": "Saved listings",
-      "savedSearches": "Saved searches",
-      "follows": "Follows",
-      "blocks": "Blocks",
-      "complianceProfile": "Compliance profile",
-      "notificationPreferences": "Notification preferences",
-      "emailPreferences": "Email preferences"
+        "user": "Account profile",
+        "listings": "Listings",
+        "chatMessages": "Messages",
+        "walletLedger": "Wallet ledger",
+        "walletOperations": "1ZE operations",
+        "payoutRequests": "Payout requests",
+        "orderReviews": "Reviews",
+        "savedListings": "Saved listings",
+        "savedSearches": "Saved searches",
+        "follows": "Follows",
+        "blocks": "Blocks",
+        "complianceProfile": "Compliance profile",
+        "notificationPreferences": "Notification preferences",
+        "emailPreferences": "Email preferences"
       }
     },
     "privacySettings": {
@@ -832,10 +864,15 @@
       "featureFlagsSubtitle": "Current flag values for QA",
       "autoTranslate": "Auto-translate messages",
       "autoTranslateEnabled": "Foreign messages translated automatically",
-      "autoTranslateDisabled": "Tap to translate foreign messages manually"
+      "autoTranslateDisabled": "Tap to translate foreign messages manually",
+      "accentColour": "Accent colour",
+      "devicesSessionsSubtitle": "Signed-in devices and passkeys",
+      "emailOn": "On",
+      "emailOff": "Off"
     },
     "toast": {
       "themeApplying": "Applying {{theme}} theme…",
+      "accentChanged": "Accent changed to {{accent}}",
       "pushEnabled": "Push notifications enabled",
       "pushDenied": "Push notifications were denied. Enable them in device settings.",
       "pushUpdateFailed": "Unable to update push notification permission.",
@@ -857,7 +894,146 @@
       "themeTitle": "Theme Mode",
       "themeSystem": "System",
       "themeLight": "Light",
-      "themeDark": "Dark"
+      "themeDark": "Dark",
+      "accentTitle": "Accent colour"
+    },
+    "identity": {
+      "notSignedIn": "Not signed in"
+    },
+    "balance": {
+      "title": "Thryft Balance",
+      "wallet": "Wallet",
+      "unavailable": "Unavailable",
+      "loading": "loading",
+      "a11y": "Thryft Balance: {{status}}. Tap to open wallet."
+    },
+    "signOut": {
+      "label": "Sign out",
+      "signingOut": "Signing out…",
+      "confirmTitle": "Sign out",
+      "confirmBodyUser": "You'll be signed out of @{{username}} on this device.",
+      "confirmBody": "You'll be signed out of your account on this device.",
+      "a11yLabel": "Sign out",
+      "a11yHint": "Opens a confirmation dialog to sign out of your account"
+    },
+    "connectedAccounts": {
+      "title": "Connected Accounts",
+      "sectionTitle": "Sign-in methods",
+      "sectionDescription": "Manage the third-party accounts you use to sign in. Unlink an account as long as you have another way to access your Thryftverse account.",
+      "countConnected_one": "{{count}} connected account",
+      "countConnected_other": "{{count}} connected accounts",
+      "emailAndPassword": "Email and password",
+      "emailPasswordActive": "Active",
+      "emailPasswordNotSet": "Not set — add one",
+      "noneConnected": "No connected accounts",
+      "noneConnectedHint": "Connect Google, Apple, or Facebook from the sign-in screen",
+      "linkedAt": "Linked {{date}}",
+      "unlink": "Unlink",
+      "unlinking": "Unlinking…",
+      "unlinkConfirmTitle": "Unlink {{provider}}?",
+      "unlinkConfirmBody": "You'll no longer be able to sign in with {{provider}}. Ensure you have another way to access your account.",
+      "unlinkedToast": "{{provider}} account unlinked",
+      "unlinkFailed": "Failed to unlink account",
+      "loadFailed": "Failed to load connected accounts",
+      "loadErrorTitle": "Couldn't load accounts",
+      "retry": "Retry",
+      "safetyTitle": "Account safety",
+      "safetyBody": "For your security, you must keep at least one way to sign in. You cannot unlink your last connected account without a password."
+    },
+    "accountControl": {
+      "title": "Account control",
+      "exportTitle": "Download your data",
+      "exportDescription": "We'll generate a data export covering your addresses, payment methods, orders, bids, co-own holdings and consent records. A request ID is issued for tracking.",
+      "requestExport": "Request export",
+      "requestExportA11y": "Download your data",
+      "signInRequired": "Sign in before requesting a data export.",
+      "exportSuccess": "Data export generated{{records}}. Request ID: {{requestId}}",
+      "exportFailed": "Unable to export account data right now."
+    },
+    "accessibilitySettings": {
+      "title": "Accessibility",
+      "textSizeTitle": "Text size",
+      "textSizeDescription": "Adjust the size of text in areas of the app that use Thryftverse text styles. Works alongside your device's text size setting, which applies everywhere.",
+      "sizeSmall": "Small",
+      "sizeMedium": "Medium",
+      "sizeLarge": "Large",
+      "sizeXlarge": "XL",
+      "sizeOptionA11y": "Text size {{label}}",
+      "preview": "Preview",
+      "previewText": "Browse curated fashion from independent sellers. Every piece is hand-listed — no mass-market noise, just the good stuff.",
+      "motionSection": "Motion",
+      "reduceMotion": "Reduce motion",
+      "reduceMotionDesc": "Minimise animations and transitions",
+      "displaySection": "Display",
+      "highContrast": "High contrast",
+      "highContrastDesc": "Increase contrast between text and backgrounds",
+      "deviceSection": "Device settings",
+      "deviceNote": "Works with your device",
+      "deviceNoteDesc": "These settings work alongside your device's built-in accessibility features."
+    },
+    "aiPreferences": {
+      "title": "Recommendations",
+      "deviceNotice": "Preferences are saved on this device. Some features are in preview and may not respond to these settings yet.",
+      "deviceNoticeA11y": "Preferences saved on this device",
+      "summaryOn": "{{count}} of 6 features on",
+      "summaryAllOff": "All features off",
+      "summaryAll": "All features enabled",
+      "summaryNone": "No features active",
+      "summarySome": "Some features paused",
+      "masterSection": "Master control",
+      "masterTitle": "Enable suggestions",
+      "masterSubtitle": "Turn all assisted features on or off",
+      "featuresSection": "Features",
+      "listingSuggestions": "Listing suggestions",
+      "listingSuggestionsSub": "Get suggested titles, descriptions and price estimates",
+      "photoEnhancement": "Photo enhancement",
+      "photoEnhancementSub": "Receive photo editing suggestions for your listings",
+      "searchAutocomplete": "Search autocomplete",
+      "searchAutocompleteSub": "Show autocomplete suggestions while you search",
+      "chatAgents": "Chat agents",
+      "chatAgentsSub": "Enable agents to assist in your conversations",
+      "smartSell": "Offer auto-accept rules",
+      "smartSellSub": "Preview — saved on this device only; offer rules are not applied to live offers",
+      "confidenceDisplay": "Confidence indicators",
+      "confidenceDisplaySub": "Show confidence indicators on suggestions",
+      "transparencySection": "Transparency",
+      "algorithmTransparency": "Algorithm Transparency",
+      "algorithmTransparencySub": "See the signals that shape your feed",
+      "agentMemory": "Agent memory",
+      "agentMemorySub": "See and forget what agents remember about you",
+      "dataUsageTitle": "Data usage",
+      "dataUsageBody": "Assisted features can use your listing content, search queries and chat messages to generate suggestions. Where a server assistant is configured, the relevant content is sent to that provider to produce a response; otherwise suggestions are produced on-device from local signals such as photo file names. Turning a feature off records your preference on this device."
+    },
+    "sustainability": {
+      "title": "Sustainability",
+      "impactTitle": "Your impact",
+      "impactLoading": "Loading your impact…",
+      "impactStat": "{{kg}} kg CO₂e avoided",
+      "impactItems_one": "{{count}} item kept in circulation",
+      "impactItems_other": "{{count}} items kept in circulation",
+      "impactEmpty": "No completed purchases yet. Your impact will appear here once you buy your first pre-owned item.",
+      "goalsSection": "Sustainability goals",
+      "carbonTarget": "Carbon saving target",
+      "carbonTargetHint": "kg CO₂ per year",
+      "ratioTarget": "Secondhand ratio goal",
+      "ratioTargetHint": "share of purchases that are secondhand",
+      "targetNone": "None",
+      "carbonTargetA11y": "Set carbon saving target to {{target}} kilograms",
+      "carbonTargetClearA11y": "Clear carbon saving target",
+      "ratioTargetA11y": "Set secondhand ratio goal to {{target}} percent",
+      "ratioTargetClearA11y": "Clear secondhand ratio goal",
+      "shippingSection": "Shipping & packaging",
+      "plasticFree": "Plastic-free packaging",
+      "plasticFreeSub": "Prefer sellers using plastic-free packaging",
+      "displaySection": "Display & tracking",
+      "badges": "Sustainability badges",
+      "badgesSub": "Show sustainability badges on listings",
+      "tracking": "Impact tracking",
+      "trackingSub": "Track your personal sustainability impact",
+      "localFirst": "Local first",
+      "localFirstSub": "Prioritise local listings in search and feed",
+      "methodology": "How we calculate impact",
+      "methodologyBody": "Thryftverse calculates net avoided emissions using verified emissions factors (DEFRA 2024, Higg MSI v3.7). We subtract resale shipping and packaging emissions from the avoided production and end-of-life emissions, applying a displacement rate and rebound effect based on WRAP/Vestiaire methodology."
     },
     "resolutionCentre": {
       "filterAll": "All",
@@ -898,11 +1074,107 @@
       "ratedWithCountA11y_one": "Rated {{rating}} from {{count}} review — view reviews",
       "ratedWithCountA11y_other": "Rated {{rating}} from {{count}} reviews — view reviews",
       "replies": "Replies {{label}}",
-      "joined": "Joined {{date}}"
+      "joined": "Joined {{date}}",
+      "statForSale": "for sale",
+      "statFollowers": "followers",
+      "statFollowing": "following",
+      "statSold": "sold",
+      "forSaleA11y": "{{count}} for sale — view shop",
+      "followersA11y": "{{count}} followers — view followers",
+      "followingA11y": "{{count}} following — view following",
+      "soldA11y": "{{count}} sold — view sold items",
+      "messageSellerA11y": "Message seller",
+      "messagingUnavailableA11y": "Messaging unavailable",
+      "followSellerA11y": "Follow seller",
+      "unfollowSellerA11y": "Unfollow seller",
+      "moreOptionsA11y": "More options",
+      "showMoreBioA11y": "Show more bio",
+      "showLessBioA11y": "Show less bio",
+      "openWebsiteA11y": "Open website {{url}}",
+      "follow": "Follow",
+      "following": "Following",
+      "message": "Message",
+      "more": " more",
+      "less": " less"
     },
-    "userProfile": "{{name}}'s profile"
+    "userProfile": "{{name}}'s profile",
+    "tabs": {
+      "listings": "Shop",
+      "looks": "Looks",
+      "about": "About",
+      "reviews": "Reviews"
+    },
+    "segments": {
+      "forSale": "For sale",
+      "sold": "Sold"
+    },
+    "shopRail": {
+      "title": "Shop",
+      "featured": "Featured"
+    },
+    "tile": {
+      "sold": "Sold",
+      "hasVideo": "video",
+      "openListingA11y": "Open listing {{title}}",
+      "openListingPinnedA11y": "Open listing {{title}}, pinned",
+      "opensListingHint": "Opens listing details",
+      "openLookA11y": "Open Look {{title}}",
+      "opensLookHint": "Opens Look details"
+    },
+    "states": {
+      "errorTitle": "Unable to load profile",
+      "tapToRetry": "Tap to retry",
+      "unavailableTitle": "Profile unavailable",
+      "unavailableBody": "This account may no longer be active.",
+      "blockedTitle": "You've been blocked",
+      "blockedBody": "This user blocked you from viewing their profile.",
+      "goBackA11y": "Go back",
+      "shareProfileA11y": "Share profile",
+      "backHint": "Returns to previous screen",
+      "retryProfileA11y": "Retry loading profile",
+      "retryContentA11y": "Retry loading content",
+      "loadErrorListings": "Couldn't load listings",
+      "loadErrorLooks": "Couldn't load Looks",
+      "loadErrorReviews": "Couldn't load reviews",
+      "emptyForSaleTitle": "{{username}} hasn't listed any items… yet",
+      "emptyForSaleBody": "",
+      "emptySoldTitle": "{{username}} hasn't sold anything… yet",
+      "emptySoldBody": "Check back later.",
+      "emptyLooksTitle": "{{username}} hasn't published any Looks… yet",
+      "emptyLooksBody": "",
+      "emptyReviewsTitle": "{{username}} has no reviews yet",
+      "emptyReviewsBody": ""
+    },
+    "about": {
+      "shopPolicies": "Shop policies",
+      "website": "Website",
+      "payments": "Payments",
+      "paymentsValue": "Secure checkout with buyer protection",
+      "shipping": "Shipping",
+      "shippingDispatch": "Seller {{label}}. Tracking provided on dispatch.",
+      "shippingFallback": "Tracking provided on dispatch.",
+      "returns": "Returns",
+      "returnsFallback": "Returns accepted for items not as described.",
+      "policies": "Policies",
+      "responseRate": "Response rate",
+      "response": "Response",
+      "responseTime": "Seller typically replies {{label}}.",
+      "responseFallback": "Seller aims to respond promptly.",
+      "emptyTitle": "No additional details",
+      "emptyBody": "This seller hasn't added an about section yet."
+    },
+    "trader": {
+      "business": "Business seller",
+      "private": "Private seller",
+      "reg": "Reg: {{value}}",
+      "vat": "VAT: {{value}}"
+    }
   },
   "listing": {
+    "manage": {
+      "sellSimilar": "Sell similar",
+      "endListing": "End listing"
+    },
     "edit": {
       "couldNotLoad": "Couldn't load this listing",
       "retryLoad": "Retry",
@@ -999,6 +1271,13 @@
       "hub": "Hub",
       "tapToSet": "Tap to set"
     },
+    "condition": {
+      "pickerTitle": "Select the condition of your item",
+      "newWithTags": "Brand new and unused, with the original tags attached.",
+      "veryGood": "Lightly used, with no obvious flaws.",
+      "good": "Used, with minor signs of wear — mention any flaws in the description.",
+      "satisfactory": "Noticeable wear or flaws — describe them honestly and price accordingly."
+    },
     "detail": {
       "addToCart": "Add to cart",
       "buyNow": "Buy now",
@@ -1015,6 +1294,21 @@
       "browseSimilar": "Browse similar",
       "sellerAway": "Seller away",
       "sellerAwayBack": "Seller away — back {{date}}",
+      "follow": "Follow",
+      "following": "Following",
+      "followPending": "Following…",
+      "followSellerA11y": "Follow {{name}}",
+      "unfollowSellerA11y": "Unfollow {{name}}",
+      "followStateHintOn": "Stops following this seller",
+      "followStateHintOff": "Follows this seller",
+      "messageSellerA11y": "Message {{name}}",
+      "messageSellerHint": "Starts a chat with the seller",
+      "viewShopA11y": "View {{name}}'s shop",
+      "viewShopHint": "Opens the seller's profile and shop",
+      "soldCount": "{{count}} sold",
+      "blockedSeller": "You blocked this seller",
+      "moreFromSeller": "More from {{name}}",
+      "thisSeller": "this seller",
       "trust": {
         "buyerProtection": "Buyer Protection",
         "buyerProtectionHint": "Opens what this trade is covered by",
@@ -1033,6 +1327,8 @@
       "whoPays": "Who pays",
       "buyerPays": "Buyer pays",
       "sellerPays": "I pay (free)",
+      "freeShippingHint": "Free shipping can help your item sell faster",
+      "sellerPaysHint": "The postage cost is deducted from your sale",
       "close": "Close delivery options",
       "closeOptions": "Close delivery options"
     }
@@ -1928,9 +2224,81 @@
         "invalidReserve": "Enter a valid reserve price",
         "reserveBelowBid": "Reserve price must be at least the starting bid",
         "buyNowBelowBid": "Buy now must be greater than starting bid",
+        "reserveAboveBuyNow": "Reserve must be at or below the Buy Now price",
         "live": "Auction is now live",
         "scheduled": "Auction scheduled successfully",
-        "launchFailed": "Failed to launch auction. Try again."
+        "launchFailed": "Failed to launch auction. Try again.",
+        "scheduledStart": "Starts {{date}} at {{time}}",
+        "launchCta": "Launch live auction",
+        "scheduleCta": "Schedule auction",
+        "launchingCta": "Launching…",
+        "schedulingCta": "Scheduling…",
+        "resultLiveTitle": "Auction is live",
+        "resultScheduledTitle": "Your auction's scheduled",
+        "enterLiveRoom": "Enter live auction room",
+        "viewAuction": "View auction",
+        "instantDropInsight": "Instant drop — your piece appears on the live runway now.",
+        "scheduledDropInsight": "Scheduled drops notify watching collectors before the countdown begins."
+      },
+      "mayExtend": "May extend",
+      "extended": "Bidding extended",
+      "timeRemainingA11y": "Time left {{remaining}}",
+      "timeRemainingExtendedA11y": "Time left {{remaining}}. {{state}}",
+      "startsInA11y": "Starts in {{remaining}}",
+      "activity": {
+        "bidsLabel": "Bids",
+        "bids_one": "{{count}} bid",
+        "bids_other": "{{count}} bids",
+        "emptyActiveTitle": "No active bids",
+        "emptyActiveBody": "Start bidding on auctions and they'll show up here.",
+        "emptyWonTitle": "No wins yet",
+        "emptyWonBody": "Auctions you win appear here.",
+        "emptyLostTitle": "No lost bids",
+        "emptyLostBody": "Bids you didn't win appear here.",
+        "emptyWatchingTitle": "Not watching anything",
+        "emptyWatchingBody": "Keep an eye on auctions by tapping Watch on any listing.",
+        "browseAuctions": "Browse auctions"
+      },
+      "bidHistory": {
+        "retractionClosed": "Bids older than {{minutes}} minutes can't be retracted inside the final {{hours}} hours — the window has closed for your bids."
+      },
+      "retract": {
+        "title": "Retract your bid",
+        "bodyPrefix": "Retracting withdraws",
+        "bodyEmphasis": "all your bids",
+        "bodySuffix": "on this auction — including this {{amount}} bid. Bids are binding; retract only for a genuine reason.",
+        "reasonLegend": "Reason",
+        "reason": {
+          "wrongAmount": "I entered the wrong amount",
+          "descriptionChanged": "The description changed significantly",
+          "sellerUnreachable": "I can’t reach the seller"
+        },
+        "policy": "You can retract while more than {{hours}} hours remain, or within {{minutes}} minutes of placing a bid.",
+        "confirmCta": "Retract bids",
+        "confirmHint": "Withdraws all of your bids on this auction",
+        "keepCta": "Keep bid",
+        "keepHint": "Cancels this action and keeps your bid"
+      },
+      "rules": {
+        "termsHeading": "This auction",
+        "reserveMet": "Reserve met — the standing bid has reached the seller's reserve.",
+        "reserveNotMet": "Reserve not met — the seller's reserve hasn't been reached yet.",
+        "reservePrice": "Reserve price: {{price}}",
+        "antiSniping": "Extended bidding is on — a bid in the last {{window}} adds {{extension}} to the close.",
+        "antiSnipingCapped": "Extended bidding is on — a bid in the last {{window}} adds {{extension}} to the close, up to {{max}} times ({{used}} used).",
+        "antiSnipingOff": "Extended bidding is off — the close time doesn't move.",
+        "retractionPolicy": "Bid retraction: allowed with more than {{hours}}h to go, or within {{minutes}} min of placing a bid."
+      },
+      "home": {
+        "endingSoon": "Ending soon",
+        "yourBidsOffers": "Your bids & offers",
+        "notWatchingTitle": "Not watching anything",
+        "notWatchingBody": "Tap Watch on any auction to track it here.",
+        "browseLive": "Browse live auctions"
+      },
+      "sellerCentre": {
+        "relist": "Relist",
+        "relistA11y": "Relist this auction"
       }
     },
     "checkout": {
@@ -1989,7 +2357,10 @@
       "stay": "Stay",
       "leave": "Leave",
       "reservationHeldUntil": "Item held until {{time}} — pay before then to keep this order",
-      "reservationLapsed": "Your hold on this item may be released — complete checkout soon"
+      "reservationLapsed": "Your hold on this item may be released — complete checkout soon",
+      "sellerRatingOnly": "{{rating}} seller rating",
+      "sellerRating_one": "{{rating}} · {{count}} review",
+      "sellerRating_other": "{{rating}} · {{count}} reviews"
     },
     "offer": {
       "makeOffer": "Make an offer",
@@ -2090,6 +2461,13 @@
       }
     }
   },
+  "orders": {
+    "confirmation": {
+      "title": "Thanks for your order!",
+      "orderNumber": "Order #{{id}}",
+      "getIt": "Get it in {{eta}}"
+    }
+  },
   "myProfile": {
     "cover": {
       "uploadFailed": "Cover upload failed",
@@ -2106,7 +2484,8 @@
       "coOwn": "Co-own",
       "sellerHub": "Seller Hub",
       "itemsCount": "{{count}} items",
-      "assetsCount": "{{count}} assets"
+      "assetsCount": "{{count}} assets",
+      "storyArchive": "Story archive"
     },
     "notSignedIn": {
       "subtitle": "Sign in to view your profile, listings, and wallet.",
@@ -2139,18 +2518,20 @@
       }
     },
     "tabs": {
-      "shop": "Listings",
+      "shop": "Shop",
       "looks": "Looks",
       "about": "About",
       "reviews": "Reviews"
     },
     "listings": {
-      "emptyTitle": "List your first item",
-      "emptyBody": "Photograph an item and publish it when you are ready.",
+      "emptyTitle": "You haven't listed any items… yet",
+      "emptyBody": "",
       "startSelling": "Start selling",
       "bringOverListings": "Bring over your existing listings",
       "viewAll": "View All",
-      "sold": "SOLD",
+      "sold": "Sold",
+      "manageA11y": "Manage {{title}}, {{price}}",
+      "tilePinned": "Pinned",
       "listingsCount": "{{count}} listings",
       "editOrder": "Edit",
       "reorderTitle": "Arrange your shop",
@@ -2173,6 +2554,13 @@
       "emptyTitle": "No Looks yet",
       "emptySubtitle": "Create your first Look to showcase your style.",
       "createLook": "Create Look"
+    },
+    "reviews": {
+      "errorTitle": "Couldn't load reviews",
+      "errorSubtitle": "Check your connection and try again.",
+      "tryAgain": "Try again",
+      "emptyTitle": "You haven't had any reviews yet",
+      "emptySubtitle": "Reviews from completed orders will appear here."
     },
     "about": {
       "coOwnPortfolio": "CO-OWN PORTFOLIO",
@@ -2248,7 +2636,9 @@
       "profileAvatar": "Profile photo",
       "changeAvatar": "Change profile photo",
       "changeAvatarHint": "Opens your photo library to choose a new profile photo",
-      "uploadingAvatar": "Uploading profile photo"
+      "uploadingAvatar": "Uploading profile photo",
+      "storyArchive": "Story archive",
+      "storyArchiveHint": "Opens your saved story frames and highlights"
     },
     "completionCta": {
       "addName": "Add name",
@@ -2695,6 +3085,13 @@
     }
   },
   "conversationalSearch": {
+    "assistant": {
+      "noMatch": "I couldn't pick out specific keywords from that. Try describing the item, brand, size, or price range — for example \"vintage Levi's denim under £50\".",
+      "matched": "I matched these keywords:\n{{summary}}\n\nTap \"{{action}}\" to see matches, or refine below."
+    },
+    "summary": {
+      "none": "No specific keywords matched"
+    },
     "header": {
       "title": "Ask Thryftverse"
     },
@@ -3254,6 +3651,17 @@
       "totalValue": "Total asset value",
       "ownershipPercent": "Your ownership",
       "distributions": "Distributions"
+    },
+    "hub": {
+      "sortMovers": "24h move",
+      "buyoutAttention": "Buyout offer — review",
+      "dayMoveA11y": "{{move}} in 24 hours"
+    },
+    "orderBook": {
+      "yourLevelA11y": "includes your resting order"
+    },
+    "ownership": {
+      "voteWeight": "Voting power: {{units}}"
     }
   },
   "stateCopy": {
@@ -3457,6 +3865,133 @@
       "forestWash": "Forest wash",
       "wineWash": "Wine wash"
     },
+    "composer": {
+      "closeEditor": "Close editor",
+      "closeEditorHint": "Close and save draft",
+      "next": "Next",
+      "nextHint": "Review and publish",
+      "undo": "Undo",
+      "undoNamed": "Undo {{label}}",
+      "undoHint": "Undo last edit",
+      "redo": "Redo",
+      "redoNamed": "Redo {{label}}",
+      "redoHint": "Redo last edit",
+      "saveDraft": "Save draft",
+      "saveDraftHint": "Saves a draft of this composition on this device",
+      "autosaved": "Autosaved",
+      "autosavedHint": "Your changes were just saved on this device",
+      "muteAudio": "Mute audio",
+      "unmuteAudio": "Unmute audio",
+      "audioMuteHint": "Toggles sound on this composition",
+      "moreOptions": "More options",
+      "moreOptionsHint": "Open more options",
+      "deselectHint": "Deselect object",
+      "selectAll": "Select all",
+      "selectAllHint": "Select all objects",
+      "selectedCount": "{{count}} selected",
+      "exitMultiSelectHint": "Exit multi-select",
+      "instantCut": "Instant Cut",
+      "instantCutHint": "Auto-compose and publish instantly",
+      "frameLabel": "Frame {{index}}",
+      "frameHint": "Switches to this frame. Long press for frame options.",
+      "addFrame": "Add frame",
+      "addFrameHint": "Adds a new frame to the story",
+      "shareStory": "Share story",
+      "shareStoryHint": "Opens publish sheet to share your story",
+      "previewPost": "Preview",
+      "previewPostHint": "Full-screen preview of this post",
+      "previewPreparing": "Preparing preview…",
+      "previewError": "Couldn't render preview",
+      "closePreview": "Close preview",
+      "goBack": "Go back",
+      "goBackHint": "Returns to the editor",
+      "emptyPreview": "Add content to see a preview.",
+      "publish": "Publish",
+      "publishHint": "Opens the publish flow",
+      "sendTo": "Send",
+      "sendToHint": "Opens the share sheet",
+      "offlinePreview": "Offline — preview only, publish when connected.",
+      "timelineToolbar": "Timeline tools",
+      "toolRail": "Editing tools",
+      "toolRailHint": "Editing tools on the right edge of the canvas",
+      "timelinePlay": "Play",
+      "timelinePause": "Pause",
+      "playbackHint": "Plays or pauses the timeline",
+      "collapseTimelineHint": "Collapses the timeline and returns to canvas tools",
+      "trimClip": "Trim clip",
+      "splitClip": "Split",
+      "duplicateClip": "Duplicate",
+      "replaceClip": "Replace",
+      "lockClip": "Lock",
+      "unlockClip": "Unlock",
+      "deleteClip": "Delete",
+      "speed": "Speed",
+      "volume": "Volume",
+      "speedCurve": "Variable speed curve",
+      "speedCurveHint": "Opens the speed ramp editor for this clip",
+      "toolHint": "Activates this timeline tool",
+      "sliderHint": "Drag to adjust the value",
+      "addFirstClip": "Add your first clip",
+      "add": "Add",
+      "addMedia": "Add media",
+      "addMediaHint": "Opens the library to add your first clip",
+      "addMediaSubtitle": "Add clips or capture video to start editing",
+      "loading": "Loading…",
+      "draftErrorTitle": "Couldn't load draft",
+      "draftRetry": "Retry loading draft",
+      "draftRetryHint": "Reloads the draft",
+      "closeTools": "Close tools",
+      "closeToolsHint": "Closes the tools overflow",
+      "overflowAdvanced": "Advanced editing",
+      "overflowAccessibility": "Accessibility",
+      "overflowProject": "Project",
+      "movePrecisely": "Move precisely",
+      "arrangePrecisely": "Arrange precisely",
+      "resizeRotate": "Resize & rotate",
+      "helpShortcuts": "Help & shortcuts",
+      "clipLabel": "Clip, {{time}}",
+      "selectClipHint": "Selects this clip",
+      "clipLocked": "Clip locked",
+      "clipLockedHint": "Indicates the clip cannot be edited",
+      "speedLabel": "Speed {{speed}}x",
+      "speedHint": "Shows the clip's playback speed",
+      "reversedLabel": "Reversed playback",
+      "reversedHint": "Indicates the clip plays in reverse",
+      "freezeLabel": "Freeze frame",
+      "freezeHint": "Indicates the clip has a freeze frame",
+      "mutedLabel": "Audio muted",
+      "mutedHint": "Indicates the clip's audio is muted",
+      "volumeLabel": "Volume {{pct}} percent",
+      "volumeHint": "Shows the clip's audio volume",
+      "slipLabel": "Slip clip source window",
+      "slipHint": "Drag left or right to change which part of the source media plays",
+      "trimStartLabel": "Trim start",
+      "trimStartHint": "Drag to change the clip start",
+      "trimEndLabel": "Trim end",
+      "trimEndHint": "Drag to change the clip end",
+      "playhead": "Playhead",
+      "playheadHint": "Drag to scrub the timeline",
+      "timelineRuler": "Timeline ruler — drag to scrub",
+      "timelineRulerHint": "Drag to move the playhead",
+      "timelineRulerValue": "Drag horizontally to move the playhead",
+      "timelineClipTrack": "Timeline clip track",
+      "timelineClipTrackHint": "Contains the video clips",
+      "transitionSet": "Transition {{preset}}, tap to change",
+      "addTransition": "Add transition between clips",
+      "transitionHint": "Opens the transition picker for this clip boundary",
+      "overlayTrack": "Overlay track",
+      "overlayTrackHint": "Timeline row for overlay items",
+      "overlayBarLabel": "{{type}} overlay: {{label}}",
+      "overlayBarHint": "Tap to select; drag to reposition",
+      "waveformTrack": "Audio waveform track",
+      "waveformExtracting": "Audio waveform track, extracting waveform",
+      "waveformError": "Audio waveform track, couldn't load waveform",
+      "waveformEmpty": "Audio waveform track, no audio waveform",
+      "waveformHint": "Displays the audio waveform for the clip",
+      "waveformErrorText": "Couldn't load waveform",
+      "waveformRetry": "Retry waveform extraction",
+      "waveformRetryHint": "Retries loading the waveform"
+    },
     "drawing": {
       "finishingStroke": "Finishing drawing…",
       "finishStrokeFirst": "Finish your stroke first",
@@ -3564,7 +4099,8 @@
       "veto": {
         "uploadsInFlight": "An upload is still in progress. Wait for it to finish, then try again.",
         "uploadsUnresolved": "An earlier upload needs attention. Resume or remove it, then try again.",
-        "toolBusy": "Finish the current edit, then try again."
+        "toolBusy": "Finish the current edit, then try again.",
+        "invalidDuration": "A clip is outside the allowed length. Adjust the timeline, then try again."
       },
       "review": {
         "captionErrorRequired": "Add a caption before publishing this Look.",
@@ -3612,6 +4148,69 @@
         "saveDraftHint": "Keeps your work in the studio so you can publish it later",
         "pickFutureTime": "Choose a time at least five minutes from now."
       }
+    },
+    "capture": {
+      "reviewRetake": "Retake",
+      "reviewRetakeLabel": "Retake photo",
+      "reviewRetakeHint": "Discards the capture and returns to the camera",
+      "reviewUse": "Use",
+      "reviewUseHint": "Opens the editor with this capture",
+      "reviewSearch": "Search",
+      "reviewSearchHint": "Starts a visual search with the captured photo",
+      "reviewSave": "Save",
+      "reviewSaveHint": "Saves this capture to your camera roll",
+      "reviewSaved": "Saved",
+      "reviewSaveDone": "Saved to camera roll",
+      "reviewSavePermission": "Allow photo access to save",
+      "reviewSaveError": "Couldn't save this capture",
+      "reviewSend": "Send",
+      "reviewSendHint": "Opens the publish sheet with this capture",
+      "reviewCaptionHint": "Tap to add a caption",
+      "reviewCaptionHintA11y": "Opens the editor with the caption tool ready",
+      "railFlip": "Flip camera",
+      "railFlipHint": "Switches between front and back camera",
+      "railFlash": "Flash {{state}}",
+      "railFlashHint": "Cycles flash between off, on, and auto",
+      "flashOff": "off",
+      "flashOn": "on",
+      "flashAuto": "auto",
+      "railMore": "More",
+      "railMoreHint": "Opens timer, grid, hands-free, speed, green screen, and multi-capture tools"
+    },
+    "camera": {
+      "toolsTitle": "Tools",
+      "toolsClose": "Close tools",
+      "toolsCloseHint": "Closes the camera tools sheet",
+      "toolsTimer": "Timer",
+      "toolsTimerHint": "Sets the countdown timer",
+      "toolsTimerOff": "Off",
+      "toolsGrid": "Grid",
+      "toolsFramingGuide": "Framing guide",
+      "toolsEffects": "Effects",
+      "toolsHandsFree": "Hands-free",
+      "toolsSpeed": "Speed",
+      "toolsGreenScreen": "Green Screen",
+      "toolsOpenHint": "Opens {{label}} settings",
+      "toolsMultiCapture": "Multi-capture",
+      "toolsPhotosSelected_one": "{{count}} photo selected",
+      "toolsPhotosSelected_other": "{{count}} photos selected",
+      "toolsOn": "On",
+      "toolsOff": "Off",
+      "effectsNone": "None",
+      "effectsVintage": "Vintage",
+      "effectsNoir": "Noir",
+      "effectsVivid": "Vivid",
+      "effectsWarm": "Warm",
+      "effectsCool": "Cool",
+      "effectsFade": "Fade",
+      "effectA11y": "Camera effect: {{name}}",
+      "effectActiveHint": "Currently active effect",
+      "effectHint": "Apply {{name}} effect to camera preview",
+      "galleryA11y": "Choose photos from gallery",
+      "galleryHint": "Opens the photo gallery",
+      "recentPhotoA11y": "Recent photo {{index}}",
+      "recentVideoA11y": "Recent video {{index}}",
+      "recentItemHint": "Opens this recent item"
     }
   },
   "cutout": {
@@ -3673,6 +4272,7 @@
     }
   },
   "visualSearch": {
+    "title": "Visual Search",
     "frame": {
       "action": "Frame",
       "actionLabel": "Frame the object",
@@ -3705,6 +4305,7 @@
     },
     "results": {
       "title": "Similar items",
+      "loadingA11y": "Loading similar items",
       "matchingColours": "Matched on colour, not AI",
       "noMatches": "No close matches",
       "errorKicker": "Search unavailable",
@@ -3786,11 +4387,16 @@
       "allColoursA11y": "All colors",
       "allStylesText": "All styles",
       "styleSuffix": " style",
+      "facetA11y": "Filter by {{value}}{{suffix}}",
+      "facetA11yCount_one": "Filter by {{value}}{{suffix}}, {{count}} item",
+      "facetA11yCount_other": "Filter by {{value}}{{suffix}}, {{count}} items",
       "brandLabel": "Brand",
       "brandPlaceholder": "Any brand",
       "brandA11y": "Filter by brand",
       "minPriceA11y": "Minimum price",
       "maxPriceA11y": "Maximum price",
+      "minLabel": "Min {{symbol}}",
+      "maxLabel": "Max {{symbol}}",
       "minPlaceholder": "0",
       "maxPlaceholder": "Any",
       "popularLabel": "Popular:",
@@ -3883,6 +4489,8 @@
     "empty": {
       "savedTitle": "Nothing saved yet",
       "savedBody": "Tap the heart on anything you like and it lands here.",
+      "savedBodyV2": "Tap the bookmark on a listing to save it here.",
+      "savedPrivacy": "Only you can see your saved items.",
       "wishlistTitle": "Your wishlist is empty",
       "wishlistBody": "Keep the pieces you want to come back to."
     },
@@ -3910,6 +4518,11 @@
       "priceDropsA11y": "Price drops, {{count}} in your closet",
       "endingSoon": "Ending soon · {{count}}",
       "endingSoonA11y": "Ending soon, {{count}} in your closet"
+    },
+    "searches": {
+      "deleteTitle": "Delete saved search?",
+      "deleteBody": "Are you sure you want to delete this saved search?",
+      "deleted": "Saved search deleted"
     }
   },
   "exploreCollection": {
@@ -3926,6 +4539,7 @@
       "following": "Following"
     },
     "tile": {
+      "fallbackTitle": "Look",
       "a11yLabel": "Look by {{handle}}{{verified}}",
       "a11yWithCaption": "{{caption}} by @{{handle}}",
       "verifiedSuffix": ", verified",
@@ -4179,7 +4793,7 @@
       "liveFeed": "Live feed"
     },
     "event": {
-      "currentBid": "Current bid {{bid}}",
+      "currentBid": "Current bid · {{bid}}",
       "endsIn": "Ends in {{time}}",
       "newListing": "New listing",
       "item": "Item",
@@ -4196,7 +4810,12 @@
       "subtitle": "New drops, auctions and price cuts land here.",
       "browseAll": "Browse all"
     },
-    "caughtUp": "You're all caught up"
+    "caughtUp": "You're all caught up",
+    "windows": {
+      "24h": "24h",
+      "7d": "7d",
+      "30d": "30d"
+    }
   },
   "auth": {
     "signIn": {
@@ -4218,7 +4837,16 @@
       "magicLinkLoading": "Signing you in from your email link...",
       "sessionExpired": "You were signed out — your session expired. Sign in again to continue.",
       "dismissError": "Dismiss error",
-      "dismissErrorHint": "Clears the sign-in error so you can try again."
+      "dismissErrorHint": "Clears the sign-in error so you can try again.",
+      "continueWithEmail": "Continue with email",
+      "continueWithEmailHint": "Opens email sign-up",
+      "orSeparator": "or"
+    },
+    "landing": {
+      "headline": "Resale meets investment.",
+      "support": "Independent sellers, live auctions, shared ownership.",
+      "devBypass": "Developer sign-in (seed_u1)",
+      "devBypassHint": "Signs in as the seeded developer account for UI testing"
     },
     "legal": {
       "terms": "terms",
@@ -4286,7 +4914,19 @@
       "sendMagicFailed": "Unable to send magic link right now.",
       "loginFailed": "Unable to log in right now.",
       "twoFactorContinue": "Enter your authenticator code (or a recovery code) to continue.",
-      "twoFactorRequired": "Two-factor authentication is required. Enter the code from your authenticator app to continue."
+      "twoFactorRequired": "Two-factor authentication is required. Enter the code from your authenticator app to continue.",
+      "welcomeTitle": "Welcome back",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
+    },
+    "signUp": {
+      "passwordReqLength": "At least 8 characters",
+      "passwordReqNumber": "A number",
+      "passwordReqSymbol": "A symbol",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "loginLink": "Log in",
+      "loginLinkHint": "Sign in to the existing account instead"
     },
     "validation": {
       "fillBoth": "Fill in both email and password.",
@@ -5179,6 +5819,8 @@
       "retry": "Retry"
     },
     "feed": {
+      "pillAll": "All",
+      "pillNew": "New",
       "moduleLooks": "Looks",
       "modulePosters": "Posters",
       "moduleMoodboards": "Moodboards",
@@ -5197,6 +5839,7 @@
       "curatedCollections": "Curated collections",
       "editorialHint": "Read the full story",
       "categoryFilterA11y": "Filter by {{label}}{{personalized}}",
+      "categoryBarA11y": "Discovery categories",
       "personalized": ", personalized",
       "unavailable": "Discovery content is temporarily unavailable."
     },
@@ -5207,7 +5850,12 @@
       "verifiedCreator": "Verified creator",
       "openLook": "Opens the look",
       "openPoster": "Opens the poster",
-      "openMoodboard": "Opens the moodboard"
+      "openMoodboard": "Opens the moodboard",
+      "lookA11y": "{{title}}, look by {{creator}}",
+      "lookA11yVerified": "{{title}}, look by {{creator}}, verified creator",
+      "posterA11y": "Poster by {{creator}}",
+      "posterA11yVerified": "Poster by {{creator}}, verified creator",
+      "moodboardA11y": "{{title}}, moodboard by {{curator}}"
     },
     "collection": {
       "a11y": "Collection: {{title}}"
@@ -5702,7 +6350,10 @@
       "storyDeleted": "Story deleted",
       "textStory": "Text story",
       "title": "My Poster Archive",
-      "weeksAgo": "{{count}}w ago"
+      "weeksAgo": "{{count}}w ago",
+      "newHighlight": "New",
+      "newHighlightA11y": "New highlight",
+      "newHighlightHint": "Create a highlight from your story frames"
     },
     "highlight": {
       "closeHint": "Closes the highlight viewer",
@@ -6300,28 +6951,6 @@
       "dropped": "The connection dropped. The enhancement may still be processing.",
       "retry": "Retry safely"
     },
-    "compare": {
-      "photoPreview": "Photo preview",
-      "photoWithState": "Comparison photo. {{description}}.",
-      "description": "{{before}}% before, {{after}}% after",
-      "before": "Before",
-      "after": "After",
-      "split": "Split",
-      "beforeView": "Before view",
-      "splitView": "Split view",
-      "afterView": "After view",
-      "beforeHint": "Show the original photo",
-      "splitHint": "Show a 50/50 split",
-      "afterHint": "Show the enhanced photo",
-      "slider": "Before and after comparison slider",
-      "showMoreAfter": "Show more after",
-      "showMoreBefore": "Show more before",
-      "showBefore": "Show Before",
-      "showAfter": "Show After",
-      "showOriginalA11y": "Show original photo",
-      "showEnhancedA11y": "Show enhanced photo",
-      "announce": "Enhancement complete: {{label}}. {{summary}} Use the slider or buttons to compare before and after."
-    },
     "actions": {
       "cancel": "Cancel",
       "cancelEnhancement": "Cancel enhancement",
@@ -6340,20 +6969,210 @@
     "presetA11y": "Preset: {{label}}",
     "background": "Background",
     "backgroundA11y": "Background: {{label}}",
-    "sceneCategoryA11y": "Category: {{category}}"
+    "sceneCategoryA11y": "Category: {{category}}",
+    "compareView": {
+      "photoPreview": "Photo preview",
+      "photoWithState": "Comparison photo. {{description}}.",
+      "description": "{{before}}% before, {{after}}% after",
+      "before": "Before",
+      "after": "After",
+      "beforeView": "Before view",
+      "afterView": "After view",
+      "beforeHint": "Show the original photo",
+      "afterHint": "Show the enhanced photo",
+      "slider": "Before and after comparison slider",
+      "showMoreAfter": "Show more after",
+      "showMoreBefore": "Show more before",
+      "showBefore": "Show Before",
+      "showAfter": "Show After",
+      "showOriginalA11y": "Show original photo",
+      "showEnhancedA11y": "Show enhanced photo",
+      "announce": "Enhancement complete: {{label}}. {{summary}} Use the slider or buttons to compare before and after.",
+      "center": "Split",
+      "centerView": "Split view",
+      "centerHint": "Show a 50/50 split"
+    }
   },
   "ageGate": {
-      "statement": "You must be 18 or older to use Thryftverse.",
-      "declaration": "A self-declaration stored on your device. Some features may require age verification later.",
-      "confirm": "I'm 18 or older",
-      "confirmLabel": "Confirm I am 18 or older",
-      "confirmHint": "Confirms you are at least 18 and continues to the marketplace",
-      "under": "I'm under 18",
-      "underLabel": "Tell us you are under 18",
-      "underHint": "Indicates you are below the required age",
-      "deniedTitle": "Thryftverse is for ages 18 and over",
-      "deniedBody": "This app is only available to people aged 18 and over.",
-      "close": "Close app",
-      "iosCloseHint": "Swipe up from the bottom of the screen to close the app."
+    "statement": "You must be 18 or older to use Thryftverse.",
+    "declaration": "A self-declaration stored on your device. Some features may require age verification later.",
+    "confirm": "I'm 18 or older",
+    "confirmLabel": "Confirm I am 18 or older",
+    "confirmHint": "Confirms you are at least 18 and continues to the marketplace",
+    "under": "I'm under 18",
+    "underLabel": "Tell us you are under 18",
+    "underHint": "Indicates you are below the required age",
+    "deniedTitle": "Thryftverse is for ages 18 and over",
+    "deniedBody": "This app is only available to people aged 18 and over.",
+    "close": "Close app",
+    "iosCloseHint": "Swipe up from the bottom of the screen to close the app."
+  },
+  "lookDetail": {
+    "lens": {
+      "a11y": "Search visually similar items",
+      "hint": "Opens visual search with this photo"
+    },
+    "explore": {
+      "filterAll": "All",
+      "filterAllA11y": "Show all related looks",
+      "filterTagA11y": "Filter related looks by {{tag}}",
+      "filterRailA11y": "Filter related looks",
+      "filteredEmpty": "No matches for {{tag}} in these looks. Try a different filter.",
+      "resetFilter": "Reset {{tag}}",
+      "resetFilterA11y": "Reset the {{tag}} filter"
+    }
+  },
+  "collection": {
+    "sections": {
+      "other": "Everything else"
+    }
+  },
+  "preview": {
+    "footer": {
+      "backToEdit": "Back to edit",
+      "returnToPublish": "Return to publish",
+      "returnToSave": "Return to save"
+    }
+  },
+  "inventory": {
+    "tabs": {
+      "all": "All",
+      "active": "Active",
+      "offers": "Offers",
+      "paused": "Paused",
+      "draft": "Draft",
+      "underReview": "Under review",
+      "sold": "Sold",
+      "withCount": "{{label}} ({{count}})"
+    },
+    "search": {
+      "placeholder": "Search title, brand or category",
+      "a11yLabel": "Search your listings",
+      "clear": "Clear search"
+    },
+    "sort": {
+      "label": "Sort",
+      "newlyListed": "Newly listed",
+      "oldest": "Oldest listings",
+      "recentlyUpdated": "Recently updated",
+      "priceHigh": "Highest price",
+      "priceLow": "Lowest price",
+      "endingSoonest": "Ending soonest",
+      "mostWatchers": "Most watchers"
+    },
+    "summary": {
+      "items": "Items",
+      "active": "Active",
+      "sold": "Sold",
+      "paused": "Paused",
+      "value": "Value",
+      "partialNote": "Counts for loaded items"
+    },
+    "retry": "Retry",
+    "a11y": {
+      "retryLoadMore": "Retry loading more",
+      "sortBy": "Sort by {{option}}",
+      "tabWithCount": "{{label}}, {{count}} listings",
+      "rowToggleSelection": "Toggle selection",
+      "rowOpenDetails": "Open listing details",
+      "selectListing": "Select listing",
+      "deselectListing": "Deselect listing",
+      "rowActions": "More actions for {{title}}",
+      "watchers": "{{count}} watching",
+      "saves": "{{count}} saves",
+      "pendingOffers": "{{count}} pending offers"
+    },
+    "row": {
+      "bidCount": "{{count}} bids",
+      "ended": "Ended",
+      "endsInMin": "{{count}}m left",
+      "endsInHours": "{{count}}h left",
+      "endsInDays": "{{count}}d left",
+      "updated": "Updated {{date}}",
+      "promoActive": "Sponsored",
+      "promoPaused": "Promo paused",
+      "promoEnded": "Promo ended",
+      "promoExhausted": "Promo budget spent"
+    },
+    "bulk": {
+      "selectAll": "Select All",
+      "deselectAll": "Clear selection",
+      "allSelected": "All selected",
+      "done": "Done",
+      "selectedCount": "{{selected}} of {{total}} selected",
+      "edit": "Edit",
+      "pause": "Pause",
+      "resume": "Resume",
+      "delete": "Delete",
+      "a11yEdit": "Edit selected listings",
+      "a11yPause": "Pause selected listings",
+      "a11yResume": "Resume selected listings",
+      "a11yDelete": "Delete selected listings"
+    },
+    "actions": {
+      "edit": "Edit",
+      "pause": "Pause",
+      "resume": "Resume",
+      "sellSimilar": "Sell similar",
+      "promote": "Promote",
+      "deleteDraft": "Delete draft",
+      "endListing": "End listing"
+    },
+    "empty": {
+      "all": "You don't have any listings.",
+      "active": "You don't have any active items.",
+      "offers": "No pending offers",
+      "paused": "You don't have any paused listings.",
+      "draft": "You don't have any drafts.",
+      "underReview": "No listings under review",
+      "sold": "You don't have any sold listings.",
+      "startListing": "Start a listing"
+    },
+    "bulkEdit": {
+      "title_one": "Edit {{count}} listing",
+      "title_other": "Edit {{count}} listings",
+      "subtitle": "Only the fields you change are applied.",
+      "priceSection": "Price",
+      "compareAtSection": "Compare-at price",
+      "shippingMethodSection": "Shipping method",
+      "shippingPayerSection": "Shipping paid by",
+      "optNoChange": "No change",
+      "optSet": "Set",
+      "optStandard": "Standard",
+      "optExpress": "Express",
+      "optBuyer": "Buyer",
+      "optSeller": "Seller",
+      "newPriceLabel": "New price (£)",
+      "percentLabel": "Percent (%)",
+      "percentPlaceholder": "e.g. 10",
+      "originalPriceLabel": "Original price (£)",
+      "originalPriceHelper": "Shown crossed out next to the sale price.",
+      "priceHelperSet": "Sets every selected listing to this price.",
+      "priceHelperPct": "Applied to each listing's current price.",
+      "apply_one": "Apply to {{count}} listing",
+      "apply_other": "Apply to {{count}} listings",
+      "applyA11y": "Apply changes to {{count}} listings",
+      "cancel": "Cancel",
+      "cancelA11y": "Cancel bulk edit",
+      "done": "Done",
+      "closeResultsA11y": "Close edit results",
+      "resultUpdated_one": "{{count}} updated",
+      "resultUpdated_other": "{{count}} updated",
+      "resultFailed_one": "{{count}} failed",
+      "resultFailed_other": "{{count}} failed",
+      "resultSkipped_one": "{{count}} skipped",
+      "resultSkipped_other": "{{count}} skipped",
+      "skippedPrefix": "Skipped — {{reason}}",
+      "skipPriceUnavailable": "Current price unavailable",
+      "skipNothingToChange": "Nothing to change",
+      "errorInvalid": "Check the values you entered — prices must be valid amounts.",
+      "errorAllSkipped": "Nothing to apply — every selected listing was skipped.",
+      "reasonNotFound": "Listing no longer exists",
+      "reasonForbidden": "Not your listing",
+      "reasonInvalidPatch": "Value failed validation",
+      "reasonEmptyPatch": "Nothing to change",
+      "reasonServerError": "Server error — retry",
+      "reasonUnknown": "Unknown error"
+    }
   }
 }

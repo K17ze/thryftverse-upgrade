@@ -34,14 +34,22 @@ import {
   exportVideo as exportVideoNative,
   cancelVideoExport as cancelNativeVideoExport,
   type VideoExportError,
+  type VideoExportRequest,
 } from '../../../modules/thryft-video-export/src';
 import type { CreatorDocument } from '../core/projectStore/composition';
 import { LOOK_DEFAULT_ASPECT_RATIO } from '../core/projectStore/composition';
 import {
   buildSingleClipVideoRequest,
   planSingleClipVideo,
+  yieldToUi,
   type OnDeviceVideoSaveCause,
 } from './videoExportAdapter';
+import {
+  getExportability,
+  exportRefusal,
+  type ExportabilityBlock,
+  type ExportRefusal,
+} from './exportability';
 import {
   canRenderStaticLayers,
   ImageExportCapabilityError,
@@ -287,8 +295,8 @@ export function imageSaveFailureCopy(
 }
 
 export interface ExportOptions {
-  /** Quality tier for the export. */
-  quality: 'feed' | 'hd';
+  /** Quality tier for the export. Defaults to 'feed' when omitted. */
+  quality?: 'feed' | 'hd';
   /** Called with progress 0..1 during export. */
   onProgress?: (progress: number) => void;
   /** Optional stable job id — pass one to make `cancelExport(jobId)` reachable. */
@@ -314,6 +322,10 @@ export interface ExportedImageResult {
  * Export a single page (poster/look) to an image file via Skia offscreen
  * surface. Returns the local file URI.
  *
+ * The exportability gate runs before any render work — a page that is not
+ * part of this document is refused up front with a typed `ExportRefusal`
+ * (`{ type: 'not_exportable' }`), not discovered mid-render.
+ *
  * Falls back to null if the native module is not available — the caller
  * should use the source media directly in that case.
  */
@@ -322,6 +334,15 @@ export async function exportDocumentImage(
   pageId: string,
   options?: ExportOptions,
 ): Promise<ExportedImageResult | null> {
+  const gate = getExportability(document, { kind: 'image', pageId });
+  if (!gate.exportable) throw exportRefusal(gate.block);
+
+  // Cooperative yield at the render boundary (the
+  // SNAP_EDITOR_EXPORT_SPLIT_YIELD_ENABLED analog): the caller has just
+  // paused playback and may be presenting export UI — that frame gets to
+  // paint before the render claims the JS thread.
+  await yieldToUi();
+
   const intent = options?.quality === 'hd'
     ? { ...LOOK_CARD_INTENT, maxWidth: 1920, maxHeight: 2400 }
     : LOOK_CARD_INTENT;
@@ -387,7 +408,11 @@ export type VideoSaveError =
   | VideoExportError
   /** The single-clip contract cannot express this composition. `cause` names
    *  which rule declined it; the full-document render is the path that can. */
-  | { type: 'not_supported'; cause: OnDeviceVideoSaveCause };
+  | { type: 'not_supported'; cause: OnDeviceVideoSaveCause }
+  /** The exportability gate refused the document itself — a fact about the
+   *  composition (no pages, a clip that projects to nothing, a clip over the
+   *  per-clip duration ceiling), not about the device or the contract. */
+  | ExportRefusal;
 
 function isVideoSaveError(error: unknown): error is VideoSaveError {
   return typeof error === 'object' && error !== null && 'type' in error
@@ -397,7 +422,10 @@ function isVideoSaveError(error: unknown): error is VideoSaveError {
 /** Why the on-device path is not available for this composition right now. */
 export type OnDeviceVideoSaveBlock =
   | { kind: 'composition'; cause: OnDeviceVideoSaveCause }
-  | { kind: 'module_not_available' };
+  | { kind: 'module_not_available' }
+  /** The exportability gate refused the document — the composition itself
+   *  is not in a renderable state, whichever pipeline would run it. */
+  | { kind: 'not_exportable'; block: ExportabilityBlock };
 
 export interface OnDeviceVideoSaveSupport {
   supported: boolean;
@@ -443,6 +471,14 @@ export function describeOnDeviceVideoSave(
   document: CreatorDocument,
   pageId: string,
 ): OnDeviceVideoSaveSupport {
+  // Exportability first — the gate answers "may this document be rendered
+  // at all" before either the pipeline or the contract is consulted. A
+  // clip that projects past the duration ceiling is refused here, while
+  // the save is still an offer, not inside the encoder.
+  const gate = getExportability(document, { kind: 'video' });
+  if (!gate.exportable) {
+    return { supported: false, block: { kind: 'not_exportable', block: gate.block } };
+  }
   if (!isThryftVideoExportAvailable()) {
     return { supported: false, block: { kind: 'module_not_available' } };
   }
@@ -451,6 +487,12 @@ export function describeOnDeviceVideoSave(
     return { supported: false, block: { kind: 'composition', cause: plan.cause } };
   }
   return { supported: true };
+}
+
+function blockToVideoSaveError(block: OnDeviceVideoSaveBlock): VideoSaveError {
+  if (block.kind === 'composition') return { type: 'not_supported', cause: block.cause };
+  if (block.kind === 'not_exportable') return exportRefusal(block.block);
+  return { type: 'unsupported' };
 }
 
 export interface StartedVideoSave {
@@ -466,48 +508,95 @@ export interface StartedVideoSave {
   jobId: string;
 }
 
+// ── Prepare/commit seam (`exportSnapForPreupload` parity) ──────────
+//
+// The save has two honest halves, and they are separable because the work
+// really is separable:
+//
+//   - `prepareOnDeviceVideoSave` is the `prepareExportData` stage: gate,
+//     plan, size, and the expensive part — rasterising the overlay stack
+//     to a full-frame PNG — with a frozen `VideoExportRequest` as its
+//     output. A surface may run it early (while a save/send sheet is on
+//     screen, before the user commits) so the commit is only the encode.
+//   - `startPreparedVideoSave` is the `exportSnap` stage: it hands the
+//     prepared request to the native pipeline and reports real progress.
+//
+// `startOnDeviceVideoSave` remains the one-call convenience: prepare then
+// start, composed, with the same cancellation semantics at every stage.
+//
+// What this seam deliberately is NOT: a two-stage upload. Publishing
+// uploads source media + the document and the backend renders the
+// artifact — there is no endpoint that accepts a client-rendered file as
+// the publication's media, so no pre-upload wiring exists to hang on
+// this. That is a backend contract gap, not a hidden stage.
+
+/** The frozen output of the prepare stage — safe to hold until commit. */
+export interface PreparedVideoSave {
+  /** The built native request: source clip, authored edits, rasterised
+   *  overlays, output sizing, and the session id cancellation keys by. */
+  request: VideoExportRequest;
+  /** The id the native pipeline keys progress and cancellation by. */
+  jobId: string;
+}
+
+export type PrepareVideoSaveResult =
+  | { ok: true; prepared: PreparedVideoSave }
+  | { ok: false; error: VideoSaveError };
+
 /**
- * Start a video save this interface can watch and stop.
- *
- * `onProgress` receives the real 0..1 the native session reports; the module
- * caps it below 1 until the output file itself has been verified, and 1.0
- * means "a verified file is on its way to you", not "the encoder said it is
- * nearly done".
+ * Run the prepare stage of an on-device video save: exportability gate,
+ * single-clip plan, output sizing, overlay rasterisation. Resolves with a
+ * frozen request, or with the typed reason the save cannot proceed —
+ * never throws for a refusal.
  */
-export function startOnDeviceVideoSave(
+export async function prepareOnDeviceVideoSave(
   document: CreatorDocument,
   pageId: string,
   options?: ExportOptions,
-): StartedVideoSave {
+): Promise<PrepareVideoSaveResult> {
   const jobId = options?.jobId ?? `save-vid-${document.id}-${Date.now()}`;
 
   const support = describeOnDeviceVideoSave(document, pageId);
   if (!support.supported) {
-    const block = support.block ?? { kind: 'module_not_available' };
-    const rejection: VideoSaveError = block.kind === 'composition'
-      ? { type: 'not_supported', cause: block.cause }
-      : { type: 'unsupported' };
-    return {
-      promise: Promise.reject(rejection),
-      cancel: () => {},
-      jobId,
-    };
+    const block = support.block ?? { kind: 'module_not_available' as const };
+    return { ok: false, error: blockToVideoSaveError(block) };
   }
 
   const intent = options?.quality === 'hd' ? MARKETPLACE_HD_INTENT : MARKETPLACE_FEED_INTENT;
   const output = singleClipOutputSize(document, intent);
 
+  const built = await buildSingleClipVideoRequest(document, pageId, output, jobId);
+  if (!built.ok) {
+    return { ok: false, error: { type: 'not_supported', cause: built.cause } };
+  }
+  return { ok: true, prepared: { request: built.request, jobId } };
+}
+
+/**
+ * Commit a prepared video save: hand the frozen request to the native
+ * pipeline and watch it run. Same handle semantics as
+ * `startOnDeviceVideoSave` — real progress, a stop that reaches the
+ * native session, and a stopped save that is never delivered.
+ */
+export function startPreparedVideoSave(
+  prepared: PreparedVideoSave,
+  options?: Pick<ExportOptions, 'onProgress'>,
+): StartedVideoSave {
   let stopped = false;
   let active: { cancel: () => void } | null = null;
 
   const promise = (async (): Promise<ExportedImageResult> => {
-    const built = await buildSingleClipVideoRequest(document, pageId, output, jobId);
-    if (!built.ok) throw { type: 'not_supported', cause: built.cause } satisfies VideoSaveError;
+    // Cooperative yield at the stage boundary (the
+    // SNAP_EDITOR_EXPORT_SPLIT_YIELD_ENABLED analog): prepare may have run
+    // moments ago on the same tick, and the caller's UI — a paused
+    // preview, a progress sheet's first paint — gets a frame before the
+    // encode session starts.
+    await yieldToUi();
     if (stopped) throw { type: 'cancelled' } satisfies VideoSaveError;
 
-    const handle = exportVideoNative(built.request, options?.onProgress);
+    const handle = exportVideoNative(prepared.request, options?.onProgress);
     active = handle;
-    // Stopped while the request was being built: hand it to the pipeline
+    // Stopped while the yield was pending: hand it to the pipeline
     // already-cancelled so the encode is torn down instead of completed.
     if (stopped) handle.cancel();
 
@@ -525,6 +614,53 @@ export function startOnDeviceVideoSave(
     cancel: () => {
       stopped = true;
       if (active) active.cancel();
+      else cancelNativeVideoExport(prepared.jobId);
+    },
+    jobId: prepared.jobId,
+  };
+}
+
+/**
+ * Start a video save this interface can watch and stop.
+ *
+ * `onProgress` receives the real 0..1 the native session reports; the module
+ * caps it below 1 until the output file itself has been verified, and 1.0
+ * means "a verified file is on its way to you", not "the encoder said it is
+ * nearly done".
+ */
+export function startOnDeviceVideoSave(
+  document: CreatorDocument,
+  pageId: string,
+  options?: ExportOptions,
+): StartedVideoSave {
+  const jobId = options?.jobId ?? `save-vid-${document.id}-${Date.now()}`;
+
+  let stopped = false;
+  let commit: StartedVideoSave | null = null;
+
+  const promise = (async (): Promise<ExportedImageResult> => {
+    const prep = await prepareOnDeviceVideoSave(document, pageId, {
+      quality: options?.quality,
+      jobId,
+    });
+    if (!prep.ok) throw prep.error;
+    // Stopped while the request was being prepared — never reach the
+    // encode stage.
+    if (stopped) throw { type: 'cancelled' } satisfies VideoSaveError;
+
+    commit = startPreparedVideoSave(prep.prepared, { onProgress: options?.onProgress });
+    // Stopped between prepare resolving and the commit starting: hand the
+    // encode a session that is already cancelled so it is torn down
+    // instead of completed.
+    if (stopped) commit.cancel();
+    return commit.promise;
+  })();
+
+  return {
+    promise,
+    cancel: () => {
+      stopped = true;
+      if (commit) commit.cancel();
       else cancelNativeVideoExport(jobId);
     },
     jobId,
@@ -535,12 +671,24 @@ export function startOnDeviceVideoSave(
  * Export a video composition to an MP4 file via AVFoundation (iOS) or
  * Media3 Transformer (Android). Returns the local file URI.
  *
+ * The exportability gate runs before any render work — a document with
+ * no media, or a clip that projects outside the per-clip duration bounds,
+ * is refused up front with a typed `ExportRefusal` (`{ type:
+ * 'not_exportable' }`), not discovered mid-render by the encoder.
+ *
  * Falls back to null if the native module is not available.
  */
 export async function exportDocumentVideo(
   document: CreatorDocument,
   options?: ExportOptions,
 ): Promise<ExportedImageResult | null> {
+  const gate = getExportability(document, { kind: 'video' });
+  if (!gate.exportable) throw exportRefusal(gate.block);
+
+  // Same render-boundary yield as the image path — a paused preview and
+  // any export UI paint before the pipeline is asked for anything.
+  await yieldToUi();
+
   const intent = options?.quality === 'hd' ? MARKETPLACE_HD_INTENT : MARKETPLACE_FEED_INTENT;
   const jobId = options?.jobId ?? `export-vid-${document.id}-${Date.now()}`;
 
@@ -604,7 +752,17 @@ export async function exportThumbnail(
   document: CreatorDocument,
   pageId: string,
   onProgress?: (progress: number) => void,
+  /* A frame that contains a sticker card is drawn in the colours the document is
+   * painted with; a thumbnail of one is no exception. Callers that have no card
+   * in the frame pass nothing. */
+  palette?: OverlayPalette,
 ): Promise<ExportedImageResult | null> {
+  const gate = getExportability(document, { kind: 'image', pageId });
+  if (!gate.exportable) throw exportRefusal(gate.block);
+
+  // Render-boundary yield — see `exportDocumentImage`.
+  await yieldToUi();
+
   const jobId = `export-thumb-${document.id}-${Date.now()}`;
 
   // ── Native path ──
@@ -633,6 +791,7 @@ export async function exportThumbnail(
       THUMBNAIL_INTENT,
       jobId,
       onProgress,
+      palette,
     );
     return {
       uri: result.uri,

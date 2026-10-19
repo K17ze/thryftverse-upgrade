@@ -11,6 +11,7 @@ import { useHaptic } from '../../hooks/useHaptic';
 import { useConnectivity } from '../../hooks/useConnectivity';
 import { KeyboardAwareScrollView, KeyboardStickyView } from '../../platform/keyboard/KeyboardProvider';
 import { createPublishStyles as createStyles } from './CreatorPublishStyles';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 export function PublishReview({
   document, onPublish, onSaveDraft, onOpenPreview,
 }: {
@@ -21,6 +22,7 @@ export function PublishReview({
 }) {
   const { updateMetadata } = useCreator();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
@@ -42,9 +44,9 @@ export function PublishReview({
 
   const validateCaption = useCallback(() => {
     const invalid = captionRequired && document.metadata.caption.trim().length === 0;
-    setCaptionError(invalid ? 'Add a caption before sharing.' : '');
+    setCaptionError(invalid ? t('publish.review.captionErrorRequired') : '');
     return !invalid;
-  }, [captionRequired, document.metadata.caption]);
+  }, [captionRequired, document.metadata.caption, t]);
 
   // ── Publish scheduling ────────────────────────────────────────────
   // `metadata.scheduledFor` is the contract: the workflow creates a
@@ -68,8 +70,8 @@ export function PublishReview({
 
   const scheduleError = useMemo(() => {
     if (!scheduledDate) return '';
-    return scheduledDate.getTime() <= Date.now() ? 'Pick a time in the future.' : '';
-  }, [scheduledDate]);
+    return scheduledDate.getTime() <= Date.now() ? t('publish.review.pickFutureTime') : '';
+  }, [scheduledDate, t]);
 
   const formattedSchedule = useMemo(() => {
     if (!scheduledDate) return '';
@@ -104,8 +106,8 @@ export function PublishReview({
             onPress={onOpenPreview}
             disabled={!onOpenPreview}
             style={({ pressed }) => [styles.coverPreview, { width: previewWidth, height: previewHeight, opacity: pressed ? 0.86 : 1 }]}
-            accessibilityLabel={isMultiPage ? `Preview page ${coverPageIndex + 1} of ${document.pages.length}` : 'Preview composition'}
-            accessibilityHint={onOpenPreview ? 'Opens the full-screen preview' : undefined}
+            accessibilityLabel={isMultiPage ? t('publish.review.previewPage', { index: coverPageIndex + 1, count: document.pages.length }) : t('publish.review.previewComposition')}
+            accessibilityHint={onOpenPreview ? t('publish.review.previewOpenHint') : undefined}
             accessibilityRole={onOpenPreview ? 'button' : 'image'}
             accessibilityState={{ disabled: !onOpenPreview }}
           
@@ -113,21 +115,21 @@ export function PublishReview({
             {coverPage && <CreatorCanvas document={document} page={coverPage} canvasWidth={previewWidth} canvasHeight={previewHeight} mode="preview" />}
             {onOpenPreview && (
               <View style={styles.previewExpand}>
-                <Ionicons name="expand-outline" size={20} color={colors.textPrimary} aria-hidden />
+                <Ionicons name="expand-outline" size={20} color={colors.scrimTextPrimary} aria-hidden />
               </View>
             )}
           </Pressable>
           {isMultiPage && (
             <>
-              <Text style={styles.previewHint}>Cover · Page {coverPageIndex + 1} of {document.pages.length}</Text>
+              <Text style={styles.previewHint}>{t('publish.review.coverPage', { index: coverPageIndex + 1, count: document.pages.length })}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.coverContainer}>
                 {document.pages.map((page, index) => (
                   <Pressable
                     key={page.id}
                     onPress={() => { haptic.selection(); updateMetadata({ coverPageIndex: index }); }}
                     style={({ pressed }) => [styles.coverThumbWrap, coverPageIndex === index && styles.coverThumbActive, { opacity: pressed ? 0.86 : 1 }]}
-                    accessibilityLabel={`Use page ${index + 1} as cover`}
-                    accessibilityHint="Sets this page as the cover"
+                    accessibilityLabel={t('publish.review.usePageAsCover', { index: index + 1 })}
+                    accessibilityHint={t('publish.review.setAsCoverHint')}
                     accessibilityRole="button"
                     accessibilityState={{ selected: coverPageIndex === index }}
                   
@@ -142,14 +144,14 @@ export function PublishReview({
         </View>
 
         <View style={styles.captionHeader}>
-          <Text style={styles.sectionLabel}>Caption{captionRequired ? '' : ' (optional)'}</Text>
-          <Text style={styles.captionCount} accessibilityLabel={`${document.metadata.caption.length} of 2200 characters`}
-          accessibilityHint="Shows the caption character count">{document.metadata.caption.length}/2,200</Text>
+          <Text style={styles.sectionLabel}>{captionRequired ? t('publish.review.captionRequired') : t('publish.review.captionOptional')}</Text>
+          <Text style={styles.captionCount} accessibilityLabel={t('publish.review.captionCountLabel', { count: document.metadata.caption.length })}
+          accessibilityHint={t('publish.review.captionCountHint')}>{document.metadata.caption.length}/2,200</Text>
         </View>
         <TextInput
           ref={captionRef}
           style={[styles.captionInput, captionFocused && { borderColor: colors.brand }, Boolean(captionError) && { borderColor: colors.danger }]}
-          placeholder="Write a caption…"
+          placeholder={t('publish.review.captionPlaceholder')}
           placeholderTextColor={colors.textMuted}
           value={document.metadata.caption}
           onChangeText={(caption) => {
@@ -160,14 +162,14 @@ export function PublishReview({
           onBlur={() => { setCaptionFocused(false); validateCaption(); }}
           multiline
           maxLength={2200}
-          accessibilityLabel={captionRequired ? 'Caption, required' : 'Caption, optional'}
-          accessibilityHint={captionError || 'Up to 2200 characters'}
+          accessibilityLabel={captionRequired ? t('publish.review.captionA11yRequired') : t('publish.review.captionA11yOptional')}
+          accessibilityHint={captionError || t('publish.review.captionLimitHint')}
         />
         {Boolean(captionError) && <Text style={styles.captionErrorText} accessibilityRole="alert" accessibilityLiveRegion="polite">{captionError}</Text>}
 
-        <Text style={styles.sectionLabel}>Audience</Text>
-        <View style={styles.audienceSegment} accessibilityRole="radiogroup" accessibilityLabel="Audience"
-        accessibilityHint="Choose who can view this post">
+        <Text style={styles.sectionLabel}>{t('publish.review.audienceLabel')}</Text>
+        <View style={styles.audienceSegment} accessibilityRole="radiogroup" accessibilityLabel={t('publish.review.audienceLabel')}
+        accessibilityHint={t('publish.review.audienceHint')}>
           {(['public', 'private'] as const).map((option) => {
             const selected = audience === option;
             return (
@@ -175,29 +177,29 @@ export function PublishReview({
                 key={option}
                 onPress={() => { haptic.selection(); updateMetadata({ visibility: option }); }}
                 style={({ pressed }) => [styles.audienceSegmentBtn, selected && styles.audienceSegmentBtnActive, { opacity: pressed ? 0.86 : 1 }]}
-                accessibilityLabel={option === 'public' ? 'Public' : 'Private'}
-                accessibilityHint="Sets the audience to this option"
+                accessibilityLabel={option === 'public' ? t('publish.review.audiencePublic') : t('publish.review.audiencePrivate')}
+                accessibilityHint={t('publish.review.audienceOptionHint')}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected }}
               >
                 <Ionicons name={option === 'public' ? 'globe-outline' : 'lock-closed-outline'} size={20} color={selected ? colors.textInverse : colors.textSecondary} aria-hidden />
-                <Text style={[styles.audienceSegmentText, selected && styles.audienceSegmentTextActive]}>{option === 'public' ? 'Public' : 'Private'}</Text>
+                <Text style={[styles.audienceSegmentText, selected && styles.audienceSegmentTextActive]}>{option === 'public' ? t('publish.review.audiencePublic') : t('publish.review.audiencePrivate')}</Text>
               </Pressable>
             );
           })}
         </View>
-        <Text style={styles.previewHint}>{audience === 'public' ? 'Visible to everyone.' : 'Only you can view this post.'}</Text>
+        <Text style={styles.previewHint}>{audience === 'public' ? t('publish.review.audiencePublicHint') : t('publish.review.audiencePrivateHint')}</Text>
 
         {document.type === 'poster' && (
           <View>
             <View style={styles.publishOptionRow}>
-              <Text style={styles.publishOptionLabel}>Allow replies</Text>
-              <Switch value={document.metadata.allowReplies} onValueChange={(allowReplies) => { haptic.selection(); updateMetadata({ allowReplies }); }} accessibilityLabel="Allow replies"
-              accessibilityHint="Lets viewers reply to this post" trackColor={{ false: colors.border, true: colors.brand }} thumbColor={colors.surface} />
+              <Text style={styles.publishOptionLabel}>{t('publish.review.allowReplies')}</Text>
+              <Switch value={document.metadata.allowReplies} onValueChange={(allowReplies) => { haptic.selection(); updateMetadata({ allowReplies }); }} accessibilityLabel={t('publish.review.allowReplies')}
+              accessibilityHint={t('publish.review.allowRepliesHint')} trackColor={{ false: colors.border, true: colors.brand }} thumbColor={colors.surface} />
             </View>
             <View style={styles.publishOptionRow}>
-              <Text style={styles.publishOptionLabel}>Allow reactions</Text>
-              <Switch value={document.metadata.allowReactions} onValueChange={(allowReactions) => { haptic.selection(); updateMetadata({ allowReactions }); }} accessibilityLabel="Allow reactions" accessibilityHint="Lets viewers react to this post" trackColor={{ false: colors.border, true: colors.brand }} thumbColor={colors.surface} />
+              <Text style={styles.publishOptionLabel}>{t('publish.review.allowReactions')}</Text>
+              <Switch value={document.metadata.allowReactions} onValueChange={(allowReactions) => { haptic.selection(); updateMetadata({ allowReactions }); }} accessibilityLabel={t('publish.review.allowReactions')} accessibilityHint={t('publish.review.allowReactionsHint')} trackColor={{ false: colors.border, true: colors.brand }} thumbColor={colors.surface} />
             </View>
           </View>
         )}
@@ -205,9 +207,9 @@ export function PublishReview({
         {/* Publish time — "Now" or a scheduled slot. The schedule path is
             server-owned (worker publishes at dueAt); this control only sets
             `metadata.scheduledFor`, which the publish workflow reads. */}
-        <Text style={styles.sectionLabel}>Publish time</Text>
-        <View style={styles.audienceSegment} accessibilityRole="radiogroup" accessibilityLabel="Publish time"
-        accessibilityHint="Choose when the post goes live">
+        <Text style={styles.sectionLabel}>{t('publish.review.publishTime')}</Text>
+        <View style={styles.audienceSegment} accessibilityRole="radiogroup" accessibilityLabel={t('publish.review.publishTime')}
+        accessibilityHint={t('publish.review.publishTimeHint')}>
           {(['now', 'later'] as const).map((option) => {
             const selected = (option === 'later') === isScheduled;
             return (
@@ -223,13 +225,13 @@ export function PublishReview({
                   }
                 }}
                 style={({ pressed }) => [styles.audienceSegmentBtn, selected && styles.audienceSegmentBtnActive, { opacity: pressed ? 0.86 : 1 }]}
-                accessibilityLabel={option === 'now' ? 'Share now' : 'Schedule for later'}
-                accessibilityHint="Sets the publish timing"
+                accessibilityLabel={option === 'now' ? t('publish.review.shareNow') : t('publish.review.scheduleForLater')}
+                accessibilityHint={t('publish.review.timingHint')}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected }}
               >
                 <Ionicons name={option === 'now' ? 'send-outline' : 'time-outline'} size={20} color={selected ? colors.textInverse : colors.textSecondary} aria-hidden />
-                <Text style={[styles.audienceSegmentText, selected && styles.audienceSegmentTextActive]}>{option === 'now' ? 'Now' : 'Later'}</Text>
+                <Text style={[styles.audienceSegmentText, selected && styles.audienceSegmentTextActive]}>{option === 'now' ? t('publish.review.now') : t('publish.review.later')}</Text>
               </Pressable>
             );
           })}
@@ -241,13 +243,13 @@ export function PublishReview({
               mode="datetime"
               minDate={new Date(Date.now() + 5 * 60 * 1000)}
               maxDate={new Date(Date.now() + 75 * 24 * 60 * 60 * 1000)}
-              label="Publish at"
+              label={t('publish.review.publishAt')}
               onChange={handleSchedulePick}
             />
             {scheduleError ? (
               <Text style={styles.captionErrorText} accessibilityRole="alert">{scheduleError}</Text>
             ) : (
-              <Text style={styles.previewHint}>Goes live {formattedSchedule}</Text>
+              <Text style={styles.previewHint}>{t('publish.review.goesLive', { time: formattedSchedule })}</Text>
             )}
           </View>
         )}
@@ -255,20 +257,20 @@ export function PublishReview({
 
       <KeyboardStickyView>
         <View style={styles.stickyFooter} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
-          {isOffline && <Text style={styles.offlineBannerText} accessibilityLiveRegion="polite">You're offline. Save a draft and share when you're connected.</Text>}
+          {isOffline && <Text style={styles.offlineBannerText} accessibilityLiveRegion="polite">{t('publish.review.offlineBanner')}</Text>}
           <PressScale
             onPress={handlePublish}
             disabled={isOffline}
             style={[styles.publishBtn, isOffline ? styles.publishBtnDisabled : {}]}
-            accessibilityLabel={isScheduled ? 'Schedule post' : 'Share'}
-            accessibilityHint={isScheduled ? `Schedules the post for ${formattedSchedule}` : (audience === 'public' ? 'Publishes for everyone to view' : 'Publishes privately, visible only to you')}
+            accessibilityLabel={isScheduled ? t('publish.review.schedulePost') : t('common:buttons.share')}
+            accessibilityHint={isScheduled ? t('publish.review.schedulePostHint', { time: formattedSchedule }) : (audience === 'public' ? t('publish.review.sharePublicHint') : t('publish.review.sharePrivateHint'))}
             accessibilityState={{ disabled: isOffline }}
             scale={0.98}
           >
-            <Text style={styles.publishBtnText}>{isScheduled ? 'Schedule' : 'Share'}</Text>
+            <Text style={styles.publishBtnText}>{isScheduled ? t('publish.review.schedule') : t('common:buttons.share')}</Text>
           </PressScale>
-          <Pressable onPress={() => { Keyboard.dismiss(); void onSaveDraft(); }} style={({ pressed }) => [styles.draftBtn, { opacity: pressed ? 0.7 : 1 }]} accessibilityLabel="Save as draft" accessibilityHint="Saves without publishing" accessibilityRole="button">
-            <Text style={styles.draftBtnText}>Save draft</Text>
+          <Pressable onPress={() => { Keyboard.dismiss(); void onSaveDraft(); }} style={({ pressed }) => [styles.draftBtn, { opacity: pressed ? 0.7 : 1 }]} accessibilityLabel={t('publish.review.saveDraft')} accessibilityHint={t('publish.review.saveDraftHint')} accessibilityRole="button">
+            <Text style={styles.draftBtnText}>{t('publish.review.saveDraft')}</Text>
           </Pressable>
         </View>
       </KeyboardStickyView>

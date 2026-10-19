@@ -1,7 +1,8 @@
 import React from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Space, FontFamily, Radius } from '../../../theme/designTokens';
+import { Control, FontFamily, HitSlop, Radius, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { formatCoOwnIze } from '../../../utils/currency';
@@ -201,6 +202,34 @@ export function AssetMarketSection({
 
   // Reference vs execution price semantics (spec 03_COOWN §2)
   const lastExecutionPriceGbp = asset.marketSnapshot?.lastExecutionPriceGbp ?? null;
+
+  // Age of the last settled execution — lets the ladder's spread band
+  // print "Last 12.34 · 2h ago" instead of a bare price.
+  const lastExecutionAgeSeconds = React.useMemo(() => {
+    const iso = snapshot?.lastExecutionAt;
+    if (!iso) return null;
+    const t = new Date(iso).getTime();
+    if (!Number.isFinite(t)) return null;
+    return Math.max(0, Math.floor((Date.now() - t) / 1000));
+  }, [snapshot?.lastExecutionAt]);
+
+  // Price levels where the viewer has a resting order — fed to the ladder
+  // so it can mark "your" levels (Binance/Polymarket own-order marker
+  // convention). Only open/partially_filled orders mark the book; the
+  // resting price is the order's quoted unit price, same field the
+  // open-orders panel displays.
+  const yourLevelPrices = React.useMemo(() => {
+    const bidPrices: number[] = [];
+    const askPrices: number[] = [];
+    for (const order of yourOpenOrders ?? []) {
+      if (order.status !== 'open' && order.status !== 'partially_filled') continue;
+      const price = order.unitPriceGbp;
+      if (typeof price !== 'number' || !Number.isFinite(price)) continue;
+      if (order.action === 'sell-units') askPrices.push(price);
+      else bidPrices.push(price);
+    }
+    return { bidPrices, askPrices };
+  }, [yourOpenOrders]);
 
   // ── Quote freshness stamp — the age of the data actually rendered ──
   // Prefer the book's serverTimestamp (transport truth), then the market
@@ -475,12 +504,17 @@ export function AssetMarketSection({
         </View>
         <Pressable
           onPress={onOpenPriceAlert}
-          hitSlop={8}
+          hitSlop={HitSlop.around(14)}
           style={({ pressed }) => [styles.alertActionBtn, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
           accessibilityLabel="Set price alert"
         >
-          <Ionicons name="notifications-outline" size={14} color={colors.brand} />
+          <AppIcon
+            name="notifications-outline"
+            size={IconSize.xs}
+            color={colors.brand}
+            decorative
+          />
           <Text style={[styles.alertActionText, { color: colors.brand }]}>Alert</Text>
         </Pressable>
       </View>
@@ -633,6 +667,10 @@ export function AssetMarketSection({
                   asks={mappedAsks}
                   mode={lifecycleState === 'secondaryTrading' ? 'continuous' : 'call_auction'}
                   onSelectLevel={onSelectOrderBookLevel}
+                  lastPrice={lastExecutionPriceGbp ?? undefined}
+                  lastAgeSeconds={lastExecutionAgeSeconds}
+                  yourBidPrices={yourLevelPrices.bidPrices}
+                  yourAskPrices={yourLevelPrices.askPrices}
                   embedded
                 />
               </View>
@@ -833,7 +871,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.xs,
     paddingHorizontal: Space.xs,
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
   },
   orderBookTabText: {
@@ -867,7 +905,7 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.medium,
   },
   alertActionBtn: {
-    minHeight: 44,
+    minHeight: Control.row,
     paddingHorizontal: Space.sm,
     flexDirection: 'row',
     alignItems: 'center',
@@ -892,7 +930,7 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.metaCopy.lineHeight,
   },
   retryLink: {
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
     marginTop: Space.xs,
     alignSelf: 'flex-start',
@@ -1131,7 +1169,7 @@ const styles = StyleSheet.create({
   openOrderLeading: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.xsSm,
     minWidth: 90,
   },
   sideDot: {

@@ -6,6 +6,7 @@ import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ThemeColors } from '../../../theme/ThemeContext';
+import { HitSlop } from '../../../theme/designTokens';
 import type { createStyles } from './folderOrganizeStyles';
 
 interface OrganizeHeaderProps {
@@ -26,7 +27,7 @@ export function OrganizeHeader({ title, closeLabel, onClose, closeIcon, styles, 
         accessibilityLabel={closeLabel}
         accessibilityHint="Closes this sheet"
         accessibilityRole="button"
-        hitSlop={8}
+        hitSlop={HitSlop.around(22)}
       >
         <Ionicons name={closeIcon} size={22} color={closeIcon === 'checkmark' ? colors.brand : colors.textPrimary} />
       </Pressable>

@@ -1,0 +1,188 @@
+import React, { useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useAppTheme } from '../../theme/ThemeContext';
+import { Space, Control } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
+import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon, type AppIconProps } from '../common/AppIcon';
+import { ActionSheet } from '../sheets';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import type { ListingApiItem } from '../../services/listingsApi';
+import type { SellerPromotion } from '../../services/promotionsApi';
+import { listingRowActions } from '../../hooks/inventory/types';
+
+interface RowAction {
+  key: string;
+  label: string;
+  icon: NonNullable<AppIconProps['name']>;
+  danger?: boolean;
+  onPress: () => void;
+}
+
+export interface InventoryRowActionsSheetProps {
+  /** The listing the sheet targets — null closes the sheet. */
+  listing: ListingApiItem | null;
+  /** Live promotion on the target row, if any — suppresses a Promote verb
+   *  that would dead-end on an already-promoted listing. */
+  promotion?: SellerPromotion | null;
+  onDismiss: () => void;
+  onEdit: (item: ListingApiItem) => void;
+  onTogglePause: (item: ListingApiItem) => void;
+  onSellSimilar: (item: ListingApiItem) => void;
+  onPromote?: (item: ListingApiItem) => void;
+  onDelete: (item: ListingApiItem) => void;
+}
+
+/**
+ * Row overflow menu — eBay `seller_hub_lists_action_*` grammar:
+ * Edit · Pause/Resume · Sell similar · Promote · End listing/Delete.
+ * Every verb is gated on the listing's real lifecycle position (client
+ * mirror of LISTING_STATUS_TRANSITIONS) so no action can dead-end in a
+ * rejected transition.
+ */
+export function InventoryRowActionsSheet({
+  listing,
+  promotion,
+  onDismiss,
+  onEdit,
+  onTogglePause,
+  onSellSimilar,
+  onPromote,
+  onDelete }: InventoryRowActionsSheetProps) {
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('inventory');
+  const { formatFromFiat } = useFormattedPrice();
+  const styles = useMemo(() => createStyles(), []);
+
+  const actions = useMemo<RowAction[]>(() => {
+    if (!listing) return [];
+    const { canPause, canResume, canDelete } = listingRowActions(listing.status);
+    const list: RowAction[] = [];
+    const run = (fn: (item: ListingApiItem) => void) => () => {
+      onDismiss();
+      fn(listing);
+    };
+    // Field edits are permitted on every non-deleted status.
+    if (listing.status !== 'deleted' && listing.status !== 'removed') {
+      list.push({
+        key: 'edit',
+        label: t('actions.edit'),
+        icon: 'create-outline',
+        onPress: run(onEdit) });
+    }
+    if (canPause) {
+      list.push({
+        key: 'pause',
+        label: t('actions.pause'),
+        icon: 'pause-outline',
+        onPress: run(onTogglePause) });
+    }
+    if (canResume) {
+      list.push({
+        key: 'resume',
+        label: t('actions.resume'),
+        icon: 'play-outline',
+        onPress: run(onTogglePause) });
+    }
+    // Sell similar is always honest — it opens the composer for a NEW
+    // listing (the Sell route takes no prefill params).
+    list.push({
+      key: 'sellSimilar',
+      label: t('actions.sellSimilar'),
+      icon: 'pricetag-outline',
+      onPress: run(onSellSimilar) });
+    // Promote only on live listings without an active promotion.
+    if (listing.status === 'active' && onPromote && !promotion) {
+      list.push({
+        key: 'promote',
+        label: t('actions.promote'),
+        icon: 'megaphone-outline',
+        onPress: run(onPromote) });
+    }
+    if (canDelete) {
+      // eBay calls the destructive verb "End listing" on live rows and
+      // "Delete" on drafts — the underlying mutation is the same.
+      const isDraft = listing.status === 'draft';
+      list.push({
+        key: 'delete',
+        label: isDraft ? t('actions.deleteDraft') : t('actions.endListing'),
+        icon: 'trash-outline',
+        danger: true,
+        onPress: run(onDelete) });
+    }
+    return list;
+  }, [listing, promotion, onDismiss, onEdit, onTogglePause, onSellSimilar, onPromote, onDelete, t]);
+
+  return (
+    <ActionSheet visible={listing !== null} onDismiss={onDismiss} snapPoint={0.42}>
+      <View style={styles.body}>
+        {listing ? (
+          <View style={[styles.header, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
+              {listing.title}
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.textMuted }]} numberOfLines={1}>
+              {formatFromFiat(listing.priceGbp, 'GBP')}
+            </Text>
+          </View>
+        ) : null}
+        <View>
+          {actions.map((action, i) => (
+            <View key={action.key}>
+              {i > 0 ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
+              <AnimatedPressable
+                style={styles.row}
+                onPress={action.onPress}
+                activeOpacity={0.7}
+                scaleValue={0.98}
+                hapticFeedback={action.danger ? 'medium' : 'light'}
+                accessibilityRole="button"
+                accessibilityLabel={action.label}
+              >
+                <AppIcon
+                  name={action.icon}
+                  size={Control.icon}
+                  color={action.danger ? colors.dangerText : colors.textPrimary}
+                />
+                <Text
+                  style={[
+                    styles.rowLabel,
+                    { color: action.danger ? colors.dangerText : colors.textPrimary }]}
+                >
+                  {action.label}
+                </Text>
+              </AnimatedPressable>
+            </View>
+          ))}
+        </View>
+      </View>
+    </ActionSheet>
+  );
+}
+
+const createStyles = () =>
+  StyleSheet.create({
+    body: { paddingBottom: Space.md },
+    header: {
+      paddingBottom: Space.sm,
+      marginBottom: Space.xs,
+      borderBottomWidth: StyleSheet.hairlineWidth },
+    title: {
+      fontSize: TypographyV2.bodyStrong.size,
+      fontFamily: TypographyV2.bodyStrong.fontFamily },
+    subtitle: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      marginTop: Space.xs / 2 },
+    divider: { height: StyleSheet.hairlineWidth },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+      paddingVertical: Space.sm + 2,
+      // A full-width sheet row declares the row box, not the floor.
+      minHeight: Control.row },
+    rowLabel: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.body.fontFamily } });

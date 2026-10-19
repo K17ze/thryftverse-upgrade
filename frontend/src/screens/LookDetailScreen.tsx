@@ -35,10 +35,12 @@ import { LookDetailNavBar } from '../components/lookdetail/LookDetailNavBar';
 import { LookDetailHero } from '../components/lookdetail/LookDetailHero';
 import { LookDetailInfoSection } from '../components/lookdetail/LookDetailInfoSection';
 import { LookExploreTile } from '../components/lookdetail/LookExploreTile';
+import { LookExploreFilterRail, LookExploreFilteredEmpty } from '../components/lookdetail/LookExploreFilterRail';
 import { ExploreSeam, ExploreFooter, ExploreEmpty } from '../components/lookdetail/LookExploreStates';
 import { LookInspectSheet } from '../components/lookdetail/LookInspectSheet';
 import { LookOverflowMenu } from '../components/lookdetail/LookOverflowMenu';
 import { LookDetailLoadingState, LookDetailErrorState } from '../components/lookdetail/LookDetailStates';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type RouteT = RouteProp<RootStackParamList, 'LookDetail'>;
@@ -48,6 +50,8 @@ export default function LookDetailScreen() {
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('looks');
+  const { t: tDetail } = useAppTranslation('lookDetail');
   const analyticsEvent = useAnalyticsEvent();
   const { formatFromFiat, currencyCode } = useFormattedPrice();
   const currentUser = useStore((state) => state.currentUser);
@@ -131,6 +135,53 @@ export default function LookDetailScreen() {
 
   const [commentsVisible, setCommentsVisible] = useState(false);
 
+  // ── Related-feed tag filter (Pinterest `related_pins_filter_rep`) ──
+  // The chip vocabulary is the source look's own tag labels — the same
+  // labels the backend ranks /looks/:id/related by. Filtering renders a
+  // subset of the fetched pages; pagination continues unfiltered so a
+  // reset never costs a refetch.
+  const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
+  const tagFilterOptions = useMemo(() => {
+    if (!look) return [] as string[];
+    const seen = new Set<string>();
+    for (const tag of look.tags) {
+      if (tag.label) seen.add(tag.label);
+    }
+    return [...seen];
+  }, [look]);
+  const visibleRelatedLooks = useMemo(
+    () => (activeTagFilter
+      ? relatedLooks.filter((l) => l.tags?.some((tag) => tag.label === activeTagFilter))
+      : relatedLooks),
+    [relatedLooks, activeTagFilter],
+  );
+  // A look id swap resets the filter — the chips belong to this look.
+  const lookIdRefFilterKey = look?.id;
+  const prevFilterLookRef = React.useRef(lookIdRefFilterKey);
+  if (prevFilterLookRef.current !== lookIdRefFilterKey) {
+    prevFilterLookRef.current = lookIdRefFilterKey;
+    if (activeTagFilter) setActiveTagFilter(null);
+  }
+
+  // ── Lens affordance (Pinterest pin-closeup visual-search button) ──
+  // Resolves the media on screen to a still the visual-search endpoint can
+  // read: image page → its uri; video page → its poster; composition look
+  // → the rendered artifact (or poster when it rendered to video).
+  const visualSearchUri = useMemo(() => {
+    if (!look) return null;
+    if (activeMediaSource) {
+      if (activeMediaSource.mediaType === 'image') return activeMediaSource.mediaUrl;
+      const page = mediaPages.find((p) => p.uri === activeMediaSource.mediaUrl);
+      return page?.posterUri ?? look.posterUrl ?? null;
+    }
+    return look.mediaType === 'video' ? look.posterUrl ?? null : look.mediaUrl ?? null;
+  }, [look, activeMediaSource, mediaPages]);
+  const handleVisualSearch = useCallback(() => {
+    if (!visualSearchUri) return;
+    haptic.light();
+    navigation.navigate('VisualSearch', { initialImageUri: visualSearchUri });
+  }, [navigation, haptic, visualSearchUri]);
+
   // R63: hydrate each tag's listingId with live price/sold state via the
   // shared listing-detail query cache — the tag must never present a stale
   // baked-in snapshot as live.
@@ -156,9 +207,9 @@ export default function LookDetailScreen() {
   // that would break React.memo and cause unnecessary re-renders.
   const handleCommentPress = useCallback(() => setCommentsVisible(true), []);
   const handleSignInRequired = useCallback(() => {
-    show('Sign in to like, save, and comment', 'info');
+    show(t('detail.signInEngagement'), 'info');
     navigation.navigate('Login');
-  }, [show, navigation]);
+  }, [show, t, navigation]);
 
   // Stable callback for explore tile onPress (takes lookId string).
   // Avoids inline arrow at the call site that would break React.memo on
@@ -212,6 +263,10 @@ export default function LookDetailScreen() {
           onTagTap={handleTagTap}
           formatPrice={formatHotspotPrice}
           currencyCode={currencyCode}
+          visualSearchUri={visualSearchUri}
+          onVisualSearch={handleVisualSearch}
+          visualSearchA11yLabel={tDetail('lens.a11y')}
+          visualSearchA11yHint={tDetail('lens.hint')}
         />
 
         <LookDetailInfoSection
@@ -246,12 +301,19 @@ export default function LookDetailScreen() {
         </View>
 
         <ExploreSeam />
+        <LookExploreFilterRail
+          options={tagFilterOptions}
+          active={activeTagFilter}
+          onSelect={setActiveTagFilter}
+        />
       </>
     );
   }, [
     look, heroHeight, SCREEN_W, compositionDocument, compositionPage, captionText,
     mediaPages, resolvedHeroAspectRatio,
     tags, handleTagTap, formatHotspotPrice, currencyCode,
+    visualSearchUri, handleVisualSearch, tDetail,
+    tagFilterOptions, activeTagFilter,
     creatorHandle, followerCount, isOwner, isFollowing, handleFollow, followBusy,
     handleCreatorPress, handleSourceCreatorPress,
     commentCount, currentUser?.id, handleShare, handleCommentPress, handleSignInRequired,
@@ -314,14 +376,26 @@ export default function LookDetailScreen() {
   ), [relatedLoading, relatedLoadingMore, relatedError, relatedLooks.length, relatedHasMore, retryLoadMore]);
 
   // Empty state — shown when the first page returns zero items or the initial
-  // fetch failed. Distinguishes error (with retry) from truly empty.
-  const renderEmpty = useMemo(() => (
-    <ExploreEmpty
-      loading={relatedLoading}
-      error={relatedError}
-      onRetry={retryRelatedFetch}
-    />
-  ), [relatedLoading, relatedError, retryRelatedFetch]);
+  // fetch failed. A tag filter that matches nothing in the loaded pages gets
+  // Pinterest's filtered-feed empty + reset (`related_pins_filtered_feed_*`),
+  // not the generic empty. Distinguishes error (with retry) from truly empty.
+  const renderEmpty = useMemo(() => {
+    if (activeTagFilter && !relatedLoading && !relatedError) {
+      return (
+        <LookExploreFilteredEmpty
+          tag={activeTagFilter}
+          onReset={() => setActiveTagFilter(null)}
+        />
+      );
+    }
+    return (
+      <ExploreEmpty
+        loading={relatedLoading}
+        error={relatedError}
+        onRetry={retryRelatedFetch}
+      />
+    );
+  }, [activeTagFilter, relatedLoading, relatedError, retryRelatedFetch]);
 
   if (isLoading) {
     return <LookDetailLoadingState onBack={goBack} />;
@@ -357,7 +431,7 @@ export default function LookDetailScreen() {
           correct architecture for unlimited scrolling: one scroll surface,
           proper virtualization, no nested ScrollView + FlashList. */}
       <FlashList
-        data={relatedLooks}
+        data={visibleRelatedLooks}
         masonry
         numColumns={3}
         showsVerticalScrollIndicator={false}
@@ -384,7 +458,7 @@ export default function LookDetailScreen() {
         onCommentPosted={() => analyticsEvent.comment('look', look.id, { surface: 'look_detail', ownerId: look.creatorId })}
         isAuthenticated={!!currentUser?.id}
         onSignInRequired={() => {
-          show('Sign in to comment', 'info');
+          show(t('detail.signInComment'), 'info');
           navigation.navigate('Login');
         }}
       />

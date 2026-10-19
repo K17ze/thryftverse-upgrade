@@ -30,15 +30,16 @@ import {
   StyleSheet,
   ActivityIndicator,
   Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-
 import { BottomSheet } from '../BottomSheet';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
+import { IconSize, type IoniconsGlyphName } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 import {
   AlgorithmFeedExplanation,
@@ -72,13 +73,19 @@ export interface FeedExplanationSheetProps {
 }
 
 // ─── Source labels ───────────────────────────────────────────────────────────
-const SOURCE_LABEL: Record<SignalSource, string> = {
-  explicit: 'Explicit',
-  implicit: 'Implicit',
-  inferred: 'Inferred' };
+const SOURCE_KEY: Record<SignalSource, string> = {
+  explicit: 'explanation.sourceExplicit',
+  implicit: 'explanation.sourceImplicit',
+  inferred: 'explanation.sourceInferred' };
+
+// ─── Confidence label translation keys ───────────────────────────────────────
+const CONFIDENCE_LABEL_KEY: Record<ConfidenceLabel, string> = {
+  'Strong match': 'explanation.confidenceStrong',
+  'Moderate match': 'explanation.confidenceModerate',
+  'Exploratory': 'explanation.confidenceExploratory' };
 
 // ─── Confidence visual metadata ──────────────────────────────────────────────
-const CONFIDENCE_META: Record<ConfidenceLabel, { barWidth: number; iconName: keyof typeof Ionicons.glyphMap }> = {
+const CONFIDENCE_META: Record<ConfidenceLabel, { barWidth: number; iconName: IoniconsGlyphName }> = {
   'Strong match': { barWidth: 0.85, iconName: 'checkmark-circle' },
   'Moderate match': { barWidth: 0.55, iconName: 'remove-circle' },
   'Exploratory': { barWidth: 0.25, iconName: 'search-outline' } };
@@ -94,6 +101,7 @@ export function FeedExplanationSheet({
   onTopicRemoved }: FeedExplanationSheetProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('algorithm');
 
   const [explanation, setExplanation] = useState<AlgorithmFeedExplanation | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -188,7 +196,7 @@ export function FeedExplanationSheet({
       <View style={styles.container}>
         {/* ── Header ── */}
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-          Why you're seeing this
+          {t('explanation.title')}
         </Text>
 
         {/* ── Demo mode indicator — bound to the loaded explanation's own
@@ -196,8 +204,8 @@ export function FeedExplanationSheet({
             wears the demo badge (and mock data always does). ── */}
         {explanation?.isDemo === true && (
           <View style={[styles.demoPill, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name="information-circle-outline" size={14} color={colors.textSecondary} />
-            <Text style={styles.demoPillText}>Demo mode — illustrative data</Text>
+            <AppIcon name="information-circle-outline" size={IconSize.xs} color={colors.textSecondary} accessible={false} />
+            <Text style={styles.demoPillText}>{t('explanation.demo')}</Text>
           </View>
         )}
 
@@ -206,7 +214,7 @@ export function FeedExplanationSheet({
           <View style={styles.loadingWrap}>
             <ActivityIndicator size="large" color={colors.textMuted} />
             <Text style={[styles.loadingText, { color: colors.textMuted }]}>
-              Loading explanation…
+              {t('explanation.loading')}
             </Text>
           </View>
         )}
@@ -214,12 +222,12 @@ export function FeedExplanationSheet({
         {/* ── Error ── */}
         {!isLoading && error && (
           <View style={styles.errorWrap}>
-            <Ionicons name="alert-circle-outline" size={28} color={colors.textMuted} />
+            <AppIcon name="alert-circle-outline" size={IconSize.xl} color={colors.textMuted} accessible={false} />
             <Text style={[styles.errorTitle, { color: colors.textPrimary }]}>
-              Couldn't load this explanation
+              {t('explanation.errorTitle')}
             </Text>
             <Text style={[styles.errorSubtitle, { color: colors.textSecondary }]}>
-              We couldn't determine why this item appeared. Try again.
+              {t('explanation.errorSubtitle')}
             </Text>
           </View>
         )}
@@ -239,7 +247,7 @@ export function FeedExplanationSheet({
                   {explanation.itemTitle}
                 </Text>
                 <Text style={[styles.itemCaption, { color: colors.textMuted }]}>
-                  Appeared in your feed
+                  {t('explanation.appeared')}
                 </Text>
               </View>
             </View>
@@ -251,7 +259,7 @@ export function FeedExplanationSheet({
             {explanation.confidenceLabel || explanation.placementLabel ? (
               <View style={[styles.confidenceWrap, { borderColor: colors.border }]}>
                 <View style={styles.confidenceHeader}>
-                  <Ionicons
+                  <AppIcon
                     name={
                       explanation.confidenceLabel
                         ? CONFIDENCE_META[explanation.confidenceLabel].iconName
@@ -259,9 +267,12 @@ export function FeedExplanationSheet({
                     }
                     size={18}
                     color={colors.textPrimary}
+                    accessible={false}
                   />
                   <Text style={[styles.confidenceLabel, { color: colors.textPrimary }]}>
-                    {explanation.confidenceLabel ?? explanation.placementLabel}
+                    {explanation.confidenceLabel
+                      ? t(CONFIDENCE_LABEL_KEY[explanation.confidenceLabel])
+                      : explanation.placementLabel}
                   </Text>
                 </View>
                 {explanation.confidenceLabel ? (
@@ -281,7 +292,7 @@ export function FeedExplanationSheet({
 
             {/* ── Reasons ── */}
             <Text style={[styles.reasonsHeader, { color: colors.textMuted }]}>
-              REASONS
+              {t('explanation.reasons')}
             </Text>
             <View style={styles.reasonsList}>
               {explanation.reasons.map((reason, i) => (
@@ -303,12 +314,12 @@ export function FeedExplanationSheet({
                 hapticFeedback="light"
                 style={[styles.actionBtn, styles.actionPrimary, { backgroundColor: colors.brand }]}
                 accessibilityRole="button"
-                accessibilityLabel="See more like this"
-                accessibilityHint="Signals that you want to see more items like this"
+                accessibilityLabel={t('explanation.seeMore')}
+                accessibilityHint={t('explanation.seeMoreHint')}
               >
-                <Ionicons name="add-circle-outline" size={18} color={colors.textInverse} />
+                <AppIcon name="add-circle-outline" size={18} color={colors.textInverse} accessible={false} />
                 <Text style={[styles.actionPrimaryText, { color: colors.textInverse }]}>
-                  See more like this
+                  {t('explanation.seeMore')}
                 </Text>
               </AnimatedPressable>
 
@@ -318,12 +329,12 @@ export function FeedExplanationSheet({
                 hapticFeedback="light"
                 style={[styles.actionBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
                 accessibilityRole="button"
-                accessibilityLabel="Show less like this"
-                accessibilityHint="Signals that you want to see fewer items like this"
+                accessibilityLabel={t('explanation.showLess')}
+                accessibilityHint={t('explanation.showLessHint')}
               >
-                <Ionicons name="remove-circle-outline" size={18} color={colors.textPrimary} />
+                <AppIcon name="remove-circle-outline" size={18} color={colors.textPrimary} accessible={false} />
                 <Text style={[styles.actionSecondaryText, { color: colors.textPrimary }]}>
-                  Show less like this
+                  {t('explanation.showLess')}
                 </Text>
               </AnimatedPressable>
 
@@ -332,17 +343,17 @@ export function FeedExplanationSheet({
                 onPress={handleRemoveTopic}
                 disabled={removingTopic !== null}
                 accessibilityRole="button"
-                accessibilityLabel={`Remove ${topReasonTopic ?? 'this topic'}`}
-                accessibilityHint="Removes the top matching topic from your algorithm profile"
+                accessibilityLabel={t('explanation.removeTopicA11y', { topic: topReasonTopic ?? t('explanation.topicFallback') })}
+                accessibilityHint={t('explanation.removeTopicHint')}
                 accessibilityState={{ disabled: removingTopic !== null }}
               >
                 {removingTopic !== null ? (
                   <ActivityIndicator size="small" color={colors.dangerText} />
                 ) : (
                   <>
-                    <Ionicons name="trash-outline" size={16} color={colors.dangerText} />
+                    <AppIcon name="trash-outline" size={IconSize.sm} color={colors.dangerText} accessible={false} />
                     <Text style={[styles.removeActionText, { color: colors.dangerText }]}>
-                      Remove this topic
+                      {t('explanation.removeTopic')}
                     </Text>
                   </>
                 )}
@@ -366,18 +377,19 @@ function ReasonRow({
   colors: ReturnType<typeof useAppTheme>['colors'];
   styles: ReturnType<typeof createStyles>;
 }) {
+  const { t } = useAppTranslation('algorithm');
   return (
     <View
       style={[styles.reasonRow, !isLast && { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}
       accessibilityRole="text"
-      accessibilityLabel={`${reason.topic}, ${SOURCE_LABEL[reason.source]} source`}
+      accessibilityLabel={t('explanation.reasonA11y', { topic: reason.topic, source: t(SOURCE_KEY[reason.source]) })}
     >
       <View style={styles.reasonMain}>
         <Text style={[styles.reasonTopic, { color: colors.textPrimary }]} numberOfLines={1}>
           {reason.topic}
         </Text>
         <Text style={[styles.reasonSource, { color: colors.textMuted }]}>
-          {SOURCE_LABEL[reason.source]} source
+          {t(SOURCE_KEY[reason.source])}
         </Text>
       </View>
       {/* Weight contribution bar — relative, not a percentage label */}
@@ -475,7 +487,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: 2 },
+      marginTop: Space.xxs },
 
     // Confidence
     confidenceWrap: {
@@ -515,7 +527,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       marginBottom: Space.lg },
     reasonRow: {
       paddingVertical: Space.md,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     reasonMain: {
       marginBottom: Space.xs },
     reasonTopic: {
@@ -528,7 +540,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: 2 },
+      marginTop: Space.xxs },
     reasonWeightBar: {
       height: 3,
       borderRadius: Radius.full,
@@ -567,7 +579,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       justifyContent: 'center',
       gap: Space.xs,
       paddingVertical: Space.md,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     removeActionText: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,

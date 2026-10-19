@@ -24,12 +24,18 @@ import { getOrder, type CommerceOrder } from '../services/commerceApi';
 import { CachedImage } from '../components/CachedImage';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { normaliseOrderStatus, humaniseStatus, isTerminalStatus, getStatusColor } from '../components/orders/orderCapabilities';
+import { resolveReceiptNextSteps, type ReceiptNextStep } from '../utils/orderDetailLogic';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { haptics } from '../utils/haptics';
 import { useConnectivity } from '../hooks/useConnectivity';
 
 
 type OrderReceiptRoute = RouteProp<{ OrderReceipt: { orderId: string } }, 'OrderReceipt'>;
+
+/** How long after payment the confirmation hero still reads as the
+ *  post-purchase beat rather than a stale celebration. */
+const CONFIRMATION_FRESHNESS_MS = 48 * 60 * 60 * 1000;
 
 function formatReceiptDate(iso: string): string {
   const date = new Date(iso);
@@ -51,6 +57,10 @@ export default function OrderReceiptScreen() {
   const currentUser = useStore((state) => state.currentUser);
   const { colors, isDark } = useAppTheme();
   const { isOffline } = useConnectivity();
+  const { t } = useAppTranslation('commerce');
+  // orders namespace — post-purchase confirmation copy (eBay xo_success_*
+  // grammar: "Thanks for your order!" + "Get it {window}").
+  const { t: tOrders } = useAppTranslation('orders');
 
   // Theme-aware color overrides for the static styles.
   const themed = React.useMemo(() => ({
@@ -307,6 +317,19 @@ export default function OrderReceiptScreen() {
   const counterparty = isBuyer ? order.seller : order.buyer;
   const counterpartyName = counterparty?.username ?? 'Unknown';
 
+  // ── Order-confirmation hero (eBay xo_success_order_confimation) ──
+  // "Thanks for your order!" is the post-purchase beat — truthful only in
+  // the freshness window after payment. A months-old receipt re-opened
+  // from order detail keeps the plain document header instead of
+  // re-celebrating a stale purchase.
+  const paidAtMs = Date.parse(order.paidAt ?? order.createdAt);
+  const showConfirmationHero =
+    isBuyer &&
+    !isReceiptFinal &&
+    order.paidAt != null &&
+    Number.isFinite(paidAtMs) &&
+    Date.now() - paidAtMs < CONFIRMATION_FRESHNESS_MS;
+
   return (
     <View style={[styles.container, themed.container]}>
       <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
@@ -337,7 +360,7 @@ export default function OrderReceiptScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + insets.bottom }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Space.xlXxl + insets.bottom }]}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -346,8 +369,31 @@ export default function OrderReceiptScreen() {
           />
         }
       >
+        {/* Order-confirmation hero — the eBay xo_success beat, shown only
+            to the buyer inside the freshness window after payment. The
+            "Get it" line carries the purchased ETA window when the
+            fulfilment snapshot provides one; it never invents a date. */}
+        {showConfirmationHero ? (
+          <View style={styles.successHeader}>
+            <View style={[styles.successIconWrap, themed.successIconWrap]}>
+              <AppIcon name="checkmark" size={IconSize.xl} color="successText" />
+            </View>
+            <Text style={[styles.successTitle, themed.successTitle]}>
+              {tOrders('confirmation.title')}
+            </Text>
+            <Text style={[styles.successSubtitle, themed.successSubtitle]}>
+              {tOrders('confirmation.orderNumber', { id: shortOrderId })}
+            </Text>
+            {etaLabel ? (
+              <Text style={[styles.successSubtitle, themed.successSubtitle]}>
+                {tOrders('confirmation.getIt', { eta: etaLabel })}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
         {/* Success header for completed orders */}
-        {isReceiptFinal && normalisedStatus !== 'cancelled' && normalisedStatus !== 'refunded' ? (
+        {!showConfirmationHero && isReceiptFinal && normalisedStatus !== 'cancelled' && normalisedStatus !== 'refunded' ? (
           <View style={styles.successHeader}>
             <View style={[styles.successIconWrap, themed.successIconWrap]}>
               <AppIcon name="checkmark" size={IconSize.xl} color="successText" />
@@ -389,6 +435,17 @@ export default function OrderReceiptScreen() {
             {order.paidAt ? (
               <ReceiptRow label="Paid" value={formatReceiptDate(order.paidAt)} />
             ) : null}
+            {/* The checkout-hold deadline is a fact of an unpaid order —
+                shown only while the hold is live; a lapsed or released
+                reservation must not present a stale "pay by" promise. */}
+            {normalisedStatus === 'created'
+              && order.checkoutExpiresAt
+              && order.reservationStatus !== 'expired'
+              && order.reservationStatus !== 'cancelled'
+              && order.reservationStatus !== 'converted'
+              && Date.parse(order.checkoutExpiresAt) > Date.now() ? (
+                <ReceiptRow label={t('order.receipt.payBy')} value={formatReceiptDate(order.checkoutExpiresAt)} />
+              ) : null}
             <ReceiptRow label={counterpartyRole} value={`@${counterpartyName}`} />
             {releaseLabel ? (
               <ReceiptRow label="Funds" value={releaseLabel} />
@@ -510,24 +567,32 @@ export default function OrderReceiptScreen() {
             </View>
           )}
 
-          {/* What happens next — contextual next-step hint for pending orders */}
-          {!isReceiptFinal && isBuyer && (
-            <View style={[styles.nextStepsCard, themed.nextStepsCard]}>
-              <Text style={[styles.nextStepsTitle, themed.nextStepsTitle]}>What happens next</Text>
-              <View style={styles.nextStepItem}>
-                <View style={[styles.nextStepDot, themed.nextStepDotActive]} />
-                <Text style={[styles.nextStepText, themed.nextStepText]}>Seller prepares and dispatches your item</Text>
+          {/* What happens next — the forward path this order is actually
+              on. resolveReceiptNextSteps returns null for refunding,
+              carrier-failure and unknown states so the receipt never
+              promises a dispatch pipeline that no longer applies. */}
+          {!isReceiptFinal && isBuyer && (() => {
+            const plan = resolveReceiptNextSteps(normalisedStatus);
+            if (!plan) return null;
+            return (
+              <View style={[styles.nextStepsCard, themed.nextStepsCard]}>
+                <Text style={[styles.nextStepsTitle, themed.nextStepsTitle]}>{t('order.receipt.nextTitle')}</Text>
+                {plan.steps.map((step: ReceiptNextStep, index: number) => {
+                  const active = index === plan.activeIndex;
+                  return (
+                    <View key={step} style={styles.nextStepItem}>
+                      <View style={[styles.nextStepDot, active ? themed.nextStepDotActive : themed.nextStepDotPending]} />
+                      <Text style={active
+                        ? [styles.nextStepText, themed.nextStepText]
+                        : [styles.nextStepTextMuted, themed.nextStepTextMuted]}>
+                        {t(`order.receipt.next.${step}`)}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
-              <View style={styles.nextStepItem}>
-                <View style={[styles.nextStepDot, themed.nextStepDotPending]} />
-                <Text style={[styles.nextStepTextMuted, themed.nextStepTextMuted]}>Carrier delivers to your address</Text>
-              </View>
-              <View style={styles.nextStepItem}>
-                <View style={[styles.nextStepDot, themed.nextStepDotPending]} />
-                <Text style={[styles.nextStepTextMuted, themed.nextStepTextMuted]}>You confirm receipt and can leave a review</Text>
-              </View>
-            </View>
-          )}
+            );
+          })()}
         </View>
 
         <Pressable

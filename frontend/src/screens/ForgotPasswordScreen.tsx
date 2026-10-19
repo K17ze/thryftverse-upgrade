@@ -8,10 +8,13 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AppInput } from '../components/ui/AppInput';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { useConnectivity } from '../hooks/useConnectivity';
 import { requestPasswordReset } from '../services/authApi';
+import { authFailureMessage } from '../components/login/loginViewModels';
 import { AppButton } from '../components/ui/AppButton';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 
@@ -19,18 +22,19 @@ export default function ForgotPasswordScreen() {
   const navigation = useNavigation<any>();
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('auth');
+  const { isOffline } = useConnectivity();
   const [email, setEmail] = useState('');
   const [isSent, setIsSent] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [resendMsg, setResendMsg] = useState('');
   const [isResending, setIsResending] = useState(false);
-  const canSendReset = email.trim().length > 0;
+  const canSendReset = email.trim().length > 0 && !isOffline;
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const handleReset = async () => {
-    if (isSubmitting) {
+    if (isSubmitting || isOffline) {
       return;
     }
 
@@ -52,7 +56,10 @@ export default function ForgotPasswordScreen() {
       await requestPasswordReset(normalizedEmail);
       setIsSent(true);
     } catch (error) {
-      setErrorMsg((error as Error).message || t('reset.sendFailed'));
+      // Offline and rate-limited failures get fixed copy; anything else keeps
+      // the server's reason. The success state is only reached after the
+      // request resolves — never a fabricated "email sent".
+      setErrorMsg(authFailureMessage(error, t('reset.sendFailed')));
     } finally {
       setIsSubmitting(false);
     }
@@ -62,7 +69,7 @@ export default function ForgotPasswordScreen() {
   // same address. Enriches the success state so the user is not stranded
   // if the first email does not arrive (research §3.6, micro #13).
   const handleResend = async () => {
-    if (isResending) {
+    if (isResending || isOffline) {
       return;
     }
 
@@ -78,7 +85,7 @@ export default function ForgotPasswordScreen() {
       await requestPasswordReset(normalizedEmail);
       setResendMsg(t('reset.resentConfirm'));
     } catch (error) {
-      setResendMsg((error as Error).message || t('reset.resendFailed'));
+      setResendMsg(authFailureMessage(error, t('reset.resendFailed')));
     } finally {
       setIsResending(false);
     }
@@ -110,7 +117,7 @@ export default function ForgotPasswordScreen() {
           <View
             style={styles.successState}
           >
-            <Ionicons name="mail-unread-outline" size={48} color={colors.successText} />
+            <AppIcon name="mailUnread" size={IconSize.display} color="successText" accessible={false} />
             <Text style={styles.successText} maxFontSizeMultiplier={1.3} accessibilityLiveRegion="polite">
               {t('reset.sentTo', { email })}
             </Text>
@@ -125,7 +132,7 @@ export default function ForgotPasswordScreen() {
             <AppButton
               title={isResending ? t('reset.resendActionInProgress') : t('reset.resendAction')}
               onPress={handleResend}
-              disabled={isResending}
+              disabled={isResending || isOffline}
               loading={isResending}
               variant="secondary"
               size="md"
@@ -165,6 +172,12 @@ export default function ForgotPasswordScreen() {
               containerStyle={styles.inputGroup}
             />
 
+            {isOffline && (
+              <Text style={styles.offlineText} maxFontSizeMultiplier={1.3} accessibilityLiveRegion="polite">
+                {t('errors.offline')}
+              </Text>
+            )}
+
             {!!errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
 
             <View
@@ -192,7 +205,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   content: { flex: 1, paddingHorizontal: Space.lg },
   contentContainer: { justifyContent: 'center', flexGrow: 1, paddingBottom: Space.xl },
-  title: { fontSize: TypographyV2.display.size + Space.sm + Space.xs, fontFamily: TypographyV2.display.fontFamily, color: colors.textPrimary, lineHeight: TypographyV2.display.lineHeight + 10, letterSpacing: TypographyV2.display.letterSpacing * 2, marginBottom: Space.lg },
+  title: { fontSize: TypographyV2.display.size, fontFamily: TypographyV2.display.fontFamily, color: colors.textPrimary, lineHeight: TypographyV2.display.lineHeight, letterSpacing: TypographyV2.display.letterSpacing, marginBottom: Space.lg },
   subtitle: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textSecondary, marginBottom: Space.xl, lineHeight: TypographyV2.sectionTitle.lineHeight },
 
   form: { marginBottom: Space.xl },
@@ -200,6 +213,7 @@ function createStyles(colors: ThemeColors) {
 
   footer: { paddingBottom: Space.xl },
   errorText: { color: colors.dangerText, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, marginBottom: Space.xs },
+  offlineText: { color: colors.textMuted, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, marginBottom: Space.sm },
 
   successState: {
     alignItems: 'center',
@@ -216,7 +230,7 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     textAlign: 'center',
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     maxWidth: 300 },
   resendMsg: {
     fontSize: TypographyV2.metaCopy.size,
@@ -224,5 +238,5 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.metaCopy.fontFamily,
     textAlign: 'center',
     marginTop: Space.sm,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2 } });
+    lineHeight: TypographyV2.metaCopy.lineHeight } });
 }

@@ -8,8 +8,10 @@ import Reanimated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { FontFamily } from '../../../theme/designTokens';
+import { Space,  FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { ScrimChrome } from '../../shared/scrimChrome';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { Motion } from '../../../theme/motionTokens';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 
@@ -71,6 +73,7 @@ export const Playhead = React.memo(function Playhead({
   scrubMsSV,
 }: PlayheadProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const reducedMotion = useReducedMotion();
   const widthSV = useSharedValue(trackWidth);
 
@@ -168,8 +171,8 @@ export const Playhead = React.memo(function Playhead({
           playheadStyles.handleHit,
           handleAnimStyle,
         ]}
-        accessibilityLabel="Playhead"
-        accessibilityHint="Drag to scrub the timeline"
+        accessibilityLabel={t('composer.playhead')}
+        accessibilityHint={t('composer.playheadHint')}
         accessibilityRole="adjustable"
         accessibilityValue={{ text: formatTimecode(positionMs) }}
         accessibilityLiveRegion="polite"
@@ -177,7 +180,9 @@ export const Playhead = React.memo(function Playhead({
         <Reanimated.View
           style={[
             playheadStyles.handleDot,
-            { backgroundColor: colors.brand, borderColor: colors.surface },
+            // Brand dot ringed in scrim white — reads as a control over any
+            // media; a themed surface ring disappears on light app themes.
+            { backgroundColor: colors.brand, borderColor: colors.scrimTextPrimary },
           ]}
         />
       </Reanimated.View>
@@ -185,11 +190,16 @@ export const Playhead = React.memo(function Playhead({
         style={[
           playheadStyles.bubble,
           bubbleAnimStyle,
-          { backgroundColor: colors.surface },
+          // Scrim chip + hairline — the bubble floats over media/chrome,
+          // not a themed surface that flips with the app theme.
+          {
+            backgroundColor: ScrimChrome.chip,
+            borderColor: ScrimChrome.hairline,
+          },
         ]}
       >
         <AnimatedTimecode
-          style={[playheadStyles.bubbleText, { color: colors.textPrimary }]}
+          style={[playheadStyles.bubbleText, { color: colors.scrimTextPrimary }]}
           animatedProps={bubbleTextProps}
           defaultValue="0:00.0"
           editable={false}
@@ -234,7 +244,8 @@ const playheadStyles = StyleSheet.create({
     width: BUBBLE_WIDTH,
     height: 22,
     borderRadius: 6,
-    paddingHorizontal: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: Space.xsSm,
     justifyContent: 'center',
     alignItems: 'center',
   },

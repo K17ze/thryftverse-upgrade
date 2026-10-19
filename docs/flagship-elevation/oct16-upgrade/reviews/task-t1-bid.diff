@@ -1,0 +1,286 @@
+--- docs/flagship-elevation/oct16-upgrade/baseline/t1/useLiveBidActions.ts	2026-10-16 16:24:06.589666600 +0100
++++ frontend/src/hooks/livestream/useLiveBidActions.ts	2026-10-16 17:54:41.638562100 +0100
+@@ -6,24 +6,39 @@
+  * - Bid submission flow with truthful outcomes (accepted / rejected /
+  *   unknown — a timed-out bid may have committed, so it is never confirmed
+  *   or dismissed without a real re-check)
++ * - Immutable bid-attempt identity: every bid persists
++ *   { userId, sessionId, lotId, amount, clientBidId } BEFORE the POST, so
++ *   a lost response, remount, relaunch or lot rollover can always be
++ *   recovered against the attempt — never against the displayed lot.
+  * - Buy-now during stream
+  * - Idempotent bid status re-check for the unknown-outcome banner
+  * - Won-lot settlement → Checkout navigation
+  */
+ 
+-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react';
++import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+ import { useNavigation } from '@react-navigation/native';
+ import type { RootStackParamList, NativeStackNavigationProp } from '../../navigation/types';
+ import { useHaptic } from '../useHaptic';
+ import { useSignupWall } from '../useSignupWall';
+ import { useToast } from '../../context/ToastContext';
+ import { useAppTranslation } from '../../i18n/useAppTranslation';
++import { useStore } from '../../store/useStore';
++import { createStableId } from '../../utils/createStableId';
++import {
++  getLatestPendingLiveBidAttempt,
++  getLiveBidAttempt,
++  markStaleLiveBidAttempts,
++  saveLiveBidAttempt,
++  updateLiveBidAttempt,
++} from '../../services/liveBidAttemptStore';
+ import {
+   LiveLot,
+   placeStreamBid,
+   checkBidStatus,
++  lookupBidOutcome,
+   buyNowDuringStream,
+-  settleLot } from '../../services/liveShoppingApi';
++  settleLot,
++  type LiveBidAttemptRef } from '../../services/liveShoppingApi';
+ import { track } from '../../analytics';
+ import type { BidOutcome } from './types';
+ 
+@@ -35,6 +50,21 @@
+   closeBidSheet: () => void;
+ }
+ 
++/** Merge a server lot projection into the pinned lot without blanking
++ *  fields the thin bid/check payloads do not carry. */
++function mergeLotDelta(
++  setCurrentLot: Dispatch<SetStateAction<LiveLot | null>>,
++  accepted: LiveLot,
++): void {
++  setCurrentLot((prev) => (prev ? {
++    ...accepted,
++    title: accepted.title || prev.title,
++    imageUri: accepted.imageUri || prev.imageUri,
++    closesAt: accepted.closesAt ?? prev.closesAt ?? null,
++    extensionCount: accepted.extensionCount ?? prev.extensionCount,
++  } : accepted));
++}
++
+ export function useLiveBidActions({
+   sessionId,
+   currentLot,
+@@ -46,6 +76,7 @@
+   const { show } = useToast();
+   const { requireAuth } = useSignupWall();
+   const { t } = useAppTranslation('liveStreamViewer');
++  const currentUserId = useStore((s) => s.currentUser?.id) ?? '';
+ 
+   const [bidPending, setBidPending] = useState(false);
+   const [buyNowPending, setBuyNowPending] = useState(false);
+@@ -55,67 +86,161 @@
+   const [bidCheckPending, setBidCheckPending] = useState(false);
+   const [settlePending, setSettlePending] = useState(false);
+ 
++  /**
++   * Remount / relaunch recovery: a bid whose response was lost (or whose
++   * POST may still have been in flight when the app died) resurfaces as
++   * 'unknown', keyed to the persisted attempt — never to whatever lot the
++   * viewer happens to be looking at now. The read-only lookup resolves a
++   * committed bid immediately; an uncommitted one stays honestly unknown
++   * until the user taps "Check result" (which re-issues the same key).
++   */
++  useEffect(() => {
++    markStaleLiveBidAttempts();
++    if (!currentUserId) return;
++    const attempt = getLatestPendingLiveBidAttempt(currentUserId, sessionId);
++    if (!attempt) return;
++    setLastBidId(attempt.clientBidId);
++    setLastBidAmount(attempt.amount);
++    setBidOutcome('unknown');
++    let cancelled = false;
++    void lookupBidOutcome(attempt).then((result) => {
++      if (cancelled) return;
++      if (result.status === 'accepted') {
++        updateLiveBidAttempt(attempt.clientBidId, {
++          state: 'accepted',
++          lastCheckedAt: new Date().toISOString(),
++        });
++        if (result.lot) mergeLotDelta(setCurrentLot, result.lot);
++        setBidOutcome('accepted');
++      } else if (result.status === 'rejected') {
++        updateLiveBidAttempt(attempt.clientBidId, {
++          state: 'rejected',
++          failureCode: result.code ?? null,
++          lastCheckedAt: new Date().toISOString(),
++        });
++        setBidOutcome('rejected');
++      }
++      // 'unknown' stays unknown — the banner keeps its "Check result" path.
++    });
++    return () => {
++      cancelled = true;
++    };
++    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed to the
++    // session + account; a re-run per render would loop the lookup.
++  }, [currentUserId, sessionId]);
++
+   const handleBid = useCallback(async (amount: number) => {
+     if (!currentLot) return;
+     if (!requireAuth('place_bid')) return;
+     setBidPending(true);
+     setBidOutcome('submitting');
+     haptic.medium();
++
++    // The attempt identity is fixed BEFORE the POST: the caller generates
++    // the idempotency key, pins the lot the bid is for, and persists the
++    // record so a lost response is always recoverable — even after the app
++    // restarts or the lot rolls over.
++    const clientBidId = createStableId();
++    const attemptLotId = currentLot.lotId ?? currentLot.id;
++    const attempt: LiveBidAttemptRef = {
++      sessionId,
++      lotId: attemptLotId,
++      amount,
++      clientBidId,
++    };
++    saveLiveBidAttempt({
++      clientBidId,
++      userId: currentUserId,
++      sessionId,
++      lotId: attemptLotId,
++      amount,
++      state: 'sending',
++      failureCode: null,
++      requestStartedAt: new Date().toISOString(),
++      lastCheckedAt: null,
++      dismissed: false,
++    });
++    setLastBidId(clientBidId);
++    setLastBidAmount(amount);
++
+     try {
+-      const result = await placeStreamBid(sessionId, currentLot.id, amount);
+-      track('live_bid_placed', { stream_id: sessionId, bid_amount: amount });
+-      setLastBidId(result.clientBidId);
+-      setLastBidAmount(amount);
++      const result = await placeStreamBid(sessionId, attemptLotId, amount, clientBidId);
++      track('live_bid_placed', {
++        stream_id: sessionId,
++        bid_amount: amount,
++        lot_id: attemptLotId,
++        client_bid_id: clientBidId,
++      });
+       if (result.success) {
+-        if (result.lot) {
+-          // Merge into the existing lot — the bid response is a thin price
+-          // projection and must not blank the title, image or the server
+-          // countdown deadline.
+-          const accepted = result.lot;
+-          setCurrentLot((prev) => (prev ? {
+-            ...accepted,
+-            title: accepted.title || prev.title,
+-            imageUri: accepted.imageUri || prev.imageUri,
+-            closesAt: accepted.closesAt ?? prev.closesAt ?? null,
+-            extensionCount: accepted.extensionCount ?? prev.extensionCount,
+-          } : accepted));
+-        }
++        updateLiveBidAttempt(clientBidId, {
++          state: 'accepted',
++          lastCheckedAt: new Date().toISOString(),
++        });
++        if (result.lot) mergeLotDelta(setCurrentLot, result.lot);
+         setBidOutcome('accepted');
+         haptic.success();
+       } else {
++        updateLiveBidAttempt(clientBidId, {
++          state: 'rejected',
++          failureCode: result.code ?? null,
++          lastCheckedAt: new Date().toISOString(),
++        });
+         setBidOutcome('rejected');
+         show(result.error ?? t('toast.bidFailed'), 'error');
+         haptic.error();
+       }
+     } catch {
++      // Transport-class failure — the POST may still have committed. The
++      // attempt record is already durable; mark it 'unknown' so remount
++      // recovery and "Check result" both converge on the server truth.
++      updateLiveBidAttempt(clientBidId, { state: 'unknown' });
+       setBidOutcome('unknown');
+       haptic.warning();
+     } finally {
+       setBidPending(false);
+       closeBidSheet();
+     }
+-  }, [currentLot, haptic, sessionId, show, requireAuth, t, setCurrentLot, closeBidSheet]);
++  }, [currentLot, currentUserId, haptic, sessionId, show, requireAuth, t, setCurrentLot, closeBidSheet]);
+ 
+   const handleCheckBidStatus = useCallback(async () => {
+-    if (!currentLot || !lastBidId) return;
++    if (!lastBidId) return;
++
++    // Recovery is keyed to the persisted attempt — its lotId is the lot
++    // the bid was created for, which may differ from the lot on screen
++    // after a rollover. Only when no record exists (attempts written
++    // before this store shipped) do we fall back to the in-memory values.
++    const persisted = getLiveBidAttempt(lastBidId);
++    const fallbackLotId = currentLot ? (currentLot.lotId ?? currentLot.id) : null;
++    const attempt: LiveBidAttemptRef | null = persisted
++      ? {
++          sessionId: persisted.sessionId,
++          lotId: persisted.lotId,
++          amount: persisted.amount,
++          clientBidId: persisted.clientBidId,
++        }
++      : fallbackLotId != null
++        ? { sessionId, lotId: fallbackLotId, amount: lastBidAmount, clientBidId: lastBidId }
++        : null;
++    if (!attempt) return;
++
+     setBidCheckPending(true);
+     haptic.light();
+     try {
+-      const result = await checkBidStatus(sessionId, currentLot.id, lastBidAmount, lastBidId);
++      const result = await checkBidStatus(attempt);
+       if (result.status === 'accepted') {
+-        if (result.lot) {
+-          const accepted = result.lot;
+-          setCurrentLot((prev) => (prev ? {
+-            ...accepted,
+-            title: accepted.title || prev.title,
+-            imageUri: accepted.imageUri || prev.imageUri,
+-            closesAt: accepted.closesAt ?? prev.closesAt ?? null,
+-            extensionCount: accepted.extensionCount ?? prev.extensionCount,
+-          } : accepted));
+-        }
++        updateLiveBidAttempt(attempt.clientBidId, {
++          state: 'accepted',
++          lastCheckedAt: new Date().toISOString(),
++        });
++        if (result.lot) mergeLotDelta(setCurrentLot, result.lot);
+         setBidOutcome('accepted');
+         haptic.success();
+       } else if (result.status === 'rejected') {
++        updateLiveBidAttempt(attempt.clientBidId, {
++          state: 'rejected',
++          failureCode: result.code ?? null,
++          lastCheckedAt: new Date().toISOString(),
++        });
+         setBidOutcome('rejected');
+         show(result.error ?? t('toast.bidNotAccepted'), 'error');
+         haptic.error();
+@@ -204,12 +329,16 @@
+     }
+   }, [currentLot, haptic, navigation, requireAuth, sessionId, show, t, setCurrentLot]);
+ 
+-  // Dismissing the unknown-outcome banner — clears the banner and the
+-  // remembered bid so a stale re-check can never fire for a later lot.
++  // Dismissing the unknown-outcome banner — clears the banner and marks the
++  // persisted attempt dismissed so a remount cannot resurface it. The record
++  // itself is kept as an audit trail keyed to its original lot.
+   const dismissUnknownBid = useCallback(() => {
+     setBidOutcome('idle');
++    if (lastBidId) {
++      updateLiveBidAttempt(lastBidId, { dismissed: true });
++    }
+     setLastBidId(null);
+-  }, []);
++  }, [lastBidId]);
+ 
+   return {
+     bidPending,

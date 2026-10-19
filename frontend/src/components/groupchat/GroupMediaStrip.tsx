@@ -14,7 +14,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { FontFamily, Radius, Space } from '../../theme/designTokens';
+import { Control, FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface GroupMediaStripItem {
@@ -96,7 +96,7 @@ export function GroupMediaStrip({ state, items, onRetry, onPressItem }: GroupMed
 
 const styles = StyleSheet.create({
   stateRow: {
-    minHeight: 44,
+    minHeight: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

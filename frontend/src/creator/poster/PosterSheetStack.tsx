@@ -328,6 +328,7 @@ export function PosterSheetStack(props: PosterSheetStackProps) {
       <CropCutoutSheets
         cropMode={cropMode}
         setCropMode={setCropMode}
+        canvasAspectRatio={document.canvas.aspectRatio}
         selectedLayer={selectedLayer}
         updateLayer={updateLayer}
         cutoutPreviewTarget={cutoutPreviewTarget}

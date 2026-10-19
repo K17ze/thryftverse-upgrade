@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    minHeight: 20,
+    paddingVertical: Space.xxs,
   },
   vehicleRowLabel: {
     fontSize: TypographyV2.meta.size,

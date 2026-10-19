@@ -4,11 +4,12 @@ import {
   Text,
   StyleSheet,
   ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Radius, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import {
   authorLabel,
   formatMessageTime,
@@ -22,6 +23,7 @@ export interface SupportMessageRowProps {
 
 export function SupportMessageRow({ message, onRetry }: SupportMessageRowProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('support');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // System message — centered, muted, no bubble
@@ -34,7 +36,7 @@ export function SupportMessageRow({ message, onRetry }: SupportMessageRowProps) 
   }
 
   const isCustomer = message.authorRole === 'customer';
-  const label = authorLabel(message.authorRole);
+  const label = authorLabel(message.authorRole, t);
   const showLabel = !isCustomer && label.length > 0;
   const hasCitations = message.citations.length > 0;
   const pending = isPending(message);
@@ -56,7 +58,7 @@ export function SupportMessageRow({ message, onRetry }: SupportMessageRowProps) 
                 style={styles.citationText}
                 numberOfLines={1}
               >
-                {citation.articleTitle ?? 'Source'}
+                {citation.articleTitle ?? t('conversation.source')}
               </Text>
             ))}
           </View>
@@ -76,10 +78,10 @@ export function SupportMessageRow({ message, onRetry }: SupportMessageRowProps) 
           style={styles.retryBtn}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel="Retry sending message"
+          accessibilityLabel={t('conversation.retrySendA11y')}
         >
-          <Ionicons name="alert-circle" size={13} color={colors.dangerText} />
-          <Text style={styles.retryText}>Tap to retry</Text>
+          <AppIcon name="alert-circle" size="micro" color="dangerText" />
+          <Text style={styles.retryText}>{t('conversation.tapToRetry')}</Text>
         </AnimatedPressable>
       )}
     </View>
@@ -98,7 +100,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       color: colors.textMuted,
       textAlign: 'center',
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+      lineHeight: TypographyV2.metaCopy.lineHeight },
 
     // ── Message rows ──
     customerRow: {
@@ -139,13 +141,13 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.bodyCopy.size,
       fontFamily: FontFamily.regular,
       color: colors.textInverse,
-      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      lineHeight: TypographyV2.bodyCopy.lineHeight,
       letterSpacing: TypographyV2.bodyCopy.letterSpacing },
     otherText: {
       fontSize: TypographyV2.bodyCopy.size,
       fontFamily: FontFamily.regular,
       color: colors.textPrimary,
-      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      lineHeight: TypographyV2.bodyCopy.lineHeight,
       letterSpacing: TypographyV2.bodyCopy.letterSpacing },
 
     // ── Citations ──

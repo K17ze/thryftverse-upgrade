@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -31,7 +31,10 @@ const DEFAULT_RISKS = [
   'Co-Own units are not guaranteed to increase in value. You could receive less than you paid.',
   'Liquidity is not guaranteed. Selling units depends on buyer demand.',
   'You own units in a shared asset, not the physical item itself.',
-  'Buyout of the full asset is not currently supported.',
+  // Buyouts are live (co-own buyout offers) — the honest risk is that a
+  // bid is an offer, not a guarantee: holders may decline or accept only
+  // in part, so full acquisition is never assured.
+  'A buyout offer is not guaranteed to be accepted by all holders.',
   'Fees apply to both buying and selling transactions.',
 ];
 
@@ -90,7 +93,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
           style={({ pressed }) => [styles.expandBtn, pressed && styles.pressed]}
           accessibilityLabel={expanded ? 'Hide remaining risks' : `View all ${resolvedRisks.length} risks`}
           accessibilityRole="button"
-          hitSlop={8}
+          hitSlop={HitSlop.around(14)}
         >
           <Text style={[styles.expandText, { color: colors.textSecondary }]}>
             {expanded ? 'Show fewer' : `View all risks`}
@@ -109,7 +112,7 @@ export function CoOwnRiskDisclosure({ disclosures, risks, onReportIssue, acknowl
           style={({ pressed }) => [styles.reportBtn, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel="Report an issue with this Co-Own asset"
-          hitSlop={8}
+          hitSlop={HitSlop.around(14)}
         >
           <Ionicons name="flag-outline" size={14} color={colors.textSecondary} />
           <Text style={[styles.reportText, { color: colors.textSecondary }]}>Report an issue</Text>
@@ -198,9 +201,9 @@ const styles = StyleSheet.create({
   expandBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.xs,
     paddingVertical: Space.xs,
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
     alignSelf: 'flex-start',
   },
@@ -214,9 +217,9 @@ const styles = StyleSheet.create({
   reportBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.xs,
     paddingVertical: Space.xs,
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
     alignSelf: 'flex-start',
   },
@@ -225,7 +228,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
   },
   acknowledgeBtn: {
-    minHeight: 44,
+    minHeight: Control.row,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',

@@ -20,7 +20,7 @@ export function useBrowseFilterStatus() {
     browseFilters.priceMax != null;
 
   // Filtered-empty vs. regular empty: user-applied filters (brand, size,
-  // condition, sustainable, query, sort) produce a filtered-empty state
+  // condition, price, query, sort) produce a filtered-empty state
   // distinct from "no data at all" for the current category. Per §14,
   // filtered-empty is a normal state, not an error.
   const hasAnyFiltering =

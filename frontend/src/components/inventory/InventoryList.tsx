@@ -1,6 +1,5 @@
 import React, { useCallback } from 'react';
 import { ActivityIndicator, RefreshControl, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { FlashList } from '@shopify/flash-list';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -10,6 +9,9 @@ import type { ListingApiItem } from '../../services/listingsApi';
 import type { SellerPromotion } from '../../services/promotionsApi';
 import { InventoryRow } from './InventoryRow';
 import type { InventoryScreenStyles } from './inventoryScreenStyles';
+import { AppIcon } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface InventoryListProps {
   listings: ListingApiItem[];
@@ -20,16 +22,12 @@ export interface InventoryListProps {
   pendingActionIds: Set<string>;
   onLongPress: (id: string) => void;
   onPressRow: (item: ListingApiItem) => void;
-  onEdit: (item: ListingApiItem) => void;
-  /** Opens the promote sheet for an active listing. */
-  onPromote?: (item: ListingApiItem) => void;
+  /** Opens the row's overflow action sheet (eBay verb grammar). */
+  onOverflow: (item: ListingApiItem) => void;
   /** listingId → live promotion — renders the Sponsored state chip. */
   livePromotions?: ReadonlyMap<string, SellerPromotion>;
   /** Opens the promotions management surface from a row's state chip. */
   onManagePromotions?: () => void;
-  onTogglePause: (item: ListingApiItem) => void;
-  onRelist: (item: ListingApiItem) => void;
-  onDelete: (item: ListingApiItem) => void;
   onToggleSelect: (id: string) => void;
   isRefreshing: boolean;
   onRefresh: () => void;
@@ -51,13 +49,9 @@ export function InventoryList({
   pendingActionIds,
   onLongPress,
   onPressRow,
-  onEdit,
-  onPromote,
+  onOverflow,
   livePromotions,
   onManagePromotions,
-  onTogglePause,
-  onRelist,
-  onDelete,
   onToggleSelect,
   isRefreshing,
   onRefresh,
@@ -66,6 +60,7 @@ export function InventoryList({
   loadMoreError,
   onRetryLoadMore,
   selectionBarHeight }: InventoryListProps) {
+  const { t } = useAppTranslation('inventory');
   const renderItem = useCallback(({ item, index }: { item: ListingApiItem; index: number }) => (
     <InventoryRow
       item={item}
@@ -77,16 +72,12 @@ export function InventoryList({
       isPendingAction={pendingActionIds.has(item.id)}
       onLongPress={() => onLongPress(item.id)}
       onPress={() => onPressRow(item)}
-      onEdit={() => onEdit(item)}
-      onPromote={onPromote ? () => onPromote(item) : undefined}
+      onOverflow={() => onOverflow(item)}
       promotion={livePromotions?.get(item.id) ?? null}
       onManagePromotions={onManagePromotions}
-      onTogglePause={() => onTogglePause(item)}
-      onRelist={() => onRelist(item)}
-      onDelete={() => onDelete(item)}
       onToggleSelect={() => onToggleSelect(item.id)}
     />
-  ), [listings, colors, styles, selectionMode, selectedIds, pendingActionIds, onLongPress, onPressRow, onEdit, onPromote, livePromotions, onManagePromotions, onTogglePause, onRelist, onDelete, onToggleSelect]);
+  ), [listings, colors, styles, selectionMode, selectedIds, pendingActionIds, onLongPress, onPressRow, onOverflow, livePromotions, onManagePromotions, onToggleSelect]);
 
   return (
     <FlashList<ListingApiItem>
@@ -106,7 +97,7 @@ export function InventoryList({
             <AnimatedPressable
               onPress={onRetryLoadMore}
               accessibilityRole="button"
-              accessibilityLabel="Retry loading more listings"
+              accessibilityLabel={t('a11y.retryLoadMore')}
               hapticFeedback="light"
               style={{
                 flexDirection: 'row',
@@ -115,12 +106,12 @@ export function InventoryList({
                 paddingVertical: Space.xs,
                 paddingHorizontal: Space.md }}
             >
-              <Ionicons name="alert-circle-outline" size={14} color={colors.textMuted} />
+              <AppIcon name="alert-circle-outline" size={IconSize.xs} color="textMuted" accessible={false} />
               <Text style={{ fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted }}>
                 {loadMoreError}
               </Text>
               <Text style={{ fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.brand }}>
-                Retry
+                {t('retry')}
               </Text>
             </AnimatedPressable>
           ) : null}

@@ -3,18 +3,27 @@ import {
   View,
   Text,
   StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Radius, Stroke, Control, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppButton } from '../ui/AppButton';
+import { AppIcon } from '../common/AppIcon';
 import type { ConversationOwnershipState } from '../../contracts/support';
 import { stateBannerTextFor } from './supportConversationViewModels';
 
 export interface SupportStateBannerProps {
   ownershipState: ConversationOwnershipState;
   showFeedback: boolean;
+  /**
+   * True once the customer has answered the resolved-confirmation prompt in
+   * this session (POST /support/conversations/:id/resolution succeeded).
+   * The backend keeps the conversation in 'resolved' either way — a 'no'
+   * appends a system note rather than reopening — so the question must not
+   * be asked twice in a loop.
+   */
+  resolutionAnswered: boolean;
   isConfirming: boolean;
   onFeedback: (rating: 'helpful' | 'unhelpful') => void;
   onConfirmResolution: (resolved: boolean) => void;
@@ -23,73 +32,74 @@ export interface SupportStateBannerProps {
 export function SupportStateBanner({
   ownershipState,
   showFeedback,
+  resolutionAnswered,
   isConfirming,
   onFeedback,
   onConfirmResolution }: SupportStateBannerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('support');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   if (ownershipState === 'ai_active' || ownershipState === 'human_active') {
     return null;
   }
 
-  // Feedback prompt — armed by the resolution-confirm flow, which sets
-  // ownershipState to 'closed'. (Previously gated on 'resolved' &&
-  // showFeedback, which was unreachable because confirming resolution
-  // always transitions ownership to 'closed'.)
+  // Feedback prompt — armed locally by the resolution-confirm flow. The
+  // route transitions ownership to 'resolved' (resolveConversation), not
+  // 'closed', so this check must run before the resolved branch below.
   if (showFeedback) {
     return (
       <View style={styles.stateBanner}>
-        <Text style={styles.stateBannerText}>Was this helpful?</Text>
+        <Text style={styles.stateBannerText}>{t('conversation.feedbackQuestion')}</Text>
         <View style={styles.stateBannerActions}>
           <AnimatedPressable
             onPress={() => onFeedback('helpful')}
             style={[styles.feedbackBtn, { borderColor: colors.border }]}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="Yes, this was helpful"
+            accessibilityLabel={t('conversation.feedbackYesA11y')}
           >
-            <Ionicons name="thumbs-up-outline" size={16} color={colors.textSecondary} />
-            <Text style={styles.feedbackBtnText}>Yes</Text>
+            <AppIcon name="thumbs-up-outline" size="sm" color="textSecondary" />
+            <Text style={styles.feedbackBtnText}>{t('conversation.feedbackYes')}</Text>
           </AnimatedPressable>
           <AnimatedPressable
             onPress={() => onFeedback('unhelpful')}
             style={[styles.feedbackBtn, { borderColor: colors.border }]}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="No, this was not helpful"
+            accessibilityLabel={t('conversation.feedbackNoA11y')}
           >
-            <Ionicons name="thumbs-down-outline" size={16} color={colors.textSecondary} />
-            <Text style={styles.feedbackBtnText}>No</Text>
+            <AppIcon name="thumbs-down-outline" size="sm" color="textSecondary" />
+            <Text style={styles.feedbackBtnText}>{t('conversation.feedbackNo')}</Text>
           </AnimatedPressable>
         </View>
       </View>
     );
   }
 
-  if (ownershipState === 'resolved') {
+  if (ownershipState === 'resolved' && !resolutionAnswered) {
     return (
       <View style={styles.stateBanner}>
-        <Text style={styles.stateBannerText}>Is this resolved?</Text>
+        <Text style={styles.stateBannerText}>{t('conversation.resolvedQuestion')}</Text>
         <View style={styles.stateBannerActions}>
           <AppButton
-            title="Yes, resolved"
+            title={t('conversation.resolvedYes')}
             variant="primary"
             size="sm"
             onPress={() => onConfirmResolution(true)}
             loading={isConfirming}
             hapticFeedback="medium"
-            accessibilityLabel="Confirm resolved"
+            accessibilityLabel={t('conversation.resolvedYesA11y')}
             style={styles.stateActionBtn}
           />
           <AppButton
-            title="Still need help"
+            title={t('conversation.resolvedNo')}
             variant="secondary"
             size="sm"
             onPress={() => onConfirmResolution(false)}
             disabled={isConfirming}
             hapticFeedback="light"
-            accessibilityLabel="Still need help"
+            accessibilityLabel={t('conversation.resolvedNo')}
             style={styles.stateActionBtn}
           />
         </View>
@@ -97,7 +107,7 @@ export function SupportStateBanner({
     );
   }
 
-  const text = stateBannerTextFor(ownershipState);
+  const text = stateBannerTextFor(ownershipState, t);
   if (!text) return null;
 
   return (
@@ -135,7 +145,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,
       flex: 1,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     feedbackBtnText: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.semibold,

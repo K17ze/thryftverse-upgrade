@@ -1,4 +1,5 @@
-import { authorTextTypography, resolveTextTypography } from '../../../../modules/thryft-media-export/src/textTypography';
+import { authorTextTypography, resolveTextTypography, TEXT_BOX_DEFAULTS } from '../../../../modules/thryft-media-export/src/textTypography';
+import { applyTextColorRange, textColorSegments, trimTextColorRanges } from '../../../../modules/thryft-media-export/src/textColorRanges';
 /**
  * InlineTextEditor — in-place text content editing on the canvas
  * (Snapchat/Instagram flagship story pattern).
@@ -12,13 +13,16 @@ import { authorTextTypography, resolveTextTypography } from '../../../../modules
  *
  * On blur or Done, the text and selected styling attributes commit cleanly.
  */
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useRef, useEffect, useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
   ScrollView,
+  type NativeSyntheticEvent,
+  type TextInputContentSizeChangeEventData,
+  type TextLayoutEvent,
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
@@ -26,19 +30,27 @@ import { TextInput } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, {
   useAnimatedStyle,
-  withTiming,
+  useSharedValue,
 } from 'react-native-reanimated';
-import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
-import { Typography, Space, Radius } from '../../../theme/designTokens';
-import { Motion } from '../../../theme/motionTokens';
+import { useReanimatedKeyboardAnimation, useKeyboardState } from 'react-native-keyboard-controller';
+import { Control, Radius, Space, Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { CreatorGlyph } from '../../controls/CreatorGlyph';
 import { TEXT_STYLE_PRESETS, getPresetById } from './textStylePresets';
-import { toHexString } from '../../color/ColorMath';
-import { hexToColor } from './textEditorShared';
+import { normalize, toRgbaString } from '../../color/ColorMath';
+import { parseHexToColor } from '../../color/ColorParser';
+import type { CreatorColor } from '../../color/ColorTypes';
+import { InlineTextColorControls } from './InlineTextColorControls';
+import { resolveInlineTextAppearance } from './inlineTextAppearance';
+import { useInlineTextSession, textMeasurementKey } from './useInlineTextSession';
+import {
+  fitTextLayerBox,
+  TEXT_BOX_MAX_WIDTH,
+  textLayerPaddingPx,
+  type TextLayerMeasurement,
+} from '../../studio/layers/textLayerFit';
 
 import type { CreatorLayer } from '../../core/projectStore/composition';
 
@@ -55,31 +67,30 @@ export interface InlineTextEditorProps {
   canvasLeftOffset?: number;
   screenWidth: number;
   screenHeight: number;
+  /** Called on Done / blur. Receives the trimmed text verbatim — an empty
+      string means the user wants no caption — plus authored typography
+      updates to merge into the payload and the layer box fitted to the
+      measured rendered text, when measurement succeeded. */
   onCommit: (
     text: string,
     styleUpdates?: {
       textStyle?: TextStylePresetId;
       alignment?: 'left' | 'center' | 'right';
       background?: TextLayer['payload']['background'];
+      backgroundColor?: TextLayer['payload']['backgroundColor'];
+      fill?: TextLayer['payload']['fill'];
+      colorRanges?: TextLayer['payload']['colorRanges'];
       textColor?: string;
       fontReferenceWidth?: number;
       fontFamilyId?: string;
       fontSize?: number;
       lineHeight?: number;
       letterSpacing?: number;
-    }
+    },
+    fit?: { width: number; height: number } | null,
   ) => void;
   onDismiss: () => void;
 }
-
-function resolveColor(layer: TextLayer, fallback: string): string {
-  const { payload } = layer;
-  if (payload.textColor) return payload.textColor;
-  if (payload.fill) return toHexString(payload.fill);
-  return fallback;
-}
-
-type HighlightMode = 'none' | 'semi' | 'solid';
 
 export function InlineTextEditor({
   layer,
@@ -97,28 +108,23 @@ export function InlineTextEditor({
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
-  const reducedMotion = useReducedMotion();
   const inputRef = useRef<TextInput>(null);
+  const [colorMode, setColorMode] = useState(false);
+  const colorModeRef = useRef(false);
+  const selectionRef = useRef({ start: 0, end: 0 });
+  const [selection, setSelection] = useState(selectionRef.current);
+  const keyboardHeight = useKeyboardState(state => state.height);
 
-  const [value, setValue] = useState(payload.text);
-  const [activePresetId, setActivePresetId] = useState<TextStylePresetId>(
-    (payload.textStyle as TextStylePresetId) ?? 'clean'
-  );
-  const [alignment, setAlignment] = useState<'left' | 'center' | 'right'>(
-    payload.alignment === 'justify' ? 'left' : (payload.alignment ?? 'center')
-  );
-
-  // Initial highlight detection
-  const initialHighlight: HighlightMode = useMemo(() => {
-    if (!payload.background) return 'none';
-    const alpha = payload.background.color?.a ?? 1;
-    return alpha < 0.9 ? 'semi' : 'solid';
-  }, [payload.background]);
-
-  const [highlightMode, setHighlightMode] = useState<HighlightMode>(initialHighlight);
-  const committedRef = useRef(false);
+  const { draft, update, finish } = useInlineTextSession(layer);
+  const { value, preset: activePresetId, alignment, highlight: highlightMode } = draft;
+  // Rendered glyph-block measurement (canvas px at layer scale 1) — the
+  // offscreen ghost Text reports it via onTextLayout; the input's
+  // contentSize is the fallback when that event never fires.
+  const measuredRef = useRef<{ key: string; box: TextLayerMeasurement } | null>(null);
+  const inputSizeRef = useRef<{ key: string; box: TextLayerMeasurement } | null>(null);
 
   const { height: keyboardHeightSV } = useReanimatedKeyboardAnimation();
+  const toolbarHeightSV = useSharedValue<number>(Control.row);
 
   // Auto-focus on mount
   useEffect(() => {
@@ -126,78 +132,107 @@ export function InlineTextEditor({
     return () => clearTimeout(t);
   }, []);
 
-  const commit = useCallback(() => {
-    if (committedRef.current) return;
-    committedRef.current = true;
+  const preset = getPresetById(activePresetId);
+  const metrics = resolveTextTypography({ ...payload, textStyle: activePresetId, fontFamilyId: preset?.fontFamily }, canvasWidth);
+  const appearance = resolveInlineTextAppearance(payload, highlightMode, colors.scrimTextPrimary, draft.fill);
+  const selectedFill = selection.end > selection.start
+    ? draft.colorRanges?.find(range => range.start <= selection.start && range.end > selection.start)?.fill
+    : undefined;
+  const currentFill = selectedFill ?? appearance.fill ?? parseHexToColor(appearance.textColor ?? '')
+    ?? { space: 'srgb' as const, r: 1, g: 1, b: 1, a: 1 };
+  const colorPanelMaxHeight = Math.max(Control.row, Math.min(320,
+    screenHeight - Math.max(0, keyboardHeight) - Math.max(insets.top, 12) - Control.row - Space.lg * 2));
+  const previewUnitScale = metrics.unitScale * layer.scale;
+  const measurementKey = textMeasurementKey(draft, canvasWidth, canvasHeight,
+    [metrics.fontId, metrics.fontSize, metrics.lineHeight, metrics.letterSpacing, metrics.uppercase]);
+
+  // The ghost measure wraps at the widest box the fit allows, so a long
+  // caption reports the multi-line block it will actually render as.
+  const measurePadX = textLayerPaddingPx(appearance.background, metrics.unitScale).x;
+  const measureWrapWidth = Math.max(1, TEXT_BOX_MAX_WIDTH * canvasWidth - measurePadX * 2);
+
+  const commit = useCallback((nativeText?: string) => {
+    const snapshot = finish(nativeText);
+    if (!snapshot) return;
+    const { value, preset: activePresetId, alignment, highlight: highlightMode } = snapshot;
+    // The trimmed text goes to the caller verbatim — an empty string is a
+    // meaningful signal (discard a draft / remove an emptied caption), so
+    // it must not fall back to the previous payload text.
     const trimmed = value.trim();
-    const finalContent = trimmed.length > 0 ? trimmed : payload.text;
 
-    let backgroundPayload: TextLayer['payload']['background'] = undefined;
-    let finalTextColor = resolveColor(layer, colors.scrimTextPrimary);
-
-    if (highlightMode === 'semi') {
-      backgroundPayload = {
-        color: { space: 'srgb', r: 0.08, g: 0.08, b: 0.1, a: 0.72 },
-        radius: 6,
-        paddingX: 10,
-        paddingY: 6,
-      };
-      finalTextColor = colors.scrimTextPrimary;
-    } else if (highlightMode === 'solid') {
-      backgroundPayload = {
-        color: { space: 'srgb', r: 0.96, g: 0.96, b: 0.96, a: 1 },
-        radius: 6,
-        paddingX: 10,
-        paddingY: 6,
-      };
-      finalTextColor = '#121212';
-    }
-
-    onCommit(finalContent, authorTextTypography({ ...payload,
-      text: finalContent,
+    const committedAppearance = resolveInlineTextAppearance(payload, highlightMode, colors.scrimTextPrimary, snapshot.fill);
+    const styleUpdates = authorTextTypography({ ...payload,
+      text: trimmed,
       textStyle: activePresetId,
       alignment,
-      background: backgroundPayload,
-      textColor: finalTextColor,
-      fill: hexToColor(finalTextColor),
-    }));
+      ...committedAppearance,
+      colorRanges: trimTextColorRanges(value, snapshot.colorRanges),
+    });
+    const commitMetrics = resolveTextTypography({ ...payload, textStyle: activePresetId,
+      fontFamilyId: getPresetById(activePresetId)?.fontFamily }, canvasWidth);
+    const key = textMeasurementKey(snapshot, canvasWidth, canvasHeight,
+      [commitMetrics.fontId, commitMetrics.fontSize, commitMetrics.lineHeight, commitMetrics.letterSpacing, commitMetrics.uppercase]);
+    const measurement = measuredRef.current?.key === key ? measuredRef.current.box
+      : inputSizeRef.current?.key === key ? inputSizeRef.current.box : null;
+    const fit = fitTextLayerBox(
+      measurement,
+      { width: canvasWidth, height: canvasHeight },
+      textLayerPaddingPx(committedAppearance.background, commitMetrics.unitScale),
+    );
+    onCommit(trimmed, styleUpdates, fit);
     haptic.light();
     onDismiss();
   }, [
-    value,
+    finish,
     payload,
-    layer,
     colors.scrimTextPrimary,
-    highlightMode,
-    activePresetId,
-    alignment,
+    canvasWidth,
+    canvasHeight,
     onCommit,
     onDismiss,
     haptic,
   ]);
 
+  const cancel = useCallback(() => {
+    if (!finish()) return;
+    inputRef.current?.blur();
+    onDismiss();
+  }, [finish, onDismiss]);
+
   const handleToggleAlignment = useCallback(() => {
     haptic.selection();
-    setAlignment((prev) => {
-      if (prev === 'center') return 'left';
-      if (prev === 'left') return 'right';
-      return 'center';
-    });
-  }, [haptic]);
+    update(current => ({ alignment: current.alignment === 'center' ? 'left' : current.alignment === 'left' ? 'right' : 'center' }));
+  }, [haptic, update]);
 
   const handleToggleHighlight = useCallback(() => {
     haptic.selection();
-    setHighlightMode((prev) => {
-      if (prev === 'none') return 'semi';
-      if (prev === 'semi') return 'solid';
-      return 'none';
-    });
-  }, [haptic]);
+    update(current => ({ highlight: current.highlight === 'none' ? 'semi' : current.highlight === 'semi' ? 'solid' : 'none' }));
+  }, [haptic, update]);
 
   const handleSelectPreset = useCallback((presetId: TextStylePresetId) => {
     haptic.selection();
-    setActivePresetId(presetId);
+    update({ preset: presetId });
+  }, [haptic, update]);
+
+  const showColorControls = useCallback(() => {
+    colorModeRef.current = true;
+    setColorMode(true);
+    haptic.selection();
   }, [haptic]);
+
+  const returnToText = useCallback(() => {
+    colorModeRef.current = false;
+    setColorMode(false);
+    inputRef.current?.focus();
+  }, []);
+
+  const changeFill = useCallback((color: CreatorColor) => {
+    const fill = normalize(color);
+    const selected = selectionRef.current;
+    update(current => selected.end > selected.start
+      ? { colorRanges: applyTextColorRange(current.value, current.colorRanges, selected, fill) }
+      : { fill, colorRanges: [] });
+  }, [update]);
 
   // Geometry
   const baseWidth = layer.width * canvasWidth;
@@ -207,42 +242,50 @@ export function InlineTextEditor({
   const left = canvasLeftOffset + layer.x * canvasWidth - w / 2;
   const top = canvasTopOffset + layer.y * canvasHeight - h / 2;
 
-  const preset = getPresetById(activePresetId);
-  const metrics = resolveTextTypography({ ...payload, textStyle: activePresetId, fontFamilyId: preset?.fontFamily }, canvasWidth);
+  const handleGhostLayout = useCallback((e: TextLayoutEvent) => {
+    const lines = e.nativeEvent.lines;
+    if (lines.length === 0) return;
+    measuredRef.current = {
+      key: measurementKey,
+      box: { width: Math.max(...lines.map((line) => line.width)),
+        height: lines.reduce((sum, line) => sum + line.height, 0) },
+    };
+  }, [measurementKey]);
 
-  // Active color calculation with highlight awareness
-  const calculatedColor = useMemo(() => {
-    // Composition colours are independent of the application's theme.
-    // Match the dark ink written by commit() on the light highlight.
-    if (highlightMode === 'solid') return '#121212';
-    if (highlightMode === 'semi') return colors.scrimTextPrimary;
-    return resolveColor(layer, colors.scrimTextPrimary);
-  }, [highlightMode, layer, colors.scrimTextPrimary]);
+  const handleInputContentSize = useCallback(
+    (e: NativeSyntheticEvent<TextInputContentSizeChangeEventData>) => {
+      inputSizeRef.current = { key: measurementKey, box: {
+        width: e.nativeEvent.contentSize.width / layer.scale,
+        height: e.nativeEvent.contentSize.height / layer.scale,
+      } };
+    },
+    [measurementKey, layer.scale],
+  );
+
+  const calculatedColor = appearance.fill ? toRgbaString(appearance.fill) : appearance.textColor;
 
   const textAlign: TextStyle['textAlign'] = alignment;
 
   // Keyboard-aware shift for the active text box
   const keyboardShiftStyle = useAnimatedStyle(() => {
+    // Keyboard Controller exposes a negative translation, not a positive
+    // occlusion height. Follow its animated value without a second animation.
+    const keyboardHeight = Math.max(0, -keyboardHeightSV.value);
+    if (keyboardHeight === 0) return { transform: [{ translateY: 0 }] };
     const editorBottom = top + h;
-    const keyboardTop = screenHeight - keyboardHeightSV.value;
-    const overlap = editorBottom - keyboardTop;
+    const toolbarBottom = Math.max(12, insets.bottom + 8, keyboardHeight + 8);
+    const availableBottom = screenHeight - toolbarBottom - toolbarHeightSV.value - Space.sm;
+    const overlap = editorBottom - availableBottom;
     if (overlap <= 0) return { transform: [{ translateY: 0 }] };
-    const shift = Math.min(overlap, top);
-    return {
-      transform: [
-        {
-          translateY: reducedMotion
-            ? -shift
-            : withTiming(-shift, { duration: Motion.duration.normal, easing: Motion.easing.entrance }),
-        },
-      ],
-    };
+    const controlsBottom = Math.max(insets.top, 12) + 6 + Control.row + Space.sm;
+    const shift = Math.min(overlap, Math.max(0, top - controlsBottom));
+    return { transform: [{ translateY: -shift }] };
   });
 
   // Floating toolbar animated position right above the keyboard
   const toolbarAnimatedStyle = useAnimatedStyle(() => {
     return {
-      bottom: Math.max(12, keyboardHeightSV.value + 8),
+      bottom: Math.max(12, insets.bottom + 8, -keyboardHeightSV.value + 8),
     };
   });
 
@@ -253,6 +296,29 @@ export function InlineTextEditor({
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      {/* Offscreen glyph measurement — same typography as the input so the
+          commit can fit the layer box to what TextLayerContent renders. */}
+      <Text
+        allowFontScaling={false}
+        pointerEvents="none"
+        style={[
+          styles.measureGhost,
+          {
+            fontFamily: metrics.fontId,
+            fontSize: metrics.fontSize,
+            lineHeight: metrics.fontSize * metrics.lineHeight,
+            letterSpacing: metrics.letterSpacing,
+            textTransform: metrics.uppercase ? 'uppercase' : 'none',
+            textAlign,
+            width: measureWrapWidth,
+            includeFontPadding: false,
+          },
+        ]}
+        onTextLayout={handleGhostLayout}
+      >
+        {value.length > 0 ? value : ' '}
+      </Text>
+
       {/* ── Top Bar Controls: Alignment, Highlight Pill, and Done ── */}
       <View
         style={[
@@ -262,7 +328,20 @@ export function InlineTextEditor({
         pointerEvents="box-none"
       >
         <View style={styles.topControlsRow}>
+          <Pressable onPress={cancel}
+            style={({ pressed }) => [styles.cancelButton, pressed && styles.pillPressed]}
+            accessibilityRole="button" accessibilityLabel="Cancel editing text" accessibilityHint="Discards these text changes">
+            <Text style={styles.cancelButtonText}>Cancel</Text>
+          </Pressable>
           {/* Alignment toggle */}
+          <Pressable onPress={colorMode ? returnToText : showColorControls}
+            style={({ pressed }) => [styles.headerPillButton, pressed && styles.pillPressed]}
+            accessibilityRole="button" accessibilityLabel={colorMode ? 'Return to text' : 'Text color'}
+            accessibilityHint={colorMode ? 'Returns to the caption and font styles' : 'Opens text color and opacity controls'}
+            accessibilityState={{ expanded: colorMode }}>
+            {colorMode ? <CreatorGlyph name="text" size={22} color={colors.scrimTextPrimary} />
+              : <View style={[styles.colorWell, { backgroundColor: toRgbaString(currentFill) }]} />}
+          </Pressable>
           <Pressable
             onPress={handleToggleAlignment}
             style={({ pressed }) => [
@@ -311,7 +390,7 @@ export function InlineTextEditor({
 
           {/* Done action button */}
           <Pressable
-            onPress={commit}
+            onPress={() => commit()}
             style={({ pressed }) => [
               styles.doneButton,
               pressed && styles.doneButtonPressed,
@@ -339,54 +418,78 @@ export function InlineTextEditor({
         ]}
         pointerEvents="box-none"
       >
-        <Reanimated.View style={[StyleSheet.absoluteFill, keyboardShiftStyle]} pointerEvents="box-none">
+        <Reanimated.View testID="inline-text-input-position" style={[StyleSheet.absoluteFill, keyboardShiftStyle]} pointerEvents="box-none">
           <View
             style={[
               styles.inputBackgroundContainer,
-              highlightMode === 'semi' && styles.inputSemiBackground,
-              highlightMode === 'solid' && styles.inputSolidBackground,
+              { backgroundColor: appearance.background ? toRgbaString(appearance.background.color) : appearance.backgroundColor,
+                borderRadius: (appearance.background?.radius ?? TEXT_BOX_DEFAULTS.radius) * previewUnitScale,
+                paddingHorizontal: (appearance.background?.paddingX ?? TEXT_BOX_DEFAULTS.paddingX) * previewUnitScale,
+                paddingVertical: (appearance.background?.paddingY ?? TEXT_BOX_DEFAULTS.paddingY) * previewUnitScale,
+                opacity: (payload.opacity ?? 1) * layer.opacity },
             ]}
           >
             <TextInput
+              testID="inline-text-input"
               ref={inputRef}
-              value={value}
-              onChangeText={setValue}
-              onBlur={commit}
-              onSubmitEditing={commit}
+              value={draft.colorRanges?.length ? undefined : value}
+              onSelectionChange={event => {
+                if (colorModeRef.current) return;
+                selectionRef.current = event.nativeEvent.selection;
+                setSelection(event.nativeEvent.selection);
+              }}
+              onChangeText={text => update({ value: text })}
+              onEndEditing={event => {
+                // Focusing the HEX field belongs to this same edit session.
+                if (colorMode || colorModeRef.current) update({ value: event.nativeEvent.text });
+                else commit(event.nativeEvent.text);
+              }}
+              onSubmitEditing={event => commit(event.nativeEvent.text)}
+              onContentSizeChange={handleInputContentSize}
               allowFontScaling={false}
               multiline
+              maxLength={500}
               autoFocus
               returnKeyType="done"
               blurOnSubmit
-              selectTextOnFocus
+              selectTextOnFocus={!draft.colorRanges?.length}
               underlineColorAndroid="transparent"
               style={[
                 styles.input,
                 {
                   color: calculatedColor,
                   fontFamily: metrics.fontId,
-                  fontSize: metrics.fontSize,
-                  lineHeight: metrics.fontSize * metrics.lineHeight,
-                  letterSpacing: metrics.letterSpacing,
+                  fontSize: metrics.fontSize * layer.scale,
+                  lineHeight: metrics.fontSize * metrics.lineHeight * layer.scale,
+                  letterSpacing: metrics.letterSpacing * layer.scale,
                   textTransform: metrics.uppercase ? 'uppercase' : 'none',
-                                    textDecorationLine: payload.underline ? 'underline' : 'none',
+                  textDecorationLine: payload.underline ? 'underline' : 'none',
                   textAlign,
                 },
               ]}
               accessibilityLabel="Edit text content"
               accessibilityHint="Type to edit the text. Done to save."
               accessibilityRole="text"
-            />
+            >
+              {draft.colorRanges?.length ? <Text>{textColorSegments(value, draft.colorRanges).map((segment, index) => (
+                <Text key={index} style={segment.fill ? { color: toRgbaString(segment.fill) } : undefined}>{segment.text}</Text>
+              ))}</Text> : undefined}
+            </TextInput>
           </View>
         </Reanimated.View>
       </View>
 
       {/* ── Floating Typography Toolbar (Docked Above Keyboard) ── */}
       <Reanimated.View
+        testID="inline-text-toolbar"
         style={[styles.floatingToolbarContainer, toolbarAnimatedStyle]}
         pointerEvents="box-none"
+        onLayout={event => { toolbarHeightSV.value = event.nativeEvent.layout.height; }}
       >
-        <ScrollView
+        {colorMode ? (
+          <InlineTextColorControls color={currentFill} onChange={changeFill} onCommit={changeFill} maxHeight={colorPanelMaxHeight}
+            scopeLabel={selection.end > selection.start ? 'Selected text' : 'All text'} />
+        ) : <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.fontPresetsContent}
@@ -422,7 +525,7 @@ export function InlineTextEditor({
               </Pressable>
             );
           })}
-        </ScrollView>
+        </ScrollView>}
       </Reanimated.View>
     </View>
   );
@@ -430,6 +533,12 @@ export function InlineTextEditor({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+  measureGhost: {
+    position: 'absolute',
+    top: -10000,
+    left: 0,
+    opacity: 0,
+  },
   topControlsContainer: {
     position: 'absolute',
     left: 0,
@@ -449,6 +558,13 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.mediaOverlayScrim,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  colorWell: {
+    width: 22,
+    height: 22,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: colors.scrimTextPrimary,
   },
   pillPressed: {
     opacity: 0.7,
@@ -477,8 +593,18 @@ function createStyles(colors: ThemeColors) {
   flexSpacer: {
     flex: 1,
   },
+  cancelButton: {
+    minHeight: Control.row,
+    minWidth: 44,
+    justifyContent: 'center',
+  },
+  cancelButtonText: {
+    color: colors.scrimTextPrimary,
+    fontFamily: Typography.family.semibold,
+    fontSize: 14,
+  },
   doneButton: {
-    minHeight: 44,
+    minHeight: Control.row,
     minWidth: 64,
     alignItems: 'center',
     justifyContent: 'center',
@@ -505,16 +631,6 @@ function createStyles(colors: ThemeColors) {
     width: '100%',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: Space.sm,
-    paddingVertical: Space.xs,
-  },
-  inputSemiBackground: {
-    backgroundColor: colors.mediaOverlayScrim,
-    borderRadius: Radius.sm,
-  },
-  inputSolidBackground: {
-    backgroundColor: colors.scrimTextPrimary,
-    borderRadius: Radius.sm,
   },
   input: {
     flex: 1,

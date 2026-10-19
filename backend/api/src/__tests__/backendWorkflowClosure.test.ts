@@ -844,6 +844,69 @@ test('published creator documents reject draft overwrite attempts', async () => 
   assert.equal(statements.at(-1), 'ROLLBACK');
 });
 
+test('creator document save rejects device-local media URIs', async () => {
+  const { app, handlers } = createRouteHarness();
+  let connected = false;
+  const db = {
+    async connect() {
+      connected = true;
+      return { async query() { return { rowCount: 0, rows: [] }; }, release() {} };
+    },
+  } as unknown as Pool;
+  registerCreatorDocumentRoutes({
+    app,
+    db,
+    resolveAuthenticatedUserId: () => 'creator_1',
+  });
+
+  const handler = handlers.get('POST /creator/documents');
+  assert.ok(handler);
+  const reply = createReply();
+  const result = await handler({
+    headers: {},
+    body: {
+      id: 'doc_local_media',
+      type: 'look',
+      version: 1,
+      canvas: {
+        aspectRatio: 1,
+        background: { type: 'color', value: '#000000' },
+      },
+      pages: [{
+        id: 'page_1',
+        layers: [{
+          id: 'media_1',
+          type: 'media',
+          x: 0.5, y: 0.5, width: 1, height: 1, scale: 1, rotation: 0,
+          zIndex: 0, locked: false, hidden: false, opacity: 1,
+          payload: {
+            mediaUri: 'file:///private/device/photo.jpg',
+            mediaType: 'image',
+            contentFit: 'cover',
+            opacity: 1,
+          },
+        }],
+      }],
+      metadata: {
+        title: '',
+        caption: '',
+        visibility: 'public',
+        allowReplies: true,
+        allowReactions: true,
+        allowRemix: false,
+      },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+  }, reply);
+
+  // Rejected before any DB work — a local URI in the canonical row would be
+  // unrenderable on every other device and for the publisher.
+  assert.equal(reply.statusCode, 422);
+  assert.equal(result.error, 'Document contains local media URIs');
+  assert.equal(connected, false);
+});
+
 test('price alert evaluation emits one durable notification only when a threshold is crossed', async () => {
   const updates: unknown[][] = [];
   const client = {

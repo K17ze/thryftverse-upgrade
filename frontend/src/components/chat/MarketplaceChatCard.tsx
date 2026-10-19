@@ -908,7 +908,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Space.smMd,
       paddingVertical: Space.xs,
       borderRadius: Radius.full,
-      gap: 6,
+      gap: Space.xsSm,
     },
     shareFloatingPrice: {
       fontSize: TypographyV2.captionElevated.size,
@@ -991,7 +991,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
+      gap: Space.xsSm,
       backgroundColor: colors.brand,
       borderRadius: Radius.md,
       paddingHorizontal: Space.sm,

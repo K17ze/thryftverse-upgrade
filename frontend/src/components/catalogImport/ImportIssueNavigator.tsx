@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
@@ -11,6 +10,7 @@ import {
   Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { BlockingIssue } from '../../services/catalogImportApi';
+import { AppIcon } from '../../components/common/AppIcon';
 
 interface Props {
   issues: BlockingIssue[];
@@ -81,11 +81,7 @@ export function ImportIssueNavigator({
               accessibilityLabel="Previous issue"
               accessibilityState={{ disabled: !canGoBack }}
             >
-              <Ionicons
-                name="chevron-back"
-                size={Control.iconCompact}
-                color={canGoBack ? colors.textPrimary : colors.textMuted}
-              />
+              <AppIcon name="chevron-back" size={Control.iconCompact} color={canGoBack ? colors.textPrimary : colors.textMuted} accessible={false} />
             </AnimatedPressable>
 
             <AnimatedPressable
@@ -98,11 +94,7 @@ export function ImportIssueNavigator({
               accessibilityLabel="Next issue"
               accessibilityState={{ disabled: !canGoForward }}
             >
-              <Ionicons
-                name="chevron-forward"
-                size={Control.iconCompact}
-                color={canGoForward ? colors.textPrimary : colors.textMuted}
-              />
+              <AppIcon name="chevron-forward" size={Control.iconCompact} color={canGoForward ? colors.textPrimary : colors.textMuted} accessible={false} />
             </AnimatedPressable>
           </View>
         </View>

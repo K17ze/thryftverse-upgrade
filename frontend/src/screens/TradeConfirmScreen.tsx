@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
   // reads as part of the review surface, not a decorative alert.
   remainderCard: {
     marginTop: Space.lg,
-    borderRadius: RadiusRoleValue.sheetDialog,
+    borderRadius: RadiusRoleValue.contentBlock,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Space.md,
     gap: Space.xs,
@@ -716,7 +716,7 @@ const styles = StyleSheet.create({
   },
   remainderText: {
     fontSize: TypographyV2.bodyCopy.size,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     fontFamily: TypographyV2.bodyCopy.fontFamily,
     letterSpacing: TypographyV2.bodyCopy.letterSpacing,
   },
@@ -725,7 +725,7 @@ const styles = StyleSheet.create({
   // so it reads as a distinct, actionable notice — not a decorative alert.
   quoteChangedCard: {
     marginTop: Space.lg,
-    borderRadius: RadiusRoleValue.sheetDialog,
+    borderRadius: RadiusRoleValue.contentBlock,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Space.md,
     gap: Space.xs,

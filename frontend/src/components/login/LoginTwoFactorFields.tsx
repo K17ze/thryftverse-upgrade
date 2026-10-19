@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { Control } from '../../theme/designTokens';
 import { AppInput } from '../ui/AppInput';
 import { AppButton } from '../ui/AppButton';
@@ -17,7 +18,7 @@ function TwoFactorHeader() {
   return (
     <View style={styles.twoFactorHeader}>
       <View style={[styles.twoFactorIcon, { backgroundColor: colors.commerceTrustSubtle }]}>
-        <Ionicons name="checkmark-circle-outline" size={16} color={colors.commerceTrust} />
+        <AppIcon name="shieldCheck" size={IconSize.sm} color="commerceTrust" accessible={false} />
       </View>
       <Text style={styles.twoFactorTitle} maxFontSizeMultiplier={1.3}>{t('twoFactor.panelTitle')}</Text>
     </View>

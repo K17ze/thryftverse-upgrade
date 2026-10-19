@@ -137,6 +137,7 @@ function InfoRow({
       <Pressable
         onPress={onPress}
         style={styles.infoRow}
+        hitSlop={12}
         accessibilityRole="link"
         accessibilityLabel={`${label}: ${value}`}
       >
@@ -401,7 +402,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: Space.md,
-    minHeight: 20,
   },
   infoLabel: {
     fontSize: TypographyV2.body.size,
@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: Radius.sm,
-    marginTop: 6,
+    marginTop: Space.xsSm,
   },
   provenanceContent: {
     flex: 1,

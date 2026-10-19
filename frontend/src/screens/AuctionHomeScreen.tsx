@@ -336,6 +336,7 @@ export default function AuctionHomeScreen() {
             browseResult={browseResult}
             scope={browseState.scope}
             scopeItems={scopeItems}
+            closingSoonItems={homeData.closingSoon}
             secondClock={secondClock}
             formatValueLockup={formatValueLockup}
             onPressItem={navigateToDetail}
@@ -348,6 +349,8 @@ export default function AuctionHomeScreen() {
             onRetryBrowse={() => setBrowseRefreshTick((t) => t + 1)}
             onClearFilters={clearAllFilters}
             onAuthenticate={() => navigation.navigate('AuthLanding')}
+            onBrowseLive={() => setScope('live')}
+            onViewBids={handleActivity}
           />
         </SegmentContentTransition>
 

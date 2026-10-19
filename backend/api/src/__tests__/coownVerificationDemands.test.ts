@@ -328,6 +328,89 @@ test('verification respond does not notify platform-requested demands', async ()
   assert.equal(notifications.length, 0);
 });
 
+// ── POST /co-own/assets/:assetId/verification-demand ──
+
+function buildCreateDemandDb(opts: {
+  assetRow?: Record<string, unknown> | null;
+  holdingRow?: Record<string, unknown> | null;
+  insertedDemandRow?: Record<string, unknown> | null;
+}) {
+  const statements: string[] = [];
+  const client = {
+    async query(sql: string, _params?: unknown[]) {
+      const normalized = sql.replace(/\s+/g, ' ').trim();
+      statements.push(normalized);
+      if (normalized.startsWith('INSERT INTO coown_verification_demands')) {
+        return {
+          rows: opts.insertedDemandRow ? [opts.insertedDemandRow] : [],
+          rowCount: opts.insertedDemandRow ? 1 : 0,
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    release() {},
+  } as unknown as PoolClient;
+  const db = {
+    async query(sql: string, _params?: unknown[]) {
+      const normalized = sql.replace(/\s+/g, ' ').trim();
+      statements.push(normalized);
+      if (normalized.startsWith('SELECT issuer_id, title FROM coOwn_assets')) {
+        return { rows: opts.assetRow ? [opts.assetRow] : [], rowCount: opts.assetRow ? 1 : 0 };
+      }
+      if (normalized.startsWith('SELECT units_owned FROM coOwn_holdings')) {
+        return { rows: opts.holdingRow ? [opts.holdingRow] : [], rowCount: opts.holdingRow ? 1 : 0 };
+      }
+      return { rows: [], rowCount: 0 };
+    },
+    async connect() {
+      return client;
+    },
+  } as unknown as Pool;
+  return { db, statements };
+}
+
+test('verification demand notifies the liable seller with a VerificationResponse deep link', async () => {
+  const { db, statements } = buildCreateDemandDb({
+    assetRow: { issuer_id: 'seller_1', title: 'Rolex Submariner' },
+    holdingRow: { units_owned: '5' },
+    // int8 primary keys surface as strings through node-pg — the emitted
+    // route must still carry a numeric demandId for the client contract.
+    insertedDemandRow: { ...DEMAND_ROW, id: '7' },
+  });
+  const notifications: unknown[] = [];
+  const handlers = register(db, notifications);
+  const handler = handlers.get('POST /co-own/assets/:assetId/verification-demand');
+  assert.ok(handler);
+
+  const result = await handler(
+    {
+      authUser: { userId: 'buyer_9', role: 'user' },
+      params: { assetId: 'asset_1' },
+      body: { demandType: 'authenticity', deadlineDays: 14 },
+      log: { error() {} },
+    },
+    createReply(),
+  );
+
+  assert.equal(result.ok, true);
+  assert.ok(statements.includes('BEGIN'));
+  assert.ok(statements.includes('COMMIT'));
+  assert.equal(notifications.length, 1);
+  const notification = notifications[0] as {
+    userId: string;
+    eventType: string;
+    payload: { demandId: unknown };
+    route: { screen: string; params: { assetId: string; demandId: unknown } };
+  };
+  assert.equal(notification.userId, 'seller_1');
+  assert.equal(notification.eventType, 'coown_verification_demanded');
+  // The demand's entity surface — the seller's response form — not the
+  // generic asset shell the tap used to dead-end on.
+  assert.equal(notification.route.screen, 'VerificationResponse');
+  assert.equal(notification.route.params.assetId, 'asset_1');
+  assert.equal(notification.route.params.demandId, 7);
+});
+
 // ── GET /co-own/assets/:assetId/recourse ──
 
 test('asset recourse returns null agreement gracefully and serialises demands', async () => {

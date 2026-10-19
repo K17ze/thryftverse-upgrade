@@ -13,7 +13,7 @@ import { BottomSheet } from '../BottomSheet';
 import { AppIcon } from '../common/AppIcon';
 import { Caption } from '../ui/Text';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { FontFamily, Space } from '../../theme/designTokens';
+import { Control, FontFamily, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { fetchConversationMembersFromApi } from '../../services/chatApi';
 
@@ -167,14 +167,14 @@ const styles = StyleSheet.create({
   },
   textCol: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   itemTitle: {
     fontSize: TypographyV2.body.size,
     fontFamily: FontFamily.medium,
   },
   stateRow: {
-    minHeight: 44,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center',
   },

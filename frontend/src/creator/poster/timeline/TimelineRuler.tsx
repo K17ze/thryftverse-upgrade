@@ -6,7 +6,9 @@ import { FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { formatTimecode } from './TimelineTypes';
+import { beginTimelineGesture, endTimelineGesture } from './TimelineGestureRegistry';
 
 // ───────────────────────────────────────────────────────────────────────────
 // TimelineRuler — a time ruler rendered above the clip track.
@@ -51,6 +53,7 @@ export const TimelineRuler = React.memo(function TimelineRuler({
   scrubMsSV,
 }: TimelineRulerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
 
   // Pick a tick interval (in ms) that keeps labels readable. Short
@@ -86,6 +89,13 @@ export const TimelineRuler = React.memo(function TimelineRuler({
         runOnJS(haptic.selection)();
         runOnJS(onSeek)(ms);
       })
+      .onStart(() => {
+        'worklet';
+        // Mid-gesture flag — the play button and other conflicting
+        // controls veto themselves while a scrub is in flight (Snap:
+        // "onTapPlayButton no-op due to mid-dragging").
+        runOnJS(beginTimelineGesture)('ruler-scrub');
+      })
       .onChange((e) => {
         'worklet';
         if (trackWidth <= 0 || totalDurationMs <= 0) return;
@@ -111,6 +121,7 @@ export const TimelineRuler = React.memo(function TimelineRuler({
         }
         scrubMsSV.value = -1;
         runOnJS(haptic.light)();
+        runOnJS(endTimelineGesture)('ruler-scrub');
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onSeek, scrubMsSV, trackWidth, totalDurationMs, haptic]);
@@ -129,18 +140,20 @@ export const TimelineRuler = React.memo(function TimelineRuler({
         { height: RULER_HEIGHT },
       ]}
       hitSlop={{ bottom: SCRUB_HIT_BOTTOM }}
-      accessibilityLabel="Timeline ruler — drag to scrub"
-      accessibilityHint="Drag to move the playhead"
+      accessibilityLabel={t('composer.timelineRuler')}
+      accessibilityHint={t('composer.timelineRulerHint')}
       accessibilityRole="adjustable"
-      accessibilityValue={{ text: 'Drag horizontally to move the playhead' }}
+      accessibilityValue={{ text: t('composer.timelineRulerValue') }}
     >
       {ticks.map((ms) => {
         const left = (ms / totalDurationMs) * trackWidth;
         return (
           <View key={ms} style={[rulerStyles.tick, { left }]} pointerEvents="none">
-            <View style={[rulerStyles.tickLine, { backgroundColor: colors.textMuted }]} />
+            {/* Tertiary scrim ink — the ruler is a measuring grid, not a
+                control; it must recede behind the clip thumbnails. */}
+            <View style={[rulerStyles.tickLine, { backgroundColor: colors.scrimTextTertiary }]} />
             <Text
-              style={[rulerStyles.tickLabel, { color: colors.textMuted }]}
+              style={[rulerStyles.tickLabel, { color: colors.scrimTextTertiary }]}
               numberOfLines={1}
             >
               {formatTimecode(ms)}

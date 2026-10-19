@@ -10,9 +10,20 @@ import Reanimated, {
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius } from '../../theme/designTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { TypographyV2 } from '../../theme/typography.v2';
 
-export type ItemStatus = 'draft' | 'pending' | 'preparing' | 'uploading' | 'uploaded' | 'failed' | 'cancelled';
+export type ItemStatus =
+  | 'draft'
+  | 'pending'
+  | 'preparing'
+  | 'uploading'
+  /** Bytes landed; the server-side pipeline (scan/process/moderation) is
+   *  still working — polled server truth, not a stalled determinate bar. */
+  | 'processing'
+  | 'uploaded'
+  | 'failed'
+  | 'cancelled';
 
 const RING_SIZE = 30;
 const STROKE = 3;
@@ -33,13 +44,11 @@ export function UploadProgressRing({
   reducedMotion,
   onRetry,
   retryLabel,
-  statusLabel = 'Uploading',
+  statusLabel,
   isOffline = false,
-  // NOTE: the four plain-string defaults below need localization — wire to
-  // i18n `t()` once this file adopts the `t()` helper used in EditListingFooter.
-  queuedLabel = 'Queued',
-  waitingLabel = 'Waiting for connection',
-  completeAnnouncement = 'Upload complete' }: {
+  queuedLabel,
+  waitingLabel,
+  completeAnnouncement }: {
   status: ItemStatus;
   /** Real transmitted-byte progress (0-1) from the upload queue. */
   progress: number;
@@ -50,14 +59,20 @@ export function UploadProgressRing({
   statusLabel?: string;
   /** When true, the upload queue is paused due to no connectivity. */
   isOffline?: boolean;
-  /** Static label for the pending/queued state. Needs localization. */
+  /** Static label for the pending/queued state. Defaults to the localized queued string. */
   queuedLabel?: string;
-  /** Label shown while paused offline. Needs localization. */
+  /** Label shown while paused offline. Defaults to the localized waiting string. */
   waitingLabel?: string;
-  /** Screen-reader announcement on completion. Needs localization. */
+  /** Screen-reader announcement on completion. Defaults to the localized completion string. */
   completeAnnouncement?: string;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('common');
+  // Localized defaults; callers may still override each label explicitly.
+  const statusLabelText = statusLabel ?? t('mediaUpload.uploading');
+  const queuedLabelText = queuedLabel ?? t('mediaUpload.queued');
+  const waitingLabelText = waitingLabel ?? t('mediaUpload.waitingForConnection');
+  const completeText = completeAnnouncement ?? t('mediaUpload.uploadComplete');
   const [gone, setGone] = useState(false);
   const opacity = useSharedValue(1);
   const anim = useSharedValue(progress);
@@ -74,14 +89,14 @@ export function UploadProgressRing({
   // Fade out on completion; reset if the item is re-queued.
   useEffect(() => {
     if (status === 'uploaded') {
-      AccessibilityInfo.announceForAccessibility(completeAnnouncement);
+      AccessibilityInfo.announceForAccessibility(completeText);
       opacity.value = withTiming(0, { duration: reducedMotion ? 0 : FADE_MS });
       const timer = setTimeout(() => setGone(true), reducedMotion ? 0 : FADE_MS + 20);
       return () => clearTimeout(timer);
     }
     opacity.value = 1;
     setGone(false);
-  }, [status, reducedMotion, opacity, completeAnnouncement]);
+  }, [status, reducedMotion, opacity, completeText]);
 
   const arcProps = useAnimatedProps(() => ({
     strokeDashoffset: circumference * (1 - anim.value) }));
@@ -89,7 +104,7 @@ export function UploadProgressRing({
   const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
 
   if (gone) return null;
-  if (status !== 'pending' && status !== 'preparing' && status !== 'uploading' && status !== 'uploaded' && status !== 'failed' && status !== 'cancelled') return null;
+  if (status !== 'pending' && status !== 'preparing' && status !== 'uploading' && status !== 'processing' && status !== 'uploaded' && status !== 'failed' && status !== 'cancelled') return null;
 
   const retrying = status === 'failed' || status === 'cancelled';
 
@@ -116,11 +131,11 @@ export function UploadProgressRing({
           pointerEvents="none"
           accessible
           accessibilityRole={status === 'pending' ? 'none' : 'progressbar'}
-          accessibilityLabel={status === 'preparing' ? 'Preparing' : status === 'pending' ? queuedLabel : statusLabel}
+          accessibilityLabel={status === 'preparing' ? t('mediaUpload.preparing') : status === 'processing' ? t('mediaUpload.processing') : status === 'pending' ? queuedLabelText : statusLabelText}
           accessibilityValue={status === 'pending' ? undefined : { min: 0, max: 100, now: Math.round(progress * 100) }}
         >
           <View style={[styles.scrim, { backgroundColor: colors.mediaOverlayScrim }]}>
-            {status === 'preparing' ? (
+            {status === 'preparing' || status === 'processing' ? (
               <ActivityIndicator size="small" color={colors.mediaOverlayText} />
             ) : status === 'pending' ? (
               <Svg width={RING_SIZE} height={RING_SIZE}>
@@ -162,7 +177,7 @@ export function UploadProgressRing({
           style={[styles.waitingLabel, { color: colors.mediaOverlayText, textShadowColor: colors.mediaOverlayShadow }]}
           accessibilityLiveRegion="polite"
         >
-          {waitingLabel}
+          {waitingLabelText}
         </Text>
       )}
     </Reanimated.View>

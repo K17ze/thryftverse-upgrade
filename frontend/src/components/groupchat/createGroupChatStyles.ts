@@ -6,7 +6,7 @@
 
 import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import {  Space, Radius, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export function createGroupChatStyles(colors: ThemeColors) {
@@ -24,7 +24,7 @@ export function createGroupChatStyles(colors: ThemeColors) {
     flex: 1,
     borderWidth: 0,
     backgroundColor: 'transparent',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: 0 },
   searchInput: {
     fontSize: TypographyV2.body.size,
@@ -213,7 +213,7 @@ export function createGroupChatStyles(colors: ThemeColors) {
     borderRadius: Radius.full,
     // Background ring lifts the avatar off the cover — the overlap reads
     // as intentional layering, not a collision.
-    borderWidth: 4,
+    borderWidth: Stroke.mediaRing,
     borderColor: colors.background },
   avatarSelectorPressed: {
     opacity: 0.7 },

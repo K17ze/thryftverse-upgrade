@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { HitSlop } from '../../theme/designTokens';
 
 import { View, Text, StyleSheet, Pressable } from "react-native";
 
@@ -360,7 +361,7 @@ export function ChatComposer({
           <Pressable
             onPress={onDismissSuggestedReplies}
             style={styles.suggestedRepliesClose}
-            hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+            hitSlop={HitSlop.around(15)}
             accessibilityLabel={msg('suggestedReplies.dismiss')}
             accessibilityRole="button"
             accessibilityHint={msg('suggestedReplies.dismissHint')}

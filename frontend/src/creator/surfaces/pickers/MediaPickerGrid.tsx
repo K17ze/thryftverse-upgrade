@@ -23,7 +23,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { AppIcon } from '../../../components/common/AppIcon';
 import {
-  IconGrammar } from '../../../theme/designTokens';
+  IconGrammar,
+  HitSlop
+} from '../../../theme/designTokens';
 import {
   type ThemeColors } from '../../../theme/ThemeContext';
 import { GRID_COLUMNS, createStyles } from './pickerShared';
@@ -147,7 +149,7 @@ export function MediaPickerGrid({
                   <Pressable
                     style={[styles.selectionPreviewRemove, { backgroundColor: colors.dangerSubtle }]}
                     onPress={() => onToggleSelect(asset)}
-                    hitSlop={8}
+                    hitSlop={HitSlop.around(12)}
                     accessibilityLabel={`Remove ${asset.mediaType} ${index + 1} from selection`}
                     accessibilityHint="Deselects this item"
                     accessibilityRole="button"

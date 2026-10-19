@@ -76,7 +76,7 @@ function createStyles(colors: ThemeColors) {
     minWidth: 200,
     ...Elevation.modal },
   option: {
-    paddingVertical: 12,
+    paddingVertical: Space.smMd,
     paddingHorizontal: Space.md },
   optionText: {
     fontSize: TypographyV2.bodyStrong.size,

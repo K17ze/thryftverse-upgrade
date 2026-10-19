@@ -7,7 +7,7 @@ import {
   Modal,
   ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Typography, Radius, Stroke} from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 
@@ -90,7 +90,7 @@ export function OrdersFilterSheet({
             </Text>
             <Pressable
               onPress={onClose}
-              hitSlop={12}
+              hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}
               accessibilityRole="button"
               accessibilityLabel="Close filter sheet"
             >
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Space.md,
-    minHeight: 44 },
+    minHeight: Control.row },
   optionText: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,

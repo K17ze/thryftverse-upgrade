@@ -32,7 +32,9 @@ const SLIDES = [
   {
     icon: 'cart-outline' as const,
     title: 'Buy units at your own pace',
-    body: 'Browse available items, see the unit price, and buy as many units as you want. Settlement is in GBP, TVUSD, or both. A 1% fee applies.',
+    // Contract truth: new assets settle in 1ZE only (the create endpoint
+    // accepts settlementMode 'ONEZE' exclusively); the fee is a fixed 1%.
+    body: 'Browse available items, see the unit price, and buy as many units as you want. Settlement is in 1ZE. A 1% fee applies.',
   },
   {
     icon: 'swap-horizontal-outline' as const,

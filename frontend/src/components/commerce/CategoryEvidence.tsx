@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { CommerceSpecRow } from './detail/CommerceSpecTable';
 import type { EvidenceGroup } from '../../platform/commerce/categoryEvidence';
 
 export interface CategoryEvidenceProps {
@@ -34,11 +35,13 @@ export function CategoryEvidence({ groups, embedded = false }: CategoryEvidenceP
               )}
               {hasMultipleItems && (
                 <View style={styles.factsList}>
-                  {group.items.map((item) => (
-                    <View key={item.key} style={styles.factRow}>
-                      <Text style={styles.factLabel}>{item.label}</Text>
-                      <Text style={styles.factValue}>{item.value}</Text>
-                    </View>
+                  {group.items.map((item, index) => (
+                    <CommerceSpecRow
+                      key={item.key}
+                      label={item.label}
+                      value={item.value}
+                      separated={index > 0}
+                    />
                   ))}
                 </View>
               )}
@@ -64,11 +67,13 @@ export function CategoryEvidence({ groups, embedded = false }: CategoryEvidenceP
             </Pressable>
             {isExpanded && (
               <View style={styles.factsList}>
-                {group.items.map((item) => (
-                  <View key={item.key} style={styles.factRow}>
-                    <Text style={styles.factLabel}>{item.label}</Text>
-                    <Text style={styles.factValue}>{item.value}</Text>
-                  </View>
+                {group.items.map((item, index) => (
+                  <CommerceSpecRow
+                    key={item.key}
+                    label={item.label}
+                    value={item.value}
+                    separated={index > 0}
+                  />
                 ))}
               </View>
             )}
@@ -92,31 +97,15 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textPrimary,
     lineHeight: TypographyV2.body.lineHeight,
     marginBottom: Space.xs },
-  factsList: {
-    gap: Space.xs },
-  factRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingVertical: Space.xs },
-  factLabel: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textMuted,
-    flexShrink: 0 },
-  factValue: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textPrimary,
-    textAlign: 'right',
-    flex: 1,
-    marginLeft: Space.sm },
+  // Spec rows own their rhythm — eBay labels/values grammar (hairline-
+  // separated label/value columns, CommerceSpecRow); no extra gap.
+  factsList: {},
   expandableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: Space.xs,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   headerPressed: {
     opacity: 0.85 },
   expandableTitle: {

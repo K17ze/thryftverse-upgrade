@@ -5,11 +5,11 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { AppButton } from '../ui/AppButton';
 import { createFilterStyles } from './filterStyles';
+// Side-effect import: initializes i18next for this component's namespaced
+// copy even when mounted outside the app shell (tests, previews).
+import '../../i18n/i18n';
 
 interface Props {
-  /** !hasActiveSelection — disables and dims Reset. */
-  resetDisabled: boolean;
-  onReset: () => void;
   /** 'Loading options...' | 'Apply filters' | `Show ${count} items`. */
   applyLabel: string;
   /** showFilterLoadingState — disables and dims Apply. */
@@ -17,27 +17,18 @@ interface Props {
   onApply: () => void;
 }
 
-// Sticky bottom dock content — text Reset beside the primary Apply. Reset
-// stays chromeless (transparent, no border): the filled Apply is the only
-// contained control in the dock. Positioning lives with the caller (the
-// sheet's dock wrapper); this owns the row + safe-area-aware padding.
-function FilterFooterBase({ resetDisabled, onReset, applyLabel, applyDisabled, onApply }: Props) {
+// Sticky bottom dock content — a single full-width primary CTA, the
+// refinement panel's pinned "Show results" button (Reset lives in the
+// sheet header; the dock carries no secondary chrome). Positioning lives
+// with the caller (the sheet's dock wrapper); this owns the safe-area-aware
+// padding.
+function FilterFooterBase({ applyLabel, applyDisabled, onApply }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
 
   return (
     <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, Space.md) }]}>
-      <AppButton
-        style={[styles.resetBtn, resetDisabled && styles.resetBtnDisabled]}
-        title="Reset"
-        titleStyle={[styles.resetBtnText, resetDisabled && styles.resetBtnTextDisabled]}
-        onPress={onReset}
-        disabled={resetDisabled}
-        variant="secondary"
-        size="lg"
-        accessibilityLabel="Reset all filters"
-      />
       <AppButton
         style={[styles.applyBtn, applyDisabled && styles.applyBtnDisabled]}
         title={applyLabel}

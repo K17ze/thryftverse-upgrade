@@ -26,6 +26,7 @@ import { InboxList } from '../components/inbox/InboxList';
 import { InboxEmptyState } from '../components/inbox/InboxEmptyState';
 import { InboxRow } from '../components/inbox/InboxRow';
 import { InboxSheets } from '../components/inbox/InboxSheets';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type InboxRoute = RouteProp<RootStackParamList, 'Inbox'>;
@@ -33,6 +34,7 @@ type ConvoItem = Conversation;
 
 export default function InboxScreen() {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   const navigation = useNavigation<NavT>();
   const route = useRoute<InboxRoute>();
 
@@ -182,7 +184,7 @@ export default function InboxScreen() {
           requestsCount={messageRequests.length}
         />
         {isOffline && (
-          <OfflineBanner message="You are offline" />
+          <OfflineBanner message={t('inbox.offlineBanner')} />
         )}
         {/* Slim sync banner only when content is on screen — with an empty
             list the EmptyState carries the error + retry instead. */}
@@ -191,7 +193,7 @@ export default function InboxScreen() {
         )}
         {listingFilterId && (
           <InboxListingFilterBanner
-            title={filteredListingTitle ?? 'Listing'}
+            title={filteredListingTitle ?? t('inbox.listingFallback')}
             onShowAll={() => setListingFilterId(undefined)}
           />
         )}

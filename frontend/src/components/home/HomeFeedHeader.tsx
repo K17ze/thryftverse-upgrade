@@ -14,9 +14,6 @@ import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useHaptic } from '../../hooks/useHaptic';
 import { pageStateNamesThisLoadFailure } from './feedStatusPolicy';
 import type { DynamicSignalChip } from '../../services/algorithmicSignalsService';
-import type { PosterStory } from '../../services/postersApi';
-import { HomeStoryRail } from './HomeStoryRail';
-import { RecentlyViewedRail } from './RecentlyViewedRail';
 
 export type FeedMode = 'foryou' | 'following';
 
@@ -33,13 +30,6 @@ export interface HomeFeedHeaderProps {
   signals: DynamicSignalChip[];
   selectedSignal: DynamicSignalChip;
   onSelectSignal: (signal: DynamicSignalChip) => void;
-
-  // Editorial header
-  newHomeFeedEnabled: boolean;
-
-  // Story rail
-  postersLoading: boolean;
-  posters: PosterStory[];
 
   // New listings banner
   newListingCount: number;
@@ -84,9 +74,6 @@ export function HomeFeedHeader({
   signals,
   selectedSignal,
   onSelectSignal,
-  newHomeFeedEnabled,
-  postersLoading,
-  posters,
   newListingCount,
   onAcknowledgeNewListings,
   isOffline,
@@ -112,7 +99,6 @@ export function HomeFeedHeader({
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
 
-  const hasPosters = !postersLoading && posters.length > 0;
 
   // Per-mode feed error while content remains on screen. `hasSyncError`
   // only reports the backend-context listings sync — a failed For You /
@@ -248,47 +234,25 @@ export function HomeFeedHeader({
           return (
             <AnimatedPressable
               key={`signal-${signal.id}-${signal.filterKey}`}
-              style={[styles.signalChip, active && styles.signalChipActive]}
+              style={styles.signalTarget}
               onPress={() => onSelectSignal(signal)}
               activeOpacity={0.85}
-              hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={`Filter by ${signal.label}${signal.isPersonalized ? ', personalized' : ''}`}
               accessibilityState={{ selected: active }}
             >
-              {signal.isPersonalized && signal.kind !== 'all' ? (
-                <View style={[styles.signalDot, active && styles.signalDotActive]} />
-              ) : null}
-              <Text style={[styles.signalChipText, active && styles.signalChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                {signal.label}
-              </Text>
+              <View style={[styles.signalChip, active && styles.signalChipActive]}>
+                {signal.isPersonalized && signal.kind !== 'all' ? (
+                  <View style={[styles.signalDot, active && styles.signalDotActive]} />
+                ) : null}
+                <Text style={[styles.signalChipText, active && styles.signalChipTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                  {signal.label}
+                </Text>
+              </View>
             </AnimatedPressable>
           );
         })}
       </ScrollView>
-
-      {/* New home feed editorial header — gated by the new_home_feed
-          feature flag. Additive enhancement; absent when the flag is
-          off (current behaviour). Introduces the feed with a curated
-          editorial label so the surface reads as authored, not as a
-          generic product grid. */}
-      {newHomeFeedEnabled ? (
-        <View style={styles.editorialHeader}>
-          <Text style={styles.editorialEyebrow} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-            Fresh today
-          </Text>
-          <Text style={styles.editorialTitle} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.heading}>
-            New listings from sellers you follow
-          </Text>
-        </View>
-      ) : null}
-
-      {hasPosters ? <HomeStoryRail postersLoading={postersLoading} posters={posters} /> : null}
-
-      {/* Recently-viewed shelf — self-gates to null for guests, cold
-          histories and loading; mounted only once the grid has content so
-          it never sits above an empty/error state. */}
-      {feedDataLength > 0 ? <RecentlyViewedRail /> : null}
 
       {renderNewListingsBanner()}
 
@@ -417,7 +381,7 @@ export function HomeFeedHeader({
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   feedTabBar: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     marginHorizontal: Space.md,
     marginBottom: Space.sm,
     flexDirection: 'row',
@@ -427,7 +391,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderBottomColor: colors.border },
   feedTab: {
     minWidth: 76,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.xxs,
     flexDirection: 'row',
     alignItems: 'center',
@@ -459,7 +423,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.textPrimary },
   // G2: Quick signal chip styles
   signalRail: {
-    maxHeight: 40 },
+    marginBottom: Space.xs },
+  signalTarget: { minHeight: Control.row, justifyContent: 'center' },
   signalRailContent: {
     paddingHorizontal: Space.md,
     gap: Space.xs,
@@ -495,31 +460,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     letterSpacing: TypographyV2.caption.letterSpacing },
   signalChipTextActive: {
     color: colors.background },
-  // New home feed editorial header
-  editorialHeader: {
-    marginHorizontal: Space.md,
-    marginBottom: Space.sm,
-    gap: Space.xxs },
-  editorialEyebrow: {
-    fontSize: TypographyV2.label.size,
-    lineHeight: TypographyV2.label.lineHeight,
-    fontFamily: FontFamily.semibold,
-    color: colors.brand,
-    letterSpacing: TypographyV2.label.letterSpacing,
-    textTransform: 'uppercase' },
-  editorialTitle: {
-    fontSize: TypographyV2.sectionTitle.size,
-    lineHeight: TypographyV2.sectionTitle.lineHeight,
-    fontFamily: FontFamily.semibold,
-    color: colors.textPrimary,
-    letterSpacing: TypographyV2.sectionTitle.letterSpacing },
   newListingsBannerWrap: {
     marginTop: Space.xs,
     marginBottom: Space.sm + Space.xs,
     paddingHorizontal: Space.md },
   newListingsBanner: {
     alignSelf: 'center',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs + Space.xs,
     borderRadius: RadiusRoleValue.pillAvatar,

@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Caption, BodyEmphasis, Meta } from '../ui/Text';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -29,15 +29,19 @@ export function ReplyQuote({
   return (
     <View style={[styles.container, style]}>
       <View style={styles.bar} />
+      {/* Button chrome is honest only when the quote is tappable — in the
+          composer context there is no onPress, so the row stays plain
+          content rather than a button that does nothing. */}
       <AnimatedPressable
         style={styles.content}
         onPress={onPress}
-        accessibilityRole="button"
+        disableAnimation={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={t('messageActions.quotedReply', { sender: senderName })}
-        accessibilityHint={t('messageActions.scrollToOriginal')}
+        accessibilityHint={onPress ? t('messageActions.scrollToOriginal') : undefined}
         activeOpacity={0.7}
         scaleValue={0.99}
-        hapticFeedback="light"
+        hapticFeedback={onPress ? 'light' : undefined}
       >
         <Meta color={colors.brand}>{senderName}</Meta>
         <Caption color={colors.textSecondary} numberOfLines={1}>
@@ -47,13 +51,14 @@ export function ReplyQuote({
       <AnimatedPressable
         style={styles.closeBtn}
         onPress={onClose}
+        hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
         accessibilityRole="button"
         accessibilityLabel={t('messageActions.dismissReply')}
         activeOpacity={0.7}
         scaleValue={0.9}
         hapticFeedback="light"
       >
-        <Ionicons name="close" size={18} color={colors.textMuted} />
+        <AppIcon name="close" size="sm" color="textMuted" />
       </AnimatedPressable>
     </View>
   );
@@ -106,7 +111,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   content: {
     flex: 1,
     justifyContent: 'center',
-    gap: 2,
+    gap: Space.xxs,
   },
   closeBtn: {
     width: 28,
@@ -130,6 +135,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   indicatorContent: {
     flex: 1,
     justifyContent: 'center',
-    gap: 2,
+    gap: Space.xxs,
   },
 });

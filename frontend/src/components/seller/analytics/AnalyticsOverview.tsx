@@ -5,13 +5,94 @@ import { AnimatedNumber } from '../../common/AnimatedNumber';
 import { Sparkline } from '../../charts/Sparkline';
 import { Control } from '../../../theme/designTokens';
 import { IconSize } from '../../../theme/iconTokens';
-import { FlagshipMetricLine } from '../../flagship';
 import { AnalyticsTrajectoryChart } from './AnalyticsTrajectoryChart';
 import { haptics } from '../../../utils/haptics';
 import type { SellerAnalyticsModel } from './useSellerAnalytics';
+import type { ThemeColors } from '../../../theme/ThemeContext';
+import type { createAnalyticsStyles } from './analyticsStyles';
+
+type Colors = ThemeColors;
+type Styles = ReturnType<typeof createAnalyticsStyles>;
+
+/**
+ * Typed metric row — eBay Seller Hub traffic grammar:
+ *   Label                          1,204
+ *   definition sub           ▲ +12.4%
+ * The comparison basis is stated once (hero sub-label); each row carries
+ * only its signed delta with a trend glyph — no repeated "vs. prior" chrome.
+ */
+function MetricDeltaLine({
+  styles,
+  colors,
+  label,
+  subLabel,
+  value,
+  delta,
+  separated,
+}: {
+  styles: Styles;
+  colors: Colors;
+  label: string;
+  subLabel?: string;
+  value: string;
+  delta: number | null;
+  separated?: boolean;
+}) {
+  const trendIcon =
+    delta == null || delta === 0
+      ? 'remove-outline'
+      : delta > 0
+        ? 'trending-up-outline'
+        : 'trending-down-outline';
+  const deltaColor =
+    delta == null
+      ? colors.textMuted
+      : delta === 0
+        ? colors.textMuted
+        : delta > 0
+          ? colors.successText
+          : colors.dangerText;
+  const deltaA11y =
+    delta == null
+      ? undefined
+      : delta === 0
+        ? 'No change compared to prior period'
+        : `${delta > 0 ? 'Increase' : 'Decrease'} of ${Math.abs(delta).toFixed(1)} percent compared to prior period`;
+
+  return (
+    <View>
+      {separated ? <View style={styles.metricLineSeparator} /> : null}
+      <View style={styles.metricLineRow}>
+        <View style={styles.metricLineLabelWrap}>
+          <Text style={[styles.metricLineLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+            {label}
+          </Text>
+          {subLabel ? (
+            <Text style={[styles.metricLineSub, { color: colors.textMuted }]} numberOfLines={1}>
+              {subLabel}
+            </Text>
+          ) : null}
+        </View>
+        <View style={styles.metricLineRight}>
+          <Text style={[styles.metricLineValue, { color: colors.textPrimary }]} numberOfLines={1}>
+            {value}
+          </Text>
+          {delta != null ? (
+            <View style={styles.metricDeltaRow} accessibilityLabel={deltaA11y}>
+              <AppIcon name={trendIcon} size={IconSize.xs} color={deltaColor} accessible={false} opticalCenter />
+              <Text style={[styles.metricDeltaText, { color: deltaColor }]}>
+                {delta > 0 ? '+' : ''}{delta.toFixed(1)}%
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
 
 export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
- const { styles, colors, heroLabel, heroValue, revenueDelta, prevRevenueGbp, periodLabel, formatFromFiat, activeDimension, handleDimensionChange, itemsSold, avgOrderValue, totalViews, periodDays, conversionRate, dimensionChartData, chartViewMode, setChartViewMode, chartSeries, salesSparklineValues } = model;
+ const { styles, colors, heroLabel, heroValue, revenueDelta, prevRevenueGbp, periodLabel, comparisonLabel, formatFromFiat, activeDimension, handleDimensionChange, itemsSold, avgOrderValue, totalViews, periodDays, conversionRate, dimensionChartData, chartViewMode, setChartViewMode, chartSeries, salesSparklineValues, itemsSoldDelta, viewsDelta, totalSaves, savesDelta, impressionsValue, clickThroughRate, conversionDelta, sellThroughRate, activeListings } = model;
  return (<>
             {/* ── Dominant metric: Net Sales (flat, no card) ── */}
             <View style={styles.heroMetricWrap}>
@@ -29,10 +110,20 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                   <Text style={[styles.heroMetricValue, { color: colors.textPrimary }]}>—</Text>
                 )}
                 {revenueDelta != null && revenueDelta !== 0 ? (
-                  <View style={[
-                    styles.heroDeltaPill,
-                    { backgroundColor: revenueDelta > 0 ? colors.successSubtle : colors.dangerSubtle },
-                  ]}>
+                  <View
+                    style={[
+                      styles.heroDeltaPill,
+                      { backgroundColor: revenueDelta > 0 ? colors.successSubtle : colors.dangerSubtle },
+                    ]}
+                    accessibilityLabel={`${revenueDelta > 0 ? 'Increase' : 'Decrease'} of ${Math.abs(revenueDelta).toFixed(0)} percent compared to prior period`}
+                  >
+                    <AppIcon
+                      name={revenueDelta > 0 ? 'trending-up-outline' : 'trending-down-outline'}
+                      size={IconSize.xs}
+                      color={revenueDelta > 0 ? colors.successText : colors.dangerText}
+                      accessible={false}
+                      opticalCenter
+                    />
                     <Text style={[
                       styles.heroDeltaText,
                       { color: revenueDelta > 0 ? colors.successText : colors.dangerText },
@@ -48,7 +139,9 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                 ) : null}
               </View>
               <Text style={[styles.heroMetricSub, { color: colors.textMuted }]}>
-                {prevRevenueGbp != null ? `Prev ${formatFromFiat(prevRevenueGbp, 'GBP', { displayMode: 'fiat' })}` : `Last ${periodLabel}`}
+                {prevRevenueGbp != null
+                  ? `${comparisonLabel} · Prev ${formatFromFiat(prevRevenueGbp, 'GBP', { displayMode: 'fiat' })}`
+                  : `Last ${periodLabel}`}
               </Text>
             </View>
 
@@ -193,34 +286,89 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                     accessible={false}
                   />
                   <Text style={[styles.chartEmptyText, { color: colors.textMuted }]}>
-                    {activeDimension === 'sales'
-                      ? 'No activity recorded in this period'
-                      : 'No daily breakdown available for this period'}
+                    {activeDimension === 'sales' || activeDimension === 'orders'
+                      ? 'No sales in the selected timeframe'
+                      : 'No traffic in the selected timeframe'}
+                  </Text>
+                  <Text style={[styles.chartEmptyText, { color: colors.textMuted }]}>
+                    Try a wider date range to see activity.
                   </Text>
                 </View>
               )}
             </View>
 
-            {/* ── Secondary metrics — flat lines, no cards ── */}
+            {/* ── Traffic metric rows — eBay tile set as a flat ledger ── */}
             <View style={styles.metricsSection}>
-              <FlagshipMetricLine
-                label="Orders"
-                value={itemsSold != null ? String(itemsSold) : '—'}
-                subLabel={avgOrderValue != null ? `AOV ${formatFromFiat(avgOrderValue, 'GBP', { displayMode: 'fiat' })}` : undefined}
-                separated
-              />
-              <FlagshipMetricLine
+              {impressionsValue != null ? (
+                <MetricDeltaLine
+                  styles={styles}
+                  colors={colors}
+                  label="Impressions"
+                  value={impressionsValue.toLocaleString()}
+                  subLabel="Times shown in discovery"
+                  delta={null}
+                  separated
+                />
+              ) : null}
+              {clickThroughRate != null ? (
+                <MetricDeltaLine
+                  styles={styles}
+                  colors={colors}
+                  label="Click-through rate"
+                  value={`${clickThroughRate.toFixed(1)}%`}
+                  subLabel="Views ÷ impressions"
+                  delta={null}
+                  separated
+                />
+              ) : null}
+              <MetricDeltaLine
+                styles={styles}
+                colors={colors}
                 label="Views"
                 value={totalViews != null ? totalViews.toLocaleString() : '—'}
                 subLabel={totalViews != null ? `~${Math.round(totalViews / periodDays)}/day` : undefined}
+                delta={viewsDelta}
                 separated
               />
-              <FlagshipMetricLine
+              {totalSaves != null ? (
+                <MetricDeltaLine
+                  styles={styles}
+                  colors={colors}
+                  label="Watchlist saves"
+                  value={totalSaves.toLocaleString()}
+                  delta={savesDelta}
+                  separated
+                />
+              ) : null}
+              <MetricDeltaLine
+                styles={styles}
+                colors={colors}
+                label="Orders"
+                value={itemsSold != null ? String(itemsSold) : '—'}
+                subLabel={avgOrderValue != null ? `AOV ${formatFromFiat(avgOrderValue, 'GBP', { displayMode: 'fiat' })}` : undefined}
+                delta={itemsSoldDelta}
+                separated
+              />
+              <MetricDeltaLine
+                styles={styles}
+                colors={colors}
                 label="Conversion rate"
                 value={conversionRate != null ? `${conversionRate.toFixed(1)}%` : '—'}
-                subLabel={itemsSold && totalViews ? `${itemsSold} / ${totalViews}` : undefined}
+                subLabel={itemsSold != null && totalViews != null ? `${itemsSold} sold ÷ ${totalViews.toLocaleString()} views` : undefined}
+                delta={conversionDelta}
                 separated
               />
+              {sellThroughRate != null ? (
+                <MetricDeltaLine
+                  styles={styles}
+                  colors={colors}
+                  label="Sell-through rate"
+                  value={`${sellThroughRate.toFixed(1)}%`}
+                  subLabel={itemsSold != null && activeListings != null ? `${itemsSold} sold ÷ ${itemsSold + activeListings} listed` : undefined}
+                  delta={null}
+                  separated
+                />
+              ) : null}
             </View>
 
 

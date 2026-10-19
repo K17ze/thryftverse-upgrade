@@ -11,6 +11,7 @@ interface SellDraftPersistenceValues {
   desc: string;
   price: string;
   originalPrice: string;
+  minOfferPct: string;
   brand: string;
   size: string;
   condition: string;
@@ -37,6 +38,7 @@ interface SellDraftPersistenceSetters {
   setDesc: React.Dispatch<React.SetStateAction<string>>;
   setPrice: React.Dispatch<React.SetStateAction<string>>;
   setOriginalPrice: React.Dispatch<React.SetStateAction<string>>;
+  setMinOfferPct: React.Dispatch<React.SetStateAction<string>>;
   setBrand: React.Dispatch<React.SetStateAction<string>>;
   setSize: React.Dispatch<React.SetStateAction<string>>;
   setCondition: React.Dispatch<React.SetStateAction<string>>;
@@ -63,6 +65,7 @@ const DRAFT_FIELD_KEYS = [
   'desc',
   'price',
   'originalPrice',
+  'minOfferPct',
   'brand',
   'size',
   'condition',
@@ -90,6 +93,7 @@ const STORE_KEY_BY_FIELD: Record<DraftFieldKey, string> = {
   desc: 'description',
   price: 'price',
   originalPrice: 'originalPrice',
+  minOfferPct: 'minOfferPct',
   brand: 'brand',
   size: 'size',
   condition: 'condition',
@@ -172,6 +176,7 @@ export function useSellDraftPersistence(
       if (draft.description) setters.setDesc(draft.description as string);
       if (draft.price) setters.setPrice(draft.price as string);
       if (draft.originalPrice) setters.setOriginalPrice(draft.originalPrice as string);
+      if (draft.minOfferPct !== undefined) setters.setMinOfferPct(draft.minOfferPct as string);
       if (draft.brand) setters.setBrand(draft.brand as string);
       if (draft.size) setters.setSize(draft.size as string);
       if (draft.condition) setters.setCondition(draft.condition as string);
@@ -222,6 +227,7 @@ export function useSellDraftPersistence(
       desc: setters.setDesc,
       price: setters.setPrice,
       originalPrice: setters.setOriginalPrice,
+      minOfferPct: setters.setMinOfferPct,
       brand: setters.setBrand,
       size: setters.setSize,
       condition: setters.setCondition,
@@ -269,6 +275,7 @@ export function useSellDraftPersistence(
       description: values.desc,
       price: values.price,
       originalPrice: values.originalPrice,
+      minOfferPct: values.minOfferPct,
       brand: values.brand,
       size: values.size,
       condition: values.condition,
@@ -299,7 +306,7 @@ export function useSellDraftPersistence(
     setDraftSavedVisible(true);
     if (draftSavedTimerRef.current) clearTimeout(draftSavedTimerRef.current);
     draftSavedTimerRef.current = setTimeout(() => setDraftSavedVisible(false), 1500);
-  }, [values.photos, values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.listingMode, values.shippingMethod, values.shippingPayer, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, updateSellDraft]);
+  }, [values.photos, values.mediaDraftItems, values.title, values.desc, values.price, values.originalPrice, values.minOfferPct, values.brand, values.size, values.condition, values.category, values.subcategory, values.tags, values.listingMode, values.shippingMethod, values.shippingPayer, values.startingBid, values.reservePrice, values.auctionDurationHours, values.coOwnEnabled, values.shareCountInput, values.sharePriceInput, values.offeringWindowHours, values.authPhotos, updateSellDraft]);
 
   // Cleanup the transient timer on unmount
   useEffect(() => {

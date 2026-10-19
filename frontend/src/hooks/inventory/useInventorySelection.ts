@@ -38,6 +38,16 @@ export function useInventorySelection() {
     });
   }, [haptic]);
 
+  /**
+   * eBay bulk rail grammar — "Select all" toggles every visible (filtered)
+   * row. Deselecting empties the set but keeps selection mode open so the
+   * seller can rebuild the selection.
+   */
+  const setAllSelected = useCallback((ids: string[], selected: boolean) => {
+    haptic.selection();
+    setSelectedIds(selected ? new Set(ids) : new Set());
+  }, [haptic]);
+
   const exitSelectionMode = useCallback(() => {
     haptic.light();
     if (!reducedMotion) {
@@ -52,6 +62,7 @@ export function useInventorySelection() {
     selectedIds,
     enterSelectionMode,
     toggleSelection,
+    setAllSelected,
     exitSelectionMode,
   };
 }

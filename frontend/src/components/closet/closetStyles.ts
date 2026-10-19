@@ -12,6 +12,7 @@ import {
   Typography,
   Stroke,
   LetterSpacing,
+  Control,
 } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
@@ -89,7 +90,7 @@ export const closetStyles = StyleSheet.create({
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4 },
+    paddingHorizontal: Space.xs },
   closetToolbarBadgeText: {
     fontFamily: Typography.family.bold,
     fontSize: TypographyV2.meta.size,
@@ -131,7 +132,8 @@ export const closetStyles = StyleSheet.create({
     paddingVertical: Space.xs / 2 + 2,
     borderRadius: Radius.md,
     borderWidth: Stroke.hairline,
-    minHeight: Space.xl + Space.xs },
+    // 44pt minimum hit area (AGENTS.md §13).
+    minHeight: Control.hit },
   filterChipActive: {},
   filterChipText: {
     fontSize: TypographyV2.meta.size,
@@ -185,7 +187,8 @@ export const closetStyles = StyleSheet.create({
     paddingVertical: Space.xs / 2 + 2,
     borderRadius: Radius.md,
     borderWidth: Stroke.hairline,
-    minHeight: Space.xl + Space.xs,
+    // 44pt minimum hit area (AGENTS.md §13).
+    minHeight: Control.hit,
     justifyContent: 'center' },
   brandChipActive: {},
   brandChipText: {

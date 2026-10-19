@@ -182,6 +182,10 @@ type LiveShoppingBidReplayRow = {
    *  retried ceiling bid reports the same contract as the original. */
   max_bid_gbp: string | null;
   is_proxy: boolean;
+  /** Migration 186 — durable outcome fields; the read-only lookup reports
+   *  a committed 'rejected' row honestly instead of implying acceptance. */
+  status?: string;
+  rejection_code?: string | null;
   created_at: string;
 };
 
@@ -236,6 +240,14 @@ const placeBidSchema = z
   .object({
     amount: z.coerce.number().positive().max(1_000_000),
     clientBidId: z.string().uuid().optional(),
+    /** The lot the bid attempt was created for (live_lots aggregate id or
+     *  its listing_id — the client pins whichever identity it holds). When
+     *  present the bid is applied ONLY while that lot is still the
+     *  session's pinned lot: after a rollover the request 409s with
+     *  LOT_MISMATCH rather than retargeting whatever lot is now on screen.
+     *  Optional so older clients keep working, but the viewer app always
+     *  sends it — an attempt's lot is part of its identity. */
+    lotId: z.string().trim().min(1).max(200).optional(),
     /** Optional proxy ceiling in the same GBP-major units as `amount` — the
      *  max the bidder authorises the engine to defend up to. Migration 358
      *  persists it as live_shopping_bids.max_bid_gbp; resolution reuses the
@@ -618,6 +630,11 @@ type SessionDiscoveryEnrichment = {
   currentLotPriceMinor: number | null;
   currentLotCurrency: string | null;
   thumbnailUrl: string | null;
+  /** Category for the session card — the pinned lot's immutable snapshot
+   *  category, falling back to its listing's. NULL when the session has
+   *  no lot context. Also what `?category=` matches server-side (any lot
+   *  snapshot OR the pinned listing). */
+  category: string | null;
 };
 
 const EMPTY_ENRICHMENT: SessionDiscoveryEnrichment = {
@@ -631,6 +648,7 @@ const EMPTY_ENRICHMENT: SessionDiscoveryEnrichment = {
   currentLotPriceMinor: null,
   currentLotCurrency: null,
   thumbnailUrl: null,
+  category: null,
 };
 
 /**
@@ -661,6 +679,7 @@ const loadSessionDiscoveryEnrichment = async (
       current_lot_price_major: string | null;
       current_lot_currency: string | null;
       thumbnail_url: string | null;
+      category: string | null;
     }>(
       `SELECT
          s.id AS session_id,
@@ -680,7 +699,10 @@ const loadSessionDiscoveryEnrichment = async (
          li.title AS current_lot_title,
          cl.current_price AS current_lot_price_major,
          COALESCE(lot.currency, 'GBP') AS current_lot_currency,
-         COALESCE(img.image_url, li.image_url) AS thumbnail_url
+         COALESCE(img.image_url, li.image_url) AS thumbnail_url,
+         -- Card category: the lot snapshot wins (immutable at open), then
+         -- the pinned listing's own category for lots without snapshots.
+         COALESCE(snap.category, li.category) AS category
        FROM live_shopping_sessions s
        LEFT JOIN users u ON u.id = s.host_user_id
        LEFT JOIN LATERAL (
@@ -713,6 +735,7 @@ const loadSessionDiscoveryEnrichment = async (
          ON lot.session_id = s.id
         AND lot.listing_id = cl.listing_id
         AND lot.status IN ('open', 'closing')
+       LEFT JOIN live_lot_snapshots snap ON snap.lot_id = lot.id
        LEFT JOIN LATERAL (
          SELECT COALESCE(
                   CASE WHEN i.media_type = 'video' THEN i.poster_url END,
@@ -744,6 +767,7 @@ const loadSessionDiscoveryEnrichment = async (
         currentLotCurrency:
           row.current_lot_price_major === null ? null : row.current_lot_currency,
         thumbnailUrl: row.thumbnail_url,
+        category: row.category,
       });
     }
   } catch (error) {
@@ -953,6 +977,151 @@ const fanOutLiveStarted = async (
   }
 };
 
+// ── Session directory pagination (R6) ─────────────────────────────────
+
+/**
+ * Stable keyset ordering over the merged directory. The merged list is a
+ * strict bucket sequence — live first (viewerCount DESC, roomId ASC),
+ * then upcoming (scheduled_start_at ASC, id ASC), then replays
+ * (ended_at ?? created_at DESC, id ASC). The cursor is an opaque
+ * base64url token carrying the bucket and the last emitted item's sort
+ * key + id:
+ *
+ *   { v: 1, b: 'live' | 'upcoming' | 'ended', k: string, id: string }
+ *
+ * A cursor in a later bucket means earlier buckets are fully consumed —
+ * resumption skips them rather than resending the page's prefix (the
+ * client still dedupes by session id for cross-page races).
+ */
+type SessionListBucket = "live" | "upcoming" | "ended";
+
+type SessionListCursor = {
+  v: 1;
+  b: SessionListBucket;
+  k: string;
+  id: string;
+};
+
+/** Per-request scan bound per bucket — generous headroom so a page never
+ *  underfills while keeping the merge a bounded read. */
+const STREAM_LIST_SCAN_LIMIT = 500;
+
+const encodeSessionCursor = (
+  bucket: SessionListBucket,
+  key: string,
+  id: string,
+): string =>
+  Buffer.from(JSON.stringify({ v: 1, b: bucket, k: key, id }), "utf8").toString(
+    "base64url",
+  );
+
+const decodeSessionCursor = (raw: string | undefined): SessionListCursor | null => {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(raw.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"),
+    ) as Partial<SessionListCursor>;
+    if (
+      parsed?.v === 1
+      && (parsed.b === "live" || parsed.b === "upcoming" || parsed.b === "ended")
+      && typeof parsed.k === "string"
+      && typeof parsed.id === "string"
+    ) {
+      return parsed as SessionListCursor;
+    }
+  } catch {
+    // Malformed cursors restart at the first page — the feed convention.
+  }
+  return null;
+};
+
+type SessionPageEntry = {
+  room: StreamRoom;
+  bucket: SessionListBucket;
+  /** Bucket sort key — viewerCount for live, scheduled_start_at for
+   *  upcoming, ended_at ?? created_at for ended. */
+  key: string;
+  id: string;
+};
+
+const BUCKET_ORDER: Record<SessionListBucket, number> = {
+  live: 0,
+  upcoming: 1,
+  ended: 2,
+};
+
+/** Is `entry` strictly after the cursor in the merged ordering? */
+const isAfterSessionCursor = (
+  entry: SessionPageEntry,
+  cursor: SessionListCursor | null,
+): boolean => {
+  if (!cursor) return true;
+  const entryOrder = BUCKET_ORDER[entry.bucket];
+  const cursorOrder = BUCKET_ORDER[cursor.b];
+  // Earlier buckets are fully consumed; later buckets are untouched.
+  if (entryOrder !== cursorOrder) return entryOrder > cursorOrder;
+  switch (entry.bucket) {
+    case "live": {
+      // viewerCount DESC, id ASC
+      const value = Number(entry.key);
+      const cursorValue = Number(cursor.k);
+      return value < cursorValue || (value === cursorValue && entry.id > cursor.id);
+    }
+    case "upcoming":
+      // scheduled_start_at ASC, id ASC — ISO strings compare lexically.
+      return entry.key > cursor.k || (entry.key === cursor.k && entry.id > cursor.id);
+    default:
+      // ended: key DESC, id ASC
+      return entry.key < cursor.k || (entry.key === cursor.k && entry.id > cursor.id);
+  }
+};
+
+/**
+ * Category membership — a session matches when ANY of its scheduled lots
+ * (immutable live_lot_snapshots.category captured when each lot opened)
+ * or its pinned current lot's listing carries the category. One batched
+ * query for the provider-live bucket and as belt-and-suspenders for the
+ * SQL-filtered buckets.
+ */
+const loadSessionCategoryMembership = async (
+  db: Pool,
+  sessionIds: readonly string[],
+  category: string,
+): Promise<Set<string>> => {
+  const matching = new Set<string>();
+  if (sessionIds.length === 0) return matching;
+  try {
+    const result = await db.query<{ session_id: string }>(
+      `SELECT DISTINCT s.id AS session_id
+         FROM live_shopping_sessions s
+        WHERE s.id = ANY($1)
+          AND (
+            EXISTS (
+              SELECT 1 FROM live_lots l
+              JOIN live_lot_snapshots snap ON snap.lot_id = l.id
+              WHERE l.session_id = s.id AND snap.category = $2
+            )
+            OR EXISTS (
+              SELECT 1 FROM live_shopping_current_lots c
+              JOIN listings li ON li.id = c.listing_id
+              WHERE c.session_id = s.id AND li.category = $2
+            )
+          )`,
+      [[...sessionIds], category],
+    );
+    for (const row of result.rows) matching.add(row.session_id);
+  } catch (error) {
+    // live_lots / live_lot_snapshots are 188-era tables — an unmigrated
+    // schema degrades the filter to "no matches" rather than erroring the
+    // whole directory.
+    logger.warn(
+      { err: error },
+      "[streaming] session category filter unavailable",
+    );
+  }
+  return matching;
+};
+
 /**
  * Register LiveKit streaming routes for live shopping session lifecycle
  * management and connection token generation.
@@ -1119,99 +1288,229 @@ export const registerStreamingRoutes = ({
   app.get("/streaming/sessions", async (request) => {
     const querySchema = z.object({
       limit: z.coerce.number().int().min(1).max(100).default(50),
+      /** Opaque keyset cursor from a previous page's `nextCursor`. */
+      cursor: z.string().max(500).optional(),
+      /** Case-insensitive session category — matches when ANY scheduled
+       *  lot snapshot or the pinned lot's listing carries it. */
+      category: z.string().trim().min(1).max(100).optional(),
+      /** Restrict the merge to one section of the directory. */
+      status: z.enum(["live", "upcoming", "ended"]).optional(),
     });
-    const { limit } = querySchema.parse(request.query ?? {});
+    const { limit, cursor, category, status } = querySchema.parse(
+      request.query ?? {},
+    );
+    const after = decodeSessionCursor(cursor);
+    const wantLive = !status || status === "live";
+    const wantUpcoming = !status || status === "upcoming";
+    const wantEnded = !status || status === "ended";
+    // A cursor inside a later bucket means earlier buckets were fully
+    // consumed — resumption never revisits them.
+    const skipLive = after?.b === "upcoming" || after?.b === "ended";
+    const skipUpcoming = after?.b === "ended";
 
-    const provider = getStreamProvider();
-    const streams = await provider.listActiveStreams(limit);
-
-    // One batched lookup for the provider streams' persisted rows — the
-    // previous per-stream fetchSessionRow loop was an N+1 on every list call.
-    const rowsById = new Map<string, LiveShoppingSessionRow>();
-    if (streams.length > 0) {
-      const rowsResult = await db.query<LiveShoppingSessionRow>(
-        `SELECT * FROM live_shopping_sessions WHERE id = ANY($1)`,
-        [streams.map((stream) => stream.roomId)],
-      );
-      for (const row of rowsResult.rows) {
-        rowsById.set(row.id, row);
-      }
-    }
-
-    const sessions: StreamRoom[] = [];
+    const entries: SessionPageEntry[] = [];
     const seen = new Set<string>();
-    for (const stream of streams) {
-      const row = rowsById.get(stream.roomId);
-      if (row) {
-        sessions.push({
-          ...mapRowToStreamRoom(row),
-          viewerCount: stream.viewerCount,
-          status: stream.status,
-        });
-      } else {
-        sessions.push(stream);
+
+    // ── Live bucket (provider-active rooms) ──
+    if (wantLive && !skipLive) {
+      const provider = getStreamProvider();
+      const streams = await provider.listActiveStreams(STREAM_LIST_SCAN_LIMIT);
+
+      // One batched lookup for the provider streams' persisted rows — the
+      // previous per-stream fetchSessionRow loop was an N+1 on every list call.
+      const rowsById = new Map<string, LiveShoppingSessionRow>();
+      if (streams.length > 0) {
+        const rowsResult = await db.query<LiveShoppingSessionRow>(
+          `SELECT * FROM live_shopping_sessions WHERE id = ANY($1)`,
+          [streams.map((stream) => stream.roomId)],
+        );
+        for (const row of rowsResult.rows) {
+          rowsById.set(row.id, row);
+        }
       }
-      seen.add(stream.roomId);
+
+      for (const stream of streams) {
+        if (seen.has(stream.roomId)) continue;
+        seen.add(stream.roomId);
+        const row = rowsById.get(stream.roomId);
+        const room: SessionPageEntry["room"] = row
+          ? {
+              ...mapRowToStreamRoom(row),
+              viewerCount: stream.viewerCount,
+              status: stream.status,
+            }
+          : stream;
+        entries.push({
+          room,
+          bucket: "live",
+          key: String(room.viewerCount ?? 0),
+          id: stream.roomId,
+        });
+      }
+      // viewerCount DESC, roomId ASC — enforced in JS so the ordering is
+      // identical regardless of provider ordering guarantees.
+      entries.sort((a, b) => Number(b.key) - Number(a.key) || a.id.localeCompare(b.id));
     }
 
-    // Scheduled shows ("Coming up" rail): pre-live sessions with a
-    // scheduled_start_at in the near future (next 7 days), soonest first.
-    // A modest lookback keeps late-starting shows discoverable instead of
-    // vanishing the moment their scheduled time passes.
-    try {
-      const scheduled = await db.query<LiveShoppingSessionRow>(
-        `SELECT * FROM live_shopping_sessions
-          WHERE scheduled_start_at IS NOT NULL
-            AND status IN ('created', 'draft', 'backstage')
-            AND scheduled_start_at BETWEEN NOW() - interval '6 hours'
-                                       AND NOW() + interval '7 days'
-          ORDER BY scheduled_start_at ASC
-          LIMIT $1`,
-        [limit],
+    // ── Upcoming bucket (scheduled shows, soonest first) ──
+    // Pre-live sessions with a scheduled_start_at in the near future
+    // (next 7 days). A modest lookback keeps late-starting shows
+    // discoverable instead of vanishing the moment their time passes.
+    if (wantUpcoming && !skipUpcoming) {
+      const args: unknown[] = [];
+      const conditions = [
+        `s.scheduled_start_at IS NOT NULL`,
+        `s.status IN ('created', 'draft', 'backstage')`,
+        `s.scheduled_start_at BETWEEN NOW() - interval '6 hours' AND NOW() + interval '7 days'`,
+      ];
+      if (category) {
+        args.push(category);
+        conditions.push(
+          `(EXISTS (
+             SELECT 1 FROM live_lots l
+             JOIN live_lot_snapshots snap ON snap.lot_id = l.id
+             WHERE l.session_id = s.id AND snap.category = $${args.length}
+           ) OR EXISTS (
+             SELECT 1 FROM live_shopping_current_lots c
+             JOIN listings li ON li.id = c.listing_id
+             WHERE c.session_id = s.id AND li.category = $${args.length}
+           ))`,
+        );
+      }
+      if (after?.b === "upcoming") {
+        args.push(after.k, after.id);
+        conditions.push(
+          `(s.scheduled_start_at > $${args.length - 1}::timestamptz
+            OR (s.scheduled_start_at = $${args.length - 1}::timestamptz
+                AND s.id > $${args.length}))`,
+        );
+      }
+      args.push(STREAM_LIST_SCAN_LIMIT);
+      try {
+        const scheduled = await db.query<LiveShoppingSessionRow>(
+          `SELECT s.* FROM live_shopping_sessions s
+            WHERE ${conditions.join("\n            AND ")}
+            ORDER BY s.scheduled_start_at ASC, s.id ASC
+            LIMIT $${args.length}`,
+          args,
+        );
+        const upcoming: SessionPageEntry[] = [];
+        for (const row of scheduled.rows) {
+          if (seen.has(row.id)) continue;
+          seen.add(row.id);
+          upcoming.push({
+            room: mapRowToStreamRoom(row),
+            bucket: "upcoming",
+            key: row.scheduled_start_at ?? row.created_at,
+            id: row.id,
+          });
+        }
+        upcoming.sort(
+          (a, b) => a.key.localeCompare(b.key) || a.id.localeCompare(b.id),
+        );
+        entries.push(...upcoming);
+      } catch (error) {
+        // scheduled_start_at is a 297 column — an unmigrated schema must not
+        // break the session list.
+        logger.warn(
+          { err: error },
+          "[streaming] scheduled-session merge skipped (scheduled_start_at unavailable)",
+        );
+      }
+    }
+
+    // ── Ended bucket (replays, most recent first) ──
+    // Ended sessions never appear in provider.listActiveStreams — the room
+    // is deleted on end. Recent ended rows keep replays (recording_url /
+    // recording_enabled) and post-stream state discoverable.
+    if (wantEnded) {
+      const args: unknown[] = [];
+      const conditions = [`s.status = 'ended'`];
+      if (category) {
+        args.push(category);
+        conditions.push(
+          `(EXISTS (
+             SELECT 1 FROM live_lots l
+             JOIN live_lot_snapshots snap ON snap.lot_id = l.id
+             WHERE l.session_id = s.id AND snap.category = $${args.length}
+           ) OR EXISTS (
+             SELECT 1 FROM live_shopping_current_lots c
+             JOIN listings li ON li.id = c.listing_id
+             WHERE c.session_id = s.id AND li.category = $${args.length}
+           ))`,
+        );
+      }
+      if (after?.b === "ended") {
+        args.push(after.k, after.id);
+        conditions.push(
+          `(COALESCE(s.ended_at, s.created_at) < $${args.length - 1}::timestamptz
+            OR (COALESCE(s.ended_at, s.created_at) = $${args.length - 1}::timestamptz
+                AND s.id > $${args.length}))`,
+        );
+      }
+      args.push(STREAM_LIST_SCAN_LIMIT);
+      const ended = await db.query<LiveShoppingSessionRow>(
+        `SELECT s.* FROM live_shopping_sessions s
+          WHERE ${conditions.join("\n            AND ")}
+          ORDER BY COALESCE(s.ended_at, s.created_at) DESC, s.id ASC
+          LIMIT $${args.length}`,
+        args,
       );
-      for (const row of scheduled.rows) {
+      const replays: SessionPageEntry[] = [];
+      for (const row of ended.rows) {
         if (seen.has(row.id)) continue;
         seen.add(row.id);
-        sessions.push(mapRowToStreamRoom(row));
+        replays.push({
+          room: mapRowToStreamRoom(row),
+          bucket: "ended",
+          key: row.ended_at ?? row.created_at,
+          id: row.id,
+        });
       }
-    } catch (error) {
-      // scheduled_start_at is a 297 column — an unmigrated schema must not
-      // break the session list.
-      logger.warn(
-        { err: error },
-        "[streaming] scheduled-session merge skipped (scheduled_start_at unavailable)",
+      replays.sort(
+        (a, b) => b.key.localeCompare(a.key) || a.id.localeCompare(b.id),
+      );
+      entries.push(...replays);
+    }
+
+    // Category filter over the provider-live bucket (DB buckets are already
+    // filtered in SQL; one batched membership query keeps this uniform).
+    const inOrder = after
+      ? entries.filter((entry) => isAfterSessionCursor(entry, after))
+      : entries;
+    let filtered = inOrder;
+    if (category && wantLive && !skipLive) {
+      const matching = await loadSessionCategoryMembership(
+        db,
+        inOrder
+          .filter((entry) => entry.bucket === "live")
+          .map((entry) => entry.id),
+        category,
+      );
+      filtered = inOrder.filter(
+        (entry) => entry.bucket !== "live" || matching.has(entry.id),
       );
     }
 
-    // Ended sessions never appear in provider.listActiveStreams — the room is
-    // deleted on end. Merge recent ended rows from the DB so replays
-    // (recording_url / recording_enabled) and post-stream state stay
-    // discoverable through this list.
-    const ended = await db.query<LiveShoppingSessionRow>(
-      `SELECT * FROM live_shopping_sessions
-        WHERE status = 'ended'
-        ORDER BY ended_at DESC NULLS LAST, created_at DESC
-        LIMIT $1`,
-      [limit],
-    );
-    for (const row of ended.rows) {
-      if (seen.has(row.id)) continue;
-      sessions.push(mapRowToStreamRoom(row));
-    }
+    const page = filtered.slice(0, limit);
+    const hasMore = filtered.length > limit;
+    const last = page[page.length - 1];
+    const nextCursor =
+      hasMore && last ? encodeSessionCursor(last.bucket, last.key, last.id) : null;
 
     // Discovery-card enrichment: host identity/verified badge plus current-lot
     // title/price/thumbnail — one batched query, no N+1. Fields are additive;
     // sessions without a DB row or a current lot get nulls.
     const enrichment = await loadSessionDiscoveryEnrichment(
       db,
-      sessions.map((session) => session.roomId),
+      page.map((entry) => entry.id),
     );
-    const enriched = sessions.map((session) => ({
-      ...session,
-      ...(enrichment.get(session.roomId) ?? EMPTY_ENRICHMENT),
+    const sessions = page.map((entry) => ({
+      ...entry.room,
+      ...(enrichment.get(entry.id) ?? EMPTY_ENRICHMENT),
     }));
 
-    return { ok: true, sessions: enriched };
+    return { ok: true, sessions, nextCursor };
   });
 
   app.get("/streaming/sessions/:roomId", async (request) => {
@@ -2176,7 +2475,7 @@ export const registerStreamingRoutes = ({
   app.post("/streaming/sessions/:sessionId/bids", async (request, reply) => {
     const userId = resolveAuthenticatedUserId(request);
     const { sessionId } = sessionIdParamsSchema.parse(request.params);
-    const { amount, clientBidId, ceiling } = placeBidSchema.parse(request.body);
+    const { amount, clientBidId, lotId, ceiling } = placeBidSchema.parse(request.body);
 
     // Idempotent replay, resolved for the authenticated bidder BEFORE any
     // session/lot-state gate: a retried bid whose original insert committed
@@ -2230,6 +2529,9 @@ export const registerStreamingRoutes = ({
         // bidder's ceiling is dead (same rule as the live resolution).
         maxBidActive:
           priorBid.is_proxy === true && lotRow?.high_bidder_id === userId,
+        // The replayed lot projection — a retried bid reports the same
+        // current state the original response carried.
+        lot: lotState,
         ...(lotState && lotRow
           ? {
               currentBid: lotState.currentPrice,
@@ -2240,6 +2542,21 @@ export const registerStreamingRoutes = ({
       };
     };
 
+    /**
+     * A replay must carry the SAME payload the committed row holds — the
+     * attempt's lot and amount are part of its identity. A key replayed
+     * with a different lot (e.g. an old attempt resubmitted against a
+     * newly pinned lot after rollover, or a hand-edited retry) is a
+     * payload mismatch, not a successful replay.
+     */
+    const replayPayloadMismatch = (
+      priorBid: LiveShoppingBidReplayRow,
+    ): boolean =>
+      (lotId !== undefined
+        && priorBid.lot_id !== lotId
+        && priorBid.listing_id !== lotId)
+      || Math.abs(Number(priorBid.amount) - amount) > 0.005;
+
     if (clientBidId) {
       const priorBid = await findPriorBid();
       if (priorBid) {
@@ -2249,6 +2566,14 @@ export const registerStreamingRoutes = ({
             ok: false,
             error: "clientBidId was already used for a bid in another session",
             code: "CLIENT_BID_ID_REUSED",
+          };
+        }
+        if (replayPayloadMismatch(priorBid)) {
+          reply.code(409);
+          return {
+            ok: false,
+            error: "clientBidId was already used for a bid on a different lot or amount",
+            code: "IDEMPOTENCY_PAYLOAD_MISMATCH",
           };
         }
         return replayResponse(priorBid);
@@ -2295,6 +2620,26 @@ export const registerStreamingRoutes = ({
         await client.query("ROLLBACK");
         reply.code(409);
         return { ok: false, error: "No current lot set for this session", code: "NO_CURRENT_LOT" };
+      }
+
+      // R2: the bid attempt is pinned to the lot it was created for. When
+      // the request carries `lotId` and the session's pinned lot has since
+      // moved on (rollover between submit and retry), the attempt must
+      // NOT silently apply to whatever lot is now on screen. The client
+      // may send either the live_lots aggregate id or the listing id —
+      // both identify the same pinned lot.
+      if (
+        lotId !== undefined
+        && lockedLot.id !== lotId
+        && lockedLot.listing_id !== lotId
+      ) {
+        await client.query("ROLLBACK");
+        reply.code(409);
+        return {
+          ok: false,
+          error: "This lot has moved on — refresh before bidding again",
+          code: "LOT_MISMATCH",
+        };
       }
 
       // The lot's listing must still be biddable — the same eligibility set
@@ -2728,6 +3073,14 @@ export const registerStreamingRoutes = ({
               code: "CLIENT_BID_ID_REUSED",
             };
           }
+          if (replayPayloadMismatch(priorBid)) {
+            reply.code(409);
+            return {
+              ok: false,
+              error: "clientBidId was already used for a bid on a different lot or amount",
+              code: "IDEMPOTENCY_PAYLOAD_MISMATCH",
+            };
+          }
           return replayResponse(priorBid);
         }
       }
@@ -2745,6 +3098,74 @@ export const registerStreamingRoutes = ({
       client.release();
     }
   });
+
+  // ── Bid outcome lookup (R2) ──
+  // Read-only recovery for a bid whose response was lost. Mirrors the
+  // auction engine's /users/me/auction-bids/lookup-by-key contract: the
+  // clientBidId is the attempt's immutable identity, scoped to the bidder;
+  // a committed row answers `acknowledged` (with its durable status, so a
+  // recorded rejection stays a rejection), and no row answers
+  // `safe_to_retry`. It NEVER mutates state, so it can run on mount,
+  // after relaunch, or on every "Check result" tap — an attempt can only
+  // be re-placed through the same-key POST path, which the lotId pin
+  // above keeps honest across a lot rollover.
+  app.get(
+    "/streaming/sessions/:sessionId/bids/lookup-by-key/:clientBidId",
+    async (request, reply) => {
+      const userId = resolveAuthenticatedUserId(request);
+      const params = z
+        .object({
+          sessionId: z.string().min(2).max(200),
+          clientBidId: z.string().min(2).max(200),
+        })
+        .parse(request.params);
+      const { sessionId, clientBidId } = params;
+
+      const prior = await db.query<LiveShoppingBidReplayRow>(
+        `SELECT id, session_id, listing_id, lot_number, lot_id, bidder_id,
+                amount, max_bid_gbp, is_proxy, status, rejection_code,
+                created_at::text
+           FROM live_shopping_bids
+          WHERE bidder_id = $1 AND client_bid_id = $2
+          LIMIT 1`,
+        [userId, clientBidId],
+      );
+      const bid = prior.rows[0];
+      if (!bid || bid.session_id !== sessionId) {
+        // No committed attempt under this key in this session — the
+        // original POST never landed; the same-key retry is safe.
+        reply.code(404);
+        return { ok: false, status: "safe_to_retry" };
+      }
+
+      const handleRow = await db.query<{ username: string | null }>(
+        `SELECT username FROM users WHERE id = $1 LIMIT 1`,
+        [bid.bidder_id],
+      );
+      const lotRow = await fetchCurrentLotRow(db, sessionId);
+
+      return {
+        ok: true,
+        status: "acknowledged" as const,
+        bid: {
+          id: bid.id,
+          sessionId: bid.session_id,
+          listingId: bid.listing_id,
+          lotNumber: bid.lot_number,
+          lotId: bid.lot_id,
+          bidderId: bid.bidder_id,
+          bidderHandleMasked: maskBidderHandle(handleRow.rows[0]?.username),
+          amount: Number(bid.amount),
+          maxBid: bid.max_bid_gbp === null ? null : Number(bid.max_bid_gbp),
+          isProxy: bid.is_proxy === true,
+          status: bid.status ?? "accepted",
+          rejectionCode: bid.rejection_code ?? null,
+          createdAt: bid.created_at,
+        },
+        lot: lotRow ? mapCurrentLotRow(lotRow) : null,
+      };
+    },
+  );
 
   // Auto-close pass for one session — the sweep worker runs the same path
   // globally; this endpoint exists for manual/integration invocations. Each

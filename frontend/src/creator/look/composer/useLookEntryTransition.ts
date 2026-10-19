@@ -11,7 +11,7 @@ import { useCallback, useRef, useState } from 'react';
 import { makeStableId } from '../../../utils/createStableId';
 import { computeLookLayout } from '../../core/projectStore/composition';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import type { CreatorInitialMedia, NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
+import type { CreatorInitialMedia, CreatorEntryIntent, NativeStackNavigationProp, RootStackParamList } from '../../../navigation/types';
 import type { CreatorContentTransform } from '../../studio/CreatorEntryEditorCrossfade';
 import type { CaptureViewport } from '../../capture/CaptureViewport';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
@@ -53,7 +53,12 @@ export function useLookEntryTransition({
   // this frame to the editor canvas frame, preserving the focal point.
   const [entrySourceTransform, setEntrySourceTransform] = useState<CreatorContentTransform | null>(null);
   const cameraViewportRef = useRef<CaptureViewport | null>(null);
-  const handleEntryMediaSelected = useCallback((media: CreatorInitialMedia[]) => {
+  // Capture-review intent (preselected-plugin analog): 'caption' lands
+  // with the text tool open, 'send' lands with the publish sheet open.
+  const [pendingEntryAction, setPendingEntryAction] = useState<CreatorEntryIntent | null>(null);
+  const clearEntryAction = useCallback(() => setPendingEntryAction(null), []);
+  const handleEntryMediaSelected = useCallback((media: CreatorInitialMedia[], intent: CreatorEntryIntent = 'edit') => {
+    setPendingEntryAction(intent === 'edit' ? null : intent);
     const mediaLayers: CreatorLayer[] = media.map((asset, i) => ({
       id: makeStableId(`media_${i}`),
       type: 'media' as const,
@@ -128,6 +133,8 @@ export function useLookEntryTransition({
     entryPinnedDestination,
     entrySourceTransform,
     cameraViewportRef,
+    pendingEntryAction,
+    clearEntryAction,
     handleEntryMediaSelected,
     handleEntryBlankStart,
     handleEntryClose,

@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Typography , Space, Radius, Elevation  } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Caption } from '../ui/Text';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -43,7 +43,7 @@ export function ScrollToBottomFAB({
         scaleValue={0.92}
         hapticFeedback="light"
       >
-        <Ionicons name="chevron-down" size={20} color={colors.textPrimary} />
+        <AppIcon concept="chevron-down" size="md" color="textPrimary" />
         {unreadCount > 0 ? (
           <View style={styles.badge}>
             <Caption color={colors.textInverse} style={styles.badgeText}>

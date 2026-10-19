@@ -10,7 +10,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control, LetterSpacing } from '../theme/designTokens';
+import { Space, Radius, Control, LetterSpacing, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { CachedImage } from '../components/CachedImage';
@@ -386,7 +386,7 @@ export default function VerificationResponseScreen() {
                   <Pressable
                     style={styles.photoRemoveBtn}
                     onPress={() => handleRemovePhoto(index)}
-                    hitSlop={8}
+                    hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 8, right: 8 }}
                     accessibilityRole="button"
                     accessibilityLabel={`Remove photo ${index + 1}`}
                   >
@@ -661,7 +661,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       fontSize: TypographyV2.metaCopy.size,
       fontFamily: TypographyV2.metaCopy.fontFamily,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+      lineHeight: TypographyV2.metaCopy.lineHeight },
     footer: {
       marginTop: Space.lg } });
 }

@@ -2,18 +2,36 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { MediaUploadAsset } from '../utils/mediaUploadAsset';
-import { finalizeUpload, presignUpload, uploadToPresignedUrl, type PresignResponse } from './mediaUpload';
+import {
+  finalizeUpload,
+  presignUpload,
+  uploadToPresignedUrl,
+  waitForPublishableMedia,
+  publishedMediaUrl,
+  MediaProcessingError,
+  type MediaAssetReceipt,
+  type PresignResponse,
+  type UploadFinalization,
+} from './mediaUpload';
 import {
   MULTIPART_THRESHOLD_BYTES,
   uploadMultipart,
 } from './mediaUploadMultipart';
 import { resizeForUpload } from '../platform/media/mediaTransforms';
-import { isAbortError } from '../platform/media/xhrUploadTransport';
+import { createAbortError, isAbortError } from '../platform/media/xhrUploadTransport';
 
 export type UploadQueueItemState =
   | 'pending'
   | 'preparing'
   | 'uploading'
+  /**
+   * Bytes are on the origin and the upload is finalized, but the media
+   * pipeline is still scanning/processing the asset — the server owns this
+   * stage (the Depop `MediaStatus` PROGRESSING poll). Never fabricated: the
+   * item only enters `processing` when the backend hands back a media-asset
+   * receipt whose publication is still pending.
+   */
+  | 'processing'
   | 'uploaded'
   | 'failed'
   | 'cancelled';
@@ -44,6 +62,11 @@ export interface UploadQueueItem {
   _needsFinalizationOnly?: boolean;
   /** Internal: cached presign for finalization-only retry. */
   _presign?: PresignResponse;
+  /** Typed terminal status from the media pipeline when processing failed
+   *  server-side (MediaProcessingError.status). Null for transport/API
+   *  failures — lets consumers tell "the file was rejected" from "the
+   *  network dropped" without parsing `error` copy. */
+  failureStatus?: MediaAssetReceipt['status'] | null;
   /** Internal flag: the in-flight attempt was aborted by a connectivity
    *  drop (not a user cancel). The catch path requeues as 'pending'
    *  instead of 'cancelled'/'failed'. */
@@ -68,6 +91,9 @@ export interface UploadQueueResult {
   /** Processor-measured post-orientation geometry. */
   mediaWidth?: number | null;
   mediaHeight?: number | null;
+  /** Typed media-pipeline status when the failure came from server-side
+   *  processing (e.g. 'quarantined'). Null otherwise. */
+  failureStatus?: MediaAssetReceipt['status'] | null;
 }
 
 export type UploadQueueListener = (state: UploadQueueState) => void;
@@ -90,13 +116,14 @@ export interface MediaUploadQueueConfig {
 /** Minimal durable metadata — never the media payload or byte offsets. */
 type UploadQueueSnapshot = Pick<
   UploadQueueItem,
-  'id' | 'asset' | 'order' | 'state' | 'attemptCount' | 'publicUrl' | 'finalizationId' | 'error' | 'retryable' | 'blurhash' | 'mediaWidth' | 'mediaHeight'
+  'id' | 'asset' | 'order' | 'state' | 'attemptCount' | 'publicUrl' | 'finalizationId' | 'error' | 'retryable' | 'blurhash' | 'mediaWidth' | 'mediaHeight' | 'failureStatus'
 >;
 
 const ITEM_STATES: readonly UploadQueueItemState[] = [
   'pending',
   'preparing',
   'uploading',
+  'processing',
   'uploaded',
   'failed',
   'cancelled',
@@ -122,6 +149,27 @@ function isRetryableUploadError(err: unknown): boolean {
   return false;
 }
 
+/**
+ * Media-pipeline statuses where another attempt can change the outcome.
+ * `processing_failed`/`upload_expired` recover through the finalize-only
+ * retry path (or a full re-upload once the presign checkpoint is dropped).
+ * Rejection statuses (`quarantined`, `integrity_failed`, `rejected`,
+ * `revoked`, `deleted`) are deterministic verdicts on these bytes — retrying
+ * them would fabricate hope the server has already ruled out.
+ */
+const RETRYABLE_PROCESSING_STATUSES = new Set<MediaAssetReceipt['status']>([
+  'processing_failed',
+  'upload_expired',
+]);
+
+function isRetryableFailure(err: unknown, attemptCount: number): boolean {
+  if (attemptCount >= MAX_RETRIES) return false;
+  if (err instanceof MediaProcessingError) {
+    return RETRYABLE_PROCESSING_STATUSES.has(err.status);
+  }
+  return isRetryableUploadError(err);
+}
+
 function reviveSnapshotEntry(entry: unknown): UploadQueueItem | null {
   if (typeof entry !== 'object' || entry === null) return null;
   const raw = entry as Record<string, unknown>;
@@ -138,10 +186,11 @@ function reviveSnapshotEntry(entry: unknown): UploadQueueItem | null {
   }
   const state = raw.state as UploadQueueItemState;
   if (!ITEM_STATES.includes(state)) return null;
-  // A process kill cannot leave the JS XHR attached — transient work re-enters
-  // as pending (re-upload is safe; presign creates a fresh object key). The
-  // interrupted attempt already consumed its retry budget, so give it back.
-  const wasInFlight = state === 'preparing' || state === 'uploading';
+  // A process kill cannot leave the JS XHR/poller attached — transient work
+  // re-enters as pending (re-upload is safe; presign creates a fresh object
+  // key). The interrupted attempt already consumed its retry budget, so give
+  // it back.
+  const wasInFlight = state === 'preparing' || state === 'uploading' || state === 'processing';
   const restoredState = wasInFlight ? 'pending' : state;
   const rawAttemptCount = typeof raw.attemptCount === 'number' ? raw.attemptCount : 0;
   return {
@@ -158,6 +207,9 @@ function reviveSnapshotEntry(entry: unknown): UploadQueueItem | null {
     blurhash: typeof raw.blurhash === 'string' ? raw.blurhash : null,
     mediaWidth: typeof raw.mediaWidth === 'number' ? raw.mediaWidth : null,
     mediaHeight: typeof raw.mediaHeight === 'number' ? raw.mediaHeight : null,
+    failureStatus: typeof raw.failureStatus === 'string'
+      ? (raw.failureStatus as MediaAssetReceipt['status'])
+      : null,
   };
 }
 
@@ -201,7 +253,12 @@ export class MediaUploadQueue {
           // already uploaded: do not re-add
           continue;
         }
-        if (existing.state === 'pending' || existing.state === 'uploading' || existing.state === 'preparing') {
+        if (
+          existing.state === 'pending'
+          || existing.state === 'uploading'
+          || existing.state === 'preparing'
+          || existing.state === 'processing'
+        ) {
           // already in progress: do not duplicate
           continue;
         }
@@ -210,6 +267,7 @@ export class MediaUploadQueue {
           if (existing.retryable && existing.attemptCount < MAX_RETRIES) {
             existing.state = 'pending';
             existing.error = null;
+            existing.failureStatus = null;
           }
           continue;
         }
@@ -248,6 +306,7 @@ export class MediaUploadQueue {
       if (item.state === 'failed' && item.retryable && item.attemptCount < MAX_RETRIES) {
         item.state = 'pending';
         item.error = null;
+        item.failureStatus = null;
         item.progress = 0;
       }
     }
@@ -265,6 +324,7 @@ export class MediaUploadQueue {
       item.state = 'pending';
       item.attemptCount = 0;
       item.error = null;
+      item.failureStatus = null;
       item.progress = 0;
       item.retryable = true;
       delete item._cancelRequested;
@@ -275,6 +335,7 @@ export class MediaUploadQueue {
     if (item.attemptCount >= MAX_RETRIES) return false;
     item.state = 'pending';
     item.error = null;
+    item.failureStatus = null;
     item.progress = 0;
     item.retryable = true;
     this.emit();
@@ -299,9 +360,9 @@ export class MediaUploadQueue {
       await this.flushSnapshot();
       return true;
     }
-    // In-flight (preparing/uploading): request cancellation and abort the
-    // transport so the in-flight XHR rejects immediately.
-    const wasInFlight = item.state === 'preparing' || item.state === 'uploading';
+    // In-flight (preparing/uploading/processing): request cancellation and
+    // abort the transport/poller so the in-flight work rejects immediately.
+    const wasInFlight = item.state === 'preparing' || item.state === 'uploading' || item.state === 'processing';
     item._cancelRequested = true;
     this.abortControllers.get(item.id)?.abort();
     this.emit();
@@ -357,7 +418,13 @@ export class MediaUploadQueue {
   }
 
   hasPendingOrUploading(): boolean {
-    return this.items.some((i) => i.state === 'pending' || i.state === 'uploading' || i.state === 'preparing');
+    return this.items.some(
+      (i) =>
+        i.state === 'pending'
+        || i.state === 'uploading'
+        || i.state === 'preparing'
+        || i.state === 'processing'
+    );
   }
 
   hasFailed(): boolean {
@@ -473,6 +540,7 @@ export class MediaUploadQueue {
         blurhash: item.blurhash ?? null,
         mediaWidth: item.mediaWidth ?? null,
         mediaHeight: item.mediaHeight ?? null,
+        failureStatus: item.failureStatus ?? null,
       });
     }
     return map;
@@ -570,6 +638,7 @@ export class MediaUploadQueue {
         if (item.state === 'failed' && item.retryable && item.attemptCount < MAX_RETRIES) {
           item.state = 'pending';
           item.error = null;
+          item.failureStatus = null;
           item.progress = 0;
         }
       }
@@ -630,6 +699,7 @@ export class MediaUploadQueue {
       blurhash: item.blurhash ?? null,
       mediaWidth: item.mediaWidth ?? null,
       mediaHeight: item.mediaHeight ?? null,
+      failureStatus: item.failureStatus ?? null,
     }));
     return AsyncStorage.setItem(this.storageKey, JSON.stringify(snapshot)).catch(() => {
       // Storage failures must not break the upload flow — metadata is best-effort.
@@ -698,6 +768,43 @@ export class MediaUploadQueue {
     }
   }
 
+  /**
+   * A landed PUT — or a successful finalize call — is not a deliverable
+   * asset. When the server enables the publication gate, the media pipeline
+   * must reach a published state before the URL is usable, so the item
+   * parks in 'processing' while `waitForPublishableMedia` polls the
+   * server-owned MediaStatus (Depop `pollUploadStatus` parity). Terminal
+   * pipeline failures reject as MediaProcessingError and land on
+   * `failureStatus`; a poll timeout rejects as MediaPollTimeoutError —
+   * neither is ever converted into a fake success.
+   */
+  private async confirmPublication(
+    item: UploadQueueItem,
+    finalized: Pick<
+      UploadFinalization,
+      'publicUrl' | 'publicationGateRequired' | 'mediaAsset'
+    >,
+    signal: AbortSignal,
+  ): Promise<{ publicUrl: string; asset: MediaAssetReceipt | null }> {
+    if (!finalized.publicationGateRequired) {
+      return { publicUrl: finalized.publicUrl, asset: finalized.mediaAsset ?? null };
+    }
+    if (!finalized.mediaAsset?.id) {
+      throw new Error('The media processor did not return a canonical asset reference');
+    }
+    item.state = 'processing';
+    // Bytes are done — the remaining work is server-side. The progress UI
+    // renders 'processing' as its own indeterminate state, not a stalled bar.
+    item.progress = 1;
+    this.emit();
+    await this.flushSnapshot();
+    const published = await waitForPublishableMedia(finalized.mediaAsset.id, signal);
+    // A cancel requested while the poll was in flight must win over the
+    // publish confirmation — same precedence as the transport stages.
+    if (item._cancelRequested) throw createAbortError();
+    return { publicUrl: publishedMediaUrl(published), asset: published };
+  }
+
   private async processItem(item: UploadQueueItem): Promise<void> {
     if (item.state === 'uploaded' || item.state === 'cancelled') return;
 
@@ -749,13 +856,19 @@ export class MediaUploadQueue {
           verifyObject: true,
           signal,
         });
+        if (finalization.status !== 'finalized') {
+          throw new Error(
+            `Upload finalization ${finalization.status}: ${finalization.failureReason ?? 'unknown'}`,
+          );
+        }
+        const confirmed = await this.confirmPublication(item, finalization, signal);
         item.state = 'uploaded';
         item.progress = 1;
-        item.publicUrl = finalization.publicUrl;
+        item.publicUrl = confirmed.publicUrl;
         item.finalizationId = finalization.id;
-        item.blurhash = finalization.mediaAsset?.blurhash ?? null;
-        item.mediaWidth = finalization.mediaAsset?.width ?? null;
-        item.mediaHeight = finalization.mediaAsset?.height ?? null;
+        item.blurhash = confirmed.asset?.blurhash ?? null;
+        item.mediaWidth = confirmed.asset?.width ?? null;
+        item.mediaHeight = confirmed.asset?.height ?? null;
         item.error = null;
         item.retryable = false;
         delete item._needsFinalizationOnly;
@@ -869,10 +982,18 @@ export class MediaUploadQueue {
           return;
         }
 
+        const confirmed = await this.confirmPublication(item, {
+          publicUrl: multipartResult.publicUrl,
+          publicationGateRequired: multipartResult.publicationGateRequired,
+          mediaAsset: multipartResult.mediaAsset ?? null,
+        }, signal);
         item.state = 'uploaded';
         item.progress = 1;
-        item.publicUrl = multipartResult.publicUrl;
+        item.publicUrl = confirmed.publicUrl;
         item.finalizationId = multipartResult.finalizationId;
+        item.blurhash = confirmed.asset?.blurhash ?? null;
+        item.mediaWidth = confirmed.asset?.width ?? null;
+        item.mediaHeight = confirmed.asset?.height ?? null;
         item.error = null;
         item.retryable = false;
       } else {
@@ -933,14 +1054,20 @@ export class MediaUploadQueue {
           verifyObject: true,
           signal,
         });
+        if (finalization.status !== 'finalized') {
+          throw new Error(
+            `Upload finalization ${finalization.status}: ${finalization.failureReason ?? 'unknown'}`,
+          );
+        }
 
+        const confirmed = await this.confirmPublication(item, finalization, signal);
         item.state = 'uploaded';
         item.progress = 1;
-        item.publicUrl = finalization.publicUrl;
+        item.publicUrl = confirmed.publicUrl;
         item.finalizationId = finalization.id;
-        item.blurhash = finalization.mediaAsset?.blurhash ?? null;
-        item.mediaWidth = finalization.mediaAsset?.width ?? null;
-        item.mediaHeight = finalization.mediaAsset?.height ?? null;
+        item.blurhash = confirmed.asset?.blurhash ?? null;
+        item.mediaWidth = confirmed.asset?.width ?? null;
+        item.mediaHeight = confirmed.asset?.height ?? null;
         item.error = null;
         item.retryable = false;
         delete item._presign;
@@ -991,7 +1118,10 @@ export class MediaUploadQueue {
       const message = err instanceof Error ? err.message : 'Upload failed';
       item.state = 'failed';
       item.error = message;
-      item.retryable = isRetryableUploadError(err) && item.attemptCount < MAX_RETRIES;
+      // Typed pipeline verdict — lets consumers branch on "the server
+      // rejected these bytes" vs "the transport dropped".
+      item.failureStatus = err instanceof MediaProcessingError ? err.status : null;
+      item.retryable = isRetryableFailure(err, item.attemptCount);
     } finally {
       // Clean up the temporary resized file. On a non-terminal outcome the
       // asset is restored to its original URI so a retry re-resizes from the

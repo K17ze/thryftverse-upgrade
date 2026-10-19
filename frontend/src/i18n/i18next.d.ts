@@ -66,11 +66,25 @@ declare module 'i18next' {
       auth: (typeof flattenedResources)['auth'];
       groups: (typeof flattenedResources)['groups'];
       photoEnhance: (typeof flattenedResources)['photoEnhance'];
+      lookDetail: (typeof flattenedResources)['lookDetail'];
+      collection: (typeof flattenedResources)['collection'];
       // The age gate is its own namespace rather than part of `verification`: it is a
       // pre-authentication self-declaration shown before any account exists, whereas
       // `verification` is identity document work inside an account. Conflating them would
       // put a child-safe legal gate under a KYC namespace.
       ageGate: (typeof flattenedResources)['ageGate'];
+      // Post-purchase orders copy (confirmation hero, tracking) lives under
+      // the `orders` namespace rather than inside `commerce.order`: the
+      // receipt surface is post-transactional, not checkout.
+      orders: (typeof flattenedResources)['orders'];
+      // Seller inventory surface (tabs, sort grammar, bulk actions, row
+      // lifecycle verbs) is a separate namespace so the seller-management
+      // grammar stays isolated from the buyer-facing `listing` namespace.
+      inventory: (typeof flattenedResources)['inventory'];
+      // Listing-preview surface copy (return-to-editor footer) — the
+      // screen's content strings still read the legacy `preview.*` flat
+      // table; new preview copy lands here.
+      preview: (typeof flattenedResources)['preview'];
     };
   }
 }

@@ -27,6 +27,7 @@ import { useStore } from '../store/useStore';
 import { Radius, Space, Typography, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BotDetail'>;
 
@@ -34,6 +35,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
   const { botId, conversationId } = route.params;
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('agents');
   const { show } = useToast();
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
@@ -97,7 +99,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
         requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
       }
     } catch {
-      setPlaygroundError('Test failed. Check your provider connection and try again.');
+      setPlaygroundError(t('detail.playgroundFailed'));
       // Remove the optimistic user message on failure so the transcript stays truthful.
       setPlaygroundTurns((prev) => {
         if (prev.length === 0) return prev;
@@ -185,21 +187,21 @@ export default function BotDetailScreen({ navigation, route }: Props) {
   const handleRollback = (versionId: string, versionNumber: number) => {
     setConfirmSheet({
       visible: true,
-      title: 'Roll back agent?',
-      message: `This restores the agent to version ${versionNumber}. The current configuration will be replaced.`,
-      confirmLabel: 'Roll back',
+      title: t('detail.rollbackTitle'),
+      message: t('detail.rollbackMessage', { version: versionNumber }),
+      confirmLabel: t('detail.rollbackConfirm'),
       variant: 'danger',
       onConfirm: async () => {
-        setConfirmSheet((s) => ({ ...s, visible: false }));
         setRollingBackId(versionId);
         try {
           await rollbackBot(botId, versionId);
           haptic.medium();
-          show(`Restored to version ${versionNumber}`, 'success');
+          show(t('detail.rollbackDone', { version: versionNumber }), 'success');
         } catch {
-          show('Could not roll back. Try again.', 'error');
+          show(t('detail.rollbackFailed'), 'error');
         } finally {
           setRollingBackId(null);
+          setConfirmSheet((s) => ({ ...s, visible: false }));
         }
       } });
   };
@@ -210,7 +212,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
         scrollEnabled={false}
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
         header={
-          <FlagshipHeader title="Agent details" onBack={() => navigation.goBack()} />
+          <FlagshipHeader title={t('detail.title')} onBack={() => navigation.goBack()} />
         }
       >
         {botLoading ? (
@@ -227,25 +229,25 @@ export default function BotDetailScreen({ navigation, route }: Props) {
             {[0, 1].map((i) => (
               <View key={i} style={styles.skeletonSection}>
                 <SkeletonBlock width="40%" height={12} />
-                <SkeletonBlock width="100%" height={Control.hit} style={{ marginTop: Space.sm }} />
-                <SkeletonBlock width="100%" height={Control.hit} style={{ marginTop: Space.xs / 2 }} />
+                <SkeletonBlock width="100%" height={Control.row} style={{ marginTop: Space.sm }} />
+                <SkeletonBlock width="100%" height={Control.row} style={{ marginTop: Space.xs / 2 }} />
               </View>
             ))}
           </View>
         ) : (
           <FlagshipState
             variant={isOffline ? 'offline' : 'error'}
-            title={botError ? (isOffline ? "You're offline" : "Couldn't load this agent") : 'Agent not found'}
+            title={botError ? (isOffline ? t('common:states.youAreOffline') : t('detail.loadFailed')) : t('detail.notFound')}
             subtitle={
               botError
                 ? isOffline
-                  ? 'Reconnect to load this agent.'
-                  : 'Check your connection and try again.'
-                : 'It may have been deleted or is no longer available.'
+                  ? t('detail.loadFailedOfflineSub')
+                  : t('detail.loadFailedSub')
+                : t('detail.notFoundSub')
             }
-            actionLabel={botError ? 'Try again' : undefined}
+            actionLabel={botError ? t('common:buttons.retry') : undefined}
             onAction={botError ? () => setBotAttempt((a) => a + 1) : undefined}
-            secondaryActionLabel="Go back"
+            secondaryActionLabel={t('common:navigation.back')}
             onSecondaryAction={() => navigation.goBack()}
             style={styles.stateWrap}
           />
@@ -257,26 +259,26 @@ export default function BotDetailScreen({ navigation, route }: Props) {
   const isCustomAgent = bot.type === 'custom';
   const statusLabel =
     bot.runtimeReady === false
-      ? 'Provider setup needed'
+      ? t('detail.statusSetupNeeded')
       : bot.isDraft
-        ? 'Draft'
+        ? t('myBots.rowDraft')
         : bot.status === 'available'
-          ? 'Ready'
+          ? t('directory.statusReady')
           : bot.status === 'local-only'
-            ? 'Limited runtime'
-            : 'Setup required';
+            ? t('detail.statusLimited')
+            : t('directory.statusSetup');
   const invocation =
     bot.agentConfig?.triggerMode === 'mention'
       ? `@${bot.slug}`
       : bot.agentConfig?.triggerMode === 'always'
-        ? 'Every message'
+        ? t('detail.invocationAlways')
         : bot.commandHint;
   const contextLabels = [
-    bot.category === 'moderation' ? 'Group chats' : undefined,
-    bot.category === 'commerce' ? 'Marketplace chats' : undefined,
-    bot.category === 'safety' ? 'All supported chats' : undefined,
-    bot.category === 'assistant' ? 'Direct and group chats' : undefined,
-    bot.category === 'automation' ? 'Group chats' : undefined,
+    bot.category === 'moderation' ? t('detail.contextGroupChats') : undefined,
+    bot.category === 'commerce' ? t('detail.contextMarketplaceChats') : undefined,
+    bot.category === 'safety' ? t('detail.contextAllChats') : undefined,
+    bot.category === 'assistant' ? t('detail.contextDirectAndGroup') : undefined,
+    bot.category === 'automation' ? t('detail.contextGroupChats') : undefined,
   ].filter(Boolean) as string[];
 
   const connect = async () => {
@@ -286,10 +288,10 @@ export default function BotDetailScreen({ navigation, route }: Props) {
       await deployBotToConversationOnApi(conversationId, botId);
       deployBotToConversation(conversationId, botId);
       haptic.success();
-      show(`${bot.name} connected`, 'success');
+      show(t('detail.connected', { name: bot.name }), 'success');
       navigation.goBack();
     } catch {
-      show('Failed to connect agent. Try again.', 'error');
+      show(t('detail.connectFailed'), 'error');
     } finally {
       setIsDeploying(false);
     }
@@ -299,21 +301,22 @@ export default function BotDetailScreen({ navigation, route }: Props) {
     if (!conversationId) return;
     setConfirmSheet({
       visible: true,
-      title: 'Remove agent?',
-      message: `${bot.name} will stop responding in this chat.`,
-      confirmLabel: 'Remove',
+      title: t('detail.removeTitle'),
+      message: t('detail.removeMessage', { name: bot.name }),
+      confirmLabel: t('detail.removeConfirm'),
       variant: 'danger',
       onConfirm: async () => {
-        setConfirmSheet((s) => ({ ...s, visible: false }));
         setIsDeploying(true);
         try {
           await undeployBotFromConversationOnApi(conversationId, botId);
           undeployBotFromConversation(conversationId, botId);
           haptic.medium();
-          show(`${bot.name} removed`, 'info');
+          show(t('detail.removed', { name: bot.name }), 'info');
+          setConfirmSheet((s) => ({ ...s, visible: false }));
           navigation.goBack();
         } catch {
-          show('Failed to remove agent. Try again.', 'error');
+          show(t('detail.removeFailed'), 'error');
+          setConfirmSheet((s) => ({ ...s, visible: false }));
         } finally {
           setIsDeploying(false);
         }
@@ -326,7 +329,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       header={
         <FlagshipHeader
-          title="Agent details"
+          title={t('detail.title')}
           onBack={() => navigation.goBack()}
           rightAction={
             isCustomAgent ? (
@@ -337,7 +340,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                 scaleValue={0.92}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel="Edit agent"
+                accessibilityLabel={t('myBots.editA11y')}
               >
                 <AppIcon name="edit" size={IconSize.md} color="textPrimary" opticalCenter accessible={false} />
               </AnimatedPressable>
@@ -361,14 +364,14 @@ export default function BotDetailScreen({ navigation, route }: Props) {
               {bot.name}
             </Text>
             <Text style={styles.identityMeta}>
-              {bot.category} · {isCustomAgent ? 'Your agent' : 'ThryftVerse agent'} · {statusLabel}
+              {t(`directory.categories.${bot.category}`, { defaultValue: bot.category })} · {isCustomAgent ? t('detail.yourAgent') : t('detail.platformAgent')} · {statusLabel}
             </Text>
           </View>
         </View>
 
         <Text style={styles.description}>{bot.description}</Text>
 
-        <ChatInfoSection title="How it joins">
+        <ChatInfoSection title={t('detail.howItJoins')}>
           <ChatInfoRow
             icon={bot.agentConfig?.triggerMode === 'mention' ? 'at' : 'terminal-outline'}
             label={invocation}
@@ -376,54 +379,56 @@ export default function BotDetailScreen({ navigation, route }: Props) {
         </ChatInfoSection>
 
         {bot.agentConfig ? (
-          <ChatInfoSection title="Voice & quality">
-            <ChatInfoRow icon="server-outline" label="Model" detail={bot.agentConfig.model} />
-            <ChatInfoRow icon="chatbox-outline" label="Voice" detail={bot.agentConfig.tone} />
+          <ChatInfoSection title={t('detail.voiceQuality')}>
+            <ChatInfoRow icon="server-outline" label={t('detail.model')} detail={bot.agentConfig.model} />
+            <ChatInfoRow icon="chatbox-outline" label={t('detail.voice')} detail={bot.agentConfig.tone} />
             <ChatInfoRow
               icon="reader-outline"
-              label="Conversation context"
-              detail={`${bot.agentConfig.historyLimit} messages`}
+              label={t('builder.fields.conversationContext')}
+              detail={t('detail.messagesCount', { count: bot.agentConfig.historyLimit })}
             />
             {bot.runtimeReady === false ? (
               <ChatInfoRow
                 icon="alert-circle-outline"
-                label="Runtime unavailable"
-                subtitle={bot.runtimeReadinessReason || 'Provider not configured'}
+                label={t('detail.runtimeUnavailable')}
+                subtitle={bot.runtimeReadinessReason || t('detail.providerNotConfigured')}
               />
             ) : null}
           </ChatInfoSection>
         ) : null}
 
-        <ChatInfoSection title="Access">
+        <ChatInfoSection title={t('detail.access')}>
           {bot.permissions.length > 0 ? (
             bot.permissions.map((permission) => (
               <ChatInfoRow
                 key={permission}
                 icon="checkmark-circle-outline"
-                label={permission.replace(/_/g, ' ')}
+                label={String(t(`detail.permissions.${permission}`, {
+                  defaultValue: permission.replace(/_/g, ' '),
+                }))}
               />
             ))
           ) : (
             <ChatInfoRow
               icon="lock-closed-outline"
-              label="No additional access"
+              label={t('detail.noAdditionalAccess')}
             />
           )}
           <ChatInfoRow
             icon="chatbubbles-outline"
-            label="Supported conversations"
-            detail={contextLabels.join(', ') || 'All chat contexts'}
+            label={t('detail.supportedConversations')}
+            detail={contextLabels.join(', ') || t('detail.allChatContexts')}
           />
         </ChatInfoSection>
 
         {connectedGroups.length > 0 ? (
-          <ChatInfoSection title="Connected chats">
+          <ChatInfoSection title={t('detail.connectedChats')}>
             {connectedGroups.map((group) => (
               <ChatInfoRow
                 key={group.id}
                 icon="people-outline"
-                label={group.title || 'Untitled group'}
-                detail={`${group.participantIds?.length || 0} members`}
+                label={group.title || t('detail.untitledGroup')}
+                detail={t('detail.memberCount', { count: group.participantIds?.length || 0 })}
               />
             ))}
           </ChatInfoSection>
@@ -432,7 +437,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
         {isCustomAgent && bot.runtimeMode === 'ai' ? (
           <View style={styles.playgroundSection}>
             <View style={styles.playgroundHeader}>
-              <Text style={styles.playgroundTitle}>Playground</Text>
+              <Text style={styles.playgroundTitle}>{t('detail.playground')}</Text>
               {playgroundTurns.length > 0 ? (
                 <AnimatedPressable
                   onPress={handleClearPlayground}
@@ -441,9 +446,9 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                   scaleValue={0.96}
                   hapticFeedback="light"
                   accessibilityRole="button"
-                  accessibilityLabel="Clear playground"
+                  accessibilityLabel={t('detail.clearPlayground')}
                 >
-                  <Text style={styles.clearText}>Clear</Text>
+                  <Text style={styles.clearText}>{t('detail.clear')}</Text>
                 </AnimatedPressable>
               ) : null}
             </View>
@@ -472,15 +477,15 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                         <View style={styles.bubbleMeta}>
                           {turn.usage ? (
                             <Text style={styles.bubbleMetaText}>
-                              {turn.usage.totalTokens} tokens
+                              {t('detail.tokens', { count: turn.usage.totalTokens })}
                               {turn.usage.inputTokens || turn.usage.outputTokens
-                                ? ` · ${turn.usage.inputTokens} in / ${turn.usage.outputTokens} out`
+                                ? ` · ${t('detail.tokensBreakdown', { input: turn.usage.inputTokens, output: turn.usage.outputTokens })}`
                                 : ''}
                             </Text>
                           ) : null}
                           {turn.confidence != null ? (
                             <Text style={styles.bubbleMetaText}>
-                              Confidence: {turn.confidence.toFixed(2)}
+                              {t('detail.confidence', { value: turn.confidence.toFixed(2) })}
                             </Text>
                           ) : null}
                         </View>
@@ -491,7 +496,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                 {playgroundLoading ? (
                   <View style={styles.runningRow}>
                     <ActivityIndicator size="small" color={colors.textSecondary} />
-                    <Text style={styles.runningText}>Running…</Text>
+                    <Text style={styles.runningText}>{t('detail.running')}</Text>
                   </View>
                 ) : null}
               </ScrollView>
@@ -509,7 +514,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                 style={styles.composerInput}
                 value={playgroundMessage}
                 onChangeText={setPlaygroundMessage}
-                placeholder="Test message"
+                placeholder={t('detail.testMessagePlaceholder')}
                 placeholderTextColor={colors.textMuted}
                 multiline
                 editable={!playgroundLoading}
@@ -526,7 +531,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                 scaleValue={0.92}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel="Run test"
+                accessibilityLabel={t('detail.runTest')}
                 disabled={!playgroundMessage.trim() || playgroundLoading}
               >
                 {playgroundLoading ? (
@@ -541,15 +546,15 @@ export default function BotDetailScreen({ navigation, route }: Props) {
 
         {isCustomAgent ? (
           <View style={styles.versionsSection}>
-            <Text style={styles.versionsTitle}>Versions</Text>
+            <Text style={styles.versionsTitle}>{t('detail.versions')}</Text>
             {versionsLoading ? (
               <View style={styles.versionsLoading}>
                 <ActivityIndicator size="small" color={colors.textSecondary} />
-                <Text style={styles.versionsLoadingText}>Loading versions…</Text>
+                <Text style={styles.versionsLoadingText}>{t('detail.loadingVersions')}</Text>
               </View>
             ) : !versions || versions.length === 0 ? (
               <Text style={styles.versionsEmpty}>
-                No published versions yet.
+                {t('detail.noVersions')}
               </Text>
             ) : (
               <View style={styles.versionList}>
@@ -558,7 +563,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                     <View style={styles.versionRow}>
                       <View style={styles.versionCopy}>
                         <Text style={styles.versionNumber}>
-                          Version {version.versionNumber}
+                          {t('detail.versionNumber', { version: version.versionNumber })}
                         </Text>
                         <Text style={styles.versionDate}>
                           {new Date(version.createdAt).toLocaleDateString(undefined, {
@@ -579,13 +584,13 @@ export default function BotDetailScreen({ navigation, route }: Props) {
                         scaleValue={0.96}
                         hapticFeedback="light"
                         accessibilityRole="button"
-                        accessibilityLabel={`Roll back to version ${version.versionNumber}`}
+                        accessibilityLabel={t('detail.rollbackA11y', { version: version.versionNumber })}
                         disabled={rollingBackId === version.id}
                       >
                         {rollingBackId === version.id ? (
                           <ActivityIndicator size="small" color={colors.textPrimary} />
                         ) : (
-                          <Text style={styles.rollbackText}>Roll back</Text>
+                          <Text style={styles.rollbackText}>{t('detail.rollbackConfirm')}</Text>
                         )}
                       </AnimatedPressable>
                     </View>
@@ -602,7 +607,7 @@ export default function BotDetailScreen({ navigation, route }: Props) {
         {conversationId ? (
           <View style={styles.chatAction}>
             <AppButton
-              title={connectedToCurrentChat ? 'Remove from chat' : 'Connect to chat'}
+              title={connectedToCurrentChat ? t('detail.removeFromChat') : t('detail.connectToChat')}
               variant={connectedToCurrentChat ? 'secondary' : 'primary'}
               size="md"
               align="center"
@@ -618,8 +623,9 @@ export default function BotDetailScreen({ navigation, route }: Props) {
         onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
         variant={confirmSheet.variant ?? 'danger'}
+        busy={isDeploying || rollingBackId !== null}
         onConfirm={confirmSheet.onConfirm}
       />
     </FlagshipScreen>
@@ -677,7 +683,7 @@ function createStyles(colors: ThemeColors) {
     color: colors.textSecondary,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.bodyCopy.size,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2 },
+    lineHeight: TypographyV2.bodyCopy.lineHeight },
   chatAction: {
     marginTop: Space.xs },
   versionsSection: {
@@ -706,7 +712,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.sm,
     paddingVertical: Space.sm,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   versionCopy: {
     flex: 1,
     gap: Space.xs / 2 },
@@ -726,7 +732,7 @@ function createStyles(colors: ThemeColors) {
   rollbackButton: {
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
   rollbackText: {
@@ -750,7 +756,7 @@ function createStyles(colors: ThemeColors) {
   clearButton: {
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
   clearText: {
@@ -786,13 +792,13 @@ function createStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.bodyCopy.size,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     letterSpacing: TypographyV2.bodyCopy.letterSpacing },
   bubbleAgentText: {
     color: colors.textPrimary,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.bodyCopy.size,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     letterSpacing: TypographyV2.bodyCopy.letterSpacing },
   bubbleMeta: {
     flexDirection: 'row',
@@ -836,8 +842,8 @@ function createStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.bodyCopy.size,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
-    minHeight: Control.hit,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
+    minHeight: Control.row,
     maxHeight: 120,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.sm - 2,

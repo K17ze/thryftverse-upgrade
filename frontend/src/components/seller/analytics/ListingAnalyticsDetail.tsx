@@ -298,7 +298,7 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                 return (
                   <View style={styles.comparablesSection}>
                     <View style={styles.comparablesHeader}>
-                      <Text style={[styles.sectionTitle, { color: colors.textPrimary, marginBottom: 2 }]}>
+                      <Text style={[styles.sectionTitle, { color: colors.textPrimary, marginBottom: Space.xxs }]}>
                         Market price spectrum
                       </Text>
                       <View style={[styles.spectrumPill, { backgroundColor: isBelowMedian ? colors.successSubtle : colors.surfaceAlt }]}>

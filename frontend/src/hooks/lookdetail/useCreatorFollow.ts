@@ -8,6 +8,7 @@ import { usePublicProfileQuery } from '../../platform/server/usePublicProfileQue
 import { useFollowMutation } from '../../platform/server/useProfileSocialQueries';
 import { useHaptic } from '../useHaptic';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -35,6 +36,7 @@ export function useCreatorFollow(
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('looks');
 
   const creatorId = look?.creator?.id;
   const profileQuery = usePublicProfileQuery(creatorId);
@@ -47,7 +49,7 @@ export function useCreatorFollow(
   const handleFollow = useCallback(async () => {
     if (!creatorId) return;
     if (!currentUserId) {
-      show('Sign in to follow creators', 'info');
+      show(t('hooks.signInFollow'), 'info');
       navigation.navigate('Login');
       return;
     }
@@ -56,9 +58,9 @@ export function useCreatorFollow(
     try {
       await followMutation.mutateAsync(!isFollowing);
     } catch {
-      show('Unable to update follow status', 'error');
+      show(t('hooks.followFailed'), 'error');
     }
-  }, [creatorId, currentUserId, followBusy, isFollowing, haptic, show, navigation, followMutation]);
+  }, [creatorId, currentUserId, followBusy, isFollowing, haptic, show, t, navigation, followMutation]);
 
   return { creatorProfile, isFollowing, followBusy, handleFollow };
 }

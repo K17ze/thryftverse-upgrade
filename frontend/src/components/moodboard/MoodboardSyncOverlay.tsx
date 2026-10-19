@@ -15,6 +15,7 @@ import {
   Pressable } from 'react-native';
 
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
@@ -39,6 +40,7 @@ export function MoodboardSyncOverlay({
   onCompareConflict,
   onRetrySync }: MoodboardSyncOverlayProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   const styles = useStyles();
 
   if (!saving && syncStatus === 'idle') return null;
@@ -53,44 +55,44 @@ export function MoodboardSyncOverlay({
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             onPress={onCompareConflict}
             accessibilityRole="button"
-            accessibilityLabel="Compare versions"
+            accessibilityLabel={t('sync.compareVersions')}
           >
-            <Text style={styles.conflictDismiss}>Compare</Text>
+            <Text style={styles.conflictDismiss}>{t('sync.compare')}</Text>
           </Pressable>
           <Pressable
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             onPress={onDismissConflict}
             accessibilityRole="button"
-            accessibilityLabel="Dismiss conflict notice"
+            accessibilityLabel={t('sync.dismissConflict')}
           >
-            <Text style={styles.conflictDismiss}>OK</Text>
+            <Text style={styles.conflictDismiss}>{t('sync.ok')}</Text>
           </Pressable>
         </View>
       ) : syncStatus === 'error' ? (
         <View style={styles.errorRow}>
           <View style={styles.errorPill}>
             <AppIcon name="cloud-offline-outline" size={IconSize.xs} color="textInverse" accessible={false} />
-            <Text style={styles.savingText}>Couldn't save</Text>
+            <Text style={styles.savingText}>{t('sync.saveFailed')}</Text>
           </View>
           <Pressable
             onPress={onRetrySync}
             accessibilityRole="button"
-            accessibilityLabel="Retry sync"
-            accessibilityHint="Pushes queued changes to the server again"
+            accessibilityLabel={t('sync.retrySync')}
+            accessibilityHint={t('sync.retrySyncHint')}
             style={styles.retryTarget}
           >
-            <Text style={styles.retryText}>Retry</Text>
+            <Text style={styles.retryText}>{t('sync.retry')}</Text>
           </Pressable>
         </View>
       ) : syncStatus === 'synced' ? (
         <View style={styles.syncedPill}>
           <AppIcon name="checkmark" size={IconSize.xs} color="textInverse" accessible={false} />
-          <Text style={styles.savingText}>Synced</Text>
+          <Text style={styles.savingText}>{t('sync.synced')}</Text>
         </View>
       ) : (
         <View style={styles.savingPill}>
           <ActivityIndicator size="small" color={colors.textInverse} />
-          <Text style={styles.savingText}>Saving…</Text>
+          <Text style={styles.savingText}>{t('sync.saving')}</Text>
         </View>
       )}
     </View>

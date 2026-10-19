@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import { fetchJson } from '../lib/apiClient';
+import type { MediaAssetReceipt } from './mediaUpload';
 import {
   xhrPutFile,
   isAbortError,
@@ -72,6 +73,11 @@ export interface MultipartCompleteResponse {
   publicUrl: string;
   sizeBytes: number;
   contentType: string;
+  /** Mirrors the single-PUT finalize contract: when the publication gate is
+   *  enabled the assembled object is not deliverable until the media
+   *  pipeline publishes the asset — the caller must poll its status. */
+  publicationGateRequired?: boolean;
+  mediaAsset?: MediaAssetReceipt | null;
 }
 
 export interface MultipartUploadOptions {
@@ -85,6 +91,8 @@ export interface MultipartUploadResult {
   publicUrl: string;
   sizeBytes: number;
   contentType: string;
+  publicationGateRequired?: boolean;
+  mediaAsset?: MediaAssetReceipt | null;
 }
 
 /* ── backend API wrappers ── */
@@ -418,6 +426,8 @@ export async function uploadMultipart(
       publicUrl: completed.publicUrl,
       sizeBytes: completed.sizeBytes,
       contentType: completed.contentType,
+      publicationGateRequired: completed.publicationGateRequired,
+      mediaAsset: completed.mediaAsset ?? null,
     };
   } catch (err) {
     // Abort the session on failure or cancellation so orphaned parts are

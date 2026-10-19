@@ -1,17 +1,18 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, ScrollView, TextInput, Switch } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius, Stroke} from '../../theme/designTokens';
+import { Space, Radius, Stroke, Control} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useCurrencyContext } from '../../context/CurrencyContext';
 import { CURRENCIES } from '../../constants/currencies';
 import { convertDisplayToGbpAmount, convertGbpToDisplayAmount, sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
 import { haptics } from '../../utils/haptics';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -76,6 +77,7 @@ export function OfferToLikersSheet({
     overlay: colors.overlay };
   const styles = React.useMemo(() => createStyles(themed), [themed]);
   const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('offers');
   const { currencyCode, fxRates } = useCurrencyContext();
   const currencySymbol = CURRENCIES[currencyCode].symbol;
 
@@ -171,22 +173,22 @@ export function OfferToLikersSheet({
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.headerIconWrap}>
-                <Ionicons name="heart-outline" size={18} color={themed.brand} />
+                <AppIcon name="heart-outline" size="md" color="brand" accessible={false} />
               </View>
               <View>
-                <Text style={styles.title}>Offer to likers</Text>
+                <Text style={styles.title}>{t('offers:likers.title')}</Text>
                 <Text style={styles.subtitle}>
-                  Send a private discount to {likerCount} {likerCount === 1 ? 'person' : 'people'} who liked this item
+                  {t('offers:likers.subtitle', { count: likerCount })}
                 </Text>
               </View>
             </View>
             <Pressable
               onPress={onClose}
-              hitSlop={12}
+              hitSlop={16}
               accessibilityRole="button"
-              accessibilityLabel="Close offer to likers"
+              accessibilityLabel={t('offers:likers.closeA11y')}
             >
-              <Text style={styles.closeText}>Done</Text>
+              <Text style={styles.closeText}>{t('offers:likers.close')}</Text>
             </Pressable>
           </View>
 
@@ -201,25 +203,28 @@ export function OfferToLikersSheet({
                 <CachedImage uri={listing.image} style={styles.itemImage} contentFit="cover" />
               ) : (
                 <View style={styles.itemImageFallback}>
-                  <Ionicons name="shirt-outline" size={20} color={themed.textMuted} />
+                  <AppIcon name="shirt-outline" size="md" color="textMuted" accessible={false} />
                 </View>
               )}
               <View style={styles.itemInfo}>
                 <Text style={styles.itemTitle} numberOfLines={2}>{listing.title}</Text>
-                <Text style={styles.itemPrice}>Listed at {formattedAskingPrice}</Text>
+                <Text style={styles.itemPrice}>
+                  {t('offers:likers.listedAt', { amount: formattedAskingPrice })}
+                </Text>
               </View>
             </View>
 
             {/* Discount presets */}
-            <Text style={styles.sectionLabel}>Discount</Text>
+            <Text style={styles.sectionLabel}>{t('offers:likers.discountLabel')}</Text>
             <View style={styles.discountRow}>
               {DISCOUNT_PRESETS.map((pct) => {
                 const isActive = !useCustomPrice && selectedDiscount === pct;
                 const discountedGbp = askingPrice * (1 - pct / 100);
                 const displayAmount = convertGbpToDisplayAmount(discountedGbp, currencyCode, fxRates);
+                const amountText = `${currencySymbol}${displayAmount.toFixed(0)}`;
                 const label = Number.isFinite(displayAmount)
-                  ? `${pct}% off · ${currencySymbol}${displayAmount.toFixed(0)}`
-                  : `${pct}% off`;
+                  ? t('offers:likers.discountChip', { percent: pct, amount: amountText })
+                  : `${pct}%`;
                 return (
                   <AnimatedPressable
                     key={pct}
@@ -228,7 +233,7 @@ export function OfferToLikersSheet({
                     activeOpacity={0.8}
                     scaleValue={0.97}
                     accessibilityRole="button"
-                    accessibilityLabel={`${pct} percent discount, ${label}`}
+                    accessibilityLabel={t('offers:likers.discountChipA11y', { percent: pct, amount: amountText })}
                     accessibilityState={{ selected: isActive }}
                   >
                     <Text style={[styles.discountChipText, isActive && styles.discountChipTextActive]}>
@@ -244,11 +249,11 @@ export function OfferToLikersSheet({
               style={styles.customPriceToggle}
               onPress={handleCustomPriceFocus}
               accessibilityRole="button"
-              accessibilityLabel="Set custom offer price"
+              accessibilityLabel={t('offers:likers.customPriceA11y')}
             >
               <View style={styles.customPriceToggleLeft}>
-                <Ionicons name="create-outline" size={16} color={themed.textSecondary} />
-                <Text style={styles.customPriceToggleLabel}>Custom price</Text>
+                <AppIcon name="create-outline" size="sm" color="textSecondary" accessible={false} />
+                <Text style={styles.customPriceToggleLabel}>{t('offers:likers.customPrice')}</Text>
               </View>
               {useCustomPrice && (
                 <View style={styles.customPriceInputRow}>
@@ -261,7 +266,7 @@ export function OfferToLikersSheet({
                     selectionColor={themed.brand}
                     placeholderTextColor={themed.textMuted}
                     placeholder="0.00"
-                    accessibilityLabel="Custom offer price"
+                    accessibilityLabel={t('offers:likers.customPriceInputA11y')}
                   />
                 </View>
               )}
@@ -271,28 +276,29 @@ export function OfferToLikersSheet({
             <View style={styles.toggleRow}>
               <View style={styles.toggleLeft}>
                 <View style={[styles.toggleIconWrap, { backgroundColor: includeFreeShipping ? themed.successSubtle : themed.surfaceAlt }]}>
-                  <Ionicons
+                  <AppIcon
                     name="car-outline"
-                    size={16}
-                    color={includeFreeShipping ? themed.success : themed.textMuted}
+                    size="sm"
+                    color={includeFreeShipping ? 'successText' : 'textMuted'}
+                    accessible={false}
                   />
                 </View>
                 <View>
-                  <Text style={styles.toggleTitle}>Include free shipping</Text>
-                  <Text style={styles.toggleSub}>Sellers cover shipping to increase acceptance</Text>
+                  <Text style={styles.toggleTitle}>{t('offers:likers.freeShipping')}</Text>
+                  <Text style={styles.toggleSub}>{t('offers:likers.freeShippingSub')}</Text>
                 </View>
               </View>
               <Switch
                 value={includeFreeShipping}
                 onValueChange={(v) => { setIncludeFreeShipping(v); haptics.tap(); }}
                 accessibilityRole="switch"
-                accessibilityLabel="Include free shipping in offer"
+                accessibilityLabel={t('offers:likers.freeShippingA11y')}
                 accessibilityState={{ checked: includeFreeShipping }}
               />
             </View>
 
             {/* Expiry selector */}
-            <Text style={styles.sectionLabel}>Offer valid for</Text>
+            <Text style={styles.sectionLabel}>{t('offers:likers.validFor')}</Text>
             <View style={styles.expiryRow}>
               {EXPIRY_OPTIONS.map((hours) => (
                 <AnimatedPressable
@@ -302,7 +308,7 @@ export function OfferToLikersSheet({
                   activeOpacity={0.8}
                   scaleValue={0.97}
                   accessibilityRole="button"
-                  accessibilityLabel={`Offer valid for ${hours} hours`}
+                  accessibilityLabel={t('offers:likers.validForA11y', { hours })}
                   accessibilityState={{ selected: expiryHours === hours }}
                 >
                   <Text style={[styles.expiryChipText, expiryHours === hours && styles.expiryChipTextActive]}>
@@ -312,32 +318,34 @@ export function OfferToLikersSheet({
               ))}
             </View>
             <Text style={styles.expiryHint}>
-              Likers have {expiryHours} hours to accept. After that, the offer expires automatically.
+              {t('offers:likers.expiryHint', { hours: expiryHours })}
             </Text>
 
             {/* Summary */}
             <View style={styles.summaryCard}>
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Offer price</Text>
+                <Text style={styles.summaryLabel}>{t('offers:likers.summaryOfferPrice')}</Text>
                 <Text style={styles.summaryValue}>{formattedOfferPrice}</Text>
               </View>
               <View style={[styles.summaryRow, styles.summaryRowDivider]}>
-                <Text style={styles.summaryLabel}>Buyer saves</Text>
+                <Text style={styles.summaryLabel}>{t('offers:likers.summaryBuyerSaves')}</Text>
                 <Text style={[styles.summaryValue, { color: themed.success }]}>{formattedSavings}</Text>
               </View>
               {includeFreeShipping && (
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Shipping</Text>
-                  <Text style={[styles.summaryValue, { color: themed.success }]}>Free</Text>
+                  <Text style={styles.summaryLabel}>{t('offers:likers.summaryShipping')}</Text>
+                  <Text style={[styles.summaryValue, { color: themed.success }]}>
+                    {t('offers:likers.summaryShippingFree')}
+                  </Text>
                 </View>
               )}
             </View>
 
             {/* Info note */}
             <View style={styles.infoNote}>
-              <Ionicons name="lock-closed-outline" size={13} color={themed.textMuted} />
+              <AppIcon name="lock-closed-outline" size="xs" color="textMuted" accessible={false} />
               <Text style={styles.infoNoteText}>
-                Each liker receives a private offer. Only one offer per listing at a time.
+                {t('offers:likers.infoNote')}
               </Text>
             </View>
           </ScrollView>
@@ -346,14 +354,14 @@ export function OfferToLikersSheet({
           <View style={styles.footer}>
             <AppButton
               style={styles.sendBtn}
-              title={`Send to ${likerCount} ${likerCount === 1 ? 'liker' : 'likers'}`}
+              title={t('offers:likers.sendCta', { count: likerCount })}
               subtitle={formattedOfferPrice}
-              icon={<Ionicons name="paper-plane-outline" size={16} color={themed.textInverse} />}
+              icon={<AppIcon name="paper-plane-outline" size="sm" color="textInverse" accessible={false} />}
               variant="primary"
               size="lg"
               onPress={handleSend}
               disabled={computedOfferPriceGbp <= 0 || likerCount === 0 || sending}
-              accessibilityLabel={`Send offer of ${formattedOfferPrice} to ${likerCount} likers`}
+              accessibilityLabel={t('offers:likers.sendA11y', { amount: formattedOfferPrice, count: likerCount })}
             />
           </View>
         </View>
@@ -579,7 +587,7 @@ const createStyles = (themed: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: themed.border,
     alignItems: 'center',
-    minHeight: 48,
+    minHeight: Control.hit,
     justifyContent: 'center' },
   expiryChipActive: {
     backgroundColor: themed.brandSubtle,

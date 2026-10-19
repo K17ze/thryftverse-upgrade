@@ -9,15 +9,22 @@ import {
  * No React, no theme, no services: safe to unit-test and reuse.
  */
 
-export type KycStep = 'status' | 'identity' | 'document' | 'review';
+/**
+ * The identity flow has no document step: the backend hands the user off
+ * to the provider's hosted capture (Stripe) which collects the document
+ * and selfie itself. A local upload would be an orphan — the session
+ * endpoint accepts only legalName/dateOfBirth/countryCode.
+ */
+export type KycStep = 'status' | 'identity' | 'review';
 export type Dac7Step = 'status' | 'details' | 'review';
-export type KycDocumentType = 'passport' | 'driving_licence' | 'national_id';
 
-export const KYC_DOCUMENT_TYPES: readonly KycDocumentType[] = [
-  'passport',
-  'driving_licence',
-  'national_id',
-];
+/** The KYC lifecycle values the backend profile can report. */
+export type KycStatusValue =
+  | 'not_started'
+  | 'pending'
+  | 'verified'
+  | 'rejected'
+  | 'expired';
 
 export const EU_COUNTRIES = [
   'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR',
@@ -57,84 +64,79 @@ export function deriveVerificationTierInfo(
         description: 'Verify your identity with a government document to get the trust badge' };
 }
 
-export function resolveEmailRowCopy(emailVerified: boolean): {
-  subtitle: string;
-  value: string;
+/**
+ * Copy resolution returns keys in the `verification` i18n namespace —
+ * components run them through `t()`. Keeping the selection logic pure
+ * keeps the status→copy mapping unit-testable without rendering.
+ */
+export function resolveEmailRowKeys(emailVerified: boolean): {
+  subtitleKey: string;
+  valueKey: string;
 } {
   return emailVerified
-    ? { subtitle: 'Confirmed', value: 'Confirmed' }
-    : { subtitle: 'Pending — check your inbox', value: 'Pending' };
+    ? { subtitleKey: 'steps.emailConfirmed', valueKey: 'steps.emailValueConfirmed' }
+    : { subtitleKey: 'steps.emailPending', valueKey: 'steps.emailValuePending' };
 }
 
-export function resolveIdentityRowCopy(
-  kycBackendVerified: boolean,
-  kycBackendPending: boolean
-): { subtitle: string; value: string } {
-  if (kycBackendVerified) {
-    return { subtitle: 'ID verified', value: 'Verified' };
+export function resolveIdentityRowKeys(
+  status: KycStatusValue | null | undefined
+): { subtitleKey: string; valueKey: string } {
+  if (status === 'verified') {
+    return { subtitleKey: 'steps.identitySubtitleVerified', valueKey: 'steps.identityValueVerified' };
   }
-  if (kycBackendPending) {
-    return { subtitle: 'Verification under review', value: 'Pending' };
+  if (status === 'pending') {
+    return { subtitleKey: 'steps.identitySubtitlePending', valueKey: 'steps.identityValuePending' };
   }
-  return {
-    subtitle: 'Verify your identity with a government document',
-    value: 'Start' };
+  if (status === 'rejected') {
+    return { subtitleKey: 'steps.identitySubtitleRejected', valueKey: 'steps.identityValueRejected' };
+  }
+  if (status === 'expired') {
+    return { subtitleKey: 'steps.identitySubtitleExpired', valueKey: 'steps.identityValueExpired' };
+  }
+  return { subtitleKey: 'steps.identitySubtitleStart', valueKey: 'steps.identityValueStart' };
 }
 
-export function resolveDac7RowSubtitle(
-  dac7Completed: boolean,
-  taxResidenceCountry: string
-): string {
-  return dac7Completed
-    ? `Tax information provided · ${taxResidenceCountry}`
-    : 'Required for EU sellers under DAC7 regulation';
+export function resolveDac7RowSubtitleKey(dac7Completed: boolean): string {
+  return dac7Completed ? 'dac7.rowCompleted' : 'dac7.rowRequired';
 }
 
-export function kycStepTitle(step: KycStep): string {
-  return step === 'identity' ? 'Your details' : step === 'document' ? 'Document' : 'Review';
+export function kycStepKey(step: KycStep): string {
+  return step === 'identity' ? 'kyc.identityTitle' : 'kyc.reviewTitle';
 }
 
-export function dac7StepTitle(step: Dac7Step): string {
-  return step === 'details' ? 'Tax details' : 'Review';
-}
-
-export function kycDocumentTypeLabel(type: KycDocumentType): string {
-  return type === 'passport' ? 'Passport' : type === 'driving_licence' ? 'Driving licence' : 'National ID';
-}
-
-export function kycDocumentTypeIcon(
-  type: KycDocumentType
-): 'book-outline' | 'car-outline' | 'id-card-outline' {
-  return type === 'passport' ? 'book-outline' : type === 'driving_licence' ? 'car-outline' : 'id-card-outline';
-}
-
-/** Noun used inside the upload placeholder copy. */
-export function kycDocumentTypeNoun(type: KycDocumentType): string {
-  return type === 'driving_licence' ? 'licence' : type === 'national_id' ? 'ID card' : 'passport';
-}
-
-/** Accessibility label for the document-type option buttons. */
-export function kycDocumentSelectLabel(type: KycDocumentType): string {
-  return `Select ${type.replace('_', ' ')}`;
+export function dac7StepKey(step: Dac7Step): string {
+  return step === 'details' ? 'dac7.detailsTitle' : 'dac7.reviewTitle';
 }
 
 export interface KycIdentityFields {
   fullName: string;
   dob: string;
-  addressLine: string;
-  city: string;
-  postcode: string;
 }
 
-/** The five required identity fields must all be non-empty before submit. */
+/**
+ * Mask raw input to the user-facing `DD/MM/YYYY` format — digits only,
+ * slashes inserted as the user types. Shared by the dedicated KYC screen
+ * and the embedded flow step so both collect the same contract.
+ */
+export function formatDobInput(input: string): string {
+  const digits = input.replace(/\D/g, '').slice(0, 8);
+  if (digits.length > 4) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+  if (digits.length > 2) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return digits;
+}
+
+/** True when the input matches the full `DD/MM/YYYY` mask shape. */
+export function isDobMaskComplete(input: string): boolean {
+  return /^\d{2}\/\d{2}\/\d{4}$/.test(input.trim());
+}
+
+/**
+ * The fields the session endpoint actually consumes must be non-empty and
+ * the DOB must carry the full mask — anything else would 400 against the
+ * backend schema after the user reached the review step.
+ */
 export function isKycIdentityFormComplete(fields: KycIdentityFields): boolean {
-  return Boolean(
-    fields.fullName.trim() &&
-    fields.dob.trim() &&
-    fields.addressLine.trim() &&
-    fields.city.trim() &&
-    fields.postcode.trim()
-  );
+  return Boolean(fields.fullName.trim()) && isDobMaskComplete(fields.dob);
 }
 
 /**

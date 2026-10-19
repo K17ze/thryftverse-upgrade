@@ -67,7 +67,7 @@ export function UndoToast({
         toastStyle,
       ]}
     >
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: Space.xxs }}>
         <Text
           style={{
             fontFamily: Typography.family.medium,

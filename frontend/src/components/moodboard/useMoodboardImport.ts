@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useConnectivity } from '../../hooks/useConnectivity';
+import { t } from '../../i18n';
 import { useHaptic } from '../../hooks/useHaptic';
 import { createStableId } from '../../utils/createStableId';
 import {
@@ -112,7 +113,7 @@ export function useMoodboardImport({
       try {
         if (!job) return;
         if (!moodboardIdRef.current) {
-          throw new Error('The moodboard is not ready yet.');
+          throw new Error(t('moodboard.hooks.notReady'));
         }
         const item = await importMoodboardAsset(moodboardIdRef.current, job.asset, (stage) => {
           patchJob(jobId, { stage });
@@ -124,7 +125,7 @@ export function useMoodboardImport({
       } catch (error) {
         patchJob(jobId, {
           stage: 'failed',
-          error: error instanceof Error ? error.message : 'Import failed.',
+          error: error instanceof Error ? error.message : t('moodboard.hooks.importFailed'),
         });
         haptic.error();
       } finally {

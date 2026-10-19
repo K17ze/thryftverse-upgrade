@@ -598,8 +598,9 @@ export const ProfileSkeleton = memo(function ProfileSkeleton() {
   const coverHeight = ProfileLayout.coverHeightSkeleton;
   const avatarSize = ProfileLayout.avatarSkeleton;
   const avatarOverlap = ProfileLayout.avatarOverlap;
-  const cardW = (screenWidth - Space.md * 2 - Space.sm) / 2;
-  const cardH = cardW / AspectRatio.portrait; // 3:4 portrait tiles
+  // Depop shop mosaic — 3 columns, square tiles, 2pt gutters, edge-to-edge.
+  const cardW = (screenWidth - 2 * 2) / 3;
+  const cardH = cardW; // 1:1 square tiles
 
   return (
     <View style={[styles.profileContainer, { backgroundColor: colors.background }]}>
@@ -678,14 +679,14 @@ export const ProfileSkeleton = memo(function ProfileSkeleton() {
             <SkeletonBlock width="100%" height={44} radius={Radius.none} />
           </View>
 
-          {/* Listings grid — 3:4 portrait tiles */}
+          {/* Shop grid — square media-only tiles, edge-to-edge */}
           <View style={styles.profileGrid}>
-            {Array.from({ length: 4 }).map((_, i) => (
+            {Array.from({ length: 6 }).map((_, i) => (
               <SkeletonBlock
                 key={i}
                 width={cardW}
                 height={cardH}
-                radius={Radius.lg}
+                radius={Radius.none}
               />
             ))}
           </View>
@@ -898,6 +899,7 @@ const styles = StyleSheet.create({
   profileGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Space.sm,
+    gap: Space.xxs,
+    marginHorizontal: -Space.md, // edge-to-edge mosaic escapes the body inset
   },
 });

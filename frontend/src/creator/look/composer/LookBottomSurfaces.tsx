@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Switch } from 'react-native';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,7 +11,7 @@ import type { CreatorLayer } from '../../core/projectStore/composition';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { LookSourceTray, SourceTrayPeek, type LookSourceTrayProps } from '../LookSourceTray';
-import { ContextToolRail } from '../../surfaces/ContextToolRail';
+import { LookEdgeToolRail } from './LookEdgeToolRail';
 import { type ToolContext, type ToolGroup } from '../../core/toolRegistry';
 import { EffectPreviewRail, AdjustPanel, FILTER_PRESETS, AutoAdjustButton } from '../../tools/effects';
 import { LayoutPreviewRail } from '../layout/LayoutPreviewRail';
@@ -23,26 +23,30 @@ import { lookComposerStyles as styles } from '../LookComposerStyles';
 // ── Bottom surface state machine ───────────────────────────────────────
 // Per spec: "One lower interaction surface at a time." The Look screen
 // shows exactly ONE bottom surface at any moment. The default is 'tools'
-// (the ContextToolRail). Tapping "Items" / "Layout" / "Effects" swaps
-// the bottom surface to that panel; closing the panel returns to 'tools'.
-// This replaces the old pattern of multiple permanent rails (AutoLayoutBar,
-// LayoutPreviewRail, LookSourceTray) competing with the canvas.
+// — the right-edge tool rail (LookEdgeToolRail) plus the source-tray peek.
+// Tapping "Items" / "Layout" / "Effects" swaps the bottom surface to that
+// panel; closing the panel returns to 'tools'. This replaces the old
+// pattern of multiple permanent rails competing with the canvas.
 export type BottomSurface = 'tools' | 'items' | 'layout' | 'effects' | null;
+
+/** Height of the composer top bar the edge rail clears (topBar style). */
+const TOP_BAR_HEIGHT = 52;
+/** Vertical clearance the rail keeps above the source-tray peek strip. */
+const PEEK_CLEARANCE = 96;
 
 type SelectedMediaLayer = Extract<CreatorLayer, { type: 'media' }> | null;
 
 // ── Bottom surfaces (presentational) ────────────────────────────────
-// Extracted from LookComposerScreen — pure relocation, no changes.
-// Renders the single active bottom surface: 'tools' (ContextToolRail),
-// 'items' (LookSourceTray drawer), 'layout' (LayoutPreviewRail panel),
-// or 'effects' (EffectPreviewRail + AI effects + AdjustPanel).
+// Renders the single active bottom surface: 'tools' (the right-edge
+// LookEdgeToolRail + source-tray peek), 'items' (LookSourceTray drawer),
+// 'layout' (LayoutPreviewRail panel), or 'effects' (EffectPreviewRail +
+// AI effects + AdjustPanel).
 export function LookBottomSurfaces({
   bottomSurface,
   insets,
   chromeFadeStyle,
   isManipulating,
   sourcePeekThumbs,
-  selectedLayerId,
   handleOpenItems,
   activeToolContext,
   toolGroups,
@@ -54,6 +58,8 @@ export function LookBottomSurfaces({
   onCanvasListingIds,
   colors,
   mediaLayers,
+  includePositionedPhotos,
+  setIncludePositionedPhotos,
   mediaAssetUris,
   mediaFocalPoints,
   allLayouts,
@@ -80,7 +86,6 @@ export function LookBottomSurfaces({
   chromeFadeStyle: ReturnType<typeof useAnimatedStyle>;
   isManipulating: boolean;
   sourcePeekThumbs: string[];
-  selectedLayerId: string | null;
   handleOpenItems: () => void;
   activeToolContext: ToolContext;
   toolGroups: ToolGroup[];
@@ -92,6 +97,8 @@ export function LookBottomSurfaces({
   onCanvasListingIds: Set<string>;
   colors: ReturnType<typeof useAppTheme>['colors'];
   mediaLayers: CreatorLayer[];
+  includePositionedPhotos: boolean;
+  setIncludePositionedPhotos: (value: boolean) => void;
   mediaAssetUris: string[];
   mediaFocalPoints: React.ComponentProps<typeof LayoutPreviewRail>['assetFocalPoints'];
   allLayouts: LayoutPreview[];
@@ -120,45 +127,52 @@ export function LookBottomSurfaces({
       {/* ── Bottom surface state machine ───────────────────────────── */}
       {/* Per spec: "One lower interaction surface at a time." Only ONE of
           the following surfaces renders at any moment. The default is
-          'tools' (the ContextToolRail). Tapping Items / Layout / Effects
-          swaps the surface; closing returns to 'tools'. No permanent
-          rails compete with the canvas. */}
+          'tools' (the edge rail + peek strip). Tapping Items / Layout /
+          Effects swaps the surface; closing returns to 'tools'. No
+          permanent rails compete with the canvas. */}
 
-      {/* ── 'tools' surface: ContextToolRail ── */}
-      {/* The rail adapts its visible tool set based on the current selection
-          state. No selection → look-default (Add, Items, Text, Layout, More).
-          Media selected → look-media-selected (Replace, Crop, Auto, Adjust, Effects).
-          Text selected → look-text-selected (Edit, Font, Color, Align).
-          Product selected → look-product-selected (Item, Tag Style, Price, Duplicate).
-          Each tool's onPress calls an EXISTING handler — no new capabilities. */}
+      {/* ── 'tools' surface: edge tool rail + source-tray peek ── */}
+      {/* The tool set adapts to the current selection state, but its chrome
+          now matches the capture-review evidence (oct13-snapchat/
+          04-capture-review.xml): a vertical icon-only column pinned to the
+          right edge of the canvas — not a labelled bottom bar. The column
+          recedes with the shared chrome fade while a layer is manipulated,
+          and a trailing "More" cell opens the overflow sheet.
+          The only remaining bottom element is the source-tray peek strip,
+          and it renders (with its scrim) only when it has thumbnails and
+          the default tool context is active — a selected-layer rail does
+          not compete with creative supply. */}
       {bottomSurface === 'tools' && (
-        <Reanimated.View style={[styles.bottomBarContainer, { paddingBottom: insets.bottom }, chromeFadeStyle]} pointerEvents={isManipulating ? 'none' : 'auto'}>
-          <LinearGradient
-            colors={Scrim.bottom.colors}
-            locations={Scrim.bottom.locations}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
+        <>
+          <LookEdgeToolRail
+            context={activeToolContext}
+            groups={toolGroups}
+            onOverflowPress={() => { haptic.selection(); setShowOverflow(true); }}
+            topInset={insets.top + TOP_BAR_HEIGHT}
+            bottomInset={insets.bottom + (sourcePeekThumbs.length > 0 && activeToolContext === 'look-default' ? PEEK_CLEARANCE : Space.lg)}
+            isManipulating={isManipulating}
+            chromeFadeStyle={chromeFadeStyle}
           />
-          <View style={styles.bottomBar}>
-            {/* ── Source tray peek strip (§8.3: source tray peeking from bottom) ── */}
-            {/* A thin strip of item thumbnails above the tool rail, making
-                the source tray always visible as "creative supply." Tapping
-                opens the full items surface. Only shown when no layer is
-                selected so it doesn't compete with selection-specific tools. */}
-            {sourcePeekThumbs.length > 0 && !selectedLayerId && (
-              <SourceTrayPeek
-                thumbnailUris={sourcePeekThumbs}
-                onPress={handleOpenItems}
+          {sourcePeekThumbs.length > 0 && activeToolContext === 'look-default' && (
+            <Reanimated.View style={[styles.bottomBarContainer, { paddingBottom: insets.bottom }, chromeFadeStyle]} pointerEvents={isManipulating ? 'none' : 'auto'}>
+              <LinearGradient
+                colors={Scrim.bottom.colors}
+                locations={Scrim.bottom.locations}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
               />
-            )}
-            <ContextToolRail
-              context={activeToolContext}
-              groups={toolGroups}
-              onOverflowPress={() => { haptic.selection(); setShowOverflow(true); }}
-              style={styles.toolRail}
-            />
-          </View>
-        </Reanimated.View>
+              <View style={styles.bottomBar}>
+                {/* ── Source tray peek strip (§8.3: creative supply peeking
+                    from the bottom edge). Tapping opens the full items
+                    surface. */}
+                <SourceTrayPeek
+                  thumbnailUris={sourcePeekThumbs}
+                  onPress={handleOpenItems}
+                />
+              </View>
+            </Reanimated.View>
+          )}
+        </>
       )}
 
       {/* ── 'items' surface: Items drawer (LookSourceTray expanded) ── */}
@@ -197,7 +211,14 @@ export function LookBottomSurfaces({
                 onClose={handleCloseSurface}
                 colors={colors}
               >
-                {mediaLayers.length > 0 ? (
+                {mediaLayers.some(layer => layer.manuallyPositioned && !layer.locked && !layer.hidden) && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingHorizontal: Space.md }}>
+                    <Text style={{ color: colors.textPrimary, flexShrink: 1 }}>Include placed photos</Text>
+                    <Switch value={includePositionedPhotos} onValueChange={setIncludePositionedPhotos}
+                      accessibilityLabel="Include placed photos" accessibilityHint="Allow this layout to rearrange photos you positioned. Locked photos stay in place." />
+                  </View>
+                )}
+                {mediaAssetUris.length > 0 ? (
                   <LayoutPreviewRail
                     assetUris={mediaAssetUris}
                     assetFocalPoints={mediaFocalPoints}
@@ -209,7 +230,7 @@ export function LookBottomSurfaces({
                   />
                 ) : (
                   <Text style={[styles.layoutEmptyText, { color: colors.textMuted }]}>
-                    Add photos first
+                    {mediaLayers.length > 0 ? 'Add new photos to arrange' : 'Add photos first'}
                   </Text>
                 )}
               </LookLayoutPanel>

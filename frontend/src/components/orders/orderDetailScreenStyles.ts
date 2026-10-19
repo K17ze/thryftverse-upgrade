@@ -153,7 +153,7 @@ export const orderDetailScreenStyles = StyleSheet.create({
     alignItems: 'flex-start' },
   extensionHeaderText: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   extensionTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
@@ -169,7 +169,7 @@ export const orderDetailScreenStyles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: Space.sm + 2,
     borderRadius: Radius.lg,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   extensionDeclineBtn: {
     flex: 1,
     alignItems: 'center',
@@ -177,7 +177,7 @@ export const orderDetailScreenStyles = StyleSheet.create({
     paddingVertical: Space.sm + 2,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   extensionActionText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily },

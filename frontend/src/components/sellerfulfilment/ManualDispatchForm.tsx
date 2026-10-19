@@ -3,6 +3,7 @@ import { View, Text, Pressable, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { HitSlop } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
 import { MANUAL_CARRIERS } from './fulfilmentViewModels';
 import { createSellerFulfilmentStyles } from './sellerFulfilmentScreenStyles';
@@ -58,7 +59,7 @@ export function ManualDispatchForm({
               }}
               accessibilityRole="button"
               accessibilityLabel={`Select ${carrier}`}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              hitSlop={HitSlop.around(16)}
             >
               <Text style={[
                 styles.carrierOptionText,
@@ -97,7 +98,7 @@ export function ManualDispatchForm({
               onChangeTrackingNumber(trimmed);
             }
           }}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          hitSlop={HitSlop.around(18)}
           accessibilityRole="button"
           accessibilityLabel="Paste tracking number from clipboard"
         >

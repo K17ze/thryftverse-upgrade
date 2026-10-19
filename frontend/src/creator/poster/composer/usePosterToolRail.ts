@@ -18,6 +18,8 @@ import { derivePosterToolContext } from './posterDerived';
 import { usePosterDraftExport } from '../usePosterDraftExport';
 import { buildPosterOverflowSections } from './PosterOverflowSurface';
 import type { PosterOverflowSection } from './PosterOverflowSurface';
+import { CreatorToolRegistry } from '../../plugins/CreatorToolRegistry';
+import { createSafeZoneToolPlugin, type SafeZoneToolHost } from '../tools/safeZoneToolPlugin';
 
 export interface UsePosterToolRailInput extends BuildPosterToolRailInput {
   /** Whether multi-select mode is active. */
@@ -34,6 +36,11 @@ export interface UsePosterToolRailInput extends BuildPosterToolRailInput {
   document: CreatorDocument;
   /** The active page (draft export target). */
   page: CreatorPage | undefined;
+  /**
+   * Deterministic pause at export start — the playback clock's pause,
+   * wired at the screen so a draft export never renders a moving frame.
+   */
+  pausePlayback?: () => void;
 }
 
 export function usePosterToolRail(input: UsePosterToolRailInput) {
@@ -83,7 +90,15 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     setShowFrameTray,
     document,
     page,
+    pausePlayback,
+    resolveSlotItems,
   } = input;
+
+  const toolRegistry = useMemo(() => {
+    const registry = new CreatorToolRegistry<SafeZoneToolHost>();
+    registry.register(createSafeZoneToolPlugin());
+    return registry;
+  }, []);
 
   // ── Tool groups for ContextToolRail (posterToolRailConfig) ─────────
   // Pure config builder — no React hooks. All onPress handlers wire to
@@ -127,6 +142,8 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     handleMultiBack,
     handleMultiDelete,
     handleMultiAlign,
+    resolveSlotItems: (context, lane) => resolveSlotItems?.(context, lane)
+      ?? toolRegistry.railItems(context, lane, { showSafeZone, setShowSafeZone }),
   }), [
     handleAddText, handleAddStickers, handleAddProduct, handleAddEffects, handleDraw,
     handleAddFrame, handleTimelineToggle, handleEditLayer, handleReorderLayer, handleDuplicateLayer,
@@ -136,6 +153,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     pageCount, cutoutSupported, showSafeZone, bottomSurface, openSheet, onEntryTypeChange,
     setShowPreview, setShowSafeZone, setShowTemplates, setSelectedClipId,
     setUserRequestedTimeline, setBottomSurface, setPickerMode, setShowTextColorPicker,
+    resolveSlotItems, toolRegistry,
   ]);
 
   // ── Active context resolution ──────────────────────────────────────
@@ -174,6 +192,7 @@ export function usePosterToolRail(input: UsePosterToolRailInput) {
     page,
     haptic,
     show,
+    pausePlayback,
   });
 
   const overflowSections = useMemo<PosterOverflowSection[]>(() => {

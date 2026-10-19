@@ -165,7 +165,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   bidInfoLabel: {
     fontSize: TypographyV2.meta.size,
-    marginBottom: 2,
+    marginBottom: Space.xxs,
   },
   bidInfoValue: {
     fontSize: TypographyV2.bodyStrong.size,

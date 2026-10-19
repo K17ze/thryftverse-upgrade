@@ -73,6 +73,11 @@
     }
   },
   "home": {
+    "context": {
+      "priceDrop": "Precio rebajado",
+      "sizeMatch": "Talla {{size}}",
+      "following": "Siguiendo"
+    },
     "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "Para ti",
@@ -1351,6 +1356,13 @@
     }
   },
   "conversationalSearch": {
+    "assistant": {
+      "noMatch": "No he podido extraer palabras clave concretas. Prueba a describir el artículo, la marca, la talla o el rango de precio — por ejemplo \"vaqueros Levi's vintage por menos de 50 £\".",
+      "matched": "He encontrado estas palabras clave:\n{{summary}}\n\nToca \"{{action}}\" para ver los resultados, o afina abajo."
+    },
+    "summary": {
+      "none": "No se encontraron palabras clave concretas"
+    },
     "header": {
       "title": "Pregunta a Thryftverse"
     },
@@ -1932,28 +1944,28 @@
   },
   "creator": {
     "effects": {
-      "title": "Efectos",
-      "closeHint": "Cierra el panel de efectos",
-      "done": "Listo",
-      "doneHint": "Cierra el panel de efectos",
-      "styleEntry": "Efectos de estilo",
-      "styleEntryHint": "Explora los efectos para fotos",
-      "rail": "Preajustes de filtro",
-      "railHint": "Desliza horizontalmente para recorrer los filtros. Mantén pulsado para comparar con el original.",
-      "intensity": "Intensidad del filtro",
-      "intensityHint": "Ajusta la intensidad del filtro",
-      "none": "Sin filtro",
-      "noneHint": "Elimina cualquier filtro aplicado",
-      "thumbLabel": "Vista previa del filtro {{name}}",
-      "thumbHint": "Aplica el filtro {{name}} a tu foto",
-      "auto": "Auto",
-      "applied": "Aplicado",
-      "autoLabel": "Corrección automática de color",
-      "autoRemoveHint": "Quita la corrección automática de color",
-      "autoApplyHint": "Aplica una corrección de color con un toque",
-      "empty": "Selecciona una foto"
-    },
-    "adjust": {
+     "title": "Efectos",
+     "closeHint": "Cierra el panel de efectos",
+     "done": "Listo",
+     "doneHint": "Cierra el panel de efectos",
+     "styleEntry": "Efectos de estilo",
+     "styleEntryHint": "Explora los efectos para fotos",
+     "rail": "Preajustes de filtro",
+     "railHint": "Desliza horizontalmente para recorrer los filtros. Mantén pulsado para comparar con el original.",
+     "intensity": "Intensidad del filtro",
+     "intensityHint": "Ajusta la intensidad del filtro",
+     "none": "Sin filtro",
+     "noneHint": "Elimina cualquier filtro aplicado",
+     "thumbLabel": "Vista previa del filtro {{name}}",
+     "thumbHint": "Aplica el filtro {{name}} a tu foto",
+     "auto": "Auto",
+     "applied": "Aplicado",
+     "autoLabel": "Corrección automática de color",
+     "autoRemoveHint": "Quita la corrección automática de color",
+     "autoApplyHint": "Aplica una corrección de color con un toque",
+     "empty": "Selecciona una foto"
+  },
+   "adjust": {
       "exposure": "Exposición",
       "contrast": "Contraste",
       "saturation": "Saturación",
@@ -1984,6 +1996,12 @@
       "wineWash": "Degradado de vino"
     },
     "publish": {
+      "veto": {
+        "uploadsInFlight": "Una subida sigue en curso. Espera a que termine y vuelve a intentarlo.",
+        "uploadsUnresolved": "Una subida anterior necesita atención. Reanúdala o elimínala y vuelve a intentarlo.",
+        "toolBusy": "Termina la edición actual y vuelve a intentarlo.",
+        "invalidDuration": "Un clip está fuera de la duración permitida. Ajusta la línea de tiempo y vuelve a intentarlo."
+      },
       "review": {
         "captionErrorRequired": "Añade un pie de texto antes de publicar este Look.",
         "captionOptional": "Pie de texto",
@@ -2093,6 +2111,12 @@
       "sessionExpired": "Cerraste la sesión: tu sesión expiró. Inicia sesión de nuevo para continuar.",
       "dismissError": "Descartar error",
       "dismissErrorHint": "Borra el error de inicio de sesión para que puedas intentarlo de nuevo."
+    },
+    "landing": {
+      "headline": "Reventa e inversión.",
+      "support": "Vendedores independientes, subastas en vivo y propiedad compartida.",
+      "devBypass": "Inicio de sesión de desarrollador (seed_u1)",
+      "devBypassHint": "Inicia sesión con la cuenta de desarrollador sembrada para pruebas de interfaz"
     },
     "legal": {
       "terms": "términos",

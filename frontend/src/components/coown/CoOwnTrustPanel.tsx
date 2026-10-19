@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   },
   itemBody: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   itemLabel: {
     fontSize: TypographyV2.meta.size,

@@ -22,7 +22,7 @@ import Reanimated, {
   Easing,
 } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Elevation, Control } from '../../theme/designTokens';
+import { Space, Radius, Elevation, Control, HitSlop } from '../../theme/designTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 export interface LayerFloatingMenuAction {
@@ -79,7 +79,7 @@ export function LayerFloatingMenu({ visible, actions, x, y }: LayerFloatingMenuP
           key={action.id}
           style={styles.actionBtn}
           onPress={action.onPress}
-          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+          hitSlop={HitSlop.around(18)}
           accessibilityRole="button"
           accessibilityLabel={action.label}
           accessibilityHint="Runs this action"

@@ -30,9 +30,10 @@ import Reanimated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { IconGrammar } from '../../../theme/designTokens';
+import { IconGrammar, EditorCanvas } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { AssetPickerMode } from '../../surfaces/CreatorAssetPicker';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import type { ActiveSheet } from '../useActiveSheet';
@@ -208,6 +209,7 @@ export function PosterTimelineDock({
   openSheet,
   toggleClipLock,
 }: PosterTimelineDockProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View
       style={[
@@ -215,8 +217,10 @@ export function PosterTimelineDock({
         { bottom: bottomInset },
       ]}
     >
-      {/* Solid surface material + top hairline */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]} />
+      {/* Translucent scrim dock — media stays visible behind the timeline;
+          the themed `surface` fill used to cut a solid band across the
+          canvas. Hairline edge comes from ScrimChrome via the container. */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mediaOverlayScrim }]} />
       {/* ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Playback bar ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ */}
       <View style={styles.timelinePlaybackBar}>
         <PressScale
@@ -226,14 +230,14 @@ export function PosterTimelineDock({
             );
           }}
           style={styles.timelinePlayBtn}
-          accessibilityLabel={playbackState.isPlaying ? 'Pause' : 'Play'}
-          accessibilityHint="Plays or pauses the timeline"
+          accessibilityLabel={playbackState.isPlaying ? t('composer.timelinePause') : t('composer.timelinePlay')}
+          accessibilityHint={t('composer.playbackHint')}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Ionicons
             name={playbackState.isPlaying ? 'pause' : 'play'}
             size={IconGrammar.standard}
-            color={colors.scrimTextPrimary}
+            color={EditorCanvas}
           />
         </PressScale>
 
@@ -247,8 +251,8 @@ export function PosterTimelineDock({
           onPress={handleUndo}
           disabled={!canUndo}
           style={[styles.timelineUndoRedoBtn, { opacity: canUndo ? 1 : 0.3 }]}
-          accessibilityLabel="Undo"
-          accessibilityHint={undoLabel ? `Undo ${undoLabel}` : 'Reverts the last edit'}
+          accessibilityLabel={t('composer.undo')}
+          accessibilityHint={undoLabel ? t('composer.undoNamed', { label: undoLabel }) : t('composer.undoHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canUndo }}
           hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
@@ -259,8 +263,8 @@ export function PosterTimelineDock({
           onPress={handleRedo}
           disabled={!canRedo}
           style={[styles.timelineUndoRedoBtn, { opacity: canRedo ? 1 : 0.3 }]}
-          accessibilityLabel="Redo"
-          accessibilityHint={redoLabel ? `Redo ${redoLabel}` : 'Reapplies the last undone edit'}
+          accessibilityLabel={t('composer.redo')}
+          accessibilityHint={redoLabel ? t('composer.redoNamed', { label: redoLabel }) : t('composer.redoHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canRedo }}
           hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
@@ -272,11 +276,11 @@ export function PosterTimelineDock({
         <PressScale
           onPress={handleTimelineDone}
           style={styles.timelineDoneBtn}
-          accessibilityLabel="Done"
-          accessibilityHint="Collapses the timeline and returns to canvas tools"
+          accessibilityLabel={t('common:buttons.done')}
+          accessibilityHint={t('composer.collapseTimelineHint')}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Text style={[styles.timelineDoneText, { color: colors.brand }]}>Done</Text>
+          <Text style={[styles.timelineDoneText, { color: colors.brand }]}>{t('common:buttons.done')}</Text>
         </PressScale>
       </View>
 
@@ -408,7 +412,7 @@ export function PosterTimelineDock({
             style={[styles.timelineZoomIndicatorWrap, zoomIndicatorAnimStyle]}
             pointerEvents="none"
           >
-            <Text style={[styles.timelineZoomIndicator, { color: colors.textMuted }]}>
+            <Text style={[styles.timelineZoomIndicator, { color: colors.scrimTextSecondary }]}>
               {`${timelineZoomScale.toFixed(1)}x`}
             </Text>
           </Reanimated.View>
@@ -446,19 +450,20 @@ export function PosterTimelineEmptyDock({
   haptic,
   setPickerMode,
 }: PosterTimelineEmptyDockProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View style={[styles.timelineContainer, { bottom: bottomInset }]}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.mediaOverlayScrim }]} />
       <View style={styles.timelineEmptyRow}>
-        <Text style={styles.timelineEmptyText}>Add your first clip</Text>
+        <Text style={styles.timelineEmptyText}>{t('composer.addFirstClip')}</Text>
         <Pressable
           onPress={() => { haptic.light(); setPickerMode('media'); }}
           style={styles.timelineEmptyCta}
-          accessibilityLabel="Add media"
-          accessibilityHint="Opens the library to add your first clip"
+          accessibilityLabel={t('composer.addMedia')}
+          accessibilityHint={t('composer.addMediaHint')}
           accessibilityRole="button"
         >
-          <Text style={[styles.timelineEmptyCtaText, { color: colors.brand }]}>Add</Text>
+          <Text style={[styles.timelineEmptyCtaText, { color: colors.brand }]}>{t('composer.add')}</Text>
         </Pressable>
       </View>
     </View>

@@ -10,14 +10,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, IconGrammar } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { AnimatedPressable } from '../AnimatedPressable';
 import { getWalletLedger, type WalletLedgerItem } from '../../services/walletApi';
 import { formatRelativeTime, formatDayLabel } from '../../utils/dateFormat';
-import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
-
-function isSupportedCurrencyCode(code: string | undefined): code is SupportedCurrencyCode {
-  return code != null && code in CURRENCIES;
-}
+import { getLedgerKindMeta, isSupportedLedgerCurrency } from './ledgerViewModels';
 import { useStore } from '../../store/useStore';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { EmptyState } from '../EmptyState';
@@ -31,25 +26,10 @@ interface WalletTransactionHistoryProps {
   limit?: number;
 }
 
-// Categorized transaction kinds with direction-aware icons.
-// Inflows use filled/downward glyphs; outflows use outline/upward glyphs.
-// This gives the list a clear visual rhythm: the eye reads direction first.
-const KIND_LABELS: Record<string, { label: string; icon: keyof typeof Ionicons.glyphMap; direction: 'in' | 'out' | 'neutral' }> = {
-  MINT: { label: 'Top-up', icon: 'arrow-down-circle', direction: 'in' },
-  BURN: { label: 'Redemption', icon: 'arrow-up-circle-outline', direction: 'out' },
-  BUY_1ZE: { label: 'Bought 1ZE', icon: 'arrow-down-circle', direction: 'in' },
-  CONVERT_TO_FIAT: { label: 'Converted to cash', icon: 'swap-horizontal', direction: 'out' },
-  CONVERT_FROM_1ZE: { label: 'Converted from 1ZE', icon: 'swap-horizontal', direction: 'in' },
-  FEE: { label: 'Fee', icon: 'remove-circle-outline', direction: 'out' },
-  PURCHASE: { label: 'Purchase', icon: 'bag-outline', direction: 'out' },
-  CO_OWN_TRADE: { label: 'Co-Own trade', icon: 'swap-horizontal', direction: 'neutral' },
-  COMMERCE_ORDER: { label: 'Purchase', icon: 'bag-outline', direction: 'out' },
-  COMMERCE_REFUND: { label: 'Refund', icon: 'return-up-back', direction: 'in' },
-  AUCTION_SETTLEMENT: { label: 'Auction win', icon: 'trophy', direction: 'in' },
-  PAYOUT: { label: 'Payout', icon: 'cash-outline', direction: 'out' },
-  TRANSFER_SENT: { label: 'Transfer sent', icon: 'arrow-forward-outline', direction: 'out' },
-  TRANSFER_RECEIVED: { label: 'Transfer received', icon: 'arrow-back', direction: 'in' } };
-
+// Kind labels/icons are sourced from ledgerViewModels.getLedgerKindMeta —
+// the single map that also feeds LedgerRow, month rails and the CSV export.
+// Unknown kinds fail closed there (humanized raw kind, neutral row), so a
+// backend kind the UI has not mapped yet is still rendered truthfully.
 function groupByDate(items: WalletLedgerItem[]): { title: string; data: WalletLedgerItem[] }[] {
   const groups: Record<string, WalletLedgerItem[]> = {};
 
@@ -122,7 +102,7 @@ export function WalletTransactionHistory({
   }, [fetchLedger]);
 
   const renderTransactionRow = useCallback(({ item }: { item: WalletLedgerItem }) => {
-    const kindInfo = KIND_LABELS[item.kind] ?? { label: item.kind, icon: 'ellipse-outline' as const, direction: 'neutral' as const };
+    const kindInfo = getLedgerKindMeta(item.kind);
     const isPositive = item.amount > 0;
     // amountDisplay is already major-unit for FIAT — `amount` is minor units
     // and must never reach a major-unit formatter. Sign is explicit: debits
@@ -130,7 +110,7 @@ export function WalletTransactionHistory({
     const sign = isPositive ? '+' : '\u2212';
     const amountText = item.asset === '1ZE'
       ? `${sign}${Math.abs(item.amountDisplay).toFixed(3)} 1ZE`
-      : `${sign}${formatFromFiat(Math.abs(item.amountDisplay), isSupportedCurrencyCode(item.currency) ? item.currency : 'GBP', { displayMode: 'fiat' })}`;
+      : `${sign}${formatFromFiat(Math.abs(item.amountDisplay), isSupportedLedgerCurrency(item.currency) ? item.currency : 'GBP', { displayMode: 'fiat' })}`;
 
     // Direction-aware icon color: inflows use success, outflows use textPrimary,
     // neutral trades use brand. This pairs glyph + colour per AGENTS.md §13.
@@ -139,7 +119,7 @@ export function WalletTransactionHistory({
 
     return (
       <View style={styles.txRow} accessibilityRole="text" accessibilityLabel={`${kindInfo.label}, ${amountText}, ${formatRelativeTime(item.createdAt)}`}>
-        <Ionicons name={kindInfo.icon} size={IconGrammar.metadata} color={iconColor} />
+        <Ionicons name={kindInfo.icon as keyof typeof Ionicons.glyphMap} size={IconGrammar.metadata} color={iconColor} />
         <View style={styles.txContent}>
           <Text style={styles.txLabel} numberOfLines={1}>{kindInfo.label}</Text>
           <Text style={styles.txTime}>{formatRelativeTime(item.createdAt)}</Text>

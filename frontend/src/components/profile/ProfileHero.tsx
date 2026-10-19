@@ -12,11 +12,14 @@ import Reanimated, { useAnimatedStyle, interpolate, Extrapolation } from 'react-
 import type { SharedValue } from 'react-native-reanimated';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Typography, Radius } from '../../theme/designTokens';
+import {  Space, Typography, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { FlagshipProfileMedia } from '../flagship';
 import { isVideoUri } from '../../utils/media';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { PublicProfileStats, PublicProfileViewer, PublicProfileTrader } from '../../services/profileApi';
 import type { SellerTrustSummary, VerificationTier } from '../../platform/product';
 import { VERIFICATION_TIERS } from '../../platform/product';
@@ -24,7 +27,9 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { formatCompactCount, formatFullCount } from '../../utils/numberFormat';
 
 const COVER_HEIGHT = 160;
-const AVATAR_SIZE = 96; // design contract: 96-128pt seam avatar (2026 standard)
+// Depop `avatar_large` / `profile_image_large_size` = 100dp (resources.arsc)
+// — the seam avatar size the reference shop header ships.
+const AVATAR_SIZE = 100;
 const AVATAR_OVERLAP = AVATAR_SIZE / 2;
 const ACTION_RADIUS = 11;
 const ACTION_HEIGHT = 44;
@@ -66,7 +71,10 @@ function getInitials(name: string): string {
 // Bios longer than ~125 chars are truncated with a "see more" inline toggle.
 const BIO_TRUNCATE_CHARS = 125;
 
-function BioText({ bio, style, linkStyle, seeMoreStyle }: { bio: string; style: any; linkStyle: any; seeMoreStyle: any }) {
+function BioText({ bio, style, linkStyle, seeMoreStyle, moreLabel, lessLabel, moreA11y, lessA11y }: {
+  bio: string; style: any; linkStyle: any; seeMoreStyle: any;
+  moreLabel: string; lessLabel: string; moreA11y: string; lessA11y: string;
+}) {
   const [expanded, setExpanded] = React.useState(false);
   const shouldTruncate = bio.length > BIO_TRUNCATE_CHARS;
   const displayBio = shouldTruncate && !expanded
@@ -81,9 +89,9 @@ function BioText({ bio, style, linkStyle, seeMoreStyle }: { bio: string; style: 
           style={seeMoreStyle}
           onPress={() => setExpanded((v) => !v)}
           accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Show less bio' : 'Show more bio'}
+          accessibilityLabel={expanded ? lessA11y : moreA11y}
         >
-          {expanded ? ' less' : ' more'}
+          {expanded ? lessLabel : moreLabel}
         </Text>
       ) : null}
     </Text>
@@ -97,7 +105,7 @@ function BioText({ bio, style, linkStyle, seeMoreStyle }: { bio: string; style: 
  *   cover (edge-to-edge, gradient fades only)
  *   seam row: avatar (left, overlapping cover) + 3 primary stats (right, vertically centred)
  *   identity: full-width, left-aligned — name, @handle, bio, context, website
- *   trust line: 47 sold · Replies within 2h · Joined June 2026
+ *   trust line: ★ 4.8 (23) · Replies within 2h · Joined June 2026
  *   actions: flat 11pt radius, restrained
  */
 export function ProfileHero({
@@ -123,6 +131,7 @@ export function ProfileHero({
   onTabSelect,
   onShopSegmentSelect }: ProfileHeroProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const reducedMotionHook = useReducedMotion();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const coverParallaxStyle = useAnimatedStyle(() => {
@@ -134,6 +143,13 @@ export function ProfileHero({
 
   const initials = getInitials(targetProfile?.displayName || displayUsername || 'Thryft');
   const followerCount = stats?.followerCount ?? 0;
+  const followingCount = stats?.followingCount ?? 0;
+  // Seller rating — same precedence as ProfileTrustSignals: the seller-trust
+  // endpoint is authoritative, the profile aggregate's ratingAverage is the
+  // fallback. Rendered only when the server reports a real rating; the review
+  // count rides alongside it so the tab destination is honest.
+  const rating = sellerTrust?.rating ?? stats?.ratingAverage ?? null;
+  const ratingReviewCount = sellerTrust?.reviewCount ?? stats?.reviewCount ?? 0;
   // Verification tier — only from seller trust (authoritative backend source).
   // Email verification is never used as a proxy for seller/identity verification.
   const verificationTier: VerificationTier | null =
@@ -196,10 +212,15 @@ export function ProfileHero({
               Compact notation (1.2K, 3.4M) enables instant scanning while
               accessibility labels carry the full count for screen readers.
 
-              Styling: no bordered cards (2026 trend — spacing gaps, not
-              containers). Tabular numerals so digits align across stats.
-              Subtle vertical dividers provide rhythm without enclosing
-              each stat in a box. */}
+              Styling: no bordered cards and no divider rules (Depop shop
+              grammar — spacing alone separates the stats). Tabular numerals
+              so digits align across stats.
+
+              Depop REA parity: the reference shop header exposes both
+              social edges — `followers` and `following` — beside the shop
+              counts (`profile_header_section_*` strings). `followingCount`
+              is part of the same aggregate stats payload, so the fourth
+              stat costs no extra fetch. */}
           <View style={styles.seamRow}>
             <View style={styles.seamSpacer} />
             <View style={styles.seamStats}>
@@ -207,30 +228,41 @@ export function ProfileHero({
                 style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
                 onPress={() => { onTabSelect('Listings'); onShopSegmentSelect('forsale'); }}
                 accessibilityRole="button"
-                accessibilityLabel={`${formatFullCount(activeCount)} for sale — view shop`}
+                accessibilityLabel={t('hero.forSaleA11y', { count: formatFullCount(activeCount) })}
+                hitSlop={{ top: 10, bottom: 10 }}
               >
                 <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(activeCount)}</Text>
-                <Text style={styles.seamStatLabel} numberOfLines={1}>For sale</Text>
+                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statForSale')}</Text>
               </Pressable>
-              <View style={styles.seamStatDivider} />
               <Pressable
                 style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
                 onPress={() => onOpenConnections('followers')}
                 accessibilityRole="button"
-                accessibilityLabel={`${formatFullCount(followerCount)} followers — view followers`}
+                accessibilityLabel={t('hero.followersA11y', { count: formatFullCount(followerCount) })}
+                hitSlop={{ top: 10, bottom: 10 }}
               >
                 <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(followerCount)}</Text>
-                <Text style={styles.seamStatLabel} numberOfLines={1}>Followers</Text>
+                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statFollowers')}</Text>
               </Pressable>
-              <View style={styles.seamStatDivider} />
+              <Pressable
+                style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
+                onPress={() => onOpenConnections('following')}
+                accessibilityRole="button"
+                accessibilityLabel={t('hero.followingA11y', { count: formatFullCount(followingCount) })}
+                hitSlop={{ top: 10, bottom: 10 }}
+              >
+                <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(followingCount)}</Text>
+                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statFollowing')}</Text>
+              </Pressable>
               <Pressable
                 style={({ pressed }) => [styles.seamStat, pressed && { opacity: 0.55 }]}
                 onPress={() => { onTabSelect('Listings'); onShopSegmentSelect('sold'); }}
                 accessibilityRole="button"
-                accessibilityLabel={`${formatFullCount(soldCount)} sold — view sold items`}
+                accessibilityLabel={t('hero.soldA11y', { count: formatFullCount(soldCount) })}
+                hitSlop={{ top: 10, bottom: 10 }}
               >
                 <Text style={styles.seamStatValue} numberOfLines={1}>{formatCompactCount(soldCount)}</Text>
-                <Text style={styles.seamStatLabel} numberOfLines={1}>Sold</Text>
+                <Text style={styles.seamStatLabel} numberOfLines={1}>{t('hero.statSold')}</Text>
               </Pressable>
             </View>
           </View>
@@ -256,20 +288,71 @@ export function ProfileHero({
 
           {/* Biography — concise, readable, with see-more expansion for long bios */}
           {targetProfile?.bio ? (
-            <BioText bio={targetProfile.bio} style={styles.bio} linkStyle={styles.bioLink} seeMoreStyle={styles.bioSeeMore} />
+            <BioText
+              bio={targetProfile.bio}
+              style={styles.bio}
+              linkStyle={styles.bioLink}
+              seeMoreStyle={styles.bioSeeMore}
+              moreLabel={t('hero.more')}
+              lessLabel={t('hero.less')}
+              moreA11y={t('hero.showMoreBioA11y')}
+              lessA11y={t('hero.showLessBioA11y')}
+            />
           ) : null}
 
-          {/* Seller trust header — response time + joined caption. The sold
-              count lives in the seam stats above; ratings live in the
-              Reviews tab. */}
-          {memberSince || sellerTrust?.responseTimeLabel ? (
+          {/* Trust line — one muted run, Depop shop-header grammar:
+              ★ rating (routes to the Reviews tab) · Replies in 2h ·
+              Joined June 2026. The sold count already leads the seam
+              stats, so restating it here would duplicate the same fact.
+              Every segment renders only from a real server field — a
+              seller with no track record shows no line at all. */}
+          {rating != null || sellerTrust?.responseTimeLabel || memberSince ? (
             <View style={styles.trustBlock}>
-              {sellerTrust?.responseTimeLabel ? (
-                <View style={styles.trustMetaRow}>
-                  <Text style={styles.trustResponse}>Replies {sellerTrust.responseTimeLabel}</Text>
-                </View>
-              ) : null}
-              {memberSince ? <Text style={styles.trustJoined}>Joined {memberSince}</Text> : null}
+              <View style={styles.trustMetaRow}>
+                {rating != null ? (
+                  <>
+                    {ratingReviewCount > 0 ? (
+                      <Pressable
+                        style={({ pressed }) => [styles.trustRating, pressed && { opacity: 0.55 }]}
+                        onPress={() => onTabSelect('Reviews')}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('hero.ratedWithCountA11y', {
+                          rating: rating.toFixed(1),
+                          count: ratingReviewCount,
+                        })}
+                        hitSlop={{ top: 8, bottom: 8, left: 2, right: 4 }}
+                      >
+                        <AppIcon name="star" focused size={IconSize.xs} color="ratingStar" opticalCenter accessible={false} />
+                        <Text style={styles.trustRatingValue}>{rating.toFixed(1)}</Text>
+                        <Text style={styles.trustMeta}>({formatCompactCount(ratingReviewCount)})</Text>
+                      </Pressable>
+                    ) : (
+                      <View
+                        style={styles.trustRating}
+                        accessible
+                        accessibilityLabel={t('hero.ratedA11y', { rating: rating.toFixed(1) })}
+                      >
+                        <AppIcon name="star" focused size={IconSize.xs} color="ratingStar" opticalCenter accessible={false} />
+                        <Text style={styles.trustRatingValue}>{rating.toFixed(1)}</Text>
+                      </View>
+                    )}
+                    {sellerTrust?.responseTimeLabel || memberSince ? (
+                      <Text style={styles.trustDot} accessible={false}>·</Text>
+                    ) : null}
+                  </>
+                ) : null}
+                {sellerTrust?.responseTimeLabel ? (
+                  <Text style={styles.trustMeta}>
+                    {t('hero.replies', { label: sellerTrust.responseTimeLabel })}
+                  </Text>
+                ) : null}
+                {sellerTrust?.responseTimeLabel && memberSince ? (
+                  <Text style={styles.trustDot} accessible={false}>·</Text>
+                ) : null}
+                {memberSince ? (
+                  <Text style={styles.trustMeta}>{t('hero.joined', { date: memberSince })}</Text>
+                ) : null}
+              </View>
             </View>
           ) : null}
 
@@ -284,60 +367,66 @@ export function ProfileHero({
               style={({ pressed }) => [styles.websiteLink, pressed && { opacity: 0.6 }]}
               onPress={() => openWebsite(targetProfile.website!)}
               accessibilityRole="link"
-              accessibilityLabel={`Open website ${targetProfile.website}`}
+              accessibilityLabel={t('hero.openWebsiteA11y', { url: targetProfile.website })}
             >
               <Text style={styles.websiteText} numberOfLines={1}>{targetProfile.website}</Text>
             </Pressable>
           ) : null}
 
-          {/* Trust line is the sole trust surface above the tab rail.
-              Sold count and join date are shown here.
-              Ratings and detailed metrics live in the Reviews tab. */}
+          {/* The trust line is the sole trust surface above the tab rail.
+              Sold count leads the seam stats; the rating routes into the
+              Reviews tab. Deeper metrics stay in the tab. */}
         </View>
 
-        {/* Actions — marketplace grammar, not the IG pill row. Message is
-            the conversion action (the one filled control); Follow is a
-            quiet stateful text action; overflow is a transparent 44pt hit
-            target. Hairline separates the row from the identity canvas. */}
+        {/* Actions — Depop shop grammar. Follow is the shop-identity
+            action and carries the single filled control; Message is the
+            parallel outlined commerce action; overflow is a transparent
+            44pt hit target. Same filled→hairline state grammar as the
+            collapsed-header follow button. Hairline separates the row
+            from the identity canvas. */}
         {viewer ? (
           <View style={styles.actionRow}>
             <AnimatedPressable
-              style={[styles.messageBtn, !viewer.canMessage && styles.btnDisabled]}
+              style={[
+                styles.actionBtn,
+                viewer.isFollowing ? styles.followBtnFollowing : styles.followBtnIdle,
+                (followPending || isBlocked) && styles.btnDisabled,
+              ]}
+              onPress={onFollowToggle}
+              activeOpacity={0.88}
+              disabled={followPending || isBlocked}
+              hapticFeedback="light"
+              accessibilityRole="button"
+              accessibilityLabel={viewer.isFollowing ? t('hero.unfollowSellerA11y') : t('hero.followSellerA11y')}
+              accessibilityState={{ selected: viewer.isFollowing, disabled: followPending || isBlocked }}
+            >
+              {followPending ? (
+                <ActivityIndicator size="small" color={viewer.isFollowing ? colors.textPrimary : colors.textInverse} />
+              ) : (
+                <Text style={[styles.actionBtnText, { color: viewer.isFollowing ? colors.textPrimary : colors.textInverse }]}>
+                  {viewer.isFollowing ? t('hero.following') : t('hero.follow')}
+                </Text>
+              )}
+            </AnimatedPressable>
+            <AnimatedPressable
+              style={[styles.actionBtn, styles.messageBtn, !viewer.canMessage && styles.btnDisabled]}
               onPress={onMessage}
               activeOpacity={0.88}
               disabled={!viewer.canMessage}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel={viewer.canMessage ? 'Message seller' : 'Messaging unavailable'}
+              accessibilityLabel={viewer.canMessage ? t('hero.messageSellerA11y') : t('hero.messagingUnavailableA11y')}
               accessibilityState={{ disabled: !viewer.canMessage }}
             >
-              <Ionicons name="chatbubble-outline" size={15} color={colors.textInverse} />
-              <Text style={styles.messageBtnText}>Message</Text>
-            </AnimatedPressable>
-            <AnimatedPressable
-              style={[styles.followHit, (followPending || isBlocked) && styles.btnDisabled]}
-              onPress={onFollowToggle}
-              activeOpacity={0.7}
-              disabled={followPending || isBlocked}
-              hapticFeedback="light"
-              accessibilityRole="button"
-              accessibilityLabel={viewer.isFollowing ? 'Unfollow seller' : 'Follow seller'}
-              accessibilityState={{ selected: viewer.isFollowing, disabled: followPending || isBlocked }}
-            >
-              {followPending ? (
-                <ActivityIndicator size="small" color={colors.brand} />
-              ) : (
-                <Text style={[styles.followText, { color: viewer.isFollowing ? colors.textSecondary : colors.brand }]}>
-                  {viewer.isFollowing ? 'Following' : 'Follow'}
-                </Text>
-              )}
+              <Ionicons name="chatbubble-outline" size={15} color={colors.textPrimary} />
+              <Text style={[styles.actionBtnText, { color: colors.textPrimary }]}>{t('hero.message')}</Text>
             </AnimatedPressable>
             <AnimatedPressable
               style={styles.moreHit}
               onPress={onMore}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel="More options"
+              accessibilityLabel={t('hero.moreOptionsA11y')}
             >
               <Ionicons name="ellipsis-horizontal" size={18} color={colors.textPrimary} />
             </AnimatedPressable>
@@ -390,7 +479,7 @@ function createStyles(colors: ThemeColors) {
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
     borderRadius: AVATAR_SIZE / 2,
-    borderWidth: 3,
+    borderWidth: Stroke.mediaRing,
     borderColor: colors.background },
   avatarMonogram: {
     backgroundColor: colors.surfaceAlt,
@@ -448,12 +537,6 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted,
     marginTop: Space.xxs,
     letterSpacing: TypographyV2.meta.letterSpacing },
-  // Subtle vertical divider between stats — provides visual rhythm without
-  // enclosing each stat in a bordered card. Hairline width, muted color.
-  seamStatDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: Space.lg,
-    backgroundColor: colors.borderSubtle },
 
   // Identity — full-width, left-aligned
   displayNameRow: {
@@ -508,7 +591,9 @@ function createStyles(colors: ThemeColors) {
     color: colors.textSecondary,
     textDecorationLine: 'underline' },
 
-  // Seller trust header — marketplace meta row + joined caption on separate lines
+  // Trust line — one muted meta run joined by quiet dots. The rating is the
+  // only segment with weight: a 14pt star (metadata band) + tabular numeral
+  // in secondary tone, matching the rating grammar used in ProfileReviews.
   trustBlock: {
     paddingVertical: Space.xxs,
     marginBottom: Space.xs },
@@ -516,51 +601,62 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap' },
-  trustJoined: {
+  trustRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs / 2 },
+  trustRatingValue: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textMuted,
-    marginTop: Space.xxs },
-  trustResponse: {
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'] as ['tabular-nums'] },
+  trustMeta: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted },
+  trustDot: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted,
+    marginHorizontal: Space.xs },
 
-  // Actions — marketplace grammar: one filled conversion control, quiet
-  // text actions, transparent hit targets. Hairline top border separates
-  // the row from the identity canvas (SellerInfoCard grammar).
+  // Actions — Depop shop grammar: two equal 44pt controls (one filled,
+  // one hairline) + a transparent overflow target. Hairline top border
+  // separates the row from the identity canvas (SellerInfoCard grammar).
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.lg,
+    gap: Space.sm,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.borderSubtle,
     backgroundColor: colors.background },
-  // Message — the conversion action. The single filled control on the
-  // surface; everything else stays quiet.
-  messageBtn: {
+  // Shared 44pt control body — the two action buttons read as one
+  // parallel pair, not a primary + tagalong.
+  actionBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.xs + 3,
     height: ACTION_HEIGHT,
-    borderRadius: ACTION_RADIUS,
+    borderRadius: ACTION_RADIUS },
+  // Follow — the single filled control on the surface while unfollowed;
+  // demotes to a hairline-outline "Following" state, matching the
+  // collapsed-header grammar.
+  followBtnIdle: {
     backgroundColor: colors.brand },
-  messageBtnText: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    color: colors.textInverse },
-  // Follow — quiet stateful text action (brand when idle, muted when
-  // following). 44pt hit target, no visible container.
-  followHit: {
-    minWidth: ACTION_HEIGHT,
-    height: ACTION_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center' },
-  followText: {
+  followBtnFollowing: {
+    backgroundColor: colors.background,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border },
+  // Message — the parallel commerce action, hairline outline only.
+  messageBtn: {
+    backgroundColor: colors.background,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border },
+  actionBtnText: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   // Overflow — transparent 44pt hit target, glyph only.

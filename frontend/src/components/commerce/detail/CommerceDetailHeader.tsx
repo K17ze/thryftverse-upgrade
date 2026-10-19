@@ -10,7 +10,9 @@ import Reanimated, {
   type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, PressScale } from '../../../theme/designTokens';
+import { Space, PressScale, HitSlop } from '../../../theme/designTokens';
+import { IconSize } from '../../../theme/iconTokens';
+import { AppIcon } from '../../common/AppIcon';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 
@@ -103,12 +105,17 @@ export function CommerceDetailHeader({
       <View style={styles.row}>
         <Pressable
           onPress={onBack}
-          hitSlop={12}
+          hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           accessibilityLabel="Go back"
           accessibilityRole="button"
           style={({ pressed }) => [styles.hitTarget, pressed && styles.pressed]}
         >
-          <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
+          <AppIcon
+            name="chevron-back"
+            size={IconSize.lg}
+            color={colors.textPrimary}
+            decorative
+          />
         </Pressable>
 
         {title ? (
@@ -126,12 +133,17 @@ export function CommerceDetailHeader({
         {rightAction ? (
           <Pressable
             onPress={rightAction.onPress}
-            hitSlop={12}
+            hitSlop={{ top: HitSlop.around(IconSize.standard), bottom: HitSlop.around(IconSize.standard), left: 12, right: 12 }}
             accessibilityLabel={rightAction.label}
             accessibilityRole="button"
             style={({ pressed }) => [styles.hitTarget, pressed && styles.pressed]}
           >
-            <Ionicons name={rightAction.icon} size={22} color={colors.textPrimary} />
+            <AppIcon
+              name={rightAction.icon}
+              size={IconSize.standard}
+              color={colors.textPrimary}
+              decorative
+            />
           </Pressable>
         ) : (
           <View style={styles.hitTarget} />

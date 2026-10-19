@@ -36,6 +36,7 @@ import {
   type ConnectedAccount,
 } from '../services/accountApi';
 import { RootStackParamList } from '../navigation/types';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { readerLocale } from '../utils/readerLocale';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ConnectedAccounts'>;
@@ -66,6 +67,7 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t: ts } = useAppTranslation('settings');
 
   const [accounts, setAccounts] = React.useState<ConnectedAccount[]>([]);
   const [hasPassword, setHasPassword] = React.useState(false);
@@ -89,7 +91,7 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
       setAccounts(data.accounts);
       setHasPassword(data.hasPassword);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load connected accounts');
+      setError(err instanceof Error ? err.message : ts('connectedAccounts.loadFailed'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -104,20 +106,20 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
     const meta = getProviderMeta(account.provider, colors);
     setConfirmSheet({
       visible: true,
-      title: `Unlink ${meta.label}?`,
-      message: `You'll no longer be able to sign in with ${meta.label}. Ensure you have another way to access your account.`,
-      confirmLabel: 'Unlink',
+      title: ts('connectedAccounts.unlinkConfirmTitle', { provider: meta.label }),
+      message: ts('connectedAccounts.unlinkConfirmBody', { provider: meta.label }),
+      confirmLabel: ts('connectedAccounts.unlink'),
       variant: 'danger',
       onConfirm: async () => {
         setUnlinkingId(account.id);
         try {
           await unlinkConnectedAccount(account.id);
           haptic.success();
-          show(`${meta.label} account unlinked`, 'success');
+          show(ts('connectedAccounts.unlinkedToast', { provider: meta.label }), 'success');
           await load();
         } catch (err) {
           haptic.error();
-          show(err instanceof Error ? err.message : 'Failed to unlink account', 'error');
+          show(err instanceof Error ? err.message : ts('connectedAccounts.unlinkFailed'), 'error');
         } finally {
           setUnlinkingId(null);
         }
@@ -128,7 +130,7 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
   if (isLoading) {
     return (
       <FlagshipScreen
-        header={<FlagshipHeader title="Connected Accounts" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={ts('connectedAccounts.title')} onBack={() => navigation.goBack()} />}
         scrollEnabled={false}
       >
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -140,7 +142,7 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Connected Accounts" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={ts('connectedAccounts.title')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
     >
       <ScrollView
@@ -151,15 +153,15 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
         {error ? (
           <EmptyState
             icon="offline"
-            title="Couldn't load accounts"
+            title={ts('connectedAccounts.loadErrorTitle')}
             subtitle={error}
-            ctaLabel="Retry"
+            ctaLabel={ts('connectedAccounts.retry')}
             onCtaPress={() => { setIsLoading(true); void load(); }}
           />
         ) : (
           <SettingsSection
-            title="Sign-in methods"
-            description={`Manage the third-party accounts you use to sign in. Unlink an account as long as you have another way to access your Thryftverse account.\n${accounts.length > 0 ? `${accounts.length} connected account${accounts.length !== 1 ? 's' : ''}` : 'Email and password'}`}
+            title={ts('connectedAccounts.sectionTitle')}
+            description={`${ts('connectedAccounts.sectionDescription')}\n${accounts.length > 0 ? ts('connectedAccounts.countConnected', { count: accounts.length }) : ts('connectedAccounts.emailAndPassword')}`}
           >
             {/* Email/password status is server-sourced (`hasPassword`). There
                 is no add-password route — ChangePassword requires a current
@@ -167,15 +169,15 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
                 dead CTA. */}
             <SettingsRow
               icon="mail"
-              title="Email and password"
-              subtitle={hasPassword ? 'Active' : 'Not set — add one'}
+              title={ts('connectedAccounts.emailAndPassword')}
+              subtitle={hasPassword ? ts('connectedAccounts.emailPasswordActive') : ts('connectedAccounts.emailPasswordNotSet')}
               isLast={accounts.length === 0}
             />
             {accounts.length === 0 ? (
               <SettingsRow
                 icon="link"
-                title="No connected accounts"
-                subtitle="Connect Google, Apple, or Facebook from the sign-in screen"
+                title={ts('connectedAccounts.noneConnected')}
+                subtitle={ts('connectedAccounts.noneConnectedHint')}
                 isLast
               />
             ) : (
@@ -189,12 +191,12 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
                     icon={meta.icon}
                     iconColor={meta.color}
                     title={meta.label}
-                    subtitle={account.providerEmail ?? `Linked ${formatDate(account.linkedAt)}`}
-                    value={account.providerEmail ? `Linked ${formatDate(account.linkedAt)}` : undefined}
+                    subtitle={account.providerEmail ?? ts('connectedAccounts.linkedAt', { date: formatDate(account.linkedAt) })}
+                    value={account.providerEmail ? ts('connectedAccounts.linkedAt', { date: formatDate(account.linkedAt) }) : undefined}
                     isLast={isLast}
                   >
                     <AppButton
-                      title={isUnlinking ? 'Unlinking…' : 'Unlink'}
+                      title={isUnlinking ? ts('connectedAccounts.unlinking') : ts('connectedAccounts.unlink')}
                       onPress={() => { haptic.light(); handleUnlink(account); }}
                       variant="secondary"
                       size="sm"
@@ -210,8 +212,8 @@ export default function ConnectedAccountsScreen({ navigation }: Props) {
         <SettingsInfoBanner
           tone="info"
           icon="lock"
-          title="Account safety"
-          description="For your security, you must keep at least one way to sign in. You cannot unlink your last connected account without a password."
+          title={ts('connectedAccounts.safetyTitle')}
+          description={ts('connectedAccounts.safetyBody')}
         />
 
         <View style={{ height: Space.xxl }} />

@@ -2,8 +2,6 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
-import { IconSize } from '../../theme/designTokens';
-import { AppIcon } from '../common/AppIcon';
 import { AppIconButton } from '../common/AppIconButton';
 import type { BrowseStyles } from './browseStyles';
 import type { GridDensity } from '../../hooks/browse/useBrowseGridDensity';
@@ -28,7 +26,7 @@ export function BrowseHeader({
 
   return (
     <>
-      {/* Heavy Typography Header */}
+      {/* Search and layout stay reachable while the feed controls scroll. */}
       <View style={styles.header}>
         {/* BrowseScreen is the Explore tab's root screen, where there is nothing
             to go back to and a back button would sit inert in the chrome. It is
@@ -41,8 +39,12 @@ export function BrowseHeader({
             accessibilityLabel="Go back"
           />
         ) : (
-          <View />
+          null
         )}
+        <View style={styles.titleContainer}>
+          <Text style={styles.hugeTitle} accessibilityRole="header" numberOfLines={2}>{title}</Text>
+          <Text style={styles.itemCountText} accessibilityLiveRegion="polite">{backendLoading ? 'Loading…' : `${displayCount} items`}</Text>
+        </View>
         <View style={styles.headerActions}>
           <AppIconButton
             name={gridDensity === 'comfortable' ? 'grid-outline' : 'grid'}
@@ -58,13 +60,6 @@ export function BrowseHeader({
         </View>
       </View>
 
-      <View style={styles.titleContainer}>
-        <Text style={styles.hugeTitle} accessibilityRole="header">{title}</Text>
-        <View style={styles.itemCountPill} accessibilityLiveRegion="polite" accessibilityLabel={backendLoading ? 'Loading items' : `${displayCount} items`}>
-          <AppIcon name="bag-handle-outline" size={IconSize.micro} color="textMuted" accessible={false} />
-          <Text style={styles.itemCountText}>{backendLoading ? 'Loading…' : `${displayCount} items`}</Text>
-        </View>
-      </View>
     </>
   );
 }

@@ -73,6 +73,11 @@
     }
   },
   "home": {
+    "context": {
+      "priceDrop": "Harga turun",
+      "sizeMatch": "Ukuran {{size}}",
+      "following": "Mengikuti"
+    },
     "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "Untuk Anda",
@@ -1347,6 +1352,13 @@
     }
   },
   "conversationalSearch": {
+    "assistant": {
+      "noMatch": "Aku tidak bisa menangkap kata kunci spesifik dari itu. Coba deskripsikan item, merek, ukuran, atau rentang harga — misalnya \"denim Levi's vintage di bawah £50\".",
+      "matched": "Aku menemukan kata kunci ini:\n{{summary}}\n\nKetuk \"{{action}}\" untuk melihat hasilnya, atau persempit di bawah."
+    },
+    "summary": {
+      "none": "Tidak ada kata kunci spesifik yang cocok"
+    },
     "header": {
       "title": "Tanya Thryftverse"
     },
@@ -1928,28 +1940,28 @@
   },
   "creator": {
     "effects": {
-      "title": "Efek",
-      "closeHint": "Menutup panel efek",
-      "done": "Selesai",
-      "doneHint": "Tutup panel efek",
-      "styleEntry": "Efek gaya",
-      "styleEntryHint": "Telusuri efek foto",
-      "rail": "Preset filter",
-      "railHint": "Geser ke samping untuk melihat filter. Tekan dan tahan untuk membandingkan dengan aslinya.",
-      "intensity": "Intensitas filter",
-      "intensityHint": "Mengatur intensitas filter",
-      "none": "Tanpa filter",
-      "noneHint": "Menghapus filter yang diterapkan",
-      "thumbLabel": "Pratinjau filter {{name}}",
-      "thumbHint": "Menerapkan filter {{name}} ke foto Anda",
-      "auto": "Otomatis",
-      "applied": "Diterapkan",
-      "autoLabel": "Koreksi warna otomatis",
-      "autoRemoveHint": "Menghapus koreksi warna otomatis",
-      "autoApplyHint": "Terapkan koreksi warna dengan satu ketukan",
-      "empty": "Pilih foto"
-    },
-    "adjust": {
+     "title": "Efek",
+     "closeHint": "Menutup panel efek",
+     "done": "Selesai",
+     "doneHint": "Tutup panel efek",
+     "styleEntry": "Efek gaya",
+     "styleEntryHint": "Telusuri efek foto",
+     "rail": "Preset filter",
+     "railHint": "Geser ke samping untuk melihat filter. Tekan dan tahan untuk membandingkan dengan aslinya.",
+     "intensity": "Intensitas filter",
+     "intensityHint": "Mengatur intensitas filter",
+     "none": "Tanpa filter",
+     "noneHint": "Menghapus filter yang diterapkan",
+     "thumbLabel": "Pratinjau filter {{name}}",
+     "thumbHint": "Menerapkan filter {{name}} ke foto Anda",
+     "auto": "Otomatis",
+     "applied": "Diterapkan",
+     "autoLabel": "Koreksi warna otomatis",
+     "autoRemoveHint": "Menghapus koreksi warna otomatis",
+     "autoApplyHint": "Terapkan koreksi warna dengan satu ketukan",
+     "empty": "Pilih foto"
+  },
+   "adjust": {
       "exposure": "Eksposur",
       "contrast": "Kontras",
       "saturation": "Saturasi",
@@ -2089,6 +2101,12 @@
       "sessionExpired": "Anda keluar — sesi Anda berakhir. Masuk lagi untuk melanjutkan.",
       "dismissError": "Tutup error",
       "dismissErrorHint": "Menghapus error masuk sehingga Anda bisa mencoba lagi."
+    },
+    "landing": {
+      "headline": "Resale bertemu investasi.",
+      "support": "Penjual independen, lelang langsung, kepemilikan bersama.",
+      "devBypass": "Masuk pengembang (seed_u1)",
+      "devBypassHint": "Masuk sebagai akun pengembang bawaan untuk pengujian antarmuka"
     },
     "legal": {
       "terms": "ketentuan",

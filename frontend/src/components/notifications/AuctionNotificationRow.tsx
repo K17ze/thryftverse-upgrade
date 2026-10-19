@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import {
   NotificationRowBase,
@@ -37,22 +38,36 @@ export interface AuctionNotificationRowProps {
 }
 
 interface AuctionVisual {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IoniconsGlyphName;
   accentKey: 'dangerText' | 'successText' | 'warningText';
   urgencyLabel: string;
   actionLabel: string;
 }
 
-function resolveAuctionVisual(eventType: NotificationEventV2['eventType']): AuctionVisual {
+/** The app's namespaced t — keys resolve against the notifications
+ *  namespace (plus common), not the legacy flat translation namespace. */
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
+
+function resolveAuctionVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): AuctionVisual {
+  const urgency = (key: string) => String(t(`rows.auction.${key}`));
+  const action = (key: string) => String(t(`actions.${key}`));
   switch (eventType) {
     case 'auction_outbid':
-      return { icon: 'trending-up-outline', accentKey: 'dangerText', urgencyLabel: 'Outbid', actionLabel: 'Bid again' };
+      return { icon: 'trending-up-outline', accentKey: 'dangerText', urgencyLabel: urgency('outbid'), actionLabel: action('bidAgain') };
     case 'auction_won':
-      return { icon: 'trophy-outline', accentKey: 'successText', urgencyLabel: 'Auction won', actionLabel: 'Complete purchase' };
+      return { icon: 'trophy-outline', accentKey: 'successText', urgencyLabel: urgency('won'), actionLabel: action('completePurchase') };
     case 'auction_ending_soon':
-      return { icon: 'time-outline', accentKey: 'warningText', urgencyLabel: 'Ending soon', actionLabel: 'Place bid' };
+      return { icon: 'time-outline', accentKey: 'warningText', urgencyLabel: urgency('endingSoon'), actionLabel: action('placeBid') };
+    case 'live_outbid':
+      // A live-lot outbid routes to the live session, not AuctionDetail —
+      // the action label names the real destination.
+      return { icon: 'flash-outline', accentKey: 'dangerText', urgencyLabel: urgency('outbid'), actionLabel: action('bidAgain') };
+    case 'auction_prebid':
+      return { icon: 'bookmark-outline', accentKey: 'warningText', urgencyLabel: urgency('prebid'), actionLabel: action('viewAuction') };
+    case 'auction_bid_retracted':
+      return { icon: 'return-down-back-outline', accentKey: 'warningText', urgencyLabel: urgency('bidRetracted'), actionLabel: action('viewAuction') };
     default:
-      return { icon: 'flag-outline', accentKey: 'warningText', urgencyLabel: 'Auction update', actionLabel: 'View auction' };
+      return { icon: 'flag-outline', accentKey: 'warningText', urgencyLabel: urgency('update'), actionLabel: action('viewAuction') };
   }
 }
 
@@ -66,14 +81,15 @@ export function AuctionNotificationRow({
   accessibilityActions,
   onAccessibilityAction }: AuctionNotificationRowProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const { currencySymbol } = useFormattedPrice();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const visual = useMemo(() => resolveAuctionVisual(event.eventType), [event.eventType]);
+  const visual = useMemo(() => resolveAuctionVisual(event.eventType, t), [event.eventType, t]);
   const accentColor = colors[visual.accentKey] ?? colors.brand;
   const isUnread = !event.readAt;
 
-  const objectLabel = event.objectRef?.label ?? 'this auction';
+  const objectLabel = event.objectRef?.label ?? t('rows.auction.theAuction');
   const objectImage = event.objectRef?.imageUrl ?? event.imageUrl ?? undefined;
 
   // Structured bid data from the payload — never from prose text.
@@ -86,24 +102,27 @@ export function AuctionNotificationRow({
     : minimumNextBid != null
       ? `${currency}${minimumNextBid.toFixed(2)}`
       : null;
-  const bidPrefix = currentBid != null ? 'Current bid' : minimumNextBid != null ? 'Next bid' : null;
+  const bidPrefix = currentBid != null
+    ? t('rows.auction.currentBid')
+    : minimumNextBid != null
+      ? t('rows.auction.nextBid')
+      : null;
 
   // Deduplicate title vs body: Avoid repeating "Auction won" in both lines.
   const titleText = event.title || visual.urgencyLabel;
   const rawBody = event.body?.trim();
   const description = rawBody && rawBody !== titleText
     ? rawBody
-    : objectLabel && objectLabel !== 'this auction'
+    : objectLabel && objectLabel !== t('rows.auction.theAuction')
       ? objectLabel
-      : event.objectRef?.label ?? 'Auction update';
+      : event.objectRef?.label ?? t('rows.auction.update');
 
-  const accessibilityLabel = `${isUnread ? 'Unread. ' : ''}${event.requiresAction ? 'Action required. ' : ''}${titleText} on ${objectLabel}${bidAmount ? `. ${bidPrefix} ${bidAmount}` : ''}. ${time}${event.requiresAction ? `. Button: ${visual.actionLabel}` : ''}`;
+  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.requiresAction ? t('a11y.actionRequired') : ''}${event.actorRef?.displayName ? `${event.actorRef.displayName}. ` : ''}${titleText} on ${objectLabel}${bidAmount ? `. ${bidPrefix} ${bidAmount}` : ''}. ${time}${event.requiresAction ? `. ${t('a11y.button', { label: visual.actionLabel })}` : ''}`;
 
   const leading = (
     <NotificationStatusIcon
       icon={visual.icon}
       accentColor={accentColor}
-      size={24}
     />
   );
 

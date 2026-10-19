@@ -1,4 +1,6 @@
 import React from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { View, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
@@ -9,6 +11,7 @@ import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../../AnimatedPressable';
 import { CommerceDetailIdentity } from './CommerceDetailIdentity';
 import type { Listing } from '../../../services/listingsApi';
+import { resolveSizeGuide } from '../../../domain/sizeGuide';
 
 /**
  * Editorial identity block — title, condition chip, attribute row,
@@ -26,7 +29,6 @@ export interface CommerceIdentityBlockProps {
   hasDiscount: boolean;
   discountPercent: number | null;
   secondaryLine: string | undefined;
-  interestSignal: string | undefined;
   priceIzeText: string | null;
   attributeLine: string;
   socialProofLine: string | undefined;
@@ -34,6 +36,7 @@ export interface CommerceIdentityBlockProps {
   isCompactScreen: boolean;
   onConditionPress: () => void;
   onSizeGuidePress: () => void;
+  onPriceDetailsPress: () => void;
 }
 
 export function CommerceIdentityBlock({
@@ -44,7 +47,6 @@ export function CommerceIdentityBlock({
   hasDiscount,
   discountPercent,
   secondaryLine,
-  interestSignal,
   priceIzeText,
   attributeLine,
   socialProofLine,
@@ -52,9 +54,11 @@ export function CommerceIdentityBlock({
   isCompactScreen,
   onConditionPress,
   onSizeGuidePress,
+  onPriceDetailsPress,
 }: CommerceIdentityBlockProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const hasSizeGuide = !!item.size && resolveSizeGuide(item.category) !== null;
 
   return (
     <View style={styles.editorialIdentityChapter}>
@@ -67,19 +71,24 @@ export function CommerceIdentityBlock({
         primaryValue={formattedPrice}
         originalValue={hasDiscount && formattedOriginal ? formattedOriginal : undefined}
         discountBadge={hasDiscount && discountPercent ? `-${Math.round(discountPercent)}%` : undefined}
-        secondaryLine={secondaryLine}
-        interestSignal={interestSignal}
       />
 
-      {/* ── Consolidated attribute row ──
-          Condition chip, size/category, social proof, and izeText
-          in one composed row — replaces the former 3 separate thin
-          metadata lines (socialProofLine, attributeRow, izeText)
-          that created label-everything disease. Per AGENTS.md §4:
-          "Real apps show less: the object is the label." Per 2026
-          PDP research: "The first viewport normally uses no more
-          than three type sizes and one eyebrow." */}
-      {(attributeLine || socialProofLine || priceIzeText) ? (
+      {secondaryLine ? (
+        <AnimatedPressable onPress={onPriceDetailsPress} style={styles.priceDetailsRow}
+          accessibilityRole="button" accessibilityLabel={`Price breakdown, ${secondaryLine}`}
+          accessibilityHint="Shows item price, fees and shipping details" scaleValue={0.98} hapticFeedback="light">
+          <Text style={[styles.priceDetailsText, { color: colors.textSecondary }]}>{secondaryLine}</Text>
+          <AppIcon
+            name="chevron-forward"
+            size={IconSize.sm}
+            color={colors.textMuted}
+            decorative
+          />
+        </AnimatedPressable>
+      ) : null}
+
+      {/* Condition and dimensions wrap independently of demand and price. */}
+      {(item.condition || attributeLine) ? (
         <View style={styles.attributeRow}>
           <View style={styles.attributeLeftCluster}>
             {/* Condition chip — condition gets a distinct visual
@@ -107,31 +116,21 @@ export function CommerceIdentityBlock({
                 <Text style={[styles.conditionChipText, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>
                   {item.condition}
                 </Text>
-                <Ionicons name="information-circle-outline" size={14} color={colors.textMuted} />
+                <AppIcon
+                  name="information-circle-outline"
+                  size={IconSize.xs}
+                  color={colors.textMuted}
+                  decorative
+                />
               </AnimatedPressable>
             ) : null}
-            {(() => {
-              const remaining = [
-                item.size && `Size ${item.size}`,
-                item.category,
-              ].filter(Boolean).join(' · ');
-              return remaining ? (
-                <Text style={[styles.attributeText, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={2}>
-                  {remaining}
-                </Text>
-              ) : null;
-            })()}
-            {/* Social proof — truthful engagement signals (active
-                offers, views) rendered as a quiet trailing element
-                in the same row. Only included when the backend
-                provides positive counts — never fabricated. */}
-            {socialProofLine ? (
-              <Text style={[styles.socialProofInline, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={2}>
-                · {socialProofLine}
+            {attributeLine ? (
+              <Text style={[styles.attributeText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
+                {attributeLine}
               </Text>
             ) : null}
           </View>
-          {item.size && (
+          {hasSizeGuide && (
             <AnimatedPressable
               onPress={onSizeGuidePress}
               hitSlop={8}
@@ -149,11 +148,15 @@ export function CommerceIdentityBlock({
         </View>
       ) : null}
 
+      {socialProofLine ? <Text style={[styles.socialProofInline, { color: colors.textMuted }]}>
+        {socialProofLine}
+      </Text> : null}
+
       {/* izeText — quiet 1ZE-equivalent value on its own line
           below the attribute row. Kept separate because it is a
           price-adjacent fact, not an attribute. */}
       {priceIzeText ? (
-        <Text style={[styles.izeText, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={2}>
+        <Text style={[styles.izeText, { color: colors.textSecondary }]} maxFontSizeMultiplier={2}>
           {priceIzeText}
         </Text>
       ) : null}
@@ -187,7 +190,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    flexShrink: 1,
+    flex: 1,
+    flexWrap: 'wrap',
   },
   // Condition chip — condition gets a distinct visual treatment
   // (small surface-alt pill) instead of blending into muted text.
@@ -231,26 +235,34 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexShrink: 0,
   },
   quietTextTarget: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center',
+  },
+  priceDetailsRow: {
+    flexDirection: 'row', alignItems: 'center', gap: Space.sm,
+    minHeight: Control.row, marginHorizontal: Space.md, marginTop: -Space.sm, marginBottom: Space.xs,
+  },
+  priceDetailsText: {
+    flex: 1, fontFamily: FontFamily.regular,
+    fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight,
   },
   izeText: {
     fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.medium,
     paddingHorizontal: Space.md,
     paddingBottom: Space.sm,
     letterSpacing: TypographyV2.meta.letterSpacing,
     fontVariant: ['tabular-nums'],
   },
-  // ── Social proof inline ──
-  // Quiet trailing element inside the attribute row's left cluster.
-  // Muted, single line, prefixed with "·" so it reads as a continuation
-  // of the attribute line rather than a separate metadata fragment.
+  // Demand has its own wrapping line so it cannot squeeze product facts.
   socialProofInline: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: FontFamily.regular,
     letterSpacing: TypographyV2.meta.letterSpacing,
     flexShrink: 1,
+    paddingHorizontal: Space.md,
+    paddingBottom: Space.sm,
   },
 });

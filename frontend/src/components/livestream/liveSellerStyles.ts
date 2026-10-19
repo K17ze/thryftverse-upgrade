@@ -33,7 +33,7 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.label.fontFamily,
     letterSpacing: TypographyV2.label.letterSpacing },
   titleInput: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderBottomWidth: Stroke.standard,
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -46,7 +46,7 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: Control.hit + Space.sm,
+    minHeight: Control.row + Space.sm,
     paddingVertical: Space.xs,
     borderBottomWidth: StyleSheet.hairlineWidth },
   lotSelectThumb: {
@@ -59,7 +59,7 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center' },
   lotSelectInfo: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   lotSelectTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
@@ -87,7 +87,7 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     textAlign: 'center' },
   goLiveBtn: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -143,7 +143,7 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: Radius.md },
   lotPanelInfo: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   lotPanelTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
@@ -171,7 +171,7 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm },
   lotActionBtn: {
     flex: 1,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -179,7 +179,7 @@ export const createSellerStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   lotActionGhost: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.md,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,

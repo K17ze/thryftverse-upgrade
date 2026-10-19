@@ -7,6 +7,8 @@ import { createApiError, ledgerTablesAvailable, type DbQueryable } from '../lib/
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
 import { postAuctionSettlementLedgerEntries } from '../lib/workerRuntime.js';
 import { advanceSecondChanceOffer } from '../workers/handlers/auctionSweepHandler.js';
+import { appendAuctionOutboxEvent } from '../lib/auctionOutbox.js';
+import { drainAuctionOutboxAfterCommit } from '../workers/handlers/auctionOutboxDrainHandler.js';
 import { getSellerReach } from '../lib/sellerReach.js';
 import { isPostgresUniqueViolation } from '../lib/walletMoneyPath.js';
 import { cancelOrderOnReservationExpiry } from '../lib/commerceCheckoutLifecycle.js';
@@ -98,6 +100,13 @@ type AuctionLifecycleRouteDependencies = {
       };
     }
   ) => Promise<void>;
+  /**
+   * Post-commit drain of the auction_outbox rows staged by the
+   * second-chance routes (T2/R3). Defaults to the real drain worker;
+   * never throws — a failure leaves rows pending for the next scheduled
+   * sweep tick. Tests inject a stub to stay hermetic.
+   */
+  drainAuctionOutbox?: (context: string) => Promise<void>;
 };
 
 // ── Auction lifecycle endpoints ──────────────────────────────────
@@ -435,7 +444,13 @@ export const registerAuctionLifecycleRoutes = ({
   queueUserNotification,
   createAuctionPaymentIntent: injectedCreateIntent,
   onAuctionSettled: injectedOnAuctionSettled,
+  drainAuctionOutbox: injectedDrainAuctionOutbox,
 }: AuctionLifecycleRouteDependencies) => {
+
+// Post-commit auction_outbox drain — injected in tests, the real
+// deduplicating worker in production.
+const drainAuctionOutbox =
+  injectedDrainAuctionOutbox ?? drainAuctionOutboxAfterCommit;
 
 // Canonical payment-intent creation reuses the deployed
 // POST /payments/intents route verbatim: compliance profile, country
@@ -567,8 +582,11 @@ const runVerifiedAuctionSettlement = async (
 // lost (network timeout), the outcome is ambiguous — the bid may or may
 // not have been placed. This endpoint resolves the ambiguity by looking
 // up the bid by its idempotency key. Returns:
-//   - 200 { ok: true, status: 'acknowledged', bid }
+//   - 200 { ok: true, status: 'acknowledged', bid, auction }
 //   - 404 { ok: false, status: 'safe_to_retry' }
+// `auction.extended` replays the stored response's per-bid flag so the
+// reconciled bidder learns truthfully whether their own bid extended
+// the close; `endsAt`/`extensionCount` are the live authoritative values.
 app.get('/users/me/auction-bids/lookup-by-key/:idempotencyKey', async (request, reply) => {
   if (!request.authUser) {
     reply.code(401);
@@ -591,12 +609,16 @@ app.get('/users/me/auction-bids/lookup-by-key/:idempotencyKey', async (request, 
     retracted_at: string | null;
     retracted_reason: string | null;
     created_at: string;
+    auction_ends_at: string;
+    extension_count: number | null;
   }>(
-    `SELECT id, auction_id, bidder_id, amount_gbp,
-            is_proxy, max_bid_gbp, idempotency_key, created_at,
-            retracted_at, retracted_reason
-     FROM auction_bids
-     WHERE bidder_id = $1 AND idempotency_key = $2
+    `SELECT b.id, b.auction_id, b.bidder_id, b.amount_gbp,
+            b.is_proxy, b.max_bid_gbp, b.idempotency_key, b.created_at,
+            b.retracted_at, b.retracted_reason,
+            a.ends_at AS auction_ends_at, a.extension_count
+     FROM auction_bids b
+     JOIN auctions a ON a.id = b.auction_id
+     WHERE b.bidder_id = $1 AND b.idempotency_key = $2
      LIMIT 1`,
     [bidderId, idempotencyKey],
   );
@@ -607,6 +629,24 @@ app.get('/users/me/auction-bids/lookup-by-key/:idempotencyKey', async (request, 
   }
 
   const row = result.rows[0];
+
+  // Extended-bidding echo — the stored idempotent response carries the
+  // `extended` flag the original 201 computed, so a reconciled bid can
+  // answer "did MY bid extend the close" truthfully instead of guessing
+  // from the current extension count. Bids without a stored response
+  // (pre-idempotency writes) report extended: false — never claimed.
+  const stored = await db.query<{
+    response_body: { auction?: { extended?: boolean } } | null;
+  }>(
+    `SELECT response_body
+     FROM auction_transaction_idempotency
+     WHERE user_id = $1 AND auction_id = $2 AND operation_type = 'bid'
+       AND idempotency_key = $3
+     LIMIT 1`,
+    [bidderId, row.auction_id, `bid:${idempotencyKey}`],
+  );
+  const storedAuction = stored.rows[0]?.response_body?.auction;
+
   return {
     ok: true as const,
     status: 'acknowledged' as const,
@@ -619,6 +659,13 @@ app.get('/users/me/auction-bids/lookup-by-key/:idempotencyKey', async (request, 
       retractedAt: row.retracted_at,
       retractedReason: row.retracted_reason,
       createdAt: row.created_at,
+    },
+    auction: {
+      // Current authoritative close/count from the auctions row; the
+      // per-bid `extended` attribution comes from the stored response.
+      endsAt: row.auction_ends_at,
+      extensionCount: row.extension_count ?? 0,
+      extended: storedAuction?.extended === true,
     },
   };
 });
@@ -1800,21 +1847,36 @@ app.post('/auctions/:auctionId/second-chance/accept', async (request, reply) => 
       [auctionId, newDeadline, userId, offeredBid.id, Number(offeredBid.amount_gbp)],
     );
 
+    // Stage the fan-out INSIDE the transaction (T2/R3): a rollback takes
+    // the event with it, and a crash between COMMIT and drain is recovered
+    // by the next drain invocation. Keyed by the accepted bid row so this
+    // emission never collapses against the original winner's.
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auctionId,
+      eventType: 'auction.awaiting_payment',
+      deduplicationKey: `rt:auction.awaiting_payment:${auctionId}:${offeredBid.id}`,
+      actorId: userId,
+      delivery: {
+        delivery: 'realtime',
+        topic: `auction:${auctionId}`,
+        type: 'auction.awaiting_payment',
+        event: {
+          auctionId,
+          listingId: auction.listing_id,
+          winnerBidderId: userId,
+          paymentDeadlineAt: newDeadline,
+          reason: 'second_chance_accepted',
+        },
+        seq: true,
+        version: 1,
+      },
+    });
+
     await client.query('COMMIT');
 
-    publishRealtimeEvent({
-      topic: `auction:${auctionId}`,
-      type: 'auction.awaiting_payment',
-      payload: {
-        auctionId,
-        listingId: auction.listing_id,
-        winnerBidderId: userId,
-        paymentDeadlineAt: newDeadline,
-        reason: 'second_chance_accepted',
-      },
-      seq: true,
-      version: 1,
-    });
+    // Committed — deliver staged outbox rows now (latency). Failure is
+    // non-fatal: the next auction sweep tick drains whatever is pending.
+    await drainAuctionOutbox('second_chance_accept');
 
     return {
       ok: true,
@@ -1890,6 +1952,9 @@ app.post('/auctions/:auctionId/second-chance/decline', async (request, reply) =>
     // Record the decline and advance the chain — identical semantics to the
     // sweep's pass 3, applied inline so the next bidder is offered (or the
     // item relisted) immediately rather than on the next sweep interval.
+    // Emits nothing directly (T2/R3): the offer/relist realtime + user
+    // notifications are staged as auction_outbox rows on `client`, so a
+    // rollback retracts them with the advance.
     const advance = await advanceSecondChanceOffer({
       client,
       auction: {
@@ -1900,10 +1965,14 @@ app.post('/auctions/:auctionId/second-chance/decline', async (request, reply) =>
       },
       excludeBidderId: userId,
       reason: 'second_chance_declined',
-      notify: queueUserNotification,
+      actorId: userId,
     });
 
     await client.query('COMMIT');
+
+    // Committed — deliver the staged offer/relist notifications now; a
+    // drain failure leaves them pending for the next sweep tick.
+    await drainAuctionOutbox('second_chance_decline');
 
     return {
       ok: true,

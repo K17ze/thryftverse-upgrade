@@ -3,6 +3,7 @@ import type { ThemeColors } from '../../theme/ThemeContext';
 import { AppInput } from '../ui/AppInput';
 import { CollapsibleStep } from './CollapsibleStep';
 import type { BotBuilderStyles } from './botBuilderStyles';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Step 2: Identity (collapsible, shown after Step 1 has content) ──
 
@@ -32,11 +33,12 @@ export function IdentityStep({
   colors: ThemeColors;
   styles: BotBuilderStyles;
 }) {
+  const { t } = useAppTranslation('agents');
   return (
     <CollapsibleStep
       stepNumber={2}
-      title="Identity"
-      detail="What people will see in chat."
+      title={t('builder.steps.identity')}
+      detail={t('builder.steps.identityDetail')}
       complete={complete}
       open={open}
       onToggle={onToggle}
@@ -44,34 +46,34 @@ export function IdentityStep({
       styles={styles}
     >
       <AppInput
-        label="Name"
+        label={t('builder.fields.name')}
         value={name}
         onChangeText={onNameChange}
-        placeholder="e.g. Archive stylist"
+        placeholder={t('builder.fields.namePlaceholder')}
         maxLength={40}
         errorText={nameError}
-        accessibilityLabel="Agent name"
+        accessibilityLabel={t('builder.fields.nameA11y')}
       />
       <AppInput
-        label="Short description"
+        label={t('builder.fields.shortDescription')}
         value={description}
         onChangeText={onDescriptionChange}
-        placeholder="What can this agent help with?"
+        placeholder={t('builder.fields.descriptionPlaceholder')}
         multiline
         maxLength={240}
         inputContainerStyle={styles.multilineShort}
         inputStyle={styles.multilineInput}
-        accessibilityLabel="Agent description"
+        accessibilityLabel={t('builder.fields.descriptionA11y')}
       />
       <AppInput
-        label="Command hint"
+        label={t('builder.fields.commandHint')}
         value={commandHint}
         onChangeText={onCommandHintChange}
         placeholder="/ask"
         maxLength={20}
         autoCapitalize="none"
         autoCorrect={false}
-        accessibilityLabel="Agent command hint"
+        accessibilityLabel={t('builder.fields.commandHintA11y')}
       />
     </CollapsibleStep>
   );

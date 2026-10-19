@@ -10,6 +10,7 @@ import { useStore } from '../../store/useStore';
 import type { User } from '../../store/useStore';
 import type { Conversation } from '../../domain';
 import { fetchGroupSettingsFromApi } from '../../services/chatApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   buildParticipantAvatarLookup,
   buildParticipantNameLookup,
@@ -34,6 +35,7 @@ export interface GroupMembersDataResult {
 }
 
 export function useGroupMembersData(conversationId: string): GroupMembersDataResult {
+  const { t } = useAppTranslation('groups');
   const conversations = useStore((state) => state.conversations);
   const currentUser = useStore((state) => state.currentUser);
 
@@ -92,8 +94,19 @@ export function useGroupMembersData(conversationId: string): GroupMembersDataRes
 
   // Determine roles from memberRoles / ownerId
   const members = useMemo(
-    () => deriveGroupMembers(conversation, currentUser?.id, currentUser?.avatar, participantNameLookup, participantAvatarLookup, participantUsernameLookup),
-    [conversation, currentUser?.id, currentUser?.avatar, participantNameLookup, participantAvatarLookup, participantUsernameLookup]
+    () => deriveGroupMembers(
+      conversation,
+      currentUser?.id,
+      currentUser?.avatar,
+      participantNameLookup,
+      participantAvatarLookup,
+      participantUsernameLookup,
+      {
+        you: t('members.you'),
+        unknownUser: (id) => t('members.unknownUser', { suffix: id.slice(-6) }),
+      },
+    ),
+    [conversation, currentUser?.id, currentUser?.avatar, participantNameLookup, participantAvatarLookup, participantUsernameLookup, t]
   );
 
   const filteredMembers = useMemo(

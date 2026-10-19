@@ -1,14 +1,36 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useCurrencyContext } from '../../context/CurrencyContext';
 import { toIze, formatIzeAmount, type SupportedCurrencyCode } from '../../utils/currency';
 
+/**
+ * Suggested minimum bid step for a given opening floor (display-currency
+ * units). Price-band ladder matching the marketplace convention — larger
+ * lots need larger steps. This is only a suggestion: the seller's chosen
+ * step (or this suggestion as the submitted default) is what the auction
+ * actually enforces via `min_increment_gbp`.
+ */
+export function suggestedBidIncrement(startingBid: number): number {
+  if (startingBid <= 0) return 5;
+  if (startingBid < 50) return 2;
+  if (startingBid < 200) return 5;
+  if (startingBid < 500) return 10;
+  if (startingBid < 2000) return 25;
+  return 50;
+}
+
 interface AuctionBidLadderPreviewProps {
   startingBid: number;
+  /** The minimum bid step that will be enforced on the live auction
+   *  (display-currency units). When omitted the suggested increment for
+   *  the opening floor is shown — the caller submits that same value, so
+   *  the rung can never promise a step the server will not enforce. */
+  minIncrement?: number;
   reservePrice?: number;
   buyNowPrice?: number;
   currencyCode: SupportedCurrencyCode | string;
@@ -16,6 +38,7 @@ interface AuctionBidLadderPreviewProps {
 
 export function AuctionBidLadderPreview({
   startingBid,
+  minIncrement,
   reservePrice,
   buyNowPrice,
   currencyCode,
@@ -24,15 +47,12 @@ export function AuctionBidLadderPreview({
   const { fxRates } = useCurrencyContext();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  // Calculate dynamic increment based on price band
-  const increment = useMemo(() => {
-    if (startingBid <= 0) return 5;
-    if (startingBid < 50) return 2;
-    if (startingBid < 200) return 5;
-    if (startingBid < 500) return 10;
-    if (startingBid < 2000) return 25;
-    return 50;
-  }, [startingBid]);
+  // The step that will actually be enforced — the seller's chosen value or
+  // the suggested default that is submitted alongside the auction.
+  const increment =
+    minIncrement != null && minIncrement > 0
+      ? minIncrement
+      : suggestedBidIncrement(startingBid);
 
   const nextBid = startingBid > 0 ? startingBid + increment : 0;
 
@@ -55,10 +75,10 @@ export function AuctionBidLadderPreview({
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <View style={styles.headerTitleWrap}>
-          <Ionicons name="podium-outline" size={16} color={colors.brand} />
+          <AppIcon name="podium-outline" size={IconSize.sm} color="brand" />
           <Text style={styles.headerTitle}>BID PROGRESSION LADDER</Text>
         </View>
-        <Text style={styles.headerSubtitle}>Simulation</Text>
+        <Text style={styles.headerSubtitle}>Preview</Text>
       </View>
 
       <View style={styles.ladderList}>
@@ -66,7 +86,7 @@ export function AuctionBidLadderPreview({
         <View style={styles.rungRow}>
           <View style={styles.rungIndicatorCol}>
             <View style={[styles.rungDot, styles.rungDotStart]}>
-              <Ionicons name="play" size={10} color={colors.textInverse} />
+              <AppIcon name="play" size={IconSize.micro} color="textInverse" />
             </View>
             <View style={styles.rungLine} />
           </View>
@@ -88,20 +108,20 @@ export function AuctionBidLadderPreview({
         <View style={styles.rungRow}>
           <View style={styles.rungIndicatorCol}>
             <View style={[styles.rungDot, styles.rungDotNext]}>
-              <Ionicons name="arrow-up" size={11} color={colors.textSecondary} />
+              <AppIcon name="arrow-up" size={IconSize.micro} color="textSecondary" />
             </View>
             <View style={styles.rungLine} />
           </View>
           <View style={styles.rungContent}>
             <View style={styles.rungLabelRow}>
               <Text style={styles.rungTitle}>Min Next Valid Bid</Text>
-              <Text style={styles.rungIncrementTag}>+{currencyCode} {increment}</Text>
+              <Text style={styles.rungIncrementTag}>+{currencyCode} {increment.toFixed(2)}</Text>
             </View>
             <View style={styles.rungValuesRow}>
               <Text style={styles.rungPrimaryValue}>
                 {nextBid > 0 ? `${currencyCode} ${nextBid.toFixed(2)}` : '—'}
               </Text>
-              <Text style={styles.rungNote}>Standard ladder increment</Text>
+              <Text style={styles.rungNote}>Minimum bid step</Text>
             </View>
           </View>
         </View>
@@ -110,9 +130,9 @@ export function AuctionBidLadderPreview({
         <View style={styles.rungRow}>
           <View style={styles.rungIndicatorCol}>
             <View style={[styles.rungDot, reservePrice ? styles.rungDotReserveActive : styles.rungDotReserveMuted]}>
-              <Ionicons
+              <AppIcon
                 name={reservePrice ? 'shield-checkmark' : 'shield-outline'}
-                size={11}
+                size={IconSize.micro}
                 color={reservePrice ? colors.brand : colors.textMuted}
               />
             </View>
@@ -139,7 +159,7 @@ export function AuctionBidLadderPreview({
           <View style={styles.rungRow}>
             <View style={styles.rungIndicatorCol}>
               <View style={[styles.rungDot, styles.rungDotBuyNow]}>
-                <Ionicons name="flash" size={11} color={colors.warning} />
+                <AppIcon name="flash" size={IconSize.micro} color={colors.warning} />
               </View>
             </View>
             <View style={styles.rungContent}>

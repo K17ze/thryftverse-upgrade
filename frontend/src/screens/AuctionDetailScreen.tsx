@@ -37,6 +37,11 @@ import {
 } from '../components/auctiondetail';
 import { useAuctionDetail } from '../hooks/useAuctionDetail';
 import { useAuctionDetailPresentation } from '../hooks/auctiondetail';
+import {
+  fetchAuctionBidTerms,
+  type AuctionBidTerms,
+} from '../services/auctionBidTermsApi';
+import { AuctionBidTermsProvider } from '../components/auction';
 import { track } from '../analytics/track';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -132,6 +137,24 @@ export default function AuctionDetailScreen() {
   const [overflowVisible, setOverflowVisible] = React.useState(false);
   const [sellerActionsVisible, setSellerActionsVisible] = React.useState(false);
 
+  // ── Server-projected bid terms (GET /auctions/:id/bid-terms) ──
+  // Advisory read: reserve state, anti-sniping policy + extensions used,
+  // and per-viewer retraction eligibility. Re-fetched whenever the detail
+  // payload's live facts move (price, bid count, or a shifted close — an
+  // extension changes endsAt, a retraction changes bidCount/currentBid)
+  // so the retract affordance and reserve badge never lag the lot.
+  const [bidTerms, setBidTerms] = React.useState<AuctionBidTerms | null>(null);
+  React.useEffect(() => {
+    if (!auction?.id) return;
+    let cancelled = false;
+    void fetchAuctionBidTerms(auction.id).then((terms) => {
+      if (!cancelled) setBidTerms(terms);
+    });
+    return () => { cancelled = true; };
+    // Keyed on the lot's live facts, not whole-object identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auction?.id, auction?.bidCount, auction?.currentBidGbp, auction?.endsAt]);
+
   React.useEffect(() => {
     track('auction_viewed', { auction_id: auctionId });
   }, [auctionId]);
@@ -153,6 +176,7 @@ export default function AuctionDetailScreen() {
     isBuyNowLoading,
     currentUserId: currentUser?.id,
     bottomInset: insets.bottom,
+    bidTerms,
   });
 
   // ── PRODUCT-01: unified view model + shared social state ──
@@ -181,8 +205,11 @@ export default function AuctionDetailScreen() {
 
   const handleTrackBid = React.useCallback(
     async (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => {
-      await handleSubmitBid(gbpAmount, idempotencyKey, maxBidGbp);
+      // The committed bid's own response is the only truthful source for
+      // "my bid extended the close" — it rides back to the sheet.
+      const result = await handleSubmitBid(gbpAmount, idempotencyKey, maxBidGbp);
       track('auction_bid_placed', { auction_id: auctionId, bid_amount: gbpAmount });
+      return result;
     },
     [auctionId, handleSubmitBid],
   );
@@ -241,6 +268,11 @@ export default function AuctionDetailScreen() {
     mediaViewerVisible;
 
   return (
+    // Advisory server terms travel by context so the sheet layer — owned
+    // by a different composition boundary — can read reserve state,
+    // retraction eligibility, and anti-sniping policy without prop
+    // plumbing through components this screen doesn't control.
+    <AuctionBidTermsProvider terms={bidTerms}>
     <Reanimated.View
       ref={a11yRef}
       testID="auction-detail-screen"
@@ -308,6 +340,7 @@ export default function AuctionDetailScreen() {
           liveMsToEnd={derived.liveMsToEnd}
           isUpcoming={derived.isUpcoming}
           liveMsToStart={derived.liveMsToStart}
+          extensionState={derived.extensionState}
           isTransitionRefreshing={isTransitionRefreshing}
           refreshing={refreshing}
           needsResync={needsResync}
@@ -337,6 +370,7 @@ export default function AuctionDetailScreen() {
           preBidCount={auction.preBidCount ?? 0}
           viewerState={derived.viewerState}
           bidCount={auction.bidCount}
+          watcherCount={auction.watcherCount ?? 0}
           minimumNextBidText={derived.minimumNextBidLockup?.izeText ?? null}
         />
 
@@ -472,6 +506,7 @@ export default function AuctionDetailScreen() {
         onConfirmRetract={confirmRetractBid}
       />
     </Reanimated.View>
+    </AuctionBidTermsProvider>
   );
 }
 

@@ -2,9 +2,8 @@ import React from 'react';
 import { StyleSheet, View, Text, ScrollView } from 'react-native';
 import { FieldErrors } from 'react-hook-form';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Radius, Stroke} from '../../theme/designTokens';
+import { Radius, Stroke, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { Space } from '../../../../../theme/designTokens';
 
 export interface FormErrorSummaryProps {
   errors: FieldErrors<any>;

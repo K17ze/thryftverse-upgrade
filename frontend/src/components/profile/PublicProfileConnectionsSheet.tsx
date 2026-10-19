@@ -15,7 +15,9 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SegmentedControl } from './ProfileTabRail';
-import { useFollowersInfinite, useFollowingInfinite } from '../../platform/server';
+import { useFollowersInfinite, useFollowingInfinite, useFollowMutation } from '../../platform/server';
+import { useStore } from '../../store/useStore';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { FollowListUser } from '../../services/profileApi';
 
 type Segment = 'followers' | 'following';
@@ -37,6 +39,92 @@ function getInitials(name: string): string {
   return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
 }
 
+/**
+ * Followers/following row — Depop `user_list_item_v2` grammar (decoded
+ * layout): avatar + two-line identity + a trailing FollowButton. The
+ * button reads the server-emitted `isFollowing` edge and toggles through
+ * the shared follow mutation; the row keeps its own optimistic override
+ * because the sheet's list query is keyed on the viewed profile, not the
+ * row user — invalidation alone would leave the label stale.
+ */
+const ConnectionRow = React.memo(function ConnectionRow({
+  item,
+  isViewer,
+  onOpenProfile,
+  styles,
+}: {
+  item: FollowListUser;
+  isViewer: boolean;
+  onOpenProfile: (userId: string) => void;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const { t } = useAppTranslation('profile');
+  const name = item.displayName || item.username || 'Thryft user';
+  const initials = getInitials(name);
+  const followMutation = useFollowMutation(item.id);
+  const [followingOverride, setFollowingOverride] = useState<boolean | null>(null);
+  // Server refreshes (pagination, invalidation) replace the optimistic
+  // override once the real edge lands; item.id covers FlashList cell
+  // recycling, where the same row instance can receive a different user
+  // with an identical isFollowing value.
+  useEffect(() => { setFollowingOverride(null); }, [item.id, item.isFollowing]);
+  const isFollowing = followingOverride ?? (item.isFollowing === true);
+  const canToggle = !isViewer && item.isFollowing !== undefined;
+
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={() => onOpenProfile(item.id)}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${name}'s profile`}
+    >
+      <View style={styles.avatarWrap}>
+        {item.avatar ? (
+          <CachedImage
+            uri={item.avatar}
+            style={styles.avatar}
+            containerStyle={{ width: 44, height: 44, borderRadius: Radius.xxl }}
+            contentFit="cover"
+          />
+        ) : (
+          <View style={[styles.avatar, styles.avatarFallback]}>
+            <Text style={styles.avatarInitials}>{initials}</Text>
+          </View>
+        )}
+      </View>
+      <View style={styles.identityCol}>
+        <Text style={styles.displayName} numberOfLines={1}>{name}</Text>
+        {item.username ? (
+          <Text style={styles.handle} numberOfLines={1}>@{item.username}</Text>
+        ) : null}
+      </View>
+      {canToggle ? (
+        <Pressable
+          style={[styles.followBtn, isFollowing ? styles.followBtnFollowing : styles.followBtnIdle]}
+          onPress={() => {
+            const next = !isFollowing;
+            setFollowingOverride(next);
+            followMutation.mutate(next, { onError: () => setFollowingOverride(null) });
+          }}
+          disabled={followMutation.isPending}
+          accessibilityRole="button"
+          accessibilityLabel={isFollowing ? t('hero.unfollowSellerA11y') : t('hero.followSellerA11y')}
+          accessibilityState={{ selected: isFollowing, busy: followMutation.isPending }}
+          hitSlop={{ top: 6, bottom: 6 }}
+        >
+          {followMutation.isPending ? (
+            <ActivityIndicator size="small" />
+          ) : (
+            <Text style={[styles.followBtnText, isFollowing ? styles.followBtnTextFollowing : styles.followBtnTextIdle]}>
+              {isFollowing ? t('hero.following') : t('hero.follow')}
+            </Text>
+          )}
+        </Pressable>
+      ) : null}
+    </Pressable>
+  );
+});
+
 export function PublicProfileConnectionsSheet({
   visible,
   onDismiss,
@@ -48,6 +136,7 @@ export function PublicProfileConnectionsSheet({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width: screenWidth } = useWindowDimensions();
+  const currentUserId = useStore((s) => s.currentUser?.id);
   const [segment, setSegment] = useState<Segment>(initialSegment);
 
   useEffect(() => {
@@ -82,39 +171,14 @@ export function PublicProfileConnectionsSheet({
     onOpenProfile(id);
   };
 
-  const renderItem = ({ item }: { item: FollowListUser }) => {
-    const name = item.displayName || item.username || 'Thryft user';
-    const initials = getInitials(name);
-    return (
-      <Pressable
-        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-        onPress={() => handleOpenProfile(item.id)}
-        accessibilityRole="button"
-        accessibilityLabel={`Open ${name}'s profile`}
-      >
-        <View style={styles.avatarWrap}>
-          {item.avatar ? (
-            <CachedImage
-              uri={item.avatar}
-              style={styles.avatar}
-              containerStyle={{ width: 44, height: 44, borderRadius: Radius.xxl }}
-              contentFit="cover"
-            />
-          ) : (
-            <View style={[styles.avatar, styles.avatarFallback]}>
-              <Text style={styles.avatarInitials}>{initials}</Text>
-            </View>
-          )}
-        </View>
-        <View style={styles.identityCol}>
-          <Text style={styles.displayName} numberOfLines={1}>{name}</Text>
-          {item.username ? (
-            <Text style={styles.handle} numberOfLines={1}>@{item.username}</Text>
-          ) : null}
-        </View>
-      </Pressable>
-    );
-  };
+  const renderItem = ({ item }: { item: FollowListUser }) => (
+    <ConnectionRow
+      item={item}
+      isViewer={item.id === currentUserId}
+      onOpenProfile={handleOpenProfile}
+      styles={styles}
+    />
+  );
 
   // FlashList does not support ItemSeparatorComponent — render the divider
   // as part of each item so recycling stays correct.
@@ -230,6 +294,23 @@ function createStyles(colors: ThemeColors) {
   identityCol: { flex: 1 },
   displayName: { fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.textPrimary },
   handle: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary, marginTop: Space.xxs },
+  // Trailing follow affordance — same filled→hairline state grammar as the
+  // hero follow button, compacted to row height.
+  followBtn: {
+    minWidth: Space.xxl + Space.xxl,
+    height: Space.xl,
+    paddingHorizontal: Space.sm + 2,
+    borderRadius: Radius.xxl,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  followBtnIdle: { backgroundColor: colors.brand },
+  followBtnFollowing: {
+    backgroundColor: colors.background,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border },
+  followBtnText: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.bodyStrong.fontFamily },
+  followBtnTextIdle: { color: colors.textInverse },
+  followBtnTextFollowing: { color: colors.textPrimary },
   // Skeleton rows
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: Space.md, paddingVertical: Space.sm + 2, minHeight: Space.xxl + Space.xxl + Space.xs },
   skeletonAvatar: { width: Space.xl + Space.smMd, height: Space.xl + Space.smMd, borderRadius: Radius.xxl, backgroundColor: colors.surfaceAlt },

@@ -126,13 +126,13 @@ const styles = StyleSheet.create({
   },
   chip: {
     width: 140,
-    gap: 4,
+    gap: Space.xs,
   },
   image: {
     width: '100%',
     height: 84,
     borderRadius: Radius.sm,
-    marginBottom: 4,
+    marginBottom: Space.xs,
   },
   title: {
     fontSize: TypographyV2.caption.size,
@@ -147,8 +147,8 @@ const styles = StyleSheet.create({
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
+    gap: Space.xs,
+    marginTop: Space.xxs,
   },
   dot: {
     width: 6,

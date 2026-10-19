@@ -12,7 +12,9 @@ import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
 import { formatIzeAmount, izeToUsd, formatUsd } from '../../utils/currency';
+import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
 import type { ConvertQuotePayload } from '../../services/walletApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createConvertStyles } from './convertStyles';
 import { ConvertSummaryRow } from './ConvertSummaryRow';
 import { ConvertRateTimestamp } from './ConvertRateTimestamp';
@@ -24,19 +26,20 @@ interface Props {
   izeValue: number;
   usdEquivalent: number;
   exceedsBalance: boolean;
+  currencyCode: SupportedCurrencyCode;
   isFetchingQuote: boolean;
   quoteError: boolean;
   quote: ConvertQuotePayload | null;
   onRetryQuote: () => void;
   rateTimestampLabel: string | null;
-  rateExpiryMs: number | null;
-  isRateExpired: boolean;
-  rateExpiryLabel: string;
-  onRefreshRates: () => void;
+  /** Server quote-validity countdown (e.g. "4:32") — null when the quote
+   *  carries no expiresAt or it has lapsed. */
+  quoteCountdownLabel?: string | null;
+  isQuoteExpired?: boolean;
 }
 
 // STEP 1: AMOUNT — available 1ZE hero, decimal amount input and the live
-// backend quote breakdown with the rate-validity timestamp.
+// backend quote breakdown with the rate observation timestamp.
 export function ConvertAmountStep({
   availableIze,
   amount,
@@ -44,20 +47,28 @@ export function ConvertAmountStep({
   izeValue,
   usdEquivalent,
   exceedsBalance,
+  currencyCode,
   isFetchingQuote,
   quoteError,
   quote,
   onRetryQuote,
   rateTimestampLabel,
-  rateExpiryMs,
-  isRateExpired,
-  rateExpiryLabel,
-  onRefreshRates,
+  quoteCountdownLabel,
+  isQuoteExpired,
 }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createConvertStyles(colors), [colors]);
   const haptic = useHaptic();
+  const { t } = useAppTranslation('commerce');
   const { formatFromFiat } = useFormattedPrice();
+
+  // The quote carries its own fiat currency — formatting against a hardcoded
+  // 'GBP' would show a £ sign on EUR/USD quotes. Fall back to the selected
+  // currency only when the payload code is outside the supported registry.
+  const quoteCurrency: SupportedCurrencyCode =
+    quote && quote.fiatCurrency in CURRENCIES
+      ? (quote.fiatCurrency as SupportedCurrencyCode)
+      : currencyCode;
 
   return (
     <>
@@ -138,15 +149,15 @@ export function ConvertAmountStep({
                 />
                 <ConvertSummaryRow
                   label="Principal"
-                  value={formatFromFiat(quote.principalAmount, 'GBP', { displayMode: 'fiat' })}
+                  value={formatFromFiat(quote.principalAmount, quoteCurrency, { displayMode: 'fiat' })}
                 />
                 <ConvertSummaryRow
                   label={`Platform fee (${quote.feeBps} bps)`}
-                  value={`−${formatFromFiat(quote.feeAmount, 'GBP', { displayMode: 'fiat' })}`}
+                  value={`−${formatFromFiat(quote.feeAmount, quoteCurrency, { displayMode: 'fiat' })}`}
                 />
                 <ConvertSummaryRow
                   label="You receive"
-                  value={formatFromFiat(quote.netFiatAmount, 'GBP', { displayMode: 'fiat' })}
+                  value={formatFromFiat(quote.netFiatAmount, quoteCurrency, { displayMode: 'fiat' })}
                   total
                 />
               </>
@@ -155,10 +166,13 @@ export function ConvertAmountStep({
           <ConvertRateTimestamp
             label="Rate as of"
             rateTimestampLabel={rateTimestampLabel}
-            rateExpiryMs={rateExpiryMs}
-            isRateExpired={isRateExpired}
-            rateExpiryLabel={rateExpiryLabel}
-            onRefreshRates={onRefreshRates}
+            expiryLabel={
+              quoteCountdownLabel
+                ? t('wallet.convertQuoteHeldFor', { countdown: quoteCountdownLabel })
+                : null
+            }
+            expiredLabel={t('wallet.convertQuoteExpired')}
+            isQuoteExpired={isQuoteExpired}
           />
         </View>
       )}

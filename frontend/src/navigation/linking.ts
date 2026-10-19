@@ -26,7 +26,25 @@ const LEGACY_PATH_REWRITES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^auctions\/all$/, 'auctions'],
 ];
 
-function rewriteLegacyPath(path: string): string {
+/**
+ * `/@{username}` shop share links (shareLinks.buildShopShareUrl). A literal
+ * `@` can't be expressed in a React Navigation path pattern (params must
+ * start a segment) and the segment is a username, not a userId — so we
+ * rewrite to the resolver route, which performs the async
+ * GET /users/by-username/:username lookup before replacing to UserProfile.
+ */
+const USERNAME_PATH_REWRITE = /^@([^/]+)$/;
+function rewriteUsernamePath(path: string): string | null {
+  const match = USERNAME_PATH_REWRITE.exec(path);
+  return match ? `user-resolve/${match[1]}` : null;
+}
+
+// Exported for unit tests — the vitest alias stubs @react-navigation/core,
+// so the rewrite behaviour is exercised directly rather than through
+// getStateFromPath.
+export function rewriteLegacyPath(path: string): string {
+  const resolved = rewriteUsernamePath(path);
+  if (resolved) return resolved;
   for (const [pattern, replacement] of LEGACY_PATH_REWRITES) {
     if (pattern.test(path)) return replacement;
   }
@@ -119,7 +137,13 @@ export const linking: LinkingOptions<RootStackParamList> = {
       },
 
       // Marketplace / product surfaces (root stack — cross-tab)
-      ItemDetail: 'product/:itemId',
+      // `product/:itemId` is the canonical in-app path; `/item/{id}` is the
+      // web-canonical share URL every share surface emits
+      // (shareLinks.buildListingShareUrl) — accept both.
+      ItemDetail: {
+        path: 'product/:itemId',
+        alias: [{ path: 'item/:itemId' }],
+      },
       Checkout: 'checkout/:itemId',
       Browse: 'browse/:categoryId',
 
@@ -159,7 +183,17 @@ export const linking: LinkingOptions<RootStackParamList> = {
 
       // Chat / social
       Chat: 'chat/:conversationId',
-      UserProfile: 'user/:userId',
+      // `user/:userId` is the canonical in-app path; `/u/{userId}` is the
+      // profile share/copy-link form the app emits (useUserProfileActions)
+      // — accept both. The `/@{username}` share form
+      // (shareLinks.buildShopShareUrl) is rewritten to the resolver route
+      // in getStateFromPath (a `@` prefix can't start a path pattern and
+      // the handle needs the async by-username lookup).
+      UserProfile: {
+        path: 'user/:userId',
+        alias: [{ path: 'u/:userId' }],
+      },
+      UserProfileResolve: 'user-resolve/:username',
       BotDirectory: 'bots',
       BotDetail: 'bot/:botId',
 

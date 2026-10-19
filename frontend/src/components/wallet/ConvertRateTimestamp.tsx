@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text } from 'react-native';
 
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createConvertStyles } from './convertStyles';
 
@@ -9,21 +10,27 @@ interface Props {
   /** Label prefix — "Rate as of" on the amount step, "Reference rate as of" on review. */
   label: string;
   rateTimestampLabel: string | null;
-  rateExpiryMs: number | null;
-  isRateExpired: boolean;
-  rateExpiryLabel: string;
-  onRefreshRates: () => void;
+  /**
+   * Server quote-validity label (e.g. "held for 4:32"), only present while
+   * the payload's `expiresAt` is live. Absent → no countdown is rendered.
+   */
+  expiryLabel?: string | null;
+  /** The server expiry has lapsed — caller renders the expired label
+   *  instead of the countdown so a stale rate never reads as live. */
+  expiredLabel?: string | null;
+  isQuoteExpired?: boolean;
 }
 
-// Rate timestamp + 30-minute validity countdown with the inline refresh
-// affordance once expired. Shared by the amount and review steps.
+// Rate observation timestamp + server quote-validity countdown. The
+// convert contract emits observedAt/expiresAt/validForSeconds on preview
+// and execution; older payloads carry neither, in which case this renders
+// only the observation timestamp — never a client-invented validity clock.
 export function ConvertRateTimestamp({
   label,
   rateTimestampLabel,
-  rateExpiryMs,
-  isRateExpired,
-  rateExpiryLabel,
-  onRefreshRates,
+  expiryLabel,
+  expiredLabel,
+  isQuoteExpired,
 }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createConvertStyles(colors), [colors]);
@@ -32,27 +39,32 @@ export function ConvertRateTimestamp({
     return null;
   }
 
+  const suffix = isQuoteExpired
+    ? expiredLabel ?? null
+    : expiryLabel ?? null;
+
   return (
     <View style={styles.rateTimestampRow}>
-      <Ionicons name="time-outline" size={12} color={colors.textMuted} />
+      <AppIcon
+        name="time-outline"
+        size={IconSize.micro}
+        color={isQuoteExpired ? colors.warningText : colors.textMuted}
+        accessible={false}
+      />
       <Text style={[styles.rateTimestampText, { color: colors.textMuted }]}>
         {label} {rateTimestampLabel}
       </Text>
-      {rateExpiryMs !== null && (
-        <Text style={[styles.rateExpiryText, { color: isRateExpired ? colors.dangerText : colors.textMuted }]}>
-          {isRateExpired ? ' · Expired' : ` · Valid ${rateExpiryLabel}`}
-        </Text>
-      )}
-      {isRateExpired && (
-        <Pressable
-          hitSlop={8}
-          onPress={onRefreshRates}
-          accessibilityRole="button"
-          accessibilityLabel="Refresh exchange rate"
+      {suffix ? (
+        <Text
+          style={[
+            styles.rateTimestampText,
+            { color: isQuoteExpired ? colors.warningText : colors.textMuted },
+          ]}
         >
-          <Text style={[styles.rateExpiryText, { color: colors.brand }]}> · Refresh</Text>
-        </Pressable>
-      )}
+          {' · '}
+          {suffix}
+        </Text>
+      ) : null}
     </View>
   );
 }

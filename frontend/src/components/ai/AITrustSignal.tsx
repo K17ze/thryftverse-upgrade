@@ -285,12 +285,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center' },
   sourceText: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     letterSpacing: TypographyV2.metaCopy.letterSpacing },
   contextText: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     letterSpacing: TypographyV2.metaCopy.letterSpacing },
   reasoningWrap: {

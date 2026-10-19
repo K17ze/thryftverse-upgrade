@@ -201,12 +201,14 @@ export function AuctionDetailDock({
               disabled: isAcceptHighestBidLoading,
               accessibilityLabel: 'Accept the highest bid',
             }}
-            secondaryAction={{
-              label: 'Manage',
-              onPress: () => navigation.navigate('SellerAuctionCentre'),
-              accessibilityLabel: 'Manage auction in seller centre',
-              primary: false,
-            }}
+            secondaryAction={auction.listingId
+              ? {
+                  label: 'Manage',
+                  onPress: () => navigation.navigate('ManageListing', { itemId: auction.listingId!, listingKind: 'auction' }),
+                  accessibilityLabel: 'Manage this auction listing',
+                  primary: false,
+                }
+              : undefined}
           />
         );
       }
@@ -263,10 +265,22 @@ export function AuctionDetailDock({
             valueEquivalent={terminalEquivalentText ?? undefined}
             valueLabel="Highest bid"
             subtitle="Awaiting buyer payment"
-            primaryAction={{
-              label: 'Manage auction',
+            primaryAction={auction.listingId
+              ? {
+                  label: 'Manage auction',
+                  onPress: () => navigation.navigate('ManageListing', { itemId: auction.listingId!, listingKind: 'auction' }),
+                  accessibilityLabel: 'Manage this auction listing',
+                }
+              : {
+                  label: 'Seller centre',
+                  onPress: () => navigation.navigate('SellerAuctionCentre'),
+                  accessibilityLabel: 'Open seller auction centre',
+                }}
+            secondaryAction={{
+              label: 'More',
               onPress: onOpenSellerActions,
-              accessibilityLabel: 'Manage this auction',
+              accessibilityLabel: 'More auction actions',
+              primary: false,
             }}
           />
         );
@@ -347,10 +361,22 @@ export function AuctionDetailDock({
             ? 'Your auction is scheduled'
             : `${auction.bidCount} ${auction.bidCount === 1 ? 'bid' : 'bids'} so far`
         }
-        primaryAction={{
-          label: 'Manage auction',
+        primaryAction={auction.listingId
+          ? {
+              label: 'Manage auction',
+              onPress: () => navigation.navigate('ManageListing', { itemId: auction.listingId!, listingKind: 'auction' }),
+              accessibilityLabel: 'Manage this auction listing',
+            }
+          : {
+              label: 'Seller centre',
+              onPress: () => navigation.navigate('SellerAuctionCentre'),
+              accessibilityLabel: 'Open seller auction centre',
+            }}
+        secondaryAction={{
+          label: 'More',
           onPress: onOpenSellerActions,
-          accessibilityLabel: 'Manage this auction',
+          accessibilityLabel: 'More auction actions',
+          primary: false,
         }}
       />
     );

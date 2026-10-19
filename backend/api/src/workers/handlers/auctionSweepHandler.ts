@@ -17,11 +17,19 @@
  *      → second_chance to the next eligible bidder | relist
  *      Without pass 3 an ignored or declined offer stranded the listing in
  *      'paused' forever — pass 2 never looked at payment_expired rows.
+ *
+ * T2/R3 transport boundary: NOTHING inside the multi-pass transaction
+ * publishes realtime or queues notifications directly. Every emit is an
+ * `auction_outbox` row written through the SAME client, so a ROLLBACK in a
+ * later pass takes the staged notifications with it. The committed rows are
+ * delivered by `drainAuctionOutboxAfterCommit` right after COMMIT (latency)
+ * and by the next scheduled sweep tick (crash recovery); consumers dedupe
+ * on the notification idempotency key / realtime seq envelope.
  */
 import { db } from '../../db/pool.js';
 import { recordAuctionSettlement } from '../../lib/metrics.js';
-import { publishRealtimeEvent } from '../../lib/realtime.js';
-import { queueUserNotification } from '../../lib/workerRuntime.js';
+import { appendAuctionOutboxEvent } from '../../lib/auctionOutbox.js';
+import { drainAuctionOutboxAfterCommit } from './auctionOutboxDrainHandler.js';
 import { foldDueAuctionPreBids } from '../../lib/auctionPreBids.js';
 
 export type AuctionSweepHandlerDeps = {
@@ -37,20 +45,6 @@ type SweepClient = {
   query: <T = any>(text: string, values?: any[]) => Promise<{ rows: T[]; rowCount?: number }>;
 };
 
-/** Mirrors the injected queueUserNotification dependency signature used by
- * the auction routes — all fields the helper emits are required so both the
- * worker-runtime and the route-injected implementations are assignable. */
-export type SecondChanceNotify = (input: {
-  userId: string;
-  title: string;
-  body: string;
-  eventType: string;
-  payload: Record<string, unknown>;
-  route: Record<string, unknown>;
-  idempotencyKey: string;
-  metadata?: Record<string, unknown>;
-}) => Promise<string | null>;
-
 /**
  * Advance a second-chance chain: offer the item to the next-highest
  * eligible bidder, or relist when no eligible bidder remains.
@@ -63,16 +57,21 @@ export type SecondChanceNotify = (input: {
  *
  * Exported for the POST /auctions/:id/second-chance/decline route, which
  * performs the identical advance inline instead of waiting for the sweep.
+ *
+ * Emits NOTHING directly — realtime fan-out and user notifications are
+ * staged as `auction_outbox` rows on `client`, so they commit or roll back
+ * with the advance. The caller drains the outbox after COMMIT.
  */
 export async function advanceSecondChanceOffer(input: {
   client: SweepClient;
   auction: { id: string; listing_id: string; seller_id: string; title: string };
   excludeBidderId?: string | null;
   reason: string;
-  notify?: SecondChanceNotify;
+  /** The participant who triggered this advance (decline route actor). */
+  actorId?: string | null;
 }): Promise<{ outcome: 'offered' | 'relisted'; offeredToBidderId?: string; paymentDeadlineAt?: string }> {
   const { client, auction, reason } = input;
-  const notify = input.notify ?? queueUserNotification;
+  const actorId = input.actorId ?? null;
 
   // Record the participant who just dropped out of the chain.
   if (input.excludeBidderId) {
@@ -139,45 +138,71 @@ export async function advanceSecondChanceOffer(input: {
       [auction.id, next.bidder_id, next.bidder_id, next.id, secondChanceDeadline, Number(next.amount_gbp)],
     );
 
-    publishRealtimeEvent({
-      topic: `auction:${auction.id}`,
-      type: 'auction.second_chance_offered',
-      payload: {
-        auctionId: auction.id,
-        listingId: auction.listing_id,
-        secondChanceBidderId: next.bidder_id,
-        paymentDeadlineAt: secondChanceDeadline,
-        reason,
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auction.id,
+      eventType: 'auction.second_chance_offered',
+      // Per-offer occurrence: offering to a different bidder is a new event.
+      deduplicationKey: `rt:auction.second_chance_offered:${auction.id}:${next.bidder_id}`,
+      actorId,
+      delivery: {
+        delivery: 'realtime',
+        topic: `auction:${auction.id}`,
+        type: 'auction.second_chance_offered',
+        event: {
+          auctionId: auction.id,
+          listingId: auction.listing_id,
+          secondChanceBidderId: next.bidder_id,
+          paymentDeadlineAt: secondChanceDeadline,
+          reason,
+        },
+        seq: true,
+        version: 1,
       },
-      seq: true,
-      version: 1,
     });
 
-    await notify({
-      userId: next.bidder_id,
-      title: 'Second chance offer',
-      body: `The winner of ${auction.title} didn't pay. You can purchase it for £${Number(next.amount_gbp).toFixed(2)}. Respond by ${new Date(secondChanceDeadline).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`,
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auction.id,
       eventType: 'auction_won',
-      payload: {
-        auctionId: auction.id,
-        listingId: auction.listing_id,
-        event: 'auction_second_chance',
-        paymentDeadlineAt: secondChanceDeadline,
+      deduplicationKey: `nt:auction-sc-offer-${auction.id}-${next.bidder_id}`,
+      actorId,
+      delivery: {
+        delivery: 'notification',
+        notification: {
+          userId: next.bidder_id,
+          title: 'Second chance offer',
+          body: `The winner of ${auction.title} didn't pay. You can purchase it for £${Number(next.amount_gbp).toFixed(2)}. Respond by ${new Date(secondChanceDeadline).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.`,
+          eventType: 'auction_won',
+          payload: {
+            auctionId: auction.id,
+            listingId: auction.listing_id,
+            event: 'auction_second_chance',
+            paymentDeadlineAt: secondChanceDeadline,
+          },
+          route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
+          idempotencyKey: `auction-sc-offer-${auction.id}-${next.bidder_id}`,
+          metadata: { reason },
+        },
       },
-      route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
-      idempotencyKey: `auction-sc-offer-${auction.id}-${next.bidder_id}`,
-      metadata: { reason },
     });
 
-    await notify({
-      userId: auction.seller_id,
-      title: 'Payment expired — second chance offered',
-      body: `The winner of ${auction.title} didn't pay. We've offered it to the next bidder.`,
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auction.id,
       eventType: 'auction_sold_awaiting_payment',
-      payload: { auctionId: auction.id, event: 'auction_second_chance_seller' },
-      route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
-      idempotencyKey: `auction-sc-offer-seller-${auction.id}-${next.bidder_id}`,
-      metadata: { reason },
+      deduplicationKey: `nt:auction-sc-offer-seller-${auction.id}-${next.bidder_id}`,
+      actorId,
+      delivery: {
+        delivery: 'notification',
+        notification: {
+          userId: auction.seller_id,
+          title: 'Payment expired — second chance offered',
+          body: `The winner of ${auction.title} didn't pay. We've offered it to the next bidder.`,
+          eventType: 'auction_sold_awaiting_payment',
+          payload: { auctionId: auction.id, event: 'auction_second_chance_seller' },
+          route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
+          idempotencyKey: `auction-sc-offer-seller-${auction.id}-${next.bidder_id}`,
+          metadata: { reason },
+        },
+      },
     });
 
     return { outcome: 'offered', offeredToBidderId: next.bidder_id, paymentDeadlineAt: secondChanceDeadline };
@@ -202,31 +227,48 @@ export async function advanceSecondChanceOffer(input: {
     [auction.listing_id],
   );
 
-  publishRealtimeEvent({
-    topic: `auction:${auction.id}`,
-    type: 'auction.payment_expired',
-    payload: {
-      auctionId: auction.id,
-      listingId: auction.listing_id,
-      reason,
+  await appendAuctionOutboxEvent(client, {
+    aggregateId: auction.id,
+    eventType: 'auction.payment_expired',
+    // Relist is terminal for the chain — one emission per auction.
+    deduplicationKey: `rt:auction.payment_expired:${auction.id}`,
+    actorId,
+    delivery: {
+      delivery: 'realtime',
+      topic: `auction:${auction.id}`,
+      type: 'auction.payment_expired',
+      event: {
+        auctionId: auction.id,
+        listingId: auction.listing_id,
+        reason,
+      },
+      seq: true,
+      version: 1,
     },
-    seq: true,
-    version: 1,
   });
 
-  await notify({
-    userId: auction.seller_id,
-    title: reason === 'second_chance_declined'
-      ? 'Second chance declined — item relisted'
-      : 'Payment expired — item relisted',
-    body: reason === 'second_chance_declined'
-      ? `The next bidder declined the second-chance offer for ${auction.title} and there are no other bidders. Your listing has been reactivated.`
-      : `The winner of ${auction.title} didn't pay and there are no other bidders. Your listing has been reactivated.`,
+  await appendAuctionOutboxEvent(client, {
+    aggregateId: auction.id,
     eventType: 'auction_payment_expired',
-    payload: { auctionId: auction.id, event: 'auction_payment_expired_relist' },
-    route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
-    idempotencyKey: `auction-sc-relist-${auction.id}`,
-    metadata: { reason },
+    deduplicationKey: `nt:auction-sc-relist-${auction.id}`,
+    actorId,
+    delivery: {
+      delivery: 'notification',
+      notification: {
+        userId: auction.seller_id,
+        title: reason === 'second_chance_declined'
+          ? 'Second chance declined — item relisted'
+          : 'Payment expired — item relisted',
+        body: reason === 'second_chance_declined'
+          ? `The next bidder declined the second-chance offer for ${auction.title} and there are no other bidders. Your listing has been reactivated.`
+          : `The winner of ${auction.title} didn't pay and there are no other bidders. Your listing has been reactivated.`,
+        eventType: 'auction_payment_expired',
+        payload: { auctionId: auction.id, event: 'auction_payment_expired_relist' },
+        route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
+        idempotencyKey: `auction-sc-relist-${auction.id}`,
+        metadata: { reason },
+      },
+    },
   });
 
   return { outcome: 'relisted' };
@@ -256,12 +298,12 @@ export async function sweepExpiredAuctions(reason: 'interval' | 'manual'): Promi
     processed += await sweepExpiredSecondChanceOffers(client, reason);
 
     await client.query('COMMIT');
+
     if (processed === 0) {
       recordAuctionSettlement('no_action');
     } else {
       recordAuctionSettlement('settled');
     }
-    return processed;
   } catch (error) {
     await client.query('ROLLBACK');
     recordAuctionSettlement('failed');
@@ -269,6 +311,16 @@ export async function sweepExpiredAuctions(reason: 'interval' | 'manual'): Promi
   } finally {
     client.release();
   }
+
+  // The settlement committed — now deliver what the transaction staged
+  // in auction_outbox. Runs outside the tx lifecycle (never throws): a
+  // drain failure leaves rows 'pending' for the next scheduled sweep tick,
+  // and the processing lease reclaims rows a crashed drainer left claimed.
+  // Drains on EVERY tick (even processed === 0) so rows orphaned by a
+  // crashed earlier commit — or staged by the second-chance routes —
+  // still flow.
+  await drainAuctionOutboxAfterCommit('auction_sweep');
+  return processed;
 }
 
 // ── Pass 0: Fold pending pre-bids on lots whose starts_at has passed ──
@@ -305,30 +357,39 @@ async function sweepPreBidFolds(client: SweepClient): Promise<number> {
     count += folded.foldedPreBids;
 
     // Public truth only — the folded book (price + count) is live-ledger
-    // data; the pending count reads 0 from here on.
-    publishRealtimeEvent({
-      topic: `auction:${auction.id}`,
-      type: 'auction.prebid.folded',
-      payload: {
-        auctionId: auction.id,
-        foldedPreBids: folded.foldedPreBids,
-        currentBidGbp: folded.currentBidGbp,
-        bidCount: folded.bidCount,
+    // data; the pending count reads 0 from here on. Staged in the outbox
+    // on `client` — a rollback in a later pass retracts the emit.
+    const foldedEvent = {
+      auctionId: auction.id,
+      foldedPreBids: folded.foldedPreBids,
+      currentBidGbp: folded.currentBidGbp,
+      bidCount: folded.bidCount,
+    };
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auction.id,
+      eventType: 'auction.prebid.folded',
+      deduplicationKey: `rt:auction.prebid.folded:${auction.id}:auction`,
+      delivery: {
+        delivery: 'realtime',
+        topic: `auction:${auction.id}`,
+        type: 'auction.prebid.folded',
+        event: foldedEvent,
+        seq: true,
+        version: 1,
       },
-      seq: true,
-      version: 1,
     });
-    publishRealtimeEvent({
-      topic: 'auctions.market',
-      type: 'auction.prebid.folded',
-      payload: {
-        auctionId: auction.id,
-        foldedPreBids: folded.foldedPreBids,
-        currentBidGbp: folded.currentBidGbp,
-        bidCount: folded.bidCount,
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auction.id,
+      eventType: 'auction.prebid.folded',
+      deduplicationKey: `rt:auction.prebid.folded:${auction.id}:auctions.market`,
+      delivery: {
+        delivery: 'realtime',
+        topic: 'auctions.market',
+        type: 'auction.prebid.folded',
+        event: foldedEvent,
+        seq: true,
+        version: 1,
       },
-      seq: true,
-      version: 1,
     });
   }
   return count;
@@ -410,31 +471,47 @@ async function sweepEndedAuctions(
         [auction.listing_id],
       );
 
-      publishRealtimeEvent({
-        topic: `auction:${auction.id}`,
-        type: 'auction.reserve_not_met',
-        payload: {
-          auctionId: auction.id,
-          listingId: auction.listing_id,
-          topBidGbp: top ? topBidGbp : null,
-          reserveGbp,
-          reason,
+      await appendAuctionOutboxEvent(client, {
+        aggregateId: auction.id,
+        eventType: 'auction.reserve_not_met',
+        // reserve_not_met is terminal for this auction — one emission.
+        deduplicationKey: `rt:auction.reserve_not_met:${auction.id}`,
+        delivery: {
+          delivery: 'realtime',
+          topic: `auction:${auction.id}`,
+          type: 'auction.reserve_not_met',
+          event: {
+            auctionId: auction.id,
+            listingId: auction.listing_id,
+            topBidGbp: top ? topBidGbp : null,
+            reserveGbp,
+            reason,
+          },
+          seq: true,
+          version: 1,
         },
-        seq: true,
-        version: 1,
       });
 
       // Notify seller
-      await queueUserNotification({
-        userId: auction.seller_id,
-        title: 'Reserve not met',
-        body: top
-          ? `${auction.title} ended at £${topBidGbp.toFixed(2)} — below your reserve of £${reserveGbp!.toFixed(2)}. Relist or accept the highest bid.`
-          : `${auction.title} ended with no bids. You can relist it.`,
+      await appendAuctionOutboxEvent(client, {
+        aggregateId: auction.id,
         eventType: 'auction_reserve_not_met',
-        payload: { auctionId: auction.id, listingId: auction.listing_id, event: 'auction_reserve_not_met' },
-        route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
-        metadata: { reason },
+        deduplicationKey: `nt:auction-reserve-not-met-seller-${auction.id}`,
+        delivery: {
+          delivery: 'notification',
+          notification: {
+            userId: auction.seller_id,
+            title: 'Reserve not met',
+            body: top
+              ? `${auction.title} ended at £${topBidGbp.toFixed(2)} — below your reserve of £${reserveGbp!.toFixed(2)}. Relist or accept the highest bid.`
+              : `${auction.title} ended with no bids. You can relist it.`,
+            eventType: 'auction_reserve_not_met',
+            payload: { auctionId: auction.id, listingId: auction.listing_id, event: 'auction_reserve_not_met' },
+            route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
+            idempotencyKey: `auction-reserve-not-met-seller-${auction.id}`,
+            metadata: { reason },
+          },
+        },
       });
 
       // Notify all bidders that the auction ended without a sale
@@ -444,14 +521,23 @@ async function sweepEndedAuctions(
           [auction.id],
         );
         for (const row of allBidders.rows) {
-          await queueUserNotification({
-            userId: row.bidder_id,
-            title: 'Auction ended',
-            body: `${auction.title} ended. Reserve not met — the item was not sold.`,
+          await appendAuctionOutboxEvent(client, {
+            aggregateId: auction.id,
             eventType: 'auction_reserve_not_met',
-            payload: { auctionId: auction.id, event: 'auction_reserve_not_met_bidder' },
-            route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
-            metadata: { reason },
+            deduplicationKey: `nt:auction-reserve-not-met-bidder-${auction.id}-${row.bidder_id}`,
+            delivery: {
+              delivery: 'notification',
+              notification: {
+                userId: row.bidder_id,
+                title: 'Auction ended',
+                body: `${auction.title} ended. Reserve not met — the item was not sold.`,
+                eventType: 'auction_reserve_not_met',
+                payload: { auctionId: auction.id, event: 'auction_reserve_not_met_bidder' },
+                route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
+                idempotencyKey: `auction-reserve-not-met-bidder-${auction.id}-${row.bidder_id}`,
+                metadata: { reason },
+              },
+            },
           });
         }
       }
@@ -477,47 +563,75 @@ async function sweepEndedAuctions(
     // Do NOT mark listing as sold — payment must be confirmed first.
     // Do NOT post ledger entries — deferred to payment confirmation.
 
-    publishRealtimeEvent({
-      topic: `auction:${auction.id}`,
-      type: 'auction.awaiting_payment',
-      payload: {
-        auctionId: auction.id,
-        listingId: auction.listing_id,
-        winnerBidderId: top!.bidder_id,
-        winnerAmountGbp: topBidGbp,
-        paymentDeadlineAt: paymentDeadline,
-        auctionSequence: top!.auction_sequence,
-        reason,
+    // Keyed by the winning bid id — a second-chance accept later emits the
+    // same event type for a DIFFERENT bid row and must not dedupe against
+    // this emission.
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auction.id,
+      eventType: 'auction.awaiting_payment',
+      deduplicationKey: `rt:auction.awaiting_payment:${auction.id}:${top!.id}`,
+      delivery: {
+        delivery: 'realtime',
+        topic: `auction:${auction.id}`,
+        type: 'auction.awaiting_payment',
+        event: {
+          auctionId: auction.id,
+          listingId: auction.listing_id,
+          winnerBidderId: top!.bidder_id,
+          winnerAmountGbp: topBidGbp,
+          paymentDeadlineAt: paymentDeadline,
+          auctionSequence: top!.auction_sequence,
+          reason,
+        },
+        seq: true,
+        version: 1,
       },
-      seq: true,
-      version: 1,
     });
 
-    // Notify winner
-    await queueUserNotification({
-      userId: top!.bidder_id,
-      title: 'You won the auction',
-      body: `You won ${auction.title} at £${topBidGbp.toFixed(2)}. Pay by ${new Date(paymentDeadline).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} to complete your purchase.`,
+    // Notify winner — keyed per winner so outbox replays collapse on the
+    // notification_events idempotency upsert rather than double-notifying.
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auction.id,
       eventType: 'auction_won',
-      payload: {
-        auctionId: auction.id,
-        listingId: auction.listing_id,
-        event: 'auction_won',
-        paymentDeadlineAt: paymentDeadline,
+      deduplicationKey: `nt:auction-won-${auction.id}-${top!.bidder_id}`,
+      delivery: {
+        delivery: 'notification',
+        notification: {
+          userId: top!.bidder_id,
+          title: 'You won the auction',
+          body: `You won ${auction.title} at £${topBidGbp.toFixed(2)}. Pay by ${new Date(paymentDeadline).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} to complete your purchase.`,
+          eventType: 'auction_won',
+          payload: {
+            auctionId: auction.id,
+            listingId: auction.listing_id,
+            event: 'auction_won',
+            paymentDeadlineAt: paymentDeadline,
+          },
+          route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
+          idempotencyKey: `auction-won-${auction.id}-${top!.bidder_id}`,
+          metadata: { reason },
+        },
       },
-      route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
-      metadata: { reason },
     });
 
     // Notify seller
-    await queueUserNotification({
-      userId: auction.seller_id,
-      title: 'Auction sold — awaiting payment',
-      body: `${auction.title} sold at £${topBidGbp.toFixed(2)}. Awaiting buyer payment.`,
+    await appendAuctionOutboxEvent(client, {
+      aggregateId: auction.id,
       eventType: 'auction_sold_awaiting_payment',
-      payload: { auctionId: auction.id, listingId: auction.listing_id, event: 'auction_sold_awaiting_payment' },
-      route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
-      metadata: { reason },
+      deduplicationKey: `nt:auction-awaiting-payment-seller-${auction.id}`,
+      delivery: {
+        delivery: 'notification',
+        notification: {
+          userId: auction.seller_id,
+          title: 'Auction sold — awaiting payment',
+          body: `${auction.title} sold at £${topBidGbp.toFixed(2)}. Awaiting buyer payment.`,
+          eventType: 'auction_sold_awaiting_payment',
+          payload: { auctionId: auction.id, listingId: auction.listing_id, event: 'auction_sold_awaiting_payment' },
+          route: { screen: 'AuctionDetail', params: { auctionId: auction.id } },
+          idempotencyKey: `auction-awaiting-payment-seller-${auction.id}`,
+          metadata: { reason },
+        },
+      },
     });
 
     count += 1;

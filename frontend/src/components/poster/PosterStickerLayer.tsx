@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ViewStyle, AccessibilityInfo, Pressable, Image } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
@@ -82,6 +84,7 @@ export function PosterStickerLayer({
   const reducedMotion = useReducedMotion();
   const { colors } = useAppTheme();
   const { currencySymbol } = useFormattedPrice();
+  const { t } = useAppTranslation('poster');
   const knownIdsRef = React.useRef<Set<string>>(new Set());
   const mountedRef = React.useRef(false);
 
@@ -98,26 +101,26 @@ export function PosterStickerLayer({
     const id = contextMenuSticker.id;
     const actions: ContextMenuAction[] = [];
     if (onDuplicateSticker) {
-      actions.push({ id: 'duplicate', label: 'Duplicate', icon: 'copy-outline', onPress: () => onDuplicateSticker(id) });
+      actions.push({ id: 'duplicate', label: t('stickerLayer.duplicate'), icon: 'copy-outline', onPress: () => onDuplicateSticker(id) });
     }
     if (onReorderSticker) {
-      actions.push({ id: 'front', label: 'Front', icon: 'arrow-up-circle-outline', onPress: () => onReorderSticker(id, 'front') });
-      actions.push({ id: 'back', label: 'Back', icon: 'arrow-down-circle-outline', onPress: () => onReorderSticker(id, 'back') });
+      actions.push({ id: 'front', label: t('stickerLayer.front'), icon: 'arrow-up-circle-outline', onPress: () => onReorderSticker(id, 'front') });
+      actions.push({ id: 'back', label: t('stickerLayer.back'), icon: 'arrow-down-circle-outline', onPress: () => onReorderSticker(id, 'back') });
     }
     if (onToggleStickerLock) {
-      actions.push({ id: 'lock', label: 'Lock', icon: 'lock-closed-outline', onPress: () => onToggleStickerLock(id) });
+      actions.push({ id: 'lock', label: t('stickerLayer.lock'), icon: 'lock-closed-outline', onPress: () => onToggleStickerLock(id) });
     }
     if (onFlipSticker) {
-      actions.push({ id: 'flip', label: 'Flip', icon: 'swap-horizontal-outline', onPress: () => onFlipSticker(id) });
+      actions.push({ id: 'flip', label: t('stickerLayer.flip'), icon: 'swap-horizontal-outline', onPress: () => onFlipSticker(id) });
     }
     if (onToggleBorder) {
-      actions.push({ id: 'border', label: 'Border', icon: 'square-outline', onPress: () => onToggleBorder(id) });
+      actions.push({ id: 'border', label: t('stickerLayer.border'), icon: 'square-outline', onPress: () => onToggleBorder(id) });
     }
     if (onDeleteSticker) {
-      actions.push({ id: 'delete', label: 'Delete', icon: 'trash-outline', onPress: () => onDeleteSticker(id), danger: true });
+      actions.push({ id: 'delete', label: t('common:buttons.delete'), icon: 'trash-outline', onPress: () => onDeleteSticker(id), danger: true });
     }
     return actions;
-  }, [contextMenuSticker, onDuplicateSticker, onReorderSticker, onToggleStickerLock, onFlipSticker, onToggleBorder, onDeleteSticker]);
+  }, [contextMenuSticker, onDuplicateSticker, onReorderSticker, onToggleStickerLock, onFlipSticker, onToggleBorder, onDeleteSticker, t]);
 
   const isFirstRender = !mountedRef.current;
   const spawnSet = React.useMemo(() => {
@@ -171,7 +174,7 @@ export function PosterStickerLayer({
           onDismiss={() => setContextMenuSticker(null)}
           onOpen={() => setContextMenuSticker(contextMenuSticker)}
           enabled={false}
-          title="Sticker Options"
+          title={t('stickerLayer.menuTitle')}
         >
           <View />
         </ContextMenu>
@@ -223,6 +226,7 @@ function DraggableSticker({
   shouldSpawn = false }: DraggableStickerProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('poster');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const translateX = useSharedValue(sticker.x * containerWidth);
   const translateY = useSharedValue(sticker.y * containerHeight);
@@ -301,9 +305,9 @@ function DraggableSticker({
     }
     if (isSelected) {
       runOnJS(hapticLight)();
-      AccessibilityInfo.announceForAccessibility('Sticker selected');
+      AccessibilityInfo.announceForAccessibility(t('stickerLayer.selected'));
     }
-  }, [isSelected, reducedMotion, selectionOpacity, handleScale, hapticLight]);
+  }, [isSelected, reducedMotion, selectionOpacity, handleScale, hapticLight, t]);
 
   // ── Die-cut border toggle ───────────────────────────────────────────
   useEffect(() => {
@@ -429,9 +433,9 @@ function DraggableSticker({
             runOnJS(onTransformChange)(sticker.id, { scale: 1, rotation: 0 });
           }
           runOnJS(hapticMedium)();
-          AccessibilityInfo.announceForAccessibility('Sticker reset to center');
+          runOnJS(AccessibilityInfo.announceForAccessibility)(t('stickerLayer.reset'));
         }),
-    [editable, containerWidth, containerHeight, translateX, translateY, scale, rotation, onPositionChange, onTransformChange, sticker.id, hapticMedium, reducedMotion]
+    [editable, containerWidth, containerHeight, translateX, translateY, scale, rotation, onPositionChange, onTransformChange, sticker.id, hapticMedium, reducedMotion, t]
   );
 
   // ── Long-press context menu ─────────────────────────────────────────
@@ -532,8 +536,8 @@ function DraggableSticker({
             animatedStyle,
           ]}
           pointerEvents="auto"
-          accessibilityLabel="Sticker"
-          accessibilityHint="Drag to move, pinch to resize, rotate to rotate, double-tap to reset, long-press for options"
+          accessibilityLabel={t('stickerLayer.sticker')}
+          accessibilityHint={t('stickerLayer.hint')}
           accessibilityRole="adjustable"
         >
           <View style={styles.stickerInner}>
@@ -572,7 +576,7 @@ function DraggableSticker({
               <Reanimated.View style={[styles.rotationHandleWrap, handleAnimatedStyle]} pointerEvents="none">
                 <View style={styles.rotationConnectLine} />
                 <View style={styles.rotationHandleDot}>
-                  <Ionicons name="refresh" size={12} color={colors.textInverse} />
+                  <AppIcon name="refresh" size={IconSize.micro} color="textInverse" accessible={false} />
                 </View>
               </Reanimated.View>
 
@@ -586,13 +590,13 @@ function DraggableSticker({
                   onPress={() => {
                     hapticMedium();
                     onDelete(sticker.id);
-                    AccessibilityInfo.announceForAccessibility('Sticker deleted');
+                    AccessibilityInfo.announceForAccessibility(t('stickerLayer.deleted'));
                   }}
-                  accessibilityLabel="Delete sticker"
-                  accessibilityHint="Removes this sticker from the frame"
+                  accessibilityLabel={t('stickerLayer.deleteLabel')}
+                  accessibilityHint={t('stickerLayer.deleteHint')}
                   accessibilityRole="button"
                 >
-                  <Ionicons name="trash" size={12} color={colors.textInverse} />
+                  <AppIcon name="trash" size={IconSize.micro} color="textInverse" accessible={false} />
                 </AnimatedPressable>
               )}
             </>
@@ -673,7 +677,7 @@ function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
             />
           ) : null}
           <View style={styles.listingRow}>
-            <Ionicons name="bag-handle-outline" size={14} color={colors.scrimTextPrimary} />
+            <AppIcon concept="cart" size={IconSize.xs} color="scrimTextPrimary" accessible={false} />
             <Text style={styles.listingTitle}>{sticker.payload.snapshotTitle ?? 'Listing'}</Text>
           </View>
           {sticker.payload.snapshotPriceGbp !== undefined && (
@@ -685,7 +689,7 @@ function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
     case 'look':
       return (
         <View style={styles.lookWrap}>
-          <Ionicons name="shirt-outline" size={14} color={colors.scrimTextPrimary} />
+          <AppIcon name="shirt-outline" size={IconSize.xs} color="scrimTextPrimary" accessible={false} />
           <Text style={styles.lookText}>{sticker.payload.snapshotCaption ?? 'View look'}</Text>
         </View>
       );

@@ -621,7 +621,7 @@ function createStyles(colors: ThemeColors) {
     privacyText: {
       fontSize: TypographyV2.metaCopy.size,
       fontFamily: TypographyV2.metaCopy.fontFamily,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       color: colors.textMuted },
     privacyLink: {
       fontSize: TypographyV2.meta.size,
@@ -642,7 +642,7 @@ function createStyles(colors: ThemeColors) {
     footerSecondary: {
       alignItems: 'center',
       paddingVertical: Space.xs,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center' },
     footerSecondaryText: {
       fontSize: TypographyV2.meta.size,

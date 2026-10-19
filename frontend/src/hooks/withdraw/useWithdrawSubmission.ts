@@ -30,7 +30,6 @@ export interface UseWithdrawSubmissionOptions {
   payoutAccount: PayoutAccountPayload | null;
   currencyCode: SupportedCurrencyCode;
   fxRates: FxRates;
-  availableBalance: number;
   setAvailableBalance: (balance: number) => void;
   setAmount: (amount: string) => void;
   ensurePayoutAccount: () => Promise<{
@@ -59,7 +58,6 @@ export function useWithdrawSubmission({
   payoutAccount,
   currencyCode,
   fxRates,
-  availableBalance,
   setAvailableBalance,
   setAmount,
   ensurePayoutAccount,
@@ -190,11 +188,15 @@ export function useWithdrawSubmission({
       // the backend re-derives amountGbp with its own FX rate, so the success
       // screen must show the value actually debited. Same for the remaining
       // balance — use the server-computed post-request balance when present.
+      // When it is absent, do NOT subtract locally: the spendable position is
+      // server-derived (reloadBalance below re-pulls it), and client
+      // arithmetic would render a fabricated balance in the gap.
       const debitedAmountGbp = payoutResponse.payoutRequest.amountGbp;
-      const nextBalance = payoutResponse.balance?.sellerPayableAfterRequestGbp
-        ?? Number(Math.max(0, availableBalance - debitedAmountGbp).toFixed(2));
-      setAvailableBalance(nextBalance);
-      setAmount(getDefaultWithdrawDisplayAmount(nextBalance, currencyCode, fxRates).toFixed(2));
+      const serverBalance = payoutResponse.balance?.sellerPayableAfterRequestGbp;
+      if (serverBalance != null) {
+        setAvailableBalance(serverBalance);
+        setAmount(getDefaultWithdrawDisplayAmount(serverBalance, currencyCode, fxRates).toFixed(2));
+      }
 
       setSuccessData({
         reference: payoutResponse.payoutRequest.providerPayoutRef ?? payoutResponse.payoutRequest.id,

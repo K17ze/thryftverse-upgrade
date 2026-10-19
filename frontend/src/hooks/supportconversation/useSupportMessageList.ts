@@ -17,7 +17,7 @@ interface UseSupportMessageListOptions {
  * useSupportMessageList — owns the FlashList ref, the one-shot auto-scroll
  * to bottom on initial load, the `scrollToBottom` helper used by the
  * composer after an optimistic send, and the derived `listData` (messages
- * plus the leading "load earlier" row when more pages exist).
+ * plus the trailing "load more" row — the route pages forward).
  */
 export function useSupportMessageList({
   messages,

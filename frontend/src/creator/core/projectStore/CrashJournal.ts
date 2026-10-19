@@ -19,6 +19,21 @@ import { Directory, File } from 'expo-file-system';
 
 import type { JournalEntry } from './projectTypes';
 
+/**
+ * Recovery data older than this is never offered or restored.
+ * Snapchat's `snap_editor_recovery` semantics: "Recovery data is
+ * >24 hours old" — a stale model describes a session the user has
+ * long abandoned.
+ */
+export const RECOVERY_EXPIRY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Maximum restore attempts per recovery model before it is abandoned.
+ * Snapchat: "Max recovery attempts reached" — a model that keeps
+ * crashing the restore is dropped rather than retried forever.
+ */
+export const MAX_RECOVERY_ATTEMPTS = 3;
+
 export class CrashJournal {
   private journalPath: string;
 
@@ -35,11 +50,23 @@ export class CrashJournal {
    */
   async begin(entry: JournalEntry): Promise<void> {
     this.ensureBaseDir();
-    const file = new File(this.journalPath);
-    if (!file.exists) {
-      file.create({ overwrite: true });
+    // Temp + rename, mirroring ProjectStore: a crash mid-write leaves a
+    // torn temp file that `read()` ignores, never a torn journal.
+    const tmpPath = `${this.journalPath}.tmp`;
+    const tmpFile = new File(tmpPath);
+    if (tmpFile.exists) tmpFile.delete();
+    tmpFile.create({ overwrite: true });
+    const payload = JSON.stringify(entry);
+    tmpFile.write(payload);
+    // Promote only a verified temp — a torn write must never become the
+    // journal, same contract as ProjectStore.verifyTempFile.
+    try {
+      JSON.parse(tmpFile.textSync());
+    } catch {
+      tmpFile.delete();
+      throw new Error('[CrashJournal] journal temp write failed verification');
     }
-    file.write(JSON.stringify(entry));
+    tmpFile.moveSync(new File(this.journalPath), { overwrite: true });
   }
 
   /**
@@ -89,6 +116,11 @@ export class CrashJournal {
   /**
    * Check if there is a pending (incomplete) operation from a previous
    * session. Call this on startup to detect crashes.
+   *
+   * This is the raw operation-journal read: it reports any incomplete
+   * entry, including ones that are not eligible for recovery (pristine
+   * sessions, expired or attempt-exhausted models). Callers that want
+   * the recovery offer should use {@link readRecoverable} instead.
    */
   async hasPending(): Promise<boolean> {
     const entry = await this.read();
@@ -96,27 +128,80 @@ export class CrashJournal {
   }
 
   /**
-   * Attempt recovery for a pending journal entry. This reads the entry,
-   * invokes the provided recovery function, and clears the journal on
-   * success.
+   * Read the pending entry only when it is still eligible for recovery.
    *
-   * @returns The recovered entry if recovery was needed, or `null` if
-   *          there was no pending entry.
+   * Three `snap_editor_recovery` gates are enforced here:
+   *  - `hasUserEdit` — a journaled pristine session has no user work to
+   *    restore, so it is never offered.
+   *  - 24h expiry — `lastEditTime`/`timestamp` older than
+   *    `RECOVERY_EXPIRY_MS` discards the model.
+   *  - attempt cap — `recoveryAttempts >= MAX_RECOVERY_ATTEMPTS`
+   *    discards it.
+   *
+   * An ineligible entry is cleared so it can never resurface; `null` is
+   * returned either way, so callers can treat this as a gated `read()`.
+   */
+  async readRecoverable(now = Date.now()): Promise<JournalEntry | null> {
+    const entry = await this.read();
+    if (!entry) return null;
+    if (entry.hasUserEdit === false) {
+      // Pristine session — operation marker only, nothing to restore.
+      await this.commit();
+      return null;
+    }
+    const lastEdit = entry.lastEditTime ?? entry.timestamp;
+    if (typeof lastEdit === 'number' && now - lastEdit > RECOVERY_EXPIRY_MS) {
+      console.warn('[CrashJournal] Recovery data is >24 hours old; discarding.');
+      await this.commit();
+      return null;
+    }
+    if ((entry.recoveryAttempts ?? 0) >= MAX_RECOVERY_ATTEMPTS) {
+      console.warn('[CrashJournal] Max recovery attempts reached; discarding.');
+      await this.commit();
+      return null;
+    }
+    return entry;
+  }
+
+  /**
+   * Persist that a restore is about to be attempted. Called BEFORE the
+   * recovered document is applied so a crash mid-restore still advances
+   * `recoveryAttempts` toward the cap — which is exactly why the count
+   * lives in the model rather than in memory.
+   */
+  async recordRecoveryAttempt(entry: JournalEntry): Promise<JournalEntry> {
+    const stamped: JournalEntry = {
+      ...entry,
+      recoveryAttempts: (entry.recoveryAttempts ?? 0) + 1,
+    };
+    await this.begin(stamped);
+    return stamped;
+  }
+
+  /**
+   * Attempt recovery for a pending journal entry. This reads the entry
+   * through the recovery gates, stamps the attempt counter, invokes the
+   * provided recovery function, and clears the journal on success.
+   *
+   * @returns The recovered entry if recovery was attempted, or `null` if
+   *          there was no eligible pending entry.
    */
   async attemptRecovery(
     recover: (entry: JournalEntry) => Promise<boolean>,
   ): Promise<JournalEntry | null> {
-    const entry = await this.read();
+    const entry = await this.readRecoverable();
     if (!entry) return null;
     try {
-      const success = await recover(entry);
+      const stamped = await this.recordRecoveryAttempt(entry);
+      const success = await recover(stamped);
       if (success) {
         await this.commit();
       }
+      return stamped;
     } catch (err) {
       console.warn('[CrashJournal] Recovery attempt failed:', err);
+      return entry;
     }
-    return entry;
   }
 
   /** Ensure the base directory for the journal exists. */

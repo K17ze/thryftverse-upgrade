@@ -11,6 +11,7 @@ import {
   ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { CachedImage } from '../CachedImage';
 import { AppButton } from '../ui/AppButton';
 import { Control, Stroke } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -142,8 +143,8 @@ export function VisualSearchRegionCropper({ visible, imageUri, region, onConfirm
     return () => { cancelled = true; };
   }, [visible, imageUri]);
 
-  const handleImageLoad = useCallback((e: { nativeEvent: { source?: { width?: number; height?: number } } }) => {
-    const { width, height } = e.nativeEvent.source ?? {};
+  const handleImageLoad = useCallback((e: { source: { width: number; height: number } }) => {
+    const { width, height } = e.source ?? {};
     if (width && height) {
       setImageSize((prev) => (prev && prev.w === width && prev.h === height ? prev : { w: width, h: height }));
     }
@@ -377,15 +378,15 @@ export function VisualSearchRegionCropper({ visible, imageUri, region, onConfirm
         </View>
 
         <View style={styles.cropStage} onLayout={handleStageLayout}>
-          <Image
-            source={{ uri: imageUri }}
+          <CachedImage
+            uri={imageUri}
             style={{
               position: 'absolute',
               left: EDGE_INSET,
               top: EDGE_INSET,
               right: EDGE_INSET,
               bottom: EDGE_INSET }}
-            resizeMode="contain"
+            contentFit="contain"
             onLoad={handleImageLoad}
             // Decorative context — the modal title, hint and the crop-area
             // controls carry the semantics; focusing a static image adds noise.

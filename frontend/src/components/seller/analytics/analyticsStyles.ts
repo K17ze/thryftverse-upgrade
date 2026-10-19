@@ -90,6 +90,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     heroDeltaPill: {
       flexDirection: 'row',
       alignItems: 'center',
+      gap: Space.xxs,
       paddingHorizontal: Space.xs + 1,
       paddingVertical: Space.xs - 1,
       borderRadius: Radius.sm,
@@ -121,7 +122,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     dimensionTab: {
       alignItems: 'center',
       paddingVertical: Space.xs - 2,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     dimensionTabText: {
@@ -141,6 +142,53 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     // ── Flat metrics section ──
     metricsSection: {
       marginTop: Space.sm,
+    },
+    // eBay traffic-metric row: label + definition on the left, value with a
+    // prior-period trend delta on the right. Flat, hairline-separated — same
+    // ledger grammar as FlagshipMetricLine, plus the delta channel.
+    metricLineRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: Space.md,
+      paddingVertical: Space.sm + 2,
+    },
+    metricLineSeparator: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border,
+    },
+    metricLineLabelWrap: {
+      flex: 1,
+      minWidth: 0,
+      gap: Space.xxs,
+    },
+    metricLineLabel: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.body.fontFamily,
+    },
+    metricLineSub: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      fontVariant: ['tabular-nums'],
+    },
+    metricLineRight: {
+      alignItems: 'flex-end',
+      gap: Space.xxs,
+    },
+    metricLineValue: {
+      fontSize: TypographyV2.bodyStrong.size,
+      fontFamily: FontFamily.semibold,
+      fontVariant: ['tabular-nums'],
+    },
+    metricDeltaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xxs,
+    },
+    metricDeltaText: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: FontFamily.semibold,
+      fontVariant: ['tabular-nums'],
     },
 
     // ── Chart Section ──
@@ -175,7 +223,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     chartViewToggleBtn: {
       paddingHorizontal: Space.sm,
       paddingVertical: Space.xs,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       borderRadius: Radius.sm,
     },
@@ -444,7 +492,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
       paddingVertical: Space.xs,
       borderRadius: Radius.md,
       borderWidth: 1,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     adjustPriceButtonText: {
@@ -750,7 +798,7 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     },
     quickRepriceButton: {
       flex: 1,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.md,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,

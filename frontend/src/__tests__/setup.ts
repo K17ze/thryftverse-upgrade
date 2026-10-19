@@ -172,6 +172,7 @@ vi.mock('react-native-reanimated', () => {
     ZoomIn: { duration: () => ({}) },
     withSpring: (v: any) => v,
     withTiming: (v: any) => v,
+    cancelAnimation: () => {},
     withSequence: (...args: any[]) => args,
     withDelay: (_d: any, v: any) => v,
     runOnJS: (fn: any) => fn,

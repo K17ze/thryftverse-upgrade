@@ -48,6 +48,7 @@ import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -55,9 +56,11 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import com.google.common.collect.ImmutableList
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
@@ -138,6 +141,10 @@ object VideoExportPipeline {
   ): VideoExportResult {
     val sourcePath = filePathOf(request.request.sourceUri)
     val extractor = MediaExtractor()
+    // The stream copy preserves the source's elementary streams, so the
+    // output's video rate is whatever the source track declares — read it
+    // while the format is in hand for `measuredBitrateKbps` reporting.
+    var sourceVideoBitrateBps: Int? = null
     try {
       try {
         extractor.setDataSource(sourcePath)
@@ -154,7 +161,18 @@ object VideoExportPipeline {
         val isVideo = mime.startsWith("video/")
         val isAudio = mime.startsWith("audio/")
         if (!isVideo && !(isAudio && !request.isMuted)) continue
-        if (isVideo) videoTrackIndex = i
+        if (isVideo) {
+          videoTrackIndex = i
+          sourceVideoBitrateBps = try {
+            if (format.containsKey(MediaFormat.KEY_BIT_RATE)) {
+              format.getInteger(MediaFormat.KEY_BIT_RATE)
+            } else {
+              null
+            }
+          } catch (_: Throwable) {
+            null
+          }
+        }
         trackMap[i] = muxer.addTrack(format)
       }
       if (videoTrackIndex < 0) {
@@ -215,7 +233,7 @@ object VideoExportPipeline {
       throw VideoExportException.cancelled()
     }
     applyFastStart(outputFile)
-    val result = buildResult(outputFile)
+    val result = buildResult(outputFile, request, sourceVideoBitrateBps)
     session.progress = 1.0
     return result
   }
@@ -255,6 +273,11 @@ object VideoExportPipeline {
     // so nothing leaks.
     return coroutineScope {
       val progressHolder = ProgressHolder()
+      // Captured so the result can report the measured video bitrate —
+      // `ExportResult.averageVideoBitrate` is the muxer's accounting of the
+      // track the encoder actually produced, which is the honest answer to
+      // "what rate did the request get".
+      val exportResult = AtomicReference<ExportResult?>(null)
       val poller = launch {
         while (isActive) {
           // `Transformer.getProgress` must run on the transformer's
@@ -278,11 +301,12 @@ object VideoExportPipeline {
         // main dispatcher guarantees one.
         withContext(Dispatchers.Main) {
           suspendCancellableCoroutine<Unit> { continuation ->
-            val transformer = Transformer.Builder(context)
+            val transformerBuilder = Transformer.Builder(context)
               // Media3 1.5+ replaced the single setListener with a listener
               // list; addListener is the only supported registration.
               .addListener(object : Transformer.Listener {
                 override fun onCompleted(c: Composition, result: ExportResult) {
+                  exportResult.set(result)
                   // The encode is done; the file is not. See RENDERING_DONE_PROGRESS.
                   session.progress = max(session.progress, RENDERING_DONE_PROGRESS)
                   // Only the completion is resumed here. The file rewrite
@@ -302,7 +326,10 @@ object VideoExportPipeline {
                       exception.message ?: "Media3 export failed."))
                 }
               })
-              .build()
+            requestedEncoderFactory(context, request)?.let {
+              transformerBuilder.setEncoderFactory(it)
+            }
+            val transformer = transformerBuilder.build()
 
             session.transformer.set(transformer)
             transformer.start(composition, outputFile.absolutePath)
@@ -327,7 +354,8 @@ object VideoExportPipeline {
         // block: it streams the whole file, and the transformer's looper
         // thread is not where that belongs.
         withContext(Dispatchers.IO) { applyFastStart(outputFile) }
-        val result = buildResult(outputFile)
+        val result = buildResult(
+          outputFile, request, exportResult.get()?.averageVideoBitrate)
         // Only now is there something finished to report.
         session.progress = 1.0
         result
@@ -335,6 +363,34 @@ object VideoExportPipeline {
         poller.cancel()
       }
     }
+  }
+
+  /**
+   * The encoder factory carrying the request's bitrate target, or null when
+   * none was asked for — in which case Transformer keeps its default factory
+   * untouched rather than being handed an equivalent one for no reason.
+   *
+   * `VideoEncoderSettings.bitrate` is a *request*: Media3 documents that
+   * requested values may be adjusted or ignored to keep codec configuration
+   * from failing, and the hardware encoder clamps the value into its own
+   * supported range. The produced rate is reported back through
+   * `ExportResult.averageVideoBitrate` → `measuredBitrateKbps`, so a caller
+   * sees what it actually got instead of what it asked for.
+   */
+  private fun requestedEncoderFactory(
+    context: Context,
+    request: AnalysedVideoExportRequest,
+  ): DefaultEncoderFactory? {
+    val kbps = request.request.outputBitrateKbps ?: return null
+    // Analysis guarantees a finite value > 0. The remaining hazard is
+    // magnitude: kbps → bps must fit the Int the settings carry.
+    val bps = (kbps * 1000.0).coerceAtMost(Int.MAX_VALUE.toDouble()).toInt()
+    return DefaultEncoderFactory.Builder(context)
+      .setRequestedVideoEncoderSettings(
+        VideoEncoderSettings.DEFAULT.buildUpon()
+          .setBitrate(bps)
+          .build())
+      .build()
   }
 
   // MARK: - Device capability
@@ -714,7 +770,11 @@ object VideoExportPipeline {
    * A result that describes nothing is a failure, and saying so is what lets the
    * app show a failure instead of an empty clip.
    */
-  private fun buildResult(outputFile: File): VideoExportResult {
+  private fun buildResult(
+    outputFile: File,
+    request: AnalysedVideoExportRequest,
+    videoBitrateBps: Int?,
+  ): VideoExportResult {
     val read = readOutputMetadata(outputFile)
     when (val verdict = ExportOutputVerification.verdict(
       fileExists = outputFile.exists(),
@@ -730,6 +790,24 @@ object VideoExportPipeline {
           "the export produced a file that is not a playable video — ${verdict.reason}")
       }
       is OutputVerdict.Accept -> {
+        // Preferred measurement is the video track's own average rate
+        // (Media3's muxer accounting on re-encode paths; the preserved
+        // source track's declared rate on remux). When no per-track rate is
+        // reported, fall back to the container average — file size over
+        // duration, which folds in audio and muxing overhead and so reads
+        // slightly above the video-only rate.
+        val measuredBitrateKbps = videoBitrateBps
+          ?.takeIf { it > 0 }
+          ?.toDouble()
+          ?.div(1000.0)
+          ?: run {
+            // bytes × 8 ÷ ms = bits per millisecond = kbit per second.
+            val sizeBytes = outputFile.length()
+            if (sizeBytes > 0) sizeBytes * 8.0 / verdict.durationMs else null
+          }
+        request.request.outputBitrateKbps?.let {
+          Log.i(TAG, "bitrate: requested=${it}kbps measured=${measuredBitrateKbps ?: "n/a"}kbps")
+        }
         return VideoExportResult(
           uri = "file://${outputFile.absolutePath}",
           width = verdict.width.toDouble(),
@@ -737,6 +815,8 @@ object VideoExportPipeline {
           durationMs = verdict.durationMs.toDouble(),
           sizeBytes = outputFile.length().toDouble(),
           mimeType = "video/mp4",
+          requestedBitrateKbps = request.request.outputBitrateKbps,
+          measuredBitrateKbps = measuredBitrateKbps,
         )
       }
     }

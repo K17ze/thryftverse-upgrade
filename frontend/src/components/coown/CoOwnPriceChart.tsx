@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Defs, LinearGradient, Stop, Circle } from 'react-native-svg';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { listCoOwnExecutions, MarketCoOwnExecution } from '../../services/marketApi';
@@ -555,15 +555,17 @@ const styles = StyleSheet.create({
   },
   periodRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: Space.xsSm,
   },
+  // Period chips keep a compact visible box; the 44pt touch target is
+  // supplied by hitSlop on the AnimatedPressable (hitSlop={8} → ~46pt
+  // effective). Separate hit area from visible shape (AGENTS.md §4).
   periodChip: {
     paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     minWidth: 44,
-    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -672,7 +674,7 @@ const styles = StyleSheet.create({
   },
   toggleRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: Space.xsSm,
   },
   toggleBtn: {
     width: 44,
@@ -723,7 +725,7 @@ const styles = StyleSheet.create({
   retryBtn: {
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs + 2,
-    minHeight: 44,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center',
   },

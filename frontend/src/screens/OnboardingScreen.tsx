@@ -7,12 +7,14 @@ import {
   AppState,
   Linking,
 } from 'react-native';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useStore } from '../store/useStore';
 import { track, trackFunnelStep } from '../analytics/track';
@@ -58,6 +60,7 @@ export function markOnboardingComplete(): void {
 export default function OnboardingScreen() {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const reducedMotion = useReducedMotion();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { isOffline } = useConnectivity();
 
@@ -164,7 +167,10 @@ export default function OnboardingScreen() {
       )}
 
       {permissionDenied ? (
-        <View style={styles.content}>
+        <Reanimated.View
+          entering={reducedMotion ? undefined : FadeIn}
+          style={styles.content}
+        >
           <Text
             style={[styles.headline, { color: colors.textPrimary }]}
             accessibilityRole="header"
@@ -223,9 +229,12 @@ export default function OnboardingScreen() {
               </Text>
             </AnimatedPressable>
           )}
-        </View>
+        </Reanimated.View>
       ) : (
-        <View style={styles.content}>
+        <Reanimated.View
+          entering={reducedMotion ? undefined : FadeIn}
+          style={styles.content}
+        >
           <Text
             style={[styles.headline, { color: colors.textPrimary }]}
             accessibilityRole="header"
@@ -273,7 +282,7 @@ export default function OnboardingScreen() {
               Skip
             </Text>
           </AnimatedPressable>
-        </View>
+        </Reanimated.View>
       )}
     </SafeAreaView>
   );

@@ -1,6 +1,7 @@
 import React, { useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -8,7 +9,7 @@ import { RootStackParamList } from '../../navigation/types';
 import { openProfile } from '../../navigation/openProfile';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Radius, Space, Stroke } from '../../theme/designTokens';
+import { Radius, Space, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { SocialNotificationRow } from './SocialNotificationRow';
 import { CommerceNotificationRow } from './CommerceNotificationRow';
@@ -45,6 +46,7 @@ function SwipeableNotificationRowBase({
 }: SwipeableNotificationRowProps) {
   const navigation = useNavigation<NavT>();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const reducedMotion = useReducedMotion();
   const swipeableRef = React.useRef<Swipeable | null>(null);
@@ -64,14 +66,14 @@ function SwipeableNotificationRowBase({
         <View style={styles.swipeActionContainer}>
           <View style={styles.swipeReadAction}>
             <Animated.View style={{ transform: [{ scale: iconScale }] }}>
-              <Ionicons name="checkmark-circle-outline" size={22} color={colors.successText} />
+              <AppIcon name="checkmark-circle-outline" size={Control.icon} color="successText" />
             </Animated.View>
-            <Text style={styles.swipeReadText}>Read</Text>
+            <Text style={styles.swipeReadText}>{t('swipe.read')}</Text>
           </View>
         </View>
       );
     },
-    [card.read, colors.successText, reducedMotion, styles]
+    [card.read, colors.successText, reducedMotion, styles, t]
   );
 
   const renderDeleteAction = useCallback(
@@ -88,14 +90,14 @@ function SwipeableNotificationRowBase({
         <View style={styles.swipeActionContainer}>
           <View style={styles.swipeDeleteAction}>
             <Animated.View style={{ transform: [{ scale: iconScale }] }}>
-              <Ionicons name="trash-outline" size={20} color={colors.dangerText} />
+              <AppIcon name="trash-outline" size="md" color="dangerText" />
             </Animated.View>
-            <Text style={styles.swipeDeleteText}>Clear</Text>
+            <Text style={styles.swipeDeleteText}>{t('swipe.clear')}</Text>
           </View>
         </View>
       );
     },
-    [colors.dangerText, reducedMotion, styles]
+    [colors.dangerText, reducedMotion, styles, t]
   );
 
   // Non-gesture equivalents of the swipe actions for assistive tech —
@@ -103,10 +105,10 @@ function SwipeableNotificationRowBase({
   // without the swipe gesture.
   const a11yActions = useMemo(
     () => [
-      ...(card.read ? [] : [{ name: 'markRead', label: 'Mark as read' }]),
-      { name: 'dismiss', label: 'Delete' },
+      ...(card.read ? [] : [{ name: 'markRead', label: t('a11y.markAsRead') }]),
+      { name: 'dismiss', label: t('common:buttons.delete') },
     ],
-    [card.read]
+    [card.read, t]
   );
   const handleA11yAction = useCallback(
     (event: { nativeEvent: { actionName: string } }) => {

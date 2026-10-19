@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { Space, Radius, Control, LetterSpacing } from '../../theme/designTokens';
+import { Space, Radius, Control, LetterSpacing, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { DISCOVERY_GRID_GAP, DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
 import type { ThemeColors } from '../../theme/ThemeContext';
 
 export function createVisualSearchStyles(colors: ThemeColors) {
@@ -73,7 +74,7 @@ export function createVisualSearchStyles(colors: ThemeColors) {
     backgroundColor: colors.background,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border },
-  textInputIcon: { marginRight: 2 },
+  textInputIcon: { marginRight: Space.xxs },
   textInput: {
     flex: 1,
     fontSize: TypographyV2.body.size,
@@ -169,7 +170,7 @@ export function createVisualSearchStyles(colors: ThemeColors) {
   // Quieter secondary line — coverage/provenance disclosures sit under the
   // method note in muted type, never as a second badge or banner.
   honestNoteMeta: {
-    marginTop: 2,
+    marginTop: Space.xxs,
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
@@ -208,10 +209,10 @@ export function createVisualSearchStyles(colors: ThemeColors) {
   skeletonGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Space.sm },
-  skeletonTile: {
-    width: '48%',
-    flexGrow: 1 },
+    // Same rail + gutter the masonry grid measures, so the loading frame
+    // and the populated grid share one silhouette edge-to-edge.
+    gap: DISCOVERY_GRID_GAP,
+    paddingHorizontal: DISCOVERY_GRID_PADDING },
 
   // ── Empty / error ─────────────────────────────────────────────────────
   emptyState: { alignItems: 'center', gap: Space.sm, paddingVertical: Space.xl, paddingHorizontal: Space.md },
@@ -262,8 +263,13 @@ export function createVisualSearchStyles(colors: ThemeColors) {
   cropScrim: { position: 'absolute', backgroundColor: colors.mediaOverlayScrim },
   cropRect: {
     position: 'absolute',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.scrimTextPrimary },
+    // Pinterest `visual_search_cropper_outline_stroke_width` = 1dp — an
+    // explicit outline, so the 1pt stroke grammar applies (not hairline).
+    borderWidth: Stroke.standard,
+    borderColor: colors.scrimTextPrimary,
+    // Pinterest `visual_search_cropper_radius` (8dp) — the framed region
+    // reads as a rounded selection, matching Lens's crop box.
+    borderRadius: Radius.md },
   cropHandle: {
     position: 'absolute',
     width: Control.hit,
@@ -271,8 +277,10 @@ export function createVisualSearchStyles(colors: ThemeColors) {
     alignItems: 'center',
     justifyContent: 'center' },
   cropHandleBracket: {
-    width: 18,
-    height: 18,
+    // Pinterest `visual_search_cropper_corner_size` = 12dp, centred in the
+    // 44pt target (12 + 16 + 16 ≈ `visual_search_cropper_corner_padding`).
+    width: 12,
+    height: 12,
     borderColor: colors.scrimTextPrimary },
   cropBottomBar: {
     paddingHorizontal: Space.md,

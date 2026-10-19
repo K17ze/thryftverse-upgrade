@@ -8,11 +8,11 @@ import {
   Modal,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
-  ScrollView } from 'react-native';
+  Pressable } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
-import { useStore } from '../store/useStore';
+import { useStore, type QuickReply } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Control, Stroke } from '../theme/designTokens';
@@ -23,6 +23,7 @@ import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/fla
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useHaptic } from '../hooks/useHaptic';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManageQuickReplies'>;
 
@@ -35,6 +36,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
 
   const replies = useStore((s) => (role === 'seller' ? s.sellerQuickReplies : s.buyerQuickReplies));
   const quickRepliesLoaded = useStore((s) => s.quickRepliesLoaded);
@@ -81,6 +83,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const openAdd = () => {
+    if (isOffline) return;
     setEditingIndex(null);
     setDraftTitle('');
     setDraftMessage('');
@@ -107,17 +110,17 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
   const trimmedMessage = draftMessage.trim();
   const validationError =
     trimmedTitle.length === 0
-      ? 'Add a shortcut title.'
+      ? t('quickReplies.validation.titleRequired')
       : trimmedTitle.length > MAX_TITLE_LEN
-      ? `Keep the title under ${MAX_TITLE_LEN} characters.`
+      ? t('quickReplies.validation.titleTooLong', { max: MAX_TITLE_LEN })
       : trimmedMessage.length === 0
-      ? 'Reply message cannot be empty.'
+      ? t('quickReplies.validation.messageRequired')
       : trimmedMessage.length > MAX_MSG_LEN
-      ? `Keep the message under ${MAX_MSG_LEN} characters.`
+      ? t('quickReplies.validation.messageTooLong', { max: MAX_MSG_LEN })
       : null;
 
   const handleSave = async () => {
-    if (validationError) {
+    if (validationError || isOffline) {
       haptic.light();
       return;
     }
@@ -125,49 +128,90 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
     try {
       if (editingIndex !== null) {
         await updateReplyOnApi(role, editingIndex, trimmedTitle, trimmedMessage);
-        show('Quick reply updated', 'success');
+        show(t('quickReplies.updated'), 'success');
       } else {
         await addReplyOnApi(role, trimmedTitle, trimmedMessage);
-        show('Quick reply added', 'success');
+        show(t('quickReplies.added'), 'success');
       }
       haptic.medium();
       closeModal();
     } catch {
-      show('Could not save this reply. Check your connection and try again.', 'error');
+      show(t('quickReplies.saveError'), 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDelete = (index: number) => {
+    if (isOffline) return;
     setConfirmSheet({
       visible: true,
-      title: 'Delete quick reply?',
-      message: 'This reply will be removed from your list.',
-      confirmLabel: 'Delete',
+      title: t('quickReplies.deleteTitle'),
+      message: t('quickReplies.deleteMessage'),
+      confirmLabel: t('common.delete'),
       variant: 'danger',
       onConfirm: async () => {
         try {
           await removeReplyOnApi(role, index);
           haptic.medium();
-          show('Quick reply deleted', 'info');
+          show(t('quickReplies.deleted'), 'info');
         } catch {
-          show('Could not delete this reply. Check your connection and try again.', 'error');
+          show(t('quickReplies.deleteError'), 'error');
         }
       } });
   };
 
-  const title = role === 'seller' ? 'Seller quick replies' : 'Buyer quick replies';
+  const title = role === 'seller' ? t('quickReplies.titleSeller') : t('quickReplies.titleBuyer');
   const subtitle =
     role === 'seller'
-      ? 'Reusable replies for buyer questions'
-      : 'Reusable messages for sellers';
+      ? t('quickReplies.subtitleSeller')
+      : t('quickReplies.subtitleBuyer');
 
-  const modalTitle = editingIndex !== null ? 'Edit reply' : 'New quick reply';
+  const modalTitle = editingIndex !== null ? t('quickReplies.editTitle') : t('quickReplies.newTitle');
+
+  const renderReply = ({ item: reply, index }: { item: QuickReply; index: number }) => (
+    <View>
+      <View style={styles.replyRow}>
+        <Pressable
+          onPress={() => openEdit(index)}
+          style={styles.replyBody}
+          accessibilityRole="button"
+          accessibilityLabel={t('quickReplies.editA11y', { index: index + 1, title: reply.title })}
+        >
+          <Text style={styles.replyTitle} numberOfLines={1}>{reply.title}</Text>
+          <Text style={styles.replyText} numberOfLines={2}>{reply.message}</Text>
+        </Pressable>
+        <AnimatedPressable
+          onPress={() => openEdit(index)}
+          scaleValue={0.9}
+          hapticFeedback="light"
+          disabled={isOffline}
+          accessibilityLabel={t('quickReplies.editIconA11y', { index: index + 1 })}
+          accessibilityRole="button"
+          style={styles.iconBtn}
+        >
+          <AppIcon name="create" size="md" color={isOffline ? 'textMuted' : 'textSecondary'} accessible={false} />
+        </AnimatedPressable>
+        <AnimatedPressable
+          onPress={() => handleDelete(index)}
+          scaleValue={0.9}
+          hapticFeedback="medium"
+          disabled={isOffline}
+          accessibilityLabel={t('quickReplies.deleteIconA11y', { index: index + 1 })}
+          accessibilityRole="button"
+          style={styles.iconBtn}
+        >
+          <AppIcon name="trash" size="md" color="dangerText" accessible={false} />
+        </AnimatedPressable>
+      </View>
+      {index < replies.length - 1 && <View style={styles.divider} />}
+    </View>
+  );
 
   return (
     <>
     <FlagshipScreen
+      scrollEnabled={false}
       header={
         <FlagshipHeader
           title={title}
@@ -178,13 +222,13 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
               onPress={openAdd}
               scaleValue={0.9}
               hapticFeedback="medium"
-              disabled={loading || quickRepliesLoadFailed}
-              accessibilityLabel="Add quick reply"
+              disabled={loading || quickRepliesLoadFailed || isOffline}
+              accessibilityLabel={t('quickReplies.addA11y')}
               accessibilityRole="button"
-              accessibilityState={{ disabled: loading || quickRepliesLoadFailed }}
+              accessibilityState={{ disabled: loading || quickRepliesLoadFailed || isOffline }}
               style={styles.addHeaderBtn}
             >
-              <AppIcon name="add" size="md" color="textPrimary" accessible={false} />
+              <AppIcon name="add" size="md" color={isOffline ? 'textMuted' : 'textPrimary'} accessible={false} />
             </AnimatedPressable>
           }
         />
@@ -194,7 +238,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
         <View style={styles.offlineNotice}>
           <AppIcon name="cloud-offline-outline" size="sm" color="textMuted" accessible={false} />
           <Text style={styles.offlineNoticeText}>
-            You are offline. Changes will save when you reconnect.
+            {t('quickReplies.offlineNotice')}
           </Text>
         </View>
       ) : null}
@@ -205,64 +249,28 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
       ) : quickRepliesLoadFailed ? (
         <FlagshipState
           variant="error"
-          title="Couldn't load quick replies"
-          subtitle="Check your connection and try again."
-          actionLabel="Retry"
+          title={t('quickReplies.loadError')}
+          subtitle={t('quickReplies.loadErrorSubtitle')}
+          actionLabel={t('common.retry')}
           onAction={retryLoad}
         />
       ) : replies.length === 0 ? (
         <FlagshipState
           variant="empty"
           icon="chatbubble-ellipses-outline"
-          title="No quick replies yet"
-          subtitle="Save reusable replies for common questions and reply faster in chat."
-          actionLabel="Add your first reply"
-          onAction={openAdd}
+          title={t('quickReplies.emptyTitle')}
+          subtitle={t('quickReplies.emptySubtitle')}
+          actionLabel={isOffline ? undefined : t('quickReplies.emptyCta')}
+          onAction={isOffline ? undefined : openAdd}
         />
       ) : (
         <View style={styles.list}>
-          <ScrollView
-            horizontal={false}
+          <FlashList
+            data={replies}
+            keyExtractor={(item) => item.id}
+            renderItem={renderReply}
             showsVerticalScrollIndicator={false}
-            bounces={false}
-          >
-            {replies.map((reply, index) => (
-              <View key={`reply-${index}`}>
-                <View style={styles.replyRow}>
-                  <Pressable
-                    onPress={() => openEdit(index)}
-                    style={styles.replyBody}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Edit reply ${index + 1}: ${reply.title}`}
-                  >
-                    <Text style={styles.replyTitle} numberOfLines={1}>{reply.title}</Text>
-                    <Text style={styles.replyText} numberOfLines={2}>{reply.message}</Text>
-                  </Pressable>
-                  <AnimatedPressable
-                    onPress={() => openEdit(index)}
-                    scaleValue={0.9}
-                    hapticFeedback="light"
-                    accessibilityLabel={`Edit reply ${index + 1}`}
-                    accessibilityRole="button"
-                    style={styles.iconBtn}
-                  >
-                    <AppIcon name="create" size="md" color="textSecondary" accessible={false} />
-                  </AnimatedPressable>
-                  <AnimatedPressable
-                    onPress={() => handleDelete(index)}
-                    scaleValue={0.9}
-                    hapticFeedback="medium"
-                    accessibilityLabel={`Delete reply ${index + 1}`}
-                    accessibilityRole="button"
-                    style={styles.iconBtn}
-                  >
-                    <AppIcon name="trash" size="md" color="dangerText" accessible={false} />
-                  </AnimatedPressable>
-                </View>
-                {index < replies.length - 1 && <View style={styles.divider} />}
-              </View>
-            ))}
-          </ScrollView>
+          />
         </View>
       )}
     </FlagshipScreen>
@@ -287,7 +295,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
                 onPress={closeModal}
                 scaleValue={0.9}
                 hapticFeedback="light"
-                accessibilityLabel="Close editor"
+                accessibilityLabel={t('quickReplies.closeEditorA11y')}
                 accessibilityRole="button"
                 style={styles.modalCloseBtn}
               >
@@ -295,43 +303,43 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
               </AnimatedPressable>
             </View>
 
-            <Text style={styles.fieldLabel}>SHORTCUT TITLE</Text>
+            <Text style={styles.fieldLabel}>{t('quickReplies.fieldTitle')}</Text>
             <TextInput
               style={[styles.field, styles.fieldSingle, validationError && styles.fieldError]}
               value={draftTitle}
               onChangeText={setDraftTitle}
-              placeholder="e.g. Still available"
+              placeholder={t('quickReplies.fieldTitlePlaceholder')}
               placeholderTextColor={colors.textMuted}
               autoFocus
               maxLength={MAX_TITLE_LEN}
-              accessibilityLabel="Quick reply shortcut title"
+              accessibilityLabel={t('quickReplies.fieldTitleA11y')}
             />
             <View style={styles.fieldMetaRow}>
               {validationError && trimmedTitle.length === 0 ? (
                 <Text style={styles.fieldErrorText}>{validationError}</Text>
               ) : (
-                <Text style={styles.fieldHint}>Shown as the chip label in chat.</Text>
+                <Text style={styles.fieldHint}>{t('quickReplies.fieldTitleHint')}</Text>
               )}
               <Text style={styles.charCount}>{draftTitle.length}/{MAX_TITLE_LEN}</Text>
             </View>
 
-            <Text style={[styles.fieldLabel, { marginTop: Space.md }]}>MESSAGE</Text>
+            <Text style={[styles.fieldLabel, { marginTop: Space.md }]}>{t('quickReplies.fieldMessage')}</Text>
             <TextInput
               style={[styles.field, validationError && styles.fieldError]}
               value={draftMessage}
               onChangeText={setDraftMessage}
-              placeholder="Type a reusable reply..."
+              placeholder={t('quickReplies.fieldMessagePlaceholder')}
               placeholderTextColor={colors.textMuted}
               multiline
               maxLength={MAX_MSG_LEN}
               textAlignVertical="top"
-              accessibilityLabel="Quick reply message"
+              accessibilityLabel={t('quickReplies.fieldMessageA11y')}
             />
             <View style={styles.fieldMetaRow}>
               {validationError && trimmedTitle.length > 0 ? (
                 <Text style={styles.fieldErrorText}>{validationError}</Text>
               ) : (
-                <Text style={styles.fieldHint}>Inserted into the composer when tapped.</Text>
+                <Text style={styles.fieldHint}>{t('quickReplies.fieldMessageHint')}</Text>
               )}
               <Text style={styles.charCount}>{draftMessage.length}/{MAX_MSG_LEN}</Text>
             </View>
@@ -341,24 +349,24 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
                 onPress={closeModal}
                 scaleValue={0.96}
                 hapticFeedback="light"
-                accessibilityLabel="Cancel"
+                accessibilityLabel={t('common.cancel')}
                 accessibilityRole="button"
                 style={styles.modalCancelBtn}
               >
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{t('common.cancel')}</Text>
               </AnimatedPressable>
               <AnimatedPressable
                 onPress={handleSave}
                 scaleValue={0.96}
                 hapticFeedback="medium"
-                disabled={!!validationError || submitting}
-                accessibilityLabel={editingIndex !== null ? 'Save changes' : 'Add reply'}
+                disabled={!!validationError || submitting || isOffline}
+                accessibilityLabel={editingIndex !== null ? t('quickReplies.saveA11y') : t('quickReplies.addReplyA11y')}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: !!validationError || submitting }}
-                style={[styles.modalSaveBtn, (!!validationError || submitting) && styles.modalSaveDisabled]}
+                accessibilityState={{ disabled: !!validationError || submitting || isOffline }}
+                style={[styles.modalSaveBtn, (!!validationError || submitting || isOffline) && styles.modalSaveDisabled]}
               >
                 <Text style={styles.modalSaveText}>
-                  {editingIndex !== null ? 'Save' : 'Add'}
+                  {editingIndex !== null ? t('quickReplies.save') : t('quickReplies.add')}
                 </Text>
               </AnimatedPressable>
             </View>
@@ -372,7 +380,7 @@ export default function ManageQuickRepliesScreen({ navigation, route }: Props) {
       onDismiss={() => setConfirmSheet((prev) => ({ ...prev, visible: false }))}
       title={confirmSheet.title}
       message={confirmSheet.message}
-      confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+      confirmLabel={confirmSheet.confirmLabel ?? t('common.confirm')}
       variant={confirmSheet.variant ?? 'default'}
       onConfirm={confirmSheet.onConfirm}
     />
@@ -406,6 +414,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       paddingVertical: Space.xxl },
     list: {
+      flex: 1,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border },
@@ -415,7 +424,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.sm + 2,
       paddingLeft: Space.md,
       paddingRight: Space.sm,
-      minHeight: Control.hit + Space.sm,
+      minHeight: Control.row + Space.sm,
       gap: Space.xs },
     replyBody: {
       flex: 1 },
@@ -424,7 +433,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       color: colors.textPrimary,
       lineHeight: TypographyV2.bodyStrong.lineHeight,
-      marginBottom: 2 },
+      marginBottom: Space.xxs },
     replyText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -486,7 +495,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       backgroundColor: colors.surface },
     fieldSingle: {
-      minHeight: Control.hit },
+      minHeight: Control.row },
     fieldError: {
       borderColor: colors.danger },
     fieldMetaRow: {
@@ -515,7 +524,7 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.lg },
     modalCancelBtn: {
       flex: 1,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.full,
       borderWidth: Stroke.standard,
       borderColor: colors.border,
@@ -527,7 +536,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary },
     modalSaveBtn: {
       flex: 1,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.full,
       backgroundColor: colors.textPrimary,
       alignItems: 'center',

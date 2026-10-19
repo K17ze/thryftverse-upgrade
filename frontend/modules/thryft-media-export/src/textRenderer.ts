@@ -1,12 +1,14 @@
 import { Skia, BlendMode, ClipOp, PaintStyle, TextAlign, TextDecoration, type SkCanvas,
   type SkTypeface, type SkTextStyle, type SkParagraph } from '@shopify/react-native-skia';
 import { resolveTextTypography, TEXT_BOX_DEFAULTS, type TextTypographyPayload } from './textTypography';
+import { textColorSegments, type TextColorRange } from './textColorRanges';
 
 type Color = { r: number; g: number; b: number; a: number };
 export interface TextRenderLayer {
   x: number; y: number; width: number; height: number; scale: number; rotation: number; opacity: number;
   payload: TextTypographyPayload & {
     text?: string; textColor?: string; fill?: Color; opacity?: number; alignment?: string; underline?: boolean;
+    colorRanges?: TextColorRange[];
     stroke?: { color: Color; width: number }; shadow?: { color: Color; blur: number; offsetX: number; offsetY: number };
     background?: { color: Color; radius: number; paddingX: number; paddingY: number }; backgroundColor?: string;
   };
@@ -47,7 +49,7 @@ export function drawTextLayer(canvas: SkCanvas, layer: TextRenderLayer, canvasWi
   const paddingX = (p.background?.paddingX ?? TEXT_BOX_DEFAULTS.paddingX) * unit;
   const paddingY = (p.background?.paddingY ?? TEXT_BOX_DEFAULTS.paddingY) * unit;
   const textWidth = Math.max(1, width - paddingX * 2);
-  const text = typography.uppercase ? p.text.toUpperCase() : p.text;
+  const segments = textColorSegments(p.text, p.colorRanges);
   const align = p.alignment === 'left' ? TextAlign.Left : p.alignment === 'right' ? TextAlign.Right
     : p.alignment === 'justify' ? TextAlign.Justify : TextAlign.Center;
   const style: SkTextStyle = { fontFamilies: [typography.fontId], fontSize: typography.fontSize,
@@ -84,8 +86,13 @@ export function drawTextLayer(canvas: SkCanvas, layer: TextRenderLayer, canvasWi
           outline = Skia.Paint(); outline.setAntiAlias(true); outline.setStyle(PaintStyle.Stroke);
           outline.setStrokeWidth(p.stroke.width * unit * 2); outline.setColor(Skia.Color(rgba(p.stroke.color)));
         }
-        builder.pushStyle({ ...style, ...(stroke ? { shadows: [], decoration: TextDecoration.NoDecoration } : {}) }, outline);
-        builder.addText(text); builder.pop();
+        for (const segment of segments) {
+          builder.pushStyle({ ...style,
+            ...(!stroke && segment.fill ? { color: Skia.Color(rgba(segment.fill)) } : {}),
+            ...(stroke ? { shadows: [], decoration: TextDecoration.NoDecoration } : {}) }, outline);
+          builder.addText(typography.uppercase ? segment.text.toUpperCase() : segment.text);
+          builder.pop();
+        }
         const paragraph = builder.build(); paragraph.layout(textWidth); paragraphs.push(paragraph);
         return paragraph;
       } finally { builder.dispose(); outline?.dispose(); }

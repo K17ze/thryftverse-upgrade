@@ -17,7 +17,7 @@ import {
   View,
   Text,
   ViewStyle } from 'react-native';
-import { Space, Radius, Typography, Stroke } from '../../theme/designTokens';
+import { Control, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { sanitizeHexInput, isValidHex, parseHexToColor, colorToHexDisplay } from './ColorParser';
@@ -29,6 +29,8 @@ interface HexColorFieldProps {
   color: CreatorColor;
   /** Commit a valid color on submit/blur */
   onCommit: (color: CreatorColor) => void;
+  /** Optional draft-only preview, including restoration when the entry is invalid. */
+  onPreview?: (color: CreatorColor) => void;
   /** Style override for the container */
   style?: ViewStyle | ViewStyle[];
   /** Accessibility label override */
@@ -39,6 +41,7 @@ interface HexColorFieldProps {
 export function HexColorField({
   color,
   onCommit,
+  onPreview,
   style,
   accessibilityLabel = 'Hex color value' }: HexColorFieldProps) {
   const { colors } = useAppTheme();
@@ -49,11 +52,15 @@ export function HexColorField({
   const [displayValue, setDisplayValue] = useState(() => colorToHexDisplay(color));
   const [isValid, setIsValid] = useState(true);
   const [isFocused, setIsFocused] = useState(false);
+  const editStartColor = useRef(color);
+  const latestEntry = useRef(displayValue);
+  const editCompleted = useRef(false);
 
   // Sync display when color changes externally
   useEffect(() => {
     if (!isFocused) {
       setDisplayValue(colorToHexDisplay(color));
+      latestEntry.current = colorToHexDisplay(color);
       setIsValid(true);
     }
   }, [color, isFocused]);
@@ -61,23 +68,33 @@ export function HexColorField({
   const handleChangeText = useCallback((text: string) => {
     // Sanitize: strip non-hex characters, ensure leading #
     const sanitized = sanitizeHexInput(text);
+    latestEntry.current = sanitized;
+    editCompleted.current = false;
     setDisplayValue(sanitized);
     setIsValid(isValidHex(sanitized));
-  }, []);
+    // Done may belong to an enclosing editor and run before this field blurs.
+    // Publish only a valid draft value, never an incomplete hexadecimal prefix.
+    onPreview?.(parseHexToColor(sanitized) ?? editStartColor.current);
+  }, [onPreview]);
 
   const handleCommit = useCallback(() => {
-    const parsed = parseHexToColor(displayValue);
+    if (editCompleted.current) return;
+    editCompleted.current = true;
+    const parsed = parseHexToColor(latestEntry.current);
     if (parsed) {
       onCommit(parsed);
       setDisplayValue(colorToHexDisplay(parsed));
       setIsValid(true);
     } else {
       // Revert to current color on invalid
-      setDisplayValue(colorToHexDisplay(color));
+      const restored = onPreview ? editStartColor.current : color;
+      onPreview?.(restored);
+      setDisplayValue(colorToHexDisplay(restored));
+      latestEntry.current = colorToHexDisplay(restored);
       setIsValid(true);
     }
     setIsFocused(false);
-  }, [displayValue, color, onCommit]);
+  }, [color, onCommit, onPreview]);
 
   const handleSubmitEditing = useCallback(() => {
     handleCommit();
@@ -85,9 +102,11 @@ export function HexColorField({
   }, [handleCommit]);
 
   const handleFocus = useCallback(() => {
+    editCompleted.current = false;
+    editStartColor.current = color;
     setIsFocused(true);
     // Select all on focus for easy replacement
-  }, []);
+  }, [color]);
 
   return (
     <View style={[styles.container, style]}>
@@ -144,7 +163,7 @@ function useHexFieldStyles(colors: ThemeColors) {
           borderRadius: Radius.md,
           paddingHorizontal: Space.sm,
           paddingVertical: Space.sm,
-          minHeight: 44 },
+          minHeight: Control.row },
         inputInvalid: {
           borderColor: colors.danger },
         errorText: {

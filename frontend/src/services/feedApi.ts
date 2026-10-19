@@ -247,8 +247,17 @@ export async function fetchSearchAutocomplete(
   }
 }
 
-/** Backend sort contract for GET /search/listings. */
-export type ListingSearchSort = 'relevance' | 'recent' | 'price_asc' | 'price_desc' | 'most_liked';
+/** Backend sort contract for GET /search/listings — mirrors the zod enum in
+ *  backend/api/src/routes/search.ts. `ending_soon` orders by the live
+ *  auction end time (nulls last); the UI only offers it in auction
+ *  contexts, but the param is honoured for any search. */
+export type ListingSearchSort =
+  | 'relevance'
+  | 'recent'
+  | 'price_asc'
+  | 'price_desc'
+  | 'most_liked'
+  | 'ending_soon';
 
 /** Filters accepted by GET /search/listings. All optional; omitted keys are
  *  not serialized into the request. */

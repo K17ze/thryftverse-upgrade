@@ -11,7 +11,7 @@
 
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -68,7 +68,7 @@ export function CoOwnPortfolioStorytelling({
     ]}>
       {/* Header */}
       <View style={styles.headerRow}>
-        <Ionicons name="information-circle-outline" size={14} color={colors.textMuted} />
+        <AppIcon name="information-circle-outline" size="xs" color="textMuted" accessible={false} />
         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
           Market price vs fundamental value
         </Text>
@@ -79,15 +79,18 @@ export function CoOwnPortfolioStorytelling({
         <View style={styles.comparisonRow}>
           {lastPriceLabel && (
             <View style={styles.comparisonItem}>
+              {/* The column header is the mark's provenance, not a fixed
+                  "Last trade" — a reference-priced mark under a "Last
+                  trade" header lies about where the number came from. */}
               <Text style={[styles.comparisonLabel, { color: colors.textMuted }]} numberOfLines={1}>
-                Last trade
+                {markSourceLabel ?? 'Last trade'}
               </Text>
               <Text style={[styles.comparisonValue, { color: colors.textPrimary }]} numberOfLines={1}>
                 {lastPriceLabel}
               </Text>
               {markAgeLabel && (
                 <Text style={[styles.comparisonAge, { color: isStaleMark ? colors.warningText : colors.textMuted }]} numberOfLines={1}>
-                  {markSourceLabel ? `${markSourceLabel} · ` : ''}{markAgeLabel}
+                  {markAgeLabel}
                 </Text>
               )}
             </View>
@@ -161,9 +164,9 @@ export function CoOwnPortfolioStorytelling({
       {/* Stale mark warning */}
       {isStaleMark && (
         <View style={[styles.staleWarning, { backgroundColor: colors.warningSubtle }]}>
-          <Ionicons name="time-outline" size={12} color={colors.warningText} />
+          <AppIcon name="time-outline" size="micro" color="warningText" accessible={false} />
           <Text style={[styles.staleWarningText, { color: colors.warningText }]}>
-            Mark is stale ({markAgeLabel}). The last trade was more than 24h ago — treat the price with caution.
+            Mark is stale ({markAgeLabel}). The mark is more than 24h old — treat the price with caution.
           </Text>
         </View>
       )}
@@ -199,7 +202,7 @@ const styles = StyleSheet.create({
   },
   comparisonItem: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   comparisonLabel: {
     fontSize: TypographyV2.meta.size,

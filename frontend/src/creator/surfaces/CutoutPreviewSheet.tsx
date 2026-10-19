@@ -32,6 +32,17 @@ import {
   type CutoutCapability } from '../core/cutout/CutoutService';
 import type { MaskStroke } from '../core/cutout/MaskRenderer';
 import {
+  hasSeenCutoutOnboarding,
+  markCutoutOnboardingSeen } from '../core/cutout/cutoutOnboarding';
+import {
+  probeCutoutProvider,
+  requestCutoutCandidate,
+  cutoutErrorCode,
+  CutoutProviderError,
+  type CutoutErrorCode } from '../core/cutout/cutoutCandidates';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import type { SkImage } from '@shopify/react-native-skia';
+import {
   BRUSH_RADIUS,
   type BrushMode,
   type ModeId,
@@ -41,6 +52,10 @@ import { CutoutPreviewSkeleton } from './cutoutPreview/CutoutPreviewSkeleton';
 import { CutoutPreviewStatus } from './cutoutPreview/CutoutPreviewStatus';
 import { CutoutPreviewStage } from './cutoutPreview/CutoutPreviewStage';
 import { CutoutPreviewControls } from './cutoutPreview/CutoutPreviewControls';
+import { CutoutOnboarding } from './cutoutPreview/CutoutOnboarding';
+import {
+  CutoutCandidatesRail,
+  type CandidateUiState } from './cutoutPreview/CutoutCandidatesRail';
 
 export interface CutoutPreviewSheetProps {
   visible: boolean;
@@ -74,6 +89,12 @@ export function CutoutPreviewSheet({
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { width: screenWidth } = useWindowDimensions();
+  const { t } = useAppTranslation('cutout');
+
+  // ── First-use onboarding gate (Snap ScissorToolOnboardingView parity).
+  // 'pending' while the persisted flag loads; 'needed' shows the static
+  // explainer once; 'done' runs the normal editor flow.
+  const [onboarding, setOnboarding] = useState<'pending' | 'needed' | 'done'>('pending');
 
   const [capability, setCapability] = useState<CutoutCapability | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -96,18 +117,64 @@ export function CutoutPreviewSheet({
   const [featherPx, setFeatherPx] = useState(0);
   const [invert, setInvert] = useState(false);
 
+  // ── Guided edge refinement state ──────────────────────────────────
+  // Once the mask surface has been refined it is ahead of the stroke
+  // list — `refinedImage` is a live snapshot of the surface, refreshed
+  // after every subsequent stroke, so the preview always shows what the
+  // export will produce. Cleared when the surface is rebuilt from
+  // strokes (reset / restore-undo), where stroke replay is again exact.
+  const [refinedImage, setRefinedImage] = useState<SkImage | null>(null);
+  const [refining, setRefining] = useState(false);
+
+  // ── Auto-candidate state (server provider — cutoutCandidates.ts) ──
+  // `providerOpId` is the server-advertised background-removal operation
+  // id; null means "no provider" and the rail is not rendered at all.
+  // One honest candidate per job — the rail never pads with fakes.
+  const [providerOpId, setProviderOpId] = useState<string | null>(null);
+  const [candidateState, setCandidateState] = useState<CandidateUiState>('idle');
+  const [candidateError, setCandidateError] = useState<CutoutErrorCode | null>(null);
+  const [candidateProvider, setCandidateProvider] = useState<string | null>(null);
+  const candidateRequestId = useRef(0);
+
   // ── Mode tab underline indicator (spring-animated, brand color) ──
   const modeTabLayouts = useRef<Map<BrushMode, { x: number; width: number }>>(new Map());
   const modeUnderlineXSV = useSharedValue(0);
   const modeUnderlineWSV = useSharedValue(0);
   const modeUnderlineOpacitySV = useSharedValue(0);
 
-  // ── Reset state when the sheet opens ──────────────────────────────
-  // Probe Skia capability and create a brush mask. The mask starts
-  // fully opaque (everything kept). The user erases background regions
-  // with the Erase brush and restores with the Keep brush.
+  // ── First-use onboarding gate ─────────────────────────────────────
+  // Read the persisted flag once per open. The explainer shows only on
+  // the first-ever open; a read failure fails open to the editor (the
+  // tool must never be gated behind a broken store).
   useEffect(() => {
     if (!visible) return;
+    setOnboarding('pending');
+    let cancelled = false;
+    hasSeenCutoutOnboarding()
+      .then((seen) => {
+        if (!cancelled) setOnboarding(seen ? 'done' : 'needed');
+      })
+      .catch(() => {
+        if (!cancelled) setOnboarding('done');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible]);
+
+  const handleOnboardingStart = useCallback(() => {
+    haptic.light();
+    markCutoutOnboardingSeen(); // best-effort; editor proceeds regardless
+    setOnboarding('done');
+  }, [haptic]);
+
+  // ── Initialise the editor once onboarding is done ─────────────────
+  // Probe Skia capability, create a brush mask (fully opaque — the user
+  // erases background with the Erase brush), and probe the server
+  // cutout provider so the candidate rail only appears when a real
+  // backend advertises the capability.
+  useEffect(() => {
+    if (!visible || onboarding !== 'done') return;
     setCapability(null);
     setProcessing(false);
     setMask(null);
@@ -119,6 +186,12 @@ export function CutoutPreviewSheet({
     setComparing(false);
     setFeatherPx(0);
     setInvert(false);
+    setRefinedImage(null);
+    setRefining(false);
+    setProviderOpId(null);
+    setCandidateState('idle');
+    setCandidateError(null);
+    setCandidateProvider(null);
 
     // Probe capability and create a brush mask.
     let cancelled = false;
@@ -163,16 +236,22 @@ export function CutoutPreviewSheet({
         setError(
           err instanceof Error
             ? err.message
-            : 'Could not initialise the brush mask.',
+            : t('initFailedFallback'),
         );
         setProcessing(false);
       }
     })();
 
+    // Probe the server cutout provider in parallel — the rail renders
+    // only when the backend advertises a real background-removal op.
+    probeCutoutProvider().then((probe) => {
+      if (!cancelled) setProviderOpId(probe.operationId);
+    });
+
     return () => {
       cancelled = true;
     };
-  }, [visible, imageUri, haptic, livePointsSV]);
+  }, [visible, onboarding, imageUri, haptic, livePointsSV, t]);
 
   // ── Retry mask creation after a failure ──────────────────────────────
   const handleRetry = useCallback(async () => {
@@ -198,11 +277,46 @@ export function CutoutPreviewSheet({
       haptic.medium();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Could not initialise the brush mask.',
+        err instanceof Error ? err.message : t('initFailedFallback'),
       );
       setProcessing(false);
     }
-  }, [processing, imageUri, haptic]);
+  }, [processing, imageUri, haptic, t]);
+
+  // ── Auto candidate request (server provider) ──────────────────────
+  // One job = one subject candidate. On success the returned alpha seeds
+  // the mask surface so the preview shows exactly what Apply will export
+  // (the refined-surface snapshot path — same as guided refinement).
+  // Failures stay attributed: `CutoutProviderError.code` names which
+  // part of the pipeline failed.
+  const handleRequestCandidate = useCallback(async () => {
+    if (!mask || !providerOpId || candidateState === 'loading' || candidateState === 'ready') return;
+    haptic.selection();
+    const requestId = ++candidateRequestId.current;
+    setCandidateState('loading');
+    setCandidateError(null);
+    try {
+      const result = await requestCutoutCandidate(imageUri, providerOpId);
+      if (candidateRequestId.current !== requestId) return; // superseded/closed
+      const applied = await cutoutService.importMaskFromImageAlpha(
+        mask,
+        result.uri,
+        result.provenance.provider,
+      );
+      if (candidateRequestId.current !== requestId) return;
+      if (!applied) {
+        throw new CutoutProviderError('rejected', 'mask_import_failed');
+      }
+      setCandidateProvider(result.provenance.provider);
+      setRefinedImage(cutoutService.snapshotMask(mask));
+      setCandidateState('ready');
+      haptic.medium();
+    } catch (err) {
+      if (candidateRequestId.current !== requestId) return;
+      setCandidateError(cutoutErrorCode(err));
+      setCandidateState('error');
+    }
+  }, [mask, providerOpId, candidateState, imageUri, haptic]);
 
   // ── Dispose mask on unmount/close ───────────────────────────────────
   useEffect(() => {
@@ -253,9 +367,14 @@ export function CutoutPreviewSheet({
       } else {
         cutoutService.keepStroke(mask, scaledPoints, BRUSH_RADIUS * 2 * (mask.width / displaySize.width));
       }
+      // Once refined, the surface is the source of truth — keep the
+      // preview snapshot in sync with every new stroke.
+      if (refinedImage) {
+        setRefinedImage(cutoutService.snapshotMask(mask));
+      }
     }
     haptic.light();
-  }, [brushMode, haptic, mask, displaySize]);
+  }, [brushMode, haptic, mask, displaySize, refinedImage]);
 
   // ── Drawing gesture ───────────────────────────────────────────────
   // Recreated each render so the worklet captures the latest brushMode.
@@ -286,6 +405,12 @@ export function CutoutPreviewSheet({
       if (strokes.length === 0) return;
       haptic.selection();
       setStrokes((prev) => prev.slice(0, -1));
+      // Rebuilt from strokes — the stroke replay is exact again, so the
+      // refined snapshot is dropped. A rebuilt mask no longer contains
+      // the server candidate's alpha — the tile returns to idle.
+      setRefinedImage(null);
+      setCandidateState('idle');
+      setCandidateProvider(null);
       // Rebuild the mask from scratch with remaining strokes.
       if (mask) {
         // Recreate the mask surface and re-apply all remaining strokes.
@@ -334,11 +459,16 @@ export function CutoutPreviewSheet({
     setBrushMode(null);
     modeUnderlineOpacitySV.value = withSpring(0, Motion.spring.indicator);
     // Recreate the mask surface (fully opaque — everything kept).
+    // The recreated mask drops any imported candidate alpha — return the
+    // tile to idle so it can be re-requested honestly.
     const mediaAssetId = mask.mediaAssetId;
     const w = mask.width;
     const h = mask.height;
     cutoutService.disposeMask(mask);
     setMask(null);
+    setRefinedImage(null);
+    setCandidateState('idle');
+    setCandidateProvider(null);
     cutoutService.createBrushMask(mediaAssetId, w, h).then(setMask);
   }, [mask, haptic, modeUnderlineOpacitySV, livePointsSV]);
 
@@ -347,6 +477,22 @@ export function CutoutPreviewSheet({
     haptic.selection();
     setInvert((prev) => !prev);
   }, [haptic]);
+
+  // ── Refine edges — guided-filter re-fit of the mask boundary to the
+  //  source image's own edges. Only the boundary band is re-fit;
+  //  deliberate strokes elsewhere are preserved. The preview updates to
+  //  a live snapshot of the refined surface — what you see is exported.
+  const handleRefineEdges = useCallback(async () => {
+    if (!mask || refining || !capability?.guidedEdgeRefinement) return;
+    haptic.selection();
+    setRefining(true);
+    try {
+      const ok = await cutoutService.refineEdges(mask, imageUri);
+      if (ok) setRefinedImage(cutoutService.snapshotMask(mask));
+    } finally {
+      setRefining(false);
+    }
+  }, [mask, refining, capability, imageUri, haptic]);
 
   // ── Confirm ───────────────────────────────────────────────────────
   // Export the mask as a PNG, apply feather/invert, and build a MaskRef
@@ -373,7 +519,11 @@ export function CutoutPreviewSheet({
         maskUri,
         maskRef,
         featherPx,
-        invert };
+        invert,
+        // Opaque bounds of the kept region — lets the host size a pasted
+        // sticker layer to the subject (cutoutSticker.ts). Null-safe:
+        // undefined when the mask is fully erased.
+        bounds: cutoutService.maskBounds(mask) ?? undefined };
       onConfirm(result);
     } catch (err) {
       setError(
@@ -392,10 +542,10 @@ export function CutoutPreviewSheet({
 
   // ── Mode button config ────────────────────────────────────────────
   const modeButtons: ModeButton[] = [
-    { id: 'keep-person', label: 'Keep Person', icon: 'person-outline' },
-    { id: 'keep-object', label: 'Keep Object', icon: 'image-outline' },
-    { id: 'erase', label: 'Erase', icon: 'remove-circle-outline' },
-    { id: 'restore', label: 'Restore', icon: 'return-up-back-outline' },
+    { id: 'keep-person', label: t('modes.keepPerson'), icon: 'person-outline' },
+    { id: 'keep-object', label: t('modes.keepObject'), icon: 'image-outline' },
+    { id: 'erase', label: t('modes.erase'), icon: 'remove-circle-outline' },
+    { id: 'restore', label: t('modes.restore'), icon: 'return-up-back-outline' },
   ];
 
   const canRefine = !!capability?.brushRefinement && !processing && !!mask;
@@ -414,18 +564,31 @@ export function CutoutPreviewSheet({
           <PressScale
             onPress={onClose}
             style={styles.closeBtn}
-            accessibilityLabel="Close cutout"
-            accessibilityHint="Closes the preview"
+            accessibilityLabel={t('close')}
+            accessibilityHint={t('closeHint')}
             accessibilityRole="button"
           >
             <AppIcon name="close" size={IconSize.lg} color="textPrimary" opticalCenter={true} accessible={false} />
           </PressScale>
           <Text style={[styles.title, { color: colors.textPrimary }]}>
-            Cutout
+            {t('title')}
           </Text>
           <View style={styles.closeBtn} />
         </View>
 
+        {/* ── First-use onboarding (once; closing the sheet skips it) ── */}
+        {onboarding === 'needed' && (
+          <CutoutOnboarding onStart={handleOnboardingStart} />
+        )}
+
+        {/* Spacer while the onboarding flag loads */}
+        {onboarding === 'pending' && (
+          <View style={styles.previewContainer}>
+            <CutoutPreviewSkeleton width={previewSize.width} height={previewSize.height} />
+          </View>
+        )}
+
+        {onboarding === 'done' && (<>
         {/* ── Body ── */}
         <CutoutPreviewStatus
           capability={capability}
@@ -443,6 +606,17 @@ export function CutoutPreviewSheet({
 
         {capability?.brushRefinement && !processing && mask && (
           <View style={styles.previewContainer}>
+            {/* Auto-candidate rail — only rendered when the server
+                advertises a real provider; never a disabled teaser. */}
+            {providerOpId && (
+              <CutoutCandidatesRail
+                state={candidateState}
+                imageUri={imageUri}
+                errorCode={candidateError}
+                providerLabel={candidateProvider}
+                onRequest={handleRequestCandidate}
+              />
+            )}
             <CutoutPreviewStage
               comparing={comparing}
               previewSize={previewSize}
@@ -452,6 +626,7 @@ export function CutoutPreviewSheet({
               currentBrushColor={currentBrushColor}
               strokes={strokes}
               livePointsSV={livePointsSV}
+              maskImage={refinedImage}
               colors={colors}
             />
             <CutoutPreviewControls
@@ -461,6 +636,8 @@ export function CutoutPreviewSheet({
               invert={invert}
               brushMode={brushMode}
               featherPx={featherPx}
+              refining={refining}
+              canRefineEdges={!!capability?.guidedEdgeRefinement}
               modeButtons={modeButtons}
               modeTabLayouts={modeTabLayouts}
               modeUnderlineXSV={modeUnderlineXSV}
@@ -473,6 +650,7 @@ export function CutoutPreviewSheet({
               onInvertToggle={handleInvertToggle}
               onModeSelect={handleModeSelect}
               onFeatherChange={setFeatherPx}
+              onRefineEdges={handleRefineEdges}
             />
           </View>
         )}
@@ -482,22 +660,23 @@ export function CutoutPreviewSheet({
           <View style={styles.previewContainer}>
             <CutoutPreviewSkeleton width={previewSize.width} height={previewSize.height} />
             <Text style={[styles.messageBody, { color: colors.textSecondary, textAlign: 'center', marginTop: Space.md }]}>
-              Checking capabilities…
+              {t('checking')}
             </Text>
           </View>
         )}
 
         {/* ── Footer — premium Cancel / Apply buttons ── */}
+        {onboarding === 'done' && (
         <View style={[styles.footer, { borderTopColor: colors.border }]}>
           <PressScale
             onPress={onClose}
             style={[styles.footerBtn, styles.footerCancel]}
-            accessibilityLabel="Cancel cutout"
-            accessibilityHint="Closes without applying"
+            accessibilityLabel={t('footer.cancel')}
+            accessibilityHint={t('footer.cancelHint')}
             accessibilityRole="button"
           >
             <Text style={[styles.footerCancelText, { color: colors.textSecondary }]}>
-              Cancel
+              {t('footer.cancel')}
             </Text>
           </PressScale>
           <PressScale
@@ -510,15 +689,17 @@ export function CutoutPreviewSheet({
                 backgroundColor: colors.brand,
                 opacity: !mask || processing ? 0.4 : 1 },
             ]}
-            accessibilityLabel="Apply cutout"
-            accessibilityHint="Applies the cutout to the canvas"
+            accessibilityLabel={t('footer.apply')}
+            accessibilityHint={t('footer.applyHint')}
             accessibilityRole="button"
           >
             <Text style={[styles.footerConfirmText, { color: colors.textInverse }]}>
-              Apply
+              {t('footer.apply')}
             </Text>
           </PressScale>
         </View>
+        )}
+        </>)}
       </View>
     </SheetContainer>
   );

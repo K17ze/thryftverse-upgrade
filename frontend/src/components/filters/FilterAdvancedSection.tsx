@@ -6,6 +6,10 @@ import { haptics } from '../../utils/haptics';
 import { FilterSection } from './FilterSection';
 import { FilterOptionRow } from './FilterOptionRow';
 import { createFilterStyles } from './filterStyles';
+// Side-effect import: initializes i18next for this component's namespaced
+// copy even when mounted outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   expanded: boolean;
@@ -22,6 +26,7 @@ interface Props {
 // shortcut writing the existing priceMin/priceMax fields.
 function FilterAdvancedSectionBase({ expanded, onToggle, priceMin, priceMax, onSelectPreset }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('filters');
   const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
   const { currencySymbol } = useFormattedPrice();
 
@@ -44,7 +49,7 @@ function FilterAdvancedSectionBase({ expanded, onToggle, priceMin, priceMax, onS
   }, [presets]);
 
   return (
-    <FilterSection sectionKey="advanced" title="Advanced" expanded={expanded} onToggle={onToggle}>
+    <FilterSection sectionKey="advanced" title={t('sections.advanced')} expanded={expanded} onToggle={onToggle}>
       <View style={styles.optionList}>
         {gridRows.map((row, rowIndex) => (
           <View
@@ -66,7 +71,7 @@ function FilterAdvancedSectionBase({ expanded, onToggle, priceMin, priceMax, onS
                     haptics.press();
                     onSelectPreset(preset.min, preset.max);
                   }}
-                  accessibilityLabel={`Apply price preset: ${preset.label}`}
+                  accessibilityLabel={t('price.applyPreset', { label: preset.label })}
                 />
               );
             })}

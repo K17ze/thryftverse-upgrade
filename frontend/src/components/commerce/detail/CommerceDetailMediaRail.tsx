@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { View, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   useSharedValue,
@@ -8,6 +8,8 @@ import Reanimated, {
   interpolate } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, PressScale, GlyphShadow } from '../../../theme/designTokens';
+import { IconSize, type IoniconsGlyphName } from '../../../theme/iconTokens';
+import { AppIcon } from '../../common/AppIcon';
 import { Motion } from '../../../theme/motionTokens';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 
@@ -26,9 +28,9 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
  * decorative chrome.
  */
 export interface CommerceDetailMediaAction {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IoniconsGlyphName;
   /** Filled/active icon when the state is on (e.g. bookmark saved). */
-  activeIcon?: keyof typeof Ionicons.glyphMap;
+  activeIcon?: IoniconsGlyphName;
   label: string;
   onPress: () => void;
   /** Optional second-tier gesture — e.g. long-press the save action to
@@ -40,6 +42,7 @@ export interface CommerceDetailMediaAction {
   accessibilityHint?: string;
   /** Whether the action's state is "on" (saved / favourited / watching). */
   isActive?: boolean;
+  busy?: boolean;
 }
 
 export interface CommerceDetailMediaRailProps {
@@ -66,6 +69,7 @@ function RailControl({
   label,
   hint,
   isActive,
+  busy,
   reducedMotion,
   children }: {
   onPress: () => void;
@@ -73,6 +77,7 @@ function RailControl({
   label: string;
   hint?: string;
   isActive?: boolean;
+  busy?: boolean;
   reducedMotion: boolean;
   children: React.ReactNode;
 }) {
@@ -87,6 +92,7 @@ function RailControl({
   return (
     <Pressable
       onPress={onPress}
+      disabled={busy}
       onLongPress={onLongPress}
       onPressIn={() => {
         pressed.value = withTiming(1, { duration: Motion.duration.fast });
@@ -98,7 +104,7 @@ function RailControl({
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityRole="button"
-      accessibilityState={isActive ? { selected: true } : undefined}
+      accessibilityState={{ selected: !!isActive, busy: !!busy, disabled: !!busy }}
       style={styles.hitTarget}
     >
       <Reanimated.View style={[styles.hitTarget, pressStyle]}>{children}</Reanimated.View>
@@ -126,11 +132,12 @@ export function CommerceDetailMediaRail({
       pointerEvents="box-none"
     >
       <RailControl onPress={onBack} label="Go back" reducedMotion={reducedMotion}>
-        <Ionicons
+        <AppIcon
           name="chevron-back"
-          size={28}
-          color={colors.mediaOverlayText}
-          style={styles.scrimIcon}
+          size={IconSize.xl}
+          color="mediaOverlayText"
+          glyphStyle={styles.scrimIcon}
+          decorative
         />
       </RailControl>
 
@@ -145,14 +152,12 @@ export function CommerceDetailMediaRail({
               label={action.label}
               hint={action.accessibilityHint}
               isActive={action.isActive}
+              busy={action.busy}
               reducedMotion={reducedMotion}
             >
-              <Ionicons
-                name={icon}
-                size={24}
-                color={colors.mediaOverlayText}
-                style={styles.scrimIcon}
-              />
+              {action.busy
+                ? <ActivityIndicator color={colors.mediaOverlayText} size="small" />
+                : <AppIcon name={icon} size={IconSize.lg} color="mediaOverlayText" glyphStyle={styles.scrimIcon} decorative />}
             </RailControl>
           );
         })}
@@ -162,11 +167,12 @@ export function CommerceDetailMediaRail({
             label="More actions"
             reducedMotion={reducedMotion}
           >
-            <Ionicons
+            <AppIcon
               name="ellipsis-horizontal"
-              size={22}
-              color={colors.mediaOverlayText}
-              style={styles.scrimIcon}
+              size={IconSize.standard}
+              color="mediaOverlayText"
+              glyphStyle={styles.scrimIcon}
+              decorative
             />
           </RailControl>
         ) : null}

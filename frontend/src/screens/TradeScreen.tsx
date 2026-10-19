@@ -37,7 +37,7 @@ import { AppButton } from '../components/ui/AppButton';
 import { AppInput } from '../components/ui/AppInput';
 import { AppSegmentControl } from '../components/ui/AppSegmentControl';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { Space, FontFamily, DockConstants, LetterSpacing, Numeric, Stroke} from '../theme/designTokens';
+import { Control, Space, FontFamily, DockConstants, LetterSpacing, Numeric, Stroke} from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { useHaptic } from '../hooks/useHaptic';
@@ -447,7 +447,9 @@ export default function TradeScreen() {
         idempotencyKey });
       const reserved = reservationResponse.reservation;
       haptic.medium();
-      track('coown_order_placed', {
+      // Reservation succeeded — not an order placement. The order is only
+      // submitted from TradeConfirm, which emits `coown_order_placed`.
+      track('coown_order_reserved', {
         asset_id: asset.id,
         side,
         units: quote.quantity,
@@ -1043,7 +1045,7 @@ const styles = StyleSheet.create({
   // Per spec 11_COOWN: "Clean, calm, trustworthy." Alert uses subtle
   // semantic background, not aggressive red. 24pt section spacing.
   alertCard: {
-    borderRadius: RadiusRoleValue.sheetDialog,
+    borderRadius: RadiusRoleValue.contentBlock,
     padding: Space.lg,
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: Space.lg },
@@ -1071,9 +1073,9 @@ const styles = StyleSheet.create({
   paperBanner: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    gap: Space.sm,
+    paddingHorizontal: Space.smMd,
+    paddingVertical: Space.sm,
     borderRadius: 8,
     borderWidth: Stroke.standard,
     marginBottom: Space.sm },
@@ -1102,7 +1104,7 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     letterSpacing: TypographyV2.meta.letterSpacing },
   marketRetry: {
-    minHeight: 32,
+    minHeight: Control.row,
     justifyContent: 'center',
     paddingHorizontal: Space.xs },
   marketRetryText: {
@@ -1191,7 +1193,7 @@ const styles = StyleSheet.create({
   },
   quickPresetChip: {
     paddingHorizontal: Space.sm,
-    paddingVertical: 4,
+    paddingVertical: Space.xs,
     borderRadius: RadiusRoleValue.pillAvatar,
     borderWidth: StyleSheet.hairlineWidth,
   },

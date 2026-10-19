@@ -28,7 +28,7 @@ import {
 import { haptics } from '../utils/haptics';
 import type { FollowListUser } from '../services/profileApi';
 
-import { Radius, Space, Stroke, Control } from '../theme/designTokens';
+import { Radius, Space, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -189,7 +189,7 @@ export default function ConnectionListScreen() {
               onPress={() => setSearchQuery('')}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
-              hitSlop={8}
+              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
             >
               <Ionicons name="close-circle" size={16} color={colors.textMuted} />
             </Pressable>
@@ -326,7 +326,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs + 1,
       paddingHorizontal: Space.sm + 2,
-      height: Control.hit - 2,
+      height: Control.row - 2,
       borderRadius: Radius.lg,
       backgroundColor: colors.surfaceAlt,
       borderWidth: Stroke.hairline,
@@ -358,7 +358,7 @@ function createStyles(colors: ThemeColors) {
     handle: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary, marginTop: Space.xxs },
     followBtn: {
       minWidth: Control.hit + Space.sm,
-      height: Control.hit - 4,
+      height: Control.row - 4,
       borderRadius: Radius.lg,
       paddingHorizontal: Space.sm + 2,
       alignItems: 'center',

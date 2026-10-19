@@ -361,6 +361,8 @@ export interface LiveStreamJoinedProperties {
 export interface LiveBidPlacedProperties {
   stream_id: string;
   bid_amount: number;
+  lot_id?: string;
+  client_bid_id?: string;
 }
 
 export interface LookCreatedProperties {

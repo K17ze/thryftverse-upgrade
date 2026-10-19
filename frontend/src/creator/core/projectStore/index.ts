@@ -8,7 +8,11 @@
 // Store + registry + journal
 export { ProjectStore } from './ProjectStore';
 export { AssetRegistry } from './AssetRegistry';
-export { CrashJournal } from './CrashJournal';
+export {
+  CrashJournal,
+  RECOVERY_EXPIRY_MS,
+  MAX_RECOVERY_ATTEMPTS,
+} from './CrashJournal';
 
 // Schema validation
 export {

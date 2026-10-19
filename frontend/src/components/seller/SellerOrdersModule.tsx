@@ -24,6 +24,8 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
+import { normaliseOrderStatus, isTerminalStatus } from '../../utils/orderDetailLogic';
+import { formatShortDate } from '../../utils/dateFormat';
 import type { SellerHubTask } from '../../services/sellerHubApi';
 
 export interface SellerOrderPreview {
@@ -56,19 +58,30 @@ export interface SellerOrdersModuleProps {
 
 interface OrderSla {
   label: string;
-  tone: 'danger' | 'soon';
+  tone: 'danger' | 'soon' | 'pending';
 }
 
-/** Ship-by SLA for an order preview — null when no deadline or comfortably outside the window. */
-function orderSla(shipByDate: string | null): OrderSla | null {
-  if (!shipByDate) return null;
-  const due = new Date(shipByDate);
+/**
+ * The order's operative chip — eBay grammar (seller_hub_lists_list_status_*):
+ * 'Awaiting payment' buckets unpaid orders (ship when paid, never a
+ * ship-by); every unshipped paid order carries its real "Ship by {date}"
+ * deadline; overdue flips to danger. Terminal/dispatched orders render no
+ * chip — the status line under the title already tells that story.
+ */
+function orderSla(order: Pick<SellerOrderPreview, 'status' | 'shipByDate'>): OrderSla | null {
+  const status = normaliseOrderStatus(order.status);
+  if (status === 'created') return { label: 'Awaiting payment', tone: 'pending' };
+  if (isTerminalStatus(status) || status === 'shipped' || status === 'in transit' || status === 'out for delivery') {
+    return null;
+  }
+  if (!order.shipByDate) return null;
+  const due = new Date(order.shipByDate);
   if (isNaN(due.getTime())) return null;
   const diffHours = (due.getTime() - Date.now()) / (1000 * 60 * 60);
   if (diffHours < 0) return { label: 'Overdue', tone: 'danger' };
   if (diffHours < 24) return { label: `${Math.ceil(diffHours)}h to ship`, tone: 'danger' };
   if (diffHours < 48) return { label: `${Math.ceil(diffHours / 24)}d to ship`, tone: 'soon' };
-  return null;
+  return { label: `Ship by ${formatShortDate(due)}`, tone: 'soon' };
 }
 
 function formatDueAt(dueAt: string | null): string | null {
@@ -131,6 +144,12 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
 
+  // Awaiting-payment bucket — the eBay "Waiting for payment" lane, counted
+  // from real fetched order facts (status 'created'), never from a guess.
+  const awaitingPaymentCount = orders.filter(
+    (order) => normaliseOrderStatus(order.status) === 'created'
+  ).length;
+
   // Non-order tasks only — ship_order work is carried by the media rail above.
   const nonShipTasks = tasks.filter((task) => task.type !== 'ship_order');
   const orderedTasks =
@@ -161,14 +180,22 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
         </AnimatedPressable>
       </View>
 
-      {(pendingOrdersCount > 0 || atStakeGbp > 0) && (
+      {(pendingOrdersCount > 0 || awaitingPaymentCount > 0 || atStakeGbp > 0) && (
         <Text style={styles.triageLine} accessibilityRole="text">
           {pendingOrdersCount > 0 ? (
             <Text style={[styles.triageShip, { color: colors.dangerText }]}>
               {pendingOrdersCount} to ship
             </Text>
           ) : null}
-          {pendingOrdersCount > 0 && atStakeGbp > 0 ? (
+          {pendingOrdersCount > 0 && (awaitingPaymentCount > 0 || atStakeGbp > 0) ? (
+            <Text style={{ color: colors.textMuted }}> · </Text>
+          ) : null}
+          {awaitingPaymentCount > 0 ? (
+            <Text style={{ color: colors.warningText }}>
+              {awaitingPaymentCount} awaiting payment
+            </Text>
+          ) : null}
+          {awaitingPaymentCount > 0 && atStakeGbp > 0 ? (
             <Text style={{ color: colors.textMuted }}> · </Text>
           ) : null}
           {atStakeGbp > 0 ? (
@@ -201,7 +228,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
           contentContainerStyle={styles.railContent}
         >
           {orders.map((order) => {
-            const sla = orderSla(order.shipByDate);
+            const sla = orderSla(order);
             return (
               <AnimatedPressable
                 key={order.id}
@@ -230,13 +257,27 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
                     <View
                       style={[
                         styles.slaChip,
-                        { backgroundColor: sla.tone === 'danger' ? colors.dangerSubtle : colors.surfaceAlt },
+                        {
+                          backgroundColor:
+                            sla.tone === 'danger'
+                              ? colors.dangerSubtle
+                              : sla.tone === 'pending'
+                              ? colors.warningSubtle
+                              : colors.surfaceAlt,
+                        },
                       ]}
                     >
                       <Text
                         style={[
                           styles.slaChipText,
-                          { color: sla.tone === 'danger' ? colors.dangerText : colors.textSecondary },
+                          {
+                            color:
+                              sla.tone === 'danger'
+                                ? colors.dangerText
+                                : sla.tone === 'pending'
+                                ? colors.warningText
+                                : colors.textSecondary,
+                          },
                         ]}
                       >
                         {sla.label}
@@ -341,7 +382,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textPrimary,
     },
     viewAllHit: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       paddingLeft: Space.sm,
     },
@@ -436,7 +477,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.sm,
       paddingVertical: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle,
     },
@@ -470,7 +511,7 @@ function createStyles(colors: ThemeColors) {
       gap: Space.sm,
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
     },
     clearTitle: {
       fontSize: TypographyV2.caption.size,
@@ -489,7 +530,7 @@ function createStyles(colors: ThemeColors) {
     emptyRow: {
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     emptyTitle: {

@@ -13,7 +13,6 @@ import {
   BackHandler } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -55,6 +54,10 @@ import { Typography, Space, Radius, Control, LetterSpacing, Elevation } from '..
 import { TypographyV2 } from '../theme/typography.v2';
 import { Motion } from '../theme/motionTokens';
 import { isVideoUrl, shadeColor } from '../utils/posterPhysics';
+import { videoFrameProgress, didVideoReachEnd } from '../utils/posterPlayback';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { PosterViewerSkeleton } from '../components/skeletons/PosterViewerSkeleton';
@@ -95,6 +98,7 @@ export default function PosterViewerScreen() {
   const route = useRoute<RouteT>();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
+  const { t } = useAppTranslation('poster');
   const currentUser = useStore((state) => state.currentUser);
   const toggleSavedPosterStory = useStore((state) => state.toggleSavedPosterStory);
   const isSavedPosterStory = useStore((state) => state.isSavedPosterStory);
@@ -121,6 +125,11 @@ export default function PosterViewerScreen() {
   const [isMuted, setIsMuted] = React.useState(true);
   const [mediaRetryKey, setMediaRetryKey] = React.useState(0);
   const [isBuffering, setIsBuffering] = React.useState(false);
+  // Real playback position/duration for video frames — progression and
+  // auto-advance follow actual playback, not the authored durationMs
+  // (video end drives advance per the story-player contract).
+  const [videoPositionMs, setVideoPositionMs] = React.useState(0);
+  const [videoDurationMs, setVideoDurationMs] = React.useState(0);
   // Caption expand/collapse — 3-line clamp with "more" tap.
   const [captionExpanded, setCaptionExpanded] = React.useState(false);
 
@@ -209,6 +218,21 @@ export default function PosterViewerScreen() {
   const activeFrame: PosterFrame | undefined = activeStory?.frames[frameIndex];
   const isOwner = !!activeStory && !!currentUser && activeStory.creatorId === currentUser.id;
 
+  // Video frames drive progression from real playback position; image/text
+  // frames use the authored durationMs wall-clock timer.
+  const isVideoFrame = !!activeFrame && (
+    activeFrame.mediaType === 'video' || (!!activeFrame.mediaUrl && isVideoUrl(activeFrame.mediaUrl))
+  );
+
+  // blockAutoAdvance veto — any managed layer above the media (sticker
+  // interaction panel, share sheet, options menu, confirm dialog), a
+  // hold-pause, or a media error freezes playback AND progression.
+  // Buffering vetoes auto-advance only — the video itself keeps loading.
+  const overlayLayerOpen =
+    !!activeInteractionSticker || shareVisible || moreMenuVisible || confirmSheet.visible;
+  const playbackPaused = isPaused || overlayLayerOpen || mediaError;
+  const blockAutoAdvance = playbackPaused || isBuffering;
+
   // Reset caption expansion whenever the frame changes so each frame starts
   // in its collapsed (3-line clamp) state.
   React.useEffect(() => {
@@ -253,7 +277,7 @@ export default function PosterViewerScreen() {
       haptic.selection();
       setFrameIndex(frameIndex + 1);
       AccessibilityInfo.announceForAccessibility(
-        `Frame ${frameIndex + 2} of ${activeStory.frames.length}`
+        t('viewer.frameOfTotal', { index: frameIndex + 2, total: activeStory.frames.length })
       );
     } else if (storyIndex < stories.length - 1) {
       haptic.selection();
@@ -262,13 +286,15 @@ export default function PosterViewerScreen() {
       setStoryIndex(storyIndex + 1);
       setFrameIndex(0);
       AccessibilityInfo.announceForAccessibility(
-        `Now viewing ${nextCreator}'s poster. Frame 1 of ${nextStory?.frames.length ?? 1}`
+        t('viewer.nowViewing', {
+          creator: nextCreator,
+          frame: t('viewer.frameOfTotal', { index: 1, total: nextStory?.frames.length ?? 1 }) })
       );
     }
     // At the last frame of the last story, do NOT auto-exit.
     // User must manually swipe down or tap X.
     // The progress timer simply stops advancing.
-  }, [activeStory, frameIndex, storyIndex, stories.length, stories, haptic]);
+  }, [activeStory, frameIndex, storyIndex, stories.length, stories, haptic, t]);
 
   const goPrevFrame = React.useCallback(() => {
     setProgress(0);
@@ -276,7 +302,7 @@ export default function PosterViewerScreen() {
       haptic.selection();
       setFrameIndex(frameIndex - 1);
       AccessibilityInfo.announceForAccessibility(
-        `Frame ${frameIndex} of ${activeStory?.frames.length ?? 1}`
+        t('viewer.frameOfTotal', { index: frameIndex, total: activeStory?.frames.length ?? 1 })
       );
     } else if (storyIndex > 0) {
       haptic.selection();
@@ -286,10 +312,12 @@ export default function PosterViewerScreen() {
       setStoryIndex(storyIndex - 1);
       setFrameIndex(Math.max(0, prevFrameCount - 1));
       AccessibilityInfo.announceForAccessibility(
-        `Now viewing ${prevCreator}'s poster. Frame ${prevFrameCount} of ${prevFrameCount}`
+        t('viewer.nowViewing', {
+          creator: prevCreator,
+          frame: t('viewer.frameOfTotal', { index: prevFrameCount, total: prevFrameCount }) })
       );
     }
-  }, [frameIndex, storyIndex, stories, activeStory, haptic]);
+  }, [frameIndex, storyIndex, stories, activeStory, haptic, t]);
 
   // ── Story transition — flat scale/fade (flagship restraint) ─────────
   // Per audit: the 3D cube rotation reads as a "demo effect" rather than
@@ -345,17 +373,17 @@ export default function PosterViewerScreen() {
     haptic.medium();
     setConfirmSheet({
       visible: true,
-      title: 'Delete story?',
-      message: 'This will permanently remove your poster story.',
-      confirmLabel: 'Delete',
+      title: t('viewer.deleteTitle'),
+      message: t('viewer.deleteBody'),
+      confirmLabel: t('viewer.deleteConfirm'),
       variant: 'danger',
       onConfirm: async () => {
         try {
           await deletePosterStory(activeStory.id);
-          show('Story deleted', 'info');
+          show(t('viewer.deletedToast'), 'info');
           navigation.goBack();
         } catch {
-          show('Failed to delete story', 'error');
+          show(t('viewer.deleteFailed'), 'error');
         }
       } });
   };
@@ -365,12 +393,32 @@ export default function PosterViewerScreen() {
     haptic.medium();
     try {
       await archivePosterStory(activeStory.id);
-      show('Story archived', 'info');
+      show(t('viewer.archivedToast'), 'info');
       navigation.goBack();
     } catch {
-      show('Failed to archive story', 'error');
+      show(t('viewer.archiveFailed'), 'error');
     }
   };
+
+  // Fetch shoppable product tags for the active FRAME. poster_tags rows
+  // are keyed by posters.id — i.e. the frame id in the story model — not
+  // the story id, so tags must be refetched on every frame change or the
+  // hotspots never match (contract: GET /posters/:posterId/tags).
+  React.useEffect(() => {
+    if (!activeFrame) {
+      setPosterTags([]);
+      return;
+    }
+    let mounted = true;
+    fetchPosterTags(activeFrame.id)
+      .then((res) => {
+        if (mounted) setPosterTags(res.items ?? []);
+      })
+      .catch(() => {
+        if (mounted) setPosterTags([]);
+      });
+    return () => { mounted = false; };
+  }, [activeFrame?.id]);
 
   // Record view when frame changes
   React.useEffect(() => {
@@ -395,24 +443,6 @@ export default function PosterViewerScreen() {
     });
   }, [activeStory?.id, isOwner, activeStory, analyticsEvent]);
 
-  // Fetch shoppable product tags for the active poster story. Tags are
-  // scoped to the poster (story), so we refetch whenever the active story
-  // changes. The hotspots themselves are only rendered for the current frame.
-  React.useEffect(() => {
-    if (!activeStory) {
-      setPosterTags([]);
-      return;
-    }
-    let mounted = true;
-    fetchPosterTags(activeStory.id)
-      .then((res) => {
-        if (mounted) setPosterTags(res.tags ?? []);
-      })
-      .catch(() => {
-        if (mounted) setPosterTags([]);
-      });
-    return () => { mounted = false; };
-  }, [activeStory?.id]);
 
   // Preload the next frame's media and the first frame of the next story
   // to eliminate blank-spinner gaps during navigation (reference apps
@@ -445,9 +475,12 @@ export default function PosterViewerScreen() {
     return () => sub.remove();
   }, []);
 
-  // Auto-advance timer
+  // Auto-advance timer — image/text frames only. Video frames advance on
+  // playback end (video end drives advance per the story-player contract);
+  // a wall-clock durationMs would cut a longer video short or strand a
+  // shorter one on its last frame.
   React.useEffect(() => {
-    if (!activeFrame || isPaused || isLoading) return;
+    if (!activeFrame || blockAutoAdvance || isLoading || isVideoFrame) return;
 
     // At the last frame of the last story, don't auto-advance — let the user
     // manually exit.
@@ -480,7 +513,21 @@ export default function PosterViewerScreen() {
     }, TICK_MS);
 
     return () => clearInterval(intervalId);
-  }, [activeFrame?.id, isPaused, isLoading, goNextFrame, reducedMotion, frameIndex, storyIndex, activeStory?.frames.length, stories.length]);
+  }, [activeFrame?.id, blockAutoAdvance, isLoading, isVideoFrame, goNextFrame, reducedMotion, frameIndex, storyIndex, activeStory?.frames.length, stories.length]);
+
+  // Video end drives advance. Progress itself tracks real playback position
+  // via onPlaybackStatusUpdate; the last frame of the last story still
+  // stops for a manual exit.
+  React.useEffect(() => {
+    if (!isVideoFrame || blockAutoAdvance || isLoading) return;
+    const isLastFrameOfLastStory =
+      frameIndex >= (activeStory?.frames.length ?? 1) - 1 &&
+      storyIndex >= stories.length - 1;
+    if (isLastFrameOfLastStory) return;
+    if (didVideoReachEnd(videoPositionMs, videoDurationMs)) {
+      goNextFrame();
+    }
+  }, [videoPositionMs, videoDurationMs, isVideoFrame, blockAutoAdvance, isLoading, frameIndex, storyIndex, activeStory?.frames.length, stories.length, goNextFrame]);
 
   // Reset media error, pause, and buffering state when frame changes.
   // For video frames, set buffering=true so the indicator shows until onLoad fires.
@@ -489,15 +536,15 @@ export default function PosterViewerScreen() {
   React.useEffect(() => {
     setMediaError(false);
     setIsPaused(false);
-    const isVideoFrame = activeFrame?.mediaType === 'video' ||
-      (activeFrame?.mediaUrl && isVideoUrl(activeFrame.mediaUrl));
+    setVideoPositionMs(0);
+    setVideoDurationMs(0);
     if (isVideoFrame) {
       // Delay showing the buffering indicator to avoid flash on fast loads.
       const thresholdTimer = setTimeout(() => setIsBuffering(true), 400);
       return () => clearTimeout(thresholdTimer);
     }
     setIsBuffering(false);
-  }, [activeFrame?.id, activeFrame?.mediaType, activeFrame?.mediaUrl]);
+  }, [activeFrame?.id, isVideoFrame]);
 
   const handleReaction = React.useCallback(async (reaction: PosterReactionType) => {
     if (!activeFrame || !activeStory) return;
@@ -508,12 +555,12 @@ export default function PosterViewerScreen() {
         surface: 'poster_viewer',
         ownerId: activeStory.creatorId,
       });
-      AccessibilityInfo.announceForAccessibility('Reaction sent');
+      AccessibilityInfo.announceForAccessibility(t('viewer.reactionSent'));
     } catch {
       haptic.error();
-      show('Failed to set reaction', 'error');
+      show(t('viewer.reactionFailed'), 'error');
     }
-  }, [activeFrame, activeStory, haptic, show, analyticsEvent]);
+  }, [activeFrame, activeStory, haptic, show, analyticsEvent, t]);
 
   // ── Gesture layer (pinch-to-zoom, swipe dismiss, tap zones, heart burst) ──
   // Extracted to usePosterViewerGesture hook — particle physics and gesture
@@ -538,14 +585,17 @@ export default function PosterViewerScreen() {
     setIsPaused,
     navigation,
     haptic,
-    currentUserId: currentUser?.id });
+    currentUserId: currentUser?.id,
+    announceStrings: {
+      paused: t('viewer.paused'),
+      resumed: t('viewer.resumed') } });
 
   const handleRemoveReaction = async () => {
     if (!activeFrame) return;
     try {
       await removePosterFrameReaction(activeFrame.id);
     } catch {
-      show('Failed to remove reaction', 'error');
+      show(t('viewer.reactionRemoveFailed'), 'error');
     }
   };
 
@@ -555,15 +605,15 @@ export default function PosterViewerScreen() {
       const replyId = `reply_${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)}`;
       await createPosterReply(activeFrame.id, { id: replyId, body: text });
       haptic.success();
-      show('Reply sent', 'success');
+      show(t('viewer.replySent'), 'success');
       analyticsEvent.comment('poster', activeStory.id, {
         surface: 'poster_viewer',
         ownerId: activeStory.creatorId,
       });
-      AccessibilityInfo.announceForAccessibility('Reply sent');
+      AccessibilityInfo.announceForAccessibility(t('viewer.replySent'));
     } catch {
       haptic.error();
-      show('Failed to send reply', 'error');
+      show(t('viewer.replyFailed'), 'error');
     }
   };
 
@@ -590,14 +640,14 @@ export default function PosterViewerScreen() {
     try {
       const result = await votePosterPoll(stickerId, optionId);
       setPollResult(result);
-      AccessibilityInfo.announceForAccessibility('Vote submitted');
+      AccessibilityInfo.announceForAccessibility(t('viewer.voteSubmitted'));
     } catch {
       haptic.error();
-      show('Failed to submit vote', 'error');
+      show(t('viewer.voteFailed'), 'error');
     } finally {
       setIsStickerSubmitting(false);
     }
-  }, [isStickerSubmitting, haptic, show]);
+  }, [isStickerSubmitting, haptic, show, t]);
 
   const handleQuizVote = React.useCallback(async (stickerId: string, optionId: string) => {
     if (isStickerSubmitting) return;
@@ -607,15 +657,15 @@ export default function PosterViewerScreen() {
       const result = await votePosterQuiz(stickerId, optionId);
       setQuizResult(result);
       AccessibilityInfo.announceForAccessibility(
-        result.isCorrect ? 'Correct answer!' : 'Incorrect answer'
+        result.isCorrect ? t('viewer.correctAnswer') : t('viewer.incorrectAnswer')
       );
     } catch {
       haptic.error();
-      show('Failed to submit answer', 'error');
+      show(t('viewer.answerFailed'), 'error');
     } finally {
       setIsStickerSubmitting(false);
     }
-  }, [isStickerSubmitting, haptic, show]);
+  }, [isStickerSubmitting, haptic, show, t]);
 
   const handleQuestionSubmit = React.useCallback(async (stickerId: string) => {
     const trimmed = questionAnswer.trim();
@@ -626,34 +676,33 @@ export default function PosterViewerScreen() {
       await answerPosterQuestion(stickerId, trimmed);
       setQuestionAnswerSent(true);
       haptic.success();
-      AccessibilityInfo.announceForAccessibility('Answer sent');
+      AccessibilityInfo.announceForAccessibility(t('viewer.answerSubmitted'));
     } catch {
       haptic.error();
-      show('Failed to send answer', 'error');
+      show(t('viewer.answerFailed'), 'error');
     } finally {
       setIsStickerSubmitting(false);
     }
-  }, [questionAnswer, isStickerSubmitting, haptic, show]);
+  }, [questionAnswer, isStickerSubmitting, haptic, show, t]);
 
   const handleStyleVote = React.useCallback(async (stickerId: string, optionId: string) => {
     if (isStickerSubmitting) return;
     setIsStickerSubmitting(true);
     haptic.selection();
     try {
-      await votePosterStyle(stickerId, optionId);
-      setPollResult({
-        selectedOptionId: optionId,
-        options: [],
-        totalVotes: 0 });
-      AccessibilityInfo.announceForAccessibility('Vote submitted');
-      show('Vote submitted', 'success');
+      // The API returns real aggregate results — render them instead of a
+      // stub so the option fill bars show honest percentages.
+      const result = await votePosterStyle(stickerId, optionId);
+      setPollResult(result);
+      AccessibilityInfo.announceForAccessibility(t('viewer.voteSubmitted'));
+      show(t('viewer.voteSubmitted'), 'success');
     } catch {
       haptic.error();
-      show('Failed to submit vote', 'error');
+      show(t('viewer.voteFailed'), 'error');
     } finally {
       setIsStickerSubmitting(false);
     }
-  }, [isStickerSubmitting, haptic, show]);
+  }, [isStickerSubmitting, haptic, show, t]);
 
   const handleStickerTap = React.useCallback((sticker: ApiPosterSticker) => {
     haptic.light();
@@ -682,9 +731,9 @@ export default function PosterViewerScreen() {
     const url = `https://thryftverse.com/story/${activeStory.id}`;
     try {
       await Clipboard.setStringAsync(url);
-      show('Link copied', 'info');
+      show(t('viewer.linkCopied'), 'info');
     } catch {
-      show('Could not copy link', 'error');
+      show(t('viewer.copyLinkFailed'), 'error');
     }
   };
 
@@ -702,7 +751,7 @@ export default function PosterViewerScreen() {
       // Adaptive playlist with no progressive fallback on the row (e.g.
       // frames published before download_media_url existed) — saving it
       // would store playlist text, not a playable video.
-      show('Save unavailable for this video', 'info');
+      show(t('viewer.saveUnavailable'), 'info');
       return;
     }
     haptic.light();
@@ -713,16 +762,16 @@ export default function PosterViewerScreen() {
       fileName: `thryft-save-${activeFrame?.id ?? Date.now()}.${ext}`,
     });
     if (result.ok) {
-      show('Saved to camera roll', 'success');
+      show(t('viewer.savedToCameraRoll'), 'success');
       haptic.light();
       return;
     }
     if (result.cause === 'permission_denied') {
-      show('Allow photo access to save', 'info');
+      show(t('viewer.photoPermission'), 'info');
       return;
     }
     Sentry.captureException?.(new Error(`poster media save ${result.cause}: ${result.detail ?? 'no detail'}`));
-    show('Could not save media', 'error');
+    show(t('viewer.saveFailed'), 'error');
   };
 
   // Consolidated "more" menu. Archive, delete, and
@@ -753,26 +802,26 @@ export default function PosterViewerScreen() {
   if (loadError) {
     const isMissing = loadError.kind === 'missing';
     const isOfflineErr = loadError.kind === 'offline';
-    const errorIcon: keyof typeof Ionicons.glyphMap = isMissing
+    const errorIcon = isMissing
       ? 'trash-outline'
       : isOfflineErr
         ? 'cloud-offline-outline'
         : 'alert-circle-outline';
     const errorTitle = isMissing
-      ? 'This content is no longer available'
+      ? t('viewer.missingTitle')
       : isOfflineErr
-        ? "You're offline"
-        : "Couldn't load this story";
+        ? t('viewer.offlineTitle')
+        : t('viewer.loadFailedTitle');
     const errorSub = isMissing
-      ? 'It may have been removed by the creator.'
+      ? t('viewer.missingBody')
       : isOfflineErr
-        ? 'Check your connection and try again.'
-        : 'Something went wrong. Try again in a moment.';
+        ? t('viewer.offlineBody')
+        : t('viewer.loadFailedBody');
     const canRetry = !isMissing;
     return (
       <View style={styles.loadingContainer}>
         <StatusBar barStyle="light-content" />
-        <Ionicons name={errorIcon} size={48} color={colors.scrimTextSecondary} />
+        <AppIcon name={errorIcon} size={IconSize.display} color="scrimTextSecondary" accessible={false} />
         <Text style={styles.emptyText}>{errorTitle}</Text>
         <Text style={styles.emptySubText}>{errorSub}</Text>
         {canRetry ? (
@@ -812,11 +861,11 @@ export default function PosterViewerScreen() {
             scaleValue={0.97}
             activeOpacity={0.85}
             hapticFeedback="light"
-            accessibilityLabel="Try again"
-            accessibilityHint="Retries loading the story"
+            accessibilityLabel={t('viewer.tryAgain')}
+            accessibilityHint={t('viewer.tryAgainHint')}
           >
-            <Ionicons name="refresh-outline" size={18} color={colors.scrimTextPrimary} />
-            <Text style={styles.closeBtnText}>Try again</Text>
+            <AppIcon name="refresh-outline" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
+            <Text style={styles.closeBtnText}>{t('viewer.tryAgain')}</Text>
           </AnimatedPressable>
         ) : null}
         <AnimatedPressable
@@ -825,10 +874,10 @@ export default function PosterViewerScreen() {
           scaleValue={0.97}
           activeOpacity={0.85}
           hapticFeedback="light"
-          accessibilityLabel="Close"
-          accessibilityHint="Closes the story viewer and returns to the previous screen"
+          accessibilityLabel={t('viewer.close')}
+          accessibilityHint={t('viewer.closeHint')}
         >
-          <Text style={styles.closeBtnText}>Close</Text>
+          <Text style={styles.closeBtnText}>{t('viewer.close')}</Text>
         </AnimatedPressable>
       </View>
     );
@@ -838,17 +887,17 @@ export default function PosterViewerScreen() {
     return (
       <View style={styles.loadingContainer}>
         <StatusBar barStyle="light-content" />
-        <Text style={styles.emptyText}>No stories available</Text>
+        <Text style={styles.emptyText}>{t('viewer.noStories')}</Text>
         <AnimatedPressable
           onPress={() => navigation.goBack()}
           style={styles.closeBtn}
           scaleValue={0.97}
           activeOpacity={0.85}
           hapticFeedback="light"
-          accessibilityLabel="Close"
-          accessibilityHint="Closes the story viewer and returns to the previous screen"
+          accessibilityLabel={t('viewer.close')}
+          accessibilityHint={t('viewer.closeHint')}
         >
-          <Text style={styles.closeBtnText}>Close</Text>
+          <Text style={styles.closeBtnText}>{t('viewer.close')}</Text>
         </AnimatedPressable>
       </View>
     );
@@ -856,13 +905,16 @@ export default function PosterViewerScreen() {
 
   const creatorName = activeStory.creator.username ?? activeStory.creatorId;
   const minutesSincePosted = Math.max(1, Math.floor((Date.now() - new Date(activeStory.createdAt).getTime()) / (60 * 1000)));
-  const postedTimeLabel = minutesSincePosted < 60 ? `${minutesSincePosted}m` : `${Math.floor(minutesSincePosted / 60)}h`;
+  const postedTimeLabel = minutesSincePosted < 60
+    ? t('viewer.minutesAgo', { count: minutesSincePosted })
+    : t('viewer.hoursAgo', { count: Math.floor(minutesSincePosted / 60) });
   // Expiration time — shows how long until the story expires (24h lifecycle).
   const minutesUntilExpiry = Math.max(0, Math.floor((new Date(activeStory.expiresAt).getTime() - Date.now()) / (60 * 1000)));
   const expiryLabel = minutesUntilExpiry < 60
-    ? `${minutesUntilExpiry}m left`
-    : `${Math.floor(minutesUntilExpiry / 60)}h left`;
-  const isVideo = activeFrame.mediaType === 'video' || (activeFrame.mediaUrl && isVideoUrl(activeFrame.mediaUrl));
+    ? t('viewer.minutesLeft', { count: minutesUntilExpiry })
+    : t('viewer.hoursLeft', { count: Math.floor(minutesUntilExpiry / 60) });
+  const isVideo = isVideoFrame;
+  const videoProgress = videoFrameProgress(videoPositionMs, videoDurationMs);
 
   return (
     <GestureHandlerRootView style={styles.container}>
@@ -892,7 +944,7 @@ export default function PosterViewerScreen() {
           key={`video-${activeFrame.id}-${mediaRetryKey}`}
           source={{ uri: activeFrame.mediaUrl }}
           style={styles.mediaFull}
-          shouldPlay={!isPaused}
+          shouldPlay={!playbackPaused}
           isMuted={isMuted}
           isLooping={false}
           resizeMode="cover"
@@ -900,6 +952,10 @@ export default function PosterViewerScreen() {
           posterSource={activeFrame.posterUrl ? { uri: activeFrame.posterUrl } : undefined}
           onLoad={() => setIsBuffering(false)}
           onError={() => { setMediaError(true); setIsBuffering(false); }}
+          onPlaybackStatusUpdate={(status) => {
+            setVideoPositionMs(status.positionMillis);
+            setVideoDurationMs(status.durationMillis);
+          }}
         />
       ) : activeFrame.mediaUrl ? (
         <GestureDetector gesture={zoomComposedGesture}>
@@ -959,19 +1015,19 @@ export default function PosterViewerScreen() {
 
       {mediaError && (
         <View style={styles.mediaErrorOverlay}>
-          <Ionicons name="alert-circle-outline" size={48} color={colors.scrimTextPrimary} />
-          <Text style={styles.mediaErrorText}>Unable to load media</Text>
+          <AppIcon name="alert-circle-outline" size={IconSize.display} color="scrimTextPrimary" accessible={false} />
+          <Text style={styles.mediaErrorText}>{t('viewer.mediaErrorTitle')}</Text>
           <AnimatedPressable
             onPress={handleRetryMedia}
             style={styles.retryBtn}
             activeOpacity={0.8}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel="Retry loading media"
-            accessibilityHint="Reloads the story media"
+            accessibilityLabel={t('viewer.retryMedia')}
+            accessibilityHint={t('viewer.retryMediaHint')}
           >
-            <Ionicons name="refresh-outline" size={18} color={colors.scrimTextPrimary} />
-            <Text style={styles.retryBtnText}>Retry</Text>
+            <AppIcon name="refresh-outline" size={IconSize.sm} color="scrimTextPrimary" accessible={false} />
+            <Text style={styles.retryBtnText}>{t('viewer.retryMedia')}</Text>
           </AnimatedPressable>
         </View>
       )}
@@ -981,8 +1037,8 @@ export default function PosterViewerScreen() {
           to a soft pill so it reads as a status, not a loading spinner. */}
       {isPaused && !mediaError && (
         <View style={styles.pauseIndicator} pointerEvents="none">
-          <Ionicons name="pause" size={16} color={colors.scrimTextSecondary} />
-          <Text style={styles.pauseIndicatorText}>Paused</Text>
+          <AppIcon name="pause" size={IconSize.sm} color="scrimTextSecondary" accessible={false} />
+          <Text style={styles.pauseIndicatorText}>{t('viewer.paused')}</Text>
         </View>
       )}
 
@@ -1005,8 +1061,8 @@ export default function PosterViewerScreen() {
         <PosterProgressSegments
           total={activeStory.frames.length}
           currentIndex={frameIndex}
-          progress={progress}
-          isPaused={isPaused}
+          progress={isVideo ? videoProgress : progress}
+          isPaused={playbackPaused}
           isLoading={isLoading}
           reducedMotion={reducedMotion}
         />
@@ -1028,18 +1084,18 @@ export default function PosterViewerScreen() {
             <Reanimated.View
               style={styles.tapLeft}
               accessible
-              accessibilityLabel="Previous frame"
+              accessibilityLabel={t('viewer.previousFrame')}
               accessibilityRole="button"
-              accessibilityHint="Double-tap to go back, double-tap again to react with heart"
+              accessibilityHint={t('viewer.prevFrameHint')}
             />
           </GestureDetector>
           <GestureDetector gesture={rightZoneGesture}>
             <Reanimated.View
               style={styles.tapRight}
               accessible
-              accessibilityLabel="Next frame"
+              accessibilityLabel={t('viewer.nextFrame')}
               accessibilityRole="button"
-              accessibilityHint="Double-tap to go forward, double-tap again to react with heart"
+              accessibilityHint={t('viewer.nextFrameHint')}
             />
           </GestureDetector>
         </View>
@@ -1058,9 +1114,9 @@ export default function PosterViewerScreen() {
             activeOpacity={0.85}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel={`Open @${creatorName} profile`}
+            accessibilityLabel={t('viewer.openProfileA11y', { name: creatorName })}
             accessibilityRole="button"
-            accessibilityHint="Opens the creator's profile"
+            accessibilityHint={t('viewer.openProfileHint')}
           >
             {activeStory.creator.avatar ? (
               <CachedImage
@@ -1082,29 +1138,33 @@ export default function PosterViewerScreen() {
           </AnimatedPressable>
 
           <View style={styles.topControlRow}>
-            <AnimatedPressable
-              style={styles.topIconBtn}
-              onPress={() => { haptic.patterns.toggle(); setIsMuted((m) => !m); }}
-              activeOpacity={0.85}
-              scaleValue={0.97}
-              hapticFeedback="light"
-              accessibilityLabel={isMuted ? 'Unmute sound' : 'Mute sound'}
-              accessibilityRole="button"
-              accessibilityHint="Toggles audio playback for video frames"
-            >
-              <Ionicons name={isMuted ? 'volume-mute-outline' : 'volume-high-outline'} size={20} color={colors.scrimTextPrimary} />
-            </AnimatedPressable>
+            {/* Mute is only meaningful on video frames — hide it for
+                image/text frames so the chrome stays honest. */}
+            {isVideo && (
+              <AnimatedPressable
+                style={styles.topIconBtn}
+                onPress={() => { haptic.patterns.toggle(); setIsMuted((m) => !m); }}
+                activeOpacity={0.85}
+                scaleValue={0.97}
+                hapticFeedback="light"
+                accessibilityLabel={isMuted ? t('viewer.unmute') : t('viewer.mute')}
+                accessibilityRole="button"
+                accessibilityHint={t('viewer.muteHint')}
+              >
+                <AppIcon name={isMuted ? 'volume-mute-outline' : 'volume-high-outline'} size={IconSize.md} color="scrimTextPrimary" accessible={false} />
+              </AnimatedPressable>
+            )}
             <AnimatedPressable
               style={styles.topIconBtn}
               onPress={handleMoreMenu}
               activeOpacity={0.85}
               scaleValue={0.97}
               hapticFeedback="light"
-              accessibilityLabel="More options"
+              accessibilityLabel={t('viewer.moreOptions')}
               accessibilityRole="button"
-              accessibilityHint="Opens story options: copy link, archive, delete"
+              accessibilityHint={t('viewer.moreOptionsHint')}
             >
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.scrimTextPrimary} />
+              <AppIcon name="ellipsis-horizontal" size={IconSize.md} color="scrimTextPrimary" accessible={false} />
             </AnimatedPressable>
             <AnimatedPressable
               style={styles.topIconBtn}
@@ -1112,11 +1172,11 @@ export default function PosterViewerScreen() {
               activeOpacity={0.85}
               scaleValue={0.97}
               hapticFeedback="light"
-              accessibilityLabel="Close viewer"
+              accessibilityLabel={t('viewer.closeViewer')}
               accessibilityRole="button"
-              accessibilityHint="Closes the story viewer and returns to the previous screen"
+              accessibilityHint={t('viewer.closeHint')}
             >
-              <Ionicons name="close" size={22} color={colors.scrimTextPrimary} />
+              <AppIcon name="close" size={IconSize.lg} color="scrimTextPrimary" accessible={false} />
             </AnimatedPressable>
           </View>
         </View>
@@ -1153,9 +1213,9 @@ export default function PosterViewerScreen() {
                         top: sticker.y * SCREEN_HEIGHT - 24 },
                     ]}
                     hitSlop={8}
-                    accessibilityLabel={`View @${sticker.payload.username}'s profile`}
+                    accessibilityLabel={t('viewer.viewProfileA11y', { username: sticker.payload.username })}
                     accessibilityRole="button"
-                    accessibilityHint="Opens the mentioned user's profile"
+                    accessibilityHint={t('viewer.viewProfileHint')}
                     onPress={() => {
                       if (sticker.payload.userId) {
                         haptic.light();
@@ -1186,14 +1246,14 @@ export default function PosterViewerScreen() {
                     ]}
                     hitSlop={4}
                     accessibilityLabel={
-                      sticker.type === 'poll' ? `Poll: ${sticker.payload.question}` :
-                      sticker.type === 'quiz' ? `Quiz: ${sticker.payload.question}` :
-                      sticker.type === 'question' ? `Question: ${sticker.payload.question}` :
-                      `Style vote: ${sticker.payload.question}`
+                      sticker.type === 'poll' ? t('viewer.pollA11y', { question: sticker.payload.question }) :
+                      sticker.type === 'quiz' ? t('viewer.quizA11y', { question: sticker.payload.question }) :
+                      sticker.type === 'question' ? t('viewer.questionA11y', { question: sticker.payload.question }) :
+                      t('viewer.styleVoteA11y', { question: sticker.payload.question })
                     }
                     accessibilityRole="button"
                     accessibilityHint={
-                      sticker.type === 'question' ? 'Tap to type an answer' : 'Tap to vote'
+                      sticker.type === 'question' ? t('viewer.answerHint') : t('viewer.voteHint')
                     }
                     onPress={() => handleStickerTap(sticker)}
                   />
@@ -1220,8 +1280,8 @@ export default function PosterViewerScreen() {
                   hitSlop={12}
                   accessibilityLabel={tag.label}
                   accessibilityRole="button"
-                  accessibilityHint="View tagged product"
-                  onPress={() => handleTagPress(tag, activeStory, navigation, haptic, show, analyticsEvent)}
+                  accessibilityHint={t('viewer.viewTaggedProduct')}
+                  onPress={() => handleTagPress(tag, activeStory, activeFrame, navigation, haptic, show, analyticsEvent, t)}
                   style={styles.tagDot}
                 >
                   <View style={[styles.tagDotInner, { backgroundColor: colors.brand }]} />
@@ -1251,9 +1311,9 @@ export default function PosterViewerScreen() {
             <Pressable
               style={styles.captionWrap}
               onPress={() => { haptic.selection(); setCaptionExpanded((v) => !v); }}
-              accessibilityLabel={captionExpanded ? 'Collapse caption' : 'Expand caption'}
+              accessibilityLabel={captionExpanded ? t('viewer.collapseCaption') : t('viewer.expandCaption')}
               accessibilityRole="button"
-              accessibilityHint="Toggles caption expansion"
+              accessibilityHint={t('viewer.captionHint')}
             >
               <Text
                 style={styles.captionText}
@@ -1262,7 +1322,7 @@ export default function PosterViewerScreen() {
                 <Text style={styles.captionAuthor}>@{creatorName} </Text>
                 {activeFrame.caption}
                 {!captionExpanded && (
-                  <Text style={styles.captionMore}>… more</Text>
+                  <Text style={styles.captionMore}>{t('viewer.more')}</Text>
                 )}
               </Text>
             </Pressable>
@@ -1298,7 +1358,7 @@ export default function PosterViewerScreen() {
                   ownerId: activeStory.creatorId,
                 });
               }
-              show(isNowSaved ? 'Saved' : 'Removed from saved', 'info');
+              show(isNowSaved ? t('viewer.savedToast') : t('viewer.unsavedToast'), 'info');
             }}
             isSaved={isSavedPosterStory(activeStory.id)}
           />
@@ -1354,7 +1414,7 @@ export default function PosterViewerScreen() {
         onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={() => { confirmSheet.onConfirm(); setConfirmSheet((s) => ({ ...s, visible: false })); }}
       />
@@ -1388,16 +1448,20 @@ export default function PosterViewerScreen() {
 }
 
 // Extracted tag-press handler to keep the component body focused on render.
+// Tag clicks are recorded against the FRAME id — poster_tags rows are
+// keyed by posters.id, not story id.
 function handleTagPress(
   tag: PosterTag,
   activeStory: PosterStory,
+  activeFrame: PosterFrame,
   navigation: NativeStackNavigationProp<RootStackParamList>,
   haptic: ReturnType<typeof useHaptic>,
   show: (message: string, type?: 'info' | 'error' | 'success') => void,
   analyticsEvent: ReturnType<typeof useAnalyticsEvent>,
+  t: (key: string) => string,
 ) {
   haptic.selection();
-  recordPosterTagClick(activeStory.id, tag.id).catch((err: unknown) => { Sentry.captureException?.(err); });
+  recordPosterTagClick(activeFrame.id, tag.id).catch((err: unknown) => { Sentry.captureException?.(err); });
   analyticsEvent.productClick('poster', activeStory.id, {
     surface: 'poster_viewer',
     ownerId: activeStory.creatorId,
@@ -1405,7 +1469,7 @@ function handleTagPress(
   if (tag.listingId) {
     openProductDetail(navigation, { referenceKind: 'listing', canonicalId: tag.listingId, sourceSurface: 'PosterViewer' });
   } else {
-    show('This product is no longer available', 'info');
+    show(t('viewer.productUnavailable'), 'info');
   }
 }
 
@@ -1509,7 +1573,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.full,
     paddingHorizontal: Space.xs + 2,
     // Near-transparent chrome. The author
@@ -1569,7 +1633,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors'], screenWi
   captionText: {
     color: colors.scrimTextPrimary,
     fontSize: TypographyV2.bodyCopy.size,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     fontFamily: TypographyV2.bodyCopy.fontFamily,
     textShadowColor: colors.shadow,
     textShadowOffset: { width: 0, height: 1 },

@@ -4,11 +4,37 @@
  * rules live in exactly one place.
  */
 
+import { useEffect, useState } from 'react';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import type { LiveKitConnectionState } from '../../platform/streaming/useLiveKitRoom';
 import type { LiveLot, LiveStreamChatMessage, LotStatus } from '../../services/liveShoppingApi';
 
 export type LiveStreamTranslate = (key: string, options?: Record<string, unknown>) => string;
+
+/**
+ * Seconds until the server-set closes_at deadline — ticks once a second while
+ * the lot is active. Returns null when the lot carries no deadline (host
+ * closes manually) so no countdown is ever fabricated.
+ */
+export function useServerCountdown(closesAt: string | null | undefined, active: boolean): number | null {
+  const [remaining, setRemaining] = useState<number | null>(null);
+  useEffect(() => {
+    if (!active || !closesAt) {
+      setRemaining(null);
+      return;
+    }
+    const target = Date.parse(closesAt);
+    if (!Number.isFinite(target)) {
+      setRemaining(null);
+      return;
+    }
+    const tick = () => setRemaining(Math.max(0, Math.floor((target - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [closesAt, active]);
+  return remaining;
+}
 
 export function lotStatusLabel(status: LotStatus, currentPrice: number, t: LiveStreamTranslate): string {
   switch (status) {
@@ -55,21 +81,28 @@ export const LIVE_LOT_MAX_EXTENSIONS = 5;
 
 /** Dock-countdown suffix for the anti-snipe budget: 'ext n/max' while
  *  extensions remain, 'final' once the budget is exhausted, null before
- *  the first extension so an un-extended lot stays quiet. */
-export function formatExtensionBudget(extensionCount: number | null | undefined): string | null {
+ *  the first extension so an un-extended lot stays quiet. Resolves
+ *  through the catalogue — no English is written into the source. */
+export function formatExtensionBudget(
+  extensionCount: number | null | undefined,
+  t: LiveStreamTranslate,
+): string | null {
   if (extensionCount == null || extensionCount <= 0) return null;
   return extensionCount >= LIVE_LOT_MAX_EXTENSIONS
-    ? 'final'
-    : `ext ${extensionCount}/${LIVE_LOT_MAX_EXTENSIONS}`;
+    ? t('extension.final')
+    : t('extension.remaining', { count: extensionCount, max: LIVE_LOT_MAX_EXTENSIONS });
 }
 
 /** Screen-reader phrasing for the anti-snipe budget — fuller grammar than
  *  the compressed 'ext n/max' dock suffix. */
-export function describeExtensionBudget(extensionCount: number | null | undefined): string | null {
+export function describeExtensionBudget(
+  extensionCount: number | null | undefined,
+  t: LiveStreamTranslate,
+): string | null {
   if (extensionCount == null || extensionCount <= 0) return null;
   return extensionCount >= LIVE_LOT_MAX_EXTENSIONS
-    ? 'extension budget exhausted'
-    : `extended ${extensionCount} of ${LIVE_LOT_MAX_EXTENSIONS} times`;
+    ? t('extension.a11yFinal')
+    : t('extension.a11yRemaining', { count: extensionCount, max: LIVE_LOT_MAX_EXTENSIONS });
 }
 
 export function formatViewerCount(count: number): string | number {

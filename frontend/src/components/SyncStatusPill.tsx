@@ -70,7 +70,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 5,
     borderWidth: Stroke.standard,
     borderRadius: Radius.full,
-    paddingHorizontal: 10,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: 5,
     maxWidth: 150 },
   pillCompact: {

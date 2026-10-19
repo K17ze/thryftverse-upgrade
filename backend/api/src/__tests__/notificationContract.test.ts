@@ -27,7 +27,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { NOTIFICATION_EVENT_REGISTRY } from "../lib/notificationEventRegistry.js";
+import {
+  NOTIFICATION_EVENT_REGISTRY,
+  NOTIFICATION_FILTER_EVENT_TYPES,
+} from "../lib/notificationEventRegistry.js";
 import { mapEventToPushCategory } from "../lib/workerHelpers.js";
 
 const SRC_ROOT = path.resolve(
@@ -212,6 +215,37 @@ describe("notification event contract", () => {
       unmapped,
       [],
       "registered event types with no push category",
+    );
+  });
+
+  it("filter buckets list only declared emitted types, with no cross-bucket overlap", () => {
+    // The mirror drives server-side filterCounts — a type missing from the
+    // emitted union produces a dead badge, and a type in two buckets
+    // double-counts. Both defects are silent from the client side.
+    const undeclared: string[] = [];
+    const seen = new Map<string, string>();
+    const duplicated: string[] = [];
+    for (const [bucket, types] of Object.entries(
+      NOTIFICATION_FILTER_EVENT_TYPES,
+    )) {
+      for (const type of types) {
+        if (!declaredTypes.has(type)) {
+          undeclared.push(`${bucket} → ${type}`);
+        }
+        const prior = seen.get(type);
+        if (prior) duplicated.push(`${type} in '${prior}' and '${bucket}'`);
+        else seen.set(type, bucket);
+      }
+    }
+    assert.deepEqual(
+      undeclared,
+      [],
+      "filter bucket types not declared in NOTIFICATION_EVENT_TYPES",
+    );
+    assert.deepEqual(
+      duplicated,
+      [],
+      "event types counted in more than one filter bucket",
     );
   });
 });

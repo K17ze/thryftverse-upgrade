@@ -3,6 +3,13 @@ import * as Linking from 'expo-linking';
 import { initStripe } from '@stripe/stripe-react-native';
 
 let configuredPublishableKey: string | null = null;
+const readinessListeners = new Set<() => void>();
+
+export const isStripeMobileReady = () => configuredPublishableKey !== null;
+export function subscribeStripeMobileReady(listener: () => void): () => void {
+  readinessListeners.add(listener);
+  return () => { readinessListeners.delete(listener); };
+}
 
 export function getStripeReturnUrl(): string {
   return Constants.appOwnership === 'expo'
@@ -26,4 +33,5 @@ export async function configureStripeMobile(publishableKey: string): Promise<voi
     setReturnUrlSchemeOnAndroid: true,
   });
   configuredPublishableKey = normalizedKey;
+  readinessListeners.forEach((listener) => listener());
 }

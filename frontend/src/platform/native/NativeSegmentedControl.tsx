@@ -1,9 +1,8 @@
 import React from 'react';
 import { StyleSheet, View, Text, Pressable, StyleProp, ViewStyle } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Typography, Radius, Elevation } from '../../theme/designTokens';
+import { Typography, Radius, Elevation, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { Space } from '../../../../../theme/designTokens';
 
 export interface NativeSegmentedControlOption<T extends string> {
   value: T;

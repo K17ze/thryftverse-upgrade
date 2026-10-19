@@ -31,6 +31,7 @@ import {
   type BidRetractionReason,
   type BuyNowResult,
   type MarketAuction,
+  type MarketAuctionBidResult,
   type PlaceAuctionPreBidResult,
 } from '../services/marketApi';
 import {
@@ -84,6 +85,12 @@ interface AuctionBidCreatedPayload {
   isBuyNow: boolean;
   endsAt: string;
   extended: boolean;
+  /** Seconds this bid added — null when no extension applied. Older
+   *  envelopes omit it; `extended` remains the durable flag. */
+  extendedBySeconds?: number | null;
+  /** Total extensions on the lot after this bid — patches the local
+   *  auction so the 'extended' state survives without a refetch. */
+  extensionCount?: number;
   /** Per-auction LEDGER-ROW sequence — a single bid event can write
    *  several rows (auto-defence + advance), so it is not contiguous
    *  per event and must not feed gap detection; the envelope `seq` is
@@ -167,7 +174,11 @@ export interface UseAuctionDetailResult {
   handleToggleWatch: () => Promise<void>;
   openBidSheet: () => void;
   closeBidSheet: () => void;
-  handleSubmitBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<void>;
+  /** Places the bid and returns the server result so the sheet can
+   *  surface the anti-sniping echo (`auction.extended`/`endsAt`)
+   *  truthfully — only the committed bid's own response can claim an
+   *  extension. */
+  handleSubmitBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<MarketAuctionBidResult>;
   openPreBidSheet: () => void;
   closePreBidSheet: () => void;
   /** Place or raise the viewer's scheduled-auction pre-bid. Sheet owns
@@ -412,7 +423,16 @@ export function useAuctionDetail(
           // defence/advance rows can push it past the raw amountGbp.
           currentBidGbp: payload.currentBidGbp ?? payload.amountGbp,
           bidCount: payload.bidCount,
+          // Authoritative post-extension close — the countdown reads
+          // this field, so an extended lot repaints immediately.
           endsAt: payload.endsAt,
+          // A single bid event can apply at most one extension — when an
+          // older envelope omits the count, `extended` bumps it by one.
+          extensionCount:
+            payload.extensionCount ??
+            (payload.extended === true
+              ? (prev.extensionCount ?? 0) + 1
+              : prev.extensionCount),
           auctionSequence: payload.auctionSequence ?? prev.auctionSequence,
         };
       });
@@ -642,8 +662,10 @@ export function useAuctionDetail(
 
   // PASS 6: Sheet owns transaction feedback. Parent only calls API and returns typed result.
   // No duplicate toast — sheet handles inline error/success presentation.
-  const handleSubmitBid = async (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number): Promise<void> => {
-    if (!auction || isSubmittingBid) return;
+  const handleSubmitBid = async (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number): Promise<MarketAuctionBidResult> => {
+    if (!auction || isSubmittingBid) {
+      throw new Error('Bid submission is not available right now.');
+    }
     if (isOffline) {
       // Connectivity dropped between sheet-open and submit — fail before
       // the network call so the error state is unambiguous.
@@ -652,9 +674,10 @@ export function useAuctionDetail(
     setIsSubmittingBid(true);
 
     try {
-      await placeAuctionBid(auction.id, { amountGbp: gbpAmount, idempotencyKey, maxBidGbp });
+      const result = await placeAuctionBid(auction.id, { amountGbp: gbpAmount, idempotencyKey, maxBidGbp });
       // Post-success refresh — do not convert to error if refresh fails
       await fetchDetail();
+      return result;
     } catch (err) {
       // Sheet owns reconciliation refresh — parent does not duplicate
       throw err;

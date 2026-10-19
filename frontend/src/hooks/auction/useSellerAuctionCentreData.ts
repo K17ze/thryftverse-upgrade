@@ -97,6 +97,18 @@ export function useSellerAuctionCentreData(): UseSellerAuctionCentreDataResult {
 
   const stats = useMemo(() => computeStats(allItems, minuteClock), [allItems, minuteClock]);
 
+  // Land on the highest-priority non-empty bucket once, on first load —
+  // eBay's Seller Hub opens on Active, not on a fixed tab. Without this a
+  // seller with live auctions but none scheduled opened on an empty rail.
+  const didAutoSelectTab = useRef(false);
+  React.useEffect(() => {
+    if (didAutoSelectTab.current || loading || allItems.length === 0) return;
+    didAutoSelectTab.current = true;
+    const priority: SellerTab[] = ['live', 'scheduled', 'pending', 'sold', 'unsold', 'cancelled'];
+    const first = priority.find((key) => stats[key] > 0);
+    if (first && first !== activeTab) setActiveTab(first);
+  }, [loading, allItems.length, stats, activeTab]);
+
   const filteredItems = useMemo(() => {
     const clock = minuteClock;
     return allItems.filter((item) => {

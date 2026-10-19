@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text } from 'react-native';
@@ -19,7 +19,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useBiometricGate } from '../hooks/useBiometricGate';
 import {
   useConvertData,
-  useRateExpiry,
+  useRateTimestamp,
   useConvertQuote,
   useConvertSubmission } from '../hooks/wallet';
 import { ConvertSkeleton } from '../components/wallet/ConvertSkeleton';
@@ -42,7 +42,7 @@ import { IconGrammar } from '../theme/designTokens';
 
 // WalletConvertScreen — thin orchestrator for the 1ZE → fiat convert
 // surface. Balance hydration lives in hooks/wallet/useConvertData, the
-// FX-rate validity countdown in useRateExpiry, the debounced backend fee
+// rate observation timestamp in useRateTimestamp, the debounced backend fee
 // quote in useConvertQuote, and the money-mutation state machine (steps,
 // biometric gate, idempotency-keyed execution) in useConvertSubmission.
 // Step rendering is delegated to components/wallet/Convert*. Mirrors the
@@ -58,7 +58,7 @@ export default function WalletConvertScreen() {
   const { isOffline } = useConnectivity();
   const reducedMotionEnabled = useReducedMotion();
   const currentUser = useStore((state) => state.currentUser);
-  const { currencyCode, rateUpdatedAt, refreshRates } = useCurrencyContext();
+  const { currencyCode, rateUpdatedAt } = useCurrencyContext();
   const { formatFromFiat } = useFormattedPrice();
   const biometricGate = useBiometricGate();
 
@@ -69,7 +69,6 @@ export default function WalletConvertScreen() {
 
   const {
     availableIze,
-    setAvailableIze,
     isHydratingBalance,
     balanceError,
     reloadBalance,
@@ -87,13 +86,6 @@ export default function WalletConvertScreen() {
   const isWalletOperational = !isOffline;
 
   const {
-    rateTimestampLabel,
-    rateExpiryMs,
-    rateExpiryLabel,
-    isRateExpired,
-  } = useRateExpiry(rateUpdatedAt);
-
-  const {
     quote,
     isFetchingQuote,
     quoteError,
@@ -103,6 +95,23 @@ export default function WalletConvertScreen() {
     izeValue,
     currencyCode,
     exceedsBalance });
+
+  // The quote carries a real validity contract (observedAt/expiresAt) —
+  // the countdown renders server truth, and when it lapses the preview is
+  // refetched so the user never reads a stale rate as live.
+  const { rateTimestampLabel, quoteCountdownLabel, isQuoteExpired } =
+    useRateTimestamp(rateUpdatedAt, quote);
+
+  const expiryRefetchedRef = useRef(false);
+  useEffect(() => {
+    if (isQuoteExpired && !expiryRefetchedRef.current) {
+      expiryRefetchedRef.current = true;
+      handleRetryQuote();
+    } else if (quote && !isQuoteExpired) {
+      // A fresh quote carries a fresh expiry — re-arm the lapse refetch.
+      expiryRefetchedRef.current = false;
+    }
+  }, [isQuoteExpired, quote, handleRetryQuote]);
 
   const {
     step,
@@ -122,8 +131,7 @@ export default function WalletConvertScreen() {
     userId: currentUser?.id,
     izeValue,
     currencyCode,
-    availableIze,
-    setAvailableIze,
+    refreshBalance: reloadBalance,
     exceedsBalance,
     isWalletOperational,
     quote,
@@ -227,15 +235,14 @@ export default function WalletConvertScreen() {
             izeValue={izeValue}
             usdEquivalent={usdEquivalent}
             exceedsBalance={exceedsBalance}
+            currencyCode={currencyCode}
             isFetchingQuote={isFetchingQuote}
             quoteError={quoteError}
             quote={quote}
             onRetryQuote={handleRetryQuote}
             rateTimestampLabel={rateTimestampLabel}
-            rateExpiryMs={rateExpiryMs}
-            isRateExpired={isRateExpired}
-            rateExpiryLabel={rateExpiryLabel}
-            onRefreshRates={() => void refreshRates()}
+            quoteCountdownLabel={quoteCountdownLabel}
+            isQuoteExpired={isQuoteExpired}
           />
         )}
 
@@ -249,10 +256,8 @@ export default function WalletConvertScreen() {
             usdEquivalent={usdEquivalent}
             currencyCode={currencyCode}
             rateTimestampLabel={rateTimestampLabel}
-            rateExpiryMs={rateExpiryMs}
-            isRateExpired={isRateExpired}
-            rateExpiryLabel={rateExpiryLabel}
-            onRefreshRates={() => void refreshRates()}
+            quoteCountdownLabel={quoteCountdownLabel}
+            isQuoteExpired={isQuoteExpired}
           />
         )}
 

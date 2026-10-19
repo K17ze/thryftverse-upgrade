@@ -3,10 +3,11 @@ import {
   View,
   Text,
   StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon } from '../common/AppIcon';
+import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import {
   formatContextId,
   type SupportContextBarModel } from './supportConversationViewModels';
@@ -22,10 +23,10 @@ export function SupportContextBar({ context }: SupportContextBarProps) {
 
   return (
     <View style={styles.contextBar}>
-      <Ionicons
-        name={context.icon as React.ComponentProps<typeof Ionicons>['name']}
-        size={16}
-        color={colors.textSecondary}
+      <AppIcon
+        name={context.icon as IoniconsGlyphName}
+        size="sm"
+        color="textSecondary"
       />
       <Text style={styles.contextText} numberOfLines={1}>
         {context.label}

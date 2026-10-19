@@ -136,7 +136,7 @@ export function FlatRow({
   accessibilityLabel,
   accessibilityHint,
   children,
-  minHeight = Control.hit,
+  minHeight = Control.row,
   style }: FlatRowProps) {
   const { colors } = useAppTheme();
   const isTappable = !!onPress && !disabled;
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm + Space.xs,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   iconWrap: {
     width: Control.iconCompact + Space.xs,
     alignItems: 'center',

@@ -339,7 +339,7 @@ function createStyles(colors: ThemeColors) {
     flexWrap: 'wrap',
     borderRadius: Radius.md,
     overflow: 'hidden',
-    gap: 2 },
+    gap: Space.xxs },
   mosaicTileSmall: {
     borderRadius: Radius.sm,
     overflow: 'hidden' },

@@ -1,10 +1,10 @@
 import React from 'react';
-import { View, StyleSheet, StyleProp, ViewStyle, ImageStyle, Pressable } from 'react-native';
+import { StyleSheet, StyleProp, ViewStyle, ImageStyle, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CachedImage } from './CachedImage';
-import { useAppTheme } from '../theme/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { isVideoUri } from '../utils/media';
+import type { ListingMediaDerivative } from '../contracts/listingMedia';
 
 interface MediaPreviewProps {
   uri: string;
@@ -28,6 +28,7 @@ interface MediaPreviewProps {
   onPress?: () => void;
   /** Long-press handler — usually opens the quick-action sheet. */
   onLongPress?: () => void;
+  onLoad?: (event: { source: { width: number; height: number } }) => void;
   /** Show a play badge over video poster frames (default true). */
   showPlayBadge?: boolean;
   emptyLabel?: string;
@@ -39,6 +40,13 @@ interface MediaPreviewProps {
    * (LIST_RENDERING_POLICY.md §5.1 / audit §Caching/prefetch)
    */
   downscaleWidth?: number;
+  /**
+   * Pre-rendered rendition ladder from the listing media contract
+   * (`media[].derivatives`). Passed through to CachedImage so sized
+   * renditions work on plain storage origins where CDN resize params are
+   * a no-op. Image media only — never pass a video record's ladder.
+   */
+  derivatives?: ListingMediaDerivative[];
 }
 
 /**
@@ -73,12 +81,13 @@ export function MediaPreview({
   shouldPlay = false,
   onPress,
   onLongPress,
+  onLoad,
   showPlayBadge = true,
   emptyLabel,
   emptyIcon,
   downscaleWidth,
+  derivatives,
 }: MediaPreviewProps) {
-  const { colors } = useAppTheme();
   const reducedMotionEnabled = useReducedMotion();
   const isVideo = isVideoUri(uri);
 
@@ -100,6 +109,8 @@ export function MediaPreview({
       emptyLabel={emptyLabel}
       emptyIcon={emptyIcon}
       downscaleWidth={downscaleWidth}
+      derivatives={derivatives}
+      onLoad={onLoad}
     />
   );
 

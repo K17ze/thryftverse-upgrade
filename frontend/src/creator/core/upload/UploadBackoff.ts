@@ -4,6 +4,8 @@
  * lifecycle and concurrency — these are pure timing primitives.
  */
 
+import { createAbortError } from '../../../platform/media/xhrUploadTransport';
+
 /** Base delay (ms) for exponential backoff between retry attempts. */
 const BASE_BACKOFF_MS = 1000;
 /** Upper bound (ms) for exponential backoff. */
@@ -20,11 +22,13 @@ export function computeBackoff(attempt: number): number {
   return Math.round(capped + jitter);
 }
 
-/** Promise-based sleep that rejects early if the signal aborts. */
+/** Promise-based sleep that rejects early with a typed AbortError —
+ *  the same name `fetch` produces, so callers can detect cancellation
+ *  by `isAbortError` instead of a message substring. */
 export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
-      reject(new Error('Aborted'));
+      reject(createAbortError());
       return;
     }
     const timer = setTimeout(() => {
@@ -33,7 +37,7 @@ export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> 
     }, ms);
     const onAbort = () => {
       clearTimeout(timer);
-      reject(new Error('Aborted'));
+      reject(createAbortError());
     };
     signal?.addEventListener('abort', onAbort, { once: true });
   });

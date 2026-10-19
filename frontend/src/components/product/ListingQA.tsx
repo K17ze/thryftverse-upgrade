@@ -434,7 +434,7 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6 },
+    paddingHorizontal: Space.xsSm },
   countText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -501,7 +501,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    marginBottom: 6 },
+    marginBottom: Space.xsSm },
   avatarPlaceholder: {
     width: 28,
     height: 28,

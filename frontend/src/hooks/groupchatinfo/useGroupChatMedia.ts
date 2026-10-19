@@ -25,8 +25,10 @@ export function useGroupChatMedia(
   const loadMedia = useCallback(() => {
     setMediaState('loading');
     fetchConversationMediaFromApi(conversationId, { limit: 60 })
-      .then((items) => {
-        setRemoteMedia(items);
+      .then((page) => {
+        // The service returns a keyset page — the info row only needs the
+        // first window; the full gallery owns deeper pagination.
+        setRemoteMedia(page.items);
         setMediaState('ready');
       })
       .catch(() => {

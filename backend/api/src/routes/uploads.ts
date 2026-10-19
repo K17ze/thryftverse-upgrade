@@ -1294,6 +1294,11 @@ export const registerUploadRoutes = ({
       publicUrl: location,
       sizeBytes,
       contentType: session.content_type,
+      // Same gate flag the single-PUT finalize returns — a completed
+      // multipart upload is not deliverable until the pipeline publishes
+      // the asset when the gate is on. The client polls the media-asset
+      // status endpoint instead of treating the 200 as success.
+      publicationGateRequired: config.mediaPublicationGateEnabled,
       mediaAsset: mediaAsset
         ? {
           ...mediaAsset,

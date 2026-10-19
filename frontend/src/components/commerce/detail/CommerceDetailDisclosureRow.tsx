@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { IconSize } from '../../../theme/iconTokens';
+import { AppIcon } from '../../common/AppIcon';
 import { useHaptic } from '../../../hooks/useHaptic';
 
 /**
@@ -16,6 +18,14 @@ import { useHaptic } from '../../../hooks/useHaptic';
  * The row is flat — no card, no surface fill. A hairline divider
  * separates consecutive disclosure rows. The chevron is a quiet glyph,
  * not a contained pill.
+ *
+ * Both glyphs are the published pair and both are `decorative`: `IconSize.compact`
+ * (18pt) for the leading glyph and the same step for the trailing chevron. That
+ * number used to be written here as `Control.iconCompact`, which is why 18pt
+ * became the most-used literal glyph size in the app (157 numeric call sites,
+ * `npm run check:icons`) while the scale a glyph is supposed to be named from
+ * had no 18. The row's `accessibilityLabel` is what a screen reader reads; the
+ * glyph is decoration inside it.
  */
 export interface CommerceDetailDisclosureRowProps {
   label: string;
@@ -60,11 +70,11 @@ export function CommerceDetailDisclosureRow({
       accessibilityRole="button"
     >
       {leadingIcon ? (
-        <Ionicons
+        <AppIcon
           name={leadingIcon}
-          size={Control.iconCompact}
-          color={critical ? colors.dangerText : colors.textSecondary}
-          accessible={false}
+          size={IconSize.compact}
+          color={critical ? 'dangerText' : 'textSecondary'}
+          decorative
         />
       ) : null}
       <View style={styles.labelCluster}>
@@ -91,12 +101,7 @@ export function CommerceDetailDisclosureRow({
             {count}
           </Text>
         ) : null}
-        <Ionicons
-          name="chevron-forward"
-          size={Control.iconCompact}
-          color={colors.textMuted}
-          accessible={false}
-        />
+        <AppIcon concept="chevron-right" size={IconSize.compact} color="textMuted" decorative />
       </View>
     </Pressable>
   );
@@ -109,7 +114,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Space.sm,
     paddingVertical: Space.sm + 2,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderTopWidth: StyleSheet.hairlineWidth },
   pressed: {
     opacity: 0.85 },

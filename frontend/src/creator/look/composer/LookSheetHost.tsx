@@ -15,9 +15,14 @@ import { AccessibilityZOrderSheet, type ZOrderLayer } from '../../surfaces/Acces
 import { AccessibilityTransformSheet } from '../../surfaces/AccessibilityTransformSheet';
 import { CreatorTemplateBrowser } from '../../surfaces/CreatorTemplateBrowser';
 import { CreatorCropSheet } from '../../surfaces/CreatorCropSheet';
+import { buildCropCommit, cropSourceHasAlpha } from '../../surfaces/cropSheet/cropSheetShared';
 import { CreatorCutoutSheet } from '../../surfaces/CreatorCutoutSheet';
 import { CutoutPreviewSheet } from '../../surfaces/CutoutPreviewSheet';
 import type { CutoutResult } from '../../core/cutout/CutoutService';
+import {
+  buildCutoutStickerLayer,
+  cutoutContentAspect,
+} from '../../core/cutout/cutoutSticker';
 import {
   CreatorColorPicker,
   toHexString,
@@ -265,31 +270,19 @@ export function LookSheetHost({
           composition remains visible while the user adjusts the crop. */}
       {/* Crop sheet — legacy fallback for aspect-ratio crop (kept as
           fallback per spec — not removed). */}
-      {cropTarget && cropTarget.type === 'media' && (
+      {cropTarget && cropTarget.type === 'media' && cropTarget.payload.mediaType !== 'video' && (
         <CreatorCropSheet
           visible={!!cropTarget}
           imageUri={cropTarget.payload.mediaUri}
           focalPoint={cropTarget.payload.focalPoint}
-          onFocalPointChange={(point) => {
-            if (cropTarget && cropTarget.type === 'media') {
-              updateLayer(cropTarget.id, {
-                type: 'media',
-                payload: {
-                  ...cropTarget.payload,
-                  focalPoint: point } });
-            }
-          }}
+          preserveAlpha={cropSourceHasAlpha(cropTarget)}
           onClose={() => setCropTarget(null)}
-          onCropComplete={(newUri) => {
-            if (cropTarget && cropTarget.type === 'media') {
-              updateLayer(cropTarget.id, {
-                type: 'media',
-                payload: {
-                  ...cropTarget.payload,
-                  mediaUri: newUri,
-                  mediaFinalizationId: undefined,
-                  mediaAssetId: undefined } });
-            }
+          onCropComplete={(result) => {
+            // cropTarget is the snapshot taken when the sheet opened; commit
+            // against the live layer so concurrent edits are not clobbered.
+            const live = document.pages.flatMap((p) => p.layers).find((l) => l.id === cropTarget.id);
+            const target = live?.type === 'media' ? live : cropTarget;
+            updateLayer(target.id, buildCropCommit(target, result, document.canvas.aspectRatio), 'Crop media');
             setCropTarget(null);
           }}
         />
@@ -319,11 +312,14 @@ export function LookSheetHost({
           }}
         />
       )}
-      {/* True cutout preview sheet — native subject segmentation.
-          Opens when the user taps "Cutout" and the native backend is
-          available. Shows a before/after preview over a checkerboard.
-          On confirm, replaces the media URI with the transparent PNG
-          and stores the alpha mask reference on the layer. */}
+      {/* True cutout preview sheet — brush mask editor plus the server
+          auto-candidate rail when the backend advertises it.
+          On confirm, the cutout pastes as its own sticker entity — a
+          new media layer carrying the original URI + maskRef, sized to
+          the kept region (Snap scissor-tool parity, doc 121 §A.7). The
+          source layer is left untouched, so the sticker is fully
+          non-destructive. Poster documents can't host a second media
+          layer, so they keep apply-in-place (CropCutoutSheets). */}
       {cutoutPreviewTarget && cutoutPreviewTarget.type === 'media' && (
         <CutoutPreviewSheet
           visible={!!cutoutPreviewTarget}
@@ -331,16 +327,15 @@ export function LookSheetHost({
           onClose={() => setCutoutPreviewTarget(null)}
           onConfirm={(result: CutoutResult) => {
             if (cutoutPreviewTarget && cutoutPreviewTarget.type === 'media') {
-              // Replace the media layer's URI with the transparent PNG
-              // result. Store the maskRef id on the layer so the render
-              // pipeline can composite with the alpha mask (spec 07 §7).
-              updateLayer(cutoutPreviewTarget.id, {
-                type: 'media',
-                payload: {
-                  ...cutoutPreviewTarget.payload,
-                  mediaUri: result.uri,
-                  contentFit: 'contain' },
-                maskRef: result.maskRef?.uri }, 'Apply cutout');
+              const maskRef = result.maskRef;
+              addLayer(buildCutoutStickerLayer(result, {
+                contentAspect:
+                  cutoutContentAspect(result.bounds ?? null) ?? undefined,
+                fallbackAspect:
+                  maskRef?.maskWidth && maskRef.maskHeight
+                    ? maskRef.maskWidth / maskRef.maskHeight
+                    : undefined,
+              }));
             }
             setCutoutPreviewTarget(null);
           }}

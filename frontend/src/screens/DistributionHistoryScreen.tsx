@@ -17,7 +17,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
-import { Space, Radius } from '../theme/designTokens';
+import { Control, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { haptics } from '../utils/haptics';
 import {
@@ -659,7 +659,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.sm,
     paddingVertical: Space.sm + 2,
-    minHeight: 44 },
+    minHeight: Control.row },
   distHeaderText: {
     flex: 1 },
   distType: {
@@ -765,7 +765,7 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     gap: Space.sm,
     paddingVertical: Space.sm + 2,
-    minHeight: 44 },
+    minHeight: Control.row },
   eligibleName: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

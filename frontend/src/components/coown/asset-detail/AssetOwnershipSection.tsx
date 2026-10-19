@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Space, FontFamily, Radius, Stroke } from '../../../theme/designTokens';
+import { Control, Space, FontFamily, Radius, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { formatCoOwnIze } from '../../../utils/currency';
@@ -13,6 +14,7 @@ import { CommerceDetailDisclosureRow, CommerceDetailMetricRow } from '../../comm
 import { formatDayMonth, corporateActionAmountLabel } from './corporateActionHelpers';
 import { formatFullCount } from '../../../utils/numberFormat';
 import { readerLocale } from '../../../utils/readerLocale';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface AssetOwnershipSectionProps {
   isHolder: boolean;
@@ -120,6 +122,7 @@ export function AssetOwnershipSection({
   assetId,
 }: AssetOwnershipSectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
   const [allocationExpanded, setAllocationExpanded] = useState(false);
   const [eventsExpanded, setEventsExpanded] = useState(false);
   const lockupMs = lockupEndDate ? new Date(lockupEndDate).getTime() : NaN;
@@ -332,7 +335,12 @@ export function AssetOwnershipSection({
           accessibilityLabel="Ownership breakdown"
           style={({ pressed }) => [styles.disclosure, { borderTopColor: colors.borderSubtle }, pressed && styles.pressed]}>
           <Text style={[styles.body, styles.flex, { color: colors.textPrimary }]}>Ownership breakdown</Text>
-          <Ionicons name={allocationExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+          <AppIcon
+            name={allocationExpanded ? 'chevron-up' : 'chevron-down'}
+            size={IconSize.md}
+            color={colors.textMuted}
+            decorative
+          />
         </Pressable>
         {allocationExpanded ? (
           <View>
@@ -379,7 +387,12 @@ export function AssetOwnershipSection({
             </View>
             <View style={styles.offerCta}>
               <Text style={[styles.offerCtaText, { color: colors.textPrimary }]}>Review</Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              <AppIcon
+                name="chevron-forward"
+                size={IconSize.compact}
+                color={colors.textMuted}
+                decorative
+              />
             </View>
           </Pressable>
         </View>
@@ -402,6 +415,16 @@ export function AssetOwnershipSection({
                 ? `Voting closes ${formatDayMonth(action.votingDeadline!)}`
                 : 'Voting closed'
               : null;
+            // Voting-power context — the holder's stake IS their ballot
+            // weight on this market (the vote screen reports the same
+            // "Your voting power: N units" figure from the backend
+            // eligibility contract). Only shown to holders.
+            const voteWeightLabel = owned && yourUnits != null
+              ? t('ownership.voteWeight', {
+                  units: unitsLabel(yourUnits),
+                  defaultValue: 'Voting power: {{units}}',
+                })
+              : null;
             return (
               <Pressable
                 key={action.id}
@@ -415,9 +438,9 @@ export function AssetOwnershipSection({
                   <Text style={[styles.body, { color: colors.textPrimary }]} numberOfLines={2}>
                     {action.title}
                   </Text>
-                  {deadlineLabel ? (
+                  {deadlineLabel || voteWeightLabel ? (
                     <Text style={[styles.caption, { color: colors.textMuted }]}>
-                      {deadlineLabel}
+                      {[deadlineLabel, voteWeightLabel].filter(Boolean).join(' · ')}
                     </Text>
                   ) : null}
                 </View>
@@ -471,7 +494,12 @@ export function AssetOwnershipSection({
               <Text style={[styles.body, styles.flex, { color: colors.textPrimary }]}>
                 {eventsExpanded ? 'Hide past events' : `Past events (${pastEvents.length})`}
               </Text>
-              <Ionicons name={eventsExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+              <AppIcon
+                name={eventsExpanded ? 'chevron-up' : 'chevron-down'}
+                size={IconSize.md}
+                color={colors.textMuted}
+                decorative
+              />
             </Pressable>
           ) : null}
         </View>
@@ -724,7 +752,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     paddingHorizontal: Space.md,
     paddingVertical: Space.xs,
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
   },
   voteCtaText: {

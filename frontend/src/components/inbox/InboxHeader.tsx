@@ -1,13 +1,14 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Space, Control, FontFamily, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { RootStackParamList } from '../../navigation/types';
 import type { InboxSegment } from '../../hooks/inbox';
 
@@ -25,6 +26,7 @@ export interface InboxHeaderProps {
 export function InboxHeader({ username, filterExpanded, segment, onToggleFilters }: InboxHeaderProps) {
   const { colors } = useAppTheme();
   const navigation = useNavigation<NavT>();
+  const { t: tr } = useAppTranslation('messaging');
   const t = useMemo(() => ({
     headerTitle: { color: colors.textPrimary },
     iconBtn: { backgroundColor: 'transparent' },
@@ -40,14 +42,14 @@ export function InboxHeader({ username, filterExpanded, segment, onToggleFilters
         activeOpacity={0.7}
         scaleValue={0.98}
         hapticFeedback="light"
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        accessibilityLabel={`Account ${username || 'Messages'}`}
+        hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 10, right: 10 }}
+        accessibilityLabel={tr('inbox.accountA11y', { name: username || tr('conversation.title') })}
         accessibilityRole="button"
       >
         <Text style={[styles.headerTitle, t.headerTitle]} numberOfLines={1} accessibilityRole="header">
-          {username || 'Messages'}
+          {username || tr('conversation.title')}
         </Text>
-        <Ionicons name="chevron-down" size={16} color={colors.textPrimary} style={styles.headerChevron} />
+        <AppIcon name="chevron-down" size="sm" color="textPrimary" style={styles.headerChevron} />
       </AnimatedPressable>
       <View style={styles.headerActions}>
         <AnimatedPressable
@@ -56,15 +58,15 @@ export function InboxHeader({ username, filterExpanded, segment, onToggleFilters
           activeOpacity={0.7}
           scaleValue={0.95}
           hapticFeedback="light"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityLabel="More filters"
-          accessibilityHint="Shows additional filters: requests, unread, archived, groups"
+          hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 12, right: 12 }}
+          accessibilityLabel={tr('inbox.moreFilters')}
+          accessibilityHint={tr('inbox.moreFiltersHint')}
           accessibilityRole="button"
         >
-          <Ionicons
+          <AppIcon
             name={filterExpanded ? 'options' : 'options-outline'}
-            size={22}
-            color={filterExpanded || secondaryActive ? colors.brand : colors.textSecondary}
+            size={Control.icon}
+            color={filterExpanded || secondaryActive ? 'brand' : 'textSecondary'}
           />
           {secondaryActive && !filterExpanded ? (
             <View style={[styles.filterDot, t.filterDot]} />
@@ -76,12 +78,12 @@ export function InboxHeader({ username, filterExpanded, segment, onToggleFilters
           activeOpacity={0.7}
           scaleValue={0.95}
           hapticFeedback="light"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityLabel="Offers"
-          accessibilityHint="Opens offers you have sent and received"
+          hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 12, right: 12 }}
+          accessibilityLabel={tr('inbox.offers')}
+          accessibilityHint={tr('inbox.offersHint')}
           accessibilityRole="button"
         >
-          <Ionicons name="pricetag-outline" size={20} color={colors.textSecondary} />
+          <AppIcon name="pricetag-outline" size="md" color="textSecondary" />
         </AnimatedPressable>
         <AnimatedPressable
           style={[styles.iconBtn, t.iconBtn]}
@@ -89,12 +91,12 @@ export function InboxHeader({ username, filterExpanded, segment, onToggleFilters
           activeOpacity={0.7}
           scaleValue={0.95}
           hapticFeedback="light"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityLabel="Message settings"
-          accessibilityHint="Opens privacy, automation, and quick reply settings"
+          hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 12, right: 12 }}
+          accessibilityLabel={tr('inbox.settings')}
+          accessibilityHint={tr('inbox.settingsHint')}
           accessibilityRole="button"
         >
-          <Ionicons name="settings-outline" size={20} color={colors.textSecondary} />
+          <AppIcon name="settings-outline" size="md" color="textSecondary" />
         </AnimatedPressable>
         <AnimatedPressable
           style={[styles.iconBtn, t.iconBtn]}
@@ -102,12 +104,12 @@ export function InboxHeader({ username, filterExpanded, segment, onToggleFilters
           activeOpacity={0.7}
           scaleValue={0.95}
           hapticFeedback="light"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityLabel="New message"
-          accessibilityHint="Opens message composer to start a new chat"
+          hitSlop={{ top: HitSlop.around(24), bottom: HitSlop.around(24), left: 12, right: 12 }}
+          accessibilityLabel={tr('newMessage.title')}
+          accessibilityHint={tr('inbox.newMessageHint')}
           accessibilityRole="button"
         >
-          <Ionicons name="create-outline" size={23} color={colors.textPrimary} />
+          <AppIcon name="create-outline" size="lg" color="textPrimary" />
         </AnimatedPressable>
       </View>
     </View>
@@ -126,12 +128,12 @@ const styles = StyleSheet.create({
   headerLeftWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     maxWidth: '70%',
-    minHeight: 44,
+    minHeight: Control.row,
   },
   headerChevron: {
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   headerTitle: {
     fontSize: TypographyV2.screenTitle.size,

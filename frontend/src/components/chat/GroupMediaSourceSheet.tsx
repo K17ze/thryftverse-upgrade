@@ -265,18 +265,18 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: Radius.sm,
     overflow: 'hidden',
-    paddingBottom: 4,
+    paddingBottom: Space.xs,
   },
   presetThumb: {
     width: 72,
     height: 54,
-    marginBottom: 4,
+    marginBottom: Space.xs,
   },
   presetItemText: {
     fontSize: TypographyV2.caption.size,
     fontFamily: TypographyV2.caption.fontFamily,
     textAlign: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: Space.xxs,
   },
   optionRow: {
     flexDirection: 'row',

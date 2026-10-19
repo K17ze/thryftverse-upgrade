@@ -319,8 +319,13 @@ const styles = StyleSheet.create({
     minWidth: 18,
     height: 18,
     borderRadius: Radius.full,
-    borderWidth: 1.5,
-    paddingHorizontal: 4,
+    // 1.5pt is in no stroke grammar - not this app's (hairline 0.5, standard 1,
+    // emphasis 2) and not the references'. Depop's circular border drawable points
+    // its stroke at @dimen/space_1dp, and 1dp is the dominant stroke value in
+    // Pinterest's own table (193 named entries) and in eBay's (15 hairlines written
+    // in px, deliberately one device pixel). An outline is one of those three.
+    borderWidth: Stroke.standard,
+    paddingHorizontal: Space.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },

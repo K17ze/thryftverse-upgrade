@@ -305,6 +305,20 @@ const materialNodes: TaxonomyNode[] = [];
 
 export const CONDITION_NAMES: readonly string[] = conditionNodes.map(n => n.name);
 
+/**
+ * Guided-condition copy keys (in the `listing` namespace) for each grade —
+ * the per-option definition rows shown inside the condition picker, the
+ * pattern eBay uses in `listing_form_condition_definitions` (label +
+ * definition per grade). Keyed by node name because the pickers deal in
+ * display names; the node's own id stays the stable storage value.
+ */
+export const CONDITION_DESCRIPTION_I18N_KEYS: Readonly<Record<string, string>> = {
+  'New with tags': 'condition.newWithTags',
+  'Very good': 'condition.veryGood',
+  'Good': 'condition.good',
+  'Satisfactory': 'condition.satisfactory',
+};
+
 export const TAXONOMY_SEED: TaxonomyCollection = {
   categories: categoryNodes,
   conditions: conditionNodes,

@@ -10,7 +10,8 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Space, Control } from '../../theme/designTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { Space, Control, HitSlop } from '../../theme/designTokens';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { COVER_HEIGHT } from '../../hooks/userprofile';
@@ -36,6 +37,7 @@ export function UserProfileTopUtilityRow({
 }: UserProfileTopUtilityRowProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   // On-cover icons: always white regardless of theme. colors.textInverse flips
   // to #000000 in dark mode, making icons invisible on the dark overlay.
   const SCRIM_PRIMARY = colors.scrimTextPrimary;
@@ -65,10 +67,10 @@ export function UserProfileTopUtilityRow({
           style={[styles.topUtilityIconBtn, { backgroundColor: colors.overlay }]}
           activeOpacity={0.9}
           onPress={onBack}
-          accessibilityLabel="Go back"
+          accessibilityLabel={t('states.goBackA11y')}
           accessibilityRole="button"
-          accessibilityHint="Returns to previous screen"
-          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+          accessibilityHint={t('states.backHint')}
+          hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 4, right: 4 }}
         >
           <Ionicons name="arrow-back" size={18} color={SCRIM_PRIMARY} />
         </AnimatedPressable>
@@ -77,9 +79,9 @@ export function UserProfileTopUtilityRow({
             style={[styles.topUtilityIconBtn, { backgroundColor: colors.overlay }]}
             activeOpacity={0.9}
             onPress={onShare}
-            accessibilityLabel="Share profile"
+            accessibilityLabel={t('states.shareProfileA11y')}
             accessibilityRole="button"
-            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+            hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 4, right: 4 }}
           >
             <Ionicons name="share-outline" size={18} color={SCRIM_PRIMARY} />
           </AnimatedPressable>
@@ -87,9 +89,9 @@ export function UserProfileTopUtilityRow({
             style={[styles.topUtilityIconBtn, { backgroundColor: colors.overlay }]}
             activeOpacity={0.9}
             onPress={onMore}
-            accessibilityLabel="More options"
+            accessibilityLabel={t('hero.moreOptionsA11y')}
             accessibilityRole="button"
-            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+            hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 4, right: 4 }}
           >
             <Ionicons name="ellipsis-horizontal" size={18} color={SCRIM_PRIMARY} />
           </AnimatedPressable>
@@ -104,7 +106,7 @@ const styles = StyleSheet.create({
   topUtilityRow: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   topUtilityRight: { flexDirection: 'row', gap: Space.sm },
   topUtilityIconBtn: {
-    width: Control.hit, height: Control.hit, borderRadius: RadiusRoleValue.sheetDialog,
+    width: Control.hit, height: Control.hit, borderRadius: RadiusRoleValue.contentBlock,
     alignItems: 'center', justifyContent: 'center',
   },
 });

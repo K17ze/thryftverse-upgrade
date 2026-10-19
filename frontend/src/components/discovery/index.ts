@@ -1,6 +1,5 @@
-export { DiscoveryModeNav } from './DiscoveryModeNav';
-export type { DiscoveryMode, DiscoveryModeNavProps } from './DiscoveryModeNav';
 export { DiscoverySearchHeader } from './DiscoverySearchHeader';
+export { DiscoverySearchLanding } from './DiscoverySearchLanding';
 export { DiscoveryFeedView } from './DiscoveryFeedView';
 export { DiscoverySearchResultsView } from './DiscoverySearchResultsView';
 export { DiscoveryCollectionRailCard } from './DiscoveryCollectionRailCard';

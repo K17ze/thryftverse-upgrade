@@ -4,14 +4,22 @@ import { View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Space } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { GalleryCarousel, type GalleryItem } from '../../camera/GalleryCarousel';
 import { ShutterButton } from '../../camera/ShutterButton';
+import type { CameraEffectId } from '../../camera/CameraEffectBar';
+import { CameraLensStrip } from './CameraLensStrip';
 import { styles } from '../CreatorCameraStyles';
-import { CameraFlipButton } from './CameraFlipButton';
 
 // ── CameraBottomBar ──────────────────────────────────────────────────
-// Bottom controls — gallery (left), shutter (center), flip (right).
+// Bottom controls — gallery (left), shutter (center), lens strip
+// (right of the shutter, clipped at the screen edge). Snap 01-launch.xml
+// geometry: the shutter is horizontally centered ([386,1857][694,2165]
+// on a 1080-wide viewport) and the lenses_camera_carousel tiles run from
+// its right edge off-screen. The shutter therefore renders in a centered
+// absolute overlay — a third flex sibling would push it off-center.
+// Secondary capture tools live in the right-edge CameraSideRail.
 // The shutter is the hero control with the recording ring; while a hold
 // recording is live, the slide-to-lock pill (Snap grammar) appears
 // up-left of it. Dragging the held finger onto the pill latches
@@ -40,7 +48,12 @@ export interface CameraBottomBarProps {
   recordingRingScale: SharedValue<number>;
   speedMode: string;
   videoCaptureEnabled: boolean;
-  onFlip: () => void;
+  /** Whether the per-shutter lens strip is visible (hidden while
+   *  recording — an effect switch mid-take reconfigures the camera
+   *  session — and in visual search, where effects are forced to none). */
+  showLensStrip: boolean;
+  cameraEffect: CameraEffectId;
+  onSelectEffect: (effect: CameraEffectId) => void;
 }
 
 export function CameraBottomBar({
@@ -65,11 +78,23 @@ export function CameraBottomBar({
   recordingRingScale,
   speedMode,
   videoCaptureEnabled,
-  onFlip,
+  showLensStrip,
+  cameraEffect,
+  onSelectEffect,
 }: CameraBottomBarProps) {
   const { colors } = useAppTheme();
+  // The bar's content box sits between its paddingTop and paddingBottom.
+  // The shutter and lens strip are absolute overlays, so they must be
+  // bounded to that box — centering them on the full padded bar drops the
+  // shutter (padBottom − padTop)/2 ≈ 11–20pt below the gallery midline and
+  // pushes its bottom edge into the gesture-nav inset (~13pt above the
+  // screen edge on a 34pt inset). Snap 01-launch: shutter and Memories
+  // share one midline (bounds centres ≈2011 vs 2006px).
+  const bottomPad = Math.max(insets.bottom, 16) + 16;
+  // Mirrors styles.bottomBar.paddingTop (Space.smPlus).
+  const contentTop = Space.smPlus;
   return (
-    <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]} pointerEvents="box-none">
+    <View style={[styles.bottomBar, { paddingBottom: bottomPad }]} pointerEvents="box-none">
       {/* Gallery thumbnail + recent photos carousel */}
       <GalleryCarousel
         lastItem={lastItem}
@@ -105,26 +130,49 @@ export function CameraBottomBar({
         </View>
       )}
 
-      <ShutterButton
-        onPress={onShutterPress}
-        onLongPress={videoCaptureEnabled ? onShutterLongPress : undefined}
-        onPressOut={videoCaptureEnabled ? onShutterPressOut : undefined}
-        onHoldTouchStart={onHoldTouchStart}
-        onHoldTouchMove={onHoldTouchMove}
-        isRecording={isRecording}
-        // Stays enabled during countdowns so a tap can abort (handled in
-        // handleShutterPress); holds are ignored via handleShutterLongPress.
-        disabled={!cameraReady}
-        recordingProgress={recordingProgress}
-        recordingRingScale={recordingRingScale}
-        handsFreeMode={handsFreeMode}
-        speedMode={speedMode}
-        videoCaptureEnabled={videoCaptureEnabled}
-      />
+      {/* Shutter — centered absolute overlay so it stays on the screen's
+          midpoint regardless of the flanking controls' widths (Snap
+          01-launch: shutter center = viewport center). Bounded to the
+          bar's content box so it shares the gallery midline and clears
+          the bottom safe-area inset. */}
+      <View
+        style={[styles.shutterCenter, { top: contentTop, bottom: bottomPad }]}
+        pointerEvents="box-none"
+      >
+        <ShutterButton
+          onPress={onShutterPress}
+          onLongPress={videoCaptureEnabled ? onShutterLongPress : undefined}
+          onPressOut={videoCaptureEnabled ? onShutterPressOut : undefined}
+          onHoldTouchStart={onHoldTouchStart}
+          onHoldTouchMove={onHoldTouchMove}
+          isRecording={isRecording}
+          // Stays enabled during countdowns so a tap can abort (handled in
+          // handleShutterPress); holds are ignored via handleShutterLongPress.
+          disabled={!cameraReady}
+          recordingProgress={recordingProgress}
+          recordingRingScale={recordingRingScale}
+          handsFreeMode={handsFreeMode}
+          speedMode={speedMode}
+          videoCaptureEnabled={videoCaptureEnabled}
+        />
+      </View>
 
-      {/* Flip camera — transparent 44pt target. The bottom scrim provides
-          legibility; no persistent dark plate. */}
-      <CameraFlipButton onPress={onFlip} />
+      {/* Lens strip — starts at the shutter's right edge and scrolls off
+          the screen edge (lenses_camera_carousel in 01-launch.xml). The
+          same CAMERA_EFFECTS selection the tools sheet's effect bar
+          drives; hidden while recording and in visual search. */}
+      {showLensStrip && (
+        <View
+          style={[styles.lensStrip, { top: contentTop, bottom: bottomPad }]}
+          pointerEvents="box-none"
+        >
+          <CameraLensStrip
+            activeEffect={cameraEffect}
+            onSelectEffect={onSelectEffect}
+            disabled={isRecording}
+          />
+        </View>
+      )}
     </View>
   );
 }

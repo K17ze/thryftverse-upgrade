@@ -393,7 +393,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   cancelAction: {
     alignSelf: 'flex-start',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs + 1,
@@ -461,7 +461,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: Control.hit,
+    minHeight: Control.row,
   },
   receiptToggleLabel: {
     color: colors.textSecondary,
@@ -491,7 +491,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     marginTop: Space.xs,
   },
   receiptAssetLinkText: {

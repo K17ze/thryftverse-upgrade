@@ -12,6 +12,7 @@ import { Space, Radius, Stroke, AvatarSize, ProfileLayout, Scrim } from '../../t
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { UploadProgressRing, useLingeringActive } from '../flagship/FlagshipProfileMedia';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 const COVER_H = ProfileLayout.coverHeightEdit;
 const AVATAR_SIZE = AvatarSize.edit;
@@ -53,6 +54,7 @@ export function EditProfilePreview({
   hasCoverError = false,
   hasAvatarError = false }: EditProfilePreviewProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('myProfile');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width: SCREEN_W } = useWindowDimensions();
   // Rings linger briefly after completion so the fade reads as a transition.
@@ -101,7 +103,7 @@ export function EditProfilePreview({
           ]}
           onPress={onEditCover}
           accessibilityRole="button"
-          accessibilityLabel="Change cover photo"
+          accessibilityLabel={t('accessibility.changeCover')}
           disabled={isUploadingCover}
         >
           {showCoverRing ? (
@@ -139,7 +141,7 @@ export function EditProfilePreview({
             style={({ pressed }) => [styles.editAvatarBtn, hasAvatarError && styles.editAvatarBtnError, pressed && { opacity: 0.6 }]}
             onPress={onEditAvatar}
             accessibilityRole="button"
-            accessibilityLabel="Change avatar photo"
+            accessibilityLabel={t('accessibility.changeAvatar')}
             disabled={isUploadingAvatar}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
@@ -269,7 +271,7 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.sectionTitle.fontFamily,
     color: colors.textPrimary,
     letterSpacing: -0.3,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   username: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

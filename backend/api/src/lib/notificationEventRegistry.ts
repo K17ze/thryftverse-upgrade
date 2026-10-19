@@ -552,6 +552,17 @@ export const NOTIFICATION_EVENT_REGISTRY: Record<string, NotificationEventMetada
     objectExtractor: getOrderObject,
   },
 
+  // Buyer opened a support case against the order (e.g. item_not_received
+  // via POST /orders/:orderId/cases). The seller must respond through the
+  // order surface — there is no seller case inbox.
+  support_case_opened: {
+    semanticRole: "commerce",
+    attention: "action",
+    requiresAction: true,
+    aggregationTemplate: orderAggregation,
+    objectExtractor: getOrderObject,
+  },
+
   // Review lifecycle beyond review_received: seller responded to a review,
   // or a moderation action was taken on one.
   review_response_received: {
@@ -799,6 +810,13 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "order_delivered",
     "order_refunded",
     "order_dispatch_sla_breach",
+    "order_delivery_failed",
+    "order_parcel_lost",
+    "order_parcel_damaged",
+    "order_verification_verdict",
+    "order_verification_decision_required",
+    "order_verification_sla_breached",
+    "order_verification_refund_initiated",
     "payout_processed",
     "refund_completed",
     "payment_failed",
@@ -811,6 +829,15 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "offer_expired",
     "offer_cancelled",
     "smart_sell_decision",
+    // Co-own financial events — the frontend groups them under the commerce
+    // bucket (no dedicated co-own filter exists). Mirror is intentional:
+    // server filterCounts must count the same rows the client bucket query
+    // returns.
+    "coown_buyout_accepted",
+    "coown_verification_demanded",
+    "coown_verification_responded",
+    "coown_price_alert_triggered",
+    "coown_drip_receipt",
   ],
   new_item: [
     "new_listing_from_followed_seller",
@@ -825,6 +852,7 @@ export const NOTIFICATION_FILTER_EVENT_TYPES: Record<
     "auction_ending_soon",
     "auction_bid",
     "auction_prebid",
+    "auction_bid_retracted",
     "auction_cancelled",
     "auction_reserve_not_met",
     "auction_sold_awaiting_payment",

@@ -11,6 +11,7 @@ export type Urgency = 'low' | 'normal' | 'high' | 'urgent';
 export type IssueType =
   | 'informational'
   | 'order_tracking'
+  | 'item_not_received'
   | 'cancellation'
   | 'return_refund'
   | 'counterfeit_safety'
@@ -281,6 +282,20 @@ const ISSUE_TYPE_RULES: readonly IssueTypeRule[] = [
     ],
   },
   {
+    // Non-receipt claims outrank tracking chatter: "my delivery never
+    // arrived" is a money-at-risk dispute, not a where-is-my-parcel
+    // question. POST /orders/:orderId/cases writes the same issue_type.
+    issueType: 'item_not_received',
+    patterns: [
+      /\bitem\s+not\s+received\b/i,
+      /\bnot\s+received\b/i,
+      /\bnever\s+(?:arrived|received|came|showed\s+up)\b/i,
+      /\bdidn'?t\s+(?:receive|get|arrive)\b/i,
+      /\bhasn'?t\s+(?:arrived|been\s+delivered)\b/i,
+      /\bnon[-\s]?delivery\b/i,
+    ],
+  },
+  {
     issueType: 'order_tracking',
     patterns: [
       /\btrack(?:ing)?\b/i,
@@ -398,6 +413,11 @@ function deriveRiskTier(
       return 'S0';
     case 'order_tracking':
       return 'S1';
+    case 'item_not_received':
+      // Paid order, funds in escrow, buyer claims non-delivery — same
+      // money-at-risk posture as return_refund; the case tools must be
+      // reachable.
+      return 'S3';
     case 'cancellation':
       // Procedure executions can create cases and must evaluate
       // eligibility first — they require the S3 tool surface.

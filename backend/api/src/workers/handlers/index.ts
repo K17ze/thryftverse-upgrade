@@ -25,6 +25,12 @@ export type { ReconciliationHandlerDeps } from './reconciliationHandler.js';
 export { processDomainOutboxBatch } from './outboxDrainHandler.js';
 export type { OutboxDrainHandlerDeps } from './outboxDrainHandler.js';
 
+export {
+  processAuctionOutboxBatch,
+  drainAuctionOutboxAfterCommit,
+} from './auctionOutboxDrainHandler.js';
+export type { AuctionOutboxDrainHandlerDeps } from './auctionOutboxDrainHandler.js';
+
 export { processQueuedOnezeMintReserveAllocation } from './onezeMintReserveHandler.js';
 export type { OnezeMintReserveHandlerDeps } from './onezeMintReserveHandler.js';
 

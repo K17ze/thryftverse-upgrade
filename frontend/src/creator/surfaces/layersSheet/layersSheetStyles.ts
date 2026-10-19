@@ -65,7 +65,7 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   thumbnail: {
     width: THUMB,
     height: THUMB,

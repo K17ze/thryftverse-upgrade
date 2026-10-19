@@ -258,7 +258,7 @@ function createStyles(colors: ThemeColors) {
       gap: Space.lg,
     },
     leaveRow: {
-      minHeight: Control.hit + 8,
+      minHeight: Control.row + 8,
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,

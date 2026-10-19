@@ -34,6 +34,9 @@ export interface EditListingFieldValues {
   description: string;
   price: string;
   originalPrice: string;
+  /** Seller-declared minimum offer as % of list price (0–100) — '' means
+   *  "no floor" and PATCHes `minOfferPct: null`. */
+  minOfferPct: string;
   category: string;
   brand: string;
   size: string;
@@ -73,6 +76,7 @@ export function hydrateEditListingFields(l: ListingApiItem): EditListingFieldVal
     description: l.description ?? '',
     price: String(l.priceGbp ?? ''),
     originalPrice: l.originalPriceGbp ? String(l.originalPriceGbp) : '',
+    minOfferPct: l.minOfferPct != null ? String(l.minOfferPct) : '',
     category: l.category ? l.category.charAt(0).toUpperCase() + l.category.slice(1) : '',
     brand: l.brand ?? '',
     size: l.size ?? '',
@@ -130,6 +134,7 @@ export function computeEditListingHasChanges(
     ? listing.category.charAt(0).toUpperCase() + listing.category.slice(1)
     : '';
   const originalOriginalPrice = listing.originalPriceGbp ? String(listing.originalPriceGbp) : '';
+  const originalMinOfferPct = listing.minOfferPct != null ? String(listing.minOfferPct) : '';
   const originalShippingMethod = listing.shippingMethod ?? null;
   const originalShippingPayer = listing.shippingPayer ?? null;
 
@@ -138,6 +143,7 @@ export function computeEditListingHasChanges(
     fields.description !== (listing.description ?? '') ||
     fields.price !== String(listing.priceGbp ?? '') ||
     fields.originalPrice !== originalOriginalPrice ||
+    fields.minOfferPct !== originalMinOfferPct ||
     fields.category !== originalCategory ||
     fields.brand !== (listing.brand ?? '') ||
     fields.size !== (listing.size ?? '') ||
@@ -227,6 +233,15 @@ export function validateEditListingFields(
         if (!Number.isFinite(numericPrice) || numericPrice <= 0) return t('listing.create.errorValidPrice');
         break;
       default: break;
+    }
+  }
+
+  // Offer floor — the contract is an integer 0–100 or unset (null clears).
+  const trimmedFloor = fields.minOfferPct.trim();
+  if (trimmedFloor !== '') {
+    const n = Number(trimmedFloor);
+    if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0 || n > 100) {
+      return t('listing.create.errorMinOfferPct');
     }
   }
   return '';
@@ -338,6 +353,9 @@ export function resolveListingStatusLabel(status: string | undefined): string | 
     case 'draft': return t('listing.edit.statusDraft');
     case 'sold': return t('listing.edit.statusSold');
     case 'paused': return t('listing.edit.statusPaused');
+    // 'risk_pending' is a real seller-visible hold (risk/moderation gate) —
+    // render it as "Under review", never raw or collapsed into 'active'.
+    case 'risk_pending': return t('listing.edit.statusUnderReview');
     default: return null;
   }
 }

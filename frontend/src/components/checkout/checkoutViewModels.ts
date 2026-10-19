@@ -4,6 +4,7 @@ import type { CheckoutStage } from '../../utils/checkoutFlow';
 import { STAGE_LABELS } from '../../utils/checkoutFlow';
 import { isPaymentMethodAllowed } from '../../utils/capabilityPolicy';
 import type { UserCountryCapabilities } from '../../services/capabilitiesApi';
+import { parseServerDate } from '../../utils/dateFormat';
 
 // Pure derivations for the checkout screen — keeps the orchestrator thin.
 // Mirrors components/seller/hubViewModels.ts.
@@ -224,4 +225,54 @@ export function computeCheckoutRowErrors({
     inlineAddressError,
     inlinePaymentError,
   };
+}
+
+// ── Totals integrity ─────────────────────────────────────────────────────
+
+// GBP amounts are computed to 2 decimals on both sides; half a penny of
+// float noise must not trip the check, while a real repricing (±£0.01)
+// must always do so.
+const TOTALS_EPSILON_GBP = 0.005;
+
+/**
+ * Whether the server-priced order total diverges from the total the
+ * screen displayed. The displayed figure is the buyer's agreement —
+ * opening a payment sheet at a different amount without an explicit
+ * re-confirmation would charge a total the user never saw.
+ */
+export function checkoutTotalsDiverge(
+  expectedGbp: number,
+  serverGbp: number,
+): boolean {
+  if (!Number.isFinite(expectedGbp) || !Number.isFinite(serverGbp)) {
+    return false;
+  }
+  return Math.abs(serverGbp - expectedGbp) >= TOTALS_EPSILON_GBP;
+}
+
+// ── Reservation expiry notice ────────────────────────────────────────────
+
+export type ReservationNoticeState = 'held' | 'lapsed' | null;
+
+/**
+ * Derives the reservation-hold notice from the server-issued
+ * checkout_expires_at timestamp. Postgres `::text` timestamps and ISO
+ * strings both parse through parseServerDate; an absent or unparseable
+ * value renders nothing (honest absence, never a guessed deadline).
+ *
+ * 'held'   — the hold is live; the notice shows the expiry clock time.
+ * 'lapsed' — the displayed TTL passed without a settled payment. The
+ *            server may still cancel lazily, so the copy must not claim
+ *            the item is already free — only that the hold lapsed.
+ */
+export function getReservationNoticeState(
+  expiresAt: string | null | undefined,
+  nowMs: number,
+): ReservationNoticeState {
+  if (!expiresAt) return null;
+  const parsed = parseServerDate(expiresAt);
+  if (!parsed) return null;
+  const expiryMs = parsed.getTime();
+  if (!Number.isFinite(expiryMs)) return null;
+  return expiryMs > nowMs ? 'held' : 'lapsed';
 }

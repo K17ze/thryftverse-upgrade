@@ -779,7 +779,9 @@ export default function CreateCoOwnScreen() {
                 </View>
                 <View style={[styles.summaryRow, { borderColor: colors.border }]}>
                   <Text style={[styles.summaryKey, { color: colors.textSecondary }]} numberOfLines={1}>Settlement</Text>
-                  <Text style={[styles.summaryValue, { color: colors.textPrimary }]} numberOfLines={1}>TVUSD</Text>
+                  {/* Canonical settlement unit — the create payload sends
+                      settlementMode: 'ONEZE', never TVUSD. */}
+                  <Text style={[styles.summaryValue, { color: colors.textPrimary }]} numberOfLines={1}>1ZE</Text>
                 </View>
                 <View style={[styles.summaryRow, { borderColor: colors.border }]}>
                   <Text style={[styles.summaryKey, { color: colors.textSecondary }]} numberOfLines={1}>Legal vehicle</Text>

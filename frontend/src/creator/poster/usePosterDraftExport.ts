@@ -8,6 +8,14 @@
  * Video compositions stay hidden until the native export module is linked —
  * the JS path cannot decode video sources, so the control is omitted
  * rather than shown as a fake affordance.
+ *
+ * Export grammar (snap_editor_export parity): the exportability gate runs
+ * before any render work — the control is only offered when the
+ * composition is exportable, and the tap re-checks before rendering, so a
+ * refusal is named rather than discovered mid-render. Playback is paused
+ * deterministically at export start (`playbackController.pause` before
+ * `prepareExportData`) so the frame being rendered is not moving under
+ * the renderer.
  */
 import { useCallback, useMemo, useRef } from 'react';
 import * as MediaLibrary from 'expo-media-library/legacy';
@@ -17,6 +25,11 @@ import {
   isImageExportAvailable,
   imageSaveFailureCopy,
 } from '../export/mediaExportService';
+import {
+  getExportability,
+  exportabilityBlockCopy,
+  isExportRefusal,
+} from '../export/exportability';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { CreatorDocument, CreatorPage } from '../core/projectStore/composition';
 import type { ToastOptions, ToastType } from '../../context/ToastContext';
@@ -43,6 +56,12 @@ export interface UsePosterDraftExportInput {
   haptic: Haptic;
   /** Toast presenter for permission/success/error notices. */
   show: ShowToast;
+  /**
+   * Deterministic pause at export start (`playbackController.pause`
+   * before `prepareExportData`). The screen passes the playback clock's
+   * pause; omitted in tests/headless contexts.
+   */
+  pausePlayback?: () => void;
 }
 
 export interface UsePosterDraftExportResult {
@@ -59,26 +78,35 @@ export function usePosterDraftExport({
   page,
   haptic,
   show,
+  pausePlayback,
 }: UsePosterDraftExportInput): UsePosterDraftExportResult {
   // A sticker card's chrome is the theme's, so the export is given the same
   // colours the canvas is painted with rather than a palette the service invented.
   const { colors } = useAppTheme();
-  // Renders the active page to an image via the export service (native
-  // module or JS Skia fallback) and saves to the camera roll. Video
-  // compositions stay hidden until the native export module is linked ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â
-  // the JS path cannot decode video sources, so the control is omitted
-  // rather than shown as a fake affordance.
-  const canExportDraft = useMemo(
-    () => isImageExportAvailable(document, page?.id),
-    [document, page?.id],
-  );
+  // The gate decides whether the control exists at all: exportability of
+  // the composition AND a render path that can express it. An export that
+  // would refuse after the tap is what a dead button looks like from the
+  // inside.
+  const canExportDraft = useMemo(() => {
+    if (!page) return false;
+    const gate = getExportability(document, { kind: 'image', pageId: page.id });
+    return gate.exportable && isImageExportAvailable(document, page.id);
+  }, [document, page]);
   const isExportingRef = useRef(false);
 
   const handleExportDraftImage = useCallback(async () => {
     if (!page || isExportingRef.current) return;
     isExportingRef.current = true;
-    haptic.light();
+    // Deterministic pause before any render work — the frame under export
+    // must not be a moving target.
+    pausePlayback?.();
     try {
+      const gate = getExportability(document, { kind: 'image', pageId: page.id });
+      if (!gate.exportable) {
+        show(exportabilityBlockCopy(gate.block), 'info');
+        return;
+      }
+      haptic.light();
       const perm = await MediaLibrary.requestPermissionsAsync(true);
       if (!perm.granted) {
         show('Allow photo access to save', 'info');
@@ -93,6 +121,11 @@ export function usePosterDraftExport({
       show('Saved to camera roll', 'success');
       haptic.medium();
     } catch (err) {
+      // A gate refusal that slipped past the offer is named, not generic.
+      if (isExportRefusal(err)) {
+        show(exportabilityBlockCopy(err.block), 'info');
+        return;
+      }
       console.warn('[PosterComposer] draft export failed', err);
       const named = imageSaveFailureCopy(err, 'poster');
       if (named) {
@@ -103,6 +136,6 @@ export function usePosterDraftExport({
     } finally {
       isExportingRef.current = false;
     }
-  }, [document, page, haptic, show]);
+  }, [document, page, haptic, show, pausePlayback]);
   return { canExportDraft, handleExportDraftImage };
 }

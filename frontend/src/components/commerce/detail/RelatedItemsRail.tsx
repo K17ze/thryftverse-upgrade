@@ -10,6 +10,8 @@
  * Per AGENTS.md §16: FlashList virtualization, stable keys.
  */
 import React, { useCallback } from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import {
   View,
   Text,
@@ -19,7 +21,7 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Space, Radius, AspectRatio, Control } from '../../../theme/designTokens';
+import { Space, Radius, AspectRatio, Control, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { CachedImage } from '../../CachedImage';
 import { ImageEmptyGraphic } from '../../ImageEmptyGraphic';
@@ -142,7 +144,12 @@ export function RelatedItemsRail({
           <Text style={styles.title} numberOfLines={1}>{headerLabel}</Text>
         </View>
         <View style={styles.emptyWrap}>
-          <Ionicons name="grid-outline" size={20} color={colors.textMuted} />
+          <AppIcon
+            name="grid-outline"
+            size={IconSize.md}
+            color={colors.textMuted}
+            decorative
+          />
           <Text style={styles.emptyText}>No related items</Text>
         </View>
       </View>
@@ -156,14 +163,19 @@ export function RelatedItemsRail({
         {onSeeAll && items.length > 2 ? (
           <Pressable
             onPress={onSeeAll}
-            hitSlop={8}
+            hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 8, right: 8 }}
             style={({ pressed }) => [styles.seeAllHitTarget, pressed && styles.seeAllPressed]}
             accessibilityLabel={`See all ${headerLabel.toLowerCase()}`}
             accessibilityRole="button"
           >
             <View style={styles.seeAllRow}>
               <Text style={styles.seeAll}>See all</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+              <AppIcon
+                name="chevron-forward"
+                size={IconSize.xs}
+                color={colors.textMuted}
+                decorative
+              />
             </View>
           </Pressable>
         ) : null}
@@ -202,7 +214,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.xs },
     seeAllHitTarget: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center' },
     seeAllPressed: {
       opacity: 0.85 },
@@ -251,7 +263,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.bodyStrong.fontFamily,
       color: colors.textPrimary,
       fontVariant: ['tabular-nums'],
-      marginTop: 2 },
+      marginTop: Space.xxs },
     skeletonRow: {
       flexDirection: 'row',
       gap: Space.sm,

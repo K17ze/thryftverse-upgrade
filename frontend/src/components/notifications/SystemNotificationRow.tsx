@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   NotificationRowBase,
   NotificationStatusIcon,
@@ -37,20 +38,24 @@ export interface SystemNotificationRowProps {
 }
 
 interface SystemVisual {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IoniconsGlyphName;
   accentKey: 'warningText' | 'dangerText' | 'brand';
   statusLabel: string;
   actionLabel?: string;
 }
 
-function resolveSystemVisual(eventType: NotificationEventV2['eventType']): SystemVisual {
+/** The app's namespaced t — keys resolve against the notifications
+ *  namespace (plus common), not the legacy flat translation namespace. */
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
+
+function resolveSystemVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): SystemVisual {
   switch (eventType) {
     case 'resolution_opened':
-      return { icon: 'alert-circle-outline', accentKey: 'warningText', statusLabel: 'Dispute opened', actionLabel: 'Respond' };
+      return { icon: 'alert-circle-outline', accentKey: 'warningText', statusLabel: t('rows.system.disputeOpened'), actionLabel: t('actions.respond') };
     case 'resolution_status_changed':
-      return { icon: 'document-text-outline', accentKey: 'brand', statusLabel: 'Status updated' };
+      return { icon: 'document-text-outline', accentKey: 'brand', statusLabel: t('rows.system.statusUpdated') };
     default:
-      return { icon: 'information-circle-outline', accentKey: 'brand', statusLabel: 'System update' };
+      return { icon: 'information-circle-outline', accentKey: 'brand', statusLabel: t('rows.system.systemUpdate') };
   }
 }
 
@@ -66,9 +71,10 @@ export function SystemNotificationRow({
   accessibilityActions,
   onAccessibilityAction }: SystemNotificationRowProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const visual = useMemo(() => resolveSystemVisual(event.eventType), [event.eventType]);
+  const visual = useMemo(() => resolveSystemVisual(event.eventType, t), [event.eventType, t]);
   const accentColor = colors[visual.accentKey] ?? colors.brand;
   const isUnread = !event.readAt;
 
@@ -83,13 +89,12 @@ export function SystemNotificationRow({
 
   const objectImage = event.objectRef?.imageUrl ?? event.imageUrl;
 
-  const accessibilityLabel = `${isUnread ? 'Unread. ' : ''}${event.requiresAction ? 'Action required. ' : ''}${titleText}. ${bodyText}. ${time}${visual.actionLabel ? `. Button: ${visual.actionLabel}` : ''}`;
+  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.requiresAction ? t('a11y.actionRequired') : ''}${titleText}. ${bodyText}. ${time}${visual.actionLabel ? `. ${t('a11y.button', { label: visual.actionLabel })}` : ''}`;
 
   const leading = (
     <NotificationStatusIcon
       icon={visual.icon}
       accentColor={accentColor}
-      size={24}
     />
   );
 

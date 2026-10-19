@@ -7,7 +7,10 @@ import type { CurrencyDisplayMode } from '../../utils/currency';
 // ledger is a committed double-entry record, so every row carries a
 // real running balance; there is no pending state in this payload.
 
-/** Direction-aware row grammar shared by the full list and the preview. */
+/** Direction-aware row grammar shared by the full list and the preview.
+ *  Covers every kind the wallet_ledger CHECK constraint admits (migration
+ *  363 list) plus the legacy serialized names older payloads may carry —
+ *  a real kind must never reach the generic fallback. */
 export const LEDGER_KIND_META: Record<
   string,
   { label: string; icon: string; direction: 'in' | 'out' | 'neutral' }
@@ -18,17 +21,53 @@ export const LEDGER_KIND_META: Record<
   CONVERT_TO_FIAT: { label: 'Converted to cash', icon: 'swap-horizontal', direction: 'out' },
   CONVERT_FROM_1ZE: { label: 'Converted from 1ZE', icon: 'swap-horizontal', direction: 'in' },
   FEE: { label: 'Fee', icon: 'remove-circle-outline', direction: 'out' },
+  FX_FEE: { label: 'Exchange fee', icon: 'remove-circle-outline', direction: 'out' },
+  FX_CONVERT_DEBIT: { label: 'Currency exchange', icon: 'swap-horizontal', direction: 'out' },
+  FX_CONVERT_CREDIT: { label: 'Currency exchange', icon: 'swap-horizontal', direction: 'in' },
   PURCHASE: { label: 'Purchase', icon: 'bag-outline', direction: 'out' },
+  SALE: { label: 'Sale', icon: 'bag-outline', direction: 'in' },
+  CREDIT: { label: 'Credit', icon: 'arrow-down-circle', direction: 'in' },
+  DEBIT: { label: 'Debit', icon: 'arrow-up-circle-outline', direction: 'out' },
+  REDEMPTION: { label: 'Redemption', icon: 'arrow-up-circle-outline', direction: 'out' },
+  ONEZE_REFUND: { label: '1ZE refund', icon: 'return-up-back', direction: 'in' },
   CO_OWN_TRADE: { label: 'Co-Own trade', icon: 'swap-horizontal', direction: 'neutral' },
+  CO_OWN_DRIP: { label: 'Co-Own payout', icon: 'arrow-down-circle', direction: 'in' },
+  CREATOR_EARNING_PAYOUT: { label: 'Creator earnings', icon: 'arrow-down-circle', direction: 'in' },
+  WITHDRAWAL_RESERVED: { label: 'Withdrawal reserved', icon: 'lock-closed-outline', direction: 'out' },
+  WITHDRAWAL_SETTLED: { label: 'Withdrawal', icon: 'arrow-up-circle-outline', direction: 'out' },
+  WITHDRAWAL_REVERSED: { label: 'Withdrawal reversed', icon: 'return-down-back', direction: 'in' },
+  WITHDRAWAL_FEE: { label: 'Withdrawal fee', icon: 'remove-circle-outline', direction: 'out' },
   COMMERCE_ORDER: { label: 'Purchase', icon: 'bag-outline', direction: 'out' },
   COMMERCE_REFUND: { label: 'Refund', icon: 'return-up-back', direction: 'in' },
   AUCTION_SETTLEMENT: { label: 'Auction win', icon: 'trophy', direction: 'in' },
   PAYOUT: { label: 'Payout', icon: 'cash-outline', direction: 'out' },
+  // Backend kinds are TRANSFER_SEND / TRANSFER_RECEIVE; the *_SENT /
+  // *_RECEIVED spellings stay mapped for legacy serialized payloads.
+  TRANSFER_SEND: { label: 'Transfer sent', icon: 'arrow-forward-outline', direction: 'out' },
+  TRANSFER_RECEIVE: { label: 'Transfer received', icon: 'arrow-back', direction: 'in' },
   TRANSFER_SENT: { label: 'Transfer sent', icon: 'arrow-forward-outline', direction: 'out' },
   TRANSFER_RECEIVED: { label: 'Transfer received', icon: 'arrow-back', direction: 'in' } };
 
+/**
+ * Fail-closed label for a kind with no copy: humanize the raw enum
+ * ('SOME_NEW_KIND' → 'Some new kind') so the row stays truthful — it is
+ * never dropped and never dressed up as a known transaction type.
+ */
+export function humanizeLedgerKind(kind: string): string {
+  const humanized = kind
+    .toLowerCase()
+    .split('_')
+    .filter(Boolean)
+    .join(' ');
+  if (!humanized) return 'Wallet entry';
+  return humanized.charAt(0).toUpperCase() + humanized.slice(1);
+}
+
 export function getLedgerKindMeta(kind: string): { label: string; icon: string; direction: 'in' | 'out' | 'neutral' } {
-  return LEDGER_KIND_META[kind] ?? { label: kind, icon: 'ellipse-outline', direction: 'neutral' };
+  return LEDGER_KIND_META[kind] ?? {
+    label: humanizeLedgerKind(kind),
+    icon: 'ellipse-outline',
+    direction: 'neutral' };
 }
 
 export function isSupportedLedgerCurrency(code: string | undefined): code is SupportedCurrencyCode {

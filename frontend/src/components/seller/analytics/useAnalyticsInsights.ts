@@ -78,6 +78,45 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
     return deltaPct(analytics.totalViews, analytics.comparison.totalViews);
   }, [analytics, deltaPct]);
 
+  // ── Traffic metric set (eBay Seller Hub → Performance → Traffic grammar) ──
+  // Every figure below derives from aggregates the API already serves —
+  // nothing is fabricated: impressions comes from the funnel (nullable by
+  // contract), saves are our watcher analogue, and each delta uses the
+  // previous equal-period `comparison` block.
+  const totalSaves = analytics?.totalSaves ?? null;
+
+  const savesDelta = useMemo(() => {
+    if (!analytics?.comparison || totalSaves == null) return null;
+    return deltaPct(totalSaves, analytics.comparison.totalSaves);
+  }, [analytics, totalSaves, deltaPct]);
+
+  const impressionsValue = analytics?.funnel?.impressions ?? null;
+  const funnelViews = analytics?.funnel?.views ?? null;
+
+  // Click-through rate — eBay glossary: interactions ÷ impressions × 100.
+  const clickThroughRate = useMemo(() => {
+    if (impressionsValue == null || impressionsValue <= 0 || funnelViews == null) return null;
+    return (funnelViews / impressionsValue) * 100;
+  }, [impressionsValue, funnelViews]);
+
+  // Conversion delta — the prior-period rate is rebuilt from the comparison
+  // block (sold ÷ views), then compared relative like the other deltas.
+  const conversionDelta = useMemo(() => {
+    if (!analytics?.comparison || conversionRate == null) return null;
+    const prevViews = analytics.comparison.totalViews;
+    if (prevViews <= 0) return null;
+    const prevRate = (analytics.comparison.itemsSold / prevViews) * 100;
+    return deltaPct(conversionRate, prevRate);
+  }, [analytics, conversionRate, deltaPct]);
+
+  // Sell-through — sold ÷ (sold + currently live). No prior snapshot of
+  // live inventory exists, so this metric carries no delta.
+  const sellThroughRate = useMemo(() => {
+    if (itemsSold == null || activeListings == null) return null;
+    const denominator = itemsSold + activeListings;
+    return denominator > 0 ? (itemsSold / denominator) * 100 : null;
+  }, [itemsSold, activeListings]);
+
   const prevRevenueGbp = useMemo(() => {
     if (!analytics?.comparison) return null;
     const val = analytics.comparison.netSalesGbpMinor ?? analytics.comparison.revenueGbpMinor;
@@ -102,6 +141,21 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
     const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
     return `${fmt(start)} – ${fmt(end)}`;
   }, [period]);
+
+  // Comparison basis label — eBay's "vs. prior N days" grammar. Presets name
+  // the window; custom ranges shift back by their own length, matching the
+  // API contract that `comparison` is the previous equal-length period.
+  const comparisonLabel = useMemo(() => {
+    if (typeof period === 'string') {
+      return `vs. prior ${periodLabel}`;
+    }
+    const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const priorEnd = new Date(period.startDate + 'T00:00:00.000Z');
+    priorEnd.setUTCDate(priorEnd.getUTCDate() - 1);
+    const priorStart = new Date(priorEnd);
+    priorStart.setUTCDate(priorStart.getUTCDate() - (periodDays - 1));
+    return `vs. ${fmt(priorStart)} – ${fmt(priorEnd)}`;
+  }, [period, periodLabel, periodDays]);
 
   const formatDayLabel = (date: string): string => {
     const d = new Date(`${date}T00:00:00`);
@@ -331,5 +385,5 @@ export function useAnalyticsInsights({ listings, selectedListingId, analytics, p
   const aovValue = analytics?.aovGbpMinor != null ? analytics.aovGbpMinor / 100 : avgOrderValue;
   const repeatBuyerRate = analytics?.repeatBuyerPct ?? null;
 
- return { currentListingItem, heroLabel, heroValue, itemsSold, totalViews, activeListings, avgRating, reviewCount, avgOrderValue, aovValue, repeatBuyerRate, conversionRate, funnelBottleneck, deltaPct, revenueDelta, itemsSoldDelta, viewsDelta, prevRevenueGbp, periodDays, periodLabel, dimensionChartData, chartSeries, salesSparklineValues, categoryMix, funnelPipeline, topPerformers, needsAttention };
+ return { currentListingItem, heroLabel, heroValue, itemsSold, totalViews, activeListings, avgRating, reviewCount, avgOrderValue, aovValue, repeatBuyerRate, conversionRate, funnelBottleneck, deltaPct, revenueDelta, itemsSoldDelta, viewsDelta, totalSaves, savesDelta, impressionsValue, clickThroughRate, conversionDelta, sellThroughRate, comparisonLabel, prevRevenueGbp, periodDays, periodLabel, dimensionChartData, chartSeries, salesSparklineValues, categoryMix, funnelPipeline, topPerformers, needsAttention };
 }

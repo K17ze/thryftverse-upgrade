@@ -14,13 +14,13 @@
 | ResetPassword | frontend/src/screens/ResetPasswordScreen | NOT AUDITED |
 | Personalisation | frontend/src/screens/PersonalisationScreen | NOT AUDITED |
 | MainTabs | frontend/src/navigation/AppNavigator.tsx | NOT AUDITED |
-| ItemDetail | frontend/src/screens/ItemDetailScreen | NOT AUDITED |
+| ItemDetail | frontend/src/screens/ItemDetailScreen | AUDITED src w1-3 (PDP trust, anti-sniping); native render unverified |
 | CategoryDetail | frontend/src/screens/CategoryDetailScreen | NOT AUDITED |
-| Browse | frontend/src/screens/BrowseScreen | NOT AUDITED |
-| Closet | frontend/src/screens/ClosetScreen | NOT AUDITED |
+| Browse | frontend/src/screens/BrowseScreen | AUDITED src w2 (search/filter depth); native render unverified |
+| Closet | frontend/src/screens/ClosetScreen | AUDITED src w1-2 (saved signals, blurhash); native render unverified |
 | CollectionDetail | frontend/src/screens/CollectionDetailScreen | NOT AUDITED |
 | CategoryTree | frontend/src/screens/CategoryTreeScreen | NOT AUDITED |
-| Filter | frontend/src/screens/FilterScreen | NOT AUDITED |
+| Filter | frontend/src/screens/FilterScreen | AUDITED src w2; native render unverified |
 | NotificationsList | frontend/src/screens/NotificationsScreen | NOT AUDITED |
 | PosterViewer | frontend/src/screens/PosterViewerScreen | NOT AUDITED |
 | PosterStoryActivity | frontend/src/screens/PosterStoryActivityScreen | NOT AUDITED |
@@ -34,10 +34,10 @@
 | CatalogImportReview | frontend/src/screens/CatalogImportReviewScreen | NOT AUDITED |
 | CatalogImportItem | frontend/src/screens/CatalogImportItemScreen | NOT AUDITED |
 | CatalogImportSummary | frontend/src/screens/CatalogImportSummaryScreen | NOT AUDITED |
-| AuctionHome | frontend/src/screens/AuctionHomeScreen | NOT AUDITED |
-| SellerAuctionCentre | frontend/src/screens/SellerAuctionCentreScreen | NOT AUDITED |
+| AuctionHome | frontend/src/screens/AuctionHomeScreen | AUDITED src w1; native render unverified |
+| SellerAuctionCentre | frontend/src/screens/SellerAuctionCentreScreen | AUDITED src w1; native render unverified |
 | CreateAuction | frontend/src/screens/CreateAuctionScreen | NOT AUDITED |
-| AuctionDetail | frontend/src/screens/AuctionDetailScreen | NOT AUDITED |
+| AuctionDetail | frontend/src/screens/AuctionDetailScreen | AUDITED src w1+3 (anti-sniping echo); native render unverified |
 | CreateCoOwn | frontend/src/screens/CreateSyndicateScreen | NOT AUDITED |
 | MarketLedger | frontend/src/screens/MarketLedgerScreen | NOT AUDITED |
 | CoOwnHub | frontend/src/screens/SyndicateHubScreen | NOT AUDITED |
@@ -45,7 +45,7 @@
 | AssetDueDiligence | frontend/src/screens/AssetDueDiligenceScreen | NOT AUDITED |
 | Trade | frontend/src/screens/TradeScreen | NOT AUDITED |
 | Portfolio | frontend/src/screens/PortfolioScreen | NOT AUDITED |
-| MyBids | frontend/src/screens/MyBidsScreen | NOT AUDITED |
+| MyBids | frontend/src/screens/MyBidsScreen | PARTIAL w1 (status chips); screen not audited |
 | MyListings | frontend/src/screens/MyListingsScreen | NOT AUDITED |
 | InventoryManagement | frontend/src/screens/InventoryManagementScreen | NOT AUDITED |
 | SellerAnalytics | frontend/src/screens/SellerAnalyticsScreen | NOT AUDITED |
@@ -60,10 +60,10 @@
 | CorporateActionVote | frontend/src/screens/CorporateActionVoteScreen | NOT AUDITED |
 | DistributionHistory | frontend/src/screens/DistributionHistoryScreen | NOT AUDITED |
 | CoOwnOnboarding | frontend/src/screens/SyndicateOnboardingScreen | NOT AUDITED |
-| Chat | frontend/src/screens/ChatScreen | NOT AUDITED |
+| Chat | frontend/src/screens/ChatScreen | AUDITED src w1; native render unverified |
 | Inbox | frontend/src/screens/InboxScreen | NOT AUDITED |
 | CreateGroupChat | frontend/src/screens/CreateGroupChatScreen | NOT AUDITED |
-| GroupChat | frontend/src/screens/GroupChatScreen | NOT AUDITED |
+| GroupChat | frontend/src/screens/GroupChatScreen | AUDITED src w1; native render unverified |
 | GroupChatInfo | frontend/src/screens/GroupChatInfoScreen | NOT AUDITED |
 | GroupMembers | frontend/src/screens/GroupMembersScreen | NOT AUDITED |
 | GroupPermissions | frontend/src/screens/GroupPermissionsScreen | NOT AUDITED |
@@ -73,7 +73,7 @@
 | CustomBots | frontend/src/screens/CustomBotsScreen | NOT AUDITED |
 | BotBuilder | frontend/src/screens/BotBuilderScreen | NOT AUDITED |
 | EditGroup | frontend/src/screens/EditGroupScreen | NOT AUDITED |
-| UserProfile | frontend/src/screens/UserProfileScreen | NOT AUDITED |
+| UserProfile | frontend/src/screens/UserProfileScreen | AUDITED src w1+3 (away/rating); native render unverified |
 | ConnectionList | frontend/src/screens/ConnectionListScreen | NOT AUDITED |
 | LookDetail | frontend/src/screens/LookDetailScreen | NOT AUDITED |
 | AccountSecurity | frontend/src/screens/AccountSecurityScreen | NOT AUDITED |
@@ -92,7 +92,7 @@
 | ActiveSessions | frontend/src/screens/ActiveSessionsScreen | NOT AUDITED |
 | BlockedUsers | frontend/src/screens/BlockedUsersScreen | NOT AUDITED |
 | RestrictedAccounts | frontend/src/screens/RestrictedAccountsScreen | NOT AUDITED |
-| PrivacySettings | frontend/src/screens/PrivacySettingsScreen | NOT AUDITED |
+| PrivacySettings | frontend/src/screens/PrivacySettingsScreen | AUDITED src w3 (effective-away); native render unverified |
 | About | frontend/src/screens/AboutScreen | NOT AUDITED |
 | MutedConversations | frontend/src/screens/MutedConversationsScreen | NOT AUDITED |
 | ArchivedConversations | frontend/src/screens/ArchivedConversationsScreen | NOT AUDITED |
@@ -119,8 +119,8 @@
 | WalletExchange | frontend/src/screens/WalletExchangeScreen | NOT AUDITED |
 | WalletHistory | frontend/src/screens/WalletHistoryScreen | NOT AUDITED |
 | MyOrders | frontend/src/screens/MyOrdersScreen | NOT AUDITED |
-| MakeOffer | frontend/src/screens/MakeOfferScreen | NOT AUDITED |
-| Offers | frontend/src/screens/OffersScreen | NOT AUDITED |
+| MakeOffer | frontend/src/screens/MakeOfferScreen | AUDITED src w2+3 (floor reroute); native render unverified |
+| Offers | frontend/src/screens/OffersScreen | AUDITED src w2+3 (lifecycle+floor); native render unverified |
 | Postage | frontend/src/screens/PostageScreen | NOT AUDITED |
 | InviteFriends | frontend/src/screens/InviteFriendsScreen | NOT AUDITED |
 | BalanceHistory | frontend/src/screens/BalanceHistoryScreen | NOT AUDITED |
@@ -128,7 +128,7 @@
 | OrderDetail | frontend/src/screens/OrderDetailScreen | NOT AUDITED |
 | SellerFulfilment | frontend/src/screens/SellerFulfilmentScreen | NOT AUDITED |
 | OrderReceipt | frontend/src/screens/OrderReceiptScreen | NOT AUDITED |
-| Checkout | frontend/src/screens/CheckoutScreen | NOT AUDITED |
+| Checkout | frontend/src/screens/CheckoutScreen | AUDITED src w2+3 (totals/hold/idempotency); native render unverified |
 | AddressForm | frontend/src/screens/AddressFormScreen | NOT AUDITED |
 | Success | frontend/src/screens/SuccessScreen | NOT AUDITED |
 | ManageListing | frontend/src/screens/ManageListingScreen | NOT AUDITED |
@@ -177,7 +177,7 @@
 | MoodboardHome | frontend/src/screens/MoodboardHomeScreen | NOT AUDITED |
 | PulseFeed | frontend/src/screens/PulseFeedScreen | NOT AUDITED |
 | ExploreCollection | frontend/src/screens/ExploreCollectionScreen | NOT AUDITED |
-| SavedSearches | frontend/src/screens/SavedSearchesScreen | NOT AUDITED |
+| SavedSearches | frontend/src/screens/SavedSearchesScreen | PARTIAL w2 (match-coverage fix); screen not audited |
 | RuntimeSmokeTest | frontend/src/screens/RuntimeSmokeTestScreen | NOT AUDITED |
 | ModelRegistry | frontend/src/screens/ModelRegistryScreen | NOT AUDITED |
 

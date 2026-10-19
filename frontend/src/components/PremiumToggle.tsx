@@ -10,7 +10,7 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 
-import { Radius, Elevation } from '../theme/designTokens';
+import { Radius, Elevation, Space } from '../theme/designTokens';
 interface PremiumToggleProps {
   value: boolean;
   onValueChange: (v: boolean) => void;
@@ -84,7 +84,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     height: 30,
     borderRadius: Radius.xl,
     justifyContent: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: Space.xxs,
   },
   knob: {
     width: 26,

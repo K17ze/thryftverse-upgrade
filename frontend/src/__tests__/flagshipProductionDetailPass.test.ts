@@ -72,7 +72,18 @@ describe("neutral flagship production detail pass", () => {
         .filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"))
         .map((f) => readSource(path.join("components/visualsearch", f))),
     ].join("\n");
-    expect(visualSearch).toContain("Showing matches from your category, brand, and description filters.");
+    // The words a person sees for a filter-only result are the point of this
+    // gate. That copy lives in the English bundle now, so the gate reads both
+    // ends: the owner layer must select the key, and the key must carry the
+    // copy that says filters rather than pretending to match the image.
+    expect(visualSearch).toContain("t('results.noteFilterCache')");
+    const en = JSON.parse(fs.readFileSync(path.join(SRC, "i18n/locales/en.json"), "utf8"));
+    expect(en.visualSearch.results.noteFilterCache).toBe(
+      "Showing matches from your category, brand, and description filters.",
+    );
+    expect(en.visualSearch.results.noteFilterOnly).toBe(
+      "Results matched by category, brand & description.",
+    );
     expect(visualSearch).not.toContain("coming soon");
     expect(visualSearch).not.toContain("setInterval");
     expect(visualSearch).not.toContain("Analysing image");

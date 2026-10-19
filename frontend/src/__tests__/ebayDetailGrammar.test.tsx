@@ -1,0 +1,268 @@
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
+import { StyleSheet } from 'react-native';
+import { describe, expect, it, vi } from 'vitest';
+
+// Deterministic theme — only the tokens the touched components read.
+vi.mock('../theme/ThemeContext', () => ({
+  useAppTheme: () => ({
+    colors: {
+      background: '#ffffff',
+      surface: '#f5f5f5',
+      surfaceAlt: '#f0f0f0',
+      textPrimary: '#111111',
+      textSecondary: '#666666',
+      textMuted: '#767676',
+      border: '#e0e0e0',
+      borderSubtle: '#eeeeee',
+      brand: '#0066cc',
+      successSubtle: '#e6f4ea',
+      successText: '#0a7a33',
+    },
+  }),
+}));
+vi.mock('../hooks/useHaptic', () => ({
+  useHaptic: () => ({ light: vi.fn(), medium: vi.fn(), heavy: vi.fn() }),
+}));
+vi.mock('../hooks/useFormattedPrice', () => ({
+  useFormattedPrice: () => ({ currencyCode: 'GBP', formatFromFiat: (value: number) => `£${value.toFixed(2)}` }),
+}));
+vi.mock('../i18n/useAppTranslation', () => ({
+  useAppTranslation: () => ({ t: (key: string) => key }),
+}));
+// The commerce/detail barrel transitively loads heavier modules (media
+// rails, offer sheets) that are not exercisable in the node test
+// environment. The components under test stay real.
+vi.mock('../components/commerce/detail', async () => {
+  const surface = await vi.importActual<typeof import('../components/commerce/detail/CommerceDetailTransactionSurface')>(
+    '../components/commerce/detail/CommerceDetailTransactionSurface',
+  );
+  return { CommerceDetailTransactionSurface: surface.CommerceDetailTransactionSurface };
+});
+vi.mock('../components/common/AppIcon', () => ({ AppIcon: () => null }));
+
+import { CommerceSpecRow, CommerceSpecTable } from '../components/commerce/detail/CommerceSpecTable';
+import { ShippingReturnsInfo } from '../components/commerce/detail/ShippingReturnsInfo';
+import { CommerceTrustDossier } from '../components/commerce/detail/CommerceTrustDossier';
+import { AuctionDetailInfoSections } from '../components/auctiondetail/AuctionDetailInfoSections';
+import { AuctionBidPanel } from '../components/auctiondetail/AuctionBidPanel';
+import type { ListingCommerceContext } from '../platform/product/listingDetailContract';
+
+function renderTree(el: React.ReactElement): TestRenderer.ReactTestRenderer {
+  let renderer: TestRenderer.ReactTestRenderer | null = null;
+  act(() => {
+    renderer = TestRenderer.create(el);
+  });
+  return renderer!;
+}
+
+function findTextInstances(node: TestRenderer.ReactTestInstance | string | null): string[] {
+  if (typeof node === 'string') return [node];
+  if (!node) return [];
+  const instances: string[] = [];
+  const children = node.children;
+  if (Array.isArray(children)) {
+    for (const child of children) {
+      if (typeof child === 'string') instances.push(child);
+      else instances.push(...findTextInstances(child as TestRenderer.ReactTestInstance));
+    }
+  }
+  return instances;
+}
+
+const allText = (renderer: TestRenderer.ReactTestRenderer) => findTextInstances(renderer.root);
+const hasText = (renderer: TestRenderer.ReactTestRenderer, needle: string) =>
+  allText(renderer).some((t) => t.includes(needle));
+
+// Spec rows render as host Views carrying label/value Text children —
+// react-test-renderer keeps function components in the tree, so
+// findAllByType(CommerceSpecRow) resolves the rows directly.
+const specRows = (renderer: TestRenderer.ReactTestRenderer) =>
+  renderer.root.findAllByType(CommerceSpecRow);
+
+describe('eBay item-specifics grammar — CommerceSpecTable', () => {
+  it('renders one label/value row per fact with hairlines between rows', () => {
+    const renderer = renderTree(
+      <CommerceSpecTable
+        items={[
+          { key: 'brand', label: 'Brand', value: 'Nike' },
+          { key: 'size', label: 'Size', value: 'UK 9' },
+          { key: 'colour', label: 'Colour', value: 'Black' },
+        ]}
+      />,
+    );
+    const rows = specRows(renderer);
+    expect(rows).toHaveLength(3);
+    // First row carries no separator; every following row is hairline-
+    // separated (eBay vi_pages_labels_values_table + divider rows).
+    expect(rows[0].props.separated).toBe(false);
+    expect(rows[1].props.separated).toBe(true);
+    expect(rows[2].props.separated).toBe(true);
+    expect(hasText(renderer, 'Brand')).toBe(true);
+    expect(hasText(renderer, 'UK 9')).toBe(true);
+    act(() => renderer.unmount());
+  });
+
+  it('gives the label column the wider ~65% track and the value ~35%', () => {
+    const renderer = renderTree(
+      <CommerceSpecTable items={[{ key: 'k', label: 'Country/Region of Manufacture', value: 'China' }]} />,
+    );
+    const row = specRows(renderer)[0];
+    const texts = row.findAllByType('Text' as never);
+    const labelStyle = StyleSheet.flatten(texts[0].props.style);
+    const valueStyle = StyleSheet.flatten(texts[1].props.style);
+    // eBay layout_constraintWidth_percent 0.65 / 0.35 → flex 13 / 7.
+    expect(labelStyle.flex).toBe(13);
+    expect(valueStyle.flex).toBe(7);
+    expect(valueStyle.textAlign).toBe('right');
+    act(() => renderer.unmount());
+  });
+
+  it('renders nothing when there are no facts — absence is never a fabricated row', () => {
+    const renderer = renderTree(<CommerceSpecTable items={[]} />);
+    expect(specRows(renderer)).toHaveLength(0);
+    expect(allText(renderer)).toHaveLength(0);
+    act(() => renderer.unmount());
+  });
+});
+
+describe('shipping & returns at-a-glance — eBay icon-led fact rows', () => {
+  const commerce: ListingCommerceContext = {
+    itemPrice: 45,
+    currency: 'GBP',
+    shippingPayer: 'buyer',
+    shippingPrice: 3.49,
+    shippingMethod: 'Royal Mail',
+    returnPolicy: { accepted: true, windowDays: 30 },
+  };
+
+  it('exposes delivery and returns as separate facts before expansion', () => {
+    const renderer = renderTree(<ShippingReturnsInfo commerce={commerce} />);
+    // eBay reads "£3.49 Royal Mail" and "30-day returns" as two icon-led
+    // rows — visible before the buyer expands the disclosure.
+    expect(hasText(renderer, 'Shipping: £3.49 · Royal Mail')).toBe(true);
+    expect(hasText(renderer, '30-day returns')).toBe(true);
+    act(() => renderer.unmount());
+  });
+
+  it('keeps an unknown policy explicitly unknown rather than fabricating', () => {
+    const renderer = renderTree(
+      <ShippingReturnsInfo
+        commerce={{ itemPrice: 45, currency: 'GBP', shippingPayer: null, returnPolicy: null }}
+      />,
+    );
+    expect(hasText(renderer, 'Shipping calculated at checkout')).toBe(true);
+    expect(hasText(renderer, 'Return policy confirmed at checkout')).toBe(true);
+    act(() => renderer.unmount());
+  });
+});
+
+describe('trust dossier — eBay at-a-glance ordering', () => {
+  const baseSeller = { id: 's1', username: 'seller' };
+
+  it('elevates a positive returns fact and buyer protection with transactional icons', () => {
+    const renderer = renderTree(
+      <CommerceTrustDossier
+        seller={baseSeller}
+        commerce={{
+          itemPrice: 45,
+          currency: 'GBP',
+          returnPolicy: { accepted: true, windowDays: 14 },
+          protectionPolicy: { available: true, label: 'Buyer Protection', summary: 'x' },
+        }}
+      />,
+    );
+    expect(hasText(renderer, '14-day returns')).toBe(true);
+    expect(hasText(renderer, 'Buyer Protection')).toBe(true);
+    act(() => renderer.unmount());
+  });
+
+  it('does not elevate a returns refusal — it is a fact, not a trust signal', () => {
+    const renderer = renderTree(
+      <CommerceTrustDossier
+        seller={baseSeller}
+        commerce={{
+          itemPrice: 45,
+          currency: 'GBP',
+          returnPolicy: { accepted: false },
+        }}
+      />,
+    );
+    expect(hasText(renderer, 'No returns')).toBe(false);
+    expect(hasText(renderer, 'returns')).toBe(false);
+    act(() => renderer.unmount());
+  });
+});
+
+describe('auction detail — eBay demand and protection grammar', () => {
+  const basePanel = {
+    isTerminal: false,
+    priceLabel: 'Current bid' as const,
+    priceText: '£120.00',
+    primaryState: null,
+    reserveStatus: 'none' as const,
+    subordinateStateText: null,
+    isLive: true,
+    viewerState: 'not_participating' as const,
+    minimumNextBidText: null,
+  };
+
+  it('pairs watcher demand with the bid count like eBay "8 bids · 23 watchers"', () => {
+    const renderer = renderTree(
+      <AuctionBidPanel {...basePanel} bidCount={5} watcherCount={23} />,
+    );
+    expect(hasText(renderer, '5 bids · 23 watching')).toBe(true);
+    act(() => renderer.unmount());
+  });
+
+  it('omits the watcher suffix when nobody is watching', () => {
+    const renderer = renderTree(
+      <AuctionBidPanel {...basePanel} bidCount={5} watcherCount={0} />,
+    );
+    expect(hasText(renderer, '5 bids')).toBe(true);
+    expect(hasText(renderer, 'watching')).toBe(false);
+    act(() => renderer.unmount());
+  });
+
+  it('states the escrow mechanism only when the contract flags protection', () => {
+    const base = { id: 'a1', description: null, category: null, brand: null, conditionLabel: 'Good', bidCount: 0 };
+    const props = {
+      bidActivity: [] as never[],
+      bidActivityError: false,
+      isLive: true,
+      serverNow: null,
+      onViewAllBids: vi.fn(),
+      onShowRules: vi.fn(),
+    };
+    const protectedRenderer = renderTree(
+      <AuctionDetailInfoSections auction={{ ...base, buyerProtection: true }} {...props} />,
+    );
+    expect(hasText(protectedRenderer, 'Payment held in escrow until the order completes')).toBe(true);
+    act(() => protectedRenderer.unmount());
+
+    const plainRenderer = renderTree(
+      <AuctionDetailInfoSections auction={{ ...base, buyerProtection: false }} {...props} />,
+    );
+    expect(hasText(plainRenderer, 'escrow')).toBe(false);
+    act(() => plainRenderer.unmount());
+  });
+
+  it('rides the condition fact on the shared spec-row grammar', () => {
+    const renderer = renderTree(
+      <AuctionDetailInfoSections
+        auction={{ id: 'a1', description: null, category: 'Electronics', brand: 'Apple', conditionLabel: 'Good', bidCount: 0 }}
+        bidActivity={[]}
+        bidActivityError={false}
+        isLive
+        serverNow={null}
+        onViewAllBids={vi.fn()}
+        onShowRules={vi.fn()}
+      />,
+    );
+    const condition = specRows(renderer).find((row) => row.props.label === 'Condition');
+    expect(condition?.props.value).toBe('Good');
+    // Evidence rows exist above it — the hairline ties it into the table.
+    expect(condition?.props.separated).toBe(true);
+    act(() => renderer.unmount());
+  });
+});

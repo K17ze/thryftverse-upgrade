@@ -280,9 +280,11 @@ const styles = StyleSheet.create({
     gap: Space.xs,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.sm,
-    borderWidth: Stroke.standard,
+    // Hairline edge — a chip inside a sheet is a subtle boundary, not a
+    // field outline (Stroke.standard is reserved for fields/focus rings).
+    borderWidth: Stroke.hairline,
   },
   buttonLabel: {
     fontFamily: FontFamily.medium,
@@ -323,7 +325,7 @@ const styles = StyleSheet.create({
     gap: Space.xs,
     paddingVertical: Space.sm,
     borderRadius: Radius.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
   },
   clearLabel: {
     fontFamily: FontFamily.semibold,

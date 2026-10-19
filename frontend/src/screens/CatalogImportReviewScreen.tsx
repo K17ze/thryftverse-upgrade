@@ -16,7 +16,6 @@ import {
   ActivityIndicator,
   ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
@@ -41,6 +40,7 @@ import {
   type ItemReadiness,
   type SellerDecision } from '../services/catalogImportApi';
 import type { RootStackParamList } from '../navigation/types';
+import { AppIcon } from '../components/common/AppIcon';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'CatalogImportReview'>;
 type ReviewRoute = RouteProp<RootStackParamList, 'CatalogImportReview'>;
@@ -354,7 +354,7 @@ export default function CatalogImportReviewScreen() {
             >
               <View style={[styles.checkbox, attestations[i] && styles.checkboxChecked]}>
                 {attestations[i] ? (
-                  <Ionicons name="checkmark" size={Control.icon} color={colors.textInverse} />
+                  <AppIcon name="checkmark" size={Control.icon} color="textInverse" accessible={false} />
                 ) : null}
               </View>
               <Text style={styles.attestLabel}>{label}</Text>
@@ -424,7 +424,7 @@ const createTabStyles = (colors: ThemeColors) =>
     tab: {
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingHorizontal: Space.smMd },
     tabLabel: {
       fontFamily: FontFamily.semibold,
@@ -493,7 +493,7 @@ function BackButton({
       accessibilityLabel="Go back"
       style={backHitStyle}
     >
-      <Ionicons name="chevron-back" size={Control.icon} color={colors.textPrimary} />
+      <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
     </AnimatedPressable>
   );
 }
@@ -507,7 +507,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.xs,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     summaryWrap: {
       paddingHorizontal: Space.md,
       paddingTop: Space.sm,
@@ -574,7 +574,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.smMd,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingVertical: Space.sm },
     checkbox: {
       width: 22,

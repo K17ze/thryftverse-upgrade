@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useVisuallyComplete } from '../../performance/visuallyComplete';
 import {
   type PublicProfileStats,
@@ -17,14 +17,13 @@ import { queryKeys } from '../../platform/server/queryKeys';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { LookApiItem } from '../../services/looksApi';
 import type { SellerReviewItem, SellerReviewSummary } from '../../services/sellerReviewsApi';
-import { fetchPosterHighlights, type PosterHighlight } from '../../services/postersApi';
 import type { ShopRailItem } from '../../components/profile/ShopRail';
 import type { UserProfileTab, UserProfileShopSegment } from './types';
 
 /**
  * Owns the user-profile data lifecycle: the public profile aggregate plus the
  * four tab-scoped infinite queries (active/sold listings, looks, reviews),
- * seller trust, story highlights, focus-refetch, readiness milestones, and
+ * seller trust, focus-refetch, readiness milestones, and
  * every derived display field / list projection the screen renders.
  */
 export function useUserProfileData(
@@ -69,18 +68,6 @@ export function useUserProfileData(
   // Contains the seller's shop announcement, section titles, and
   // server-owned featured listing IDs for ordering.
   const storefrontSummary = publicProfileQuery.storefront ?? null;
-
-  // Story highlights — fetched for the highlights rail below the ProfileHero.
-  // Renders nothing when empty (truthful UI — no fabricated placeholder content).
-  const [highlights, setHighlights] = useState<PosterHighlight[]>([]);
-  useEffect(() => {
-    if (!targetUserId) return;
-    let cancelled = false;
-    fetchPosterHighlights(targetUserId)
-      .then((res) => { if (!cancelled) setHighlights(res.items ?? []); })
-      .catch(() => { if (!cancelled) setHighlights([]); });
-    return () => { cancelled = true; };
-  }, [targetUserId]);
 
   // Derived profile data
   const publicProfile = publicProfileQuery.data ?? null;
@@ -214,7 +201,6 @@ export function useUserProfileData(
     awayState,
     traderDisclosure,
     storefrontSummary,
-    highlights,
     activeCount,
     soldCount,
     lookCount,

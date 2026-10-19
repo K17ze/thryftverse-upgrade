@@ -227,7 +227,7 @@ export function createFilterStyles(colors: ThemeColors) {
     justifyContent: 'space-between',
     paddingRight: Space.md,
     paddingVertical: Space.md,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   sectionHeaderValue: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -250,7 +250,7 @@ export function createFilterStyles(colors: ThemeColors) {
     color: colors.textSecondary },
   seeAllRow: {
     paddingHorizontal: Space.md,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center' },
   brandSearchWrap: {
     flexDirection: 'row',
@@ -305,14 +305,14 @@ export function createFilterStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingVertical: Space.xs },
   optionCell: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs + 2,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingVertical: Space.xs,
     paddingRight: Space.sm },
   optionDivider: {
@@ -328,6 +328,13 @@ export function createFilterStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary },
   optionTextSelected: { fontFamily: TypographyV2.bodyStrong.fontFamily },
+  // Dynamic facet count — quiet trailing meta on the option row, the
+  // refinement panel's Caption1 text_result_count. Plain parentheses, no
+  // fill: the number informs, it doesn't badge.
+  optionCount: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted },
   optionCheckSlot: {
     width: Space.lg,
     alignItems: 'flex-end' },
@@ -346,7 +353,7 @@ export function createFilterStyles(colors: ThemeColors) {
     gap: Space.xs + 2,
     marginHorizontal: Space.md,
     marginTop: Space.sm + 2,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   optionQuietActionText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -365,26 +372,12 @@ export function createFilterStyles(colors: ThemeColors) {
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.sm,
     paddingHorizontal: Space.md,
     paddingTop: Space.md - 2,
     paddingBottom: Space.md,
     backgroundColor: colors.surfaceElevated,
     borderTopWidth: Stroke.hairline,
     borderTopColor: colors.border },
-  resetBtn: {
-    borderRadius: Radius.md,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    minHeight: Space.xxl + Space.xs,
-    paddingHorizontal: Space.md },
-  resetBtnDisabled: { opacity: 0.4 },
-  resetBtnText: {
-    color: colors.textSecondary,
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    letterSpacing: LetterSpacing.wide },
-  resetBtnTextDisabled: { color: colors.textMuted },
   applyBtn: {
     flex: 1,
     minHeight: Space.xxl + Space.xs,
@@ -409,27 +402,108 @@ export function createFilterStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
     marginBottom: Space.xs },
-  priceInput: {
+  // Field boundary with a persistent currency glyph — the refinement
+  // panel's PriceView shows the currency symbol inside the field at all
+  // times (showCurrencySymbolAlways), not just as a hint.
+  priceInputShell: {
     height: Space.xxl - Space.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
     borderWidth: Stroke.hairline,
     borderColor: colors.border,
     borderRadius: Radius.md,
     paddingHorizontal: Space.md,
+    gap: Space.xs + 2,
+    backgroundColor: colors.background },
+  priceCurrencyPrefix: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textPrimary,
-    backgroundColor: colors.background },
+    color: colors.textMuted },
+  priceInput: {
+    flex: 1,
+    height: '100%',
+    padding: 0,
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily,
+    color: colors.textPrimary },
   priceRangeDash: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textMuted,
     marginTop: Space.md + Space.xs },
+  // Per-facet clear — the refinement panel's section-level Reset affordance
+  // (search_result_filter_custom_price_evolved reset_button): a quiet text
+  // action, never a contained button.
+  priceClearRow: {
+    paddingHorizontal: Space.md,
+    marginTop: Space.sm,
+    minHeight: Control.chromeCompact,
+    justifyContent: 'center',
+    alignSelf: 'flex-start' },
+  priceClearText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.brand },
   priceRangeError: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.dangerText,
     paddingHorizontal: Space.md,
-    marginTop: Space.sm } });
+    marginTop: Space.sm },
+
+  // ── Applied-selection rail (FilterAppliedRail) ──
+  // The selected-refinements strip: one hairline chip per draft selection
+  // with per-facet removal, trailing quiet "Clear all" — mirrors the
+  // preset-chip grammar so the sheet keeps one chip vocabulary.
+  appliedRail: {
+    marginHorizontal: Space.md,
+    marginBottom: Space.sm,
+    paddingBottom: Space.sm + 2 },
+  appliedRailScroll: {
+    gap: Space.sm,
+    alignItems: 'center',
+    paddingRight: Space.md },
+  appliedChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs + 2,
+    minHeight: Space.xl,
+    paddingLeft: Space.sm + 2,
+    paddingRight: Space.xs,
+    borderRadius: Radius.full,
+    borderWidth: Stroke.hairline,
+    borderColor: colors.border },
+  appliedChipText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textPrimary,
+    maxWidth: Space.xxl * 4 },
+  appliedChipRemove: {
+    width: Space.lg + Space.xs,
+    height: Space.lg + Space.xs,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  appliedClearAll: {
+    minHeight: Space.xl,
+    justifyContent: 'center',
+    paddingHorizontal: Space.xs + 2 },
+  appliedClearAllText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.brand },
+
+  // Header "Clear all" — the refinement panel's header-level Reset: a quiet
+  // text action beside the close target, never a second contained button.
+  headerClearBtn: {
+    minHeight: Control.chromeCompact,
+    justifyContent: 'center',
+    paddingHorizontal: Space.sm },
+  headerClearText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.brand },
+  headerClearTextDisabled: { color: colors.textMuted } });
 }
 
 export type FilterStyles = ReturnType<typeof createFilterStyles>;

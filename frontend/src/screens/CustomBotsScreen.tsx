@@ -24,6 +24,7 @@ import { IconSize } from '../theme/iconTokens';
 import { fetchCustomBotsFromApi } from '../services/botsApi';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useHaptic } from '../hooks/useHaptic';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Caption, BodyEmphasis, Meta } from '../components/ui/Text';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 
@@ -32,6 +33,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'CustomBots'>;
 export default function CustomBotsScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('agents');
   const { show } = useToast();
   const haptic = useHaptic();
 
@@ -82,20 +84,21 @@ export default function CustomBotsScreen({ navigation }: Props) {
   const handleDelete = (bot: { id: string; name: string }) => {
     setConfirmSheet({
       visible: true,
-      title: 'Delete agent?',
-      message: `${bot.name} will be permanently deleted and removed from all groups.`,
-      confirmLabel: 'Delete',
+      title: t('myBots.deleteTitle'),
+      message: t('myBots.deleteMessage', { name: bot.name }),
+      confirmLabel: t('common:buttons.delete'),
       variant: 'danger',
       onConfirm: async () => {
         haptic.heavy();
         setDeletingId(bot.id);
         try {
           await deleteCustomBot(bot.id);
-          show(`${bot.name} deleted`, 'info');
+          show(t('myBots.deleted', { name: bot.name }), 'info');
         } catch {
-          show('Failed to delete agent', 'error');
+          show(t('myBots.deleteFailed'), 'error');
         } finally {
           setDeletingId(null);
+          setConfirmSheet((prev) => ({ ...prev, visible: false }));
         }
       } });
   };
@@ -104,7 +107,7 @@ export default function CustomBotsScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Your agents"
+          title={t('myBots.title')}
           onBack={() => navigation.goBack()}
           rightAction={
             <AnimatedPressable
@@ -113,7 +116,7 @@ export default function CustomBotsScreen({ navigation }: Props) {
               scaleValue={0.92}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Create agent"
+              accessibilityLabel={t('myBots.createA11y')}
             >
               <View style={styles.createBtn}>
                 <AppIcon name="plus" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
@@ -127,13 +130,13 @@ export default function CustomBotsScreen({ navigation }: Props) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {isOffline && customBots.length > 0 ? (
           <Text style={[styles.offlineNote, { color: colors.textMuted }]}>
-            Offline — showing last loaded agents.
+            {t('myBots.offlineNote')}
           </Text>
         ) : null}
 
         {/* Active bots */}
         {active.length > 0 && (
-          <Section title="PUBLISHED">
+          <Section title={t('myBots.sections.published')}>
             {active.map((bot) => (
               <BotRow
                 key={bot.id}
@@ -149,7 +152,7 @@ export default function CustomBotsScreen({ navigation }: Props) {
 
         {/* Draft bots */}
         {drafts.length > 0 && (
-          <Section title="DRAFTS">
+          <Section title={t('myBots.sections.drafts')}>
             {drafts.map((bot) => (
               <BotRow
                 key={bot.id}
@@ -165,7 +168,7 @@ export default function CustomBotsScreen({ navigation }: Props) {
 
         {/* Disabled bots */}
         {disabled.length > 0 && (
-          <Section title="DISABLED">
+          <Section title={t('myBots.sections.disabled')}>
             {disabled.map((bot) => (
               <BotRow
                 key={bot.id}
@@ -196,13 +199,13 @@ export default function CustomBotsScreen({ navigation }: Props) {
         {!isLoading && loadError && customBots.length === 0 && (
           <FlagshipState
             variant={isOffline ? 'offline' : 'error'}
-            title={isOffline ? "You're offline" : "Couldn't load your agents"}
+            title={isOffline ? t('common:states.youAreOffline') : t('myBots.loadFailed')}
             subtitle={
               isOffline
-                ? 'Reconnect to see your agents.'
-                : 'Check your connection and try again.'
+                ? t('myBots.loadFailedOfflineSub')
+                : t('myBots.loadFailedSub')
             }
-            actionLabel="Try again"
+            actionLabel={t('common:buttons.retry')}
             onAction={() => void refresh()}
             style={styles.stateWrap}
           />
@@ -213,21 +216,23 @@ export default function CustomBotsScreen({ navigation }: Props) {
             <View style={styles.emptyMark}>
               <AppIcon name="chatbubble-ellipses-outline" size={IconSize.lg} color="textPrimary" opticalCenter accessible={false} />
             </View>
-            <Text style={styles.emptyTitle}>Create an agent that works your way</Text>
+            <Text style={styles.emptyTitle}>{t('myBots.emptyTitle')}</Text>
             <Caption color={colors.textSecondary} style={styles.emptyText}>
-              Give it a specialty, clear boundaries, and the context it needs. You decide when it joins a chat.
+              {t('myBots.emptyBody')}
             </Caption>
             <AnimatedPressable
               onPress={() => navigation.navigate('BotBuilder', {})}
               activeOpacity={0.7}
               scaleValue={0.98}
               hapticFeedback="light"
+              accessibilityRole="button"
+              accessibilityLabel={t('myBots.emptyCta')}
               style={styles.createEmptyBtn}
             >
-              <Text style={styles.createEmptyBtnText}>Create your first agent</Text>
+              <Text style={styles.createEmptyBtnText}>{t('myBots.emptyCta')}</Text>
             </AnimatedPressable>
             <Caption color={colors.textMuted} style={styles.emptyNote}>
-              Agents stay private to your account until you connect them.
+              {t('myBots.emptyNote')}
             </Caption>
           </View>
         )}
@@ -238,8 +243,9 @@ export default function CustomBotsScreen({ navigation }: Props) {
         onDismiss={() => setConfirmSheet((prev) => ({ ...prev, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
         variant={confirmSheet.variant ?? 'default'}
+        busy={deletingId !== null}
         onConfirm={confirmSheet.onConfirm}
       />
     </FlagshipScreen>
@@ -281,6 +287,7 @@ function BotRow({
 }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('agents');
   return (
     <AnimatedPressable
       onPress={onView}
@@ -288,7 +295,7 @@ function BotRow({
       scaleValue={0.98}
       hapticFeedback="light"
       accessibilityRole="button"
-      accessibilityLabel={`View ${bot.name}`}
+      accessibilityLabel={t('myBots.viewA11y', { name: bot.name })}
     >
       <View style={styles.row}>
         <AgentIcon
@@ -302,10 +309,10 @@ function BotRow({
           <BodyEmphasis numberOfLines={1}>{bot.name}</BodyEmphasis>
           <Caption color={colors.textMuted} numberOfLines={1}>
             {bot.isDraft
-              ? 'Draft'
+              ? t('myBots.rowDraft')
               : bot.runtimeReady === false
-                ? 'Provider setup needed'
-                : `${deploymentCount} chat${deploymentCount !== 1 ? 's' : ''} · ${bot.agentConfig?.model ?? 'AI'}`}
+                ? t('myBots.rowSetupNeeded')
+                : `${t('myBots.rowChats', { count: deploymentCount })} · ${bot.agentConfig?.model ?? t('myBots.rowModelFallback')}`}
           </Caption>
         </View>
 
@@ -317,7 +324,7 @@ function BotRow({
             scaleValue={0.92}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="Edit agent"
+            accessibilityLabel={t('myBots.editA11y')}
           >
             <AppIcon name="edit" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
           </AnimatedPressable>
@@ -329,7 +336,7 @@ function BotRow({
             scaleValue={0.92}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="Delete agent"
+            accessibilityLabel={t('myBots.deleteA11y')}
           >
             <AppIcon name="trash" size={IconSize.md} color="dangerText" opticalCenter accessible={false} />
           </AnimatedPressable>
@@ -368,7 +375,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: Space.sm + 2,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     gap: Space.sm },
   loadingContainer: {
     gap: Space.md,

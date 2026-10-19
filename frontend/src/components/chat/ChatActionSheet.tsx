@@ -6,6 +6,7 @@ import { Space, Radius, Elevation } from "../../theme/designTokens";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { AnimatedPressable } from "../AnimatedPressable";
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { Control } from '../../theme/designTokens';
 
 export type ChatAction = "gallery" | "camera" | "document" | "location" | "agent" | "offer" | "share_listing";
 
@@ -205,7 +206,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   list: {
     gap: Space.sm },
   row: {
@@ -219,7 +220,7 @@ const styles = StyleSheet.create({
     opacity: 0.6 },
   rowText: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   rowLabel: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
@@ -244,7 +245,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: Space.sm,
     borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: "center" },
   cancelText: {
     fontSize: TypographyV2.body.size,

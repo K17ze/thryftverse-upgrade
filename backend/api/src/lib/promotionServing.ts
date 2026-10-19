@@ -750,6 +750,20 @@ export async function fetchPromotedListingsForQuery(
 // Blending — fixed-slot interleave, organic order untouched
 // ---------------------------------------------------------------------------
 
+/** Result of a promoted-slot blend. */
+export interface BlendPromotedResult<T> {
+  /** The blended response list — organic order preserved, every emitted
+   *  paid unit stamped `{ promoted: true, disclosure: 'Sponsored' }`. */
+  items: T[];
+  /** The promoted units actually emitted into `items`, in emission order
+   *  — the honest SERVED set. Candidates the slot-share cap dropped (a
+   *  page shorter than `slotEvery` organics) are absent, so impression
+   *  recording must iterate THIS set, never the candidate list: an
+   *  'impression' row means "served into a response payload", and a
+   *  dropped candidate never reached one. */
+  served: T[];
+}
+
 /**
  * Interleaves promoted units into an organic result list at a fixed slot
  * rate: after every `slotEvery` organic items, the next promoted unit is
@@ -757,25 +771,36 @@ export async function fetchPromotedListingsForQuery(
  * stamped `{ promoted: true, disclosure: 'Sponsored' }` — and when a unit
  * carries a `data` payload object the stamp lands there too, so both flat
  * search rows and envelope feed units expose the disclosure.
+ *
+ * Returns the served set alongside the blended list so callers can record
+ * served-impression facts for exactly the units the response carried.
  */
-export function blendPromotedIntoResults<T>(
+export function blendPromotedIntoResultsWithServed<T>(
   organic: T[],
   promoted: T[],
   slotEvery: number = DEFAULT_PROMOTED_SLOT_EVERY
-): T[] {
-  if (promoted.length === 0) return organic.slice();
+): BlendPromotedResult<T> {
+  if (promoted.length === 0) return { items: organic.slice(), served: [] };
   const every = Math.max(1, Math.floor(slotEvery));
   // Sponsored-share cap: a page that never reaches a slot boundary carries
   // no paid units at all. A zero-organic page must never be all ads, and a
-  // short organic tail is not padded with sponsored units.
-  if (organic.length < every) return organic.slice();
+  // short organic tail is not padded with sponsored units. Nothing was
+  // emitted — the served set is honestly empty.
+  if (organic.length < every) return { items: organic.slice(), served: [] };
   const out: T[] = [];
+  const served: T[] = [];
   let promotedIndex = 0;
+
+  const emit = (unit: T): void => {
+    const stamped = stampPromoted(unit);
+    out.push(stamped);
+    served.push(stamped);
+  };
 
   for (let i = 0; i < organic.length; i++) {
     out.push(organic[i]);
     if ((i + 1) % every === 0 && promotedIndex < promoted.length) {
-      out.push(stampPromoted(promoted[promotedIndex]));
+      emit(promoted[promotedIndex]);
       promotedIndex += 1;
     }
   }
@@ -784,11 +809,24 @@ export function blendPromotedIntoResults<T>(
   // labelled slot — but only because at least one real slot boundary was
   // reached above (organic.length >= every is guaranteed by the cap).
   while (promotedIndex < promoted.length) {
-    out.push(stampPromoted(promoted[promotedIndex]));
+    emit(promoted[promotedIndex]);
     promotedIndex += 1;
   }
 
-  return out;
+  return { items: out, served };
+}
+
+/**
+ * Backward-compatible wrapper — returns only the blended list. Callers
+ * that record impressions must use `blendPromotedIntoResultsWithServed`
+ * so the served set (not the candidate set) is what gets logged.
+ */
+export function blendPromotedIntoResults<T>(
+  organic: T[],
+  promoted: T[],
+  slotEvery: number = DEFAULT_PROMOTED_SLOT_EVERY
+): T[] {
+  return blendPromotedIntoResultsWithServed(organic, promoted, slotEvery).items;
 }
 
 function stampPromoted<T>(item: T): T {
@@ -813,9 +851,20 @@ function stampPromoted<T>(item: T): T {
 // ---------------------------------------------------------------------------
 
 /**
- * Records a served-impression fact per placement. Called after a promoted
- * unit is actually included in a response — 'impression' here means
- * "served into a response payload", which is the honest server-side event.
+ * Records a served-impression fact per placement. Call ONLY with the
+ * units the blend actually emitted (`blendPromotedIntoResultsWithServed`'s
+ * `served` set) — never the candidate list. The schema's event vocabulary
+ * is 'impression' | 'click' (migration 301 CHECK), so 'impression' is the
+ * served-into-a-response event; there is no separate 'served'/'visible'
+ * type to distinguish.
+ *
+ * Retry/dedup policy: at-most-once per response per promotion. The call
+ * is fire-and-forget at the route (failures are logged, never retried,
+ * never block the response), and the table carries no dedup key for
+ * 'impression' rows — each response that serves the unit is a distinct
+ * served fact, so a cache-hit re-serve legitimately records again. Click
+ * rows are the deduped event (per viewer per promotion, see the click
+ * route); impressions intentionally are not.
  */
 export async function recordPromotionImpressions(
   db: Pool,

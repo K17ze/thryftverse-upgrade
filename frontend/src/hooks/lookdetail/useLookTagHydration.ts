@@ -65,7 +65,10 @@ export function useLookTagHydration(tags: HydratedLookTag[]): HydratedLookTag[] 
         // price rather than a stale baked-in one.
         price: live.price ?? undefined,
         currency: live.price !== null ? 'GBP' : undefined,
-        image: live.images[0] ?? tag.image,
+        // Prefer the canonical media record — it carries the delivery URI
+        // plus blurhash/LQIP/focal/derivatives for the tag thumbnail.
+        image: live.media?.[0]?.uri ?? live.images[0] ?? tag.image,
+        imageMedia: live.media?.[0] ?? null,
         images: live.images.length > 0 ? live.images : tag.images,
         isSold: live.isSold === true,
       };

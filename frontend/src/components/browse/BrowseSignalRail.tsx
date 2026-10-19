@@ -34,11 +34,7 @@ export function BrowseSignalRail({
           return (
             <AnimatedPressable
               key={`browse-signal-${signal.id}-${signal.filterKey}`}
-              style={[
-                styles.signalSubChip,
-                isSelected && styles.signalSubChipActive,
-                signal.isPersonalized && !isSelected && styles.signalSubChipPersonalized,
-              ]}
+              style={styles.signalSubTarget}
               onPress={() => {
                 haptic.selection();
                 onSelectSignal(signal);
@@ -48,17 +44,25 @@ export function BrowseSignalRail({
               accessibilityLabel={`Filter by ${signal.label}${signal.isPersonalized ? ', personalized' : ''}`}
               accessibilityState={{ selected: isSelected }}
             >
-              {signal.isPersonalized && signal.kind !== 'all' ? (
-                <View style={[styles.signalSubDot, isSelected && styles.signalSubDotActive]} />
-              ) : null}
-              <Text
+              <View
                 style={[
-                  styles.signalSubText,
-                  isSelected && styles.signalSubTextActive,
+                  styles.signalSubChip,
+                  isSelected && styles.signalSubChipActive,
+                  signal.isPersonalized && !isSelected && styles.signalSubChipPersonalized,
                 ]}
-               maxFontSizeMultiplier={2}>
-                {signal.label}
-              </Text>
+                >
+                {signal.isPersonalized && signal.kind !== 'all' ? (
+                  <View style={[styles.signalSubDot, isSelected && styles.signalSubDotActive]} />
+                ) : null}
+                <Text
+                  style={[
+                    styles.signalSubText,
+                    isSelected && styles.signalSubTextActive,
+                  ]}
+                 maxFontSizeMultiplier={2}>
+                  {signal.label}
+                </Text>
+              </View>
             </AnimatedPressable>
           );
         })}

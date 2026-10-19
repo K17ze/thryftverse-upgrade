@@ -24,32 +24,24 @@ export interface ClosetGridProps {
   isSaving: boolean;
   reducedMotion: boolean;
   onToggleReorder: () => void;
-  onViewAll: () => void;
   onStartSelling: () => void;
   onImport: () => void;
   renderItem: (info: { item: Listing; index: number }) => React.ReactElement;
 }
 
 /**
- * Listings tab body — portfolio grid with reorder/pin controls and empty states.
- * Extracted from MyProfileScreen to isolate the closet grid domain.
+ * Listings tab body — the seller's full closet, no preview cap and no
+ * "View all" overflow: the profile IS the inventory surface.
+ * FRESH-07: reorder mode does NOT mount the grid inline — it opens a
+ * dedicated modal surface whose FlashList actually scrolls, so a
+ * 1000-item reorder never mounts 1000 media views.
  */
-/** Preview cap for the nested grid (F20): this FlashList renders inside the
- *  screen's ScrollView with scrollEnabled={false}, so every cell mounts
- *  eagerly — an unbounded closet stalls the whole profile. The profile grid
- *  is a preview; "View all" deep-links to MyListings.
- *  FRESH-07: reorder mode does NOT mount the full set here — it opens a
- *  dedicated modal surface whose FlashList actually scrolls, so a
- *  1000-item reorder never mounts 1000 media views. */
-const PREVIEW_LIMIT = 12;
-
 export function ClosetGrid({
   listings,
   reorderMode,
   isSaving,
   reducedMotion,
   onToggleReorder,
-  onViewAll,
   onStartSelling,
   onImport,
   renderItem }: ClosetGridProps) {
@@ -57,11 +49,6 @@ export function ClosetGrid({
   const { t: tt } = useAppTranslation('myProfile');
   const insets = useSafeAreaInsets();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
-
-  // The inline grid is always the capped preview — reorder operates on the
-  // full list inside its own scrollable surface.
-  const visibleListings = listings.slice(0, PREVIEW_LIMIT);
-  const isCapped = listings.length > visibleListings.length;
 
   return (
     <Reanimated.View
@@ -115,15 +102,16 @@ export function ClosetGrid({
         <View style={styles.listingsEmpty}>
           <Ionicons name="bag-add-outline" size={28} color={colors.textSecondary} aria-hidden={true} />
           <Text style={styles.listingsEmptyTitle}>{tt('listings.emptyTitle')}</Text>
-          <Text style={styles.listingsEmptyBody} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-            {tt('listings.emptyBody')}
-          </Text>
+          {tt('listings.emptyBody') ? (
+            <Text style={styles.listingsEmptyBody} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
+              {tt('listings.emptyBody')}
+            </Text>
+          ) : null}
           <AnimatedPressable
             style={styles.listingsEmptyCta}
             onPress={onStartSelling}
             accessibilityRole="button"
-            accessibilityLabel="Start selling"
-            hitSlop={1}
+            accessibilityLabel={tt('listings.startSelling')}
           >
             <Text style={styles.listingsEmptyCtaText}>{tt('listings.startSelling')}</Text>
           </AnimatedPressable>
@@ -144,58 +132,30 @@ export function ClosetGrid({
         <>
           <View style={styles.gridHeader}>
             <Text style={styles.gridHeaderCount}>{tt('listings.listingsCount', { count: listings.length })}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.md }}>
-              {/* G4: Reorder-mode toggle — "Edit" enters, "Done" saves & exits */}
-              <Pressable
-                onPress={onToggleReorder}
-                disabled={isSaving}
-                accessibilityRole="button"
-                accessibilityLabel={reorderMode ? tt('listings.done') : tt('listings.editOrder')}
-                hitSlop={13}
-              >
-                {isSaving ? (
-                  <ActivityIndicator size="small" color={colors.brand} />
-                ) : (
-                  <Text style={styles.gridHeaderAction} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                    {reorderMode ? tt('listings.done') : tt('listings.editOrder')}
-                  </Text>
-                )}
-              </Pressable>
-              {!reorderMode ? (
-                <Pressable
-                  onPress={onViewAll}
-                  accessibilityRole="button"
-                  accessibilityLabel="View all listings"
-                  hitSlop={13}
-                >
-                  <Text style={styles.gridHeaderAction}>{tt('listings.viewAll')}</Text>
-                </Pressable>
-              ) : null}
-            </View>
+            {/* G4: Reorder-mode toggle — "Edit" enters, "Done" saves & exits */}
+            <Pressable
+              onPress={onToggleReorder}
+              disabled={isSaving}
+              accessibilityRole="button"
+              accessibilityLabel={reorderMode ? tt('listings.done') : tt('listings.editOrder')}
+              hitSlop={13}
+            >
+              {isSaving ? (
+                <ActivityIndicator size="small" color={colors.brand} />
+              ) : (
+                <Text style={styles.gridHeaderAction} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                  {reorderMode ? tt('listings.done') : tt('listings.editOrder')}
+                </Text>
+              )}
+            </Pressable>
           </View>
           <FlashList
-            data={visibleListings}
+            data={listings}
             numColumns={3}
             keyExtractor={(item) => item.id}
             renderItem={renderItem}
             scrollEnabled={false}
           />
-          {/* Deep-link to the full closet when the preview is capped — the
-              trailing affordance keeps the complete collection reachable
-              from the end of the grid (F20). */}
-          {isCapped ? (
-            <Pressable
-              onPress={onViewAll}
-              accessibilityRole="button"
-              accessibilityLabel={`View all ${listings.length} listings`}
-              hitSlop={8}
-              style={styles.viewAllFooter}
-            >
-              <Text style={styles.viewAllFooterText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                {tt('listings.viewAll')} ({listings.length})
-              </Text>
-            </Pressable>
-          ) : null}
         </>
       )}
     </Reanimated.View>
@@ -236,15 +196,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: FontFamily.semibold,
       color: colors.textPrimary },
-    // Trailing "View all" affordance after a capped preview grid (F20).
-    viewAllFooter: {
-      alignItems: 'center',
-      paddingVertical: Space.md,
-      paddingHorizontal: Space.md },
-    viewAllFooterText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: FontFamily.semibold,
-      color: colors.brand },
+
 
     // Listings empty state — compact in-grid prompt, not full blank page
     listingsEmpty: {
@@ -267,10 +219,10 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted },
     listingsEmptyCta: {
       marginTop: Space.xs + 2,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingHorizontal: Space.md + 2,
       justifyContent: 'center',
-      borderRadius: RadiusRoleValue.sheetDialog,
+      borderRadius: RadiusRoleValue.contentBlock,
       backgroundColor: colors.brand },
     listingsEmptyCtaText: {
       fontSize: TypographyV2.body.size,
@@ -278,7 +230,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textInverse },
     listingsEmptyImportLink: {
       marginTop: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       paddingHorizontal: Space.sm },
     listingsEmptyImportText: {

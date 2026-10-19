@@ -26,9 +26,11 @@ export function createLoginScreenStyles(colors: ThemeColors) {
   form: { marginBottom: Space.lg },
   inputGroup: { marginBottom: Space.md },
 
-  forgotBtn: { alignSelf: 'flex-start', marginTop: Space.sm, minHeight: Control.hit, justifyContent: 'center' },
+  forgotBtn: { alignSelf: 'flex-start', marginTop: Space.sm, minHeight: Control.row, justifyContent: 'center' },
   forgotText: { color: colors.textSecondary, fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, textDecorationLine: 'underline' },
-  primaryBtn: { backgroundColor: colors.brand, minHeight: Space.xxl + Space.sm, borderRadius: Radius.xxl + 4, borderWidth: 0, marginTop: Space.md + 2 },
+  // Primary action — the dominant CTA. One radius grammar (full) shared with
+  // every full-width action in the auth flow.
+  primaryBtn: { backgroundColor: colors.brand, minHeight: 52, borderRadius: Radius.full, borderWidth: 0, marginTop: Space.md + 2 },
   socialDivider: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -53,7 +55,7 @@ export function createLoginScreenStyles(colors: ThemeColors) {
     minHeight: 52,
     paddingVertical: Space.sm,
     paddingHorizontal: Space.md,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.sm + 2,
@@ -74,7 +76,7 @@ export function createLoginScreenStyles(colors: ThemeColors) {
     gap: Space.sm + 2 },
   dividerLine: {
     flex: 1,
-    height: Stroke.standard,
+    height: Stroke.hairline,
     backgroundColor: colors.border },
   dividerText: {
     color: colors.textMuted,
@@ -82,16 +84,18 @@ export function createLoginScreenStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     textTransform: 'uppercase',
     letterSpacing: LetterSpacing.caps },
+  // OTP + magic-link are alternate paths — quiet underlined links, same
+  // grammar as "Forgot password?", not a third row of contained buttons.
   otpRequestBtn: {
-    minHeight: Control.hit + 2,
-    borderRadius: Radius.xxl,
-    borderWidth: Stroke.standard,
-    borderColor: colors.border,
-    backgroundColor: colors.surface },
+    minHeight: Control.row,
+    borderRadius: Radius.full,
+    borderWidth: 0,
+    backgroundColor: 'transparent' },
   otpRequestText: {
-    color: colors.textPrimary,
+    color: colors.textSecondary,
     fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily },
+    fontFamily: TypographyV2.body.fontFamily,
+    textDecorationLine: 'underline' },
   otpGroup: {
     marginTop: Space.sm + 6,
     gap: Space.sm + 2 },
@@ -120,19 +124,19 @@ export function createLoginScreenStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     marginBottom: Space.xs / 2 },
   magicLinkBtn: {
-    minHeight: Control.hit - 2,
-    borderRadius: Radius.xxl,
+    minHeight: Control.row,
+    borderRadius: Radius.full,
     borderWidth: 0,
     backgroundColor: 'transparent',
-    marginTop: Space.sm + 2 },
+    marginTop: Space.xs },
   magicLinkText: {
     color: colors.textSecondary,
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily,
     textDecorationLine: 'underline' },
   otpVerifyBtn: {
-    minHeight: Space.xxl,
-    borderRadius: Radius.xxl,
+    minHeight: 52,
+    borderRadius: Radius.full,
     borderWidth: 0,
     backgroundColor: colors.brand },
   otpVerifyText: {
@@ -150,7 +154,7 @@ export function createLoginScreenStyles(colors: ThemeColors) {
   otpTwoFactorToggle: {
     alignSelf: 'flex-start',
     paddingVertical: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center' },
   otpTwoFactorToggleText: {
     color: colors.textSecondary,
@@ -161,7 +165,7 @@ export function createLoginScreenStyles(colors: ThemeColors) {
     alignSelf: 'center',
     paddingVertical: Space.xs,
     paddingHorizontal: Space.md,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center' },
   otpTwoFactorCancelText: {
     color: colors.textSecondary,
@@ -188,5 +192,5 @@ export function createLoginScreenStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     textDecorationLine: 'underline' },
-  switchLinkTarget: { minHeight: Control.hit, justifyContent: 'center' } });
+  switchLinkTarget: { minHeight: Control.row, justifyContent: 'center' } });
 }

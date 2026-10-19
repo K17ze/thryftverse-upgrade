@@ -1,0 +1,150 @@
+--- docs/flagship-elevation/oct16-upgrade/baseline/t3/useMoodboardBoard.ts	2026-10-16 16:24:06.848698400 +0100
++++ frontend/src/components/moodboard/useMoodboardBoard.ts	2026-10-16 16:29:34.533896500 +0100
+@@ -28,12 +28,16 @@
+   fetchMoodboardThemes,
+   fetchPickerItems,
+   createMoodboard,
++  fetchMoodboardByCreationKey,
+   getThemeById,
+   submitMoodboardOperation,
+   type Moodboard,
+   type MoodboardItem,
+   type MoodboardTheme,
+   type MoodboardOperationResponse } from '../../services/moodboardApi';
++import {
++  beginMoodboardCreation,
++  markMoodboardCreationResolved } from '../../services/moodboardCreationSession';
+ import type { MoodboardQueuedOp } from './moodboardHistory';
+ 
+ export const DEFAULT_THEME_ID = 'theme-linen';
+@@ -145,8 +149,32 @@
+         setMoodboard(mb);
+         setActiveThemeId(mb.theme);
+       } else {
+-        // New moodboard — create immediately so the editor has a real entity.
+-        const mb = await createMoodboard(t('moodboard.hooks.untitled'), DEFAULT_THEME_ID);
++        // New moodboard — create immediately so the editor has a real
++        // entity. Authoring-session identity (R4): the persisted creation
++        // key survives retries and relaunches, and the backend dedupes on
++        // (creator, key) replaying the original board — so a dropped
++        // response can never mint a duplicate "Untitled" board. The key is
++        // marked resolved only once a board is confirmed; an unresolved
++        // outcome keeps it so the next attempt lands in the same dedupe
++        // slot.
++        const creationKey = await beginMoodboardCreation(currentUserId || undefined);
++        let mb: Moodboard | null = null;
++        try {
++          mb = await createMoodboard(
++            t('moodboard.hooks.untitled'),
++            DEFAULT_THEME_ID,
++            { creationKey },
++          );
++        } catch {
++          // The create may have committed while its response was lost —
++          // resolve the orphan through the creation-key lookup before
++          // reporting failure.
++          mb = await fetchMoodboardByCreationKey(creationKey).catch(() => null);
++        }
++        if (!mb) {
++          throw new Error('moodboard creation unresolved');
++        }
++        await markMoodboardCreationResolved(currentUserId || undefined, creationKey, mb.id);
+         setMoodboard(mb);
+         setActiveThemeId(mb.theme);
+         track('moodboard_created', { moodboard_id: mb.id });
+@@ -156,7 +184,7 @@
+     } finally {
+       setLoading(false);
+     }
+-  }, [moodboardId]);
++  }, [moodboardId, currentUserId]);
+ 
+   useEffect(() => {
+     void loadAll();
+--- docs/flagship-elevation/oct16-upgrade/baseline/t3/moodboardApi.ts	2026-10-16 16:24:06.887781200 +0100
++++ frontend/src/services/moodboardApi.ts	2026-10-16 16:56:30.673566800 +0100
+@@ -1,7 +1,7 @@
+ /**
+  * Moodboard API — user-generated editorial composition layer
+  *
+- * This service provides the data contract for the ThryftVerse Moodboard — a
++ * This service provides the data contract for the Thryftverse Moodboard — a
+  * Depop "Outfits" / Pinterest board equivalent that lets users create and
+  * share their own editorial collages from mixed-source items: marketplace
+  * listings, source looks, and user-uploaded device media (images and video).
+@@ -16,7 +16,7 @@
+  * (AGENTS.md §11 — truth-lockdown).
+  */
+ 
+-import { fetchJson } from '../lib/apiClient';
++import { fetchJson, ApiRequestError } from '../lib/apiClient';
+ 
+ // ---------------------------------------------------------------------------
+ // Types
+@@ -350,22 +350,64 @@
+   }
+ }
+ 
++/** Options for createMoodboard. */
++export interface CreateMoodboardOptions {
++  /**
++   * Authoring-session creation identity (R4). One persisted key per
++   * board-creation session — the backend dedupes on (creator, creationKey)
++   * and replays the originally created board, so retries after a dropped
++   * response can never mint duplicate boards.
++   */
++  creationKey?: string;
++}
++
+ /**
+  * Create a new moodboard with a title and theme.
+  * Errors propagate to the caller — no silent mock fallback.
+  */
+-export async function createMoodboard(title: string, theme: string): Promise<Moodboard> {
++export async function createMoodboard(
++  title: string,
++  theme: string,
++  options?: CreateMoodboardOptions,
++): Promise<Moodboard> {
+   try {
++    const body: Record<string, unknown> = { title, theme, visibility: 'private' };
++    if (options?.creationKey) body.creationKey = options.creationKey;
+     const data = await fetchJson<ApiMoodboard>('/moodboards', {
+       method: 'POST',
+       headers: { 'Content-Type': 'application/json' },
+-      body: JSON.stringify({ title, theme, visibility: 'private' }),
++      body: JSON.stringify(body),
+     });
+     return mapApiMoodboard(data);
+   } catch (error) {
+     throw error;
+   }
+ }
++
++/**
++ * Look up the current user's board by its authoring-session creation key.
++ * Recovery path for a dropped create response (R4): a commit whose response
++ * never arrived is found here so the editor adopts the orphaned board
++ * instead of retrying into a duplicate. Returns null on 404 (no board was
++ * committed under this key); other errors propagate.
++ */
++export async function fetchMoodboardByCreationKey(creationKey: string): Promise<Moodboard | null> {
++  try {
++    const data = await fetchJson<ApiMoodboard>(
++      `/me/moodboards/by-creation-key/${encodeURIComponent(creationKey)}`,
++      undefined,
++      // Bypass in-flight GET dedup — resolution after a dropped write must
++      // observe the latest committed truth, not share a stale request.
++      { skipDedup: true },
++    );
++    return mapApiMoodboard(data);
++  } catch (error) {
++    if (error instanceof ApiRequestError && error.status === 404) {
++      return null;
++    }
++    throw error;
++  }
++}
+ 
+ /**
+  * Discriminated input for addItemToMoodboard — one variant per item source.

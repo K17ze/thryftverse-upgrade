@@ -14,7 +14,6 @@ import Reanimated, {
   type SharedValue } from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { Space, Radius, Typography, Control, Stroke, LetterSpacing, Elevation } from '../theme/designTokens';
@@ -26,9 +25,13 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useToast } from '../context/ToastContext';
-import { fetchPosterStoryActivity } from '../services/postersApi';
+import { fetchPosterStoryActivity, fetchPosterStoryById } from '../services/postersApi';
 import type { PosterStoryActivity as ActivityData } from '../services/postersApi';
 import { CachedImage } from '../components/CachedImage';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { computeCompletionRate } from '../utils/posterPlayback';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PosterStoryActivity'>;
 
@@ -41,13 +44,13 @@ const REACTION_EMOJI: Record<string, string> = {
   wow: '😮',
   laugh: '😂' };
 
-const REACTION_LABELS: Record<string, string> = {
-  love: 'Love',
-  fire: 'Fire',
-  style: 'Style',
-  want: 'Want',
-  wow: 'Wow',
-  laugh: 'Laugh' };
+const REACTION_KEYS: Record<string, string> = {
+  love: 'reactions.love',
+  fire: 'reactions.fire',
+  style: 'reactions.style',
+  want: 'reactions.want',
+  wow: 'reactions.wow',
+  laugh: 'reactions.laugh' };
 
 type ActivityItem = ActivityData['viewers'][0] | ActivityData['reactions'][0] | ActivityData['replies'][0] | ActivityData['styleVotes'][0];
 
@@ -110,6 +113,7 @@ function PeakTimeChart({
 }) {
   const reducedMotion = useReducedMotion();
   const { spring } = useMotionConfig();
+  const { t } = useAppTranslation('poster');
   const progress = useSharedValue(reducedMotion ? 1 : 0);
 
   useEffect(() => {
@@ -131,9 +135,9 @@ function PeakTimeChart({
   return (
     <View
       style={styles.peakTimeSection}
-      accessibilityLabel="Peak times chart showing when your audience is most active by hour"
+      accessibilityLabel={t('activity.peakTimesA11y')}
     >
-      <Text style={styles.peakTimeLabel}>Peak times</Text>
+      <Text style={styles.peakTimeLabel}>{t('activity.peakTimes')}</Text>
       <View style={styles.peakTimeBars}>
         {data.map((entry) => {
           const targetHeight = Math.max(
@@ -161,7 +165,7 @@ function PeakTimeChart({
       </View>
       {peakHour !== undefined && (
         <Text style={styles.peakTimeCaption}>
-          Most active at {formatHourLabel(peakHour)}
+          {t('activity.mostActiveAt', { time: formatHourLabel(peakHour) })}
         </Text>
       )}
     </View>
@@ -172,11 +176,16 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
   const { colors, isDark } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { show } = useToast();
+  const { t } = useAppTranslation('poster');
   const haptic = useHaptic();
   const { spring } = useMotionConfig();
   const storyId = route.params?.storyId;
 
   const [activity, setActivity] = useState<ActivityData | null>(null);
+  // The story's true frame count — the activity payload doesn't carry it.
+  // null until the detail fetch resolves; the completion metric hides
+  // rather than fabricate a denominator.
+  const [storyTotalFrames, setStoryTotalFrames] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -205,29 +214,36 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
   const handleTabPress = useCallback((key: 'viewers' | 'reactions' | 'replies' | 'stickers') => {
     haptic.selection();
     setActiveTab(key);
-    AccessibilityInfo.announceForAccessibility(`Showing ${key}`);
+    AccessibilityInfo.announceForAccessibility(t('activity.showing', { tab: key }));
     const layout = tabLayoutsRef.current[key];
     if (layout) {
       tabIndicatorX.value = withSpring(layout.x, spring.entrance);
       tabIndicatorW.value = withSpring(layout.width, spring.entrance);
     }
-  }, [haptic, spring.entrance, tabIndicatorX, tabIndicatorW]);
+  }, [haptic, spring.entrance, tabIndicatorX, tabIndicatorW, t]);
 
   const loadActivity = useCallback(async (isRefresh = false) => {
     if (isRefresh) setIsRefreshing(true);
     else setIsLoading(true);
     try {
-      const data = await fetchPosterStoryActivity(storyId);
+      // The activity endpoint carries engagement only; the story's true
+      // frame count comes from the story detail (owner-accessible even
+      // after expiry), so the completion metric has a real denominator.
+      const [data, storyDetail] = await Promise.all([
+        fetchPosterStoryActivity(storyId),
+        fetchPosterStoryById(storyId).catch(() => null),
+      ]);
       setActivity(data);
+      setStoryTotalFrames(storyDetail?.totalFrameCount ?? null);
       setLoadError(false);
     } catch {
       setLoadError(true);
-      if (!isRefresh) show('Could not load activity', 'error');
+      if (!isRefresh) show(t('activity.loadFailed'), 'error');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [storyId, show]);
+  }, [storyId, show, t]);
 
   useEffect(() => {
     loadActivity();
@@ -240,18 +256,11 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
     const replyCount = activity?.replies.length ?? 0;
     const totalEngagement = reactionCount + replyCount;
 
-    // Completion rate: percentage of viewers who viewed all frames.
-    // Total frame count is inferred from the max viewedFrameCount across viewers.
-    const maxFramesViewed = activity?.viewers.reduce(
-      (max, v) => Math.max(max, v.viewedFrameCount), 0
-    ) ?? 0;
-    const totalFrames = maxFramesViewed || 1;
-    const completedViewers = activity?.viewers.filter(
-      (v) => v.viewedFrameCount >= totalFrames
-    ).length ?? 0;
-    const completionRate = viewerCount > 0
-      ? Math.round((completedViewers / viewerCount) * 100)
-      : 0;
+    // Completion rate: percentage of viewers who saw every frame of the
+    // story. Uses the story's real frame count — never an inferred
+    // denominator — and stays null (metric hidden) when it's unknown.
+    const completionRate = computeCompletionRate(activity?.viewers ?? [], storyTotalFrames);
+    const totalFrames = storyTotalFrames ?? 0;
 
     // Engagement rate: (reactions + replies) / viewers * 100
     const engagementRate = viewerCount > 0
@@ -261,7 +270,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
     const stickerVoteCount = activity?.styleVotes.length ?? 0;
 
     return { viewerCount, reactionCount, replyCount, totalEngagement, completionRate, totalFrames, engagementRate, stickerVoteCount };
-  }, [activity]);
+  }, [activity, storyTotalFrames]);
 
   // ── Hourly activity distribution ──────────────────────────────────────
   // Groups all engagement events (views + reactions + replies + style votes)
@@ -286,10 +295,10 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
   }, [activity]);
 
   const tabs = [
-    { key: 'viewers' as const, label: 'Views', count: summary.viewerCount, icon: 'eye-outline' as const },
-    { key: 'reactions' as const, label: 'Reactions', count: summary.reactionCount, icon: 'heart-outline' as const },
-    { key: 'replies' as const, label: 'Replies', count: summary.replyCount, icon: 'chatbubble-outline' as const },
-    { key: 'stickers' as const, label: 'Stickers', count: summary.stickerVoteCount, icon: 'stats-chart-outline' as const },
+    { key: 'viewers' as const, label: t('activity.viewersTab'), count: summary.viewerCount, icon: 'eye-outline' as const },
+    { key: 'reactions' as const, label: t('activity.reactionsTab'), count: summary.reactionCount, icon: 'heart-outline' as const },
+    { key: 'replies' as const, label: t('activity.repliesTab'), count: summary.replyCount, icon: 'chatbubble-outline' as const },
+    { key: 'stickers' as const, label: t('activity.stickersTab'), count: summary.stickerVoteCount, icon: 'stats-chart-outline' as const },
   ];
 
   // FlashList v2 performance: memoized render functions prevent full
@@ -312,17 +321,19 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
       <View style={styles.rowContent}>
         <Text style={styles.rowTitle}>@{item.username ?? item.userId}</Text>
         <Text style={styles.rowSubtitle}>
-          {item.viewedFrameCount} frame{item.viewedFrameCount !== 1 ? 's' : ''} viewed
+          {t('activity.framesViewed', { count: item.viewedFrameCount })}
         </Text>
       </View>
       <Text style={styles.rowTime}>
-        {formatRelativeTime(item.latestViewedAt)}
+        {formatRelativeTime(item.latestViewedAt, t)}
       </Text>
     </View>
-  ), [styles, formatRelativeTime]);
+  ), [styles, t]);
 
-  const renderReaction = useCallback(({ item }: { item: ActivityData['reactions'][0] }) => (
-    <View style={styles.row} accessibilityLabel={`@${item.username ?? item.userId} reacted ${REACTION_LABELS[item.reaction] ?? item.reaction}`}>
+  const renderReaction = useCallback(({ item }: { item: ActivityData['reactions'][0] }) => {
+    const reactionLabel = REACTION_KEYS[item.reaction] ? t(REACTION_KEYS[item.reaction]) : item.reaction;
+    return (
+    <View style={styles.row} accessibilityLabel={t('activity.reactedA11y', { user: `@${item.username ?? item.userId}`, reaction: reactionLabel })}>
       {item.avatar ? (
         <CachedImage
           uri={item.avatar}
@@ -337,14 +348,15 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
       )}
       <View style={styles.rowContent}>
         <Text style={styles.rowTitle}>@{item.username ?? item.userId}</Text>
-        <Text style={styles.rowSubtitle}>reacted {REACTION_LABELS[item.reaction] ?? item.reaction}</Text>
+        <Text style={styles.rowSubtitle}>{t('activity.reacted', { reaction: reactionLabel })}</Text>
       </View>
-      <Text style={styles.reactionEmoji}>{REACTION_EMOJI[item.reaction] ?? '👍'}</Text>
+      <Text style={styles.reactionEmoji}>{REACTION_EMOJI[item.reaction] ?? REACTION_EMOJI.love}</Text>
     </View>
-  ), [styles]);
+    );
+  }, [styles, t]);
 
   const renderReply = useCallback(({ item }: { item: ActivityData['replies'][0] }) => (
-    <View style={styles.row} accessibilityLabel={`@${item.authorUsername ?? item.authorId} replied: ${item.body}`}>
+    <View style={styles.row} accessibilityLabel={t('activity.repliedA11y', { user: `@${item.authorUsername ?? item.authorId}`, body: item.body })}>
       {item.authorAvatar ? (
         <CachedImage
           uri={item.authorAvatar}
@@ -362,28 +374,28 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
         <Text style={styles.rowSubtitle} numberOfLines={2}>{item.body}</Text>
       </View>
       <Text style={styles.rowTime}>
-        {formatRelativeTime(item.createdAt)}
+        {formatRelativeTime(item.createdAt, t)}
       </Text>
     </View>
-  ), [styles, formatRelativeTime]);
+  ), [styles, t]);
 
   // ── Sticker engagement render ────────────────────────────────────────
   // Renders style vote entries (avatar + username + selected option).
   // Poll and quiz results are aggregated in the header component below.
   const renderStyleVote = useCallback(({ item }: { item: ActivityData['styleVotes'][0] }) => (
-    <View style={styles.row} accessibilityLabel={`@${item.username ?? item.userId} voted in a style vote`}>
+    <View style={styles.row} accessibilityLabel={t('activity.votedA11y', { user: `@${item.username ?? item.userId}` })}>
       <View style={[styles.avatar, styles.avatarPlaceholder, styles.voteAvatar]}>
-        <Ionicons name="stats-chart-outline" size={18} color={colors.textSecondary} />
+        <AppIcon name="stats-chart-outline" size={IconSize.sm} color={colors.textSecondary} />
       </View>
       <View style={styles.rowContent}>
         <Text style={styles.rowTitle}>@{item.username ?? item.userId}</Text>
-        <Text style={styles.rowSubtitle}>voted in a style poll</Text>
+        <Text style={styles.rowSubtitle}>{t('activity.votedInStylePoll')}</Text>
       </View>
       <Text style={styles.rowTime}>
-        {formatRelativeTime(item.createdAt)}
+        {formatRelativeTime(item.createdAt, t)}
       </Text>
     </View>
-  ), [styles, colors, formatRelativeTime]);
+  ), [styles, colors, t]);
 
   // FlashList v2 performance: memoized renderItem dispatches to the
   // memoized render functions above, preventing full re-render of all
@@ -401,32 +413,45 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
   // rate at a glance.
   const renderSummaryHeader = () => {
     if (!activity) return null;
+    const completionA11y = summary.completionRate != null
+      ? t('activity.summaryCompletionA11y', { value: summary.completionRate })
+      : '';
     return (
-      <View style={styles.summaryCard} accessibilityLabel={`Story summary: ${summary.viewerCount} viewers, ${summary.reactionCount} reactions, ${summary.replyCount} replies, ${summary.engagementRate}% engagement rate, ${summary.completionRate}% completion`}>
+      <View style={styles.summaryCard} accessibilityLabel={t('activity.summaryA11y', {
+        viewers: summary.viewerCount,
+        reactions: summary.reactionCount,
+        replies: summary.replyCount,
+        engagement: summary.engagementRate,
+        completion: completionA11y })}
+      >
         <View style={styles.summaryMetric}>
           <Text style={styles.summaryMetricValue}>{summary.viewerCount}</Text>
-          <Text style={styles.summaryMetricLabel}>Viewers</Text>
+          <Text style={styles.summaryMetricLabel}>{t('activity.viewersTab')}</Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryMetric}>
           <Text style={styles.summaryMetricValue}>{summary.reactionCount}</Text>
-          <Text style={styles.summaryMetricLabel}>Reactions</Text>
+          <Text style={styles.summaryMetricLabel}>{t('activity.reactionsTab')}</Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryMetric}>
           <Text style={styles.summaryMetricValue}>{summary.replyCount}</Text>
-          <Text style={styles.summaryMetricLabel}>Replies</Text>
+          <Text style={styles.summaryMetricLabel}>{t('activity.repliesTab')}</Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryMetric}>
           <Text style={styles.summaryMetricValue}>{summary.engagementRate}%</Text>
-          <Text style={styles.summaryMetricLabel}>Engagement</Text>
+          <Text style={styles.summaryMetricLabel}>{t('activity.engagement')}</Text>
         </View>
-        <View style={styles.summaryDivider} />
-        <View style={styles.summaryMetric}>
-          <Text style={styles.summaryMetricValue}>{summary.completionRate}%</Text>
-          <Text style={styles.summaryMetricLabel}>Completion</Text>
-        </View>
+        {summary.completionRate != null && (
+          <>
+            <View style={styles.summaryDivider} />
+            <View style={styles.summaryMetric}>
+              <Text style={styles.summaryMetricValue}>{summary.completionRate}%</Text>
+              <Text style={styles.summaryMetricLabel}>{t('activity.completion')}</Text>
+            </View>
+          </>
+        )}
       </View>
     );
   };
@@ -442,13 +467,13 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             activeOpacity={0.7}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel="Back"
-            accessibilityHint="Returns to the previous screen"
+            accessibilityLabel={t('activity.backLabel')}
+            accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
+            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} />
           </AnimatedPressable>
-          <Text style={styles.topTitle}>Story Activity</Text>
+          <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         {/* Skeleton summary card */}
@@ -499,33 +524,33 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             activeOpacity={0.7}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel="Back"
-            accessibilityHint="Returns to the previous screen"
+            accessibilityLabel={t('activity.backLabel')}
+            accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
+            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} />
           </AnimatedPressable>
-          <Text style={styles.topTitle}>Story Activity</Text>
+          <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         <View style={styles.errorBody}>
           <View style={styles.errorIconWrap}>
-            <Ionicons name="cloud-offline-outline" size={36} color={colors.textMuted} />
+            <AppIcon name="cloud-offline-outline" size={IconSize.hero} color={colors.textMuted} />
           </View>
-          <Text style={styles.errorTitle}>Could not load activity</Text>
-          <Text style={styles.errorHint}>Check your connection and try again.</Text>
+          <Text style={styles.errorTitle}>{t('activity.loadFailed')}</Text>
+          <Text style={styles.errorHint}>{t('activity.loadFailedHint')}</Text>
           <AnimatedPressable
             onPress={() => loadActivity()}
             style={styles.retryBtn}
             activeOpacity={0.8}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel="Refresh activity"
-            accessibilityHint="Reloads story activity data"
+            accessibilityLabel={t('activity.retryLabel')}
+            accessibilityHint={t('activity.retryHint')}
             accessibilityRole="button"
           >
-            <Ionicons name="refresh-outline" size={18} color={colors.textInverse} />
-            <Text style={styles.retryBtnText}>Try again</Text>
+            <AppIcon name="refresh-outline" size={IconSize.sm} color={colors.textInverse} />
+            <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
           </AnimatedPressable>
         </View>
       </SafeAreaView>
@@ -551,21 +576,21 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             activeOpacity={0.7}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel="Back"
-            accessibilityHint="Returns to the previous screen"
+            accessibilityLabel={t('activity.backLabel')}
+            accessibilityHint={t('activity.backHint')}
             accessibilityRole="button"
           >
-            <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
+            <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} />
           </AnimatedPressable>
-          <Text style={styles.topTitle}>Story Activity</Text>
+          <Text style={styles.topTitle}>{t('activity.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         <View style={styles.emptyBody}>
           <View style={styles.emptyIconWrap}>
-            <Ionicons name="bar-chart-outline" size={56} color={colors.textMuted} />
+            <AppIcon name="bar-chart-outline" size={IconSize.display} color={colors.textMuted} />
           </View>
-          <Text style={styles.emptyTitle}>No activity yet</Text>
-          <Text style={styles.emptyHint}>When people view and interact with your story, you'll see them here.</Text>
+          <Text style={styles.emptyTitle}>{t('activity.emptyTitle')}</Text>
+          <Text style={styles.emptyHint}>{t('activity.emptyHint')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -577,8 +602,8 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
     : activity?.replies ?? [];
 
   const emptyIcon = activeTab === 'viewers' ? 'eye-outline' : activeTab === 'reactions' ? 'heart-outline' : activeTab === 'stickers' ? 'stats-chart-outline' : 'chatbubble-outline';
-  const emptyLabel = activeTab === 'viewers' ? 'No views yet' : activeTab === 'reactions' ? 'No reactions yet' : activeTab === 'stickers' ? 'No sticker interactions yet' : 'No replies yet';
-  const emptyHint = activeTab === 'viewers' ? 'Views will appear here once people watch your story.' : activeTab === 'reactions' ? 'Reactions will appear here as people react.' : activeTab === 'stickers' ? 'Poll votes, quiz answers, and question responses will appear here.' : 'Replies will appear here as people reply.';
+  const emptyLabel = t(`activity.empty.${activeTab}.title`);
+  const emptyHint = t(`activity.empty.${activeTab}.hint`);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -591,13 +616,13 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
           activeOpacity={0.7}
           scaleValue={0.97}
           hapticFeedback="light"
-          accessibilityLabel="Back"
-          accessibilityHint="Returns to the previous screen"
+          accessibilityLabel={t('activity.backLabel')}
+          accessibilityHint={t('activity.backHint')}
           accessibilityRole="button"
         >
-          <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
+          <AppIcon name="chevron-back" size={IconSize.lg} color={colors.textPrimary} />
         </AnimatedPressable>
-        <Text style={styles.topTitle}>Story Activity</Text>
+        <Text style={styles.topTitle}>{t('activity.title')}</Text>
         <View style={styles.iconBtn} />
       </View>
 
@@ -617,8 +642,8 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
             scaleValue={0.97}
             hapticFeedback="selection"
             activeOpacity={0.85}
-            accessibilityLabel={`${tab.label} (${tab.count})`}
-            accessibilityHint={`Switches to ${tab.label} view`}
+            accessibilityLabel={t('activity.tabA11y', { label: tab.label, count: tab.count })}
+            accessibilityHint={t('activity.tabHint', { label: tab.label })}
             accessibilityRole="tab"
             accessibilityState={{ selected: activeTab === tab.key }}
           >
@@ -656,7 +681,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
         ListHeaderComponent={
           activity && (summary.reactionCount > 0 || summary.replyCount > 0) ? (
             <View style={styles.frameBreakdown}>
-              <Text style={styles.frameBreakdownTitle}>Per-frame engagement</Text>
+              <Text style={styles.frameBreakdownTitle}>{t('activity.perFrameEngagement')}</Text>
               {/* Combine reactions and replies by frameId for a unified view */}
               {Object.entries(
                 [...activity.reactions, ...activity.replies].reduce<Record<string, { reactions: number; replies: number }>>((acc, item) => {
@@ -676,7 +701,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
                 .slice(0, 5)
                 .map((entry, i) => (
                   <View key={entry.frameId} style={styles.frameBreakdownRow}>
-                    <Text style={styles.frameBreakdownLabel}>Frame {i + 1}</Text>
+                    <Text style={styles.frameBreakdownLabel}>{t('activity.frameLabel', { index: i + 1 })}</Text>
                     <View style={styles.frameBreakdownBar}>
                       <View
                         style={[
@@ -695,7 +720,7 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
         ListEmptyComponent={
           <View style={styles.emptyBody}>
             <View style={styles.emptyIconWrap}>
-              <Ionicons name={emptyIcon} size={56} color={colors.textMuted} />
+              <AppIcon name={emptyIcon} size={IconSize.display} color={colors.textMuted} />
             </View>
             <Text style={styles.emptyTitle}>{emptyLabel}</Text>
             <Text style={styles.emptyHint}>{emptyHint}</Text>
@@ -707,16 +732,16 @@ export default function PosterStoryActivityScreen({ navigation, route }: Props) 
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────
-function formatRelativeTime(iso: string): string {
+function formatRelativeTime(iso: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
   const now = Date.now();
   const then = new Date(iso).getTime();
   const diffMin = Math.max(0, Math.floor((now - then) / 60000));
-  if (diffMin < 1) return 'now';
-  if (diffMin < 60) return `${diffMin}m`;
+  if (diffMin < 1) return t('activity.timeNow');
+  if (diffMin < 60) return t('activity.timeMinutes', { count: diffMin });
   const diffH = Math.floor(diffMin / 60);
-  if (diffH < 24) return `${diffH}h`;
+  if (diffH < 24) return t('activity.timeHours', { count: diffH });
   const diffD = Math.floor(diffH / 24);
-  if (diffD < 7) return `${diffD}d`;
+  if (diffD < 7) return t('activity.timeDays', { count: diffD });
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 

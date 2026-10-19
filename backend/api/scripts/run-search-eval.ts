@@ -4,8 +4,9 @@
  * Runs the fixed judged query set (src/search/evalJudgements.ts) through
  * the REAL `/search/listings` compute path — `computeSearchResults` from
  * routes/searchExtended.ts, the same function the route calls on cache
- * miss — and reports precision-style scores plus a regression diff against
- * the stored baseline JSON.
+ * miss — and reports precision@k/recall@k plus graded metrics (NDCG@k,
+ * MRR over per-item relevance grades), sort/filter invariants, and a
+ * regression diff against the stored baseline JSON.
  *
  * Modes:
  *   fixture (default) — no infra needed. `computeSearchResults` runs
@@ -120,13 +121,23 @@ async function main(): Promise<number> {
 
   const run = await runJudgedSet(invoke, JUDGED_QUERIES, { k: K, mode: MODE });
 
+  // Revision pins — scores are only meaningful against the exact
+  // judgement/corpus/metrics revisions that produced them; fixture and
+  // live runs publish into separate baseline files (one per mode).
+  console.log(
+    `[eval:search] versions: judgements=${run.judgementsVersion} ` +
+      `corpus=${run.corpusVersion} metrics=${run.metricsVersion}\n`,
+  );
+
   for (const r of run.results) {
     const status = r.passed ? 'PASS' : 'FAIL';
     const p = r.precisionAtK === null ? '  -  ' : r.precisionAtK.toFixed(2);
     const rc = r.recallAtK === null ? '  -  ' : r.recallAtK.toFixed(2);
+    const nd = r.ndcgAtK === null ? '  -  ' : r.ndcgAtK.toFixed(2);
+    const mr = r.mrr === null ? '  -  ' : r.mrr.toFixed(2);
     console.log(
       `[${status}] ${r.id}  q="${r.q}"  total=${r.total} p@${K}=${p} r@${K}=${rc}` +
-        `${r.fallback ? '  [fallback]' : ''}`,
+        ` ndcg@${K}=${nd} mrr=${mr}${r.fallback ? '  [fallback]' : ''}`,
     );
     for (const f of r.failures) console.log(`       - ${f}`);
   }
@@ -138,6 +149,8 @@ async function main(): Promise<number> {
   );
   console.log(`  mean precision@${K}: ${fmt(run.aggregate.meanPrecisionAtK)}`);
   console.log(`  mean recall@${K}:    ${fmt(run.aggregate.meanRecallAtK)}`);
+  console.log(`  mean ndcg@${K}:      ${fmt(run.aggregate.meanNdcgAtK)}`);
+  console.log(`  mean mrr:            ${fmt(run.aggregate.meanMrr)}`);
   console.log(`  hit rate:            ${fmt(run.aggregate.hitRate)}`);
   console.log(`  zero-result acc:     ${fmt(run.aggregate.zeroResultAccuracy)}`);
 

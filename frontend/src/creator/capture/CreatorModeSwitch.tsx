@@ -4,7 +4,7 @@ import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring } from 'react-native-reanimated';
-import { Typography } from '../../theme/designTokens';
+import { Control, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
@@ -73,7 +73,11 @@ export function CreatorModeSwitch({ mode, onModeChange }: CreatorModeSwitchProps
   const handlePress = (next: CreatorCaptureMode) => {
     if (next === mode) return;
     haptic.selection();
-    if (next !== 'visual-search') {
+    // Only Look/Poster persist as the Create default. Moodboard and
+    // visual-search are transient reframes — persisting them would trap the
+    // Create action outside the camera (moodboard routes straight to its own
+    // editor, bypassing capture entirely).
+    if (next === 'look' || next === 'poster') {
       void setStoredCreateMode(next);
     }
     onModeChange(next);
@@ -132,7 +136,7 @@ const styles = StyleSheet.create({
   // while the visible text remains compact.
   labelBtn: {
     width: SLOT_WIDTH,
-    minHeight: 44,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
   label: {

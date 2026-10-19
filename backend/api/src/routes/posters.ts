@@ -251,10 +251,15 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
       args.push(params.creatorId);
     }
 
-    if (params.status) {
-      conditions.push(`status = $${args.length + 1}`);
-      args.push(params.status);
-    }
+    /* Drafts and archives are the creator's private working state. Only the
+       owner (or an admin) may filter them out — everyone else, including a
+       caller who omits creatorId, only ever sees published frames. */
+    const viewerId = request.authUser?.userId ?? null;
+    const isAdmin = request.authUser?.role === 'admin';
+    const canSeeNonPublished = isAdmin || (params.creatorId !== undefined && params.creatorId === viewerId);
+    const status = canSeeNonPublished ? params.status ?? 'published' : 'published';
+    conditions.push(`status = $${args.length + 1}`);
+    args.push(status);
 
     const result = await db.query<PosterRow>(
       `
@@ -290,9 +295,20 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
       return { ok: false, error: 'Poster not found' };
     }
 
+    const poster = result.rows[0];
+    const viewerId = request.authUser?.userId ?? null;
+    if (
+      poster.status !== 'published' &&
+      poster.creator_id !== viewerId &&
+      request.authUser?.role !== 'admin'
+    ) {
+      reply.code(404);
+      return { ok: false, error: 'Poster not found' };
+    }
+
     return {
       ok: true,
-      poster: mapPosterRow(result.rows[0]),
+      poster: mapPosterRow(poster),
     };
   });
 

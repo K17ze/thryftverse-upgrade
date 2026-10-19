@@ -23,6 +23,10 @@ export interface CoOwnCompactPositionCardProps {
   gainLossLabel?: string;
   gainLossPct?: number | null;
   portfolioWeightPct?: number;
+  /** Backend-backed flag when the position needs the holder — e.g.
+   * "Buyout offer — review". Renders a warning-colour line; absent
+   * means nothing needs the holder. Never fabricated. */
+  attentionLabel?: string;
   focalPoint?: { x: number; y: number };
   onPress: () => void;
 }
@@ -45,6 +49,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
   gainLossLabel,
   gainLossPct,
   portfolioWeightPct,
+  attentionLabel,
   focalPoint,
   onPress,
 }: CoOwnCompactPositionCardProps) {
@@ -66,7 +71,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
       scaleValue={0.985}
       activeOpacity={0.94}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${unitsOwned} units, ${ownershipPct.toFixed(2)} percent ownership, position value ${positionValueLabel}${hasGainLoss ? `, ${gainDirection} ${gainLossLabel}, ${Math.abs(gainLossPct ?? 0).toFixed(2)} percent` : ''}`}
+      accessibilityLabel={`${title}, ${unitsOwned} units, ${ownershipPct.toFixed(2)} percent ownership, position value ${positionValueLabel}${hasGainLoss ? `, ${gainDirection} ${gainLossLabel}, ${Math.abs(gainLossPct ?? 0).toFixed(2)} percent` : ''}${attentionLabel ? `, ${attentionLabel}` : ''}`}
       accessibilityHint="Opens your position"
     >
       <View style={styles.topRow}>
@@ -105,6 +110,13 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
           <Text style={[styles.positionValue, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} maxFontSizeMultiplier={1.25}>{positionValueLabel}</Text>
         </View>
       </View>
+
+      {attentionLabel ? (
+        <View style={styles.attentionRow}>
+          <Ionicons name="alert-circle-outline" size={13} color={colors.warningText} />
+          <Text style={[styles.attentionText, { color: colors.warningText }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{attentionLabel}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.footerRow}>
         <View style={styles.performanceWrap}>
@@ -232,6 +244,18 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     fontVariant: ['tabular-nums'],
   },
+  attentionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+  },
+  attentionText: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+  },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -264,7 +288,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
   },
   viewAffordance: {
-    minHeight: 28,
+    height: 28,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xxs,

@@ -9,12 +9,14 @@ import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQueryClient } from '@tanstack/react-query';
 import { RootStackParamList } from '../navigation/types';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
+import { useProductSave } from '../hooks/useProductSave';
 import { useHaptic } from '../hooks/useHaptic';
 import { useSignupWall } from '../hooks/useSignupWall';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
@@ -129,6 +131,16 @@ export default function ItemDetailScreen() {
     sellerId ? state.blockedUsers.includes(sellerId) : false);
   const recommendationSections = data.recommendationSections;
   const recsError = data.recommendationsError;
+  // Recommendations live in their own query — the footer error state
+  // retries it directly rather than piggybacking on the listing refetch
+  // (which would not re-run the failed request).
+  const queryClient = useQueryClient();
+  const handleRecsRetry = useCallback(() => {
+    if (!itemId) return;
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.listing.recommendations(itemId),
+    });
+  }, [queryClient, itemId]);
   const soldComps = data.soldComparables;
   const priceHistory = data.priceHistory;
   const qaSummary = data.qaSummary;
@@ -166,11 +178,7 @@ export default function ItemDetailScreen() {
     priceAlertLoading,
   } = actions;
   const isItemSavedAnywhere = useStore((state) => state.isItemSavedAnywhere);
-  const isSavedProduct = useStore((state) => state.isSavedProduct);
-  const toggleSavedProduct = useStore((state) => state.toggleSavedProduct);
-  const getItemCollections = useStore((state) => state.getItemCollections);
-  const removeFromCollection = useStore((state) => state.removeFromCollection);
-  const removeFromCollectionOnApi = useStore((state) => state.removeFromCollectionOnApi);
+  const savedProduct = useProductSave(itemId ?? '', () => overlay.open.collection());
 
   // ── Media stage (active image index + full-screen viewer) ──
   const media = useItemDetailMedia({ listing: item });
@@ -268,7 +276,7 @@ export default function ItemDetailScreen() {
   const {
     displayTitle, hasPrice, hasDiscount, formattedPrice, formattedOriginal,
     discountPercent, formattedProtectionTotal, priceIzeText, capabilities,
-    commerce, bundleItems, seenInLooksItems, interestSignal, socialProofLine,
+    commerce, bundleItems, seenInLooksItems, socialProofLine,
     attributeLine, conditionMeta, secondaryLine, mediaItems,
     scrollBottomPadding, priceInsightRows, priceInsightSummary,
     purchaseSummary,
@@ -292,26 +300,7 @@ export default function ItemDetailScreen() {
   const handleQuickSave = () => {
     if (!listingIsCurrent) return;
     if (!requireAuth('save_item')) return;
-    haptic.patterns.save();
-    // The bookmark icon reflects saved-anywhere (Saved list ∪ collections),
-    // so the toggle must operate on that same predicate — previously an
-    // item filed to a collection showed filled while the tap only touched
-    // savedProducts, and the toast lied about the direction.
-    const savedAnywhere = isItemSavedAnywhere(item.id);
-    if (savedAnywhere) {
-      if (isSavedProduct(item.id)) toggleSavedProduct(item.id);
-      for (const c of getItemCollections(item.id)) {
-        // Local-id collections have no server row — route the removal.
-        if (c.id.startsWith('collection_')) {
-          removeFromCollection(c.id, item.id);
-        } else {
-          void removeFromCollectionOnApi(c.id, item.id).catch(() => undefined);
-        }
-      }
-    } else {
-      toggleSavedProduct(item.id);
-    }
-    show(savedAnywhere ? 'Removed from Saved' : 'Saved', 'success');
+    void savedProduct.toggle();
   };
 
   const handleSaveToCollection = () => {
@@ -425,7 +414,8 @@ export default function ItemDetailScreen() {
           category={item.category ?? undefined}
           objectId={item.id}
           isFav={isFav}
-          isSaved={isItemSavedAnywhere(item.id)}
+          isSaved={savedProduct.saved}
+          savePending={savedProduct.pending}
           isSold={!!item.isSold}
           topInset={insets.top}
           scrollY={scrollY}
@@ -490,7 +480,6 @@ export default function ItemDetailScreen() {
           hasDiscount={hasDiscount}
           discountPercent={discountPercent}
           secondaryLine={secondaryLine}
-          interestSignal={interestSignal}
           priceIzeText={priceIzeText}
           attributeLine={attributeLine}
           socialProofLine={socialProofLine}
@@ -498,6 +487,7 @@ export default function ItemDetailScreen() {
           isCompactScreen={isCompactScreen}
           onConditionPress={() => overlay.open.conditionInfo()}
           onSizeGuidePress={() => overlay.open.sizeGuide()}
+          onPriceDetailsPress={() => overlay.open.purchaseDetails()}
         />
 
         {/* ── First-viewport trust facts (no identity row) ──
@@ -653,11 +643,29 @@ export default function ItemDetailScreen() {
           />
         ) : null}
 
+        {/* Trust tail: quiet fact rows gated on the real seller/commerce
+            payload — buyer protection (→ terms sheet), secure checkout
+            (only while the listing can transact for this viewer), seller
+            member-since, and a reviews link (→ the seller profile that
+            hosts the Reviews tab). Every row self-omits without data. */}
         <ItemDetailFooterNotices
           showRecsError={recsError && recommendationSections.length === 0}
+          onRecsRetry={handleRecsRetry}
           hasSyncError={!!lastError}
           isSyncing={isSyncing}
           onSyncRetry={() => void refreshListings()}
+          seller={seller}
+          commerce={commerce}
+          canTransact={
+            (capabilities.canBuy || capabilities.canOffer)
+            && seller?.reachState !== 'suspended'
+            && !isSellerBlocked
+          }
+          onShowPurchaseDetails={() => {
+            haptic.light();
+            overlay.open.purchaseDetails();
+          }}
+          onViewSeller={handleViewSeller}
         />
       </Reanimated.ScrollView>
 

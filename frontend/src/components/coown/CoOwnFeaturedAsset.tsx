@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 
@@ -148,8 +148,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     left: Space.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
+    gap: Space.xsSm,
+    paddingHorizontal: Space.smPlus,
     paddingVertical: 5,
     borderRadius: Radius.full,
     backgroundColor: colors.overlay,
@@ -218,8 +218,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    minHeight: 40,
+    gap: Space.xsSm,
+    minHeight: Control.row,
     paddingVertical: Space.sm,
     borderRadius: Radius.full,
     marginTop: Space.xs,

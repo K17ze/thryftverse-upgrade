@@ -15,7 +15,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Share, Pressable, Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius } from '../theme/designTokens';
+import { Control, Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import { BottomSheet } from './BottomSheet';
@@ -43,9 +43,15 @@ interface ShareSheetProps {
   contentId?: string;
   /** Opens the in-app conversation picker (Instagram "send to chat" row). */
   onSendToChat?: () => void;
+  /**
+   * Optional rendered share card (e.g. `ShareCard` from components/share)
+   * shown in place of the default thumbnail+URL preview row — the
+   * external-surface identity card the link travels with.
+   */
+  preview?: React.ReactNode;
 }
 
-export function ShareSheet({ visible, onDismiss, url, title = 'Check this out', imageUri, subtitle, contentType = 'generic', contentId, onSendToChat }: ShareSheetProps) {
+export function ShareSheet({ visible, onDismiss, url, title = 'Check this out', imageUri, subtitle, contentType = 'generic', contentId, onSendToChat, preview }: ShareSheetProps) {
   const { colors } = useAppTheme();
   const { show } = useToast();
   const haptic = useHaptic();
@@ -118,7 +124,10 @@ export function ShareSheet({ visible, onDismiss, url, title = 'Check this out', 
       <View style={styles.container}>
         <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>Share</Text>
 
-        {/* Preview — flat, no card border. Per AGENTS.md surface budget. */}
+        {/* Preview — flat, no card border. Per AGENTS.md surface budget.
+            Callers may pass a rendered ShareCard via `preview` for the
+            external-surface identity card (Depop share-template parity). */}
+        {preview ?? (
         <View style={styles.previewRow}>
           <View style={[styles.previewImageWrap, { backgroundColor: colors.surfaceAlt }]}>
             {imageUri ? (
@@ -137,6 +146,7 @@ export function ShareSheet({ visible, onDismiss, url, title = 'Check this out', 
             <Text style={[styles.previewUrl, { color: colors.textMuted }]} numberOfLines={1}>{url}</Text>
           </View>
         </View>
+        )}
 
         {/* Share options — icon targets with transparent background.
             Per Design.md: default icon containment is transparent. */}
@@ -209,7 +219,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center' },
   previewTextCol: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   previewTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -249,7 +259,7 @@ const styles = StyleSheet.create({
     marginTop: Space.xs,
     paddingVertical: Space.md,
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center' },
   cancelText: {
     fontSize: TypographyV2.bodyStrong.size,

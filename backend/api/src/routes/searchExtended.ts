@@ -28,7 +28,7 @@ import { reachRankMultiplierExpr } from '../lib/sellerReach.js';
 import { buildListingPredicate, listingCsvValues, listingQueryMode, listingWireBoolean, TRGM_MIN_QUERY_LENGTH, type ListingFilterInput } from '../lib/listingPredicates.js';
 import { computeCatalogueFacets } from '../lib/catalogueFacets.js';
 import {
-  blendPromotedIntoResults,
+  blendPromotedIntoResultsWithServed,
   fetchPromotedListingsForQuery,
   recordPromotionImpressions,
   PROMOTED_DISCLOSURE,
@@ -710,16 +710,41 @@ export const registerSearchExtendedRoutes = ({
       const promotedItems = placements.map((p) =>
         toPromotedSearchItem(p, mediaByListing.get(p.listing.id) ?? []),
       );
-      const blended = blendPromotedIntoResults(items, promotedItems);
-
-      void recordPromotionImpressions(
-        db,
-        placements.map((p) => ({ promotionId: p.promotionId, listingId: p.listing.id })),
-        viewerId,
-        'search',
-      ).catch((impressionErr) =>
-        request.log.warn({ err: impressionErr }, 'promotion impression logging failed'),
+      const { items: blended, served } = blendPromotedIntoResultsWithServed(
+        items,
+        promotedItems,
       );
+
+      // Served-impression truth: the blend's `served` set — not the
+      // candidate list — is what was emitted into this response. On a page
+      // shorter than the slot rate the sponsored-share cap drops every
+      // candidate, so `served` is empty and nothing is recorded; a page
+      // that reached a boundary records exactly the units it carried.
+      // The stamped unit's promotionId joins back to the placement that
+      // paid for the slot. Policy: at-most-once per response (fire-and-
+      // forget, failures logged not retried); every served response is a
+      // distinct impression fact, so cache-hit re-serves still record.
+      const servedPromotionIds = new Set(
+        served
+          .map((unit) => unit.promotionId)
+          .filter((id): id is string => typeof id === 'string'),
+      );
+      const servedPlacements = placements.filter((p) =>
+        servedPromotionIds.has(p.promotionId),
+      );
+      if (servedPlacements.length > 0) {
+        void recordPromotionImpressions(
+          db,
+          servedPlacements.map((p) => ({
+            promotionId: p.promotionId,
+            listingId: p.listing.id,
+          })),
+          viewerId,
+          'search',
+        ).catch((impressionErr) =>
+          request.log.warn({ err: impressionErr }, 'promotion impression logging failed'),
+        );
+      }
 
       return blended;
     } catch (promotionErr) {

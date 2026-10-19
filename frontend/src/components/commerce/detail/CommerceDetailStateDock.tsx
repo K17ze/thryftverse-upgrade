@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { View, StyleSheet, Text, Pressable, ActivityIndicator, useWindowDimensions } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Radius, Elevation, DockConstants, CommerceLayout, PressScale, Stroke } from '../../../theme/designTokens';
+import { CommerceLayout, Control, DockConstants, Elevation, PressScale, Radius, Space, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -202,7 +203,12 @@ export function CommerceDetailStateDock({
             <View
               style={[styles.protectionStrip, { borderBottomColor: colors.borderSubtle }]}
             >
-              <Ionicons name="eye-outline" size={CommerceLayout.dockProtectionIcon} color={colors.textSecondary} />
+              <AppIcon
+                name="eye-outline"
+                size={IconSize.sm}
+                color={colors.textSecondary}
+                decorative
+              />
               <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
                 Brokered asset — enquire to arrange viewing
               </Text>
@@ -214,7 +220,12 @@ export function CommerceDetailStateDock({
             <View
               style={[styles.protectionStrip, { borderBottomColor: colors.borderSubtle }]}
             >
-              <Ionicons name="checkmark-circle-outline" size={CommerceLayout.dockProtectionIcon} color={colors.successText} />
+              <AppIcon
+                name="checkmark-circle-outline"
+                size={IconSize.sm}
+                color={colors.successText}
+                decorative
+              />
               <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
                 High-value item — authentication may be available
               </Text>
@@ -226,7 +237,12 @@ export function CommerceDetailStateDock({
             <View
               style={[styles.protectionStrip, { borderBottomColor: colors.borderSubtle }]}
             >
-              <Ionicons name="ribbon-outline" size={CommerceLayout.dockProtectionIcon} color={colors.textSecondary} />
+              <AppIcon
+                name="ribbon-outline"
+                size={IconSize.sm}
+                color={colors.textSecondary}
+                decorative
+              />
               <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
                 Contact seller for details
               </Text>
@@ -238,7 +254,12 @@ export function CommerceDetailStateDock({
             <View
               style={[styles.protectionStrip, { borderBottomColor: colors.borderSubtle }]}
             >
-              <Ionicons name="checkmark-circle-outline" size={CommerceLayout.dockProtectionIcon} color={colors.successText} />
+              <AppIcon
+                name="checkmark-circle-outline"
+                size={IconSize.sm}
+                color={colors.successText}
+                decorative
+              />
               <Text style={[styles.protectionText, { color: colors.textSecondary }]} numberOfLines={1}>
                 Buyer protection
               </Text>
@@ -486,7 +507,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Space.md,
-    minHeight: 44 },
+    minHeight: Control.row },
   // Per spec 05 §4: stacked layout — value cluster on top, actions
   // below in a full-width row. Prevents label truncation on compact
   // widths while preserving 44–48pt hit targets.
@@ -513,7 +534,7 @@ const styles = StyleSheet.create({
   // on the value can actually take effect.
   valueTextCluster: {
     flexDirection: 'column',
-    gap: 2,
+    gap: Space.xxs,
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0 },

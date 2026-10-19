@@ -3,30 +3,74 @@
 // 44pt hit area via hitSlop. Rotation handle above top-center
 // connected by a 1pt brand line (16pt length).
 //
-// Each handle owns its own press-scale SharedValue so simultaneous
-// multi-touch on two corners does not cross-talk. Haptic fires on
-// touch-down (selection) and again on commit (light).
+// The first active handle owns the canvas manipulation until finalization.
+// Haptic fires on activation and on a successful, changed document commit.
 //
 // Resize is 1:1: the new scale is derived from the actual
 // finger-to-centre distance ratio, not a fixed multiplier, so the
 // corner tracks the finger exactly. Rotation is 1:1: translationX
 // maps directly to degrees; 15° snap is applied only on commit.
 //
-// Extracted verbatim from CreatorCanvas.tsx.
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
   runOnJS,
-  withSpring,
+  runOnUI,
+  withTiming,
   type SharedValue } from 'react-native-reanimated';
 import { Radius, Stroke } from '../../../theme/designTokens';
-import { useAppTheme } from '../../../theme/ThemeContext';
+import type { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { normaliseDegrees } from './layerGeometry';
+import { HANDLE_PARTS, HANDLE_RESIZE_PARTS, HANDLE_ROTATION_PART, type LayerManipulation } from './layerManipulation';
+
+interface CornerPanOptions {
+  layerLocked: boolean;
+  scaleSV: SharedValue<number>;
+  session: SharedValue<LayerManipulation>;
+  beginManipulation: (part: number) => boolean;
+  finishManipulation: (part: number, success: boolean) => void;
+  layerWidth: number;
+  layerHeight: number;
+  touchDuration: number;
+  releaseDuration: number;
+  onActivate: () => void;
+}
+
+function useCornerPan({ layerLocked, scaleSV, session, beginManipulation, finishManipulation,
+  layerWidth, layerHeight, touchDuration, releaseDuration, onActivate }: CornerPanOptions,
+signX: number, signY: number, part: number, touchSV: SharedValue<number>) {
+  const startScale = useSharedValue(1);
+  return useMemo(() => Gesture.Pan()
+    .enabled(!layerLocked)
+    .minDistance(3)
+    .onStart(() => {
+      if (!beginManipulation(part)) return;
+      startScale.value = scaleSV.value;
+      touchSV.value = withTiming(1.15, { duration: touchDuration });
+      runOnJS(onActivate)();
+    })
+    .onUpdate((event) => {
+      if (session.value.cancelled || (session.value.active & part) === 0) return;
+      const halfW = layerWidth * startScale.value / 2;
+      const halfH = layerHeight * startScale.value / 2;
+      const initialDistance = Math.sqrt(halfW * halfW + halfH * halfH);
+      if (initialDistance === 0) return;
+      const x = halfW * signX + event.translationX;
+      const y = halfH * signY + event.translationY;
+      const distance = Math.sqrt(x * x + y * y);
+      scaleSV.value = Math.max(0.2, Math.min(5, startScale.value * distance / initialDistance));
+    })
+    .onFinalize((_event, success) => {
+      touchSV.value = withTiming(1, { duration: releaseDuration });
+      finishManipulation(part, success);
+    }), [layerLocked, scaleSV, session, beginManipulation, finishManipulation, layerWidth, layerHeight,
+    touchDuration, releaseDuration, onActivate, signX, signY, part, touchSV, startScale]);
+}
 
 export function SelectionHandles({
   handleScaleSV,
@@ -36,9 +80,11 @@ export function SelectionHandles({
   rotationSV,
   layerWidth,
   layerHeight,
-  onCommit }: {
+  session,
+  beginManipulation,
+  finishManipulation }: {
   handleScaleSV: ReturnType<typeof useSharedValue<number>>;
-  colors: ReturnType<typeof useAppTheme>['colors'];
+  colors: Pick<ReturnType<typeof useAppTheme>['colors'], 'warningText' | 'brand' | 'scrimTextPrimary'>;
   layerLocked: boolean;
   scaleSV: ReturnType<typeof useSharedValue<number>>;
   rotationSV: ReturnType<typeof useSharedValue<number>>;
@@ -46,13 +92,26 @@ export function SelectionHandles({
   layerWidth: number;
   /** Rendered layer height in pixels (base, before scale). */
   layerHeight: number;
-  onCommit: () => void;
+  session: SharedValue<LayerManipulation>;
+  /** UI-thread callbacks owned by the layer's document transaction engine. */
+  beginManipulation: (part: number) => boolean;
+  finishManipulation: (part: number, success: boolean) => void;
 }) {
   const handleColor = layerLocked ? colors.warningText : colors.brand;
   const haptic = useHaptic();
-  const { spring } = useMotionConfig();
-  const startScale = useSharedValue(1);
+  const { duration } = useMotionConfig();
   const startRotation = useSharedValue(0);
+  const latestFinish = useRef(finishManipulation);
+  useEffect(() => { latestFinish.current = finishManipulation; }, [finishManipulation]);
+  useEffect(() => () => {
+    // Deselecting a layer can remove its handles without unmounting the
+    // layer renderer. Cancel that handle session even if RNGH has no final event.
+    runOnUI((finish: typeof finishManipulation) => {
+      'worklet';
+      const activeHandle = session.value.active & HANDLE_PARTS;
+      if (activeHandle !== 0) finish(activeHandle, false);
+    })(latestFinish.current);
+  }, [session]);
 
   // Per-handle press-scale shared values — one per handle so they
   // never share state (fixes the single-SharedValue tell).
@@ -79,69 +138,51 @@ export function SelectionHandles({
   //   top-right:    +X / -Y  (centre is bottom-left;  drag up-right enlarges)
   //   bottom-left:  -X / +Y  (centre is top-right;    drag down-left enlarges)
   //   bottom-right: +X / +Y  (centre is top-left;     drag down-right enlarges)
-  const useMakeCornerPan = (signX: number, signY: number, touchSV: SharedValue<number>) =>
-    useMemo(
-      () =>
-        Gesture.Pan()
-          .enabled(!layerLocked)
-          .minDistance(3)
-          .onStart(() => {
-            startScale.value = scaleSV.value;
-            touchSV.value = withSpring(1.15, spring.press);
-            runOnJS(haptic.selection)();
-          })
-          .onUpdate((e) => {
-            // 1:1 resize: compare the new finger-to-centre distance to
-            // the initial distance. The corner stays under the finger.
-            const halfW = (layerWidth * startScale.value) / 2;
-            const halfH = (layerHeight * startScale.value) / 2;
-            const d0 = Math.sqrt(halfW * halfW + halfH * halfH);
-            if (d0 === 0) return;
-            const cornerX = halfW * signX + e.translationX;
-            const cornerY = halfH * signY + e.translationY;
-            const d1 = Math.sqrt(cornerX * cornerX + cornerY * cornerY);
-            const newScale = Math.max(0.2, Math.min(5, startScale.value * (d1 / d0)));
-            scaleSV.value = newScale;
-          })
-          .onEnd(() => {
-            touchSV.value = withSpring(1, spring.press);
-            runOnJS(haptic.light)();
-            runOnJS(onCommit)();
-          }),
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      [layerLocked, scaleSV, startScale, onCommit, layerWidth, layerHeight, touchSV]
-    );
-
-  const cornerPanTL = useMakeCornerPan(-1, -1, touchTL);
-  const cornerPanTR = useMakeCornerPan(1, -1, touchTR);
-  const cornerPanBL = useMakeCornerPan(-1, 1, touchBL);
-  const cornerPanBR = useMakeCornerPan(1, 1, touchBR);
+  const cornerOptions = { layerLocked, scaleSV, session, beginManipulation, finishManipulation, layerWidth, layerHeight,
+    touchDuration: duration.touch, releaseDuration: duration.pressRelease, onActivate: haptic.selection };
+  const cornerPanTL = useCornerPan(cornerOptions, -1, -1, HANDLE_RESIZE_PARTS[0], touchTL);
+  const cornerPanTR = useCornerPan(cornerOptions, 1, -1, HANDLE_RESIZE_PARTS[1], touchTR);
+  const cornerPanBL = useCornerPan(cornerOptions, -1, 1, HANDLE_RESIZE_PARTS[2], touchBL);
+  const cornerPanBR = useCornerPan(cornerOptions, 1, 1, HANDLE_RESIZE_PARTS[3], touchBR);
 
   // Rotation: 1:1 finger tracking — translationX maps directly to
-  // degrees. The 15° snap is applied only on commit (in onCommit →
-  // handleTransformCommit), not during the live drag.
+  // degrees. The transaction engine applies the 15° snap on completion.
   const rotationPan = useMemo(
     () =>
       Gesture.Pan()
         .enabled(!layerLocked)
         .minDistance(3)
         .onStart(() => {
+          if (!beginManipulation(HANDLE_ROTATION_PART)) return;
           startRotation.value = rotationSV.value;
-          touchRot.value = withSpring(1.15, spring.press);
+          touchRot.value = withTiming(1.15, { duration: duration.touch });
           runOnJS(haptic.selection)();
         })
         .onUpdate((e) => {
+          if (session.value.cancelled || (session.value.active & HANDLE_ROTATION_PART) === 0) return;
           const newRotation = normaliseDegrees(startRotation.value + e.translationX);
           rotationSV.value = newRotation;
         })
-        .onEnd(() => {
-          touchRot.value = withSpring(1, spring.press);
-          runOnJS(haptic.light)();
-          runOnJS(onCommit)();
+        .onFinalize((_event, success) => {
+          touchRot.value = withTiming(1, { duration: duration.pressRelease });
+          finishManipulation(HANDLE_ROTATION_PART, success);
         }),
-    [layerLocked, rotationSV, startRotation, onCommit, touchRot, haptic, spring]
+    [layerLocked, rotationSV, startRotation, beginManipulation, finishManipulation, session, touchRot, haptic, duration.touch, duration.pressRelease]
   );
 
+  const adjust = useCallback((part: number, action: string) => {
+    if (action !== 'increment' && action !== 'decrement') return;
+    runOnUI((direction: number) => {
+      'worklet';
+      if (layerLocked || !beginManipulation(part)) return;
+      if (part === HANDLE_ROTATION_PART) rotationSV.value = normaliseDegrees(rotationSV.value + direction * 15);
+      else scaleSV.value = Math.max(0.2, Math.min(5, scaleSV.value * (direction > 0 ? 1.1 : 1 / 1.1)));
+      finishManipulation(part, true);
+    })(action === 'increment' ? 1 : -1);
+  }, [layerLocked, beginManipulation, finishManipulation, scaleSV, rotationSV]);
+
+  const accessibilityActions = [{ name: 'increment' as const }, { name: 'decrement' as const }];
+  const accessibilityState = { disabled: layerLocked };
   const handleSize = 11;
   const halfHandle = handleSize / 2;
   const handleHitSlop = { top: 17, bottom: 17, left: 17, right: 17 };
@@ -156,18 +197,18 @@ export function SelectionHandles({
     borderColor: handleColor };
 
   return (
-    <Reanimated.View style={[StyleSheet.absoluteFill, animatedHandleStyle]} accessibilityLabel="Layer selection handles" accessibilityRole="adjustable" accessibilityHint="Drag a corner to resize; drag the top handle to rotate">
+    <Reanimated.View style={[StyleSheet.absoluteFill, animatedHandleStyle]} accessible={false}>
       <GestureDetector gesture={cornerPanTL}>
-        <Reanimated.View style={[handleBase, { top: -halfHandle, left: -halfHandle }, touchStyleTL]} hitSlop={handleHitSlop} accessibilityLabel="Resize handle, top left" accessibilityRole="adjustable" accessibilityHint="Drag to resize the layer" />
+        <Reanimated.View style={[handleBase, { top: -halfHandle, left: -halfHandle }, touchStyleTL]} hitSlop={handleHitSlop} accessible accessibilityLabel="Resize handle, top left" accessibilityRole="adjustable" accessibilityHint="Adjust to resize the layer" accessibilityState={accessibilityState} accessibilityActions={accessibilityActions} onAccessibilityAction={event => adjust(HANDLE_RESIZE_PARTS[0], event.nativeEvent.actionName)} />
       </GestureDetector>
       <GestureDetector gesture={cornerPanTR}>
-        <Reanimated.View style={[handleBase, { top: -halfHandle, right: -halfHandle }, touchStyleTR]} hitSlop={handleHitSlop} accessibilityLabel="Resize handle, top right" accessibilityRole="adjustable" accessibilityHint="Drag to resize the layer" />
+        <Reanimated.View style={[handleBase, { top: -halfHandle, right: -halfHandle }, touchStyleTR]} hitSlop={handleHitSlop} accessible accessibilityLabel="Resize handle, top right" accessibilityRole="adjustable" accessibilityHint="Adjust to resize the layer" accessibilityState={accessibilityState} accessibilityActions={accessibilityActions} onAccessibilityAction={event => adjust(HANDLE_RESIZE_PARTS[1], event.nativeEvent.actionName)} />
       </GestureDetector>
       <GestureDetector gesture={cornerPanBL}>
-        <Reanimated.View style={[handleBase, { bottom: -halfHandle, left: -halfHandle }, touchStyleBL]} hitSlop={handleHitSlop} accessibilityLabel="Resize handle, bottom left" accessibilityRole="adjustable" accessibilityHint="Drag to resize the layer" />
+        <Reanimated.View style={[handleBase, { bottom: -halfHandle, left: -halfHandle }, touchStyleBL]} hitSlop={handleHitSlop} accessible accessibilityLabel="Resize handle, bottom left" accessibilityRole="adjustable" accessibilityHint="Adjust to resize the layer" accessibilityState={accessibilityState} accessibilityActions={accessibilityActions} onAccessibilityAction={event => adjust(HANDLE_RESIZE_PARTS[2], event.nativeEvent.actionName)} />
       </GestureDetector>
       <GestureDetector gesture={cornerPanBR}>
-        <Reanimated.View style={[handleBase, { bottom: -halfHandle, right: -halfHandle }, touchStyleBR]} hitSlop={handleHitSlop} accessibilityLabel="Resize handle, bottom right" accessibilityRole="adjustable" accessibilityHint="Drag to resize the layer" />
+        <Reanimated.View style={[handleBase, { bottom: -halfHandle, right: -halfHandle }, touchStyleBR]} hitSlop={handleHitSlop} accessible accessibilityLabel="Resize handle, bottom right" accessibilityRole="adjustable" accessibilityHint="Adjust to resize the layer" accessibilityState={accessibilityState} accessibilityActions={accessibilityActions} onAccessibilityAction={event => adjust(HANDLE_RESIZE_PARTS[3], event.nativeEvent.actionName)} />
       </GestureDetector>
 
       <View
@@ -185,9 +226,13 @@ export function SelectionHandles({
         <Reanimated.View
           style={[handleBase, { top: -16 - halfHandle, left: '50%', marginLeft: -halfHandle }, touchStyleRot]}
           hitSlop={handleHitSlop}
+          accessible
           accessibilityLabel="Rotation handle"
           accessibilityRole="adjustable"
-          accessibilityHint="Drag to rotate the layer"
+          accessibilityHint="Adjust to rotate the layer in 15 degree steps"
+          accessibilityState={accessibilityState}
+          accessibilityActions={accessibilityActions}
+          onAccessibilityAction={event => adjust(HANDLE_ROTATION_PART, event.nativeEvent.actionName)}
         />
       </GestureDetector>
     </Reanimated.View>

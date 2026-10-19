@@ -1,11 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop, DockConstants } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
+import { AppIcon } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface ListingPreviewFooterProps {
   origin?: 'sell' | 'edit';
@@ -18,11 +20,12 @@ export function ListingPreviewFooter({
   onBack,
   bottomInset }: ListingPreviewFooterProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('preview');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const secondaryLabel = origin === 'sell'
-    ? 'Return to publish'
+    ? t('footer.returnToPublish')
     : origin === 'edit'
-    ? 'Return to save'
+    ? t('footer.returnToSave')
     : null;
 
   return (
@@ -30,12 +33,12 @@ export function ListingPreviewFooter({
       <Pressable
         style={styles.secondaryBtn}
         onPress={() => { haptics.press(); onBack(); }}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
         accessibilityRole="button"
-        accessibilityLabel="Back to edit"
+        accessibilityLabel={t('footer.backToEdit')}
       >
-        <Ionicons name="chevron-back" size={18} color={colors.textPrimary} />
-        <Text style={styles.secondaryText}>Back to edit</Text>
+        <AppIcon name="chevron-back" size={IconSize.sm} color="textPrimary" accessible={false} />
+        <Text style={styles.secondaryText}>{t('footer.backToEdit')}</Text>
       </Pressable>
 
       {secondaryLabel && (
@@ -78,7 +81,7 @@ function createStyles(colors: ThemeColors) {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    minHeight: 48 },
+    minHeight: DockConstants.secondaryButtonHeight },
   secondaryText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -87,10 +90,10 @@ function createStyles(colors: ThemeColors) {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
+    paddingVertical: Space.smMd,
     borderRadius: Radius.lg,
     backgroundColor: colors.brand,
-    minHeight: 48 },
+    minHeight: DockConstants.secondaryButtonHeight },
   primaryText: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,

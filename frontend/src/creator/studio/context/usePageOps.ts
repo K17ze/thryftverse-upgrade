@@ -6,11 +6,12 @@ import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 import { reflowOverlayTimeRanges } from '../../poster/timeline/TimelineDocOps';
 import { createStableId, makeStableId } from '../../../utils/createStableId';
 import { MAX_PAGES } from './constants';
+import { layerEditHistoryKey, type HistoryCoalescing } from '../../core/projectStore/history';
 
 export interface UsePageOpsOptions {
   document: CreatorDocument;
   setDocumentState: Dispatch<SetStateAction<CreatorDocument>>;
-  pushHistory: (doc: CreatorDocument, label: string) => void;
+  pushHistory: (doc: CreatorDocument, label: string, coalesce?: HistoryCoalescing) => void;
   setIsDirty: Dispatch<SetStateAction<boolean>>;
   setActivePageIndex: Dispatch<SetStateAction<number>>;
   setSelectedLayerId: Dispatch<SetStateAction<string | null>>;
@@ -45,7 +46,7 @@ export function usePageOps({
         pages: [...prev.pages, { id: `page_${Date.now()}`, layers: [] }],
         updatedAt: new Date().toISOString(),
       };
-      pushHistory(doc, 'Add page');
+      pushHistory(doc, 'Add page', false);
       setIsDirty(true);
       return doc;
     });
@@ -71,7 +72,7 @@ export function usePageOps({
       const newPages = [...prev.pages];
       newPages.splice(index + 1, 0, newPage);
       const doc = { ...prev, pages: newPages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Duplicate page');
+      pushHistory(doc, 'Duplicate page', false);
       setIsDirty(true);
       return doc;
     });
@@ -91,7 +92,7 @@ export function usePageOps({
         ...reflowOverlayTimeRanges(prev, { ...prev, pages: newPages }),
         updatedAt: new Date().toISOString(),
       };
-      pushHistory(doc, 'Reorder pages');
+      pushHistory(doc, 'Reorder pages', false);
       setIsDirty(true);
       return doc;
     });
@@ -105,7 +106,7 @@ export function usePageOps({
       if (!newPages[index]) return prev;
       newPages[index] = { ...newPages[index], durationMs };
       const doc = { ...prev, pages: newPages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Update duration');
+      pushHistory(doc, 'Update duration', JSON.stringify(['duration', prev.pages[index]?.id]));
       setIsDirty(true);
       return doc;
     });
@@ -121,7 +122,7 @@ export function usePageOps({
       const newPages = [...prev.pages];
       newPages.splice(clampedIndex, 0, page);
       const doc = { ...prev, pages: newPages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Insert page');
+      pushHistory(doc, 'Insert page', false);
       setIsDirty(true);
       return doc;
     });
@@ -137,8 +138,10 @@ export function usePageOps({
     label?: string,
   ) => {
     setDocumentState((prev) => {
+      const page = prev.pages[pageIndex];
+      if (!page?.layers.some((layer) => layer.id === layerId)) return prev;
       const doc = updateLayerInPage(prev, pageIndex, layerId, updates);
-      pushHistory(doc, label ?? 'Update layer on page');
+      pushHistory(doc, label ?? 'Update layer on page', layerEditHistoryKey(page.id, layerId, updates));
       setIsDirty(true);
       return doc;
     });
@@ -152,7 +155,7 @@ export function usePageOps({
         pages: prev.pages.filter((_, i) => i !== index),
         updatedAt: new Date().toISOString(),
       };
-      pushHistory(doc, 'Remove page');
+      pushHistory(doc, 'Remove page', false);
       setIsDirty(true);
       return doc;
     });

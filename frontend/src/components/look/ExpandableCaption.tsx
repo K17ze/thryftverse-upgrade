@@ -4,6 +4,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface ExpandableCaptionProps {
   text: string;
@@ -21,6 +22,7 @@ function ExpandableCaptionImpl({
   const { colors } = useAppTheme();
   const styles = useCaptionStyles(colors);
   const haptic = useHaptic();
+  const { t } = useAppTranslation('looks');
   const [expanded, setExpanded] = useState(false);
   const isLong = text.length > longThreshold;
 
@@ -37,7 +39,7 @@ function ExpandableCaptionImpl({
       onPress={handleToggle}
       disabled={!isLong}
       accessibilityRole={isLong ? 'button' : undefined}
-      accessibilityLabel={expanded ? 'Collapse caption' : 'Expand caption'}
+      accessibilityLabel={expanded ? t('detail.collapseCaption') : t('detail.expandCaption')}
     >
       <Text
         style={styles.caption}
@@ -47,7 +49,7 @@ function ExpandableCaptionImpl({
       </Text>
       {isLong && (
         <Text style={styles.captionToggle}>
-          {expanded ? 'Less' : 'More'}
+          {expanded ? t('detail.less') : t('detail.more')}
         </Text>
       )}
     </Pressable>

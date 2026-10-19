@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: Space.xsSm,
     alignItems: 'center',
   },
   badge: {

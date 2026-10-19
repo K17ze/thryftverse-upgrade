@@ -24,6 +24,7 @@ import type { Redis } from "ioredis";
 import { registerUserRoutes } from "./users.js";
 import { registerListingInteractionRoutes } from "./listings.js";
 import { registerChatRoutes } from "./chat.js";
+import { registerUgcReportRoutes } from "./ugcReports.js";
 import { recordConsumerReport } from "../lib/safetyCaseService.js";
 import { getRedisClient } from "../lib/redisClient.js";
 
@@ -657,6 +658,148 @@ test("GET /users/me/reports requires auth", async () => {
 // ════════════════════════════════════════════════════════════════════════════
 //  recordConsumerReport — transaction integrity
 // ════════════════════════════════════════════════════════════════════════════
+
+// ════════════════════════════════════════════════════════════════════════════
+//  Evidence forwarding — evidence_uris must reach the persisted report, not
+//  be silently stripped by the body schema.
+// ════════════════════════════════════════════════════════════════════════════
+
+const EVIDENCE = [
+  "https://cdn.example.com/media/ev1.jpg",
+  "https://cdn.example.com/media/ev2.jpg",
+];
+
+test("POST /users/:userId/report folds evidence_uris into the persisted details", async () => {
+  const db = createMockDb((text, params) => {
+    if (/FROM users WHERE id = \$1/i.test(text)) {
+      return rows([{ username: "other", display_name: "Other" }]);
+    }
+    if (/INSERT INTO user_reports/i.test(text)) return empty();
+    if (/INSERT INTO safety_notices/i.test(text)) return noticeRowFromParams(params);
+    return empty();
+  });
+  const app = await buildUsersApp(db);
+  try {
+    const res = await app.inject({
+      method: "POST",
+      url: `/users/${OTHER}/report`,
+      headers: auth,
+      payload: {
+        reason: "scam",
+        details: "Asked me to pay off-platform",
+        evidence_uris: EVIDENCE,
+      },
+    });
+    assert.equal(res.statusCode, 201);
+    const reportInsert = db.calls.find((c) => /INSERT INTO user_reports/i.test(c.text));
+    assert.ok(reportInsert);
+    const details = String(reportInsert!.params[4]);
+    assert.ok(details.includes("Asked me to pay off-platform"));
+    assert.ok(details.includes(`Evidence: ${EVIDENCE[0]}`));
+    assert.ok(details.includes(`Evidence: ${EVIDENCE[1]}`));
+  } finally {
+    await app.close();
+  }
+});
+
+test("POST /listings/:listingId/report carries evidence_uris in the notice snapshot", async () => {
+  const db = createMockDb((text, params) => {
+    if (/FROM listings WHERE id = \$1/i.test(text)) {
+      return rows([{ seller_id: OTHER, title: "Vintage tee", status: "active" }]);
+    }
+    if (/INSERT INTO listing_reports/i.test(text)) return empty();
+    if (/INSERT INTO safety_notices/i.test(text)) return noticeRowFromParams(params);
+    return empty();
+  });
+  const app = await buildListingsApp(db);
+  try {
+    const res = await app.inject({
+      method: "POST",
+      url: `/listings/${LISTING}/report`,
+      headers: auth,
+      payload: {
+        reason: "counterfeit",
+        details: "Fake logo stitching",
+        evidence_uris: EVIDENCE,
+      },
+    });
+    assert.equal(res.statusCode, 201);
+    // details stays author text only — listing_reports.details is
+    // CHECK-constrained to 500 chars, so URIs ride the JSONB snapshot.
+    const reportInsert = db.calls.find((c) => /INSERT INTO listing_reports/i.test(c.text));
+    assert.ok(reportInsert);
+    assert.equal(reportInsert!.params[4], "Fake logo stitching");
+    const snapshot = JSON.parse(noticeInserts(db)[0].params[5] as string);
+    assert.deepEqual(snapshot.evidenceUris, EVIDENCE);
+  } finally {
+    await app.close();
+  }
+});
+
+test("POST /ugc/reports persists evidence as rows, never folded into details", async () => {
+  const db = createMockDb((text, params) => {
+    if (/FROM posters WHERE id = \$1/i.test(text)) {
+      return rows([{ author_id: OTHER }]);
+    }
+    if (/FROM media_assets/i.test(text)) {
+      return rows(
+        EVIDENCE.map((uri, i) => ({
+          id: `masset_ev${i}`,
+          owner_id: ME,
+          status: "integrity_verified",
+          original_object_url: uri,
+          canonical_url: null,
+        })),
+      );
+    }
+    if (/INSERT INTO ugc_reports/i.test(text)) return rows([{ id: "ugcrpt_1" }]);
+    if (/INSERT INTO ugc_report_evidence/i.test(text)) return rows([{ id: params[0] }]);
+    if (/INSERT INTO safety_notices/i.test(text)) return noticeRowFromParams(params);
+    return empty();
+  });
+  const app = Fastify();
+  addAuthHook(app);
+  registerUgcReportRoutes({
+    app,
+    db: db as unknown as Pool,
+    resolveAuthenticatedUserId: (request) => request.authUser?.userId ?? ME,
+  });
+  await app.ready();
+  try {
+    const res = await app.inject({
+      method: "POST",
+      url: "/ugc/reports",
+      headers: auth,
+      payload: {
+        subjectType: "poster",
+        subjectId: "poster-1",
+        reason: "inappropriate",
+        details: "NSFW poster",
+        evidence_uris: EVIDENCE,
+      },
+    });
+    assert.equal(res.statusCode, 201);
+    const reportInsert = db.calls.find((c) => /INSERT INTO ugc_reports/i.test(c.text));
+    assert.ok(reportInsert);
+    // details carries only the reporter's note — evidence is a separate field.
+    assert.equal(reportInsert!.params[6], "NSFW poster");
+    const evidenceInserts = db.calls.filter((c) =>
+      /INSERT INTO ugc_report_evidence/i.test(c.text),
+    );
+    assert.equal(evidenceInserts.length, EVIDENCE.length);
+    EVIDENCE.forEach((uri, i) => {
+      assert.equal(evidenceInserts[i].params[3], uri);
+      assert.equal(evidenceInserts[i].params[4], `masset_ev${i}`);
+    });
+    const body = res.json() as { evidence: Array<{ uri: string; mediaAssetId: string }> };
+    assert.deepEqual(
+      body.evidence.map((e) => e.uri),
+      EVIDENCE,
+    );
+  } finally {
+    await app.close();
+  }
+});
 
 test("recordConsumerReport rolls back when the report insert fails", async () => {
   const db = createMockDb((text) => {

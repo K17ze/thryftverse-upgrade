@@ -26,7 +26,9 @@ import {
   Radius,
   Stroke,
   FontFamily,
-  FontSize } from '../../../theme/designTokens';
+  FontSize,
+  HitSlop
+} from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
@@ -149,7 +151,7 @@ export function AIEffectBrowserSheet({
             style={styles.closeBtn}
             accessibilityLabel="Close effects browser"
             accessibilityHint="Closes the effect browser sheet"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
           </PressScale>
@@ -301,7 +303,7 @@ function useSheetStyles(colors: ThemeColors) {
         selectionMeta: {
           paddingHorizontal: Space.md,
           paddingBottom: Space.sm,
-          gap: 2 } as ViewStyle,
+          gap: Space.xxs } as ViewStyle,
         selectionHeading: {
           flexDirection: 'row',
           alignItems: 'center',
@@ -313,7 +315,7 @@ function useSheetStyles(colors: ThemeColors) {
           fontSize: FontSize.bodyLarge } as ViewStyle,
         capabilityBadge: {
           paddingHorizontal: Space.sm,
-          paddingVertical: 2,
+          paddingVertical: Space.xxs,
           borderRadius: Radius.sm,
           borderWidth: Stroke.hairline } as ViewStyle,
         capabilityBadgeText: {

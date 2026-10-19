@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { IconGrammar } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { CreatorPage } from '../../core/projectStore/composition';
 import type { useHaptic } from '../../../hooks/useHaptic';
 
@@ -71,6 +72,7 @@ export function PosterPageSegments({
   pageCount,
   handleAddFrame,
 }: PosterPageSegmentsProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <View style={[styles.pageSegmentsContainer, { top: topInset + 6 }]}>
       <View style={styles.pageSegmentsRow}>
@@ -80,8 +82,8 @@ export function PosterPageSegments({
             onPress={() => goToPage(i)}
             onLongPress={() => { haptic.medium(); setPageMenuIndex(i); }}
             style={styles.pageSegmentTarget}
-            accessibilityLabel={`Frame ${i + 1}`}
-            accessibilityHint="Switches to this frame. Long press for frame options."
+            accessibilityLabel={t('composer.frameLabel', { index: i + 1 })}
+            accessibilityHint={t('composer.frameHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: i === activePageIndex }}
             hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
@@ -92,7 +94,9 @@ export function PosterPageSegments({
                   styles.pageSegmentFill,
                   {
                     flex: i === activePageIndex ? 1 : 0,
-                    backgroundColor: i <= activePageIndex ? colors.textSecondary : colors.border,
+                    // Scrim fill — solid white for visited/active; the
+                    // translucent track shows through for upcoming frames.
+                    backgroundColor: i <= activePageIndex ? colors.scrimTextPrimary : 'transparent',
                   },
                 ]}
               />
@@ -104,11 +108,11 @@ export function PosterPageSegments({
           <PressScale
             onPress={handleAddFrame}
             style={styles.pageSegmentAdd}
-            accessibilityLabel="Add frame"
-            accessibilityHint="Adds a new frame to the story"
+            accessibilityLabel={t('composer.addFrame')}
+            accessibilityHint={t('composer.addFrameHint')}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Ionicons name="add" size={IconGrammar.metadata} color={colors.textSecondary} />
+            <Ionicons name="add" size={IconGrammar.metadata} color={colors.scrimTextSecondary} />
           </PressScale>
         )}
       </View>

@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
+import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
 import {
@@ -1014,6 +1015,238 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
     };
 
     return { ok: true, overview };
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // GET /seller/hub — flat to-do contract for the seller-hub "tasks" rail.
+  //
+  // /seller-hub/overview is the full seller OS aggregate; this endpoint is
+  // the lightweight shape the hub to-do engine reads: orders awaiting
+  // dispatch + the real contractual deadline, offers awaiting response,
+  // 30-day settled sales, and the live inventory count. Every field is
+  // computed from the same tables the overview reads (orders,
+  // listing_offers, listings, seller_trust) so the two surfaces can never
+  // disagree.
+  // ════════════════════════════════════════════════════════════════════════
+  app.get('/seller/hub', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.authUser) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const sellerId = request.authUser.userId;
+
+    const [shipResult, offersResult, salesResult, listingsResult] = await Promise.all([
+      // Orders awaiting dispatch + the earliest real deadline. The deadline
+      // is per-order: dispatch base (paid_at, or the holiday return date
+      // when the order was paid inside the away window — same rebase the
+      // v2 overview uses, so a pause never excuses a deadline already
+      // running) + the seller's ship_within_days (default 3). MIN picks
+      // the soonest contractual deadline, not just the oldest order.
+      readDb.query<{ count: string; oldest_deadline: string | null }>(
+        `
+        SELECT
+          COUNT(*) AS count,
+          MIN(
+            CASE
+              WHEN u.holiday_mode_until IS NOT NULL
+                   AND o.paid_at <= u.holiday_mode_until
+                   AND (u.holiday_mode_since IS NULL
+                        OR o.paid_at >= u.holiday_mode_since)
+              THEN u.holiday_mode_until
+              ELSE o.paid_at
+            END
+            + COALESCE(st.ship_within_days, 3) * INTERVAL '1 day'
+          )::text AS oldest_deadline
+        FROM orders o
+        LEFT JOIN users u ON u.id = o.seller_id
+        LEFT JOIN seller_trust st ON st.user_id = o.seller_id
+        WHERE o.seller_id = $1 AND o.status = 'paid' AND o.paid_at IS NOT NULL
+      `,
+        [sellerId],
+      ),
+      // Offers awaiting a seller response — pending and not yet expired,
+      // the same predicate the overview's respond_offer task uses.
+      readDb.query<{ count: string }>(
+        `
+        SELECT COUNT(*) AS count
+        FROM listing_offers
+        WHERE seller_id = $1 AND status = 'pending' AND expires_at > NOW()
+      `,
+        [sellerId],
+      ),
+      // 30-day settled sales — revenue is subtotal_gbp on paid-settled
+      // orders (never listings' asking price), matching businessPulse.
+      readDb.query<{ revenue: string | null; orders: string }>(
+        `
+        SELECT
+          COALESCE(SUM(subtotal_gbp), 0)::text AS revenue,
+          COUNT(*) AS orders
+        FROM orders
+        WHERE seller_id = $1
+          AND status IN ('paid', 'shipped', 'delivered', 'completed')
+          AND paid_at >= NOW() - INTERVAL '30 days'
+      `,
+        [sellerId],
+      ),
+      readDb.query<{ count: string }>(
+        `SELECT COUNT(*) AS count FROM listings WHERE seller_id = $1 AND status = 'active'`,
+        [sellerId],
+      ),
+    ]);
+
+    const oldestDeadlineRaw = shipResult.rows[0]?.oldest_deadline ?? null;
+    const oldestDeadlineDate = oldestDeadlineRaw ? new Date(oldestDeadlineRaw) : null;
+
+    return {
+      ok: true,
+      toShip: {
+        count: parseInt(shipResult.rows[0]?.count ?? '0', 10) || 0,
+        // Normalise Postgres ::text to ISO-8601; an unparseable value
+        // degrades to null rather than a client-side date-parse throw.
+        oldestDeadline:
+          oldestDeadlineDate && !Number.isNaN(oldestDeadlineDate.getTime())
+            ? oldestDeadlineDate.toISOString()
+            : null,
+      },
+      offersPending: parseInt(offersResult.rows[0]?.count ?? '0', 10) || 0,
+      salesSummary30d: {
+        revenueGbp:
+          Math.round((parseFloat(salesResult.rows[0]?.revenue ?? '0') || 0) * 100) / 100,
+        orderCount: parseInt(salesResult.rows[0]?.orders ?? '0', 10) || 0,
+      },
+      listingsActive: parseInt(listingsResult.rows[0]?.count ?? '0', 10) || 0,
+    };
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // GET /seller/analytics/summary?days=30 — traffic + sales with a
+  // previous-period comparison for the seller analytics surface.
+  //
+  // Views/watchers are real rows in `interactions` (the canonical
+  // engagement ledger — same source /sellers/:sellerId/analytics and the
+  // overview's opportunities block read):
+  //   views    = action IN ('view', 'qualified_detail_view')
+  //   watchers = action IN ('save', 'wishlist') — bookmark intent
+  // Orders/revenue are settled order facts (paid_at window). The previous
+  // period is the same-length window immediately before; changePct is null
+  // when the previous period had zero volume (no fabricated baselines).
+  // ════════════════════════════════════════════════════════════════════════
+  app.get('/seller/analytics/summary', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.authUser) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const sellerId = request.authUser.userId;
+    const querySchema = z.object({
+      days: z.coerce.number().int().min(1).max(365).default(30),
+    });
+    const { days } = querySchema.parse(request.query ?? {});
+
+    const now = new Date();
+    const currentStart = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const previousStart = new Date(now.getTime() - 2 * days * 24 * 60 * 60 * 1000);
+
+    const [engagementResult, ordersResult] = await Promise.all([
+      readDb.query<{
+        views_cur: string;
+        views_prev: string;
+        watchers_cur: string;
+        watchers_prev: string;
+      }>(
+        `
+        SELECT
+          COUNT(i.id) FILTER (
+            WHERE i.action IN ('view', 'qualified_detail_view')
+              AND i.created_at >= $2
+          ) AS views_cur,
+          COUNT(i.id) FILTER (
+            WHERE i.action IN ('view', 'qualified_detail_view')
+              AND i.created_at >= $3 AND i.created_at < $2
+          ) AS views_prev,
+          COUNT(i.id) FILTER (
+            WHERE i.action IN ('save', 'wishlist')
+              AND i.created_at >= $2
+          ) AS watchers_cur,
+          COUNT(i.id) FILTER (
+            WHERE i.action IN ('save', 'wishlist')
+              AND i.created_at >= $3 AND i.created_at < $2
+          ) AS watchers_prev
+        FROM interactions i
+        JOIN listings l ON l.id = i.listing_id
+        WHERE l.seller_id = $1 AND l.status != 'deleted'
+          AND i.created_at >= $3 AND i.created_at < $4
+      `,
+        [sellerId, currentStart, previousStart, now],
+      ),
+      readDb.query<{
+        orders_cur: string;
+        orders_prev: string;
+        revenue_cur: string | null;
+        revenue_prev: string | null;
+      }>(
+        `
+        SELECT
+          COUNT(*) FILTER (WHERE paid_at >= $2) AS orders_cur,
+          COUNT(*) FILTER (WHERE paid_at >= $3 AND paid_at < $2) AS orders_prev,
+          COALESCE(SUM(subtotal_gbp) FILTER (WHERE paid_at >= $2), 0)::text AS revenue_cur,
+          COALESCE(SUM(subtotal_gbp) FILTER (WHERE paid_at >= $3 AND paid_at < $2), 0)::text AS revenue_prev
+        FROM orders
+        WHERE seller_id = $1
+          AND status IN ('paid', 'shipped', 'delivered', 'completed')
+          AND paid_at IS NOT NULL
+          AND paid_at >= $3 AND paid_at < $4
+      `,
+        [sellerId, currentStart, previousStart, now],
+      ),
+    ]);
+
+    const engagement = engagementResult.rows[0] ?? {
+      views_cur: '0', views_prev: '0', watchers_cur: '0', watchers_prev: '0',
+    };
+    const orders = ordersResult.rows[0] ?? {
+      orders_cur: '0', orders_prev: '0', revenue_cur: '0', revenue_prev: '0',
+    };
+
+    const toCount = (v: string | null | undefined) => parseInt(v ?? '0', 10) || 0;
+    const toMoney = (v: string | null | undefined) =>
+      Math.round((parseFloat(v ?? '0') || 0) * 100) / 100;
+    // Period-over-period % change; null when the previous period was zero
+    // (no meaningful baseline), clamped to ±999 like businessPulse.
+    const pctChange = (cur: number, prev: number): number | null =>
+      prev > 0
+        ? Math.min(Math.max(Math.round(((cur - prev) / prev) * 1000) / 10, -999), 999)
+        : null;
+
+    const current = {
+      views: toCount(engagement.views_cur),
+      watchers: toCount(engagement.watchers_cur),
+      orders: toCount(orders.orders_cur),
+      revenueGbp: toMoney(orders.revenue_cur),
+    };
+    const previous = {
+      views: toCount(engagement.views_prev),
+      watchers: toCount(engagement.watchers_prev),
+      orders: toCount(orders.orders_prev),
+      revenueGbp: toMoney(orders.revenue_prev),
+    };
+
+    return {
+      ok: true,
+      days,
+      generatedAt: now.toISOString(),
+      period: { start: currentStart.toISOString(), endExclusive: now.toISOString() },
+      previousPeriod: { start: previousStart.toISOString(), endExclusive: currentStart.toISOString() },
+      current,
+      previous,
+      changePct: {
+        views: pctChange(current.views, previous.views),
+        watchers: pctChange(current.watchers, previous.watchers),
+        orders: pctChange(current.orders, previous.orders),
+        revenueGbp: pctChange(current.revenueGbp, previous.revenueGbp),
+      },
+    };
   });
 
   // ════════════════════════════════════════════════════════════════════════

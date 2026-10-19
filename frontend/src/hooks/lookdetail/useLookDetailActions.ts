@@ -9,6 +9,7 @@ import { planPublishedVideoSave, type PublishedVideoSource } from './publishedVi
 import { useHaptic } from '../useHaptic';
 import { useToast } from '../../context/ToastContext';
 import { useAnalyticsEvent } from '../useAnalyticsEvent';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Sentry } from '../../platform/monitoring';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -73,6 +74,7 @@ export function useLookDetailActions({
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('looks');
   const analyticsEvent = useAnalyticsEvent();
 
   const [overflowVisible, setOverflowVisible] = useState(false);
@@ -95,14 +97,14 @@ export function useLookDetailActions({
     }
     try {
       await Share.share({
-        title: 'Thryftverse Look',
+        title: t('hooks.shareTitle'),
         message: look?.caption
-          ? `${look.caption}\n\nLook ID: ${look?.id}`
-          : `View this Look on Thryftverse.\n\nLook ID: ${look?.id}` });
+          ? t('hooks.shareMessageCaption', { caption: look.caption, id: look?.id })
+          : t('hooks.shareMessage', { id: look?.id }) });
     } catch {
       // Share failed or was dismissed — no feedback needed unless it's a real error
     }
-  }, [haptic, look, analyticsEvent]);
+  }, [haptic, look, t, analyticsEvent]);
 
   // Getting the creator's own video back onto their device. The row is offered
   // only when the plan right here accepts the Look, and the outcome is whatever
@@ -141,30 +143,30 @@ export function useLookDetailActions({
       });
       if (result.ok) {
         haptic.medium();
-        show('Saved to camera roll', 'success');
+        show(t('hooks.savedCameraRoll'), 'success');
         return;
       }
       if (result.cause === 'permission_denied') {
-        show('Allow photo access to save', 'info');
+        show(t('hooks.allowPhotoAccess'), 'info');
         return;
       }
       if (result.cause === 'playlist_only') {
         // Reachable only if the row and the plan ever disagree; they read the
         // same rules, so this is a backstop and it still says what happened.
-        show('Save unavailable for this video', 'info');
+        show(t('hooks.saveUnavailable'), 'info');
         return;
       }
       Sentry.captureException?.(new Error(`look video save ${result.cause}: ${result.detail ?? 'no detail'}`));
-      show('Could not save this video', 'error');
+      show(t('hooks.saveFailed'), 'error');
     } catch (error) {
       Sentry.captureException?.(error);
-      show('Could not save this video', 'error');
+      show(t('hooks.saveFailed'), 'error');
     } finally {
       saveVideoRunning.current = false;
       setSaveVideoBusy(false);
       setOverflowVisible(false);
     }
-  }, [look, saveSource, isOwner, haptic, show]);
+  }, [look, saveSource, isOwner, haptic, show, t]);
 
   const handleEdit = useCallback(() => {
     if (!look || !isOwner) return;
@@ -184,7 +186,7 @@ export function useLookDetailActions({
   const handleRecreate = useCallback(() => {
     if (!look) return;
     if (!currentUserId) {
-      show('Sign in to recreate looks', 'info');
+      show(t('hooks.signInRecreate'), 'info');
       navigation.navigate('Login');
       return;
     }
@@ -194,7 +196,7 @@ export function useLookDetailActions({
       type: 'look',
       sourceDocumentId: look.id,
       sourceMode: 'remix' });
-  }, [look, currentUserId, navigation, haptic, show]);
+  }, [look, currentUserId, navigation, haptic, show, t]);
 
   // Repost — lightweight re-publish with attribution to the original creator.
   // Creates a new look owned by the reposter that references the source via
@@ -202,13 +204,13 @@ export function useLookDetailActions({
   const handleRepost = useCallback(async () => {
     if (!look) return;
     if (!currentUserId) {
-      show('Sign in to repost looks', 'info');
+      show(t('hooks.signInRepost'), 'info');
       navigation.navigate('Login');
       return;
     }
     if (repostRunning.current) return; // the ref is the gate; the state is the row
     if (isOwner) {
-      show('You can\'t repost your own look', 'info');
+      show(t('hooks.cantRepostOwn'), 'info');
       return;
     }
     repostRunning.current = true;
@@ -216,11 +218,11 @@ export function useLookDetailActions({
     setRepostBusy(true);
     try {
       const res = await repostLookOnApi(look.id);
-      if (res.ok) {
-        show('Reposted to your profile', 'success');
-      }
+      // A resolved !ok is a refused repost, not a success — say so; a silent
+      // close would leave the person believing the repost landed.
+      show(res.ok ? t('hooks.reposted') : t('hooks.repostFailed'), res.ok ? 'success' : 'error');
     } catch {
-      show('Unable to repost this look', 'error');
+      show(t('hooks.repostFailed'), 'error');
     } finally {
       // The sheet carries the in-flight row, so it stays open until the result
       // is known and closes when the toast is what the person needs to read.
@@ -228,7 +230,7 @@ export function useLookDetailActions({
       setRepostBusy(false);
       setOverflowVisible(false);
     }
-  }, [look, currentUserId, isOwner, haptic, show, navigation]);
+  }, [look, currentUserId, isOwner, haptic, show, t, navigation]);
 
   const handleReport = useCallback(() => {
     if (!look?.id) return;
@@ -244,20 +246,20 @@ export function useLookDetailActions({
     setOverflowVisible(false);
     setConfirmSheet({
       visible: true,
-      title: 'Delete look',
-      message: 'This look will be permanently removed. This action cannot be undone.',
-      confirmLabel: 'Delete',
+      title: t('hooks.deleteTitle'),
+      message: t('hooks.deleteMessage'),
+      confirmLabel: t('common:buttons.delete'),
       variant: 'danger',
       onConfirm: async () => {
         try {
           await deleteLookOnApi(look.id);
-          show('Look deleted', 'success');
+          show(t('hooks.deleted'), 'success');
           navigation.goBack();
         } catch {
-          show('Unable to delete look', 'error');
+          show(t('hooks.deleteFailed'), 'error');
         }
       } });
-  }, [look, isOwner, show, navigation]);
+  }, [look, isOwner, show, t, navigation]);
 
   const handleCreatorPress = useCallback(() => {
     if (!look?.creator?.id) return;

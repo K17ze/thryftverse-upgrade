@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control } from '../../theme/designTokens';
+import { Space, Radius, FontFamily, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import type { AutocompleteSuggestion } from '../../services/searchAutocompleteApi';
 import { haptics } from '../../utils/haptics';
+import { AppIcon } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface TagInputWithSuggestionsProps {
   tags: string[];
@@ -54,12 +55,12 @@ function TagInputWithSuggestions({
     ({ item }) => (
       <Pressable
         style={({ pressed }) => [styles.tagSuggestionRow, pressed && { opacity: 0.6 }]}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        hitSlop={HitSlop.around(IconSize.sm)}
         onPress={() => onSuggestionPick(item)}
         accessibilityRole="button"
         accessibilityLabel={`Add tag ${item.query}`}
       >
-        <Ionicons name="bag-handle-outline" size={16} color={colors.textMuted} aria-hidden={true} />
+        <AppIcon name="bag-handle-outline" size={IconSize.sm} color="textMuted" accessible={false} />
         <Text style={[styles.tagSuggestionText, { color: colors.textPrimary }]} numberOfLines={1}>
           {item.query}
         </Text>
@@ -74,8 +75,8 @@ function TagInputWithSuggestions({
         {tags.map((tag) => (
           <View key={tag} style={[styles.tagChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text style={[styles.tagText, { color: colors.brand }]}>#{tag}</Text>
-            <Pressable onPress={() => onRemoveTag(tag)} hitSlop={8} style={({ pressed }) => pressed && { opacity: 0.5 }} accessibilityRole="button" accessibilityLabel={`Remove tag ${tag}`}>
-              <Ionicons name="close" size={12} color={colors.textMuted} aria-hidden={true} />
+            <Pressable onPress={() => onRemoveTag(tag)} hitSlop={{ top: HitSlop.around(IconSize.micro), bottom: HitSlop.around(IconSize.micro), left: 8, right: 8 }} style={({ pressed }) => pressed && { opacity: 0.5 }} accessibilityRole="button" accessibilityLabel={`Remove tag ${tag}`}>
+              <AppIcon name="close" size={IconSize.micro} color="textMuted" accessible={false} />
             </Pressable>
           </View>
         ))}
@@ -164,7 +165,7 @@ const styles = StyleSheet.create({
   tagSuggestionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: Control.row,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,
     gap: Space.sm },

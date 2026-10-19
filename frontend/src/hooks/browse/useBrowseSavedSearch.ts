@@ -2,6 +2,9 @@ import { useCallback } from 'react';
 
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../context/ToastContext';
+// Side-effect import: initializes i18next for namespaced copy in the toast.
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface UseBrowseSavedSearchOptions {
   searchQuery?: string;
@@ -24,14 +27,24 @@ export function useBrowseSavedSearch({
   const addSavedSearch = useStore((state) => state.addSavedSearch);
   const savedSearches = useStore((state) => state.savedSearches);
   const { show } = useToast();
+  const { t } = useAppTranslation('browse');
 
   // Save search — only available when there's a query or category to save
   const saveSearchLabel = searchQuery || title;
+  const savedCategory = categoryId !== 'search' && categoryId !== 'all' ? categoryId : undefined;
+  // Truthful saved-state: the pill only reports "Saved" when a stored search
+  // matches the FULL live selection — query + every filter dimension +
+  // sort + category. Comparing a subset would tell the user a search is
+  // saved while silently dropping their price bounds or sort choice.
   const isCurrentSaved = savedSearches.some(
     (s) => s.query === saveSearchLabel &&
     s.filters.brands.join(',') === browseFilters.brands.join(',') &&
     s.filters.sizes.join(',') === browseFilters.sizes.join(',') &&
-    s.filters.condition === browseFilters.condition
+    s.filters.condition === browseFilters.condition &&
+    s.filters.sort === browseFilters.sort &&
+    (s.filters.minPrice ?? null) === browseFilters.priceMin &&
+    (s.filters.maxPrice ?? null) === browseFilters.priceMax &&
+    (s.filters.category ?? undefined) === savedCategory
   );
 
   const handleSaveSearch = useCallback(() => {
@@ -43,10 +56,12 @@ export function useBrowseSavedSearch({
         sizes: browseFilters.sizes,
         condition: browseFilters.condition,
         sort: browseFilters.sort,
-        category: categoryId !== 'search' && categoryId !== 'all' ? categoryId : undefined },
+        minPrice: browseFilters.priceMin ?? undefined,
+        maxPrice: browseFilters.priceMax ?? undefined,
+        category: savedCategory },
       alertsEnabled: true });
-    show("Search saved — you'll be notified of new matches", 'success');
-  }, [saveSearchLabel, browseFilters, categoryId, addSavedSearch, show]);
+    show(t('filterBar.savedToast'), 'success');
+  }, [saveSearchLabel, browseFilters, savedCategory, addSavedSearch, show, t]);
 
   return { saveSearchLabel, isCurrentSaved, handleSaveSearch };
 }

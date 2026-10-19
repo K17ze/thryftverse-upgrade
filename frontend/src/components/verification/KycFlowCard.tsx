@@ -1,72 +1,105 @@
 import React from 'react';
-import { VerificationFlowCard } from './VerificationFlowCard';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { useAppTheme } from '../../theme/ThemeContext';
+import { Radius, Space, Stroke } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
 import { KycIdentityStep } from './KycIdentityStep';
-import { KycDocumentStep } from './KycDocumentStep';
 import { KycReviewStep } from './KycReviewStep';
-import { kycStepTitle } from '../../domain/verification';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { isKycIdentityFormComplete, kycStepKey } from '../../domain/verification';
 import type { UseKycFlowResult } from '../../hooks/verification/useKycFlow';
 
+const MIN_TOUCH_TARGET = 44;
+
 export interface KycFlowCardProps {
-  /** The KYC flow hook result — step machine, fields, upload + submit wiring. */
   flow: UseKycFlowResult;
 }
 
 /**
- * The identity-verification flow card. Rendered only when the flow step is
- * not 'status' (the screen guards this); dispatches to the step body.
+ * Embedded identity-verification card for the Verification hub screen.
+ * Two honest steps — your details → review — before handing off to the
+ * provider's hosted capture. There is no document step: the provider
+ * collects the document and selfie itself, so a local upload step would
+ * collect PII that never reaches the KYC case.
  */
 export function KycFlowCard({ flow }: KycFlowCardProps) {
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('verification');
+
+  if (flow.step === 'status') return null;
+
   return (
-    <VerificationFlowCard
-      title={kycStepTitle(flow.step)}
-      onClose={flow.cancel}
-      closeAccessibilityLabel="Cancel verification"
-      closeAccessibilityHint="Cancels the verification process and returns to status screen"
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+        },
+      ]}
     >
-      {flow.step === 'identity' ? (
+      <View style={styles.header}>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>
+          {t(kycStepKey(flow.step))}
+        </Text>
+        <Pressable
+          onPress={flow.cancel}
+          style={styles.closeButton}
+          accessibilityRole="button"
+          accessibilityLabel={t('kyc.cancelA11y')}
+          accessibilityHint={t('kyc.cancelA11yHint')}
+        >
+          <AppIcon name="close" size="md" color={colors.textMuted} />
+        </Pressable>
+      </View>
+
+      {flow.step === 'identity' && (
         <KycIdentityStep
           fullName={flow.fullName}
-          onFullNameChange={flow.setFullName}
           dob={flow.dob}
+          onFullNameChange={flow.setFullName}
           onDobChange={flow.setDob}
-          addressLine={flow.addressLine}
-          onAddressLineChange={flow.setAddressLine}
-          city={flow.city}
-          onCityChange={flow.setCity}
-          postcode={flow.postcode}
-          onPostcodeChange={flow.setPostcode}
-          onContinue={flow.continueToDocument}
+          onNext={flow.continueToReview}
+          canProceed={isKycIdentityFormComplete({ fullName: flow.fullName, dob: flow.dob })}
         />
-      ) : null}
+      )}
 
-      {flow.step === 'document' ? (
-        <KycDocumentStep
-          documentType={flow.documentType}
-          onSelectDocumentType={flow.setDocumentType}
-          documentUri={flow.documentUri}
-          isUploading={flow.isUploadingDocument}
-          onPickDocument={flow.pickDocument}
-          onTakePhoto={flow.takeDocumentPhoto}
-          onRemoveDocument={flow.removeDocument}
-          onBack={flow.backToIdentity}
-          onContinue={flow.continueToReview}
-        />
-      ) : null}
-
-      {flow.step === 'review' ? (
+      {flow.step === 'review' && (
         <KycReviewStep
           fullName={flow.fullName}
           dob={flow.dob}
-          addressLine={flow.addressLine}
-          city={flow.city}
-          postcode={flow.postcode}
-          documentType={flow.documentType}
-          documentUri={flow.documentUri}
           isSubmitting={flow.isSubmitting}
-          onBack={flow.backToDocument}
           onSubmit={flow.submit}
+          onBack={flow.backToIdentity}
         />
-      ) : null}
-    </VerificationFlowCard>
+      )}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: Radius.lg,
+    borderWidth: Stroke.standard,
+    padding: Space.lg,
+    gap: Space.md,
+    marginBottom: Space.md,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  title: {
+    fontFamily: TypographyV2.sectionTitle.fontFamily,
+    fontSize: TypographyV2.sectionTitle.size,
+    lineHeight: TypographyV2.sectionTitle.lineHeight,
+  },
+  closeButton: {
+    minWidth: MIN_TOUCH_TARGET,
+    minHeight: MIN_TOUCH_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

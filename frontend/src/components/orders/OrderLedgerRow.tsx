@@ -1,10 +1,12 @@
-import React, { memo } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize, type IoniconsGlyphName } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   normaliseOrderStatus,
   humaniseStatus,
@@ -14,7 +16,9 @@ import {
   needsAction,
   type OrderRole,
 } from './orderCapabilities';
-import { formatShortDate } from '../../utils/dateFormat';
+import { formatShortDate, formatTime } from '../../utils/dateFormat';
+import { resolveOrderHoldNotice } from '../../utils/orderDetailLogic';
+import { getReservationNoticeState } from '../checkout/checkoutViewModels';
 
 export interface OrderViewModel {
   id: string;
@@ -44,6 +48,13 @@ export interface OrderViewModel {
   nextActionLabel?: string | null;
   /** Server-derived: an open protection claim / return / dispute is attached. */
   hasOpenResolution?: boolean;
+  /**
+   * Checkout-hold deadline + reservation status from the list payload —
+   * drives the compact "Pay by {time}" line on unpaid orders with a live
+   * hold. Absent on rows with no reservation.
+   */
+  checkoutExpiresAt?: string | null;
+  reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
 }
 
 
@@ -93,7 +104,7 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
   const isDeliveredState = statusKey === 'delivered' || statusKey === 'completed';
   const etaSuffix = order.etaWindow ? ` · Est. ${order.etaWindow}` : '';
 
-  let evidenceIcon: React.ComponentProps<typeof Ionicons>['name'] = 'car-outline';
+  let evidenceIcon: IoniconsGlyphName = 'car-outline';
   let evidenceLine: string | null = null;
   if (isDeliveredState && order.deliveredAt) {
     evidenceIcon = 'checkmark-circle-outline';
@@ -153,9 +164,20 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
         </View>
 
         {evidenceLine && (
-          <Text style={styles.tracking} numberOfLines={1}>
-            <Ionicons name={evidenceIcon} size={11} color={colors.textMuted} /> {evidenceLine}
-          </Text>
+          <View style={styles.inlineMetaRow}>
+            <AppIcon
+              name={evidenceIcon}
+              size={IconSize.micro}
+              color={isDeliveredState ? 'successText' : 'textMuted'}
+              accessible={false}
+            />
+            <Text
+              style={[styles.tracking, isDeliveredState && { color: colors.successText }]}
+              numberOfLines={1}
+            >
+              {evidenceLine}
+            </Text>
+          </View>
         )}
 
         {/* Deadline badge — shown for seller needs-action orders with a ship-by date */}
@@ -168,10 +190,11 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
                 ? { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder }
                 : { backgroundColor: colors.brandSubtle, borderColor: colors.border },
           ]}>
-            <Ionicons
+            <AppIcon
               name={shipByOverdue ? 'alert-circle' : 'time-outline'}
-              size={12}
+              size={IconSize.micro}
               color={shipByOverdue ? colors.dangerText : shipByUrgent ? colors.warningText : colors.textSecondary}
+              accessible={false}
             />
             <Text style={[
               styles.deadlineText,
@@ -188,27 +211,82 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
           </View>
         )}
 
+        {/* Checkout-hold deadline — a live "Pay by {time}" on unpaid orders
+            whose reservation still stands. Held rows only: a lapsed or
+            converted hold is a detail-screen story, not a list line. */}
+        <HoldDeadlineLine
+          status={order.status}
+          expiresAt={order.checkoutExpiresAt}
+          reservationStatus={order.reservationStatus}
+        />
+
         {/* Open resolution — a protection claim, return, or dispute is in
             flight on this order. A single muted line, not a badge: it's a
             state signal, not an action. */}
         {order.hasOpenResolution && (
-          <Text style={[styles.tracking, { color: colors.warningText }]} numberOfLines={1}>
-            <Ionicons name="shield-half-outline" size={11} color={colors.warningText} /> Resolution in progress
-          </Text>
+          <View style={styles.inlineMetaRow}>
+            <AppIcon name="shield-half-outline" size={IconSize.micro} color="warningText" accessible={false} />
+            <Text style={[styles.tracking, { color: colors.warningText }]} numberOfLines={1}>
+              Resolution in progress
+            </Text>
+          </View>
         )}
 
         {/* Next action — capability-resolved hint (e.g. "Track your parcel",
             "Dispatch this order", "Check your item"). */}
         {nextAction && (
           <View style={styles.nextActionRow}>
-            <Ionicons name="arrow-forward-circle-outline" size={12} color={colors.brand} />
+            <AppIcon name="arrow-forward-circle-outline" size={IconSize.micro} color="brand" accessible={false} />
             <Text style={styles.nextActionText}>{nextAction}</Text>
           </View>
         )}
       </View>
 
-      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} style={styles.chevron} />
+      <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" style={styles.chevron} accessible={false} />
     </Pressable>
+  );
+}
+
+// Same cadence as OrderHoldNotice on the detail surface — the line shows
+// the clock time the hold ends, not a live countdown.
+const HOLD_TICK_MS = 15_000;
+
+/**
+ * Compact list-row "Pay by {time}" — rendered only while an unpaid order
+ * still holds the item (resolveOrderHoldNotice → 'held'). When the fields
+ * are absent (older payloads, no reservation) or the hold has converted or
+ * lapsed, the row renders nothing rather than a guessed deadline.
+ */
+function HoldDeadlineLine({
+  status,
+  expiresAt,
+  reservationStatus,
+}: {
+  status: string;
+  expiresAt: string | null | undefined;
+  reservationStatus: OrderViewModel['reservationStatus'];
+}) {
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
+
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), HOLD_TICK_MS);
+    return () => clearInterval(id);
+  }, []);
+
+  const clockState = getReservationNoticeState(expiresAt, nowMs);
+  const state = resolveOrderHoldNotice(status, reservationStatus, clockState);
+  if (state !== 'held' || !expiresAt) return null;
+
+  return (
+    <View style={[styles.inlineMetaRow, styles.holdLineContainer]}>
+      <AppIcon name="clock" size={IconSize.micro} color="warningText" accessible={false} />
+      <Text style={[styles.holdLine, { color: colors.warningText }]} numberOfLines={1}>
+        {t('order.payBy', { time: formatTime(expiresAt) })}
+      </Text>
+    </View>
   );
 }
 
@@ -314,6 +392,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
     color: colors.textMuted,
   },
+  // Icon + meta text inline row — single grammar for evidence / hold / resolution lines
+  inlineMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+  },
   tracking: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -337,6 +421,17 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     letterSpacing: TypographyV2.meta.letterSpacing,
     color: colors.brand,
+  },
+  // Checkout-hold deadline — compact warning line on live-hold rows
+  holdLineContainer: {
+    marginTop: Space.xs,
+  },
+  holdLine: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    fontVariant: ['tabular-nums'],
   },
   // Deadline badge — urgent ship-by indicator for seller needs-action rows
   deadlineBadge: {

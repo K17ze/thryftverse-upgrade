@@ -27,7 +27,10 @@ const DEFAULT_TOPICS: CoOwnEducationTopic[] = [
   {
     icon: 'cart-outline',
     title: 'How buying works',
-    body: 'Buy available units at the listed price. Settlement is in GBP, TVUSD, or both. A 1% fee applies.',
+    // Contract truth: every issued asset settles in 1ZE (settlementMode:
+    // 'ONEZE' is the only mode the create endpoint accepts); the backend
+    // fee is a fixed 1% (CO_OWN_TRADE_FEE_RATE).
+    body: 'Buy available units at the listed price. Settlement is in 1ZE. A 1% fee applies.',
   },
   {
     icon: 'swap-horizontal-outline',
@@ -37,7 +40,7 @@ const DEFAULT_TOPICS: CoOwnEducationTopic[] = [
   {
     icon: 'warning-outline',
     title: 'Liquidity & risk',
-    body: 'Selling depends on buyer demand. Values are not guaranteed. Buyout of the full asset is not currently supported.',
+    body: 'Selling depends on buyer demand. Values are not guaranteed. A buyout offer lets a bidder acquire remaining units from current holders.',
   },
 ];
 

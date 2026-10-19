@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { FlagshipState } from '../flagship';
@@ -9,9 +9,15 @@ import { PinterestMasonryGrid } from '../discover/PinterestMasonryGrid';
 import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
 import { DiscoveryPeopleResultRow } from './DiscoveryPeopleResultRow';
 import { DiscoveryPeopleSkeleton } from './DiscoveryPeopleSkeleton';
-import { createUnifiedDiscoveryStyles } from './unifiedDiscoveryStyles';
-import { FontFamily, Space } from '../../theme/designTokens';
+import { createUnifiedDiscoveryStyles, DISCOVERY_GRID_PADDING } from './unifiedDiscoveryStyles';
+import { FontFamily, Radius, Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
+import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useHaptic } from '../../hooks/useHaptic';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when this view is mounted outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { DiscoveryFeedUnit } from '../../contracts/discoveryFeedUnit';
 import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSummary';
 import type { UserSearchResult } from '../../services/profileApi';
@@ -48,6 +54,42 @@ const createPageFailureStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: FontFamily.semibold,
     color: colors.brand } });
 
+// Applied-filter chip rail — hairline outline chips, one per active filter
+// dimension, each fully removable (eBay grammar: every applied filter is a
+// visible, individually dismissable chip — never a read-only "N applied"
+// line). The rail scrolls horizontally; a trailing text action clears all.
+const createFilterChipStyles = (colors: ThemeColors) => StyleSheet.create({
+  chipRailContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    paddingHorizontal: DISCOVERY_GRID_PADDING,
+    paddingVertical: Space.sm },
+  chipRailWrap: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xsSm,
+    paddingHorizontal: Space.sm + 2,
+    minHeight: 32,
+    borderRadius: Radius.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border },
+  chipText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: FontFamily.medium,
+    color: colors.textSecondary },
+  clearAll: {
+    paddingHorizontal: Space.xs,
+    minHeight: 32,
+    justifyContent: 'center' },
+  clearAllText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: FontFamily.semibold,
+    color: colors.brand } });
+
 export function DiscoverySearchResultsView({
   units,
   isSearching,
@@ -64,6 +106,8 @@ export function DiscoverySearchResultsView({
   activeFilterCount,
   onOpenFilters,
   onClearFilters,
+  appliedFilters,
+  onRemoveFilter,
   usedFallback,
   resultCount,
   hasMore,
@@ -103,6 +147,17 @@ export function DiscoverySearchResultsView({
   activeFilterCount: number;
   onOpenFilters: () => void;
   onClearFilters: () => void;
+  /** Applied facet values — with `onRemoveFilter`, renders each active
+   *  dimension as an individually removable chip (eBay grammar) instead of
+   *  a read-only "N filters applied" line. */
+  appliedFilters?: {
+    brands: string[];
+    sizes: string[];
+    condition: string;
+    priceMin: number | null;
+    priceMax: number | null;
+  };
+  onRemoveFilter?: (kind: 'brand' | 'size' | 'condition' | 'price', value?: string) => void;
   /** True when the backend reported a retrieval fallback (typo-tolerant /
    *  substring path) — surfaces the honest "similar items" note. */
   usedFallback?: boolean;
@@ -127,9 +182,63 @@ export function DiscoverySearchResultsView({
   isItemSaved?: (listingId: string) => boolean;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('search');
+  const { formatFromFiat } = useFormattedPrice();
+  const haptic = useHaptic();
   const styles = useMemo(() => createUnifiedDiscoveryStyles(colors), [colors]);
   const pageFailureStyles = useMemo(() => createPageFailureStyles(colors), [colors]);
+  const chipStyles = useMemo(() => createFilterChipStyles(colors), [colors]);
   const scrollRef = useRef<any>(null);
+
+  // Removable applied-filter chips — one per active dimension (price, each
+  // brand, each size, condition). Built only when the caller supplies both
+  // the applied values and a remover; the chip IS the remove button, so
+  // every visible affordance performs a real state change.
+  const filterChips = useMemo(() => {
+    if (!appliedFilters || !onRemoveFilter || activeFilterCount === 0) return [];
+    const fiat = { displayMode: 'fiat' as const };
+    const chips: { key: string; label: string; a11y: string; onRemove: () => void }[] = [];
+    const { brands, sizes, condition, priceMin, priceMax } = appliedFilters;
+    if (priceMin != null || priceMax != null) {
+      // Filter bounds are GBP — format via the fiat formatter so a non-GBP
+      // user sees converted amounts on the chip.
+      const label =
+        priceMin != null && priceMax != null
+          ? t('common:filters.priceRange', {
+              min: formatFromFiat(priceMin, 'GBP', fiat),
+              max: formatFromFiat(priceMax, 'GBP', fiat) })
+          : priceMin != null
+            ? t('common:filters.priceOver', { price: formatFromFiat(priceMin, 'GBP', fiat) })
+            : t('common:filters.priceUnder', { price: formatFromFiat(priceMax ?? 0, 'GBP', fiat) });
+      chips.push({
+        key: 'price',
+        label,
+        a11y: t('common:filters.removePrice'),
+        onRemove: () => onRemoveFilter('price') });
+    }
+    for (const brand of brands) {
+      chips.push({
+        key: `brand-${brand}`,
+        label: brand,
+        a11y: t('common:filters.removeBrand', { value: brand }),
+        onRemove: () => onRemoveFilter('brand', brand) });
+    }
+    for (const size of sizes) {
+      chips.push({
+        key: `size-${size}`,
+        label: size,
+        a11y: t('common:filters.removeSize', { value: size }),
+        onRemove: () => onRemoveFilter('size', size) });
+    }
+    if (condition !== 'Any') {
+      chips.push({
+        key: 'condition',
+        label: condition,
+        a11y: t('common:filters.removeCondition'),
+        onRemove: () => onRemoveFilter('condition') });
+    }
+    return chips;
+  }, [appliedFilters, onRemoveFilter, activeFilterCount, t, formatFromFiat]);
 
   // Quiet results meta — count (partial-labelled while more pages may exist)
   // plus the retrieval-fallback note when the backend widened the match.
@@ -138,13 +247,16 @@ export function DiscoverySearchResultsView({
       <View style={styles.resultsMetaWrap}>
         {usedFallback ? (
           <Text style={styles.resultsMetaText} numberOfLines={2}>
-            No exact matches — showing similar items
+            {t('results.fallbackNote')}
           </Text>
         ) : null}
         {(resultCount ?? 0) > 0 ? (
           <Text style={styles.resultsMetaText} numberOfLines={1}>
-            {resultCount}
-            {hasMore ? '+' : ''} {resultCount === 1 ? 'result' : 'results'}
+            {hasMore
+              ? t('results.countMore', { count: resultCount })
+              : resultCount === 1
+                ? t('resultCount.singular', { count: resultCount })
+                : t('resultCount.plural', { count: resultCount })}
           </Text>
         ) : null}
       </View>
@@ -161,7 +273,7 @@ export function DiscoverySearchResultsView({
           accessibilityState={{ selected: searchScope === 'items' }}
         >
           <Text style={[styles.scopeTabText, searchScope === 'items' && styles.scopeTabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-            Items
+            {t('scope.items')}
           </Text>
           {searchScope === 'items' && <View style={styles.scopeIndicator} />}
         </Pressable>
@@ -172,7 +284,7 @@ export function DiscoverySearchResultsView({
           accessibilityState={{ selected: searchScope === 'people' }}
         >
           <Text style={[styles.scopeTabText, searchScope === 'people' && styles.scopeTabTextActive]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-            People
+            {t('scope.people')}
           </Text>
           {searchScope === 'people' && <View style={styles.scopeIndicator} />}
         </Pressable>
@@ -184,10 +296,10 @@ export function DiscoverySearchResultsView({
             onPress={onSaveSearch}
             style={styles.scopeAction}
             accessibilityRole="button"
-            accessibilityLabel={isSearchSaved ? 'Search saved' : 'Save this search'}
-            accessibilityHint="Saves the current search and notifies you of new matches"
+            accessibilityLabel={isSearchSaved ? t('saveSearch.saved') : t('saveSearch.save')}
+            accessibilityHint={t('saveSearch.hint')}
             accessibilityState={{ selected: isSearchSaved === true }}
-            hitSlop={8}
+            hitSlop={HitSlop.around(IconSize.sm)}
           >
             <AppIcon
               name={isSearchSaved ? 'bookmark' : 'bookmark-outline'}
@@ -204,35 +316,79 @@ export function DiscoverySearchResultsView({
             onPress={onOpenFilters}
             style={styles.filterTrigger}
             accessibilityRole="button"
-            accessibilityLabel={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'}
-            accessibilityHint="Opens the filter sheet"
-            hitSlop={8}
+            accessibilityLabel={activeFilterCount > 0 ? t('filters.a11yTriggerWithCount', { count: activeFilterCount }) : t('filters.a11yTrigger')}
+            accessibilityHint={t('filters.openSheetHint')}
+            hitSlop={HitSlop.around(IconSize.sm)}
           >
             <AppIcon name="options-outline" size={IconSize.sm} color={activeFilterCount > 0 ? 'brand' : 'textSecondary'} accessible={false} />
             <Text style={[styles.filterTriggerText, activeFilterCount > 0 && styles.filterTriggerTextActive]}>
-              {activeFilterCount > 0 ? `Filters · ${activeFilterCount}` : 'Filters'}
+              {activeFilterCount > 0 ? t('filters.triggerWithCount', { count: activeFilterCount }) : t('filters.trigger')}
             </Text>
           </Pressable>
         )}
       </View>
 
-      {/* Active-filter summary + clear — only when filters are applied so
-          the user can see and reset the narrowed result set. */}
-      {searchScope === 'items' && activeFilterCount > 0 && (
-        <View style={styles.activeFiltersRow}>
-          <Text style={styles.activeFiltersText} numberOfLines={1}>
-            {activeFilterCount} filter{activeFilterCount === 1 ? '' : 's'} applied
-          </Text>
-          <Pressable
-            onPress={onClearFilters}
-            accessibilityRole="button"
-            accessibilityLabel="Clear all filters"
-            hitSlop={8}
-          >
-            <Text style={styles.clearFiltersText}>Clear</Text>
-          </Pressable>
-        </View>
-      )}
+      {/* Applied filters — when the caller supplies the values + remover,
+          every dimension is an individually removable chip (a tap on a chip
+          removes exactly that filter); otherwise a read-only summary row
+          with a clear-all action. Either way the row only exists while
+          filters are applied. */}
+      {searchScope === 'items' && activeFilterCount > 0 ? (
+        filterChips.length > 0 ? (
+          <View style={chipStyles.chipRailWrap}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={chipStyles.chipRailContent}
+            >
+              {filterChips.map((chip) => (
+                <Pressable
+                  key={chip.key}
+                  style={chipStyles.chip}
+                  onPress={() => {
+                    haptic.light();
+                    chip.onRemove();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={chip.a11y}
+                  hitSlop={HitSlop.around(IconSize.micro)}
+                >
+                  <Text style={chipStyles.chipText} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                    {chip.label}
+                  </Text>
+                  <AppIcon name="close" size={IconSize.micro} color="textSecondary" accessible={false} />
+                </Pressable>
+              ))}
+              <Pressable
+                style={chipStyles.clearAll}
+                onPress={onClearFilters}
+                accessibilityRole="button"
+                accessibilityLabel={t('common:filters.clearAllA11y')}
+                hitSlop={8}
+              >
+                <Text style={chipStyles.clearAllText} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+                  {t('common:buttons.clearAll')}
+                </Text>
+              </Pressable>
+            </ScrollView>
+          </View>
+        ) : (
+          <View style={styles.activeFiltersRow}>
+            <Text style={styles.activeFiltersText} numberOfLines={1}>
+              {t('filters.a11yTriggerWithCount', { count: activeFilterCount })}
+            </Text>
+            <Pressable
+              onPress={onClearFilters}
+              accessibilityRole="button"
+              accessibilityLabel={t('common:filters.clearAllA11y')}
+              hitSlop={8}
+            >
+              <Text style={styles.clearFiltersText}>{t('common:buttons.clearAll')}</Text>
+            </Pressable>
+          </View>
+        )
+      ) : null}
 
       {searchScope === 'items' ? (
         isSearching && units.length === 0 ? (
@@ -244,9 +400,9 @@ export function DiscoverySearchResultsView({
             <FlagshipState
               variant="error"
               icon="cloud-offline-outline"
-              title="Search unavailable"
+              title={t('errors.searchUnavailable')}
               subtitle={searchError}
-              actionLabel="Retry"
+              actionLabel={t('common:buttons.retry')}
               onAction={onRetry}
             />
           </View>
@@ -256,18 +412,18 @@ export function DiscoverySearchResultsView({
               <FlagshipState
                 variant="empty"
                 icon="funnel-outline"
-                title="No items match your filters"
-                subtitle="Try widening the price range or removing a filter."
-                actionLabel="Clear filters"
+                title={t('empty.filteredTitle')}
+                subtitle={t('empty.filteredHint')}
+                actionLabel={t('common:buttons.clearFilters')}
                 onAction={onClearFilters}
               />
             ) : (
               <FlagshipState
                 variant="empty"
                 icon="search-outline"
-                title="No items found"
-                subtitle="Try a different search term or browse discovery instead."
-                actionLabel={onClearSearch ? 'Back to discovery' : undefined}
+                title={t('empty.noItemsTitle')}
+                subtitle={t('empty.noItemsHint')}
+                actionLabel={onClearSearch ? t('empty.backToDiscovery') : undefined}
                 onAction={onClearSearch}
               />
             )}
@@ -306,12 +462,12 @@ export function DiscoverySearchResultsView({
           <Pressable
             onPress={onRetryPage}
             accessibilityRole="button"
-            accessibilityLabel="Retry loading more results"
+            accessibilityLabel={t('results.retryMore')}
             hitSlop={8}
             style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
           >
             <Text style={pageFailureStyles.pageErrorRetry} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-              Retry
+              {t('common:buttons.retry')}
             </Text>
           </Pressable>
         </View>
@@ -325,9 +481,9 @@ export function DiscoverySearchResultsView({
             <FlagshipState
               variant="error"
               icon="cloud-offline-outline"
-              title="People search unavailable"
+              title={t('errors.peopleSearchUnavailable')}
               subtitle={peopleError}
-              actionLabel="Retry"
+              actionLabel={t('common:buttons.retry')}
               onAction={onRetryPeople}
             />
           </View>
@@ -336,8 +492,8 @@ export function DiscoverySearchResultsView({
             <FlagshipState
               variant="empty"
               icon="people-outline"
-              title="No people found"
-              subtitle="Try searching by username or display name."
+              title={t('empty.noPeopleTitle')}
+              subtitle={t('empty.noPeopleHint')}
             />
           </View>
         ) : (

@@ -17,7 +17,7 @@ import {
   Extrapolation,
   withTiming } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 
 // Typography simplified - using direct font names
@@ -57,7 +57,21 @@ import { useDynamicAlgorithmSignals } from '../hooks/useDynamicAlgorithmSignals'
 import { matchesSignal, type DynamicSignalChip } from '../services/algorithmicSignalsService';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { HomeMasonryFeed, type FeedDataItem, type LookFeedMarker, extractFeedImageUri } from '../components/home/HomeMasonryFeed';
+import { composeHomeFeed } from '../presentation/homeFeedComposition';
+import { HomeSupportingRails, NO_RECENT_ENTRIES } from '../components/home/HomeSupportingRails';
+import { useRecentlyViewedListings } from '../hooks/useRecentlyViewed';
 import { HomeFeedHeader, type FeedMode } from '../components/home/HomeFeedHeader';
+import { FeedHideReasonSheet } from '../components/home/FeedHideReasonSheet';
+import { FeedHideToast } from '../components/home/FeedHideToast';
+import { FeedOverlayPills } from '../components/home/FeedOverlayPills';
+import { applyHiddenFilter, addHiddenId, removeHiddenId } from '../components/home/feedHideModel';
+import {
+  hideFeedItem,
+  undoFeedHide,
+  type FeedHideReason,
+  type FeedHideTarget } from '../services/hideFeedbackApi';
+import type { FeedbackActor, FeedbackAttribution } from '../services/recommendationFeedbackApi';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 // Lazy-load the monitoring module at call time to avoid circular import
 // issues where the static binding may be undefined during initial module
@@ -95,6 +109,7 @@ export default function HomeScreen() {
   const isGuest = useIsGuest();
   const currentUser = useStore((state) => state.currentUser);
   const { formatFromFiat, currencyCode } = useFormattedPrice();
+  const { t } = useAppTranslation('feed');
   const haptic = useHaptic();
   const reducedMotionEnabled = useReducedMotion();
   const { spring } = useMotionConfig();
@@ -110,12 +125,23 @@ export default function HomeScreen() {
   // false (current behaviour) when PostHog is not configured.
   // - new_home_feed: shows an editorial section header introducing the feed.
   // - live_shopping_enabled: shows a Live shopping badge in the header.
-  const newHomeFeedEnabled = useFeatureFlag('new_home_feed');
   const liveShoppingEnabled = useFeatureFlag('live_shopping_enabled');
 
   const [refreshing, setRefreshing] = React.useState(false);
   const [peekItem, setPeekItem] = React.useState<HomeDiscoveryItemVM | null>(null);
   const [newListingIds, setNewListingIds] = React.useState<Set<string>>(() => new Set());
+  // ── Feed hide flow (Pinterest parity, evidence doc 116 E10–E12) ──
+  // Tile affordance → reason sheet → item removed from the resident feed
+  // data + affirmation toast with Undo / "Tune your feed". `hiddenIds` is
+  // the session-scoped hide ledger; deleting an id restores the tile at
+  // its previous position because the underlying serve data is untouched.
+  const [hideSheetItem, setHideSheetItem] = React.useState<HomeDiscoveryItemVM | null>(null);
+  const [hiddenIds, setHiddenIds] = React.useState<Set<string>>(() => new Set());
+  const [hideToast, setHideToast] = React.useState<{
+    item: HomeDiscoveryItemVM;
+    actor: FeedbackActor;
+    guest: boolean;
+  } | null>(null);
   // Persist feed mode across sessions via MMKV so the user's last-used
   // feed view (For you / Following) is restored on app launch.
   const [feedMode, setFeedModeState] = React.useState<FeedMode>(() => {
@@ -327,6 +353,28 @@ export default function HomeScreen() {
   // Poster stories — shared rail data source (the same rail renders in the
   // Inbox). Refetches on screen focus inside the hook.
   const { posters: realPosters, postersLoading, refresh: refreshPosters } = usePosterStories();
+  const recentlyViewed = useRecentlyViewedListings();
+  const hasStories = !postersLoading && realPosters.length > 0;
+  const hasRecentHistory = !isGuest && !recentlyViewed.isLoading && recentlyViewed.entries.length > 0;
+  const hasSupportingContent = hasStories || hasRecentHistory;
+  // What this account may be shown: a guest has no history, and a list still
+  // being read from storage is not yet a history. Which rails to draw, and in
+  // what order, is the row's own decision — components/home/HomeSupportingRails.
+  const recentEntriesToShow = React.useMemo(
+    () => (isGuest || recentlyViewed.isLoading ? NO_RECENT_ENTRIES : recentlyViewed.entries),
+    [isGuest, recentlyViewed.isLoading, recentlyViewed.entries],
+  );
+  const supportingContent = React.useMemo(
+    () => (
+      <HomeSupportingRails
+        stories={realPosters}
+        storiesLoading={postersLoading}
+        recentEntries={recentEntriesToShow}
+        onClearRecentEntries={recentlyViewed.clear}
+      />
+    ),
+    [realPosters, postersLoading, recentEntriesToShow, recentlyViewed.clear],
+  );
   // Looks fetched for the feed interruption rail. Optional enrichment — a
   // fetch failure silently leaves the feed without a Looks rail rather than
   // surfacing an error (looks are not core to the commerce feed).
@@ -381,7 +429,7 @@ export default function HomeScreen() {
     [windowWidth],
   );
 
-  const wishlist = useStore((state) => state.wishlist);
+  const savedProducts = useStore((state) => state.savedProducts);
 
   // Followed seller IDs for context derivation (followed_seller badge on cards)
   const followedSellerIdsSet = React.useMemo(
@@ -428,25 +476,25 @@ export default function HomeScreen() {
   const followingExploreData = React.useMemo<HomeDiscoveryItemVM[]>(() => {
     return dedupeListings(followingFeed.listings).map((listing) =>
       toHomeDiscoveryItemVM(listing, {
-        isSaved: wishlist.includes(listing.id),
+        isSaved: savedProducts.includes(listing.id),
         currency: currencyCode,
         followedSellerIds: followedSellerIdsSet }),
     ).map((vm, index) => ({
       ...vm,
       featured: computeFeatured(index) }));
-  }, [followingFeed.listings, wishlist, followedSellerIdsSet, computeFeatured, dedupeListings]);
+  }, [followingFeed.listings, savedProducts, followedSellerIdsSet, computeFeatured, dedupeListings]);
 
   // For You feed: transform personalised recommendations into discovery VMs
   const forYouExploreData = React.useMemo<HomeDiscoveryItemVM[]>(() => {
     return dedupeListings(forYouFeed.listings).map((listing) =>
       toHomeDiscoveryItemVM(listing, {
-        isSaved: wishlist.includes(listing.id),
+        isSaved: savedProducts.includes(listing.id),
         currency: currencyCode,
         followedSellerIds: followedSellerIdsSet }),
     ).map((vm, index) => ({
       ...vm,
       featured: computeFeatured(index) }));
-  }, [forYouFeed.listings, wishlist, followedSellerIdsSet, computeFeatured, dedupeListings]);
+  }, [forYouFeed.listings, savedProducts, followedSellerIdsSet, computeFeatured, dedupeListings]);
 
   // For You mode uses personalised recommendations. When the feed is empty
   // or errored, we do NOT silently substitute general listings. The empty/
@@ -527,20 +575,11 @@ export default function HomeScreen() {
   // Looks rail injected as a full-span item further down the feed to create
   // an authored interruption (~6 rows of products) so the feed reads as
   // curated rhythm rather than a flat product list.
-  const LOOKS_INJECT_INDEX = 12;
   const feedGridData = React.useMemo<FeedDataItem[]>(() => {
     if (showFeedLoadingSkeleton || showFollowingLoading || showForYouLoading) return [];
     if (activeFeedData.length === 0) return [];
-    const result: FeedDataItem[] = [...activeFeedData];
-    // Looks rail — inject as an authored interruption further down the feed.
-    if (feedLooks.length > 0 && result.length > LOOKS_INJECT_INDEX) {
-      result.splice(LOOKS_INJECT_INDEX, 0, {
-        id: 'feed-looks-rail',
-        type: 'looks',
-        looks: feedLooks } as LookFeedMarker);
-    }
-    return result;
-  }, [activeFeedData, feedLooks, showFeedLoadingSkeleton, showFollowingLoading, showForYouLoading]);
+    return composeHomeFeed(applyHiddenFilter([...activeFeedData], hiddenIds), feedLooks, hasSupportingContent);
+  }, [hasSupportingContent, activeFeedData, feedLooks, hiddenIds, showFeedLoadingSkeleton, showFollowingLoading, showForYouLoading]);
 
   // EAS Observe: record TTI once the home feed has real content rendered for
   // the first time. Only the first markInteractive() call across the whole app
@@ -587,6 +626,68 @@ export default function HomeScreen() {
     haptic.medium(); // ELEVATED: Medium haptic for long press
     setPeekItem(item);
   }, [haptic]);
+
+  // ── Feed hide flow ──────────────────────────────────────────────────
+  // In-cell affordance opens the reason sheet; a reason removes the tile
+  // from the resident feed data optimistically and fires the durable
+  // hide write (best-effort — guests stay session-local by contract).
+  const handleHideTile = React.useCallback((item: HomeDiscoveryItemVM) => {
+    haptic.selection();
+    setHideSheetItem(item);
+  }, [haptic]);
+
+  const handleHideReason = React.useCallback((reason: FeedHideReason) => {
+    const item = hideSheetItem;
+    if (!item) return;
+    setHideSheetItem(null);
+    haptic.medium();
+    // The write must bind to the account at action time — an account
+    // switch inside the undo window must never re-attribute the choice.
+    const actor: FeedbackActor = { userId: currentUser?.id ?? null };
+    setHiddenIds((prev) => addHiddenId(prev, item.id));
+    setHideToast({ item, actor, guest: !actor.userId });
+    const target: FeedHideTarget = {
+      listingId: item.routeId,
+      title: item.identity.primary,
+      category: item.category,
+    };
+    // Real serve attribution when the tile came from the For You serve —
+    // Following-mode tiles have no serve context and post unattributed.
+    const served = feedMode === 'foryou'
+      ? forYouFeed.items.find((vm) => vm.listing.id === item.routeId)
+      : undefined;
+    const attribution: FeedbackAttribution = {
+      surface: 'home',
+      requestId: served ? forYouFeed.requestId : undefined,
+      position: served?.position,
+      model: served?.model,
+      policyVersion: served ? forYouFeed.policyVersion : undefined,
+    };
+    void hideFeedItem(target, reason, attribution, actor);
+  }, [hideSheetItem, haptic, currentUser, feedMode, forYouFeed.items, forYouFeed.requestId, forYouFeed.policyVersion]);
+
+  const handleHideUndo = React.useCallback(() => {
+    const toast = hideToast;
+    if (!toast) return;
+    setHideToast(null);
+    haptic.selection();
+    setHiddenIds((prev) => removeHiddenId(prev, toast.item.id));
+    void undoFeedHide(
+      { listingId: toast.item.routeId, title: toast.item.identity.primary },
+      toast.actor,
+    );
+  }, [hideToast, haptic]);
+
+  const handleHideToastDismiss = React.useCallback(() => {
+    setHideToast(null);
+  }, []);
+
+  // "Tune your feed" — the persistent personalisation entry resolves to
+  // the real tuner surface (YourAlgorithm lives on the root stack).
+  const handleTuneFeed = React.useCallback(() => {
+    haptic.selection();
+    (rootNavigation ?? navigation).navigate('YourAlgorithm');
+  }, [haptic, rootNavigation, navigation]);
 
   // ── Long-press "Search image" (O8 / Google Lens–Pinterest parity) ──
   // The peek preview carries a quiet secondary row that seeds the
@@ -659,9 +760,6 @@ export default function HomeScreen() {
             signals={dynamicSignals}
             selectedSignal={selectedSignalChip}
             onSelectSignal={handleSelectSignal}
-            newHomeFeedEnabled={newHomeFeedEnabled}
-            postersLoading={postersLoading}
-            posters={realPosters}
             newListingCount={newListingIds.size}
             onAcknowledgeNewListings={acknowledgeNewListings}
             isOffline={isOffline}
@@ -685,6 +783,7 @@ export default function HomeScreen() {
             gridTileWidth={gridTileWidth}
           />
         }
+        supportingContent={supportingContent}
         ListFooterComponent={
           // The feed is genuinely finite — an end marker is honest; a
           // "loading more" affordance is not.
@@ -712,7 +811,37 @@ export default function HomeScreen() {
         formatPrice={formatFromFiat}
         onTilePress={handleTilePress}
         onTileLongPress={handleTileLongPress}
+        onHideTile={handleHideTile}
         activePlaybackIndex={activePlaybackIndex}
+      />
+
+      {/* Floating feed controls — refresh pill inflates once the user has
+          scrolled deep; the tune pill is the persistent personalisation
+          entry and yields while the hide affirmation occupies the dock. */}
+      <FeedOverlayPills
+        scrollY={scrollY}
+        topOffset={headerCollapsedHeight + Space.sm}
+        bottomOffset={insets.bottom + 84}
+        tuneVisible={feedGridData.length > 0 && !hideToast}
+        onRefresh={() => void handleRefresh()}
+        onTune={handleTuneFeed}
+      />
+
+      <FeedHideReasonSheet
+        visible={Boolean(hideSheetItem)}
+        itemTitle={hideSheetItem?.identity.primary}
+        onSelectReason={handleHideReason}
+        onClose={() => setHideSheetItem(null)}
+      />
+
+      <FeedHideToast
+        visible={Boolean(hideToast)}
+        message={hideToast?.guest ? t('hide.affirmationGuest') : t('hide.affirmation')}
+        resetKey={hideToast?.item.id}
+        onUndo={handleHideUndo}
+        onTune={handleTuneFeed}
+        onDismiss={handleHideToastDismiss}
+        bottomOffset={insets.bottom + 84}
       />
 
       <Modal
@@ -770,7 +899,7 @@ export default function HomeScreen() {
                     align="center"
                     style={styles.peekPrimaryBtn}
                     titleStyle={styles.peekPrimaryText}
-                    icon={<Ionicons name="arrow-forward" size={14} color={colors.background} />}
+                    icon={<AppIcon name="arrow-forward" size="xs" color="background" />}
                     iconContainerStyle={styles.peekPrimaryIconWrap}
                     onPress={() => {
                       if (peekItem.routeId) {
@@ -796,7 +925,7 @@ export default function HomeScreen() {
                     accessibilityLabel={`Search image for ${peekItem.identity.primary}`}
                     accessibilityHint="Opens visual search seeded with this item's photo"
                   >
-                    <Ionicons name="images-outline" size={16} color={colors.textPrimary} />
+                    <AppIcon name="images" size="sm" color="textPrimary" />
                     <Text style={styles.peekSearchText} numberOfLines={1} maxFontSizeMultiplier={1.8}>
                       Search image
                     </Text>
@@ -825,7 +954,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   peekCard: {
     width: '100%',
     maxWidth: 420,
-    borderRadius: RadiusRoleValue.standalonePanel,
+    borderRadius: RadiusRoleValue.elevatedPanel,
     overflow: 'hidden',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
@@ -853,7 +982,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   // same idiom as the discovery feed-control sheet rows.
   peekSearchRow: {
     marginTop: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
@@ -865,18 +994,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textPrimary },
   peekGhostBtn: {
     flex: 1,
-    height: Control.hit,
+    height: Control.row,
     borderRadius: RadiusRoleValue.pillAvatar,
     backgroundColor: 'transparent' },
   peekGhostText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.semibold,
     color: colors.textPrimary },
+  // Primary CTA keeps the variant's brand fill — overriding backgroundColor
+  // here would pair `colors.background` text with a transparent surface and
+  // render the action invisible (F-peek-primary-cta).
   peekPrimaryBtn: {
     flex: 1,
-    height: Control.hit,
-    borderRadius: RadiusRoleValue.pillAvatar,
-    backgroundColor: 'transparent' },
+    height: Control.row,
+    borderRadius: RadiusRoleValue.pillAvatar },
   peekPrimaryIconWrap: {
     width: 16,
     height: 16,

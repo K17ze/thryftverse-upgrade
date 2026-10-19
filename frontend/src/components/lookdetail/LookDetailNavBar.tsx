@@ -5,6 +5,7 @@ import { Space, Control } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface LookDetailNavBarProps {
   onBack: () => void;
@@ -27,6 +28,7 @@ export interface LookDetailNavBarProps {
 function LookDetailNavBarImpl({ onBack, onOverflow, iconColor }: LookDetailNavBarProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('looks');
 
   return (
     <View style={styles.headerRow}>
@@ -34,7 +36,7 @@ function LookDetailNavBarImpl({ onBack, onOverflow, iconColor }: LookDetailNavBa
         style={onOverflow ? styles.backBtn : styles.backBtnSolid}
         onPress={onBack}
         activeOpacity={0.85}
-        accessibilityLabel="Go back"
+        accessibilityLabel={t('nav.back')}
         accessibilityRole="button"
       >
         <AppIcon name="back" size={IconSize.lg} color={iconColor} opticalCenter accessible={false} glyphStyle={styles.headerGlyph} />
@@ -45,8 +47,8 @@ function LookDetailNavBarImpl({ onBack, onOverflow, iconColor }: LookDetailNavBa
           onPress={onOverflow}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="More options"
-          accessibilityHint="Open the look options menu"
+          accessibilityLabel={t('nav.options')}
+          accessibilityHint={t('nav.optionsHint')}
         >
           <AppIcon name="more" size={IconSize.lg} color={iconColor} opticalCenter accessible={false} glyphStyle={styles.headerGlyph} />
         </AnimatedPressable>

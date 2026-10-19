@@ -101,6 +101,14 @@ export interface MaskedPreviewProps {
   brushSize: number;
   /** Whether to show the live stroke overlay. */
   showLiveOverlay: boolean;
+  /**
+   * Snapshot of the actual mask surface, when it is ahead of the stroke
+   * list (e.g. after guided edge refinement — a refined mask cannot be
+   * expressed as strokes). When set, the mask is rendered from this
+   * image rather than replayed from `strokes`, so the preview always
+   * shows what the export will produce.
+   */
+  maskImage?: SkImage | null;
 }
 
 /**
@@ -119,6 +127,7 @@ export function MaskedPreview({
   liveMode,
   brushSize,
   showLiveOverlay,
+  maskImage,
 }: MaskedPreviewProps) {
   // Load the source image as an SkImage via the Skia useImage hook.
   // useImage accepts a URI string and returns SkImage | null.
@@ -158,6 +167,18 @@ export function MaskedPreview({
       <Mask
         mode="alpha"
         mask={
+          maskImage ? (
+            // The surface is the truth once it has been refined — the
+            // snapshot already encodes every committed stroke.
+            <SkiaImage
+              image={maskImage}
+              x={0}
+              y={0}
+              width={width}
+              height={height}
+              fit="fill"
+            />
+          ) : (
           <Group>
             {/* Start fully opaque (everything kept). */}
             <Fill color="white" />
@@ -192,6 +213,7 @@ export function MaskedPreview({
               ),
             )}
           </Group>
+          )
         }
       >
         {/* The source image, revealed only where the mask is opaque. */}

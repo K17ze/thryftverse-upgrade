@@ -22,7 +22,8 @@ type CreatorAnalyticsEvent =
   | 'creator_visual_search'
   | 'creator_mode_switch'
   | 'creator_camera_flip'
-  | 'creator_camera_effect';
+  | 'creator_camera_effect'
+  | 'creator_drawing_session';
 
 interface CreatorAnalyticsPayload {
   documentType?: 'look' | 'poster';
@@ -33,6 +34,8 @@ interface CreatorAnalyticsPayload {
   captureLatencyMs?: number;
   errorMessage?: string;
   publishedId?: string;
+  /** Drawing-tool session counters (Snap `drawTool*`/`brushResizeCount` parity). */
+  drawingMetrics?: Record<string, number>;
 }
 
 let handler: ((event: CreatorAnalyticsEvent, payload: CreatorAnalyticsPayload) => void) | null = null;
@@ -131,4 +134,7 @@ export const CreatorAnalytics = {
 
   cameraEffectSelected: (effectId: string) =>
     trackCreatorEvent('creator_camera_effect', { layerType: effectId }),
+
+  drawingSession: (documentType: 'look' | 'poster', metrics: Record<string, number>) =>
+    trackCreatorEvent('creator_drawing_session', { documentType, drawingMetrics: metrics }),
 };

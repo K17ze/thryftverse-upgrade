@@ -7,7 +7,8 @@ import Reanimated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from './common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import { Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -130,7 +131,7 @@ export function LanguagePickerSheet({
               >
                 <Text style={styles.endonym}>{info.endonym}</Text>
                 {isSelected ? (
-                  <Ionicons name="checkmark" size={20} color={colors.brand} />
+                  <AppIcon name="checkmark" size={IconSize.md} color="brand" opticalCenter accessible={false} />
                 ) : null}
               </Pressable>
             );

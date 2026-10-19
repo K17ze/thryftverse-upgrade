@@ -247,6 +247,7 @@ export type TimelineSemanticKey =
   | 'returned'
   | 'cancelled'
   | 'refunded'
+  | 'refunding'
   | 'completed'
   | 'processing'
   | 'preparing'
@@ -284,6 +285,7 @@ export function getStatusSemanticKey(normalisedStatus: string): TimelineSemantic
     'completed': 'completed',
     'cancelled': 'cancelled',
     'refunded': 'refunded',
+    'refunding': 'refunding',
     'delivery failed': 'delivery_failed',
     'returned': 'returned',
   };
@@ -338,9 +340,11 @@ export function buildTimelineEntries(
   });
   represented.add('created');
 
+  // 'refunding' is payment-proven: a refund can only exist on an order
+  // whose payment was captured.
   const paymentProvenStatuses: TimelineSemanticKey[] = [
     'paid', 'processing', 'preparing', 'shipped', 'in_transit',
-    'out_for_delivery', 'delivered', 'completed', 'refunded',
+    'out_for_delivery', 'delivered', 'completed', 'refunded', 'refunding',
     'returned', 'delivery_failed',
   ];
   const currentSemanticKey = getStatusSemanticKey(normalisedStatus);
@@ -350,6 +354,7 @@ export function buildTimelineEntries(
       id: 'paid',
       label: 'Payment confirmed',
       subtitle: 'Payment has been confirmed.',
+      date: formatTimelineDate(order?.paidAt),
       state: 'completed',
     });
     represented.add('paid');
@@ -416,6 +421,7 @@ export function buildTimelineEntries(
       id: 'current_status',
       label: humaniseStatus(normalisedStatus),
       subtitle: getStatusExplanation(normalisedStatus),
+      date: formatTimelineDate(order?.updatedAt),
       state: isFailure ? 'failure' : isTerminal ? 'completed' : 'active',
     });
     represented.add(currentSemanticKey);
@@ -456,6 +462,62 @@ export function buildTimelineEntries(
   }
 
   return entries;
+}
+
+// --- Checkout-hold notice resolution ---
+
+/**
+ * Decides what the order hold notice says, from server truth plus the
+ * clock-derived reservation state. Returns null when no notice should
+ * render.
+ *
+ * - Only an unpaid ('created') order can have a live hold.
+ * - 'converted' means the hold became the sale — nothing to show.
+ * - 'expired'/'cancelled' are server-released holds: they read as lapsed
+ *   even if the clock hasn't caught the deadline yet.
+ */
+export function resolveOrderHoldNotice(
+  normalisedStatus: string,
+  reservationStatus: 'active' | 'converted' | 'expired' | 'cancelled' | null | undefined,
+  clockState: 'held' | 'lapsed' | null | undefined
+): 'held' | 'lapsed' | null {
+  if (normaliseOrderStatus(normalisedStatus) !== 'created') return null;
+  if (reservationStatus === 'converted') return null;
+  if (reservationStatus === 'expired' || reservationStatus === 'cancelled') {
+    return 'lapsed';
+  }
+  return clockState ?? null;
+}
+
+// --- Receipt "what happens next" ---
+
+export type ReceiptNextStep = 'pay' | 'dispatch' | 'deliver' | 'confirm_review';
+
+/**
+ * The forward path a receipt can truthfully promise for a non-terminal
+ * order. 'created' leads with payment (the seller will not dispatch an
+ * unpaid order); transit statuses lead with delivery, not a dispatch that
+ * already happened. 'refunding', carrier-failure, terminal and unknown
+ * statuses resolve to null — the receipt must not present a seller-
+ * dispatch pipeline for an order that is not on one.
+ */
+export function resolveReceiptNextSteps(
+  normalisedStatus: string
+): { steps: ReceiptNextStep[]; activeIndex: number } | null {
+  switch (normalisedStatus) {
+    case 'created':
+      return { steps: ['pay', 'dispatch', 'deliver', 'confirm_review'], activeIndex: 0 };
+    case 'paid':
+    case 'processing':
+    case 'preparing':
+      return { steps: ['dispatch', 'deliver', 'confirm_review'], activeIndex: 0 };
+    case 'shipped':
+    case 'in transit':
+    case 'out for delivery':
+      return { steps: ['deliver', 'confirm_review'], activeIndex: 0 };
+    default:
+      return null;
+  }
 }
 
 // --- Review eligibility timestamp ---

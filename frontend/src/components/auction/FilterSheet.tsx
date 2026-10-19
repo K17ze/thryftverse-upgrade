@@ -4,12 +4,13 @@ import {
   StyleSheet,
   Pressable,
   Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { BottomSheet } from '../BottomSheet';
 import { haptics } from '../../utils/haptics';
-import { Space, Radius, Typography, Stroke, LetterSpacing } from '../../theme/designTokens';
+import { Control, HitSlop, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import {
   SORT_OPTIONS,
@@ -104,7 +105,7 @@ export const FilterSheet = memo(function FilterSheet({
             return (
               <Pressable
                 key={opt.key}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={HitSlop.around(IconSize.sm)}
                 style={({ pressed }) => [
                   styles.filterSortRow,
                   pressed && styles.filterOptionPressed,
@@ -118,7 +119,7 @@ export const FilterSheet = memo(function FilterSheet({
                   {opt.label}
                 </Text>
                 {selected && (
-                  <Ionicons name="checkmark" size={18} color={colors.brand} />
+                  <AppIcon name="checkmark" size={IconSize.sm} color="brand" />
                 )}
               </Pressable>
             );
@@ -208,7 +209,7 @@ export const FilterSheet = memo(function FilterSheet({
                       )}
                     </View>
                     <View style={styles.filterCheckbox}>
-                      {selected && <Ionicons name="checkmark" size={16} color={colors.brand} />}
+                      {selected && <AppIcon name="checkmark" size={IconSize.sm} color="brand" />}
                     </View>
                   </Pressable>
                 );
@@ -363,7 +364,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       marginTop: Space.xl },
     filterResetBtn: {
-      minHeight: 44,
+      minHeight: Control.row,
       justifyContent: 'center',
       paddingVertical: Space.sm + 2,
       paddingHorizontal: Space.lg,
@@ -376,7 +377,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.body.fontFamily },
     filterApplyBtn: {
       flex: 1,
-      minHeight: 44,
+      minHeight: Control.row,
       justifyContent: 'center',
       paddingVertical: Space.sm,
       borderRadius: Radius.xl,

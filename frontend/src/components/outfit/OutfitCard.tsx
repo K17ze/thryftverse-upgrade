@@ -135,7 +135,7 @@ function createStyles(colors: ThemeColors) {
       borderTopColor: colors.border,
     },
     name: {
-      marginBottom: 2,
+      marginBottom: Space.xxs,
     },
   });
 }

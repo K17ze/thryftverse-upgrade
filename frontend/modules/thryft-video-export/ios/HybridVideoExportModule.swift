@@ -105,6 +105,17 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
 
     if session.isCancelled { throw VideoExportFailure.cancelled }
 
+    // Device-capability preflight — refuse a source this device cannot
+    // decode before the composition work is spent. Remux is exempt: it
+    // stream-copies the tracks, so an undecodable file still exports.
+    // Mirrors Android's requireDeviceCanRun (see VideoExportPreflight).
+    if analysed.path != .remux {
+      try await VideoExportPreflight.requireDecodableTracks(
+        videoTrack: videoTrack,
+        audioTrack: audioTrack,
+        includeAudio: !analysed.isMuted && !analysed.isReversed)
+    }
+
     // Output URL — a fresh temp file per session; deleted on cancel/fail.
     let outputURL = FileManager.default.temporaryDirectory
       .appendingPathComponent("thryft-export-\(request.sessionId).mp4")
@@ -164,8 +175,15 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
     let preset = exportPreset(for: analysed)
     guard let exportSession = AVAssetExportSession(
       asset: exportAsset, presetName: preset) else {
+      // A nil session means the preset cannot write this asset — the
+      // encoder-side half of the capability probe. List what the device
+      // *can* do so the error is actionable rather than a bare failure.
+      let compatible = VideoExportPreflight.compatiblePresets(for: exportAsset)
       throw VideoExportFailure.unsupported(
-        "AVAssetExportSession could not be created with preset '\(preset)'.")
+        "encoder_unavailable: preset '\(preset)' cannot export this asset" +
+          (compatible.isEmpty
+            ? " — no export presets are compatible with it."
+            : " — compatible presets: \(compatible.joined(separator: ", "))."))
     }
     exportSession.outputURL = outputURL
     exportSession.outputFileType = .mp4
@@ -178,12 +196,37 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
     try await run(exportSession, session: session, outputURL: outputURL)
     if session.isCancelled { throw VideoExportFailure.cancelled }
 
+    // Output verification — read the produced file back before calling it
+    // a result. AVAssetExportSession can report completion for a file a
+    // reader cannot open, and returning 0s as a success hands the editor,
+    // the upload and the publish a failure wearing better manners.
+    // Mirrors Android's ExportOutputVerification.
+    guard FileManager.default.fileExists(atPath: outputURL.path) else {
+      throw VideoExportFailure.renderFailed(
+        "the export produced a file that is not a playable video — " +
+          "the exporter reported completion but left no file")
+    }
     let attributes = try FileManager.default.attributesOfItem(atPath: outputURL.path)
     let sizeBytes = (attributes[.size] as? NSNumber)?.doubleValue ?? 0
+    guard sizeBytes > 0 else {
+      cleanup(outputURL)
+      throw VideoExportFailure.renderFailed(
+        "the export produced a file that is not a playable video — " +
+          "the exporter wrote an empty file")
+    }
     let outputAsset = AVURLAsset(url: outputURL)
-    let outputDuration = try await outputAsset.load(.duration)
-    let outputTrack = try await outputAsset.load(.tracks)
-      .first(where: { $0.mediaType == .video })
+    let outputDuration: CMTime
+    let outputTrack: AVAssetTrack?
+    do {
+      outputDuration = try await outputAsset.load(.duration)
+      outputTrack = try await outputAsset.load(.tracks)
+        .first(where: { $0.mediaType == .video })
+    } catch {
+      cleanup(outputURL)
+      throw VideoExportFailure.renderFailed(
+        "the export produced a file that is not a playable video — " +
+          "the file cannot be read back (\(error.localizedDescription))")
+    }
     var width = Double(exportSession.videoComposition?.renderSize.width ?? 0)
     var height = Double(exportSession.videoComposition?.renderSize.height ?? 0)
     if width == 0 || height == 0, let outputTrack {
@@ -193,6 +236,41 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
       width = Double(abs(size.width))
       height = Double(abs(size.height))
     }
+    guard width > 0, height > 0 else {
+      cleanup(outputURL)
+      throw VideoExportFailure.renderFailed(
+        "the export produced a file that is not a playable video — " +
+          "the \(Int(sizeBytes))B file does not describe a video track")
+    }
+    guard outputDuration.seconds > 0, outputDuration.seconds.isFinite else {
+      cleanup(outputURL)
+      throw VideoExportFailure.renderFailed(
+        "the export produced a file that is not a playable video — " +
+          "the file reports \(outputDuration.seconds * 1000) ms of content")
+    }
+
+    // Requested-vs-measured reporting. The preferred measurement is the
+    // video track's own `estimatedDataRate` (bits/sec); when the produced
+    // file won't report one, the container average — size over duration,
+    // which folds in audio and container overhead — is the honest fallback.
+    var measuredBitrateKbps: Double?
+    if let outputTrack,
+       let rate = try? await outputTrack.load(.estimatedDataRate),
+       rate.isFinite, rate > 0 {
+      measuredBitrateKbps = Double(rate) / 1000.0
+    }
+    if measuredBitrateKbps == nil {
+      let durationSeconds = outputDuration.seconds
+      if durationSeconds.isFinite, durationSeconds > 0 {
+        measuredBitrateKbps = sizeBytes * 8.0 / durationSeconds / 1000.0
+      }
+    }
+    if let requested = request.outputBitrateKbps {
+      NSLog("[ThryftVideoExport] bitrate: requested=%.0fkbps measured=%@kbps preset=%@",
+            requested,
+            measuredBitrateKbps.map { String(format: "%.0f", $0) } ?? "n/a",
+            exportSession.presetName)
+    }
 
     return VideoExportResult(
       uri: outputURL.absoluteString,
@@ -200,7 +278,9 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
       height: height,
       durationMs: outputDuration.seconds * 1000,
       sizeBytes: sizeBytes,
-      mimeType: "video/mp4")
+      mimeType: "video/mp4",
+      requestedBitrateKbps: request.outputBitrateKbps,
+      measuredBitrateKbps: measuredBitrateKbps)
   }
 
   /// Bridge `AVAssetExportSession`'s callback/completion into async/await.
@@ -251,9 +331,23 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
   }
 
   /// Pick the export preset. Passthrough for remux; a quality tier for
-  /// re-encode paths. `outputBitrateKbps` maps to the nearest preset tier —
-  /// `AVAssetExportSession` has no per-bitrate control; a future
-  /// reader/writer path can take this further.
+  /// re-encode paths.
+  ///
+  /// `outputBitrateKbps` cannot be a real bitrate on this pipeline:
+  /// `AVAssetExportSession` exposes presets, not encoder settings — true
+  /// `kVTCompressionPropertyKey_AverageBitRate` control needs an
+  /// AVAssetReader/Writer path that does not exist here. So the request is
+  /// mapped to the closest honest tier:
+  ///
+  ///   requested < ~1.2 Mbps → Low, < ~5 Mbps → Medium, else Highest.
+  ///
+  /// The thresholds bucket the request, they do not describe the tier's
+  /// output — Apple does not publish preset bitrates, and the produced rate
+  /// depends on resolution, codec and content. Callers that need the truth
+  /// read `measuredBitrateKbps` off the result. One honest caveat: Apple's
+  /// quality tiers may also constrain output dimensions, so a low target on
+  /// a transcode (no explicit `outputWidth`/`outputHeight`) can produce a
+  /// smaller frame, not just a lighter one.
   private func exportPreset(for request: AnalysedVideoExportRequest) -> String {
     switch request.path {
     case .remux:
@@ -263,8 +357,8 @@ class HybridVideoExportModule: HybridVideoExportModuleSpec {
         return AVAssetExportPresetHighestQuality
       }
       switch bitrateKbps {
-      case ..<2000: return AVAssetExportPresetMediumQuality
-      case ..<6000: return AVAssetExportPresetHighestQuality
+      case ..<1200: return AVAssetExportPresetLowQuality
+      case ..<5000: return AVAssetExportPresetMediumQuality
       default: return AVAssetExportPresetHighestQuality
       }
     }

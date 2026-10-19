@@ -686,7 +686,7 @@ const styles = StyleSheet.create({
     letterSpacing: TypographyV2.screenTitle.letterSpacing },
   sheetHint: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     letterSpacing: TypographyV2.metaCopy.letterSpacing },
   stepLabel: {
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center' },
   sourceInfo: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   sourceLabel: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
@@ -785,7 +785,7 @@ const styles = StyleSheet.create({
     textAlign: 'center' },
   receiptSubtitle: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     letterSpacing: TypographyV2.metaCopy.letterSpacing,
     textAlign: 'center' },

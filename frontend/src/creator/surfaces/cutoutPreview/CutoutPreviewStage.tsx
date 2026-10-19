@@ -11,6 +11,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import type { SharedValue } from 'react-native-reanimated';
 import { Space } from '../../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
+import type { SkImage } from '@shopify/react-native-skia';
 import { MaskedPreview } from '../../core/cutout/MaskCompositor';
 import type { MaskStroke } from '../../core/cutout/MaskRenderer';
 import { BRUSH_RADIUS, CHECKER_SIZE, type BrushMode } from './cutoutPreviewShared';
@@ -50,6 +51,9 @@ interface CutoutPreviewStageProps {
   currentBrushColor: string;
   strokes: MaskStroke[];
   livePointsSV: SharedValue<{ x: number; y: number }[]>;
+  /** Snapshot of the mask surface when it is ahead of the stroke list
+      (post edge-refinement) — rendered instead of replaying strokes. */
+  maskImage?: SkImage | null;
   colors: ThemeColors;
 }
 
@@ -62,6 +66,7 @@ export function CutoutPreviewStage({
   currentBrushColor,
   strokes,
   livePointsSV,
+  maskImage,
   colors }: CutoutPreviewStageProps) {
   return (
     <>
@@ -103,6 +108,7 @@ export function CutoutPreviewStage({
                     width={previewSize.width}
                     height={previewSize.height}
                     strokes={strokes}
+                    maskImage={maskImage}
                     livePointsSV={livePointsSV}
                     liveMode={brushMode === 'erase' ? 'erase' : brushMode ? 'keep' : null}
                     brushSize={BRUSH_RADIUS * 2}

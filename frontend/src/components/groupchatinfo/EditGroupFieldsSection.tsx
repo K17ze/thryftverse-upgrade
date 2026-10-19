@@ -74,7 +74,7 @@ function createStyles(colors: ThemeColors) {
       marginBottom: 0,
     },
     input: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       backgroundColor: colors.surface,
       borderRadius: Radius.md,
       borderWidth: StyleSheet.hairlineWidth,
@@ -92,7 +92,7 @@ function createStyles(colors: ThemeColors) {
     charCount: {
       alignSelf: 'flex-end',
       marginTop: Space.xs,
-      marginRight: 2,
+      marginRight: Space.xxs,
     },
   });
 }

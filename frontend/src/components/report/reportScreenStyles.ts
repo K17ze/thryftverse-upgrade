@@ -24,13 +24,13 @@ export function createReportScreenStyles(colors: ThemeColors) {
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+    lineHeight: TypographyV2.metaCopy.lineHeight },
   reasons: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border },
   reason: {
-    minHeight: Control.hit + Space.lg,
+    minHeight: Control.row + Space.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
@@ -61,7 +61,7 @@ export function createReportScreenStyles(colors: ThemeColors) {
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+    lineHeight: TypographyV2.metaCopy.lineHeight },
   radio: {
     width: Space.lg - Space.xs,
     height: Space.lg - Space.xs,
@@ -161,7 +161,7 @@ export function createReportScreenStyles(colors: ThemeColors) {
     paddingVertical: Space.sm + 2,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   evidenceUploadText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -211,7 +211,7 @@ export function createReportScreenStyles(colors: ThemeColors) {
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     textAlign: 'center' },
   completeBody: {
     maxWidth: 330,
@@ -219,7 +219,7 @@ export function createReportScreenStyles(colors: ThemeColors) {
     color: colors.textMuted,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     textAlign: 'center' },
   submittedAtText: {
     marginTop: Space.xs,
@@ -237,7 +237,7 @@ export function createReportScreenStyles(colors: ThemeColors) {
     justifyContent: 'center' },
   doneAction: {
     minWidth: 150,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     marginTop: Space.lg,
     paddingHorizontal: Space.lg,
     borderRadius: Radius.full,
@@ -255,7 +255,7 @@ export function createReportScreenStyles(colors: ThemeColors) {
     justifyContent: 'center',
     gap: Space.xs,
     minWidth: 160,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     marginTop: Space.md,
     paddingHorizontal: Space.lg,
     borderRadius: Radius.full,
@@ -278,10 +278,10 @@ export function createReportScreenStyles(colors: ThemeColors) {
     color: colors.successText,
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+    lineHeight: TypographyV2.metaCopy.lineHeight },
   secondaryDoneAction: {
     minWidth: 140,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     marginTop: Space.lg,
     paddingHorizontal: Space.lg,
     borderWidth: Stroke.standard,

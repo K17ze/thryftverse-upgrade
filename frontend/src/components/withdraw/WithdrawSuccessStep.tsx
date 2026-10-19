@@ -109,7 +109,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   flatNoteText: {
     flex: 1,
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     letterSpacing: TypographyV2.metaCopy.letterSpacing },
 

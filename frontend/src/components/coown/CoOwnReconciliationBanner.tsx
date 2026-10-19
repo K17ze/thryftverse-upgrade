@@ -16,7 +16,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface CoOwnReconciliationBannerProps {
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   title: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     flexShrink: 0,
-    minHeight: 44,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center',
   },

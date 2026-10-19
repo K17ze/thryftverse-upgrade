@@ -6,6 +6,7 @@
  * Gesture worklets are untouched — the composed gesture arrives as a prop.
  */
 import React from 'react';
+import { Space } from '../../../theme/designTokens';
 import {
   View,
   Text,
@@ -23,7 +24,6 @@ import Reanimated, {
 import { GestureDetector, type ComposedGesture, type GestureType } from 'react-native-gesture-handler';
 import { SAFE_ZONES, type CropDestination } from './cropSheetShared';
 import { cropSheetStyles as styles } from './cropSheetStyles';
-import { Space } from '../../../../../../theme/designTokens';
 
 interface CropStageProps {
   imageUri: string;

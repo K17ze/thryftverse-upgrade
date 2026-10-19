@@ -74,7 +74,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
     },
     checkResultAction: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       alignSelf: 'flex-start',
       flexDirection: 'row',
       alignItems: 'center',

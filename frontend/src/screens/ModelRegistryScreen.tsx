@@ -430,7 +430,7 @@ const createTabStyles = (colors: ThemeColors) =>
     tab: {
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingHorizontal: Space.smMd },
     tabLabel: {
       fontFamily: FontFamily.semibold,
@@ -511,7 +511,7 @@ const createRowStyles = (colors: ThemeColors) =>
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: Control.hit + Space.md,
+      minHeight: Control.row + Space.md,
       paddingHorizontal: Space.md,
       paddingVertical: Space.smMd,
       gap: Space.smMd },
@@ -553,7 +553,7 @@ const createSkeletonStyles = (colors: ThemeColors) =>
       gap: Space.xs,
       paddingHorizontal: Space.md,
       paddingVertical: Space.smMd,
-      minHeight: Control.hit + Space.md,
+      minHeight: Control.row + Space.md,
       justifyContent: 'center' },
     line: {
       height: 10,
@@ -792,7 +792,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.xs,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       gap: Space.xxs },
     topBarTitle: {
       fontFamily: FontFamily.semibold,
@@ -862,7 +862,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.borderSubtle },
     actionLabel: {

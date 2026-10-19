@@ -1,0 +1,84 @@
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
+import { describe, expect, it, vi } from 'vitest';
+import { LIGHT_COLORS } from '../constants/colors';
+import type { Listing } from '../domain';
+import type { ListingMediaRecord } from '../contracts/listingMedia';
+import { toHomeDiscoveryItemVM } from '../presentation/homeDiscoveryViewModel';
+import { HomeDiscoveryCard } from '../components/discover/HomeDiscoveryCard';
+import { DiscoveryMediaPager } from '../components/discover/DiscoveryMediaPager';
+
+const { toggleSaved, toggleLiked } = vi.hoisted(() => ({ toggleSaved: vi.fn(), toggleLiked: vi.fn() }));
+vi.mock('../store/useStore', () => ({ useStore: (select: (state: { toggleWishlist: typeof toggleLiked; isWishlisted: () => boolean }) => unknown) => select({ toggleWishlist: toggleLiked, isWishlisted: () => false }) }));
+vi.mock('../hooks/useProductSave', () => ({ useProductSave: () => ({ saved: false, pending: false, toggle: toggleSaved }) }));
+vi.mock('../hooks/useHaptic', () => ({ useHaptic: () => ({ success: vi.fn() }) }));
+vi.mock('../services/promotionsApi', () => ({ recordPromotionClick: vi.fn() }));
+vi.mock('../components/AnimatedPressable', () => ({ AnimatedPressable: (props: Record<string, unknown>) => React.createElement('tile-pressable', props) }));
+vi.mock('../components/SharedTransitionView', () => ({ SharedTransitionView: (props: Record<string, unknown>) => React.createElement('shared-media', props) }));
+vi.mock('../components/DoubleTapHeart', () => ({ DoubleTapHeart: (props: Record<string, unknown>) => React.createElement('double-tap', props) }));
+vi.mock('../components/closet/SaveToCollectionModal', () => ({ SaveToCollectionModal: () => null }));
+vi.mock('../theme/ThemeContext', () => ({ useAppTheme: () => ({ colors: LIGHT_COLORS }) }));
+vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
+vi.mock('../components/MediaPreview', () => ({ MediaPreview: (props: Record<string, unknown>) => React.createElement('media-preview', props) }));
+const listing: Listing = { id: 'listing', sellerId: 'seller', title: 'Jacket', price: 40, brand: null, size: null, condition: 'Good', category: 'Outerwear', images: [], likes: 0, description: '' };
+const options = { isSaved: false, currency: 'GBP' };
+const record = (uri: string, overrides: Partial<ListingMediaRecord> = {}): ListingMediaRecord => ({ id: uri, uri, url: uri, kind: 'image', sortOrder: 0, width: 1000, height: 1400, focalPoint: null, poster: null, posterVerifiedAt: null, blurhash: null, lqip: null, derivatives: [], ...overrides });
+
+describe('discovery photo inspection', () => {
+  it('wires the pager into the real card, preserves open/save/peek and resets photos for recycled listings', async () => {
+    const item = toHomeDiscoveryItemVM({ ...listing, images: ['cover.jpg', 'detail.jpg'] }, options);
+    const open = vi.fn(); const peek = vi.fn();
+    let tree!: TestRenderer.ReactTestRenderer;
+    const render = (id: string) => <HomeDiscoveryCard item={{ ...item, id: `item_${id}`, routeId: id }} tileWidth={170} formatPrice={() => '£40'} onPress={open} onLongPress={peek} />;
+    await act(async () => { tree = TestRenderer.create(render('first')); });
+    const pager = () => tree.root.findByType('FlatList' as never);
+    await act(async () => pager().props.onViewableItemsChanged({ viewableItems: [{ index: 1, isViewable: true }] }));
+    expect(pager().props.accessibilityValue.now).toBe(2);
+    await act(async () => tree.root.findByType(DiscoveryMediaPager).props.onOpen());
+    expect(open).toHaveBeenCalledWith('first');
+    const save = tree.root.findAllByProps({ accessibilityLabel: 'Save item' }).find(node => typeof node.type === 'string')!;
+    await act(async () => save.props.onPress());
+    expect(toggleSaved).toHaveBeenCalledOnce();
+    await act(async () => tree.root.findByType('tile-pressable' as never).props.onLongPress());
+    expect(peek).toHaveBeenCalledWith(expect.objectContaining({ routeId: 'first' }));
+    await act(async () => tree.update(render('second')));
+    expect(pager().props.accessibilityValue.now).toBe(1);
+    await act(async () => tree.unmount());
+  });
+  it('projects only real unique stills in listing order, preserving per-photo media metadata', () => {
+    const detail = record('detail.jpg', { blurhash: 'real-hash', focalPoint: { x: 0.3, y: 0.4 } });
+    const item = toHomeDiscoveryItemVM({ ...listing, images: ['cover.jpg', 'detail.jpg', 'cover.jpg', 'clip.mp4', 'opaque-video', ''], media: [record('cover.jpg'), detail, record('opaque-video', { kind: 'video' })] }, options);
+    expect(item.gallery?.map(photo => photo.uri)).toEqual(['cover.jpg', 'detail.jpg']);
+    expect(item.gallery?.[1]).toMatchObject({ blurhash: 'real-hash', focalPoint: { x: 0.3, y: 0.4 }, width: 1000, height: 1400 });
+    expect(item.gallery?.[0].blurhash).toBeUndefined();
+  });
+
+  it('keeps video-first listings on the existing video path even for opaque delivery URLs', () => {
+    const item = toHomeDiscoveryItemVM({ ...listing, images: ['opaque-video', 'poster.jpg'], media: [record('opaque-video', { kind: 'video', poster: 'verified-poster.jpg' })] }, options);
+    expect(item.isVideo).toBe(true);
+    expect(item.media.posterUri).toBe('verified-poster.jpg');
+    expect(item.gallery).toBeUndefined();
+  });
+
+  it('updates the page from visible items, fits the complete photo and exposes accessible paging/open actions', async () => {
+    const open = vi.fn(); const scrollToIndex = vi.fn();
+    const media = [{ uri: 'cover.jpg', kind: 'image' as const }, { uri: 'detail.jpg', kind: 'image' as const, blurhash: 'detail-hash' }];
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { tree = TestRenderer.create(<DiscoveryMediaPager media={media} width={170} height={220} title="Jacket" onOpen={open} />, { createNodeMock: element => element.type === 'FlatList' ? { scrollToIndex } : null }); });
+    const pager = () => tree.root.findByType('FlatList' as never);
+    expect(pager().props.accessibilityLabel).toBe('Jacket, photo 1 of 2');
+    const photo = pager().props.renderItem({ item: media[1], index: 1 });
+    let pageTree!: TestRenderer.ReactTestRenderer;
+    await act(async () => { pageTree = TestRenderer.create(photo); });
+    expect(pageTree.root.findByType('media-preview' as never).props).toMatchObject({ uri: 'detail.jpg', contentFit: 'contain', blurhash: 'detail-hash', shouldPlay: false });
+    await act(async () => pager().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    expect(scrollToIndex).toHaveBeenLastCalledWith({ index: 1, animated: false });
+    await act(async () => pager().props.onViewableItemsChanged({ viewableItems: [{ index: 1, isViewable: true }] }));
+    expect(pager().props.accessibilityValue.now).toBe(2);
+    await act(async () => pager().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    expect(scrollToIndex).toHaveBeenCalledOnce();
+    await act(async () => pager().props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }));
+    expect(open).toHaveBeenCalledOnce();
+    await act(async () => { tree.unmount(); pageTree.unmount(); });
+  });
+});

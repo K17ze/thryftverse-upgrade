@@ -5,11 +5,11 @@ import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { useAppTheme } from "../../theme/ThemeContext";
-import { Space } from "../../theme/designTokens";
 import { TypographyV2 } from "../../theme/typography.v2";
 
 import { type ChatSafetyWarning } from "../../utils/chatSafetyWarnings";
 
+import { Space } from '../../theme/designTokens';
 export interface ChatSafetyBannerProps {
   warning: ChatSafetyWarning;
 }

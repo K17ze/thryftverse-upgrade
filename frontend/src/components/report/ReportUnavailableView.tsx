@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ReportScreenStyles } from './reportScreenStyles';
@@ -18,10 +18,10 @@ export function ReportUnavailableView({ onGoBack, styles }: ReportUnavailableVie
 
   return (
     <View style={styles.complete}>
-      <Ionicons
+      <AppIcon
         name="alert-circle-outline"
-        size={28}
-        color={colors.textMuted}
+        size="xl"
+        color="textMuted"
       />
       <Text style={styles.completeTitle}>{t('unavailable.title')}</Text>
       <Text style={styles.completeBody}>

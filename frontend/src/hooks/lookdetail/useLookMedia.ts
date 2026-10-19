@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { AspectRatio } from '../../theme/designTokens';
-import type { LookApiItem } from '../../services/looksApi';
+import type { LookApiItem, LookMediaEntry } from '../../services/looksApi';
 import type { LookMediaCarouselPage } from '../../components/look/LookMediaCarousel';
 import { safeValidateDocument, type CreatorDocument, type CreatorPage } from '../../creator/core/projectStore/composition';
 import { pageWithRenderedMedia } from '../../creator/export/renderedViewDocument';
@@ -28,6 +28,60 @@ export interface UseLookMediaResult {
   /** The media on screen, in the shape publishedVideoSave reads. Null when the
    *  hero is an authored composition, where the media is the render itself. */
   activeMediaSource: PublishedVideoSource | null;
+}
+
+/** Video detection for a look's primary mediaUrl (extension / route hints). */
+function isVideoMediaUrl(url: string, mediaType?: 'image' | 'video'): boolean {
+  if (mediaType === 'video') return true;
+  const u = url.toLowerCase();
+  return (
+    u.endsWith('.mp4') ||
+    u.endsWith('.mov') ||
+    u.endsWith('.webm') ||
+    u.endsWith('.m3u8') ||
+    u.includes('/video/')
+  );
+}
+
+/**
+ * Build the carousel page model from a look. The primary mediaUrl is slide 0;
+ * `mediaUrls` slides follow. Each page carries the wave-3 placeholder seam —
+ * blurhash / LQIP preview / authored focal point — so the hero renders through
+ * the same media pipeline as feed tiles instead of a bare full-size URI.
+ * Exported for tests.
+ */
+export function buildLookMediaPages(look: LookApiItem): LookMediaCarouselPage[] {
+  const primaryIsVideo = isVideoMediaUrl(look.mediaUrl, look.mediaType);
+  const pages: LookMediaCarouselPage[] = [
+    {
+      id: 'media-0',
+      uri: look.mediaUrl,
+      isVideo: primaryIsVideo,
+      posterUri: primaryIsVideo ? (look.posterUrl ?? null) : null,
+      downloadUrl: primaryIsVideo ? (look.downloadUrl ?? null) : null,
+      blurhash: look.blurhash ?? null,
+      lqip: look.lqip ?? null,
+      focalPoint: look.focalPoint ?? null },
+  ];
+  if (look.mediaUrls && look.mediaUrls.length > 0) {
+    // Each slide carries its own published progressive file. Dropping it here
+    // is what made a carousel video unsavable beyond its first page: the
+    // backend publishes download_media_url per slide (routes/looks.ts), and a
+    // model that discards it can only ever offer the first one.
+    look.mediaUrls.forEach((slide: LookMediaEntry, i) => {
+      const slideIsVideo = slide.mediaType === 'video';
+      pages.push({
+        id: `media-${i + 1}`,
+        uri: slide.url,
+        isVideo: slideIsVideo,
+        posterUri: slideIsVideo ? (slide.posterUrl ?? null) : null,
+        downloadUrl: slideIsVideo ? (slide.downloadUrl ?? null) : null,
+        blurhash: slide.blurhash ?? null,
+        lqip: slide.lqip ?? null,
+        focalPoint: slide.focalPoint ?? null });
+    });
+  }
+  return pages;
 }
 
 /**
@@ -59,45 +113,10 @@ export function useLookMedia(look: LookApiItem | null, screenWidth: number): Use
   // Build the media pager pages. The primary mediaUrl is slide 0;
   // additional carousel slides from look.mediaUrls follow. When the API
   // has no carousel slides, this degrades to a single-page carousel.
-  const mediaPages: LookMediaCarouselPage[] = useMemo(() => {
-    if (!look) return [];
-    const primaryIsVideo =
-      look.mediaType === 'video' ||
-      (() => {
-        const url = look.mediaUrl.toLowerCase();
-        return (
-          url.endsWith('.mp4') ||
-          url.endsWith('.mov') ||
-          url.endsWith('.webm') ||
-          url.endsWith('.m3u8') ||
-          url.includes('/video/')
-        );
-      })();
-    const pages: LookMediaCarouselPage[] = [
-      {
-        id: 'media-0',
-        uri: look.mediaUrl,
-        isVideo: primaryIsVideo,
-        posterUri: primaryIsVideo ? (look.posterUrl ?? null) : null,
-        downloadUrl: primaryIsVideo ? (look.downloadUrl ?? null) : null,
-      },
-    ];
-    if (look.mediaUrls && look.mediaUrls.length > 0) {
-      // Each slide carries its own published progressive file. Dropping it here
-      // is what made a carousel video unsavable beyond its first page: the
-      // backend publishes download_media_url per slide (routes/looks.ts), and a
-      // model that discards it can only ever offer the first one.
-      look.mediaUrls.forEach((slide, i) => {
-        pages.push({
-          id: `media-${i + 1}`,
-          uri: slide.url,
-          isVideo: slide.mediaType === 'video',
-          posterUri: slide.mediaType === 'video' ? (slide.posterUrl ?? null) : null,
-          downloadUrl: slide.mediaType === 'video' ? (slide.downloadUrl ?? null) : null });
-      });
-    }
-    return pages;
-  }, [look]);
+  const mediaPages: LookMediaCarouselPage[] = useMemo(
+    () => (look ? buildLookMediaPages(look) : []),
+    [look],
+  );
 
   pageCountRef.current = mediaPages.length;
 

@@ -11,6 +11,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import type { LiveLotAggregate, LotSettlementStatus } from '../../services/liveShoppingApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { lotStatusLabel, lotStatusColor, settlementLabel } from './liveSellerUtils';
 import { useSellerStyles } from './liveSellerStyles';
 
@@ -53,6 +54,7 @@ export function LiveSellerLotPanel({
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
   const styles = useSellerStyles();
+  const { t } = useAppTranslation('liveSeller');
 
   const canOpen = currentLot.status === 'scheduled';
   const canClose = currentLot.status === 'open' || currentLot.status === 'closing';
@@ -69,27 +71,27 @@ export function LiveSellerLotPanel({
   // count was never observed, so nothing is claimed about it.
   const bidLine = (() => {
     if (currentLot.status !== 'open' && currentLot.status !== 'closing') return null;
-    const count = currentLot.bidCount;
-    if (typeof count === 'number' && count > 0) {
-      return `High bid · ${count} bid${count === 1 ? '' : 's'}`;
+    const bidCount = currentLot.bidCount;
+    if (typeof bidCount === 'number' && bidCount > 0) {
+      return t('lot.bidCount', { count: bidCount });
     }
-    if (count == null && currentLot.highBidMinor > 0) return 'High bid';
-    return 'No bids yet';
+    if (bidCount == null && currentLot.highBidMinor > 0) return t('lot.highBid');
+    return t('lot.noBids');
   })();
 
   // Terminal outcome — the server sweep can close a lot under the host;
   // the label names the result instead of leaving a dead action.
   const statusText = (() => {
     if (currentLot.status === 'passed' && currentLot.closeReason === 'reserve_not_met') {
-      return 'Passed · reserve not met';
+      return t('lot.passedReserve');
     }
     if (currentLot.status === 'passed' && currentLot.closeReason === 'no_bids') {
-      return 'Passed · no bids';
+      return t('lot.passedNoBids');
     }
-    return lotStatusLabel(currentLot.status);
+    return lotStatusLabel(currentLot.status, t);
   })();
-  const settleText = settlementLabel(settlementStatus)
-    ?? (currentLot.orderId ? 'Order created' : null);
+  const settleText = settlementLabel(settlementStatus, t)
+    ?? (currentLot.orderId ? t('lot.settleOrderCreated') : null);
 
   return (
     <View style={[styles.lotPanel, { borderColor: colors.border }]}>
@@ -104,7 +106,7 @@ export function LiveSellerLotPanel({
         ) : null}
         <View style={styles.lotPanelInfo}>
           <Text style={[styles.lotPanelTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-            {currentLot.snapshot?.title ?? `Lot ${currentLot.lotNumber}`}
+            {currentLot.snapshot?.title ?? t('lot.fallbackTitle', { number: currentLot.lotNumber })}
           </Text>
           <View style={styles.lotPanelMetaRow}>
             <Text style={[styles.lotPanelPrice, { color: colors.textPrimary }]}>
@@ -139,13 +141,13 @@ export function LiveSellerLotPanel({
             style={[styles.lotActionBtn, { backgroundColor: colors.brand }]}
             hapticFeedback="medium"
             accessibilityRole="button"
-            accessibilityLabel="Open bidding"
+            accessibilityLabel={t('lot.openBidding')}
             accessibilityState={{ busy: lotActionPending }}
           >
             {lotActionPending ? (
               <ActivityIndicator size="small" color={colors.textInverse} />
             ) : (
-              <Text style={[styles.lotActionText, { color: colors.textInverse }]}>Open bidding</Text>
+              <Text style={[styles.lotActionText, { color: colors.textInverse }]}>{t('lot.openBidding')}</Text>
             )}
           </AnimatedPressable>
         )}
@@ -157,13 +159,13 @@ export function LiveSellerLotPanel({
               style={[styles.lotActionBtn, { backgroundColor: colors.brand }]}
               hapticFeedback="medium"
               accessibilityRole="button"
-              accessibilityLabel="Close lot"
+              accessibilityLabel={t('lot.closeLot')}
               accessibilityState={{ busy: lotActionPending }}
             >
               {lotActionPending ? (
                 <ActivityIndicator size="small" color={colors.textInverse} />
               ) : (
-                <Text style={[styles.lotActionText, { color: colors.textInverse }]}>Close lot</Text>
+                <Text style={[styles.lotActionText, { color: colors.textInverse }]}>{t('lot.closeLot')}</Text>
               )}
             </AnimatedPressable>
             <AnimatedPressable
@@ -172,9 +174,9 @@ export function LiveSellerLotPanel({
               style={[styles.lotActionGhost, { borderColor: colors.border }]}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Cancel lot"
+              accessibilityLabel={t('lot.cancel')}
             >
-              <Text style={[styles.lotActionGhostText, { color: colors.textSecondary }]}>Cancel</Text>
+              <Text style={[styles.lotActionGhostText, { color: colors.textSecondary }]}>{t('lot.cancel')}</Text>
             </AnimatedPressable>
           </>
         )}
@@ -185,13 +187,13 @@ export function LiveSellerLotPanel({
             style={[styles.lotActionBtn, { backgroundColor: colors.brand }]}
             hapticFeedback="medium"
             accessibilityRole="button"
-            accessibilityLabel="Settle lot"
+            accessibilityLabel={t('lot.settle')}
             accessibilityState={{ busy: settlePending }}
           >
             {settlePending ? (
               <ActivityIndicator size="small" color={colors.textInverse} />
             ) : (
-              <Text style={[styles.lotActionText, { color: colors.textInverse }]}>Settle</Text>
+              <Text style={[styles.lotActionText, { color: colors.textInverse }]}>{t('lot.settle')}</Text>
             )}
           </AnimatedPressable>
         )}
@@ -202,14 +204,15 @@ export function LiveSellerLotPanel({
             style={[styles.lotActionBtn, { backgroundColor: colors.brand }]}
             hapticFeedback="medium"
             accessibilityRole="button"
-            accessibilityLabel={`Next lot: ${nextLot.snapshot?.title ?? `Lot ${nextLot.lotNumber}`}`}
+            accessibilityLabel={t('lot.nextLotA11y', {
+              title: nextLot.snapshot?.title ?? t('lot.fallbackTitle', { number: nextLot.lotNumber }) })}
             accessibilityState={{ busy: lotActionPending }}
           >
             {lotActionPending ? (
               <ActivityIndicator size="small" color={colors.textInverse} />
             ) : (
               <Text style={[styles.lotActionText, { color: colors.textInverse }]}>
-                Next lot
+                {t('lot.nextLot')}
               </Text>
             )}
           </AnimatedPressable>
@@ -221,17 +224,17 @@ export function LiveSellerLotPanel({
             style={[styles.lotActionBtn, { backgroundColor: colors.danger }]}
             hapticFeedback="medium"
             accessibilityRole="button"
-            accessibilityLabel="End stream"
+            accessibilityLabel={t('lot.endStream')}
             accessibilityState={{ busy: endingStream }}
           >
-            <Text style={[styles.lotActionText, { color: colors.textInverse }]}>End stream</Text>
+            <Text style={[styles.lotActionText, { color: colors.textInverse }]}>{t('lot.endStream')}</Text>
           </AnimatedPressable>
         )}
       </View>
 
       {remainingLots > 0 && (
         <Text style={[styles.queueText, { color: colors.textMuted }]}>
-          {remainingLots} lot{remainingLots === 1 ? '' : 's'} in queue
+          {t('lot.queue', { count: remainingLots })}
         </Text>
       )}
     </View>

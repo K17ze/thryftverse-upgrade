@@ -9,6 +9,7 @@ import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppSearchBar } from '../ui/AppSearchBar';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { RootStackParamList } from '../../navigation/types';
 import type { InboxSegment } from '../../hooks/inbox';
 
@@ -42,6 +43,7 @@ export function InboxFilters({
   const { colors } = useAppTheme();
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
+  const { t: tr } = useAppTranslation('messaging');
   const t = useMemo(() => ({
     searchWrap: { backgroundColor: colors.surfaceAlt },
     filterChipSecondary: { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
@@ -55,7 +57,7 @@ export function InboxFilters({
   return (
     <View style={styles.header}>
       <AppSearchBar
-        placeholder="Search messages"
+        placeholder={tr('inbox.searchPlaceholder')}
         value={searchQuery}
         onChangeText={onSearchQueryChange}
         onCameraPress={() => navigation.navigate('VisualSearch')}
@@ -63,17 +65,24 @@ export function InboxFilters({
         inputProps={{
           autoCapitalize: 'none',
           autoCorrect: false,
-          accessibilityLabel: 'Search conversations',
+          accessibilityLabel: tr('inbox.searchA11y'),
         }}
       />
       <View style={styles.filterChipRail}>
         {([
-          { key: 'all' as const, label: 'All' },
-          { key: 'buying' as const, label: 'Buying', badge: buyingUnreadCount },
-          { key: 'selling' as const, label: 'Selling', badge: sellingUnreadCount },
-          { key: 'requests' as const, label: 'Requests', badge: requestsCount },
+          { key: 'all' as const, label: tr('inbox.all'), badge: 0, badgeKind: null },
+          { key: 'buying' as const, label: tr('inbox.buying'), badge: buyingUnreadCount, badgeKind: 'unread' as const },
+          { key: 'selling' as const, label: tr('inbox.selling'), badge: sellingUnreadCount, badgeKind: 'unread' as const },
+          { key: 'requests' as const, label: tr('inbox.requests'), badge: requestsCount, badgeKind: 'pending' as const },
         ]).map((tab) => {
           const isActive = segment === tab.key;
+          // Badge announcements say what the count actually is — unread
+          // conversations for Buying/Selling, pending requests for Requests.
+          const badgeA11y = tab.badge
+            ? tab.badgeKind === 'pending'
+              ? tr('inbox.badgePending', { count: tab.badge })
+              : tr('inbox.badgeUnread', { count: tab.badge })
+            : '';
           return (
             <AnimatedPressable
               key={tab.key}
@@ -91,7 +100,7 @@ export function InboxFilters({
               hapticFeedback="light"
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
-              accessibilityLabel={`${tab.label} tab${tab.badge ? `, ${tab.badge} pending` : ''}`}
+              accessibilityLabel={tr('inbox.tabA11y', { label: tab.label, badge: badgeA11y })}
             >
               <Text
                 style={[
@@ -117,9 +126,9 @@ export function InboxFilters({
       {filterExpanded && (
         <View style={styles.filterChips}>
           {([
-            { key: 'unread' as const, label: 'Unread' },
-            { key: 'archived' as const, label: 'Archived' },
-            { key: 'groups' as const, label: 'Groups' },
+            { key: 'unread' as const, label: tr('inbox.unreadLabel') },
+            { key: 'archived' as const, label: tr('inbox.archived') },
+            { key: 'groups' as const, label: tr('inbox.groups') },
           ]).map((chip) => {
             const isActive = segment === chip.key;
             return (
@@ -139,7 +148,7 @@ export function InboxFilters({
                 hapticFeedback="light"
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
-                accessibilityLabel={`${chip.label} filter`}
+                accessibilityLabel={tr('inbox.filterA11y', { label: chip.label })}
               >
                 <Text
                   style={[

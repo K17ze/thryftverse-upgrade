@@ -4,11 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { SharedTransitionView } from '../SharedTransitionView';
-import { Typography, Radius } from '../../theme/designTokens';
+import { Radius, Space } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { LookApiItem } from '../../services/looksApi';
 import { isVideoUri } from '../../utils/media';
-import { Space } from '../../../../../theme/designTokens';
 
 interface ProfileLookTileProps {
   item: LookApiItem;
@@ -32,6 +32,7 @@ const ProfileLookTile = React.memo(function ProfileLookTile({
   gap,
 }: ProfileLookTileProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const isVideo = isVideoUri(item.mediaUrl);
   const hasTags = item.tags && item.tags.length > 0;
@@ -42,8 +43,8 @@ const ProfileLookTile = React.memo(function ProfileLookTile({
       activeOpacity={0.92}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Open Look ${item.title}`}
-      accessibilityHint="Opens Look details"
+      accessibilityLabel={t('tile.openLookA11y', { title: item.title })}
+      accessibilityHint={t('tile.opensLookHint')}
     >
       <SharedTransitionView
         style={[styles.lookImageWrap, { width: cardWidth, height: cardHeight }]}
@@ -52,8 +53,11 @@ const ProfileLookTile = React.memo(function ProfileLookTile({
         <CachedImage
           uri={isVideo ? (item.posterUrl ?? item.mediaUrl) : item.mediaUrl}
           style={styles.lookImage}
-          containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.sm }}
+          containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.md }}
           contentFit="cover"
+          blurhash={item.blurhash ?? undefined}
+          previewUri={item.blurhash ? undefined : (item.lqip ?? undefined)}
+          focalPoint={item.focalPoint ?? undefined}
           downscaleWidth={cardWidth}
         />
         {/* Single small badge bottom-right — video glyph takes priority,

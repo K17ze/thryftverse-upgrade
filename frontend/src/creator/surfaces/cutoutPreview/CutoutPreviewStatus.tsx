@@ -5,6 +5,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import type { ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { PressScale } from '../../shared/CreatorAnimations';
 import type { CutoutCapability } from '../../core/cutout/CutoutService';
 import { styles } from './cutoutPreviewStyles';
@@ -23,15 +24,16 @@ export function CutoutPreviewStatus({
   error,
   onRetry,
   colors }: CutoutPreviewStatusProps) {
+  const { t } = useAppTranslation('cutout');
   return (
     <>
       {capability && !capability.brushRefinement && (
         <View style={styles.messageContainer}>
           <Text style={[styles.messageTitle, { color: colors.textPrimary }]}>
-            Cutout unavailable
+            {t('unavailableTitle')}
           </Text>
           <Text style={[styles.messageBody, { color: colors.textSecondary }]}>
-            Brush cutout requires Skia, which isn&rsquo;t linked in this build.
+            {t('unavailableBody')}
           </Text>
         </View>
       )}
@@ -39,7 +41,7 @@ export function CutoutPreviewStatus({
       {capability?.brushRefinement && !processing && error && (
         <View style={styles.messageContainer}>
           <Text style={[styles.messageTitle, { color: colors.textPrimary }]}>
-            Could not initialise the cutout
+            {t('initFailedTitle')}
           </Text>
           <Text style={[styles.messageBody, { color: colors.textSecondary }]}>
             {error}
@@ -47,12 +49,12 @@ export function CutoutPreviewStatus({
           <PressScale
             onPress={onRetry}
             style={[styles.retryBtn, { backgroundColor: colors.brand }]}
-            accessibilityLabel="Retry cutout"
-            accessibilityHint="Attempts to create the brush mask again"
+            accessibilityLabel={t('retry')}
+            accessibilityHint={t('retryHint')}
             accessibilityRole="button"
           >
             <Text style={[styles.retryBtnText, { color: colors.textInverse }]}>
-              Retry
+              {t('retry')}
             </Text>
           </PressScale>
         </View>

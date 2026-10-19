@@ -46,10 +46,13 @@ export interface StorefrontTabsProps {
 
   // Listings tab (ClosetGrid)
   listings: Listing[];
+  /** Optional curated featured rail rendered above the shop grid — keeps
+   *  the horizontal "front window" inside the Shop tab instead of pushing
+   *  the tab rail down the page. */
+  shopRail?: React.ReactNode;
   reorderMode: boolean;
   isSaving: boolean;
   onToggleReorder: () => void;
-  onViewAll: () => void;
   onStartSelling: () => void;
   onImport: () => void;
   renderItem: (info: { item: Listing; index: number }) => React.ReactElement;
@@ -96,10 +99,10 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
     reducedMotion,
     // Listings
     listings,
+    shopRail,
     reorderMode,
     isSaving,
     onToggleReorder,
-    onViewAll,
     onStartSelling,
     onImport,
     renderItem,
@@ -144,19 +147,22 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
       <View
         onLayout={(e) => { onTabContentLayout?.(e.nativeEvent.layout.y); }}
       >
-        {/* LISTINGS TAB — two-column portfolio grid */}
+        {/* SHOP TAB — curated featured rail (when present) leading the
+            three-column media mosaic, edge-to-edge (Depop grammar) */}
         {activeKey === 'listings' && (
-          <ClosetGrid
-            listings={listings}
-            reorderMode={reorderMode}
-            isSaving={isSaving}
-            reducedMotion={reducedMotion}
-            onToggleReorder={onToggleReorder}
-            onViewAll={onViewAll}
-            onStartSelling={onStartSelling}
-            onImport={onImport}
-            renderItem={renderItem}
-          />
+          <>
+            {shopRail}
+            <ClosetGrid
+              listings={listings}
+              reorderMode={reorderMode}
+              isSaving={isSaving}
+              reducedMotion={reducedMotion}
+              onToggleReorder={onToggleReorder}
+              onStartSelling={onStartSelling}
+              onImport={onImport}
+              renderItem={renderItem}
+            />
+          </>
         )}
 
         {/* LOOKS TAB — 2-column grid (standard profile pattern) */}
@@ -168,8 +174,8 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
           >
             {looksLoading ? (
               <View style={{ paddingHorizontal: Space.md, gap: Space.md }} accessibilityLabel={tt('accessibility.loadingLooks')}>
-                <SkeletonLoader width="100%" height={360} borderRadius={RadiusRoleValue.standalonePanel} />
-                <SkeletonLoader width="100%" height={280} borderRadius={RadiusRoleValue.standalonePanel} />
+                <SkeletonLoader width="100%" height={360} borderRadius={RadiusRoleValue.elevatedPanel} />
+                <SkeletonLoader width="100%" height={280} borderRadius={RadiusRoleValue.elevatedPanel} />
               </View>
             ) : looksError ? (
               <EmptyState
@@ -240,17 +246,17 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
               <EmptyState
                 density="compact"
                 icon="cloud-offline-outline"
-                title="Couldn't load reviews"
-                subtitle="Check your connection and try again."
-                ctaLabel="Try again"
+                title={tt('reviews.errorTitle')}
+                subtitle={tt('reviews.errorSubtitle')}
+                ctaLabel={tt('reviews.tryAgain')}
                 onCtaPress={onRefetchReviews}
               />
             ) : reviews.length === 0 ? (
               <EmptyState
                 density="compact"
                 icon="chatbubble-ellipses-outline"
-                title="No reviews yet"
-                subtitle="Reviews from completed orders will appear here."
+                title={tt('reviews.emptyTitle')}
+                subtitle={tt('reviews.emptySubtitle')}
               />
             ) : (
               <View style={{ paddingHorizontal: Space.md }}>

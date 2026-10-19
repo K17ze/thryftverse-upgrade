@@ -43,7 +43,7 @@ export function usePublishDraftActions({
       await saveDraft();
       setPublishState(REVIEW_STATE);
     } catch {
-      setPublishState({ tag: 'error', message: "Couldn't save draft. Try again.", canRetry: false, canSaveDraft: false });
+      setPublishState({ tag: 'error', reason: 'draft_save', message: "Couldn't save draft. Try again.", canRetry: false, canSaveDraft: false });
     }
   }, [haptic, saveDraft, setPublishState]);
 
@@ -60,7 +60,7 @@ export function usePublishDraftActions({
       setPublishState(REVIEW_STATE);
       onClose();
     } catch {
-      setPublishState({ tag: 'error', message: "Couldn't save draft. Try again.", canRetry: false, canSaveDraft: false });
+      setPublishState({ tag: 'error', reason: 'draft_save', message: "Couldn't save draft. Try again.", canRetry: false, canSaveDraft: false });
     }
   }, [haptic, saveDraft, onClose, progressWidth, publishGuardRef, setPublishState, setPublicationAttemptId, setScheduleAttemptId]);
 

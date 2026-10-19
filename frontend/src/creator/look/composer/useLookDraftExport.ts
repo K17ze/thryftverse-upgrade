@@ -8,15 +8,28 @@
  * omitted when the service can't render the content (e.g. a video
  * media layer without the native module — JS Skia decodes stills
  * only), never shown as a fake affordance.
+ *
+ * Export grammar (snap_editor_export parity): the exportability gate runs
+ * before any render work — the control is only offered when the
+ * composition is exportable, and the tap re-checks before rendering, so a
+ * refusal is named rather than discovered mid-render. Playback is paused
+ * deterministically at export start (`playbackController.pause` before
+ * `prepareExportData`) so the frame being rendered is not moving under
+ * the renderer.
  */
 
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import {
   exportDocumentImage,
   isImageExportAvailable,
   imageSaveFailureCopy,
 } from '../../export/mediaExportService';
+import {
+  getExportability,
+  exportabilityBlockCopy,
+  isExportRefusal,
+} from '../../export/exportability';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
 import { useToast } from '../../../context/ToastContext';
@@ -27,24 +40,47 @@ export function useLookDraftExport({
   page,
   haptic,
   show,
+  pausePlayback,
 }: {
   document: CreatorDocument;
   page: CreatorPage | undefined;
   haptic: HapticApi;
   show: ReturnType<typeof useToast>['show'];
+  /**
+   * Deterministic pause at export start (`playbackController.pause`
+   * before `prepareExportData`). The screen passes the canvas video
+   * player's pause; omitted in tests/headless contexts.
+   */
+  pausePlayback?: () => void;
 }) {
   // A sticker card's chrome is the theme's, so the export is given the same
   // colours the canvas is painted with rather than a palette the service invented.
   const { colors } = useAppTheme();
   // ── Draft export (Edits parity: export without posting) ──────────────
-  const canExportDraft = isImageExportAvailable(document, page?.id);
+  // The gate decides whether the control exists at all: exportability of
+  // the composition AND a render path that can express it. An export that
+  // would refuse after the tap is what a dead button looks like from the
+  // inside.
+  const canExportDraft = useMemo(() => {
+    if (!page) return false;
+    const gate = getExportability(document, { kind: 'image', pageId: page.id });
+    return gate.exportable && isImageExportAvailable(document, page.id);
+  }, [document, page]);
   const isExportingRef = useRef(false);
 
   const handleExportDraftImage = useCallback(async () => {
     if (!page || isExportingRef.current) return;
     isExportingRef.current = true;
-    haptic.light();
+    // Deterministic pause before any render work — the frame under export
+    // must not be a moving target.
+    pausePlayback?.();
     try {
+      const gate = getExportability(document, { kind: 'image', pageId: page.id });
+      if (!gate.exportable) {
+        show(exportabilityBlockCopy(gate.block), 'info');
+        return;
+      }
+      haptic.light();
       const perm = await MediaLibrary.requestPermissionsAsync(true);
       if (!perm.granted) {
         show('Allow photo access to save', 'info');
@@ -59,6 +95,11 @@ export function useLookDraftExport({
       show('Saved to camera roll', 'success');
       haptic.medium();
     } catch (err) {
+      // A gate refusal that slipped past the offer is named, not generic.
+      if (isExportRefusal(err)) {
+        show(exportabilityBlockCopy(err.block), 'info');
+        return;
+      }
       console.warn('[LookComposer] draft export failed', err);
       const named = imageSaveFailureCopy(err, 'look');
       if (named) {
@@ -69,7 +110,7 @@ export function useLookDraftExport({
     } finally {
       isExportingRef.current = false;
     }
-  }, [document, page, haptic, show]);
+  }, [document, page, haptic, show, pausePlayback]);
 
   return { canExportDraft, handleExportDraftImage };
 }

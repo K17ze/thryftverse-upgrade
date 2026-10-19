@@ -6,6 +6,8 @@ export interface Collection {
   description: string | null;
   isPrivate: boolean;
   itemIds: string[];
+  /** Persisted listing stills, independent of the currently loaded feed. */
+  coverImages?: string[];
   createdAt: string;
   updatedAt: string;
 }

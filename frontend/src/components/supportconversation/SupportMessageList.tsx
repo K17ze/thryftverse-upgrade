@@ -6,6 +6,7 @@ import {
   ActivityIndicator } from 'react-native';
 import { FlashList, type ListRenderItem, type FlashListRef } from '@shopify/flash-list';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Control, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { FlagshipState } from '../flagship';
@@ -33,6 +34,7 @@ export function SupportMessageList({
   onLoadMore,
   onRetryMessage }: SupportMessageListProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('support');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   // ── Render item ──
@@ -46,13 +48,13 @@ export function SupportMessageList({
               style={styles.loadMoreBtn}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Load earlier messages"
+              accessibilityLabel={t('conversation.loadMore')}
               disabled={isLoadingMore}
             >
               {isLoadingMore ? (
                 <ActivityIndicator size="small" color={colors.textMuted} />
               ) : (
-                <Text style={styles.loadMoreText}>Load earlier messages</Text>
+                <Text style={styles.loadMoreText}>{t('conversation.loadMore')}</Text>
               )}
             </AnimatedPressable>
           </View>
@@ -60,15 +62,15 @@ export function SupportMessageList({
       }
       return <SupportMessageRow message={item.message} onRetry={onRetryMessage} />;
     },
-    [styles, onLoadMore, isLoadingMore, colors.textMuted, onRetryMessage]
+    [styles, onLoadMore, isLoadingMore, colors.textMuted, onRetryMessage, t]
   );
 
   if (isEmpty) {
     return (
       <FlagshipState
         variant="empty"
-        title="No messages yet"
-        subtitle="Send a message below to start the conversation."
+        title={t('conversation.emptyTitle')}
+        subtitle={t('conversation.emptySubtitle')}
         icon="chatbubble-outline"
         style={{ flex: 1 }}
       />
@@ -102,7 +104,7 @@ function createStyles(colors: ThemeColors) {
     loadMoreBtn: {
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       alignItems: 'center' },
     loadMoreText: {

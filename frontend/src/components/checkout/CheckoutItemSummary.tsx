@@ -2,14 +2,18 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface SellerInfo {
   id: string;
   username: string | null;
   avatar: string | null;
+  /** Seller trust facts (GET /sellers/:id) — rendered only when real. */
+  rating?: number | null;
+  reviewCount?: number | null;
 }
 
 interface Props {
@@ -29,8 +33,22 @@ function CheckoutItemSummaryBase({
   onPressSeller,
   onPressMessage }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const sellerName = seller.username ?? (seller.id ? seller.id.slice(0, 8) : 'Seller');
+  // eBay `mco_impl_item_card_seller_feedback` ("%s positive feedback"):
+  // the checkout item card carries the seller's record so the buyer sees
+  // who they're paying before committing. Omitted entirely when the
+  // trust read carries no rating — never rendered as a placeholder.
+  const sellerFeedbackLabel =
+    seller.rating != null && seller.rating > 0
+      ? seller.reviewCount != null && seller.reviewCount > 0
+        ? t('checkout.sellerRating', {
+            rating: seller.rating.toFixed(1),
+            count: seller.reviewCount,
+          })
+        : t('checkout.sellerRatingOnly', { rating: seller.rating.toFixed(1) })
+      : null;
 
   return (
     <View style={styles.container}>
@@ -56,7 +74,7 @@ function CheckoutItemSummaryBase({
           {seller.id && onPressMessage ? (
             <Pressable
               onPress={onPressMessage}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
               accessibilityRole="button"
               accessibilityLabel="Message seller"
             >
@@ -64,6 +82,12 @@ function CheckoutItemSummaryBase({
             </Pressable>
           ) : null}
         </View>
+
+        {sellerFeedbackLabel ? (
+          <Text style={styles.sellerMeta} numberOfLines={1}>
+            {sellerFeedbackLabel}
+          </Text>
+        ) : null}
 
         <Text style={styles.price}>{priceLabel}</Text>
       </View>
@@ -88,7 +112,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   info: {
     flex: 1,
     justifyContent: 'center',
-    gap: 4 },
+    gap: Space.xs },
   title: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -102,8 +126,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary },
+  sellerMeta: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    fontVariant: ['tabular-nums'],
+    color: colors.textMuted },
   price: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary,
-    marginTop: 2 } });
+    marginTop: Space.xxs } });

@@ -14,7 +14,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { GroupAvatarMosaic, type MosaicMember } from '../chat/GroupAvatarMosaic';
-import { Radius, Space } from '../../theme/designTokens';
+import {  Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface EditGroupMediaSectionProps {
@@ -173,7 +173,7 @@ function createStyles(colors: ThemeColors) {
       width: 104,
       height: 104,
       borderRadius: Radius.full,
-      borderWidth: 4,
+      borderWidth: Stroke.mediaRing,
       alignItems: 'center',
       justifyContent: 'center',
     },

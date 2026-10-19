@@ -29,13 +29,14 @@ import Reanimated, {
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 import { CreatorGlyph, type CreatorGlyphName } from './CreatorGlyph';
-import { Control, EditorRadius, Space } from '../../theme/designTokens';
+import { Control, EditorRadius, Space, HitSlop } from '../../theme/designTokens';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { ScrimChrome } from '../shared/scrimChrome';
 
 // ── Constants ────────────────────────────────────────────────────────
 
@@ -101,12 +102,18 @@ export function CreatorToolButton({
 
   const pressedSV = useSharedValue(0);
 
-  // Determine glyph color based on active state and selectedStyle
+  // Determine glyph color based on active state and selectedStyle.
+  // Tool buttons float on scrim chrome over media — scrim text tokens
+  // stay legible in BOTH themes (themed textPrimary is black in light
+  // mode and disappears on the dark scrim dock).
+  //   'fill'      → white glyph on the translucent selected plate (shape-driven)
+  //   'accent'    → brand glyph, no plate (deliberate accent style)
+  //   'indicator' → white glyph + brand dot below
   const glyphColor = active
-    ? selectedStyle === 'accent' || selectedStyle === 'fill'
+    ? selectedStyle === 'accent'
       ? colors.brand
-      : colors.textPrimary
-    : colors.textSecondary;
+      : colors.scrimTextPrimary
+    : colors.scrimTextSecondary;
 
   const springConfig = reduceMotion ? REDUCED_SPRING : Motion.spring.tap;
 
@@ -185,7 +192,7 @@ export function CreatorToolButton({
         selected: active || undefined,
       }}
       testID={testID}
-      hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
+      hitSlop={HitSlop.around(IconSize.lg)}
       style={{
         width: targetSize,
         minHeight: targetSize,
@@ -205,7 +212,10 @@ export function CreatorToolButton({
             height: BACKPLATE_SIZE,
             top: (targetSize - BACKPLATE_SIZE) / 2,
             borderRadius: EditorRadius.plate,
-            backgroundColor: colors.brand,
+            // Selected plate — translucent white scrim plate (IG/Snap grammar):
+            // a filled shape + brand glyph = selection readable by shape, not
+            // color alone, and stays authored on any media.
+            backgroundColor: ScrimChrome.selectedPlate,
           },
           backplateStyle,
         ]}
@@ -246,7 +256,7 @@ export function CreatorToolButton({
           <Text
             style={[
               styles.label,
-              { color: active ? colors.textPrimary : colors.textMuted },
+              { color: active ? colors.scrimTextPrimary : colors.scrimTextSecondary },
             ]}
             numberOfLines={1}
           >

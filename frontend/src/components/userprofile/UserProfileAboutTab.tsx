@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { PublicProfileUser, PublicProfileStorefrontSummary } from '../../services/profileApi';
 import type { SellerTrustSummary } from '../../platform/product';
 
@@ -21,6 +22,7 @@ interface UserProfileAboutTabProps {
  */
 export function UserProfileAboutTab({ targetProfile, storefrontSummary, sellerTrust }: UserProfileAboutTabProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const MUTED = colors.textMuted;
   const TEXT = colors.textPrimary;
   const BORDER = colors.border;
@@ -32,8 +34,8 @@ export function UserProfileAboutTab({ targetProfile, storefrontSummary, sellerTr
   if (!hasAboutContent) {
     return (
       <View style={styles.listState}>
-        <Text style={[styles.listStateTitle, { color: TEXT }]}>No additional details</Text>
-        <Text style={[styles.listStateSub, { color: MUTED }]}>This seller hasn't added an about section yet.</Text>
+        <Text style={[styles.listStateTitle, { color: TEXT }]}>{t('about.emptyTitle')}</Text>
+        <Text style={[styles.listStateSub, { color: MUTED }]}>{t('about.emptyBody')}</Text>
       </View>
     );
   }
@@ -47,9 +49,10 @@ export function UserProfileAboutTab({ targetProfile, storefrontSummary, sellerTr
         </View>
       ) : null}
 
+      {/* The bio is the tab's content — the tab label is the section
+          context, so no repeated "About" heading restates it. */}
       {bio ? (
         <View style={styles.aboutContainer}>
-          <Text style={[styles.aboutSectionTitle, { color: TEXT }]}>About</Text>
           <Text style={[styles.aboutBio, { color: TEXT }]}>{bio}</Text>
         </View>
       ) : null}
@@ -57,7 +60,7 @@ export function UserProfileAboutTab({ targetProfile, storefrontSummary, sellerTr
       {website ? (
         <View style={styles.aboutContainer}>
           <View style={[styles.aboutRow, { borderBottomColor: BORDER }, styles.aboutRowLast]}>
-            <Text style={[styles.aboutLabel, { color: MUTED }]}>Website</Text>
+            <Text style={[styles.aboutLabel, { color: MUTED }]}>{t('about.website')}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xs }}>
               <Text style={[styles.aboutValue, { color: TEXT }, { flexShrink: 1 }]} numberOfLines={1}>{website}</Text>
               <Ionicons name="open-outline" size={12} color={MUTED} aria-hidden={true} />
@@ -68,47 +71,47 @@ export function UserProfileAboutTab({ targetProfile, storefrontSummary, sellerTr
 
       {/* Shop policies — dispatch/response details from seller trust. */}
       <View style={styles.aboutContainer}>
-        <Text style={[styles.aboutSectionTitle, { color: TEXT }]}>Shop policies</Text>
+        <Text style={[styles.aboutSectionTitle, { color: TEXT }]}>{t('about.shopPolicies')}</Text>
         <View style={[styles.aboutRow, { borderBottomColor: BORDER }]}>
-          <Text style={[styles.aboutLabel, { color: MUTED }]}>Payments</Text>
-          <Text style={[styles.aboutValue, { color: TEXT }]}>Secure checkout with buyer protection</Text>
+          <Text style={[styles.aboutLabel, { color: MUTED }]}>{t('about.payments')}</Text>
+          <Text style={[styles.aboutValue, { color: TEXT }]}>{t('about.paymentsValue')}</Text>
         </View>
         <View style={[styles.aboutRow, { borderBottomColor: BORDER }]}>
-          <Text style={[styles.aboutLabel, { color: MUTED }]}>Shipping</Text>
+          <Text style={[styles.aboutLabel, { color: MUTED }]}>{t('about.shipping')}</Text>
           <Text style={[styles.aboutValue, { color: TEXT }]}>
             {storefrontSummary?.policies?.shipping?.trim()
               ? storefrontSummary.policies.shipping.trim()
               : sellerTrust?.dispatchTimeLabel
-                ? `Seller ${sellerTrust.dispatchTimeLabel.toLowerCase()}. Tracking provided on dispatch.`
-                : 'Tracking provided on dispatch.'}
+                ? t('about.shippingDispatch', { label: sellerTrust.dispatchTimeLabel.toLowerCase() })
+                : t('about.shippingFallback')}
           </Text>
         </View>
         <View style={[styles.aboutRow, { borderBottomColor: BORDER }]}>
-          <Text style={[styles.aboutLabel, { color: MUTED }]}>Returns</Text>
+          <Text style={[styles.aboutLabel, { color: MUTED }]}>{t('about.returns')}</Text>
           <Text style={[styles.aboutValue, { color: TEXT }]}>
             {storefrontSummary?.policies?.returns?.trim()
               ? storefrontSummary.policies.returns.trim()
-              : 'Returns accepted for items not as described.'}
+              : t('about.returnsFallback')}
           </Text>
         </View>
         {storefrontSummary?.policies?.additional?.trim() ? (
           <View style={[styles.aboutRow, { borderBottomColor: BORDER }]}>
-            <Text style={[styles.aboutLabel, { color: MUTED }]}>Policies</Text>
+            <Text style={[styles.aboutLabel, { color: MUTED }]}>{t('about.policies')}</Text>
             <Text style={[styles.aboutValue, { color: TEXT }]}>{storefrontSummary.policies.additional.trim()}</Text>
           </View>
         ) : null}
         {sellerTrust?.responseRate !== null && sellerTrust?.responseRate !== undefined ? (
           <View style={[styles.aboutRow, { borderBottomColor: BORDER }]}>
-            <Text style={[styles.aboutLabel, { color: MUTED }]}>Response rate</Text>
+            <Text style={[styles.aboutLabel, { color: MUTED }]}>{t('about.responseRate')}</Text>
             <Text style={[styles.aboutValue, { color: TEXT }]}>{sellerTrust.responseRate}%</Text>
           </View>
         ) : null}
         <View style={[styles.aboutRow, { borderBottomColor: BORDER }, styles.aboutRowLast]}>
-          <Text style={[styles.aboutLabel, { color: MUTED }]}>Response</Text>
+          <Text style={[styles.aboutLabel, { color: MUTED }]}>{t('about.response')}</Text>
           <Text style={[styles.aboutValue, { color: TEXT }]}>
             {sellerTrust?.responseTimeLabel
-              ? `Seller typically replies ${sellerTrust.responseTimeLabel.toLowerCase()}.`
-              : 'Seller aims to respond promptly.'}
+              ? t('about.responseTime', { label: sellerTrust.responseTimeLabel.toLowerCase() })
+              : t('about.responseFallback')}
           </Text>
         </View>
       </View>

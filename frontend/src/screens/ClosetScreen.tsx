@@ -18,6 +18,7 @@ import { RefreshIndicator } from '../components/RefreshIndicator';
 import { useHaptic } from '../hooks/useHaptic';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { Space, DockConstants } from '../theme/designTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
   useClosetData,
   useClosetActions,
@@ -31,6 +32,7 @@ import { ClosetToolbar } from '../components/closet/ClosetToolbar';
 import { ClosetSortMenu } from '../components/closet/ClosetSortMenu';
 import { ClosetBrandFilterRow } from '../components/closet/ClosetBrandFilterRow';
 import { ClosetPriceDropChip } from '../components/closet/ClosetPriceDropChip';
+import { SavedEndingSoonChip } from '../components/saved/SavedEndingSoonChip';
 import { ClosetIdentityStrip } from '../components/closet/ClosetIdentityStrip';
 import { ClosetListingSection } from '../components/closet/ClosetListingSection';
 import { ClosetCollectionsSection } from '../components/closet/ClosetCollectionsSection';
@@ -50,6 +52,7 @@ export default function ClosetScreen() {
   const { colors, isDark } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const t = useClosetThemedStyles();
+  const { t: translate } = useAppTranslation('closet');
   const navigation = useNavigation<NavT>();
   const haptic = useHaptic();
 
@@ -58,6 +61,7 @@ export default function ClosetScreen() {
   const [sortBy, setSortBy] = useState<ClosetSortOption>('Default');
   const [showSortMenu, setShowSortMenu] = useState(false);
   const [showPriceDropsOnly, setShowPriceDropsOnly] = useState(false);
+  const [endingSoonOnly, setEndingSoonOnly] = useState(false);
   const [activeBrand, setActiveBrand] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
 
@@ -72,17 +76,21 @@ export default function ClosetScreen() {
     refreshing,
     collectionsLoading,
     collectionsSyncError,
+    savedListsError,
+    savedListsLoaded,
     filteredSaved,
     filteredWishlist,
     collectionBoards,
     outfitCards,
     priceDropCount,
+    savedEndingSoonCount,
+    wishlistEndingSoonCount,
     closetStats,
     availableBrands,
     tabCount,
     searchPlaceholder,
     handleRefresh,
-  } = useClosetData({ activeTab, searchQuery, sortBy, showPriceDropsOnly, activeBrand });
+  } = useClosetData({ activeTab, searchQuery, sortBy, showPriceDropsOnly, endingSoonOnly, activeBrand });
 
   const { scrollY, scrollHandler, headerBgStyle } = useClosetScroll();
   const { confirmSheet, confirmDeleteOutfit, dismissConfirmSheet, handleShareCloset } =
@@ -124,9 +132,18 @@ export default function ClosetScreen() {
   const handleTabChange = (tab: ClosetTabKey) => {
     haptic.light();
     setActiveTab(tab);
+    // Segment filters are per-tab — a stale "ending soon" on a tab whose
+    // items no longer carry live auctions would filter to a false empty.
+    setEndingSoonOnly(false);
   };
 
   const isItemTab = activeTab === 'SAVED' || activeTab === 'WISHLIST';
+  const endingSoonCount =
+    activeTab === 'SAVED' ? savedEndingSoonCount : wishlistEndingSoonCount;
+  // Saved-hydrate truthfulness: skeleton while the first fetch is in
+  // flight; error empty state when it failed with nothing to show.
+  const savedHydratePending =
+    !savedListsLoaded && savedItems.length === 0 && wishlistItems.length === 0;
 
   return (
     <SafeAreaView style={[closetStyles.container, t.container]} edges={['top']}>
@@ -137,7 +154,7 @@ export default function ClosetScreen() {
 
       {/* Header — FlagshipHeader primitive (canonical header, 44pt back hit area) */}
       <FlagshipHeader
-        title="Closet"
+        title={translate('title')}
         onBack={handleGoBack}
         rightAction={
           <ClosetHeaderActions
@@ -168,11 +185,19 @@ export default function ClosetScreen() {
         {/* Offline banner */}
         <OfflineBanner onRetry={() => void handleRefresh()} />
 
-        {/* Error banner */}
-        {(lastError || collectionsSyncError) && (
+        {/* Error banner — honest about WHICH slice failed and whether the
+            grid is a stale copy. A failed saved-list hydrate with cached
+            items is "couldn't refresh", not "unavailable". */}
+        {(lastError || collectionsSyncError || savedListsError) && (
           <View style={{ paddingHorizontal: Space.md, marginBottom: Space.sm }}>
             <SyncRetryBanner
-              message={collectionsSyncError ? 'Collections are temporarily unavailable. Your saved items are still here.' : 'Saved items are unavailable. Showing cached results.'}
+              message={
+                savedListsError
+                  ? translate('errors.savedRefreshFailed')
+                  : collectionsSyncError
+                    ? translate('errors.collectionsUnavailable')
+                    : translate('errors.listingsUnavailable')
+              }
               onRetry={() => void handleRefresh()}
               isRetrying={isSyncing || refreshing}
               telemetryContext="closet_sync"
@@ -228,16 +253,35 @@ export default function ClosetScreen() {
           />
         ) : null}
 
-        {/* Price drop filter — only on wishlist, compact chip */}
-        {activeTab === 'WISHLIST' && priceDropCount > 0 ? (
-          <ClosetPriceDropChip
-            count={priceDropCount}
-            active={showPriceDropsOnly}
-            onToggle={() => {
-              haptic.light();
-              setShowPriceDropsOnly((v) => !v);
-            }}
-          />
+        {/* Signal filter chips — one shared row. Price drops: Wishlist
+            only (originalPrice > price is a real field). Ending soon: any
+            item tab, but only while a live auctionEndsAt exists — the
+            control disappears with the data rather than filtering to a
+            false empty. */}
+        {isItemTab &&
+        ((activeTab === 'WISHLIST' && priceDropCount > 0) || endingSoonCount > 0) ? (
+          <View style={closetStyles.filterChipRow}>
+            {activeTab === 'WISHLIST' && priceDropCount > 0 ? (
+              <ClosetPriceDropChip
+                count={priceDropCount}
+                active={showPriceDropsOnly}
+                onToggle={() => {
+                  haptic.light();
+                  setShowPriceDropsOnly((v) => !v);
+                }}
+              />
+            ) : null}
+            {endingSoonCount > 0 ? (
+              <SavedEndingSoonChip
+                count={endingSoonCount}
+                active={endingSoonOnly}
+                onToggle={() => {
+                  haptic.light();
+                  setEndingSoonOnly((v) => !v);
+                }}
+              />
+            ) : null}
+          </View>
         ) : null}
 
         {/* Closet identity strip — flat canvas + hairline dividers, no card.
@@ -252,7 +296,9 @@ export default function ClosetScreen() {
           <Reanimated.View key="SAVED" entering={reducedMotion ? undefined : FadeIn.duration(200)}>
             <ClosetListingSection
               variant="saved"
-              showSkeleton={isSyncing && listings.length === 0}
+              showSkeleton={(isSyncing && listings.length === 0) || savedHydratePending}
+              syncFailed={savedListsError && savedItems.length === 0}
+              onRetry={() => void handleRefresh()}
               items={filteredSaved}
               onPressItem={(item) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'ClosetSaved' })}
               onItemLongPress={handleSaveLongPress}
@@ -264,7 +310,9 @@ export default function ClosetScreen() {
           <Reanimated.View key="WISHLIST" entering={reducedMotion ? undefined : FadeIn.duration(200)}>
             <ClosetListingSection
               variant="wishlist"
-              showSkeleton={isSyncing && listings.length === 0}
+              showSkeleton={(isSyncing && listings.length === 0) || savedHydratePending}
+              syncFailed={savedListsError && wishlistItems.length === 0}
+              onRetry={() => void handleRefresh()}
               items={filteredWishlist}
               onPressItem={(item) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'ClosetWishlist' })}
               onBrowse={handleBrowse}

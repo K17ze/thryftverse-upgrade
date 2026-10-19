@@ -1,9 +1,8 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useToast } from '../../context/ToastContext';
@@ -15,6 +14,7 @@ import {
 
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface LookSocialActionsProps {
   lookId: string;
@@ -50,6 +50,7 @@ export function LookSocialActions({
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('looks');
 
   const [likeCount, setLikeCount] = useState(initialLikeCount);
   const [liked, setLiked] = useState(initialLikedByViewer);
@@ -85,11 +86,11 @@ export function LookSocialActions({
     } catch {
       setLiked(prevLiked);
       setLikeCount(prevCount);
-      show('Failed to update like', 'error');
+      show(t('social.likeFailed'), 'error');
     } finally {
       setIsLikeBusy(false);
     }
-  }, [isLikeBusy, liked, likeCount, lookId, haptic, show, isAuthenticated, onSignInRequired, onLikeChange]);
+  }, [isLikeBusy, liked, likeCount, lookId, haptic, show, t, isAuthenticated, onSignInRequired, onLikeChange]);
 
   const handleSave = useCallback(async () => {
     if (isSaveBusy) return;
@@ -118,11 +119,11 @@ export function LookSocialActions({
     } catch {
       setSaved(prevSaved);
       setSaveCount(prevCount);
-      show('Failed to update save', 'error');
+      show(t('social.saveFailed'), 'error');
     } finally {
       setIsSaveBusy(false);
     }
-  }, [isSaveBusy, saved, saveCount, lookId, haptic, show, isAuthenticated, onSignInRequired, onSaveChange]);
+  }, [isSaveBusy, saved, saveCount, lookId, haptic, show, t, isAuthenticated, onSignInRequired, onSaveChange]);
 
   const handleComment = useCallback(() => {
     haptic.light();
@@ -145,7 +146,7 @@ export function LookSocialActions({
         onPress={handleLike}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel={liked ? 'Unlike' : 'Like'}
+        accessibilityLabel={liked ? t('social.unlike') : t('social.like')}
       >
         <AppIcon
           name="heart"
@@ -162,7 +163,7 @@ export function LookSocialActions({
         onPress={handleComment}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel={isAuthenticated ? 'View comments' : 'Sign in to comment'}
+        accessibilityLabel={isAuthenticated ? t('social.viewComments') : t('detail.signInComment')}
       >
         <AppIcon name="comment" size={IconSize.md} color="textPrimary" accessible={false} />
         <Text style={styles.actionText}>{commentCount}</Text>
@@ -173,7 +174,7 @@ export function LookSocialActions({
         onPress={handleSave}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel={saved ? 'Remove from saved' : 'Save'}
+        accessibilityLabel={saved ? t('social.removeSaved') : t('social.save')}
       >
         <AppIcon
           name="bookmark"
@@ -190,10 +191,10 @@ export function LookSocialActions({
         onPress={handleShare}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityLabel="Share"
+        accessibilityLabel={t('social.share')}
       >
         <AppIcon name="share" size={IconSize.md} color="textPrimary" accessible={false} />
-        <Text style={styles.actionText}>Share</Text>
+        <Text style={styles.actionText}>{t('social.share')}</Text>
       </AnimatedPressable>
     </View>
   );
@@ -216,7 +217,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: Space.sm,
+    minHeight: Control.row,
     paddingVertical: Space.xs },
   actionText: {
     fontSize: TypographyV2.body.size,

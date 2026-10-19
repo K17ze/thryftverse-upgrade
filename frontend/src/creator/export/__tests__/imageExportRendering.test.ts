@@ -14,13 +14,13 @@ const state = vi.hoisted(() => ({
   drawPath: vi.fn(),
   drawSvg: vi.fn(), svgDecode: vi.fn(), svgs: [] as Array<{ dispose: ReturnType<typeof vi.fn> }>,
   snapshotDispose: vi.fn(), surfaceDispose: vi.fn(), gradient: vi.fn(),
-  paragraphLayout: vi.fn(), paragraphPaint: vi.fn(), paragraphStyle: vi.fn(), fontRegister: vi.fn(),
+  paragraphLayout: vi.fn(), paragraphPaint: vi.fn(), paragraphStyle: vi.fn(), paragraphAddText: vi.fn(), fontRegister: vi.fn(),
   paragraphDispose: vi.fn(), providerDispose: vi.fn(),
 }));
 
 vi.mock('react-native', () => ({ Image: { resolveAssetSource: (id: number) => ({ uri: `font://${id}` }) } }));
 vi.mock('../../../../modules/thryft-media-export/src/textFonts', () => ({ TEXT_FONT_MODULES: {
-  Inter_400Regular: () => 1, Inter_700Bold_Italic: () => 2,
+  Inter_400Regular: () => 1, Inter_600SemiBold: () => 3, Inter_700Bold_Italic: () => 2,
 } }));
 vi.mock('react-native-nitro-modules', () => ({ getHybridObjectConstructor: () => { throw new Error('Not linked'); } }));
 vi.mock('@shopify/react-native-skia', () => {
@@ -46,7 +46,7 @@ vi.mock('@shopify/react-native-skia', () => {
       Data: { fromURI: state.decode },
       Typeface: { MakeFreeTypeFaceFromData: (uri: string) => ({ uri, dispose: vi.fn() }) },
       TypefaceFontProvider: { Make: () => ({ registerFont: state.fontRegister, dispose: state.providerDispose }) },
-      ParagraphBuilder: { Make: () => ({ pushStyle: state.paragraphStyle, addText: vi.fn(), pop: vi.fn(), dispose: vi.fn(),
+      ParagraphBuilder: { Make: () => ({ pushStyle: state.paragraphStyle, addText: state.paragraphAddText, pop: vi.fn(), dispose: vi.fn(),
         build: () => ({ layout: state.paragraphLayout, getHeight: () => 80, paint: state.paragraphPaint, dispose: state.paragraphDispose }) }) },
       Image: { MakeImageFromEncoded: (uri: string) => {
         const image = { uri, width: () => 400, height: () => 600, dispose: vi.fn() };
@@ -239,6 +239,36 @@ describe('offscreen image export contract', () => {
     expect(state.paragraphPaint).toHaveBeenCalledWith(expect.anything(), 294, 635);
     expect(state.paragraphDispose).toHaveBeenCalledOnce();
     expect(state.providerDispose).toHaveBeenCalledOnce();
+  });
+
+  it('exports structured text fill alpha ahead of the legacy color and applies both opacity levels', async () => {
+    const caption = { ...layer('caption'), type: 'text', opacity: 0.4,
+      payload: { text: 'Half-alpha fill', textStyle: 'clean',
+        fill: { space: 'srgb', r: 1, g: 0, b: 0, a: 0.5 },
+        textColor: '#00ff00', opacity: 0.6 } };
+    await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [caption] }] }), 'page', intent, 'text-opacity');
+
+    expect(state.paragraphStyle).toHaveBeenCalledWith(expect.objectContaining({ color: 'rgba(255,0,0,0.5)' }), undefined);
+    expect(state.saveLayer).toHaveBeenCalledWith(expect.objectContaining({ alpha: 0.24 }));
+  });
+
+  it('renders source-offset color ranges after uppercase expansion without tinting outline or shadow', async () => {
+    const caption = { ...layer('caption'), type: 'text', opacity: 0.4,
+      payload: { text: 'aßb', textStyle: 'compact', textColor: '#ffffff', opacity: 0.6,
+        colorRanges: [{ start: 2, end: 3, fill: { space: 'srgb', r: 1, g: 0, b: 0, a: 0.5 } }],
+        stroke: { color: { space: 'srgb', r: 0, g: 0, b: 0, a: 1 }, width: 1 },
+        shadow: { color: { space: 'srgb', r: 0, g: 0, b: 0, a: 0.4 }, blur: 2, offsetX: 1, offsetY: 1 } } };
+    await jsExportImage(JSON.stringify({ ...document(), pages: [{ id: 'page', layers: [caption] }] }), 'page', intent, 'text-ranges');
+
+    // Source offset 2 selects only `b`; uppercasing the preceding `ß` expands
+    // `aß` to `ASS` without moving that source-indexed range onto another glyph.
+    expect(state.paragraphAddText.mock.calls.map(([text]) => text)).toEqual(['ASS', 'B', 'ASS', 'B']);
+    const styles = state.paragraphStyle.mock.calls.map(([style]) => style);
+    expect(styles).toHaveLength(4);
+    expect(styles.map(style => style.color)).toEqual(['#ffffff', 'rgba(255,0,0,0.5)', '#ffffff', '#ffffff']);
+    expect(styles.slice(0, 2).every(style => style.shadows.length === 1)).toBe(true);
+    expect(styles.slice(2).every(style => style.shadows.length === 0 && style.decoration === 'none')).toBe(true);
+    expect(state.saveLayer).toHaveBeenCalledWith(expect.objectContaining({ alpha: 0.24 }));
   });
 
   it('scales a historical text layer by the layer scale the canvas applies to it', async () => {

@@ -41,8 +41,22 @@ const ActivityIndicator = createMock('ActivityIndicator');
 const RefreshControl = createMock('RefreshControl');
 const Modal = createMock('Modal');
 
+// Native styles may be nested arrays with disabled entries. Preserve their
+// ordering so geometry assertions inspect the style the device would receive.
+function flattenStyle<T extends object>(style: import('react-native').StyleProp<T>): T | undefined {
+  if (!style || typeof style !== 'object') return undefined;
+  if (!Array.isArray(style)) return style as T;
+  const flattened: Partial<T> = {};
+  for (const child of style) {
+    const value = flattenStyle<T>(child as import('react-native').StyleProp<T>);
+    if (value) Object.assign(flattened, value);
+  }
+  return flattened as T;
+}
+
 const StyleSheet = {
   create: <T extends object>(styles: T): T => styles,
+  flatten: flattenStyle,
 };
 
 const Platform = {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { EvidenceItem } from '../../utils/reportLogic';
@@ -40,10 +40,10 @@ export function ReportSuccessView({
 
   return (
     <View style={styles.complete}>
-      <Ionicons
+      <AppIcon
         name="checkmark-circle-outline"
-        size={28}
-        color={colors.textPrimary}
+        size="xl"
+        color="textPrimary"
       />
       <Text style={styles.completeTitle}>{t('received.title')}</Text>
       {reportId ? (
@@ -82,10 +82,10 @@ export function ReportSuccessView({
             <ActivityIndicator size="small" color={colors.textInverse} />
           ) : (
             <>
-              <Ionicons
+              <AppIcon
                 name="ban-outline"
-                size={16}
-                color={colors.textInverse}
+                size="sm"
+                color="textInverse"
               />
               <Text style={styles.blockActionText}>{t('received.blockUser')}</Text>
             </>
@@ -94,10 +94,10 @@ export function ReportSuccessView({
       ) : null}
       {showBlockedNote ? (
         <View style={styles.blockedNote}>
-          <Ionicons
+          <AppIcon
             name="checkmark-circle"
-            size={16}
-            color={colors.successText}
+            size="sm"
+            color="successText"
           />
           <Text style={styles.blockedNoteText}>
             {t('received.blockedNote')}

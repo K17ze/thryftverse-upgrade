@@ -55,6 +55,8 @@ import { createDrawingWorkspaceStyles } from './drawingWorkspaceStyles';
 import { DrawingWorkspaceHeader } from './DrawingWorkspaceHeader';
 import type { DrawingPersistence } from './useDrawingPersistence';
 import { useDrawingWorkspaceActions } from './useDrawingWorkspaceActions';
+import { createDrawingMetrics } from './drawingMetrics';
+import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -148,6 +150,12 @@ export function DrawingWorkspace({
   const authoredEmojiBrush = useMemo(() => ({ ...emojiBrush, size: emojiBrush.size / paintScale,
     spacing: emojiBrush.spacing / paintScale }), [emojiBrush, paintScale]);
 
+  // ── Per-session interaction metrics (Snap `drawTool*` counters) ──
+  // Counters accumulate in a ref — analytics never crosses the stroke path.
+  // The snapshot flushes once, when the workspace hides.
+  const metrics = useRef(createDrawingMetrics()).current;
+  const sessionStartRef = useRef(Date.now());
+
   // ── Stroke lifecycle + history (see useDrawingStrokes) ──
   const {
     strokes,
@@ -171,6 +179,8 @@ export function DrawingWorkspace({
     initialStrokes: initialDrawing?.strokes,
     visible,
   });
+  const strokesRef = useRef(strokes);
+  strokesRef.current = strokes;
 
   // ── Panel entrance ──
   const panelTranslateY = useSharedValue(400);
@@ -179,6 +189,8 @@ export function DrawingWorkspace({
 
   useEffect(() => {
     if (visible) {
+      metrics.reset();
+      sessionStartRef.current = Date.now();
       if (reduceMotion) {
         panelTranslateY.value = 0;
         panelOpacity.value = 1;
@@ -194,6 +206,11 @@ export function DrawingWorkspace({
       canvasOpacity.value = 0;
       // reset state when hidden
       resetStrokes();
+      CreatorAnalytics.drawingSession(scene.document.type, {
+        ...metrics.snapshot(),
+        strokesDrawn: strokesRef.current.length,
+        sessionDurationMs: Date.now() - sessionStartRef.current,
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -222,6 +239,29 @@ export function DrawingWorkspace({
   }, [strokes, canvasWidth, canvasHeight, onCheckpoint, visible]);
 
   // ── Toolbar actions ──
+  // Snap metrics: a button tap is counted even when nothing is undoable;
+  // the undo itself is counted only when it restores state.
+  const handleUndoTap = useCallback(() => {
+    metrics.increment('drawToolUndoButtonTapCount');
+    if (canUndo) {
+      metrics.increment('drawToolUndoCount');
+      handleUndo();
+    }
+  }, [metrics, canUndo, handleUndo]);
+  const handleRedoTap = useCallback(() => {
+    metrics.increment('drawToolRedoButtonTapCount');
+    if (canRedo) {
+      metrics.increment('drawToolRedoCount');
+      handleRedo();
+    }
+  }, [metrics, canRedo, handleRedo]);
+  const handleBrushSizeCommit = useCallback(() => {
+    metrics.increment('brushResizeCount');
+  }, [metrics]);
+  const handleGradientPickCommit = useCallback(() => {
+    metrics.increment('gradientBarColorPickCount');
+  }, [metrics]);
+
   const handleClear = useCallback(() => {
     setShowOverflow(false);
     if (strokes.length === 0) return;
@@ -231,8 +271,11 @@ export function DrawingWorkspace({
       message: 'Clear all strokes? Undoable.',
       confirmLabel: 'Clear',
       variant: 'danger',
-      onConfirm: clearStrokes });
-  }, [strokes, clearStrokes]);
+      onConfirm: () => {
+        metrics.increment('drawToolClearCount');
+        clearStrokes();
+      } });
+  }, [strokes, clearStrokes, metrics]);
 
   // ── Color selection (CreatorColorPicker) ──
   // Transient change — updates the live color without creating a history entry.
@@ -251,10 +294,11 @@ export function DrawingWorkspace({
 
   const handleSelectBrush = useCallback((t: BrushType) => {
     setBrushType(t);
+    metrics.increment('brushSwitchCount');
     if (t !== 'eraser' && t !== 'emoji') {
       lastDrawBrushRef.current = t;
     }
-  }, []);
+  }, [metrics]);
 
   const handleBrushTool = useCallback(() => {
     setBrushType(lastDrawBrushRef.current);
@@ -272,13 +316,14 @@ export function DrawingWorkspace({
     eraserSelected: brushType === 'eraser', colorPickerSelected: showColorPicker && brushType !== 'emoji',
     undoDisabled: !canUndo, redoDisabled: !canRedo, overflowSelected: showOverflow,
     onBrushTool: handleBrushTool, onEraserTool: handleEraserTool, onColorTool: handleColorTool,
-    onUndo: handleUndo, onRedo: handleRedo, onToggleOverflow: handleToggleOverflow }),
+    onUndo: handleUndoTap, onRedo: handleRedoTap, onToggleOverflow: handleToggleOverflow }),
   [brushType, showColorPicker, canUndo, canRedo, showOverflow, handleBrushTool, handleEraserTool,
-    handleColorTool, handleUndo, handleRedo, handleToggleOverflow]);
+    handleColorTool, handleUndoTap, handleRedoTap, handleToggleOverflow]);
   const paletteProps = useMemo(() => ({ color: brushColorObj, onColorChange: handleColorChange,
     onColorCommit: handleColorCommit, recents, onCommitRecent: commitRecentColor,
+    onGradientPickCommit: handleGradientPickCommit,
     accessibilityLabel: 'Drawing stroke color palette', accessibilityHint: 'Choose a stroke color' }),
-  [brushColorObj, handleColorChange, handleColorCommit, recents, commitRecentColor]);
+  [brushColorObj, handleColorChange, handleColorCommit, recents, commitRecentColor, handleGradientPickCommit]);
 
   // ── Rendered strokes (committed) + live preview ──
   const committedPaths = useMemo(
@@ -329,7 +374,7 @@ export function DrawingWorkspace({
           onClose={exit.requestClose} onDone={exit.handleDone} onLayout={(event) => setTopHeight(event.nativeEvent.layout.height)} />
 
         <DrawingToolPanel busy={persistence.busy || exit.snapshotPending} brushType={brushType} brushColor={brushColor} brushSize={brushSize} brushOpacity={brushOpacity}
-          setBrushSize={setBrushSize} setBrushOpacity={setBrushOpacity} emojiBrush={emojiBrush} setEmojiBrush={setEmojiBrush}
+          setBrushSize={setBrushSize} setBrushOpacity={setBrushOpacity} onBrushSizeCommit={handleBrushSizeCommit} emojiBrush={emojiBrush} setEmojiBrush={setEmojiBrush}
           showColorPicker={showColorPicker} bottomInset={insets.bottom} panelStyle={panelStyle}
           toolbar={toolbarProps} palette={paletteProps} handleSelectBrush={handleSelectBrush}
           onLayout={(event) => setPanelHeight(event.nativeEvent.layout.height)} />

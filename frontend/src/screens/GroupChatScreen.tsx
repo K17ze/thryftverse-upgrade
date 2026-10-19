@@ -15,6 +15,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
+  Text,
   StyleSheet,
   Pressable } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
@@ -27,12 +28,13 @@ import { useChatPreferences } from '../hooks/useChatPreferences';
 import { chatThemeBackground } from '../services/chatPreferencesApi';
 import { useStore } from '../store/useStore';
 import { track } from '../analytics';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { KeyboardStickyView } from '../platform/keyboard/KeyboardProvider';
 import { Space, Control, Radius } from '../theme/designTokens';
+import { TypographyV2 } from '../theme/typography.v2';
 
 
 import { ChatTopBar } from '../components/chat/ChatTopBar';
@@ -60,7 +62,6 @@ import * as Clipboard from 'expo-clipboard';
 import { fetchGroupSettingsFromApi, pinMessageOnApi, reportConversationOnApi, unpinMessageOnApi } from '../services/chatApi';
 import { forwardMessageToConversation, isForwardableMessage } from '../components/chat/forwardMessage';
 import {
-  useTypingIndicator,
   useTypingUsers,
   useChatGroupIdentityEvent,
   useChatGroupSettingsEvent,
@@ -72,12 +73,15 @@ import {
   useConversationComposer,
   usePinnedMessage,
   useUnreadDividerAnchor,
+  useNewMessageTracker,
   type Message,
   formatDateSeparator,
   formatMessageTime,
   parseMessageDate } from '../hooks/chat';
 import { UnreadMessagesDivider } from '../components/chat/ChatMessageItem';
 import { PinnedMessageBar } from '../components/chat/PinnedMessageBar';
+import { ScrollToBottomFAB } from '../components/chat/ScrollToBottomFAB';
+import { OfflineBanner } from '../components/OfflineBanner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GroupChat'>;
 
@@ -92,6 +96,7 @@ function toEmojiReactions(
 }
 
 export default function GroupChatScreen({ navigation, route }: Props) {
+  const { t } = useAppTranslation('messaging');
   const { groupId, groupName, initialSearch } = route.params ?? {};
   const { colors, isDark } = useAppTheme();
   const chatPreferences = useChatPreferences(groupId);
@@ -236,17 +241,23 @@ export default function GroupChatScreen({ navigation, route }: Props) {
     messages,
     isSyncing,
     syncError,
+    isOffline,
     listRef,
     scheduleScrollToEnd,
+    scrollToBottom,
+    scrollToMessage,
+    showScrollToBottom,
+    unreadBelowCount,
     recentlyDeleted,
     composerSending,
     sendMessage: hookSendMessage,
     editMessage: hookEditMessage,
     toggleSaveInChat,
-    sendVoiceMessage,
     handleSendVoice,
     handleDeleteMessage,
     handleUndoDelete,
+    handleRetryUpload,
+    handleRetrySendMessage,
     handleSendPendingAttachment: hookSendPendingAttachment,
     handleSendPendingDocument: hookSendPendingDocument,
     confirmation: conversationConfirmation,
@@ -272,6 +283,10 @@ export default function GroupChatScreen({ navigation, route }: Props) {
   // ─── Controller hook: composer state, typing, reply ─────────────────
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
+
+  // New-message tracker — only genuinely new messages (added after
+  // initial load) get the bubble enter animation (AGENTS.md §16).
+  const isNewMessage = useNewMessageTracker(messages, messagesRef, conversationId);
 
   const {
     input,
@@ -483,6 +498,13 @@ export default function GroupChatScreen({ navigation, route }: Props) {
       case 'delete':
         handleDeleteMessage(selectedMessage);
         break;
+      case 'retry':
+        if (selectedMessage.uploadStatus === 'failed') {
+          handleRetryUpload(selectedMessage.id);
+        } else {
+          handleRetrySendMessage(selectedMessage.id);
+        }
+        break;
       case 'save':
         toggleSaveInChat(selectedMessage);
         break;
@@ -500,7 +522,7 @@ export default function GroupChatScreen({ navigation, route }: Props) {
         break;
     }
     setContextMenuVisible(false);
-  }, [selectedMessage, conversationId, show, handleDeleteMessage, toggleSaveInChat, handlePinMessage, setReplyTo, setEditingMessage, setInput, setReactingToMessage, setForwardingMessage, setForwardSheetVisible, currentUser?.id]);
+  }, [selectedMessage, conversationId, show, handleDeleteMessage, toggleSaveInChat, handlePinMessage, handleRetryUpload, handleRetrySendMessage, setReplyTo, setEditingMessage, setInput, setReactingToMessage, setForwardingMessage, setForwardSheetVisible, currentUser?.id]);
 
   const handleReact = useCallback((emoji: string) => {
     const msg = reactingToMessage;
@@ -604,13 +626,13 @@ export default function GroupChatScreen({ navigation, route }: Props) {
                     styles.tombstone,
                     item.sender === 'me' ? styles.tombstoneMe : styles.tombstoneThem,
                   ]}
-                  accessibilityLabel={t('messaging.conversation.messageDeleted')}
+                  accessibilityLabel={t('messaging:conversation.messageDeleted')}
                 >
                   <AppIcon name="close-circle-outline" size="sm" color="textMuted" accessible={false} />
                   <Caption color={colors.textMuted} style={styles.tombstoneText}>
                     {item.sender === 'me'
-                      ? t('messaging.conversation.youDeletedMessage')
-                      : t('messaging.conversation.messageDeleted')}
+                      ? t('messaging:conversation.youDeletedMessage')
+                      : t('messaging:conversation.messageDeleted')}
                   </Caption>
                 </View>
               );
@@ -641,33 +663,103 @@ export default function GroupChatScreen({ navigation, route }: Props) {
               conversationId={conversationId}
               text={item.text ?? ''}
               isMe={item.sender === 'me'}
-              senderLabel={isAgent ? `${item.senderLabel ?? 'Member'} · AI` : item.senderLabel}
-              timestamp={time}
+              senderLabel={item.sender === 'other' ? item.senderLabel : undefined}
+              // Timestamps belong to cluster tails only — a stamp on every
+              // bubble in a busy group is noise, not information (DM parity).
+              timestamp={isLastInCluster ? time : undefined}
               isFirstInCluster={isFirstInCluster}
               isLastInCluster={isLastInCluster}
               showAvatar={item.sender === 'other' && isFirstInCluster}
+              isAgent={isAgent}
+              agentAvatar={item.agentAvatar}
               reactions={toEmojiReactions(item.reactions)}
               replyTo={
                 replyParent
-                  ? { senderName: replyParent.senderLabel ?? 'Member', text: replyParent.text ?? '' }
+                  ? {
+                      senderName: replyParent.senderLabel ?? 'Member',
+                      // A deleted parent must not render an empty preview —
+                      // show the tombstone label instead (DM parity).
+                      text: replyParent.isDeleted
+                        ? t('messaging:conversation.messageDeleted')
+                        : replyParent.text ?? '' }
                   : null
+              }
+              onReplyPress={
+                item.replyToMessageId
+                  ? () => scrollToMessage(item.replyToMessageId!)
+                  : undefined
               }
               onLongPress={() => handleMessageLongPress(item)}
               onReactionPress={() => setReactingToMessage(item)}
               mediaUri={item.mediaUri}
+              posterUri={item.posterUri}
               mediaType={item.mediaType}
+              uploadStatus={item.uploadStatus}
+              onMediaPress={
+                item.mediaUri
+                  ? () => {
+                      navigation.navigate('ChatMediaPreview', {
+                        mediaUri: item.mediaUri!,
+                        mediaType: item.mediaType ?? 'image',
+                        senderLabel: item.senderLabel,
+                        timestamp: item.date,
+                        messageId: item.id });
+                    }
+                  : undefined
+              }
+              voiceDurationMs={item.voiceDurationMs}
+              voiceWaveform={item.voiceWaveform}
+              voiceContainer={item.voiceContainer}
+              voiceCodec={item.voiceCodec}
+              voiceModerationState={item.voiceModerationState}
               documentUri={item.documentUri}
               documentName={item.documentName}
               documentMimeType={item.documentMimeType}
               isEdited={item.isEdited === true}
               isSaved={item.isSavedInChat === true}
+              status={
+                item.sender === 'me'
+                  ? item.status === 'sending'
+                    ? 'sending'
+                    : item.status === 'failed'
+                      ? 'failed'
+                      : item.status === 'reconciling'
+                        ? 'reconciling'
+                        : item.uploadStatus === 'uploading'
+                          ? 'sending'
+                          : item.uploadStatus === 'failed'
+                            ? 'failed'
+                            : 'sent'
+                  : isAgent && (item.status === 'sending' || item.status === 'failed')
+                    ? item.status
+                    : undefined
+              }
+              // While reconciling, a stale 'sent' readStatus must not
+              // override the honest pending glyph (DM parity).
+              readStatus={
+                item.sender === 'me' && item.status !== 'reconciling'
+                  ? item.readStatus
+                  : undefined
+              }
+              readBy={item.readBy}
+              isGroup
+              currentUserId={currentUser?.id}
+              onRetry={
+                item.uploadStatus === 'failed'
+                  ? () => handleRetryUpload(item.id)
+                  : item.status === 'failed' && !isAgent
+                    ? () => handleRetrySendMessage(item.id)
+                    : undefined
+              }
+              isNew={isNewMessage(item.id)}
+              searchHighlight={isSearchActive && searchQuery.trim() ? searchQuery.trim() : undefined}
             />
           </SwipeableMessage>
           )}
         </View>
       );
     },
-    [styles.messageRow, messages, displayMessages, displayDateSeparators, firstUnreadMessageId, handleMessageLongPress, colors, setReactingToMessage, setReplyTo, currentUser?.id],
+    [styles.messageRow, messages, displayMessages, displayDateSeparators, firstUnreadMessageId, handleMessageLongPress, colors, setReactingToMessage, setReplyTo, currentUser?.id, scrollToMessage, handleRetryUpload, handleRetrySendMessage, isNewMessage, isSearchActive, searchQuery, navigation, t],
   );
 
   const keyExtractor = useCallback((item: Message) => item.id, []);
@@ -693,6 +785,11 @@ export default function GroupChatScreen({ navigation, route }: Props) {
           isSearchActive={isSearchActive}
           searchValue={searchQuery}
           onSearchValueChange={setSearchQuery}
+          searchResultLabel={
+            isSearchActive && searchQuery.trim()
+              ? `${displayMessages.length} found`
+              : undefined
+          }
           onCloseSearch={() => {
             setIsSearchActive(false);
             setSearchQuery('');
@@ -777,20 +874,35 @@ export default function GroupChatScreen({ navigation, route }: Props) {
             />
 
             <KeyboardStickyView style={styles.composerWrap}>
+              {isOffline ? (
+                <OfflineBanner message="You are offline. Messages will be sent when you reconnect." />
+              ) : null}
+
               {recentlyDeleted.length > 0 && (
-                <Pressable
-                  style={styles.undoBanner}
-                  onPress={handleUndoDelete}
-                  accessibilityRole="button"
-                  accessibilityLabel="Undo delete"
-                >
-                  <Caption color={colors.textInverse}>Message deleted · Undo</Caption>
-                </Pressable>
+                /* Quiet hairline banner with a discrete Undo action —
+                   same grammar as the DM composer, not a loud filled bar. */
+                <View style={styles.undoBanner}>
+                  <Caption
+                    color={colors.textSecondary}
+                    accessibilityLiveRegion="polite"
+                  >
+                    {recentlyDeleted.length} message
+                    {recentlyDeleted.length === 1 ? '' : 's'} deleted
+                  </Caption>
+                  <Pressable
+                    onPress={handleUndoDelete}
+                    hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Undo message deletion"
+                  >
+                    <Text style={styles.undoBannerAction}>Undo</Text>
+                  </Pressable>
+                </View>
               )}
 
               {editingMessage ? (
                 <ReplyQuote
-                  senderName={t('messaging.conversation.editMessage')}
+                  senderName={t('messaging:conversation.editMessage')}
                   text={editingMessage.text ?? ''}
                   onClose={() => {
                     setEditingMessage(null);
@@ -866,6 +978,14 @@ export default function GroupChatScreen({ navigation, route }: Props) {
                 disabled={sendPermission !== 'allowed'}
               />
             </KeyboardStickyView>
+
+            {/* Jump-to-latest — same grammar as DM: absolute FAB with
+                unread-below count, only while scrolled away from bottom. */}
+            <ScrollToBottomFAB
+              visible={showScrollToBottom}
+              unreadCount={unreadBelowCount}
+              onPress={scrollToBottom}
+            />
           </>
         )}
 
@@ -906,6 +1026,10 @@ export default function GroupChatScreen({ navigation, route }: Props) {
           onAction={handleContextAction}
           messageText={selectedMessage?.text}
           isOwnMessage={selectedMessage?.sender === 'me'}
+          isFailed={
+            selectedMessage?.status === 'failed' ||
+            selectedMessage?.uploadStatus === 'failed'
+          }
           canEdit={canEditSelectedMessage}
           canSave={canSaveSelectedMessage}
           isSaved={selectedMessageSavedByMe}
@@ -995,7 +1119,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingVertical: Space.sm,
       flexGrow: 1 },
     messageRow: {
-      marginVertical: 2 },
+      marginVertical: Space.xxs },
     dateSeparator: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1027,10 +1151,18 @@ const createStyles = (colors: ThemeColors) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border },
     undoBanner: {
-      backgroundColor: colors.brand,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: colors.surfaceAlt,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
       paddingHorizontal: Space.md,
-      paddingVertical: Space.xs,
-      alignItems: 'center' },
+      paddingVertical: Space.sm - 1 },
+    undoBannerAction: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.brand },
     replyQuote: {
       marginHorizontal: Space.md,
       marginTop: Space.sm },
@@ -1050,7 +1182,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingHorizontal: Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle },

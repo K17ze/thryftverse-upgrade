@@ -1,11 +1,11 @@
 import React from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useCurrencyContext } from '../../context/CurrencyContext';
 import { convertGbpToDisplayAmount } from '../../utils/currencyAuthoringFlows';
-import { t } from '../../i18n';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
 
 export interface MakeOfferPriceSectionProps {
@@ -15,6 +15,12 @@ export interface MakeOfferPriceSectionProps {
   offerPrice: string;
   numericOfferGbp: number;
   discountPct: number | null;
+  /** Seller-declared offer floor in GBP — null when the listing has none. */
+  offerFloorGbp: number | null;
+  /** Entered amount sits under the floor — show the honest floor + the
+   *  message-seller reroute instead of a doomed submit. */
+  isOfferBelowFloor: boolean;
+  onMessageSeller: () => void;
   onChangeOffer: (value: string) => void;
   onQuickOffer: (percentage: number) => void;
 }
@@ -29,10 +35,14 @@ export function MakeOfferPriceSection({
   offerPrice,
   numericOfferGbp,
   discountPct,
+  offerFloorGbp,
+  isOfferBelowFloor,
+  onMessageSeller,
   onChangeOffer,
   onQuickOffer,
 }: MakeOfferPriceSectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('offers');
   const { currencySymbol, formatFromFiat } = useFormattedPrice();
   const { currencyCode, fxRates } = useCurrencyContext();
   const quickOfferPercentages = [0.8, 0.9, 0.95];
@@ -49,7 +59,7 @@ export function MakeOfferPriceSection({
     <View>
     <View style={styles.priceSection}>
       <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-        {isCounterOffer ? t('makeOffer.label.yourCounterOffer') : t('makeOffer.label.yourOffer')}
+        {isCounterOffer ? t('offers:make.label.yourCounterOffer') : t('offers:make.label.yourOffer')}
       </Text>
 
       <View style={[styles.priceInputContainer, { borderBottomColor: colors.border }]}>
@@ -64,7 +74,7 @@ export function MakeOfferPriceSection({
           selectionColor={colors.brand}
           placeholderTextColor={colors.textMuted}
           placeholder="0.00"
-          accessibilityLabel={t('makeOffer.a11y.offerAmount')}
+          accessibilityLabel={t('offers:make.a11y.offerAmount')}
         />
       </View>
 
@@ -72,7 +82,7 @@ export function MakeOfferPriceSection({
       {discountPct != null && (
         <View style={styles.discountRow}>
           <Text style={[styles.discountText, { color: colors.warningText }]}>
-            {t('makeOffer.discount.belowAsking', { percent: discountPct })}
+            {t('offers:make.discount.belowAsking', { percent: discountPct })}
           </Text>
         </View>
       )}
@@ -91,8 +101,9 @@ export function MakeOfferPriceSection({
               key={pct}
               style={[styles.quickOfferChip, { backgroundColor: colors.surfaceAlt, borderColor: colors.borderSubtle }]}
               onPress={() => onQuickOffer(pct)}
+              hitSlop={4}
               accessibilityRole="button"
-              accessibilityLabel={t('makeOffer.a11y.quickOffer', { percent: Math.round(pct * 100), amount: `${currencySymbol}${displayAmount.toFixed(0)}` })}
+              accessibilityLabel={t('offers:make.a11y.quickOffer', { percent: Math.round(pct * 100), amount: `${currencySymbol}${displayAmount.toFixed(0)}` })}
             >
               <Text style={[styles.quickOfferChipLabel, { color: colors.textPrimary }]}>
                 {label}
@@ -107,21 +118,50 @@ export function MakeOfferPriceSection({
         })}
       </View>
 
+      {/* Seller's offer floor — shown only when the entered amount sits
+          below it. Quiet guidance + the Depop-parity reroute to
+          messaging; the footer swaps its CTA to match, so a below-floor
+          amount can never produce a doomed submit. */}
+      {isOfferBelowFloor && offerFloorGbp != null && (
+        <View>
+          <View style={styles.contextRow}>
+            <AppIcon name="information-circle-outline" size="sm" color="textSecondary" accessible={false} />
+            <Text style={[styles.contextText, { color: colors.textSecondary }]}>
+              {t('offers:make.floor.belowMinimum', { amount: formatFromFiat(offerFloorGbp, 'GBP') })}
+            </Text>
+          </View>
+          <Pressable
+            style={styles.messageAction}
+            onPress={onMessageSeller}
+            hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel={t('offers:make.floor.a11yMessageSeller')}
+            accessibilityHint={t('offers:make.a11y.opensChatSeller')}
+          >
+            <AppIcon name="chatbubble-ellipses-outline" size="md" color="brand" accessible={false} />
+            <Text style={[styles.messageActionText, { color: colors.brand }]}>
+              {t('offers:make.action.messageSeller')}
+            </Text>
+            <AppIcon name="chevron-forward" size="sm" color="brand" accessible={false} />
+          </Pressable>
+        </View>
+      )}
+
       {/* Counter-offer context — previous vs new side by side */}
       {isCounterOffer && previousOffer != null && (
         <View style={[styles.counterCompareBox, { backgroundColor: colors.surfaceAlt }]}>
           <View style={styles.counterCompareCol}>
             <Text style={[styles.counterCompareLabel, { color: colors.textMuted }]}>
-              {t('makeOffer.counter.previousOffer')}
+              {t('offers:make.counter.previousOffer')}
             </Text>
             <Text style={[styles.counterCompareValue, { color: colors.textSecondary }]}>
               {formatFromFiat(previousOffer, 'GBP')}
             </Text>
           </View>
-          <Ionicons name="arrow-forward" size={16} color={colors.textMuted} />
+          <AppIcon name="arrow-forward" size="sm" color="textMuted" accessible={false} />
           <View style={styles.counterCompareCol}>
             <Text style={[styles.counterCompareLabel, { color: colors.brand }]}>
-              {t('makeOffer.counter.yourCounter')}
+              {t('offers:make.counter.yourCounter')}
             </Text>
             <Text style={[styles.counterCompareValue, { color: colors.brand }]}>
               {numericOfferGbp > 0 ? formatFromFiat(numericOfferGbp, 'GBP') : '—'}

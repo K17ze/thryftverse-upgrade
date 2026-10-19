@@ -1,12 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control, FontFamily, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { calculatePlatformChargeGbp, sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
+import { AppIcon } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 const AUCTION_DURATIONS = [24, 48, 72, 168];
 
@@ -67,7 +68,7 @@ function AuctionFieldsSection({
         {hasValidStartingBid && numericStartingBid > 0 && (
           <View style={styles.proceedsRow}>
             <View style={styles.proceedsLeft}>
-              <Ionicons name="wallet-outline" size={16} color={colors.textSecondary} aria-hidden={true} />
+              <AppIcon name="wallet-outline" size={IconSize.sm} color="textSecondary" accessible={false} />
               <Text style={[styles.proceedsLabel, { color: colors.textMuted }]}>
                 You receive (from starting bid)
               </Text>
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: Space.sm,
-    minHeight: Control.hit + Space.sm },
+    minHeight: Control.row + Space.sm },
   currencySymbol: {
     fontSize: TypographyV2.priceHero.size,
     fontFamily: FontFamily.bold,

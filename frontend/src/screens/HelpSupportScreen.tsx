@@ -1,19 +1,19 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Linking, ScrollView, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { SettingsRow } from '../components/settings/SettingsRow';
 import { AnimatedPressable } from '../components/AnimatedPressable';
+import { AppIcon } from '../components/common/AppIcon';
 import { AppInput } from '../components/ui/AppInput';
-import { Space, Radius, Stroke, Control, FontFamily, PressScale } from '../theme/designTokens';
+import { Space, Radius, Stroke, Control, FontFamily, PressScale, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import {
-  buildSupportEntryContext,
   type SupportConversation,
   type SupportCase,
   type SupportKnowledgeSearchResult,
@@ -28,44 +28,48 @@ import {
 
 type Props = NativeStackScreenProps<RootStackParamList, 'HelpSupport'>;
 
-// ── Case operational state → human-readable label ──
-const CASE_STATE_LABEL: Record<CaseOperationalState, string> = {
-  new: 'New',
-  triaged: 'Triaged',
-  awaiting_customer: 'Awaiting your reply',
-  queued: 'In queue',
-  in_review: 'In review',
-  awaiting_external: 'Awaiting external',
-  resolved: 'Resolved',
-  closed: 'Closed' };
+// ── Case operational state → translation key ──
+const CASE_STATE_KEY: Record<CaseOperationalState, string> = {
+  new: 'state.new',
+  triaged: 'state.triaged',
+  awaiting_customer: 'state.awaitingCustomerShort',
+  queued: 'state.queued',
+  in_review: 'state.inReviewShort',
+  awaiting_external: 'state.awaitingExternalShort',
+  resolved: 'state.resolved',
+  closed: 'state.closed' };
 
-// ── Conversation ownership state → human-readable label ──
-const CONVERSATION_STATE_LABEL: Record<ConversationOwnershipState, string> = {
-  ai_active: 'Active',
-  human_queued: 'Waiting for agent',
-  human_active: 'Agent responding',
-  awaiting_customer: 'Awaiting your reply',
-  resolved: 'Resolved',
-  closed: 'Closed' };
+// ── Conversation ownership state → translation key ──
+const CONVERSATION_STATE_KEY: Record<ConversationOwnershipState, string> = {
+  ai_active: 'conversationState.aiActive',
+  human_queued: 'conversationState.humanQueued',
+  human_active: 'conversationState.humanActive',
+  awaiting_customer: 'conversationState.awaitingCustomer',
+  resolved: 'conversationState.resolved',
+  closed: 'conversationState.closed' };
 
 // ── Category shortcuts ──
+// These drive the knowledge-base search, not conversation contexts: the
+// API requires a concrete contextId for non-general conversations, so a
+// bare { kind: 'listing' } shortcut would be a dead affordance.
 interface CategoryShortcut {
-  label: string;
-  context: SupportEntryContext;
+  labelKey: string;
+  query: string;
 }
 
 const CATEGORY_SHORTCUTS: CategoryShortcut[] = [
-  { label: 'Buying', context: { kind: 'listing' } },
-  { label: 'Selling', context: { kind: 'order' } },
-  { label: 'Payments', context: { kind: 'payout' } },
-  { label: 'Safety', context: { kind: 'report' } },
-  { label: 'Account', context: { kind: 'general' } },
+  { labelKey: 'help.categoryBuying', query: 'buying' },
+  { labelKey: 'help.categorySelling', query: 'selling' },
+  { labelKey: 'help.categoryPayments', query: 'payments' },
+  { labelKey: 'help.categorySafety', query: 'safety' },
+  { labelKey: 'help.categoryAccount', query: 'account' },
 ];
 
 const SEARCH_DEBOUNCE_MS = 300;
 
 export default function HelpSupportScreen({ navigation }: Props) {
   const { show } = useToast();
+  const { t } = useAppTranslation('support');
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -89,7 +93,8 @@ export default function HelpSupportScreen({ navigation }: Props) {
 
   const isSearching = query.trim().length > 0;
 
-  // ── Bootstrap on mount ──
+  // ── Bootstrap on mount / retry ──
+  const [bootstrapReloadKey, setBootstrapReloadKey] = useState(0);
   useEffect(() => {
     let cancelled = false;
     setBootstrapLoading(true);
@@ -100,10 +105,9 @@ export default function HelpSupportScreen({ navigation }: Props) {
         setRecentConversations(data.recentConversations);
         setRecentCases(data.recentCases);
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (cancelled) return;
-        const message = err instanceof Error ? err.message : 'Unable to load your support history';
-        setBootstrapError(message);
+        setBootstrapError(t('help.loadError'));
       })
       .finally(() => {
         if (!cancelled) setBootstrapLoading(false);
@@ -111,6 +115,10 @@ export default function HelpSupportScreen({ navigation }: Props) {
     return () => {
       cancelled = true;
     };
+  }, [bootstrapReloadKey, t]);
+
+  const handleRetryBootstrap = useCallback(() => {
+    setBootstrapReloadKey(k => k + 1);
   }, []);
 
   // ── Debounced search ──
@@ -135,9 +143,8 @@ export default function HelpSupportScreen({ navigation }: Props) {
           setSearchResults(results);
           setSearchLoading(false);
         })
-        .catch((err: unknown) => {
-          const message = err instanceof Error ? err.message : 'Search failed';
-          setSearchError(message);
+        .catch(() => {
+          setSearchError(t('help.searchFailed'));
           setSearchLoading(false);
         });
     }, SEARCH_DEBOUNCE_MS);
@@ -147,16 +154,16 @@ export default function HelpSupportScreen({ navigation }: Props) {
         debounceRef.current = null;
       }
     };
-  }, [query]);
+  }, [query, t]);
 
   // ── Handlers ──
   const handleOpenExternal = useCallback(async (url: string) => {
     try {
       await Linking.openURL(url);
     } catch {
-      show('Unable to open link', 'error');
+      show(t('help.openLinkError'), 'error');
     }
-  }, [show]);
+  }, [show, t]);
 
   const handleClearSearch = useCallback(() => {
     setQuery('');
@@ -178,14 +185,13 @@ export default function HelpSupportScreen({ navigation }: Props) {
         navigation.navigate('SupportConversation', {
           conversationId: conversation.id,
           contextKind: context.kind });
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : 'Unable to start conversation';
-        show(message, 'error');
+      } catch {
+        show(t('help.startError'), 'error');
       } finally {
         setCreatingConversation(false);
       }
     },
-    [creatingConversation, navigation, show]
+    [creatingConversation, navigation, show, t]
   );
 
   const handleTalkToPerson = useCallback(async () => {
@@ -193,17 +199,16 @@ export default function HelpSupportScreen({ navigation }: Props) {
     setHandingOff(true);
     try {
       const conversation = await createSupportConversation({ kind: 'general' });
-      await requestSupportHandoff(conversation.id, 'User requested human agent from Help & Support');
+      await requestSupportHandoff(conversation.id, t('help.handoffReason'));
       navigation.navigate('SupportConversation', {
         conversationId: conversation.id,
         contextKind: 'general' });
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unable to reach an agent right now';
-      show(message, 'error');
+    } catch {
+      show(t('help.agentError'), 'error');
     } finally {
       setHandingOff(false);
     }
-  }, [handingOff, navigation, show]);
+  }, [handingOff, navigation, show, t]);
 
   const handleOpenConversation = useCallback(
     (conversation: SupportConversation) => {
@@ -222,19 +227,25 @@ export default function HelpSupportScreen({ navigation }: Props) {
     [navigation]
   );
 
+  // Categories scope the knowledge search — a real affordance. They do
+  // not create conversations: non-general contexts require a contextId.
   const handleCategoryPress = useCallback(
-    (context: SupportEntryContext) => {
-      void handleStartConversation(context);
+    (searchQuery: string) => {
+      setQuery(searchQuery);
     },
-    [handleStartConversation]
+    []
   );
 
+  // DSA notices and moderation appeals with no target open a general
+  // support conversation — mirrors the web notice flow, which files the
+  // complaint as a support message. A bare 'report' context would fail
+  // backend validation (CONTEXT_ID_REQUIRED).
   const handleReportContent = useCallback(() => {
-    void handleStartConversation({ kind: 'report' });
+    void handleStartConversation({ kind: 'general' });
   }, [handleStartConversation]);
 
   const handleAppealModeration = useCallback(() => {
-    void handleStartConversation({ kind: 'report' });
+    void handleStartConversation({ kind: 'general' });
   }, [handleStartConversation]);
 
   const handleContactSupport = useCallback(() => {
@@ -248,36 +259,36 @@ export default function HelpSupportScreen({ navigation }: Props) {
         onPress={() => void handleTalkToPerson()}
         hitSlop={{ top: 10, bottom: 10, left: 12, right: 8 }}
         hapticFeedback="medium"
-        accessibilityLabel="Talk to a person"
+        accessibilityLabel={t('help.talkToPerson')}
         accessibilityRole="button"
-        accessibilityHint="Start a conversation with a human support agent"
+        accessibilityHint={t('help.talkToPersonHint')}
         disabled={handingOff}
       >
         {handingOff ? (
           <ActivityIndicator size="small" color={colors.brand} />
         ) : (
-          <Text style={styles.headerRightText}>Talk to a person</Text>
+          <Text style={styles.headerRightText}>{t('help.talkToPerson')}</Text>
         )}
       </AnimatedPressable>
     ),
-    [handleTalkToPerson, handingOff, colors.brand, styles.headerRightText]
+    [handleTalkToPerson, handingOff, colors.brand, styles.headerRightText, t]
   );
 
   // ── Format conversation subtitle ──
   const formatConversationSubtitle = useCallback((convo: SupportConversation) => {
-    const stateLabel = CONVERSATION_STATE_LABEL[convo.ownershipState] ?? convo.ownershipState;
+    const stateLabel = t(CONVERSATION_STATE_KEY[convo.ownershipState]);
     const date = new Date(convo.updatedAt);
     const dateLabel = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     return `${stateLabel} · ${dateLabel}`;
-  }, []);
+  }, [t]);
 
   // ── Format case subtitle ──
   const formatCaseSubtitle = useCallback((supportCase: SupportCase) => {
-    const stateLabel = CASE_STATE_LABEL[supportCase.operationalState] ?? supportCase.operationalState;
+    const stateLabel = t(CASE_STATE_KEY[supportCase.operationalState]);
     const date = new Date(supportCase.updatedAt);
     const dateLabel = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     return `${supportCase.issueType} · ${stateLabel} · ${dateLabel}`;
-  }, []);
+  }, [t]);
 
   const hasRecentActivity = recentConversations.length > 0 || recentCases.length > 0;
 
@@ -285,7 +296,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Help & Support"
+          title={t('header.help')}
           onBack={() => navigation.goBack()}
           rightAction={headerRight}
         />
@@ -302,18 +313,18 @@ export default function HelpSupportScreen({ navigation }: Props) {
           <AppInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search or describe your issue"
-            accessibilityLabel="Search help articles"
-            prefix={<Ionicons name="search-outline" size={18} color={colors.textMuted} />}
+            placeholder={t('help.searchPlaceholder')}
+            accessibilityLabel={t('help.searchA11y')}
+            prefix={<AppIcon name="search-outline" size="sm" color="textMuted" />}
             suffix={
               query ? (
                 <AnimatedPressable
                   onPress={handleClearSearch}
-                  hitSlop={8}
-                  accessibilityLabel="Clear search"
+                  hitSlop={HitSlop.around(16)}
+                  accessibilityLabel={t('help.clearSearch')}
                   accessibilityRole="button"
                 >
-                  <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                  <AppIcon name="close-circle" size="sm" color="textMuted" />
                 </AnimatedPressable>
               ) : undefined
             }
@@ -327,18 +338,18 @@ export default function HelpSupportScreen({ navigation }: Props) {
             {searchLoading ? (
               <View style={styles.searchLoadingWrap}>
                 <ActivityIndicator size="small" color={colors.brand} />
-                <Text style={styles.searchLoadingText}>Searching articles…</Text>
+                <Text style={styles.searchLoadingText}>{t('help.searching')}</Text>
               </View>
             ) : searchError ? (
               <View style={styles.searchErrorWrap}>
-                <Ionicons name="alert-circle-outline" size={24} color={colors.dangerText} />
+                <AppIcon name="alert-circle-outline" size="lg" color="dangerText" />
                 <Text style={styles.searchErrorText}>{searchError}</Text>
-                <Text style={styles.searchErrorHint}>Try again, or contact us below.</Text>
+                <Text style={styles.searchErrorHint}>{t('help.searchErrorHint')}</Text>
               </View>
             ) : searchResults.length === 0 ? (
               <View style={styles.searchEmptyWrap}>
-                <Text style={styles.searchEmptyText}>No articles match "{query.trim()}"</Text>
-                <Text style={styles.searchEmptyHint}>Try different words, or talk to a person.</Text>
+                <Text style={styles.searchEmptyText}>{t('help.searchEmpty', { query: query.trim() })}</Text>
+                <Text style={styles.searchEmptyHint}>{t('help.searchEmptyHint')}</Text>
               </View>
             ) : (
               searchResults.map((result, idx) => {
@@ -351,16 +362,16 @@ export default function HelpSupportScreen({ navigation }: Props) {
                       scaleValue={PressScale.tap}
                       accessibilityRole="button"
                       accessibilityLabel={result.title}
-                      accessibilityHint={isExpanded ? 'Collapse article' : 'Expand to read article snippet'}
+                      accessibilityHint={isExpanded ? t('help.collapseArticle') : t('help.expandArticle')}
                     >
                       <View style={styles.articleTitleRow}>
                         <Text style={styles.articleTitle} numberOfLines={isExpanded ? undefined : 2}>
                           {result.title}
                         </Text>
-                        <Ionicons
+                        <AppIcon
                           name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                          size={16}
-                          color={colors.textMuted}
+                          size="xs"
+                          color="textMuted"
                         />
                       </View>
                       <Text style={styles.articleSnippet} numberOfLines={isExpanded ? undefined : 3}>
@@ -369,16 +380,16 @@ export default function HelpSupportScreen({ navigation }: Props) {
                       {isExpanded && (
                         <View style={styles.articleExpandedFooter}>
                           <Text style={styles.articleMeta}>
-                            Article ID: {result.articleId.slice(-8).toUpperCase()}
+                            {t('help.articleId', { id: result.articleId.slice(-8).toUpperCase() })}
                           </Text>
                           <AnimatedPressable
                             onPress={() => void handleStartConversation({ kind: 'general' })}
                             hapticFeedback="light"
                             scaleValue={PressScale.tap}
                             accessibilityRole="button"
-                            accessibilityLabel="Still need help? Contact support"
+                            accessibilityLabel={t('help.stillNeedHelp')}
                           >
-                            <Text style={styles.articleContactLink}>Still need help? Contact support</Text>
+                            <Text style={styles.articleContactLink}>{t('help.stillNeedHelp')}</Text>
                           </AnimatedPressable>
                         </View>
                       )}
@@ -393,16 +404,15 @@ export default function HelpSupportScreen({ navigation }: Props) {
             {/* ── Category shortcuts ── */}
             <View style={styles.categoryRow}>
               {CATEGORY_SHORTCUTS.map((cat, idx) => (
-                <React.Fragment key={cat.label}>
+                <React.Fragment key={cat.labelKey}>
                   <AnimatedPressable
-                    onPress={() => handleCategoryPress(cat.context)}
+                    onPress={() => handleCategoryPress(cat.query)}
                     hapticFeedback="light"
                     scaleValue={0.97}
                     accessibilityRole="button"
-                    accessibilityLabel={`${cat.label} help`}
-                    disabled={creatingConversation}
+                    accessibilityLabel={t('help.categoryA11y', { category: t(cat.labelKey) })}
                   >
-                    <Text style={styles.categoryText}>{cat.label}</Text>
+                    <Text style={styles.categoryText}>{t(cat.labelKey)}</Text>
                   </AnimatedPressable>
                   {idx < CATEGORY_SHORTCUTS.length - 1 && <Text style={styles.categoryDot}>·</Text>}
                 </React.Fragment>
@@ -417,16 +427,25 @@ export default function HelpSupportScreen({ navigation }: Props) {
             ) : bootstrapError ? (
               <View style={styles.bootstrapErrorWrap}>
                 <Text style={styles.bootstrapErrorText}>{bootstrapError}</Text>
+                <AnimatedPressable
+                  onPress={handleRetryBootstrap}
+                  hitSlop={8}
+                  hapticFeedback="light"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('help.retry')}
+                >
+                  <Text style={styles.bootstrapRetryText}>{t('help.retry')}</Text>
+                </AnimatedPressable>
               </View>
             ) : hasRecentActivity ? (
               <>
                 {recentConversations.length > 0 && (
-                  <SettingsSection title="Recent conversations">
+                  <SettingsSection title={t('help.recentConversations')}>
                     {recentConversations.map((convo, idx) => (
                       <SettingsRow
                         key={convo.id}
                         icon="chatbubble-outline"
-                        title={convo.title ?? 'Support conversation'}
+                        title={convo.title ?? t('conversation.fallbackTitle')}
                         subtitle={formatConversationSubtitle(convo)}
                         onPress={() => handleOpenConversation(convo)}
                         isFirst={idx === 0}
@@ -437,7 +456,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
                 )}
 
                 {recentCases.length > 0 && (
-                  <SettingsSection title="Recent cases">
+                  <SettingsSection title={t('help.recentCases')}>
                     {recentCases.map((supportCase, idx) => (
                       <SettingsRow
                         key={supportCase.id}
@@ -462,60 +481,60 @@ export default function HelpSupportScreen({ navigation }: Props) {
                 hapticFeedback="medium"
                 scaleValue={0.985}
                 accessibilityRole="button"
-                accessibilityLabel="Contact support"
-                accessibilityHint="Start a support conversation"
+                accessibilityLabel={t('help.contactSupport')}
+                accessibilityHint={t('help.contactSupportHint')}
                 disabled={creatingConversation}
               >
                 {creatingConversation ? (
                   <ActivityIndicator size="small" color={colors.brand} />
                 ) : (
                   <>
-                    <Ionicons name="chatbubbles-outline" size={20} color={colors.brand} />
-                    <Text style={styles.contactButtonText}>Contact support</Text>
+                    <AppIcon name="chatbubbles-outline" size="md" color="brand" />
+                    <Text style={styles.contactButtonText}>{t('help.contactSupport')}</Text>
                   </>
                 )}
               </AnimatedPressable>
             </View>
 
             {/* ── Trust & Safety: DSA reporting and appeals ── */}
-            <SettingsSection title="Trust & Safety">
+            <SettingsSection title={t('help.trustSafety')}>
               <SettingsRow
                 icon="flag-outline"
-                title="Report illegal content"
-                subtitle="DSA report — submit a complaint about specific content"
+                title={t('help.reportIllegal')}
+                subtitle={t('help.reportIllegalSubtitle')}
                 onPress={handleReportContent}
                 isFirst
               />
               <SettingsRow
                 icon="lock-closed-outline"
-                title="Appeal a moderation decision"
-                subtitle="Request a review of a decision made on your account"
+                title={t('help.appealModeration')}
+                subtitle={t('help.appealModerationSubtitle')}
                 onPress={handleAppealModeration}
                 isLast
               />
             </SettingsSection>
 
             {/* ── Legal ── */}
-            <SettingsSection title="Legal">
+            <SettingsSection title={t('help.legal')}>
               <SettingsRow
                 icon="document-text-outline"
-                title="Terms of Service"
+                title={t('help.terms')}
                 onPress={() => void handleOpenExternal('https://thryftverse.com/terms')}
                 isFirst
               />
               <SettingsRow
                 icon="lock-closed-outline"
-                title="Privacy Policy"
+                title={t('help.privacy')}
                 onPress={() => void handleOpenExternal('https://thryftverse.com/privacy')}
               />
               <SettingsRow
                 icon="accessibility-outline"
-                title="Accessibility"
+                title={t('help.accessibilityStatement')}
                 onPress={() => void handleOpenExternal('https://thryftverse.com/accessibility')}
               />
               <SettingsRow
                 icon="globe-outline"
-                title="Thryftverse Blog"
+                title={t('help.blog')}
                 onPress={() => void handleOpenExternal('https://thryftverse.com/blog')}
                 isLast
               />
@@ -653,7 +672,14 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center' },
     bootstrapErrorWrap: {
       paddingHorizontal: Space.md,
-      paddingVertical: Space.md },
+      paddingVertical: Space.md,
+      alignItems: 'center',
+      gap: Space.sm },
+    bootstrapRetryText: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: FontFamily.semibold,
+      color: colors.brand,
+      letterSpacing: TypographyV2.body.letterSpacing },
     bootstrapErrorText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.regular,
@@ -674,7 +700,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: Stroke.standard,
       borderColor: colors.brandBorder,
       backgroundColor: colors.brandSubtle,
-      minHeight: Control.hit + Space.xs },
+      minHeight: Control.row + Space.xs },
     contactButtonText: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: FontFamily.semibold,

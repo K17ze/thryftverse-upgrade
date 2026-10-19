@@ -126,7 +126,7 @@ export function useSettingsPickers(): UseSettingsPickersResult {
     if (nextPreference === themePreference) return;
     setThemePickerVisible(false);
     setIsApplyingTheme(true);
-    show(`Applying ${getThemePreferenceLabel(nextPreference)} theme…`, 'info');
+    show(ts('toast.themeApplying', { theme: getThemePreferenceLabel(nextPreference) }), 'info');
     await updateThemePreference(nextPreference, { reloadApp: true });
     // If reload fails (e.g. production without expo-updates), fall back to
     // the reactive context update so useAppTheme consumers still re-render.
@@ -146,7 +146,7 @@ export function useSettingsPickers(): UseSettingsPickersResult {
     if (!preset || preset.id === accentPreset) return;
     setAccentPickerVisible(false);
     setAccentPreset(preset.id);
-    show(`Accent changed to ${preset.label}`, 'success');
+    show(ts('toast.accentChanged', { accent: preset.label }), 'success');
   };
 
   return {

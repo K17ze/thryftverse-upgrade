@@ -28,6 +28,14 @@ vi.mock('../../../theme/ThemeContext', () => ({
 // `npm run check:icons`.
 vi.mock('../../common/AppIcon', () => ({ AppIcon: () => null }));
 
+// This file asserts on the words a person reads, so it reads them out of the
+// English bundle the app loads — not out of the component source. A row whose
+// key is missing from the bundle renders its key, and fails here.
+vi.mock('../../../i18n/useAppTranslation', async () => {
+  const { appTranslationWithEnglish } = await import('../../../__tests__/helpers/englishCopy');
+  return appTranslationWithEnglish();
+});
+
 type Props = LookOverflowMenuProps;
 
 function handlers() {

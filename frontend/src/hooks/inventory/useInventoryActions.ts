@@ -9,6 +9,7 @@ import {
 import { parseApiError } from '../../lib/apiClient';
 import { createStableId } from '../../utils/createStableId';
 import { useToast } from '../../context/ToastContext';
+import { t } from '../../i18n';
 import { useHaptic } from '../useHaptic';
 import type { InventoryConfirmSheetState } from './types';
 
@@ -61,16 +62,37 @@ export function useInventoryActions({
   const [pendingActionIds, setPendingActionIds] = useState<Set<string>>(new Set());
 
   const [confirmSheet, setConfirmSheet] = useState<InventoryConfirmSheetState>(
-    () => ({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' as const }));
+    () => ({ visible: false, title: '', message: '', confirmLabel: t('inventory.confirm'), cancelLabel: t('inventory.confirmCancel'), onConfirm: () => {}, variant: 'default' as const }));
 
   // Bulk edit sheet state — the screen renders <BulkEditSheet> off these.
   const [bulkEditVisible, setBulkEditVisible] = useState(false);
   const [bulkEditSubmitting, setBulkEditSubmitting] = useState(false);
 
+  // Row overflow sheet (eBay grammar: Edit / Pause|Resume / Sell similar /
+  // Promote / End listing) — one sheet instance, targeting the tapped row.
+  const [rowActionsTarget, setRowActionsTarget] = useState<ListingApiItem | null>(null);
+
+  const openRowActions = useCallback((item: ListingApiItem) => {
+    haptic.light();
+    setRowActionsTarget(item);
+  }, [haptic]);
+
+  const closeRowActions = useCallback(() => setRowActionsTarget(null), []);
+
   // ── Row actions ──
   const handleEdit = useCallback((item: ListingApiItem) => {
     haptic.light();
     navigation.navigate('EditListing', { itemId: item.id });
+  }, [navigation, haptic]);
+
+  /**
+   * eBay `seller_hub_lists_action_sell_similar` — opens the listing composer.
+   * The Sell route takes no params, so this is an honest "start a similar
+   * listing" affordance, not a fabricated prefill.
+   */
+  const handleSellSimilar = useCallback((item: ListingApiItem) => {
+    haptic.light();
+    navigation.navigate('Sell');
   }, [navigation, haptic]);
 
   const handleTogglePause = useCallback(async (item: ListingApiItem) => {
@@ -84,8 +106,22 @@ export function useInventoryActions({
       prev.map((l) => (l.id === item.id ? { ...l, status: nextStatus } : l))
     );
     try {
-      await patchListingOnApi(item.id, { status: nextStatus as 'active' | 'paused' });
-      show(isPaused ? 'Listing resumed' : 'Listing paused', 'success');
+      const res = await patchListingOnApi(item.id, { status: nextStatus as 'active' | 'paused' });
+      // The committed landing status is the truth — a resume held by
+      // risk/moderation lands 'risk_pending', not 'active'. Reconcile the
+      // optimistic row to the server answer rather than the request.
+      const landed = res.status ?? nextStatus;
+      if (landed !== nextStatus) {
+        setListings((prev) =>
+          prev.map((l) => (l.id === item.id ? { ...l, status: landed } : l))
+        );
+      }
+      show(
+        landed === nextStatus
+          ? (isPaused ? t('inventory.rowResumed') : t('inventory.rowPaused'))
+          : t('manage.stateChanged'),
+        landed === nextStatus ? 'success' : 'info',
+      );
     } catch (err) {
       // Revert on failure
       setListings((prev) =>
@@ -102,19 +138,14 @@ export function useInventoryActions({
     }
   }, [pendingActionIds, setListings, haptic, show]);
 
-  const handleRelist = useCallback((item: ListingApiItem) => {
-    haptic.light();
-    navigation.navigate('EditListing', { itemId: item.id });
-  }, [navigation, haptic]);
-
   const handleDelete = useCallback((item: ListingApiItem) => {
     haptic.heavy();
     setConfirmSheet({
       visible: true,
-      title: 'Delete listing',
-      message: `Delete "${item.title}"? This cannot be undone.`,
-      confirmLabel: 'Delete',
-      cancelLabel: 'Cancel',
+      title: t('inventory.confirmDeleteTitle'),
+      message: t('inventory.confirmDeleteMessage', { title: item.title }),
+      confirmLabel: t('inventory.confirmDeleteLabel'),
+      cancelLabel: t('inventory.confirmCancel'),
       variant: 'danger',
       onConfirm: async () => {
         if (pendingActionIds.has(item.id)) return;
@@ -122,7 +153,7 @@ export function useInventoryActions({
         setListings((prev) => prev.filter((l) => l.id !== item.id));
         try {
           await deleteListingOnApi(item.id);
-          show('Listing deleted', 'success');
+          show(t('inventory.rowDeleted'), 'success');
         } catch (err) {
           // Re-fetch to restore on failure
           void load(true);
@@ -190,13 +221,17 @@ export function useInventoryActions({
       }
       // Build truthful toast message
       if (response.state === 'complete') {
-        show(`${ids.length} listing${ids.length === 1 ? '' : 's'} ${resume ? 'resumed' : 'paused'}`, 'success');
+        show(resume
+          ? t('inventory.bulkAllResumed', { count: ids.length, plural: ids.length === 1 ? '' : 's' })
+          : t('inventory.bulkAllPaused', { count: ids.length, plural: ids.length === 1 ? '' : 's' }), 'success');
         exitSelectionMode();
       } else {
         const parts: string[] = [];
-        if (applied.length > 0) parts.push(`${applied.length} ${resume ? 'resumed' : 'paused'}`);
-        if (rejected.length > 0) parts.push(`${rejected.length} failed`);
-        if (unknown.length > 0) parts.push(`${unknown.length} checking`);
+        if (applied.length > 0) parts.push(resume
+          ? t('inventory.bulkResumed', { count: applied.length })
+          : t('inventory.bulkPaused', { count: applied.length }));
+        if (rejected.length > 0) parts.push(t('inventory.bulkFailed', { count: rejected.length }));
+        if (unknown.length > 0) parts.push(t('inventory.bulkChecking', { count: unknown.length }));
         show(parts.join(' · '), applied.length > 0 ? 'success' : 'error');
         if (applied.length === ids.length) exitSelectionMode();
       }
@@ -229,10 +264,10 @@ export function useInventoryActions({
     haptic.heavy();
     setConfirmSheet({
       visible: true,
-      title: `Delete ${ids.length} listing${ids.length === 1 ? '' : 's'}`,
-      message: 'This cannot be undone.',
-      confirmLabel: 'Delete',
-      cancelLabel: 'Cancel',
+      title: t('inventory.confirmBulkDeleteTitle', { count: ids.length, plural: ids.length === 1 ? '' : 's' }),
+      message: t('manage.deleteMessage'),
+      confirmLabel: t('inventory.confirmDeleteLabel'),
+      cancelLabel: t('inventory.confirmCancel'),
       variant: 'danger',
       onConfirm: async () => {
         setPendingActionIds((prev) => {
@@ -271,13 +306,13 @@ export function useInventoryActions({
             }
           }
           if (response.state === 'complete') {
-            show(`${ids.length} listing${ids.length === 1 ? '' : 's'} deleted`, 'success');
+            show(t('inventory.bulkAllDeleted', { count: ids.length, plural: ids.length === 1 ? '' : 's' }), 'success');
             exitSelectionMode();
           } else {
             const parts: string[] = [];
-            if (applied.length > 0) parts.push(`${applied.length} deleted`);
-            if (rejected.length > 0) parts.push(`${rejected.length} failed`);
-            if (unknown.length > 0) parts.push(`${unknown.length} checking`);
+            if (applied.length > 0) parts.push(t('inventory.bulkDeleted', { count: applied.length }));
+            if (rejected.length > 0) parts.push(t('inventory.bulkFailed', { count: rejected.length }));
+            if (unknown.length > 0) parts.push(t('inventory.bulkChecking', { count: unknown.length }));
             show(parts.join(' · '), applied.length > 0 ? 'success' : 'error');
             if (applied.length === ids.length) exitSelectionMode();
           }
@@ -373,15 +408,15 @@ export function useInventoryActions({
         }
       }
       if (response.state === 'complete') {
-        show(`${ids.length} listing${ids.length === 1 ? '' : 's'} updated`, 'success');
+        show(t('inventory.bulkAllUpdated', { count: ids.length, plural: ids.length === 1 ? '' : 's' }), 'success');
         // The sheet owns dismissal — a complete batch can still carry
         // client-side skips it needs to report in the result view.
         exitSelectionMode();
       } else {
         const parts: string[] = [];
-        if (applied.length > 0) parts.push(`${applied.length} updated`);
-        if (rejected.length > 0) parts.push(`${rejected.length} failed`);
-        if (unknown.length > 0) parts.push(`${unknown.length} checking`);
+        if (applied.length > 0) parts.push(t('inventory.bulkUpdated', { count: applied.length }));
+        if (rejected.length > 0) parts.push(t('inventory.bulkFailed', { count: rejected.length }));
+        if (unknown.length > 0) parts.push(t('inventory.bulkChecking', { count: unknown.length }));
         show(parts.join(' · '), applied.length > 0 ? 'success' : 'error');
         if (applied.length === ids.length) {
           exitSelectionMode();
@@ -417,9 +452,12 @@ export function useInventoryActions({
     openBulkEdit,
     closeBulkEdit,
     handleBulkEdit,
+    rowActionsTarget,
+    openRowActions,
+    closeRowActions,
     handleEdit,
+    handleSellSimilar,
     handleTogglePause,
-    handleRelist,
     handleDelete,
     handleBulkPause,
     handleBulkDelete,

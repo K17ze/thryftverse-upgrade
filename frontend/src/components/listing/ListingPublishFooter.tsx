@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Space, Typography, Radius, Stroke} from '../../theme/designTokens';
+import { Control, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -23,6 +23,13 @@ interface ListingPublishFooterProps {
   errorMsg: string | null;
   onPreview: () => void;
   onPublish: () => void;
+  /**
+   * Server-side draft save — optional. Renders a flat text action above the
+   * primary row only when provided; hidden for flows (co_own) that have no
+   * listing row to persist yet.
+   */
+  onSaveDraft?: () => void;
+  isSavingDraft?: boolean;
   bottomInset: number;
 }
 
@@ -62,6 +69,8 @@ export function ListingPublishFooter({
   errorMsg,
   onPreview,
   onPublish,
+  onSaveDraft,
+  isSavingDraft,
   bottomInset }: ListingPublishFooterProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -92,6 +101,26 @@ export function ListingPublishFooter({
           </Text>
         </View>
       )}
+
+      {/* Save draft — flat text action, transparent hit target per §4.
+          Saves to the seller's account server-side; only surfaces where the
+          listing flow actually supports drafts (not co_own preflight). */}
+      {onSaveDraft ? (
+        <Pressable
+          style={({ pressed }) => [styles.saveDraftBtn, pressed && { opacity: 0.6 }]}
+          onPress={onSaveDraft}
+          disabled={isPublishing || isSavingDraft}
+          accessibilityRole="button"
+          accessibilityLabel="Save draft to your account"
+          accessibilityState={{ disabled: isPublishing || isSavingDraft }}
+        >
+          {isSavingDraft ? (
+            <ActivityIndicator size="small" color={colors.textSecondary} />
+          ) : (
+            <Text style={styles.saveDraftText}>Save draft</Text>
+          )}
+        </Pressable>
+      ) : null}
 
       {/* Action buttons — per AGENTS.md §13: pressed feedback (scale + opacity) */}
       <View style={styles.actionRow}>
@@ -173,6 +202,16 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     gap: Space.sm,
     alignItems: 'center' },
+  saveDraftBtn: {
+    alignSelf: 'center',
+    minHeight: Control.row,
+    justifyContent: 'center',
+    paddingHorizontal: Space.md,
+    marginBottom: Space.xs },
+  saveDraftText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textSecondary },
   previewBtn: {
     flex: 1,
     height: 50,

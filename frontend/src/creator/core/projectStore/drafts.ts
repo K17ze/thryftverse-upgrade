@@ -2,12 +2,43 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import type { CreatorDocument } from './composition';
-import { migrateDocument, safeValidateDocument } from './composition';
+import { documentHasUserEdits, migrateDocument, parseCreatorDocument, safeValidateDocument } from './composition';
+import { RecoveryWriteQueue } from '../recovery/recoveryWriteQueue';
 import { createStableId } from '../../../utils/createStableId';
 
 const DRAFT_PREFIX = 'creator_draft_';
 const DRAFT_INDEX_KEY = 'creator_draft_index';
 const FOLDERS_KEY = '@thryftverse/creator/folders';
+
+// The recovery-model writer is module-scoped so a deferred write
+// survives across save calls: when the journal file is temporarily
+// unwritable the model is queued and retried via scheduleWriteRetry
+// semantics instead of being dropped or failing the save that produced
+// it. Lazily bound to the crash journal on first use; `null` on web
+// where there is no journal file.
+let recoveryWriteQueue: RecoveryWriteQueue | null = null;
+async function getRecoveryWriteQueue(): Promise<RecoveryWriteQueue | null> {
+  if (Platform.OS === 'web') return null;
+  if (!recoveryWriteQueue) {
+    const { ProjectStore } = await import('./ProjectStore');
+    const { CrashJournal } = await import('./CrashJournal');
+    const journal = new CrashJournal(new ProjectStore().getBaseDir());
+    recoveryWriteQueue = new RecoveryWriteQueue(
+      {
+        writeRecoveryModel: (entry) => journal.begin(entry),
+        clearRecoveryModel: () => journal.commit(),
+      },
+      {
+        onWriteExhausted: (entry, error) =>
+          console.warn(
+            `[CreatorDraftService] Recovery model write for ${entry.projectId} exhausted retries:`,
+            error,
+          ),
+      },
+    );
+  }
+  return recoveryWriteQueue;
+}
 
 // Every save/delete shares an index. Serialize writes so simultaneous saves
 // cannot overwrite each other's index entry or the same project's temp file.
@@ -40,18 +71,62 @@ export class CreatorDraftService {
     if (!safeValidateDocument(snapshot).success) throw new Error('Invalid draft document');
     if (!/^[A-Za-z0-9_-]+$/.test(snapshot.id)) throw new Error('Invalid draft ID');
     return mutate(async () => {
-      const journal = Platform.OS === 'web' ? null : await (async () => {
-        const { ProjectStore } = await import('./ProjectStore');
-        const { CrashJournal } = await import('./CrashJournal');
-        return new CrashJournal(new ProjectStore().getBaseDir());
-      })();
-      await journal?.begin({ projectId: snapshot.id, action: 'save-draft', timestamp: Date.now(), data: snapshot });
+      const queue = await getRecoveryWriteQueue();
+      // The journal entry doubles as the recovery model
+      // (snap_editor_recovery): `lastEditTime` feeds the 24h expiry and
+      // `hasUserEdit` marks whether the journaled session carried user
+      // work — a pristine save is an operation marker, never a recovery
+      // offer. The write goes through the deferred-write queue: a store
+      // that is temporarily unwritable retries the model write
+      // (scheduleWriteRetry) rather than failing the save.
+      const baseEntry = {
+        projectId: snapshot.id,
+        action: 'save-draft' as const,
+        timestamp: Date.now(),
+        lastEditTime: Date.parse(snapshot.updatedAt) || Date.now(),
+        hasUserEdit: documentHasUserEdits(snapshot),
+      };
+      // Intent marker BEFORE the risky write — a crash mid-persist must
+      // leave a pending journal entry, never silence. When the queue is
+      // absent (web) this is a no-op; the AsyncStorage write below is the
+      // durability path there.
+      await queue?.writeRecoveryModel({ ...baseEntry, data: snapshot });
       const persisted = Platform.OS === 'web' ? snapshot
         : await (await import('./draftMediaOwnership')).persistOwnedDraft(snapshot);
+      // Then the journal must hold the OWNED document: restored after a
+      // restart, the original cache/tmp URIs are dead while the owned
+      // copies under the project dir are durable. A mid-persist crash is
+      // still journaled (previous write); its pre-owned references are
+      // gated by the media-identity check on the recovery path.
+      if (persisted !== snapshot) {
+        await queue?.writeRecoveryModel({ ...baseEntry, data: persisted });
+      }
       const key = `${DRAFT_PREFIX}${doc.id}`;
+      // Never silently destroy a stored payload that this build could not
+      // losslessly read back. A partial / version-mismatched / corrupt slot
+      // may still be recoverable (a newer build, a repair pass), so its
+      // bytes get a `.salvage` sidecar before the overwrite.
+      const existingRaw = await AsyncStorage.getItem(key);
+      if (existingRaw) {
+        let needsSalvage = false;
+        try {
+          needsSalvage = parseCreatorDocument(JSON.parse(existingRaw)).status !== 'success';
+        } catch {
+          needsSalvage = true;
+        }
+        if (needsSalvage) {
+          await AsyncStorage.setItem(`${key}.salvage`, existingRaw).catch(() => {});
+        }
+      }
       await AsyncStorage.setItem(key, JSON.stringify(persisted));
       await this.updateDraftIndex(persisted);
-      await journal?.checkpoint();
+      // The checkpoint is bookkeeping, same as the model write: a
+      // failure leaves a stale marker that is offered once as a
+      // recovery candidate (and expires in 24h) — safe. Failing an
+      // otherwise-persisted save over the journal is not.
+      await queue?.clearRecoveryModel().catch((error) =>
+        console.warn('[CreatorDraftService] Recovery checkpoint failed:', error),
+      );
     });
   }
 
@@ -61,25 +136,35 @@ export class CreatorDraftService {
       const { ProjectStore } = await import('./ProjectStore');
       const project = await new ProjectStore().loadProject(id);
       if (project) {
-        const result = safeValidateDocument(migrateDocument(project.composition));
-        if (result.success && result.data) return result.data;
-        return null;
+        // validateProject already migrated and (if necessary) salvaged the
+        // composition; re-parse defensively for callers that bypassed it.
+        const result = parseCreatorDocument(project.composition);
+        return result.document ?? null;
       }
     }
     const key = `${DRAFT_PREFIX}${id}`;
     const raw = await AsyncStorage.getItem(key);
     if (!raw) return null;
     try {
-      const parsed = JSON.parse(raw) as CreatorDocument;
+      const parsed = JSON.parse(raw) as unknown;
+      // Parse before migrating: a malformed canvas (e.g. missing object)
+      // would make migrateDocument throw, and a single corrupt layer
+      // should cost that layer — not the whole draft.
+      const result = parseCreatorDocument(parsed);
+      if (!result.document) return null;
       // Apply migrations (e.g. legacy 16:9 Poster ratio → 9:16)
-      const migrated = migrateDocument(parsed);
-      const validated = safeValidateDocument(migrated);
-      if (!validated.success || !validated.data) return null;
-      // If migration changed the document, persist the corrected version
-      if (JSON.stringify(migrated) !== JSON.stringify(parsed)) {
+      const migrated = migrateDocument(result.document);
+      // If migration changed the document, persist the corrected version —
+      // but only for lossless parses. A partial or version-mismatched
+      // document must not overwrite the stored bytes: the user may still
+      // recover the dropped content from a newer build or a checkpoint.
+      if (
+        result.status === 'success' &&
+        JSON.stringify(migrated) !== JSON.stringify(parsed)
+      ) {
         await AsyncStorage.setItem(key, JSON.stringify(migrated));
       }
-      return validated.data;
+      return migrated;
     } catch {
       return null;
     }
@@ -95,12 +180,28 @@ export class CreatorDraftService {
       await AsyncStorage.removeItem(key);
       await this.removeFromDraftIndex(id);
       if (Platform.OS !== 'web') {
+        // A recovery-model write queued for retry must not resurrect a
+        // draft the user just deleted.
+        const queue = await getRecoveryWriteQueue();
+        queue?.discardPending(id);
         const { ProjectStore } = await import('./ProjectStore');
         const { CrashJournal } = await import('./CrashJournal');
         const journal = new CrashJournal(new ProjectStore().getBaseDir());
         if ((await journal.read())?.projectId === id) await journal.checkpoint();
       }
     });
+  }
+
+  /**
+   * Retry a recovery-model write that was deferred while the journal
+   * store was unwritable (Snapchat's `scheduleWriteRetry` — the write is
+   * retried once the store is ready, not dropped). Call after the
+   * project store finishes initializing on launch. No-op on web and when
+   * nothing is queued.
+   */
+  static async flushPendingRecoveryWrites(): Promise<void> {
+    const queue = await getRecoveryWriteQueue();
+    await queue?.flushPending();
   }
 
   static async listDrafts(): Promise<DraftMeta[]> {

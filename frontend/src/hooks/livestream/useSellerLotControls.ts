@@ -15,6 +15,7 @@
 import { useCallback, useState } from 'react';
 import { useHaptic } from '../useHaptic';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   openLot,
   closeLot,
@@ -48,6 +49,7 @@ export function useSellerLotControls({
   recordSale }: UseSellerLotControlsOptions) {
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('liveSeller');
 
   const [lotActionPending, setLotActionPending] = useState(false);
   const [settlePending, setSettlePending] = useState(false);
@@ -69,12 +71,12 @@ export function useSellerLotControls({
       setLots((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
       setSettlementStatus(null);
     } catch {
-      show('Could not open bidding — try again.', 'error');
+      show(t('lot.toastOpenFailed'), 'error');
       haptic.error();
     } finally {
       setLotActionPending(false);
     }
-  }, [sessionId, currentLot, lotActionPending, haptic, show, setLots, setSettlementStatus]);
+  }, [sessionId, currentLot, lotActionPending, haptic, show, setLots, setSettlementStatus, t]);
 
   const handleCloseLot = useCallback(async () => {
     if (!sessionId || !currentLot || lotActionPending) return;
@@ -89,12 +91,12 @@ export function useSellerLotControls({
       }
       haptic.success();
     } catch {
-      show('Could not close the lot — try again.', 'error');
+      show(t('lot.toastCloseFailed'), 'error');
       haptic.error();
     } finally {
       setLotActionPending(false);
     }
-  }, [sessionId, currentLot, lotActionPending, haptic, show, setLots, setSettlementStatus, recordSale]);
+  }, [sessionId, currentLot, lotActionPending, haptic, show, setLots, setSettlementStatus, recordSale, t]);
 
   const handleCancelLot = useCallback(async () => {
     if (!sessionId || !currentLot || lotActionPending) return;
@@ -104,12 +106,12 @@ export function useSellerLotControls({
       const updated = await cancelLot(sessionId, currentLot.id);
       setLots((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
     } catch {
-      show('Could not cancel the lot — try again.', 'error');
+      show(t('lot.toastCancelFailed'), 'error');
       haptic.error();
     } finally {
       setLotActionPending(false);
     }
-  }, [sessionId, currentLot, lotActionPending, haptic, show, setLots]);
+  }, [sessionId, currentLot, lotActionPending, haptic, show, setLots, t]);
 
   const handleNextLot = useCallback(async () => {
     if (!sessionId || lotActionPending) return;
@@ -123,12 +125,12 @@ export function useSellerLotControls({
       setCurrentLotIndex(nextIndex);
       setSettlementStatus(null);
     } catch {
-      show('Could not move to the next lot — try again.', 'error');
+      show(t('lot.toastNextFailed'), 'error');
       haptic.error();
     } finally {
       setLotActionPending(false);
     }
-  }, [sessionId, lots, currentLotIndex, lotActionPending, haptic, show, setCurrentLotIndex, setSettlementStatus]);
+  }, [sessionId, lots, currentLotIndex, lotActionPending, haptic, show, setCurrentLotIndex, setSettlementStatus, t]);
 
   const handleSettleLot = useCallback(async () => {
     if (!sessionId || !currentLot || settlePending) return;
@@ -139,12 +141,12 @@ export function useSellerLotControls({
       setSettlementStatus(result.status);
       haptic.success();
     } catch {
-      show('Could not settle the lot — try again.', 'error');
+      show(t('lot.toastSettleFailed'), 'error');
       haptic.error();
     } finally {
       setSettlePending(false);
     }
-  }, [sessionId, currentLot, settlePending, haptic, show, setSettlementStatus]);
+  }, [sessionId, currentLot, settlePending, haptic, show, setSettlementStatus, t]);
 
   return {
     currentLot,

@@ -12,7 +12,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { Space, Radius } from '../theme/designTokens';
+import {  Space, Radius, Stroke } from '../theme/designTokens';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
 
@@ -235,7 +235,7 @@ const convoStyles = StyleSheet.create({
 const createProfileStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
   container: {},
   avatarRow: { alignItems: 'flex-start', paddingHorizontal: Space.lg, marginTop: -42 },
-  avatar: { borderWidth: 3, borderColor: colors.background },
+  avatar: { borderWidth: Stroke.mediaRing, borderColor: colors.background },
   info: { paddingHorizontal: Space.lg, marginTop: Space.smMd },
   statsRow: { flexDirection: 'row', gap: Space.md, marginTop: Space.md },
 });

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useToast, ToastType, ToastAction } from '../context/ToastContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from './AnimatedPressable';
-import { Typography, Radius, Space, Elevation } from '../theme/designTokens';
+import { Typography, Radius, Space, Elevation, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS, Easing } from 'react-native-reanimated';
@@ -117,7 +117,7 @@ function ToastItem({ id, message, type, action, onDismiss, durationMs }: ToastIt
       <AnimatedPressable
         onPress={() => handleDismiss(true)}
         style={styles.closeBtn}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
         disableAnimation
         activeOpacity={1}
         accessibilityLabel="Dismiss notification"

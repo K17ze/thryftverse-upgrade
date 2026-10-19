@@ -16,7 +16,11 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { LiveLot } from '../../services/liveShoppingApi';
 import { LiveSheetScaffold } from './LiveSheetScaffold';
-import { formatClock } from './livestreamUtils';
+import {
+  deriveLotStatus,
+  formatClock,
+  lotStatusLabel,
+  useServerCountdown } from './livestreamUtils';
 
 interface LiveItemSheetProps {
   lot: LiveLot;
@@ -38,11 +42,18 @@ export function LiveItemSheet({ lot, buyNowPending, onClose, onPlaceBid, onBuyNo
   const { t } = useAppTranslation('liveStreamViewer');
   const { formatFromFiat, currencySymbol } = useFormattedPrice();
 
-  const timeRemaining = lot.timeRemaining ?? 0;
+  // Same countdown rule as the dock: closes_at ticks server-side; a
+  // host-closed lot shows no timer.
+  const serverRemaining = useServerCountdown(lot.closesAt, lot.status === 'active');
+  const timeRemaining = serverRemaining ?? lot.timeRemaining ?? 0;
   const buyNowPrice = lot.buyNowPrice ?? 0;
+  // The lot can close while the sheet is open — terminal status replaces
+  // the bid/buy actions rather than letting a dead "Place bid" submit.
+  const lotOpen = lot.status === 'active';
+  const closedStatus = lotOpen ? null : deriveLotStatus(lot);
 
   return (
-    <LiveSheetScaffold onClose={onClose} overlayAccessibilityLabel="Close item details">
+    <LiveSheetScaffold onClose={onClose} overlayAccessibilityLabel={t('a11y.closeItemDetails')}>
       {lot.imageUri ? (
         <Pressable
           // Plain Pressable, not AnimatedPressable — a lone tap on the
@@ -52,8 +63,10 @@ export function LiveItemSheet({ lot, buyNowPending, onClose, onPlaceBid, onBuyNo
           disabled={!onSearchImage}
           accessible={Boolean(onSearchImage)}
           accessibilityRole="imagebutton"
-          accessibilityLabel={`Search image for ${lot.title ?? 'this lot'}`}
-          accessibilityHint="Long-press to open visual search seeded with this lot's photo"
+          accessibilityLabel={lot.title
+            ? t('a11y.searchImage', { title: lot.title })
+            : t('a11y.searchImageFallback')}
+          accessibilityHint={t('a11y.searchImageHint')}
         >
           <CachedImage
             uri={lot.imageUri}
@@ -102,44 +115,63 @@ export function LiveItemSheet({ lot, buyNowPending, onClose, onPlaceBid, onBuyNo
           </Text>
         </View>
       ) : null}
-      <View style={styles.sheetActions}>
-        <AnimatedPressable
-          onPress={onPlaceBid}
-          style={[styles.sheetPrimaryBtn, { backgroundColor: colors.danger }]}
-          hapticFeedback="medium"
-          accessibilityRole="button"
-          accessibilityLabel={t('bid.placeBid')}
+      {closedStatus ? (
+        <Text
+          style={[
+            styles.sheetTimeText,
+            // The sheet is a light surface — theme rungs, not the
+            // dock's scrim palette.
+            { color: closedStatus === 'sold'
+              ? colors.successText
+              : closedStatus === 'closing'
+                ? colors.warningText
+                : colors.textSecondary,
+              textAlign: 'center' },
+          ]}
         >
-          <Text style={[styles.sheetPrimaryBtnText, { color: colors.scrimTextPrimary }]}>
-            {t('bid.placeBid')}
-          </Text>
-        </AnimatedPressable>
-        {buyNowPrice > 0 ? (
+          {lotStatusLabel(closedStatus, lot.currentPrice, t)}
+        </Text>
+      ) : null}
+      {lotOpen ? (
+        <View style={styles.sheetActions}>
           <AnimatedPressable
-            onPress={onBuyNow}
-            disabled={buyNowPending}
-            style={[styles.sheetSecondaryBtn, { borderColor: colors.border }]}
+            onPress={onPlaceBid}
+            style={[styles.sheetPrimaryBtn, { backgroundColor: colors.danger }]}
             hapticFeedback="medium"
             accessibilityRole="button"
-            accessibilityLabel={`Buy now for ${currencySymbol}${buyNowPrice}`}
-            accessibilityState={{ busy: buyNowPending }}
+            accessibilityLabel={t('bid.placeBid')}
           >
-            {buyNowPending ? (
-              <ActivityIndicator size="small" color={colors.textPrimary} />
-            ) : (
-              <Text style={[styles.sheetSecondaryBtnText, { color: colors.textPrimary }]}>
-                {t('bid.buyNowFull')} {currencySymbol}{buyNowPrice}
-              </Text>
-            )}
+            <Text style={[styles.sheetPrimaryBtnText, { color: colors.scrimTextPrimary }]}>
+              {t('bid.placeBid')}
+            </Text>
           </AnimatedPressable>
-        ) : null}
-      </View>
+          {buyNowPrice > 0 ? (
+            <AnimatedPressable
+              onPress={onBuyNow}
+              disabled={buyNowPending}
+              style={[styles.sheetSecondaryBtn, { borderColor: colors.border }]}
+              hapticFeedback="medium"
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y.buyNowFor', { price: `${currencySymbol}${buyNowPrice}` })}
+              accessibilityState={{ busy: buyNowPending }}
+            >
+              {buyNowPending ? (
+                <ActivityIndicator size="small" color={colors.textPrimary} />
+              ) : (
+                <Text style={[styles.sheetSecondaryBtnText, { color: colors.textPrimary }]}>
+                  {t('bid.buyNowFull')} {currencySymbol}{buyNowPrice}
+                </Text>
+              )}
+            </AnimatedPressable>
+          ) : null}
+        </View>
+      ) : null}
       <AnimatedPressable
         onPress={onClose}
         style={styles.sheetCloseBtn}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel="Close item details"
+        accessibilityLabel={t('a11y.closeItemDetails')}
       >
         <Text style={[styles.sheetCloseText, { color: colors.textSecondary }]}>{t('bidSheet.close')}</Text>
       </AnimatedPressable>
@@ -194,7 +226,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'] },
   sheetPrimaryBtn: {
     flex: 1,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center' },
@@ -203,7 +235,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   sheetSecondaryBtn: {
     flex: 1,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.lg,
     borderWidth: Stroke.standard,
     alignItems: 'center',
@@ -213,7 +245,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     fontVariant: ['tabular-nums'] },
   sheetCloseBtn: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
   sheetCloseText: {

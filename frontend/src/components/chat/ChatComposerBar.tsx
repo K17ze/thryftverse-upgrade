@@ -8,7 +8,7 @@ import {
   Text,
   ScrollView,
   Pressable } from 'react-native';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -102,7 +102,7 @@ export function ChatComposerBar({
           {onDismissDangerWarning ? (
             <Pressable
               onPress={onDismissDangerWarning}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.sm)}
               accessibilityLabel={t('compose.dismissSafetyWarning')}
               accessibilityRole="button"
             >
@@ -130,7 +130,7 @@ export function ChatComposerBar({
           {onDismissCautionWarning ? (
             <Pressable
               onPress={onDismissCautionWarning}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.sm)}
               accessibilityLabel={t('compose.dismissCautionWarning')}
               accessibilityRole="button"
             >
@@ -148,7 +148,7 @@ export function ChatComposerBar({
               {onRemoveAttachment ? (
                 <Pressable
                   onPress={() => onRemoveAttachment(i)}
-                  hitSlop={8}
+                  hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
                   accessibilityLabel={t('compose.removeAttachment')}
                   accessibilityRole="button"
                 >

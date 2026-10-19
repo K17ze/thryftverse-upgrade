@@ -22,6 +22,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHaptic } from '../useHaptic';
 import { useLiveKitRoom } from '../../platform/streaming';
 import { useRealtimeSafe } from '../../platform/realtime';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ListingApiItem } from '../../services/listingsApi';
 import {
   createBroadcastSession,
@@ -63,6 +64,7 @@ interface UseSellerBroadcastOptions {
 
 export function useSellerBroadcast({ resumeSessionId, selectedListings, title }: UseSellerBroadcastOptions) {
   const haptic = useHaptic();
+  const { t } = useAppTranslation('liveSeller');
 
   // ── Phase & setup state ──
   const [phase, setPhase] = useState<SellerPhase>('setup');
@@ -91,6 +93,10 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
   const [hostCredentials, setHostCredentials] = useState<{ wsUrl: string; token: string } | null>(null);
   const [publishState, setPublishState] = useState<BroadcastPublishState>('idle');
   const [publishError, setPublishError] = useState<string | null>(null);
+  // True while the realtime transport is recovering — the chat/lot data on
+  // the live surface is stale until replay or a resnapshot lands, and the
+  // UI says so rather than presenting it as fresh.
+  const [reconnecting, setReconnecting] = useState(false);
 
   const startedAtRef = useRef<number>(0);
   const sessionId = session?.roomId ?? null;
@@ -106,6 +112,10 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
   // Host joins the LiveKit room with the host token — the backend issues it
   // with canPublish, so once connected we publish camera + microphone.
   const liveKit = useLiveKitRoom(hostCredentials?.wsUrl ?? null, hostCredentials?.token ?? null);
+  // Latest-ref for disconnect — the stream-end subscription below calls it
+  // without coupling its lifetime to LiveKit's callback identity.
+  const liveKitDisconnectRef = useRef(liveKit.disconnect);
+  liveKitDisconnectRef.current = liveKit.disconnect;
 
   // ── Resume an in-progress session when the route carries one ──
   useEffect(() => {
@@ -307,6 +317,41 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
       }
     });
 
+    // Authoritative end-of-stream — live.session.ended carries the
+    // server-computed totals (real counts from live_lots + the tracked
+    // viewer set). It replaces the locally accumulated stats and moves the
+    // surface to summary even when the session ended without a host tap
+    // (provider-side close, admin action, sweep).
+    const unsubStreamEnd = subscribeToStreamEvents(sessionId, (event) => {
+      if (event.type !== 'stream_end') return;
+      const payload = event.payload as {
+        totalViewers?: number;
+        lotsSold?: number;
+        totalSales?: number;
+      };
+      // totalSales is major units on the wire (the route divides the minor
+      // tally by 100); the summary renders from minor units.
+      if (typeof payload.totalViewers === 'number') setViewerCount(payload.totalViewers);
+      if (typeof payload.lotsSold === 'number') setLotsSold(payload.lotsSold);
+      if (typeof payload.totalSales === 'number') {
+        setTotalSalesMinor(Math.round(payload.totalSales * 100));
+      }
+      void liveKit.disconnect();
+      setPhase('summary');
+    });
+
+    // Transport recovery → the feed is stale until replay or a resnapshot
+    // lands. 'disconnected' is terminal for the client's backoff, so the
+    // flag clears rather than promising a recovery that is not running.
+    const unsubTransportState = realtimeClient?.onStateChange((state) => {
+      if (cancelled) return;
+      if (state === 'reconnecting') {
+        setReconnecting(true);
+      } else if (state === 'connected' || state === 'disconnected') {
+        setReconnecting(false);
+      }
+    }) ?? null;
+
     // Canonical resnapshot — when the transport drops more events than it
     // can replay on this topic, refetch the lot list + chat history so a
     // missed sweep close or a burst of bids can never leave stale state
@@ -314,19 +359,39 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     const unsubResnapshot = realtimeClient?.onResnapshot((topic) => {
       if (cancelled || topic !== liveSessionTopic(sessionId)) return;
       const epoch = ++resnapshotEpoch.current;
+      setReconnecting(true);
       void (async () => {
         try {
-          const [{ lots: snapshot }, chatSnapshot] = await Promise.all([
-            fetchSessionLots(sessionId),
-            fetchStreamChatSnapshot(sessionId),
-          ]);
+          const { lots: snapshot } = await fetchSessionLots(sessionId);
           if (cancelled || epoch !== resnapshotEpoch.current) return;
-          setLots(snapshot.sort((a, b) => a.lotNumber - b.lotNumber));
-          setMessages(chatSnapshot.messages);
-          setPinnedMessage(chatSnapshot.pinnedMessage);
+          const sorted = snapshot.sort((a, b) => a.lotNumber - b.lotNumber);
+          setLots(sorted);
+          // The fetched aggregate list is authoritative — rebuild the
+          // sale stats from it rather than trusting the accumulated
+          // event deltas, which may have missed closes during the gap.
+          const soldLots = sorted.filter((l) => l.status === 'sold');
+          setLotsSold(soldLots.length);
+          setTotalSalesMinor(
+            soldLots.reduce((sum, l) => sum + l.highBidMinor, 0),
+          );
+          countedSaleLotIds.current = new Set(
+            soldLots.map((l) => l.id),
+          );
+          try {
+            const chatSnapshot = await fetchStreamChatSnapshot(sessionId);
+            if (cancelled || epoch !== resnapshotEpoch.current) return;
+            setMessages(chatSnapshot.messages);
+            setPinnedMessage(chatSnapshot.pinnedMessage);
+          } catch {
+            // Keep last-known chat — subscriptions stay live.
+          }
         } catch {
           // Keep last-known state — the subscriptions stay live and the
           // next resnapshot signal recovers.
+        } finally {
+          if (!cancelled && epoch === resnapshotEpoch.current) {
+            setReconnecting(false);
+          }
         }
       })();
     }) ?? null;
@@ -339,6 +404,8 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
       unsubViewers();
       unsubBids();
       unsubEvents();
+      unsubStreamEnd();
+      unsubTransportState?.();
       unsubResnapshot?.();
     };
   }, [phase, sessionId, recordSale, realtimeClient]);
@@ -376,13 +443,13 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
         if (!cancelled) {
           setPublishState('unavailable');
           setPublishError(
-            e instanceof Error ? e.message : 'Camera or microphone could not be published',
+            e instanceof Error ? e.message : t('live.publishFailed'),
           );
         }
       }
     })();
     return () => { cancelled = true; };
-  }, [phase, liveKit.state, liveKit.setCameraEnabled, liveKit.setMicrophoneEnabled]);
+  }, [phase, liveKit.state, liveKit.setCameraEnabled, liveKit.setMicrophoneEnabled, t]);
 
   // ── Actions ──
 
@@ -394,7 +461,7 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     try {
       // 1. Create the session on the backend.
       const created = await createBroadcastSession({
-        title: title.trim() || 'Live auction' });
+        title: title.trim() || t('setup.defaultTitle') });
       // 2. Schedule the selected listings as real lots.
       const scheduled: LiveLotAggregate[] = [];
       for (let i = 0; i < selectedListings.length; i += 1) {
@@ -441,12 +508,12 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
       setPhase('live');
       haptic.success();
     } catch (e) {
-      setSetupError(e instanceof Error ? e.message : 'Could not start the stream — try again.');
+      setSetupError(e instanceof Error ? e.message : t('setup.goLiveFailed'));
       haptic.error();
     } finally {
       setGoingLive(false);
     }
-  }, [selectedListings, goingLive, haptic, title]);
+  }, [selectedListings, goingLive, haptic, title, t]);
 
   /**
    * Schedule a show for later — creates the session with `scheduledStartAt`
@@ -461,7 +528,7 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     if (selectedListings.length === 0 || goingLive || scheduling) return false;
     const start = new Date(scheduledStartAt).getTime();
     if (Number.isNaN(start) || start <= Date.now()) {
-      setSetupError('Pick a future time to schedule this show.');
+      setSetupError(t('setup.futureTimeError'));
       return false;
     }
     haptic.medium();
@@ -471,7 +538,7 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
       // 1. Create the session as a scheduled show — it stays in 'created'
       //    status and appears in the Coming up rail until started.
       const created = await createBroadcastSession({
-        title: title.trim() || 'Live auction',
+        title: title.trim() || t('setup.defaultTitle'),
         scheduledStartAt });
       // 2. Schedule the selected listings as real lots (same contract as
       //    go-live — lot scheduling runs on 'created' sessions).
@@ -496,13 +563,13 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
       haptic.success();
       return true;
     } catch (e) {
-      setSetupError(e instanceof Error ? e.message : 'Could not schedule the show — try again.');
+      setSetupError(e instanceof Error ? e.message : t('setup.scheduleFailed'));
       haptic.error();
       return false;
     } finally {
       setScheduling(false);
     }
-  }, [selectedListings, goingLive, scheduling, haptic, title]);
+  }, [selectedListings, goingLive, scheduling, haptic, title, t]);
 
   const handleEndStream = useCallback(async () => {
     if (endingStream) return;
@@ -521,12 +588,12 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
       // Honest unknown outcome — the session may already be closed server-
       // side. Surface the error and stay on the live surface so the seller
       // can retry rather than fabricating a clean end.
-      setEndError('End of stream could not be confirmed — check before going live again.');
+      setEndError(t('endStream.endUnconfirmed'));
       haptic.error();
     } finally {
       setEndingStream(false);
     }
-  }, [sessionId, endingStream, haptic, liveKit.disconnect]);
+  }, [sessionId, endingStream, haptic, liveKit.disconnect, t]);
 
   return {
     phase,
@@ -554,6 +621,7 @@ export function useSellerBroadcast({ resumeSessionId, selectedListings, title }:
     liveKit,
     publishState,
     publishError,
+    reconnecting,
     handleGoLive,
     handleScheduleShow,
     handleEndStream,

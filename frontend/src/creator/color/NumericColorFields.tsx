@@ -18,7 +18,7 @@ import {
   Pressable,
   ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius, Typography, Stroke, IconGrammar } from '../../theme/designTokens';
+import { Control, IconGrammar, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import {
@@ -322,7 +322,7 @@ function useNumericStyles(colors: ThemeColors) {
           borderRadius: Radius.md,
           paddingHorizontal: Space.sm,
           paddingVertical: Space.sm,
-          minHeight: 44,
+          minHeight: Control.row,
           textAlign: 'center' },
         advancedToggle: {
           flexDirection: 'row',

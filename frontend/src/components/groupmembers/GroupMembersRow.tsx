@@ -13,6 +13,7 @@ import { BodyEmphasis, Caption } from '../ui/Text';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createGroupMembersStyles } from './createGroupMembersStyles';
 import { GroupMembersRoleBadge } from './GroupMembersRoleBadge';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { GroupMemberView } from './groupMembersViewModels';
 
 export interface GroupMembersRowProps {
@@ -38,6 +39,7 @@ export function GroupMembersRow({
 }: GroupMembersRowProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createGroupMembersStyles(colors), [colors]);
+  const { t } = useAppTranslation('groups');
 
   return (
     <View style={styles.memberRowV2}>
@@ -49,8 +51,8 @@ export function GroupMembersRow({
         scaleValue={0.98}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel={`View ${member.name} profile`}
-        accessibilityHint="Long-press for admin actions"
+        accessibilityLabel={t('members.viewProfileA11y', { name: member.name })}
+        accessibilityHint={t('members.longPressHint')}
         style={styles.memberRowContent}
       >
         <View style={[styles.memberAvatarV2, { backgroundColor: colors.surfaceAlt }]}>
@@ -68,7 +70,7 @@ export function GroupMembersRow({
             <GroupMembersRoleBadge role={member.role} />
           </View>
           {member.role === 'owner' && (
-            <Caption color={colors.textMuted}>{member.isMe ? 'You · Group creator' : 'Group creator'}</Caption>
+            <Caption color={colors.textMuted}>{member.isMe ? t('members.youCreator') : t('members.creator')}</Caption>
           )}
         </View>
         <AppIcon name="forward" size="md" color="textMuted" accessible={false} />
@@ -81,12 +83,12 @@ export function GroupMembersRow({
           hitSlop={8}
           style={styles.actionBtn}
           accessibilityRole="button"
-          accessibilityLabel="Leave group"
+          accessibilityLabel={t('members.leaveConfirm')}
         >
           {isLeaving ? (
             <ActivityIndicator size="small" color={colors.dangerText} />
           ) : (
-            <Text style={styles.leaveText}>Leave</Text>
+            <Text style={styles.leaveText}>{t('members.leaveShort')}</Text>
           )}
         </AnimatedPressable>
       ) : canRemove ? (
@@ -96,12 +98,12 @@ export function GroupMembersRow({
           hitSlop={8}
           style={styles.actionBtn}
           accessibilityRole="button"
-          accessibilityLabel={`Remove ${member.name}`}
+          accessibilityLabel={t('members.removeA11y', { name: member.name })}
         >
           {isRemoving ? (
             <ActivityIndicator size="small" color={colors.dangerText} />
           ) : (
-            <Text style={styles.removeText}>Remove</Text>
+            <Text style={styles.removeText}>{t('members.removeConfirm')}</Text>
           )}
         </AnimatedPressable>
       ) : null}

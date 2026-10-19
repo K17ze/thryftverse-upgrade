@@ -7,6 +7,8 @@ import { IconGrammar } from '../../../theme/designTokens';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { ScrimChrome } from '../../shared/scrimChrome';
 import { ClipThumb, type ClipThumbProps } from './ClipThumb';
 import { Playhead } from './Playhead';
 import type { PosterClip } from './TimelineTypes';
@@ -75,6 +77,7 @@ export const TimelineTrack = React.memo(function TimelineTrack({
   scrubMsSV,
 }: TimelineTrackProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const widthSV = useSharedValue(0);
   const [trackWidth, setTrackWidth] = React.useState(0);
@@ -124,11 +127,13 @@ export const TimelineTrack = React.memo(function TimelineTrack({
         trackStyles.container,
         {
           height: TRACK_HEIGHT,
-          backgroundColor: colors.background,
+          // Recessed scrim well — the track reads as a slot inside the
+          // translucent dock, not a themed panel over media.
+          backgroundColor: ScrimChrome.trackWell,
         },
       ]}
-      accessibilityLabel="Timeline clip track"
-      accessibilityHint="Contains the video clips"
+      accessibilityLabel={t('composer.timelineClipTrack')}
+      accessibilityHint={t('composer.timelineClipTrackHint')}
     >
       <View style={trackStyles.clipsRow}>
         {clips.map((clip, i) => {
@@ -172,23 +177,25 @@ export const TimelineTrack = React.memo(function TimelineTrack({
                   right: (Control.hit - TRANSITION_ICON_SIZE) / 2,
                 }}
                 accessibilityLabel={
-                  hasTransition ? `Transition ${presetId}, tap to change` : 'Add transition between clips'
+                  hasTransition ? t('composer.transitionSet', { preset: presetId }) : t('composer.addTransition')
                 }
-                accessibilityHint="Opens the transition picker for this clip boundary"
+                accessibilityHint={t('composer.transitionHint')}
                 accessibilityRole="button"
                 style={[
                   trackStyles.transitionIcon,
                   {
                     left: cx - TRANSITION_ICON_SIZE / 2,
-                    backgroundColor: hasTransition ? colors.brand : colors.surface,
-                    borderColor: hasTransition ? colors.brand : colors.border,
+                    // Set: solid brand plate (primary affordance).
+                    // Unset: scrim chip + hairline — visible but quiet.
+                    backgroundColor: hasTransition ? colors.brand : ScrimChrome.chip,
+                    borderColor: hasTransition ? colors.brand : ScrimChrome.hairline,
                   },
                 ]}
               >
                 <Ionicons
                   name={hasTransition ? 'swap-horizontal' : 'add'}
                   size={IconGrammar.badge}
-                  color={hasTransition ? colors.textInverse : colors.textSecondary}
+                  color={hasTransition ? colors.textInverse : colors.scrimTextSecondary}
                 />
               </Pressable>
             );

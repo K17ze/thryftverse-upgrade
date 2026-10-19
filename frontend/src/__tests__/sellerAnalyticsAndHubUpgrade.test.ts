@@ -781,9 +781,13 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
   describe('Seller Hub Partial-Resource States', () => {
     it('verifies SellerHubScreen has a per-resource status state machine', () => {
       const content = fs.readFileSync(sellerHubPath, 'utf8');
+      const hookContent = fs.readFileSync(
+        path.resolve(__dirname, '../hooks/useSellerHubResources.ts'), 'utf8');
 
-      // ResourceStatus union type drives independent loading/ready/failed per resource
-      expect(content).toContain('ResourceStatus');
+      // Status union type drives independent loading/ready/failed per resource
+      // (the state machine lives in useSellerHubResources since the wave-5
+      // refactor; the screen consumes the per-resource statuses it returns)
+      expect(hookContent).toContain('SellerHubResourceStatus');
       expect(content).toContain('sellingOrdersStatus');
       expect(content).toContain('ownListingsStatus');
       expect(content).toContain('dailyPointsStatus');
@@ -794,9 +798,11 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
 
     it('verifies SellerHubScreen has a shared loader and per-module retry banners', () => {
       const content = fs.readFileSync(sellerHubPath, 'utf8');
+      const hookContent = fs.readFileSync(
+        path.resolve(__dirname, '../hooks/useSellerHubResources.ts'), 'utf8');
 
-      // Shared loader converts rejections into 'failed' status + null data
-      expect(content).toContain('fetchHubResource');
+      // Shared guarded loader converts rejections into 'failed' status + null data
+      expect(hookContent).toContain('useGuardedResource');
 
       // Inline retry surface is rendered above each failed module
       expect(content).toContain('SyncRetryBanner');

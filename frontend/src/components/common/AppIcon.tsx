@@ -76,6 +76,18 @@ export interface AppIconProps {
    */
   glyphStyle?: StyleProp<TextStyle>;
   /**
+   * The glyph carries no meaning on its own — the label belongs to the control
+   * it sits inside. `decorative` hides the glyph from accessibility services,
+   * which is what a trailing chevron, a disclosure caret, a status dot or a
+   * row's leading icon all need. Before this prop existed every call site that
+   * wanted it wrote its own `accessibilityElementsHidden` +
+   * `importantForAccessibility` pair, and the ones that did not think about it
+   * — the raw `<Ionicons>` call sites the icon-grammar audit counts — wrote
+   * neither, so TalkBack read a private-use codepoint out loud inside an
+   * already-labelled button.
+   */
+  decorative?: boolean;
+  /**
    * Accessibility label for screen readers.
    */
   accessibilityLabel?: string;
@@ -99,6 +111,7 @@ export const AppIcon = memo(function AppIcon({
   opticalCenter = true,
   style,
   glyphStyle,
+  decorative,
   accessibilityLabel,
   accessible,
   testID,
@@ -163,6 +176,13 @@ export const AppIcon = memo(function AppIcon({
   const offset = opticalCenter ? IconOpticalOffset[resolvedGlyph] : undefined;
   const isOffsetNeeded = offset && (offset.x !== 0 || offset.y !== 0);
 
+  const isAccessible = accessible ?? Boolean(accessibilityLabel);
+  // A decorative glyph carries no meaning of its own — the control it sits
+  // inside owns the label. Hiding it is the primitive's job, not each call
+  // site's, and it is not a style choice: leaving it visible makes TalkBack
+  // read a private-use codepoint out loud inside an already-labelled button.
+  const hiddenFromAccessibility = Boolean(decorative) && !isAccessible;
+
   const iconElement = (
     <Ionicons
       name={resolvedGlyph as any}
@@ -170,10 +190,10 @@ export const AppIcon = memo(function AppIcon({
       color={resolvedColor}
       style={glyphStyle}
       testID={testID}
+      accessibilityElementsHidden={hiddenFromAccessibility}
+      importantForAccessibility={hiddenFromAccessibility ? 'no-hide-descendants' : 'auto'}
     />
   );
-
-  const isAccessible = accessible ?? Boolean(accessibilityLabel);
 
   if (!isOffsetNeeded && !style && !isAccessible) {
     return iconElement;

@@ -1,8 +1,10 @@
 import React from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { CachedImage } from '../CachedImage';
+import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily } from '../../theme/designTokens';
+import { Space } from '../../theme/designTokens';
+import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useNavigation } from '@react-navigation/native';
@@ -44,7 +46,7 @@ export function HomeLookBreak({ looks, windowWidth }: HomeLookBreakProps) {
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
           {looks.map((look) => (
-            <Pressable
+            <AnimatedPressable
               key={look.id}
               onPress={() => { haptic.light(); navigation.navigate('LookDetail', { lookId: look.id }); }}
               style={styles.lookCard}
@@ -65,7 +67,7 @@ export function HomeLookBreak({ looks, windowWidth }: HomeLookBreakProps) {
                   </Text>
                 </View>
               ) : null}
-            </Pressable>
+            </AnimatedPressable>
           ))}
         </ScrollView>
       </View>
@@ -93,8 +95,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm },
   lookCard: {
     width: LOOK_CARD_WIDTH,
-    borderRadius: Radius.lg,
-    overflow: 'hidden' },
+    // Media grammar — same thumbnail radius as the feed grid tiles; a
+    // rail card isn't a sheet/dialog surface.
+    borderRadius: RadiusRoleValue.mediaThumbnail,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceAlt },
   lookImage: {
     width: LOOK_CARD_WIDTH,
     height: LOOK_CARD_HEIGHT },
@@ -103,7 +108,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     bottom: 6,
     right: 6,
     backgroundColor: colors.overlay,
-    borderRadius: Radius.md,
+    borderRadius: RadiusRoleValue.mediaThumbnail,
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xxs },
   taggedBadgeText: {

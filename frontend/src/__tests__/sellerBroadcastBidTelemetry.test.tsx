@@ -105,10 +105,15 @@ vi.mock('../platform/streaming', () => ({
 }));
 
 const resnapshotHandlers = new Set<(topic: string) => void>();
+const transportStateHandlers = new Set<(state: string) => void>();
 const fakeRealtimeClient = {
   onResnapshot: (handler: (topic: string) => void) => {
     resnapshotHandlers.add(handler);
     return () => { resnapshotHandlers.delete(handler); };
+  },
+  onStateChange: (handler: (state: string) => void) => {
+    transportStateHandlers.add(handler);
+    return () => { transportStateHandlers.delete(handler); };
   },
 };
 vi.mock('../platform/realtime', () => ({
@@ -151,6 +156,42 @@ vi.mock('../components/CachedImage', () => {
       React.createElement('CachedImage', { ref, ...props })),
   };
 });
+
+// ── i18n — resolve the real en.json catalogue so the panel assertions pin
+//    the English the device renders, not raw keys. ──
+const enCatalogue = vi.hoisted(() => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const en = require('../i18n/locales/en.json') as Record<string, Record<string, unknown>>;
+  const lookup = (ns: string, key: string, options?: Record<string, unknown>): string => {
+    const walk = (node: unknown, parts: string[]): string | undefined => {
+      if (parts.length === 0) return typeof node === 'string' ? node : undefined;
+      if (node === null || typeof node !== 'object') return undefined;
+      return walk((node as Record<string, unknown>)[parts[0]], parts.slice(1));
+    };
+    const count = typeof options?.count === 'number' ? (options.count as number) : null;
+    const pluralKey = count === 1 ? `${key}_one` : `${key}_other`;
+    let value = walk(en[ns], key.split('.'))
+      ?? (count !== null ? walk(en[ns], pluralKey.split('.')) : undefined);
+    if (value === undefined) return key;
+    if (options) {
+      for (const [k, v] of Object.entries(options)) {
+        value = value.replaceAll(`{{${k}}}`, String(v));
+      }
+    }
+    return value;
+  };
+  return { lookup };
+});
+vi.mock('../i18n/useAppTranslation', () => ({
+  useAppTranslation: (ns: string) => ({
+    t: (key: string, options?: Record<string, unknown>) => {
+      const colon = key.indexOf(':');
+      return colon >= 0
+        ? enCatalogue.lookup(key.slice(0, colon), key.slice(colon + 1), options)
+        : enCatalogue.lookup(ns, key, options);
+    },
+  }),
+}));
 
 import { useSellerBroadcast } from '../hooks/livestream/useSellerBroadcast';
 import { LiveSellerLotPanel } from '../components/livestream/LiveSellerLotPanel';

@@ -641,6 +641,15 @@ export function registerRefundRoutes({
       reason: body.reason,
     });
 
+    const allowedStatuses = ['paid', 'shipped', 'delivered', 'completed', 'refunded'];
+
+    // Hoisted: phase 1 (validation + durable anchor) and phase 2 (provider
+    // execution + finalization) run in separate transactions — the anchor
+    // commits before provider I/O so a crash cannot strand an unrecorded
+    // money movement.
+    let orderTotalGbp = 0;
+    let refundExecutionId = '';
+
     const client = await db.connect();
     try {
       await client.query('BEGIN');
@@ -715,7 +724,6 @@ export function registerRefundRoutes({
         };
       }
 
-      const allowedStatuses = ['paid', 'shipped', 'delivered', 'completed', 'refunded'];
       if (!allowedStatuses.includes(order.status)) {
         await client.query('ROLLBACK');
         reply.code(409);
@@ -725,6 +733,8 @@ export function registerRefundRoutes({
           code: 'ORDER_ACTION_NOT_ALLOWED',
         };
       }
+
+      orderTotalGbp = Number(order.total_gbp);
 
       // Partial refunds are bounded by the remaining refundable balance:
       // the paid total minus committed refunds. Committed means every
@@ -791,7 +801,11 @@ export function registerRefundRoutes({
       const reviewMetadata = JSON.stringify({
         review: { signals: reviewSignals, evaluatedAt: new Date().toISOString() },
       });
-      const refundExecutionId =
+      // Stable execution id: a re-attempt (existing request-hash row) reuses
+      // the anchored id, so the provider idempotency key derived from it is
+      // identical across crash/retry — one logical execution, one remote
+      // refund.
+      refundExecutionId =
         existing.rows[0]?.id ??
         `rex_${crypto.randomUUID().replace(/-/g, '')}`;
 
@@ -890,7 +904,168 @@ export function registerRefundRoutes({
         };
       }
 
-      // Amount within single-approval threshold — execute immediately.
+      // ── Durable anchor BEFORE provider I/O (R13) ──────────────────────
+      // Commit the refund_executions row in 'pending' with its stable
+      // execution id + request hash first. The provider idempotency key
+      // derives from that id (refund_<gateway>_<executionId>), so a crash
+      // after the provider accepted but before finalization leaves a
+      // resumable anchor: the request-hash retry reuses this execution id
+      // and cannot mint a second remote refund. Committing here also
+      // releases the order row lock before network I/O. 'pending' counts
+      // in REFUND_COMMITTED_EXECUTION_STATUSES, so the reservation holds
+      // against concurrent refunds until the outcome resolves.
+      if (existing.rowCount) {
+        await client.query(
+          `
+            UPDATE refund_executions
+            SET
+              amount_gbp = $2,
+              initiator_role = $3,
+              return_case_id = COALESCE($4, return_case_id),
+              status = 'pending',
+              failure_reason = NULL,
+              maker_check_status = 'single_approval',
+              maker_check_threshold_gbp = $5,
+              updated_at = NOW()
+            WHERE id = $1
+          `,
+          [
+            refundExecutionId,
+            amountGbp,
+            initiatorRole,
+            body.returnCaseId ?? null,
+            MAKER_CHECK_THRESHOLD_GBP,
+          ]
+        );
+      } else {
+        await client.query(
+          `
+            INSERT INTO refund_executions (
+              id, order_id, return_case_id, request_hash, amount_gbp,
+              initiator_id, initiator_role, status,
+              maker_check_status, maker_check_threshold_gbp
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', 'single_approval', $8)
+          `,
+          [
+            refundExecutionId,
+            orderId,
+            body.returnCaseId ?? null,
+            requestHash,
+            amountGbp,
+            initiatorId,
+            initiatorRole,
+            MAKER_CHECK_THRESHOLD_GBP,
+          ]
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    // ── Phase 2: provider execution + finalization ──────────────────────
+    // Runs in a fresh transaction against the committed anchor. A crash or
+    // rollback here leaves the 'pending' row durable — the request-hash
+    // retry resumes the same execution id rather than minting a new one.
+    const execClient = await db.connect();
+    try {
+      await execClient.query('BEGIN');
+
+      // Lock the anchored execution row for the whole phase — provider I/O
+      // included. A concurrent same-hash retry that slipped past the
+      // phase-1 probe (committed 'pending' row) blocks on this lock and
+      // then reads the finalized outcome instead of calling the provider
+      // a second time — non-Stripe rails carry no idempotency key.
+      const anchorLock = await execClient.query<{
+        status: RefundExecutionStatus;
+        provider_status: string | null;
+      }>(
+        `SELECT status, provider_status FROM refund_executions WHERE id = $1 LIMIT 1 FOR UPDATE`,
+        [refundExecutionId]
+      );
+      const lockedAnchor = anchorLock.rows[0];
+      if (!lockedAnchor) {
+        await execClient.query('ROLLBACK');
+        reply.code(404);
+        return {
+          ok: false,
+          error: 'Refund execution not found',
+          code: 'REFUND_EXECUTION_NOT_FOUND',
+          refundExecutionId,
+        };
+      }
+      if (lockedAnchor.status === 'succeeded' || lockedAnchor.status === 'failed') {
+        await execClient.query('COMMIT');
+        return {
+          ok: true,
+          refundExecutionId,
+          status: lockedAnchor.status,
+          providerStatus: lockedAnchor.provider_status,
+          idempotent: true,
+        };
+      }
+      if (lockedAnchor.status === 'unknown') {
+        // An unresolved provider outcome must not be blindly re-executed —
+        // a second remote refund could land against the first. The
+        // reconciliation path owns this row.
+        await execClient.query('COMMIT');
+        return {
+          ok: true,
+          refundExecutionId,
+          status: 'unknown',
+          providerStatus: lockedAnchor.provider_status,
+          idempotent: true,
+        };
+      }
+
+      // The order row lock was released with the phase-1 commit — re-check
+      // refundability before touching the provider. Non-locking read: the
+      // order is only locked by the status UPDATE after provider I/O.
+      const orderRecheck = await execClient.query<{ status: string }>(
+        `SELECT status FROM orders WHERE id = $1 LIMIT 1`,
+        [orderId]
+      );
+      const currentOrderStatus = orderRecheck.rows[0]?.status;
+      if (!currentOrderStatus || !allowedStatuses.includes(currentOrderStatus)) {
+        // Fail the anchored execution — releases the balance reservation
+        // and records why no provider call was made.
+        await execClient.query(
+          `
+            UPDATE refund_executions
+            SET status = 'failed', failure_reason = $2, updated_at = NOW()
+            WHERE id = $1
+          `,
+          [
+            refundExecutionId,
+            currentOrderStatus
+              ? `Order moved to non-refundable status '${currentOrderStatus}' before provider execution`
+              : 'Order not found at provider execution time',
+          ]
+        );
+        await execClient.query('COMMIT');
+        if (!currentOrderStatus) {
+          reply.code(404);
+          return {
+            ok: false,
+            error: 'Order not found',
+            code: 'ORDER_NOT_FOUND',
+            refundExecutionId,
+          };
+        }
+        reply.code(409);
+        return {
+          ok: false,
+          error: `Cannot refund order in status: ${currentOrderStatus}`,
+          code: 'ORDER_ACTION_NOT_ALLOWED',
+          refundExecutionId,
+        };
+      }
+
       let executionStatus: RefundExecutionStatus = 'succeeded';
       let provider = 'internal';
       let providerStatus: string | null = null;
@@ -899,7 +1074,7 @@ export function registerRefundRoutes({
       let failureReason: string | null = null;
 
       try {
-        const outcome = await executeRefundRails(client, {
+        const outcome = await executeRefundRails(execClient, {
           orderId,
           initiatorId,
           amountGbp,
@@ -917,98 +1092,78 @@ export function registerRefundRoutes({
         failureReason = err instanceof Error ? err.message : 'refund execution failed';
       }
 
+      // Finalize the durable anchor — the row exists (phase 1 committed it)
+      // so this is always an UPDATE keyed on the stable execution id.
+      await execClient.query(
+        `
+          UPDATE refund_executions
+          SET
+            provider = COALESCE(provider, $2),
+            provider_refund_id = COALESCE(provider_refund_id, $3),
+            provider_status = $4,
+            provider_response = COALESCE(provider_response, '{}'::jsonb) || COALESCE($5::jsonb, '{}'::jsonb),
+            status = $6,
+            failure_reason = $7,
+            updated_at = NOW()
+          WHERE id = $1
+        `,
+        [
+          refundExecutionId,
+          provider,
+          providerRefundId,
+          providerStatus,
+          providerResponse ? JSON.stringify(providerResponse) : null,
+          executionStatus,
+          failureReason,
+        ]
+      );
+
       // Flip the order to 'refunded' only once cumulative succeeded refunds
       // cover the paid total — a partial refund keeps the live status and
       // announces a distinct partial-refund card instead. The execution row
-      // is not yet written, so the succeeded sum excludes it and this
-      // execution's amount is added explicitly.
+      // is already finalized above, so the succeeded sum includes it.
       let refundCardState: 'order_refunded' | 'order_partially_refunded' | null = null;
       if (executionStatus === 'succeeded') {
-        const cumulativeRefunded = roundTo(
-          (await sumRefundExecutionsGbp(client, orderId, ['succeeded'], refundExecutionId)) +
-            (await sumProviderRefundsGbp(client, orderId, ['succeeded'])) +
-            amountGbp,
-          2
-        );
+        const cumulativeRefunded = await sumSucceededRefundsGbp(execClient, orderId);
         refundCardState = resolveRefundCardState(
           executionStatus,
           cumulativeRefunded,
-          Number(order.total_gbp)
+          orderTotalGbp
         );
         if (refundCardState === 'order_refunded') {
-          await client.query(
-            `UPDATE orders SET status = 'refunded', updated_at = NOW() WHERE id = $1`,
-            [orderId]
+          // Status-guarded: the order row was not locked across provider
+          // I/O, so a transition landing mid-call must not be clobbered.
+          const flip = await execClient.query(
+            `UPDATE orders SET status = 'refunded', updated_at = NOW() WHERE id = $1 AND status = ANY($2::text[])`,
+            [orderId, allowedStatuses]
           );
+          if (flip.rowCount === 0) {
+            // Refund succeeded remotely but the order moved on — record
+            // the divergence on the anchor for reconciliation and do not
+            // announce a refund card against a state that did not flip.
+            refundCardState = null;
+            request.log.error(
+              { orderId, refundExecutionId },
+              'refund succeeded but order status changed before the flip — needs reconciliation'
+            );
+            await execClient.query(
+              `
+                UPDATE refund_executions
+                SET provider_response = COALESCE(provider_response, '{}'::jsonb) || $2::jsonb,
+                    updated_at = NOW()
+                WHERE id = $1
+              `,
+              [
+                refundExecutionId,
+                JSON.stringify({ order_status_flip: 'skipped_status_changed' }),
+              ]
+            );
+          }
         }
       }
 
-      if (existing.rowCount) {
-        await client.query(
-          `
-            UPDATE refund_executions
-            SET
-              amount_gbp = $2,
-              initiator_role = $3,
-              return_case_id = COALESCE($4, return_case_id),
-              provider = COALESCE(provider, $5),
-              provider_refund_id = COALESCE(provider_refund_id, $6),
-              provider_status = $7,
-              provider_response = COALESCE(provider_response, '{}'::jsonb) || COALESCE($8::jsonb, '{}'::jsonb),
-              status = $9,
-              failure_reason = $10,
-              maker_check_status = 'single_approval',
-              maker_check_threshold_gbp = $11,
-              updated_at = NOW()
-            WHERE id = $1
-          `,
-          [
-            refundExecutionId,
-            amountGbp,
-            initiatorRole,
-            body.returnCaseId ?? null,
-            provider,
-            providerRefundId,
-            providerStatus,
-            providerResponse ? JSON.stringify(providerResponse) : null,
-            executionStatus,
-            failureReason,
-            MAKER_CHECK_THRESHOLD_GBP,
-          ]
-        );
-      } else {
-        await client.query(
-          `
-            INSERT INTO refund_executions (
-              id, order_id, return_case_id, request_hash, amount_gbp,
-              initiator_id, initiator_role,
-              provider, provider_refund_id, provider_status, provider_response,
-              status, failure_reason,
-              maker_check_status, maker_check_threshold_gbp
-            )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'single_approval', $14)
-          `,
-          [
-            refundExecutionId,
-            orderId,
-            body.returnCaseId ?? null,
-            requestHash,
-            amountGbp,
-            initiatorId,
-            initiatorRole,
-            provider,
-            providerRefundId,
-            providerStatus,
-            providerResponse ? JSON.stringify(providerResponse) : null,
-            executionStatus,
-            failureReason,
-            MAKER_CHECK_THRESHOLD_GBP,
-          ]
-        );
-      }
-
       // Record the override in the audit chain.
-      await client.query(
+      await execClient.query(
         `
           INSERT INTO operator_override_audit (
             entity_type, entity_id, action,
@@ -1036,20 +1191,20 @@ export function registerRefundRoutes({
       // that status. confirmReturnCaseRefund no-ops unless the case is
       // remedy_accepted.
       if (executionStatus === 'succeeded') {
-        const linkedCase = await client.query<{ return_case_id: string | null }>(
+        const linkedCase = await execClient.query<{ return_case_id: string | null }>(
           `SELECT return_case_id FROM refund_executions WHERE id = $1`,
           [refundExecutionId]
         );
         const linkedReturnCaseId = linkedCase.rows[0]?.return_case_id;
         if (linkedReturnCaseId) {
-          await confirmReturnCaseRefund(client, linkedReturnCaseId, initiatorId, {
+          await confirmReturnCaseRefund(execClient, linkedReturnCaseId, initiatorId, {
             refundExecutionId,
             amountGbp,
           });
         }
       }
 
-      await client.query('COMMIT');
+      await execClient.query('COMMIT');
       if (refundCardState) {
         // In-thread commerce card: refund executed (full or partial).
         await emitOrderCommerceCard({
@@ -1068,10 +1223,10 @@ export function registerRefundRoutes({
         providerStatus,
       };
     } catch (err) {
-      await client.query('ROLLBACK');
+      await execClient.query('ROLLBACK');
       throw err;
     } finally {
-      client.release();
+      execClient.release();
     }
   });
 

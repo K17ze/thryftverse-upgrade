@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
 
 export interface MakeOfferExpirySectionProps {
@@ -17,6 +17,7 @@ export function MakeOfferExpirySection({
   onSelect,
 }: MakeOfferExpirySectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('offers');
   const expiryOptions = [24, 48, 72];
 
   return (
@@ -26,7 +27,7 @@ export function MakeOfferExpirySection({
     <View>
     <View style={styles.expirySection}>
       <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-        {t('makeOffer.expiry.validFor')}
+        {t('offers:make.expiry.validFor')}
       </Text>
       <View style={styles.expiryRow}>
         {expiryOptions.map((hours) => {
@@ -40,8 +41,9 @@ export function MakeOfferExpirySection({
                   borderColor: isActive ? colors.brand : colors.borderSubtle },
               ]}
               onPress={() => onSelect(hours)}
+              hitSlop={6}
               accessibilityRole="button"
-              accessibilityLabel={t('makeOffer.a11y.offerValidFor', { hours })}
+              accessibilityLabel={t('offers:make.a11y.offerValidFor', { hours })}
               accessibilityState={{ selected: isActive }}
             >
               <Text style={[
@@ -55,7 +57,7 @@ export function MakeOfferExpirySection({
         })}
       </View>
       <Text style={[styles.expiryHint, { color: colors.textMuted }]}>
-        {t('makeOffer.expiry.hint', { hours: expiryHours })}
+        {t('offers:make.expiry.hint', { hours: expiryHours })}
       </Text>
     </View>
     </View>

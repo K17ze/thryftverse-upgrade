@@ -7,12 +7,13 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space } from '../theme/designTokens';
-import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
+import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
 import { EmptyState } from '../components/EmptyState';
 import { ConversationListSkeleton } from '../components/SkeletonLoader';
 import { ConversationManagementRow } from '../components/chat/ConversationManagementRow';
 import type { Conversation } from '../domain';
 import { useToast } from '../context/ToastContext';
+import { useConversationManagementData } from '../hooks/useConversationManagementData';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -23,10 +24,10 @@ export default function MutedConversationsScreen() {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
   const conversations = useStore((s) => s.conversations);
-  const conversationsLoaded = useStore((s) => s.conversationsLoaded);
   const mutedIds = useStore((s) => s.mutedConversationIds);
   const toggleMuted = useStore((s) => s.toggleMutedConversation);
   const currentUser = useStore((s) => s.currentUser);
+  const { ready, loadError, retry } = useConversationManagementData();
 
   const mutedConversations = useMemo(() => {
     return conversations.filter((c) => mutedIds.includes(c.id));
@@ -34,11 +35,17 @@ export default function MutedConversationsScreen() {
 
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const handleUnmute = (id: string) => {
-    toggleMuted(id).catch(() => {
-      show(t('muted.unmuteError'), 'error');
-    });
-  };
+  // toggleMutedConversation is optimistic with server rollback: the row
+  // leaves the list immediately and returns with an error toast if the
+  // unmute DELETE fails.
+  const handleUnmute = useCallback(
+    (id: string) => {
+      toggleMuted(id).catch(() => {
+        show(t('muted.unmuteError'), 'error');
+      });
+    },
+    [toggleMuted, show, t]
+  );
 
   const renderItem = useCallback(
     ({ item: convo, index }: { item: Conversation; index: number }) => (
@@ -52,7 +59,7 @@ export default function MutedConversationsScreen() {
         isLast={index === mutedConversations.length - 1}
       />
     ),
-    [navigation, currentUser, handleUnmute, mutedConversations]
+    [navigation, currentUser, handleUnmute, mutedConversations, t]
   );
 
   return (
@@ -65,10 +72,18 @@ export default function MutedConversationsScreen() {
         />
       }
     >
-      {!conversationsLoaded ? (
+      {!ready ? (
         <View style={styles.skeletonWrap}>
           <ConversationListSkeleton count={5} />
         </View>
+      ) : loadError && mutedConversations.length === 0 ? (
+        <FlagshipState
+          variant="error"
+          title={t('muted.loadError')}
+          subtitle={t('muted.loadErrorSubtitle')}
+          actionLabel={t('common.retry')}
+          onAction={retry}
+        />
       ) : mutedConversations.length === 0 ? (
         <EmptyState
           icon="notifications-off-outline"

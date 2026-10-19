@@ -8,6 +8,10 @@ import { AppInput } from '../ui/AppInput';
 import { haptics } from '../../utils/haptics';
 import type { ReturnCase, ReturnCaseStatus, ReturnRemedy } from '../../services/returnsApi';
 import type { OrderRole } from './orderCapabilities';
+import { useSupportEvidenceFiles } from '../../hooks/support/useSupportEvidenceFiles';
+import { SupportEvidenceFileList } from '../support/SupportEvidenceFileList';
+import { SUPPORT_EVIDENCE_MAX_FILES } from '../../services/supportEvidence';
+import { useToast } from '../../context/ToastContext';
 
 /**
  * Legal state-machine transitions for a return case — mirrors
@@ -22,7 +26,11 @@ export type ReturnCaseAction =
   | { type: 'remedy'; remedy: ReturnRemedy; amountGbp?: number; notes?: string }
   | { type: 'remedy_accept' }
   | { type: 'remedy_reject'; reason: string }
-  | { type: 'appeal'; reason: string };
+  | { type: 'appeal'; reason: string }
+  /** Buyer evidence append — POST /return-cases/:id/evidence. The server
+   *  only accepts verified upload URLs while the case is in
+   *  'requested'/'evidence_review'. */
+  | { type: 'evidence'; urls: string[] };
 
 type FormKind =
   | 'decision_approved'
@@ -31,7 +39,8 @@ type FormKind =
   | 'inspection'
   | 'remedy'
   | 'appeal'
-  | 'remedy_reject';
+  | 'remedy_reject'
+  | 'evidence';
 
 const REMEDY_OPTIONS: { remedy: ReturnRemedy; label: string }[] = [
   { remedy: 'full_refund', label: 'Full refund' },
@@ -66,6 +75,78 @@ interface Props {
   isSubmitting: boolean;
   onAction: (action: ReturnCaseAction) => void;
   formatPrice: (amountGbp: number) => string;
+}
+
+/**
+ * Buyer evidence-append form — the typed file list (photo + PDF, per-file
+ * uploading/failed + server ids). Only verified upload URLs are dispatched
+ * as the 'evidence' action; in-flight and failed rows gate the submit.
+ * Rendered only while the backend still accepts evidence (requested /
+ * evidence_review); the server re-validates the window itself.
+ */
+function ReturnEvidenceForm({
+  isSubmitting,
+  onCancel,
+  onSubmit,
+}: {
+  isSubmitting: boolean;
+  onCancel: () => void;
+  onSubmit: (urls: string[]) => void;
+}) {
+  const { colors } = useAppTheme();
+  const { show } = useToast();
+  const styles = useMemo(() => createStyles(), []);
+  const evidence = useSupportEvidenceFiles({
+    maxFiles: SUPPORT_EVIDENCE_MAX_FILES,
+    show,
+  });
+
+  const canAttach =
+    evidence.uploadedUrls.length > 0 &&
+    !evidence.isUploading &&
+    !evidence.hasFailedFiles;
+
+  return (
+    <View style={styles.form}>
+      <SupportEvidenceFileList
+        files={evidence.files}
+        maxFiles={SUPPORT_EVIDENCE_MAX_FILES}
+        canAdd={evidence.canAdd}
+        onAddPhotos={() => void evidence.pickPhotos()}
+        onTakePhoto={() => void evidence.takePhoto()}
+        onAddDocument={() => void evidence.pickDocument()}
+        onRetry={evidence.retryFile}
+        onRemove={evidence.removeFile}
+      />
+      <View style={styles.formActions}>
+        <Pressable
+          onPress={onCancel}
+          disabled={isSubmitting}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel"
+          style={({ pressed }) => [styles.formCancel, pressed && styles.pressed]}
+        >
+          <Text style={[styles.formCancelText, { color: colors.textMuted }]}>Cancel</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => onSubmit(evidence.uploadedUrls)}
+          disabled={isSubmitting || !canAttach}
+          accessibilityRole="button"
+          accessibilityLabel="Attach evidence"
+          accessibilityState={{ busy: isSubmitting, disabled: isSubmitting || !canAttach }}
+          style={({ pressed }) => [
+            styles.formSubmit,
+            { backgroundColor: colors.brand },
+            (pressed || isSubmitting || !canAttach) && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.formSubmitText, { color: colors.textInverse }]}>
+            {isSubmitting ? 'Submitting…' : 'Attach evidence'}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
 }
 
 /**
@@ -315,6 +396,13 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
   // ── Buyer transitions ──
   return (
     <View style={styles.container}>
+      {(status === 'requested' || status === 'evidence_review') && activeForm !== 'evidence' && (
+        <ActionRow
+          label="Add evidence"
+          icon="camera-outline"
+          onPress={() => openForm('evidence')}
+        />
+      )}
       {status === 'remedy_proposed' && (
         <View style={styles.remedySummary}>
           <Text style={[styles.remedySummaryTitle, { color: colors.textPrimary }]}>
@@ -340,6 +428,14 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           onPress={() => openForm('appeal')}
         />
       )}
+
+      {activeForm === 'evidence' ? (
+        <ReturnEvidenceForm
+          isSubmitting={isSubmitting}
+          onCancel={() => setActiveForm(null)}
+          onSubmit={(urls) => submit({ type: 'evidence', urls })}
+        />
+      ) : null}
 
       {activeForm === 'appeal' || activeForm === 'remedy_reject' ? (
         <FormShell
@@ -376,7 +472,7 @@ const createStyles = () => StyleSheet.create({
     alignItems: 'center',
     gap: Space.xs + 2,
     paddingVertical: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
   },
   actionText: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -398,7 +494,7 @@ const createStyles = () => StyleSheet.create({
   formCancel: {
     paddingVertical: Space.xs,
     paddingHorizontal: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center',
   },
   formCancelText: {
@@ -409,7 +505,7 @@ const createStyles = () => StyleSheet.create({
     paddingVertical: Space.xs + 2,
     paddingHorizontal: Space.md,
     borderRadius: 10,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center',
   },
   formSubmitText: {

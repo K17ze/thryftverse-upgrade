@@ -21,6 +21,27 @@
     "licenseFile": "caveat-LICENSE_FONT.txt"
   },
   {
+    "fontId": "DancingScript_400Regular",
+    "sourcePackage": "@expo-google-fonts/dancing-script",
+    "version": "0.4.2",
+    "sha256": "9ef04a03a7e36872dbb179ed3fbb11fde004bd01e35416c3270023f7a91dd4f4",
+    "licenseFile": "dancing-script-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "Lobster_400Regular",
+    "sourcePackage": "@expo-google-fonts/lobster",
+    "version": "0.4.1",
+    "sha256": "cddd7779fb2e78382a654f91dd5a656218cf133a244e17a2f5d960c06f95d73c",
+    "licenseFile": "lobster-LICENSE_FONT.txt"
+  },
+  {
+    "fontId": "Pacifico_400Regular",
+    "sourcePackage": "@expo-google-fonts/pacifico",
+    "version": "0.4.1",
+    "sha256": "4dac9db3fa9ca072f7861fd916bf04bdceac6069d0f3a886f5e523d922e918f1",
+    "licenseFile": "pacifico-LICENSE_FONT.txt"
+  },
+  {
     "fontId": "Inter_400Regular",
     "sourcePackage": "@expo-google-fonts/inter",
     "version": "0.4.2",

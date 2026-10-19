@@ -7,24 +7,44 @@ import {
   type StyleProp,
   type ImageStyle,
   type ViewStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { formatShortDate, parseServerDate } from '../../utils/dateFormat';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { SellerPromotion } from '../../services/promotionsApi';
 import { inventorySharedStyles, type InventoryScreenStyles } from './inventoryScreenStyles';
+import { AppIcon, type AppIconProps } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+import { HitSlop } from '../../theme/designTokens';
+import { t, type TranslationKey } from '../../i18n';
 
 // ── Status config ──
-const STATUS_CONFIG: Record<string, { label: string; accent: 'success' | 'muted' | 'warning' | 'brand' | 'default' }> = {
-  active: { label: 'Active', accent: 'success' },
-  sold: { label: 'Sold', accent: 'muted' },
-  paused: { label: 'Paused', accent: 'warning' },
-  draft: { label: 'Draft', accent: 'brand' },
-  reserved: { label: 'Reserved', accent: 'warning' },
-  unknown: { label: 'Unknown', accent: 'default' } };
+// Localized, truthful labels — 'risk_pending' is a real seller-visible hold
+// (risk/moderation gate) rendered as "Under review", never collapsed into
+// Active or dropped to the raw enum.
+const STATUS_CONFIG: Record<string, { labelKey: TranslationKey; accent: 'success' | 'muted' | 'warning' | 'brand' | 'default' }> = {
+  active: { labelKey: 'myListings.tabActive', accent: 'success' },
+  sold: { labelKey: 'myListings.tabSold', accent: 'muted' },
+  paused: { labelKey: 'myListings.tabPaused', accent: 'warning' },
+  draft: { labelKey: 'myListings.tabDraft', accent: 'brand' },
+  reserved: { labelKey: 'inventory.statusReserved', accent: 'warning' },
+  risk_pending: { labelKey: 'myListings.statusUnderReview', accent: 'warning' },
+  unknown: { labelKey: 'inventory.statusUnknown', accent: 'default' } };
 
+/**
+ * eBay seller-listing row grammar (REA, seller_hub_lists / seller_listings_impl):
+ *   photo · title · price (or current bid + bids on auctions) ·
+ *   watchers/saves/offers signals · lifecycle context (Updated / Ends in) ·
+ *   status badge · overflow affordance.
+ *
+ * Truthfulness contract: the inventory list endpoint only ever emits
+ * wishlistCount, collectionSaveCount and activeOfferCount — `views` and
+ * `questionCount` are never served here, so no metric renders them.
+ * Quantity is not served either; the gap is registered for the backend lane.
+ */
 export interface InventoryRowProps {
   item: ListingApiItem;
   isLast: boolean;
@@ -35,9 +55,8 @@ export interface InventoryRowProps {
   isPendingAction: boolean;
   onLongPress: () => void;
   onPress: () => void;
-  onEdit: () => void;
-  /** Opens the flat-fee promote sheet — only rendered for active listings. */
-  onPromote?: () => void;
+  /** Opens the row's overflow action sheet (eBay overflow grammar). */
+  onOverflow: () => void;
   /**
    * The listing's live (non-ended) promotion, when one exists. Renders a
    * quiet Sponsored state chip in place of the create affordance so a
@@ -46,10 +65,21 @@ export interface InventoryRowProps {
   promotion?: SellerPromotion | null;
   /** Opens the promotions management surface (chip tap target). */
   onManagePromotions?: () => void;
-  onTogglePause: () => void;
-  onRelist: () => void;
-  onDelete: () => void;
   onToggleSelect: () => void;
+}
+
+/** Compact "Ends in …" phrase for live-auction rows (eBay time-left slot). */
+function useEndsInLabel(auctionEndsAt: string | null | undefined): string | null {
+  const { t: ti } = useAppTranslation('inventory');
+  const end = parseServerDate(auctionEndsAt);
+  if (!end) return null;
+  const diffMs = end.getTime() - Date.now();
+  if (diffMs <= 0) return ti('row.ended');
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 60) return ti('row.endsInMin', { count: Math.max(1, minutes) });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return ti('row.endsInHours', { count: hours });
+  return ti('row.endsInDays', { count: Math.floor(hours / 24) });
 }
 
 /** Inventory row — flat canvas, hairline separator between rows. */
@@ -63,15 +93,12 @@ export function InventoryRow({
   isPendingAction,
   onLongPress,
   onPress,
-  onEdit,
-  onPromote,
+  onOverflow,
   promotion,
   onManagePromotions,
-  onTogglePause,
-  onRelist,
-  onDelete,
   onToggleSelect }: InventoryRowProps) {
-  const { currencyCode, currencySymbol, formatFromFiat } = useFormattedPrice();
+  const { t: ti } = useAppTranslation('inventory');
+  const { currencySymbol, formatFromFiat } = useFormattedPrice();
   const statusConfig = STATUS_CONFIG[item.status] ?? STATUS_CONFIG.unknown;
   const statusColor =
     statusConfig.accent === 'success' ? colors.successText
@@ -80,11 +107,16 @@ export function InventoryRow({
     : statusConfig.accent === 'brand' ? colors.brand
     : colors.textMuted;
 
-  const views = item.engagement?.views ?? 0;
-  const saves = item.engagement?.wishlistCount ?? 0;
-  const likes = item.engagement?.likes ?? 0;
-  const isPaused = item.status === 'paused';
-  const isSold = item.status === 'sold';
+  // Real engagement signals only (see contract note above).
+  const watchers = item.engagement?.wishlistCount ?? 0;
+  const saves = item.engagement?.collectionSaveCount ?? 0;
+  const pendingOffers = item.engagement?.activeOfferCount ?? 0;
+  const bidCount = item.bidCount ?? 0;
+  const endsInLabel = useEndsInLabel(item.auctionEndsAt);
+  const updatedLabel = item.status === 'draft' && item.updatedAt
+    ? ti('row.updated', { date: formatShortDate(item.updatedAt) })
+    : null;
+  const hasMetrics = watchers > 0 || saves > 0 || pendingOffers > 0 || bidCount > 0;
 
   return (
     <View style={[styles.rowWrap, !isLast && { borderBottomColor: colors.border }]}>
@@ -96,7 +128,9 @@ export function InventoryRow({
         activeOpacity={0.88}
         accessibilityLabel={`${item.title}, ${currencySymbol}${item.priceGbp.toFixed(2)}, status: ${item.status}`}
         accessibilityRole="button"
-        accessibilityHint={selectionMode ? 'Tap to toggle selection' : 'Tap to view listing details. Long-press to select.'}
+        accessibilityHint={selectionMode
+          ? ti('a11y.rowToggleSelection')
+          : ti('a11y.rowOpenDetails')}
       >
         {/* Selection checkbox */}
         {selectionMode ? (
@@ -105,10 +139,10 @@ export function InventoryRow({
             style={[styles.selectCheckbox, isSelected && { backgroundColor: colors.brand, borderColor: colors.brand }]}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: isSelected }}
-            accessibilityLabel={isSelected ? 'Deselect listing' : 'Select listing'}
-            hitSlop={4}
+            accessibilityLabel={isSelected ? ti('a11y.deselectListing') : ti('a11y.selectListing')}
+            hitSlop={HitSlop.around(IconSize.xs)}
           >
-            {isSelected ? <Ionicons name="checkmark" size={14} color={colors.textInverse} /> : null}
+            {isSelected ? <AppIcon name="checkmark" size={IconSize.xs} color="textInverse" accessible={false} /> : null}
           </Pressable>
         ) : null}
 
@@ -122,20 +156,42 @@ export function InventoryRow({
           />
         ) : (
           <View style={[styles.thumbnailWrap, styles.thumbnailFallback]}>
-            <Ionicons name="bag-handle-outline" size={20} color={colors.textMuted} />
+            <AppIcon name="bag-handle-outline" size={IconSize.md} color="textMuted" accessible={false} />
           </View>
         )}
 
         {/* Body */}
         <View style={styles.rowBody}>
           <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
-          <Text style={styles.rowPrice}>{formatFromFiat(item.priceGbp, 'GBP')}</Text>
+          <View style={styles.rowPriceRow}>
+            <Text style={styles.rowPrice}>
+              {bidCount > 0 && item.currentBidGbp != null
+                ? formatFromFiat(item.currentBidGbp, 'GBP')
+                : formatFromFiat(item.priceGbp, 'GBP')}
+            </Text>
+            {bidCount > 0 ? (
+              <Text style={styles.rowBidMeta} numberOfLines={1}>
+                {ti('row.bidCount', { count: bidCount })}
+              </Text>
+            ) : null}
+          </View>
           <View style={styles.rowMetaRow}>
             {/* Status badge */}
             <View style={styles.statusBadge}>
               <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-              <Text style={[styles.statusText, { color: statusColor }]}>{statusConfig.label}</Text>
+              <Text style={[styles.statusText, { color: statusColor }]}>{t(statusConfig.labelKey)}</Text>
             </View>
+            {/* Lifecycle context — eBay shows "Updated: %s" on drafts and
+                time-left on live auctions. */}
+            {updatedLabel ? (
+              <Text style={[styles.statusText, { color: colors.textMuted }]} numberOfLines={1}>
+                {updatedLabel}
+              </Text>
+            ) : endsInLabel ? (
+              <Text style={[styles.statusText, { color: colors.textMuted }]} numberOfLines={1}>
+                {endsInLabel}
+              </Text>
+            ) : null}
             {/* Live promotion — quiet text chip, opens management. */}
             {promotion ? (
               <Pressable
@@ -157,50 +213,49 @@ export function InventoryRow({
                   numberOfLines={1}
                 >
                   {promotion.status === 'active'
-                    ? 'Sponsored'
+                    ? ti('row.promoActive')
                     : promotion.status === 'exhausted'
-                      ? 'Promo stopped'
+                      ? ti('row.promoExhausted')
                       : promotion.status === 'ended'
-                        ? 'Promo ended'
-                        : 'Promo paused'}
+                        ? ti('row.promoEnded')
+                        : ti('row.promoPaused')}
                   {` · ${formatFromFiat(promotion.dailyBudgetGbp, 'GBP')}/day`}
                 </Text>
               </Pressable>
             ) : null}
-            {/* Engagement metrics */}
-            <View style={styles.metricsRow}>
-              <Metric icon="eye-outline" value={views} colors={colors} styles={styles} />
-              <Metric icon="bookmark-outline" value={saves} colors={colors} styles={styles} />
-              <Metric icon="heart-outline" value={likes} colors={colors} styles={styles} />
-            </View>
           </View>
+          {/* Real engagement signals — watchers (wishlist adds), collection
+              saves, pending offers. All emitted by the list endpoint;
+              nothing here is fabricated. */}
+          {hasMetrics ? (
+            <View style={styles.metricsRow}>
+              {watchers > 0 ? (
+                <Metric icon="eye-outline" value={watchers} label={ti('a11y.watchers', { count: watchers })} colors={colors} styles={styles} />
+              ) : null}
+              {saves > 0 ? (
+                <Metric icon="bookmark-outline" value={saves} label={ti('a11y.saves', { count: saves })} colors={colors} styles={styles} />
+              ) : null}
+              {pendingOffers > 0 ? (
+                <Metric icon="pricetag-outline" value={pendingOffers} label={ti('a11y.pendingOffers', { count: pendingOffers })} colors={colors} styles={styles} accent={colors.brand} />
+              ) : null}
+            </View>
+          ) : null}
         </View>
 
-        {/* Quick actions */}
+        {/* Overflow — eBay row grammar keeps verbs in a sheet, not a strip
+            of four icon buttons. */}
         {isPendingAction ? (
           <ActivityIndicator size="small" color={colors.textMuted} style={styles.rowSpinner} />
         ) : (
-          <View style={styles.quickActions}>
-            <IconButton icon="create-outline" onPress={onEdit} color={colors.textSecondary} label="Edit listing" />
-            {item.status === 'active' && onPromote && !promotion ? (
-              <IconButton
-                icon="megaphone-outline"
-                onPress={onPromote}
-                color={colors.textSecondary}
-                label="Promote listing"
-              />
-            ) : null}
-            <IconButton
-              icon={isPaused ? 'play-outline' : 'pause-outline'}
-              onPress={onTogglePause}
-              color={colors.textSecondary}
-              label={isPaused ? 'Resume listing' : 'Pause listing'}
-            />
-            {isSold ? (
-              <IconButton icon="repeat-outline" onPress={onRelist} color={colors.textSecondary} label="Relist item" />
-            ) : null}
-            <IconButton icon="trash-outline" onPress={onDelete} color={colors.dangerText} label="Delete listing" />
-          </View>
+          <Pressable
+            onPress={onOverflow}
+            style={inventorySharedStyles.iconActionBtn}
+            hitSlop={HitSlop.around(IconSize.sm)}
+            accessibilityRole="button"
+            accessibilityLabel={ti('a11y.rowActions', { title: item.title })}
+          >
+            <AppIcon name="ellipsis-horizontal" size={IconSize.sm} color="textSecondary" accessible={false} />
+          </Pressable>
         )}
       </AnimatedPressable>
     </View>
@@ -210,40 +265,21 @@ export function InventoryRow({
 function Metric({
   icon,
   value,
+  label,
+  accent,
   colors,
   styles }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: NonNullable<AppIconProps['name']>;
   value: number;
+  label: string;
+  accent?: string;
   colors: ThemeColors;
   styles: InventoryScreenStyles;
 }) {
   return (
-    <View style={styles.metricItem}>
-      <Ionicons name={icon} size={13} color={colors.textMuted} />
-      <Text style={styles.metricText}>{value}</Text>
+    <View style={styles.metricItem} accessibilityLabel={label} accessible>
+      <AppIcon name={icon} size={IconSize.micro} color={accent ?? 'textMuted'} accessible={false} />
+      <Text style={[styles.metricText, accent ? { color: accent } : null]}>{value}</Text>
     </View>
-  );
-}
-
-function IconButton({
-  icon,
-  onPress,
-  color,
-  label }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  onPress: () => void;
-  color: string;
-  label: string;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={inventorySharedStyles.iconActionBtn}
-      hitSlop={8}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Ionicons name={icon} size={18} color={color} />
-    </Pressable>
   );
 }

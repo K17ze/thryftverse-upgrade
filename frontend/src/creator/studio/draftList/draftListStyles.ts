@@ -81,7 +81,7 @@ export function createStyles(colors: ThemeColors) {
     width: 8,
     height: 8,
     borderRadius: Radius.full,
-    marginRight: 2 },
+    marginRight: Space.xxs },
   draftTypeDotLook: {
     backgroundColor: colors.textPrimary },
   draftTypeDotPoster: {

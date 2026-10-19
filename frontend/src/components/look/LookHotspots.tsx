@@ -1,12 +1,15 @@
 import React, { useState, useCallback, memo } from 'react';
 import { View, Pressable, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Image as ExpoImage } from 'expo-image';
+import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, Control } from '../../theme/designTokens';
+import { Space, Radius, Stroke, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import type { ListingMediaRecord } from '../../contracts/listingMedia';
 import type { LookTagApiItem } from '../../services/looksApi';
 import type { ProductReferenceKind } from '../../platform/product/openProductDetail';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 /** A look tag with optional hydrated product fields (title, price, image, etc). */
 export type HydratedLookTag = LookTagApiItem & {
@@ -20,6 +23,9 @@ export type HydratedLookTag = LookTagApiItem & {
   isSold?: boolean;
   assetId?: string;
   referenceKind?: ProductReferenceKind;
+  /** Canonical media record for the hydrated listing's primary image —
+   *  carries blurhash/LQIP/focal point/derivatives for the tooltip thumb. */
+  imageMedia?: ListingMediaRecord | null;
 };
 
 export interface LookHotspotsProps {
@@ -64,6 +70,7 @@ function LookHotspotsImpl({
   currencyCode }: LookHotspotsProps) {
   const { colors } = useAppTheme();
   const styles = useHotspotStyles(colors);
+  const { t } = useAppTranslation('looks');
   const [activeTagId, setActiveTagId] = useState<string | null>(null);
 
   const handlePress = useCallback(
@@ -88,31 +95,34 @@ function LookHotspotsImpl({
             key={tag.id}
             style={[styles.hotspotWrap, { left: `${tag.x * 100}%`, top: `${tag.y * 100}%` }]}
             onPress={() => handlePress(tag)}
-            hitSlop={20}
+            hitSlop={HitSlop.around(IconSize.xs)}
             accessibilityRole="button"
-            accessibilityLabel={`Tagged item: ${tagTitle || 'product'}${tag.isSold ? ' — sold' : ''}`}
-            accessibilityHint="Opens a product preview before viewing details"
+            accessibilityLabel={`${t('hotspot.a11y', { title: tagTitle || t('hotspot.product') })}${tag.isSold ? t('hotspot.soldSuffix') : ''}`}
+            accessibilityHint={t('hotspot.previewHint')}
           >
             <View style={styles.hotspotHalo} />
             <View style={[styles.hotspotDot, isActive && styles.hotspotDotActive]} />
             {isActive && tagImage && tagTitle && (
               <View style={[styles.tagTooltip, placement]}>
-                <ExpoImage
-                  source={{ uri: tagImage }}
+                <CachedImage
+                  uri={tagImage}
                   style={styles.tagTooltipImg}
-                  contentFit="cover"
-                  cachePolicy="memory-disk"
-                  recyclingKey={tagImage}
+                  blurhash={tag.imageMedia?.blurhash ?? undefined}
+                  previewUri={tag.imageMedia?.lqip ?? undefined}
+                  focalPoint={tag.imageMedia?.focalPoint ?? undefined}
+                  derivatives={tag.imageMedia?.derivatives}
+                  downscaleWidth={Space.xl + 4}
+                  accessible={false}
                 />
                 <View style={styles.tagTooltipText}>
                   <Text style={styles.tagTooltipTitle} numberOfLines={1}>{tagTitle}</Text>
                   {tag.isSold ? (
-                    <Text style={styles.tagTooltipSold}>Sold</Text>
+                    <Text style={styles.tagTooltipSold}>{t('hotspot.sold')}</Text>
                   ) : typeof tag.price === 'number' && formatPrice ? (
                     <Text style={styles.tagTooltipPrice}>{formatPrice(tag.price, tag.currency ?? currencyCode)}</Text>
                   ) : null}
                 </View>
-                <Ionicons name="chevron-forward" size={14} color={colors.scrimTextSecondary} aria-hidden={true} />
+                <AppIcon name="chevron-forward" size={IconSize.xs} color={colors.scrimTextSecondary} accessible={false} />
               </View>
             )}
           </Pressable>

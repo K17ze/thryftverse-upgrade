@@ -95,18 +95,26 @@ function buildLookDefaultGroup(params: LookToolRailParams): ToolGroup {
     handleAddShape,
   } = params;
 
-  // ── look-default: Photo, Items, Text, Layout ──
+  // ── look-default: Text, Items, Photo, Layout ──
+  // Order reads off the capture-review tool column rather than being
+  // invented (.flagship/oct13-snapchat/04-capture-review.xml): the shipping
+  // rail leads with the caption tool (slot 1), follows with sticker-family
+  // creation (slot 3), and puts media attachment near the foot (slot 9).
+  // Ours maps Text → caption, Items → the product-sticker slot (the
+  // commerce creation tool is the differentiator), Photo → attachment, and
+  // Layout — a spatial tool with no capture-analog — closes the column.
   return {
     context: 'look-default',
     primary: [
       {
-        id: 'look-add-photo',
-        label: 'Photo',
-        icon: 'images-outline',
-        onPress: handleAddPhoto,
-        accessibilityLabel: 'Add photo',
+        id: 'look-text',
+        label: 'Text',
+        icon: 'text',
+        glyph: 'text',
+        onPress: handleAddText,
+        accessibilityLabel: 'Add text',
         hapticFeedback: 'light',
-        capabilityId: 'photoCapture',
+        capabilityId: 'stickerText',
         weight: 'primary',
       },
       {
@@ -121,14 +129,13 @@ function buildLookDefaultGroup(params: LookToolRailParams): ToolGroup {
         weight: 'secondary',
       },
       {
-        id: 'look-text',
-        label: 'Text',
-        icon: 'text',
-        glyph: 'text',
-        onPress: handleAddText,
-        accessibilityLabel: 'Add text',
+        id: 'look-add-photo',
+        label: 'Photo',
+        icon: 'images-outline',
+        onPress: handleAddPhoto,
+        accessibilityLabel: 'Add photo',
         hapticFeedback: 'light',
-        capabilityId: 'stickerText',
+        capabilityId: 'photoCapture',
         weight: 'secondary',
       },
       {
@@ -197,12 +204,38 @@ function buildLookMediaGroup(params: LookToolRailParams): ToolGroup {
     setCropTarget,
   } = params;
 
-  // ── look-media-selected: Replace, Crop, Adjust, Effects ──
+  // ── look-media-selected: Effects, Adjust, Replace, Crop ──
+  // Order matches the media-editing band of the capture-review column
+  // (04-capture-review.xml): look/feel tools lead — lenses(6) → Effects,
+  // retouch-enhance(7) → Adjust — then structural utilities — attachment(9)
+  // → Replace, crop(10) → Crop. The overflow continues that order with
+  // Auto (enhance) and Cutout (magic-eraser, slot 8).
   // Crop/cutout are still-image tools — gated off for video media.
   const isVideoMedia = selectedLayer?.type === 'media' && selectedLayer.payload.mediaType === 'video';
   return {
     context: 'look-media-selected',
     primary: [
+      {
+        id: 'look-media-effects',
+        label: 'Effects',
+        icon: 'color-filter-outline',
+        glyph: 'filter',
+        onPress: handleEffectsAction,
+        accessibilityLabel: 'Effects',
+        hapticFeedback: 'medium',
+        capabilityId: 'imageFilter',
+        weight: 'primary',
+      },
+      {
+        id: 'look-media-adjust',
+        label: 'Adjust',
+        icon: 'contrast-outline',
+        glyph: 'adjust',
+        onPress: handleAdjustAction,
+        accessibilityLabel: 'Adjust',
+        hapticFeedback: 'medium',
+        weight: 'secondary',
+      },
       {
         id: 'look-media-replace',
         label: 'Replace',
@@ -222,29 +255,8 @@ function buildLookMediaGroup(params: LookToolRailParams): ToolGroup {
         onPress: () => selectedLayer && setCropTarget(selectedLayer),
         accessibilityLabel: 'Crop',
         hapticFeedback: 'medium',
-        weight: 'primary',
+        weight: 'secondary',
       }]) as ToolDefinition[]),
-      {
-        id: 'look-media-adjust',
-        label: 'Adjust',
-        icon: 'contrast-outline',
-        glyph: 'adjust',
-        onPress: handleAdjustAction,
-        accessibilityLabel: 'Adjust',
-        hapticFeedback: 'medium',
-        weight: 'secondary',
-      },
-      {
-        id: 'look-media-effects',
-        label: 'Effects',
-        icon: 'color-filter-outline',
-        glyph: 'filter',
-        onPress: handleEffectsAction,
-        accessibilityLabel: 'Effects',
-        hapticFeedback: 'medium',
-        capabilityId: 'imageFilter',
-        weight: 'secondary',
-      },
     ],
     overflow: [
       {

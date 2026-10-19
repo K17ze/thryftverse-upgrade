@@ -24,6 +24,7 @@ export interface CommerceMediaHeroProps {
   objectId: string;
   isFav: boolean;
   isSaved: boolean;
+  savePending?: boolean;
   isSold: boolean;
   topInset: number;
   scrollY: SharedValue<number>;
@@ -56,6 +57,7 @@ export function CommerceMediaHero({
   objectId,
   isFav,
   isSaved,
+  savePending,
   isSold,
   topInset,
   scrollY,
@@ -122,7 +124,8 @@ export function CommerceMediaHero({
           {
             icon: isSaved ? 'bookmark' : 'bookmark-outline',
             activeIcon: 'bookmark',
-            label: isSaved ? 'Saved' : 'Save',
+            label: savePending ? 'Updating Saved' : isSaved ? 'Saved' : 'Save',
+            busy: savePending,
             accessibilityHint: onSaveLongPress
               ? 'Tap to save. Long-press to file into a collection.'
               : undefined,

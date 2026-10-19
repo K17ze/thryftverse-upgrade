@@ -5,7 +5,7 @@ import {
   StyleSheet,
   Pressable,
   ActivityIndicator } from 'react-native';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -198,7 +198,7 @@ export function VoiceTranscriptionPanel({
           <AppIcon name="info" size={IconSize.xs} color={colors.textMuted} />
           <Text style={styles.mutedText}>Transcription not available for this audio format</Text>
         </View>
-        <Pressable onPress={handleCollapse} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close transcript">
+        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel="Close transcript">
           <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -212,7 +212,7 @@ export function VoiceTranscriptionPanel({
           <AppIcon name="alert" size={IconSize.xs} color={colors.dangerText} />
           <Text style={styles.errorText} numberOfLines={2}>{error ?? 'Transcription failed'}</Text>
         </View>
-        <Pressable onPress={handleCollapse} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close transcript">
+        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel="Close transcript">
           <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -230,7 +230,7 @@ export function VoiceTranscriptionPanel({
           <Pressable onPress={handleRetry} style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry transcription">
             <Text style={styles.retryText}>Retry</Text>
           </Pressable>
-          <Pressable onPress={handleCollapse} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close transcript">
+          <Pressable onPress={handleCollapse} hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close transcript">
             <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
           </Pressable>
         </View>
@@ -247,7 +247,7 @@ export function VoiceTranscriptionPanel({
             {state === 'requesting' ? 'Requesting transcript…' : 'Transcribing audio…'}
           </Text>
         </View>
-        <Pressable onPress={handleCollapse} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close transcript">
+        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel="Close transcript">
           <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -266,7 +266,7 @@ export function VoiceTranscriptionPanel({
         <Pressable
           onPress={() => handleRate('good')}
           style={[styles.rateBtn, userRating === 'good' && styles.rateBtnActive]}
-          hitSlop={8}
+          hitSlop={{ top: HitSlop.around(IconSize.xs), bottom: HitSlop.around(IconSize.xs), left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel="Mark transcription as accurate"
         >
@@ -279,7 +279,7 @@ export function VoiceTranscriptionPanel({
         <Pressable
           onPress={() => handleRate('bad')}
           style={[styles.rateBtn, userRating === 'bad' && styles.rateBtnActive]}
-          hitSlop={8}
+          hitSlop={{ top: HitSlop.around(IconSize.xs), bottom: HitSlop.around(IconSize.xs), left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel="Mark transcription as inaccurate"
         >
@@ -289,7 +289,7 @@ export function VoiceTranscriptionPanel({
             color={userRating === 'bad' ? colors.dangerText : colors.textMuted}
           />
         </Pressable>
-        <Pressable onPress={handleCollapse} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close transcript">
+        <Pressable onPress={handleCollapse} hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close transcript">
           <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>
       </View>
@@ -303,7 +303,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xs,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       alignSelf: 'flex-start' },
     triggerText: {
       fontSize: TypographyV2.meta.size,
@@ -327,12 +327,12 @@ const createStyles = (colors: ThemeColors) =>
       gap: Space.xs + 1 },
     textWrap: {
       flex: 1,
-      gap: 2 },
+      gap: Space.xxs },
     transcriptText: {
       fontSize: TypographyV2.metaCopy.size,
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textPrimary,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+      lineHeight: TypographyV2.metaCopy.lineHeight },
     derivedLabel: {
       fontSize: TypographyV2.meta.size - 1,
       fontFamily: TypographyV2.body.fontFamily,
@@ -359,7 +359,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: Space.xs },
     retryBtn: {
       paddingHorizontal: Space.sm,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       borderRadius: Radius.full,
       backgroundColor: colors.surfaceElevated },
     retryText: {

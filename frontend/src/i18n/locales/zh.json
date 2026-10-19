@@ -73,6 +73,11 @@
     }
   },
   "home": {
+    "context": {
+      "priceDrop": "已降价",
+      "sizeMatch": "尺码 {{size}}",
+      "following": "关注中"
+    },
     "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "为你推荐",
@@ -1347,6 +1352,13 @@
     }
   },
   "conversationalSearch": {
+    "assistant": {
+      "noMatch": "我没能从中提取到具体关键词。试试描述单品、品牌、尺码或价格范围——例如“50 英镑以内的 vintage Levi's 牛仔”。",
+      "matched": "我匹配到这些关键词：\n{{summary}}\n\n点击“{{action}}”查看结果，或在下方继续细化。"
+    },
+    "summary": {
+      "none": "未匹配到具体关键词"
+    },
     "header": {
       "title": "向 Thryftverse 提问"
     },
@@ -1928,28 +1940,28 @@
   },
   "creator": {
     "effects": {
-      "title": "效果",
-      "closeHint": "关闭效果面板",
-      "done": "完成",
-      "doneHint": "关闭效果面板",
-      "styleEntry": "风格效果",
-      "styleEntryHint": "浏览照片效果",
-      "rail": "滤镜预设",
-      "railHint": "左右滑动可浏览滤镜。按住可与原图对比。",
-      "intensity": "滤镜强度",
-      "intensityHint": "调整滤镜强度",
-      "none": "无滤镜",
-      "noneHint": "移除已应用的滤镜",
-      "thumbLabel": "{{name}}滤镜预览",
-      "thumbHint": "为你的照片应用{{name}}滤镜",
-      "auto": "自动",
-      "applied": "已应用",
-      "autoLabel": "自动色彩校正",
-      "autoRemoveHint": "移除自动色彩校正",
-      "autoApplyHint": "一键应用色彩校正",
-      "empty": "选择一张照片"
-    },
-    "adjust": {
+     "title": "效果",
+     "closeHint": "关闭效果面板",
+     "done": "完成",
+     "doneHint": "关闭效果面板",
+     "styleEntry": "风格效果",
+     "styleEntryHint": "浏览照片效果",
+     "rail": "滤镜预设",
+     "railHint": "左右滑动可浏览滤镜。按住可与原图对比。",
+     "intensity": "滤镜强度",
+     "intensityHint": "调整滤镜强度",
+     "none": "无滤镜",
+     "noneHint": "移除已应用的滤镜",
+     "thumbLabel": "{{name}}滤镜预览",
+     "thumbHint": "为你的照片应用{{name}}滤镜",
+     "auto": "自动",
+     "applied": "已应用",
+     "autoLabel": "自动色彩校正",
+     "autoRemoveHint": "移除自动色彩校正",
+     "autoApplyHint": "一键应用色彩校正",
+     "empty": "选择一张照片"
+  },
+   "adjust": {
       "exposure": "曝光",
       "contrast": "对比度",
       "saturation": "饱和度",
@@ -2089,6 +2101,12 @@
       "sessionExpired": "您已退出——您的会话已过期。请重新登录以继续。",
       "dismissError": "忽略错误",
       "dismissErrorHint": "清除登录错误，以便你重新尝试。"
+    },
+    "landing": {
+      "headline": "转售遇见投资。",
+      "support": "独立卖家、实时拍卖与共享所有权。",
+      "devBypass": "开发者登录（seed_u1）",
+      "devBypassHint": "使用预置的开发者账户登录，用于界面测试"
     },
     "legal": {
       "terms": "条款",

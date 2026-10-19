@@ -23,6 +23,7 @@ import { ProfileLookTile } from '../components/profile/ProfileLookTile';
 import { ProfileReviewRow } from '../components/profile/ProfileReviews';
 import { type TabKey } from '../components/profile/ProfileTabRail';
 import { OfflineBanner } from '../components/OfflineBanner';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { track } from '../analytics';
 import {
   useUserProfileData,
@@ -54,6 +55,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   const { colors, isDark } = useAppTheme();
   const { width: screenWidth } = useWindowDimensions();
   const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('profile');
 
   const [activeTab, setActiveTab] = useState<UserProfileTab>('Listings');
   const [shopSegment, setShopSegment] = useState<UserProfileShopSegment>('forsale');
@@ -78,7 +80,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   }, [userId, currentUserId]);
 
   // Data lifecycle: profile aggregate + tab-scoped infinite queries, seller
-  // trust, highlights, focus-refetch, readiness milestones, and every
+  // trust, focus-refetch, readiness milestones, and every
   // derived display field / list projection.
   const {
     activeQuery,
@@ -96,7 +98,6 @@ export default function UserProfileScreen({ navigation, route }: Props) {
     awayState,
     traderDisclosure,
     storefrontSummary,
-    highlights,
     activeCount,
     soldCount,
     lookCount,
@@ -184,8 +185,10 @@ export default function UserProfileScreen({ navigation, route }: Props) {
     refetchReviews,
   });
 
-  // Responsive geometry
-  const cardWidth = useMemo(() => (screenWidth - Space.md * 2 - GRID_GAP * (SHOP_COLS - 1)) / SHOP_COLS, [screenWidth]);
+  // Responsive geometry — the shop grid is edge-to-edge (Depop mosaic: the
+  // inventory is the colour, page margins would read as a grey frame around
+  // it). Looks keep the standard page inset.
+  const cardWidth = useMemo(() => (screenWidth - GRID_GAP * (SHOP_COLS - 1)) / SHOP_COLS, [screenWidth]);
   const cardHeight = cardWidth * CARD_ASPECT;
   const lookTileWidth = useMemo(() => (screenWidth - Space.md * 2 - LOOK_GAP * (LOOK_COLS - 1)) / LOOK_COLS, [screenWidth]);
   const lookTileHeight = lookTileWidth * (4 / 3);
@@ -230,12 +233,11 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   const isBlocked = viewer?.isBlocked ?? false;
   const isMuted = viewer?.isMuted ?? false;
   const isRestricted = viewer?.isRestricted ?? false;
-  const canMessage = viewer?.canMessage ?? false;
 
   // State labels - rendered by ProfileStates subcomponents:
   // "Profile unavailable" (ProfileUnavailableState)
   // "You've been blocked" (ProfileBlockedState)
-  // canMessage gates the Message button (ProfileHero)
+  // viewer.canMessage gates the Message button inside ProfileHero
 
   // -----------------------------------------------------------------------
   // CONDITIONAL RENDERS - loading, error, unavailable, blocked
@@ -262,10 +264,10 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   const gridGap = activeTab === 'Listings' ? GRID_GAP : LOOK_GAP;
 
   const tabs: { key: TabKey; label: string; count?: number }[] = [
-    { key: 'Listings', label: 'Listings', count: activeCount + soldCount },
-    { key: 'Looks', label: 'Looks', count: lookCount },
-    { key: 'About', label: 'About' },
-    ...(reviewCount > 0 ? [{ key: 'Reviews' as const, label: 'Reviews', count: reviewCount }] : []),
+    { key: 'Listings', label: t('tabs.listings'), count: activeCount + soldCount },
+    { key: 'Looks', label: t('tabs.looks'), count: lookCount },
+    { key: 'About', label: t('tabs.about') },
+    ...(reviewCount > 0 ? [{ key: 'Reviews' as const, label: t('tabs.reviews'), count: reviewCount }] : []),
   ];
 
   const listHeader = (
@@ -284,7 +286,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
       traderDisclosure={traderDisclosure}
       awayState={awayState}
       storefrontSummary={storefrontSummary}
-      highlights={highlights}
+
       shopRailItems={shopRailItems}
       followPending={followPending}
       isBlocked={isBlocked}
@@ -301,9 +303,6 @@ export default function UserProfileScreen({ navigation, route }: Props) {
       onTabChange={setActiveTab}
       onSegmentChange={setShopSegment}
       onTabRailLayout={onTabRailLayout}
-      onOpenHighlight={(highlightId) => {
-        navigation.navigate('PosterHighlightViewer', { highlightId });
-      }}
       onPressShopItem={(id) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: id, sourceSurface: 'UserProfileShopRail' })}
     />
   );
@@ -375,6 +374,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
         emptyContent={listEmpty}
         numColumns={numColumns}
         gridGap={gridGap}
+        gridPaddingH={activeTab === 'Listings' ? 0 : Space.md}
         cellWidth={cardWidth}
         currentDestination={currentDestination}
         reducedMotion={reducedMotion}

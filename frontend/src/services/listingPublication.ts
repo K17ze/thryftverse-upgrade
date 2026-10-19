@@ -29,6 +29,10 @@ export interface PublicationContext {
   uploadedFinalizationByAssetId: Record<string, string>;
   attachedAssetIds: string[];
   coverImageUrl?: string;
+  /** The status the create response committed — 'risk_pending' when the
+   *  publish was held by risk/moderation, so callers render an honest
+   *  "under review" state instead of claiming "live". */
+  listingStatus?: string;
   lastError?: string;
 }
 
@@ -46,6 +50,22 @@ export interface PublicationInput {
   originalPriceGbp?: number;
   shippingMethod?: string;
   shippingPayer?: string;
+  /** Seller-declared offer floor (% of list price) — POST /listings accepts
+   *  it; omitting it must never fabricate a floor. */
+  minOfferPct?: number | null;
+  /** Sustainability inputs — real listings columns. */
+  materialComposition?: string;
+  weightKg?: number;
+  /** Structured per-category attributes (R30/R31 registry-validated). */
+  attributes?: Record<string, string | number | boolean>;
+  /** Status requested on create — 'active' (default) for publish, 'draft'
+   *  for server-side draft saves. The committed status can still differ
+   *  (e.g. 'risk_pending'); the response status is authoritative. */
+  targetStatus?: 'active' | 'draft';
+  /** Drafts may legitimately have no media — a create with no photos is
+   *  valid while status stays 'draft'. Publish keeps requiring a verified
+   *  cover. Only honoured when `targetStatus === 'draft'`. */
+  allowNoMedia?: boolean;
   sellerId: string;
   existingRecovery?: PublicationContext | null;
   onStageChange?: (stage: PublicationStage) => void;
@@ -54,6 +74,8 @@ export interface PublicationInput {
 export interface PublicationResult {
   ok: boolean;
   listingId?: string;
+  /** Server-committed listing status (when the create round-trip ran). */
+  status?: string;
   error?: string;
   context: PublicationContext;
 }
@@ -194,14 +216,15 @@ export async function executePublication(
       (m) => m.source === 'local' && !ctx.uploadedMediaByAssetId[m.id]
     );
     if (unresolvedLocals.length > 0) {
-      return fail(`${unresolvedLocals.length} upload(s) failed. Tap Publish to retry.`);
+      return fail(`${unresolvedLocals.length} upload(s) failed. Try again to finish saving.`);
     }
 
     const uploadedUrls: string[] = resolvedMedia
       .map((m) => ctx.uploadedMediaByAssetId[m.id] || m.publicUrl)
       .filter((u): u is string => !!u && !isLocalUri(u));
 
-    if (uploadedUrls.length === 0) {
+    const noMediaAllowed = input.targetStatus === 'draft' && input.allowNoMedia === true;
+    if (uploadedUrls.length === 0 && !noMediaAllowed) {
       return fail('No media uploaded successfully.');
     }
 
@@ -220,10 +243,10 @@ export async function executePublication(
     const coverFinalizationId = coverMedia
       ? ctx.uploadedFinalizationByAssetId[coverMedia.id]
       : undefined;
-    if (!coverImage || !coverFinalizationId) {
+    if (!noMediaAllowed && (!coverImage || !coverFinalizationId)) {
       return fail('A verified cover image is required to publish.');
     }
-    ctx.coverImageUrl = coverImage;
+    if (coverImage) ctx.coverImageUrl = coverImage;
 
     // 2. Create the listing — skipped entirely when a previous attempt
     //    already created it (idempotent resume).
@@ -240,7 +263,7 @@ export async function executePublication(
         priceGbp: input.priceGbp,
         imageUrl: coverImage,
         coverFinalizationId,
-        status: 'active',
+        status: input.targetStatus ?? 'active',
         category: input.category,
         subcategory: input.subcategory,
         brand: input.brand,
@@ -249,12 +272,19 @@ export async function executePublication(
         originalPriceGbp: input.originalPriceGbp,
         shippingMethod: input.shippingMethod,
         shippingPayer: input.shippingPayer,
+        minOfferPct: input.minOfferPct,
+        materialComposition: input.materialComposition,
+        weightKg: input.weightKg,
+        attributes: input.attributes,
       };
 
       try {
-        await createListingOnApi(listingBody);
+        const created = await createListingOnApi(listingBody);
         ctx.listingCreated = true;
         ctx.offlineQueued = false;
+        // The committed status is the truth — a held publish lands
+        // 'risk_pending', not the requested 'active'.
+        ctx.listingStatus = created.status;
       } catch (e) {
         if (isOfflineQueuedError(e)) {
           ctx.offlineQueued = true;
@@ -307,7 +337,7 @@ export async function executePublication(
     }
 
     setStage('completed');
-    return { ok: true, listingId: ctx.listingId, context: ctx };
+    return { ok: true, listingId: ctx.listingId, status: ctx.listingStatus, context: ctx };
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : 'Publishing failed — try again.';
     return fail(msg);

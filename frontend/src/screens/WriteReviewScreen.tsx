@@ -10,7 +10,7 @@ import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useToast } from '../context/ToastContext';
-import { Space, Radius, Stroke } from '../theme/designTokens';
+import { Space, Radius, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppButton } from '../components/ui/AppButton';
@@ -386,7 +386,7 @@ export default function WriteReviewScreen() {
                         <Pressable
                           style={styles.photoRemoveBtn}
                           onPress={() => handleRemovePhoto(index)}
-                          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                          hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
                           accessibilityRole="button"
                           accessibilityLabel={`Remove photo ${index + 1}`}
                         >
@@ -472,7 +472,7 @@ function createStyles(colors: ThemeColors) {
     borderRadius: Radius.md },
   orderInfo: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   orderTitle: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

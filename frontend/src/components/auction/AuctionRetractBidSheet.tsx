@@ -1,19 +1,32 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { BottomSheet } from '../BottomSheet';
 import { Headline } from '../ui/Text';
 import { AppButton } from '../ui/AppButton';
-import { Space, FontFamily, Radius } from '../../theme/designTokens';
+import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { AuctionBidActivity, BidRetractionReason } from '../../services/marketApi';
+import { useAuctionBidTerms } from './AuctionBidTermsContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
-const REASONS: { value: BidRetractionReason; label: string }[] = [
-  { value: 'wrong_amount', label: 'I entered the wrong amount' },
-  { value: 'description_changed', label: 'The description changed significantly' },
-  { value: 'seller_unreachable', label: 'I can’t reach the seller' },
+/** Fallback order when the bid-terms read hasn't landed — mirrors the
+ *  platform's three legitimate retraction reasons. When the server answers,
+ *  its `allowedReasons` is the rendered set, so a policy change can't leave
+ *  the sheet offering a reason the route will refuse. */
+const FALLBACK_REASONS: BidRetractionReason[] = [
+  'wrong_amount',
+  'description_changed',
+  'seller_unreachable',
 ];
+
+const REASON_LABEL_KEY: Record<BidRetractionReason, string> = {
+  wrong_amount: 'auction.retract.reason.wrongAmount',
+  description_changed: 'auction.retract.reason.descriptionChanged',
+  seller_unreachable: 'auction.retract.reason.sellerUnreachable',
+};
 
 interface Props {
   /** Non-null opens the sheet against that bid. */
@@ -43,7 +56,28 @@ export function AuctionRetractBidSheet({
   onConfirm,
 }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
+  const bidTerms = useAuctionBidTerms();
   const [reason, setReason] = React.useState<BidRetractionReason | null>(null);
+
+  // The server's allowed set wins; unknown future codes fall back to the
+  // humanised wire value so a new reason never renders as a blank radio.
+  const allowedReasons =
+    bidTerms?.retraction.allowedReasons?.length
+      ? bidTerms.retraction.allowedReasons
+      : FALLBACK_REASONS;
+  const reasonLabel = (value: BidRetractionReason): string => {
+    const key = REASON_LABEL_KEY[value];
+    if (!key) return value.replace(/_/g, ' ');
+    const translated = t(key);
+    return translated === key ? value.replace(/_/g, ' ') : translated;
+  };
+  const policyLine = bidTerms
+    ? t('auction.retract.policy', {
+        minutes: bidTerms.retraction.recentBidMinutes,
+        hours: bidTerms.retraction.closeWindowHours,
+      })
+    : null;
 
   // A fresh target starts unchosen — the radio group can't carry a
   // stale reason across bids.
@@ -65,29 +99,33 @@ export function AuctionRetractBidSheet({
     >
       {bid ? (
         <View style={styles.container}>
-          <Headline style={styles.title}>Retract your bid</Headline>
+          <Headline style={styles.title}>{t('auction.retract.title')}</Headline>
           <Text style={[styles.body, { color: colors.textSecondary }]}>
-            Retracting withdraws{' '}
+            {t('auction.retract.bodyPrefix')}{' '}
             <Text style={{ color: colors.textPrimary, fontFamily: FontFamily.semibold }}>
-              all your bids
+              {t('auction.retract.bodyEmphasis')}
             </Text>{' '}
-            on this auction — including this {formatFromFiat(bid.amountGbp, 'GBP')} bid.
-            Bids are binding; retract only for a genuine reason.
+            {t('auction.retract.bodySuffix', {
+              amount: formatFromFiat(bid.amountGbp, 'GBP'),
+            })}
           </Text>
 
-          <Text style={[styles.reasonLegend, { color: colors.textSecondary }]}>Reason</Text>
-          <View accessibilityRole="radiogroup" accessibilityLabel="Retraction reason">
-            {REASONS.map((option) => {
-              const selected = reason === option.value;
+          <Text style={[styles.reasonLegend, { color: colors.textSecondary }]}>
+            {t('auction.retract.reasonLegend')}
+          </Text>
+          <View accessibilityRole="radiogroup" accessibilityLabel={t('auction.retract.reasonLegend')}>
+            {allowedReasons.map((value) => {
+              const label = reasonLabel(value);
+              const selected = reason === value;
               return (
                 <Pressable
-                  key={option.value}
-                  onPress={() => setReason(option.value)}
+                  key={value}
+                  onPress={() => setReason(value)}
                   disabled={pending}
                   style={styles.reasonRow}
                   accessibilityRole="radio"
                   accessibilityState={{ selected, disabled: pending }}
-                  accessibilityLabel={option.label}
+                  accessibilityLabel={label}
                 >
                   <View
                     style={[
@@ -100,39 +138,47 @@ export function AuctionRetractBidSheet({
                     ) : null}
                   </View>
                   <Text style={[styles.reasonLabel, { color: colors.textPrimary }]}>
-                    {option.label}
+                    {label}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
 
+          {/* Policy footnote — rendered from the server's own constants so
+              the stated window can never drift from the enforced one. */}
+          {policyLine ? (
+            <Text style={[styles.policyLine, { color: colors.textMuted }]}>
+              {policyLine}
+            </Text>
+          ) : null}
+
           {error ? (
             <View style={styles.errorRow} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              <Ionicons name="alert-circle-outline" size={14} color={colors.dangerText} />
+              <AppIcon name="alert-circle-outline" size={IconSize.xs} color="dangerText" />
               <Text style={[styles.errorText, { color: colors.dangerText }]}>{error}</Text>
             </View>
           ) : null}
 
           <View style={styles.actions}>
             <AppButton
-              title="Retract bids"
+              title={t('auction.retract.confirmCta')}
               onPress={() => reason != null && onConfirm(reason)}
               variant="danger"
               size="lg"
               disabled={reason == null || pending}
               loading={pending}
-              accessibilityLabel="Retract bids"
-              accessibilityHint="Withdraws all of your bids on this auction"
+              accessibilityLabel={t('auction.retract.confirmCta')}
+              accessibilityHint={t('auction.retract.confirmHint')}
             />
             <AppButton
-              title="Keep bid"
+              title={t('auction.retract.keepCta')}
               onPress={handleDismiss}
               variant="ghost"
               size="md"
               disabled={pending}
-              accessibilityLabel="Keep bid"
-              accessibilityHint="Cancels this action and keeps your bid"
+              accessibilityLabel={t('auction.retract.keepCta')}
+              accessibilityHint={t('auction.retract.keepHint')}
             />
           </View>
         </View>
@@ -169,13 +215,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.md,
     paddingVertical: Space.sm + 2,
-    minHeight: 44,
+    minHeight: Control.row,
   },
   radioOuter: {
     width: 20,
     height: 20,
     borderRadius: Radius.full,
-    borderWidth: 1.5,
+    // A control outline is Stroke.standard (1pt), not 1.5pt: 1.5 belongs to no stroke
+    // grammar here, and a radio ring drawn at 1.5 against a 1pt field outline two
+    // rows away is the kind of small inconsistency that makes an interface read as
+    // assembled rather than designed.
+    borderWidth: Stroke.standard,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -201,6 +251,12 @@ const styles = StyleSheet.create({
     lineHeight: TypographyV2.label.lineHeight,
     fontFamily: FontFamily.regular,
     flex: 1,
+  },
+  policyLine: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.regular,
+    marginTop: Space.sm,
   },
   actions: {
     marginTop: 'auto',

@@ -1,7 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { ApiRequestError, fetchJson } from '../../../lib/apiClient';
-import { finalizePresignedMedia, MediaProcessingError, publishedMediaUrl, waitForPublishableMedia } from '../../../services/mediaUpload';
+import { finalizePresignedMedia, MediaPollTimeoutError, MediaProcessingError, publishedMediaUrl, waitForPublishableMedia } from '../../../services/mediaUpload';
 import { putFile } from '../../../platform/media/nativeUploadTransport';
 import { createStableId } from '../../../utils/createStableId';
 import { detectMimeType, deriveFileName } from './MimeDetector';
@@ -10,6 +10,7 @@ import { MultipartUploader, UploadContractError } from './MultipartUploader';
 import type { MultipartCompleteResult } from './MultipartUploader';
 import type { UploadJobStore } from './UploadJobStore';
 import type {
+  UploadErrorCode,
   UploadEvent,
   UploadEventListener,
   UploadJob,
@@ -54,6 +55,45 @@ interface UploadAttemptResult {
   mediaAssetId?: string;
   uploadedBytes?: number;
   error?: string;
+  /** Typed cause paired with `error` — see {@link UploadErrorCode}. */
+  errorCode?: UploadErrorCode;
+}
+
+/**
+ * Map an upload failure to its typed {@link UploadErrorCode} —
+ * the client-side mirror of `media_processor`'s recovered error
+ * constants. Typed checks (instanceof / HTTP status) win over message
+ * inspection; a message sniff is only the last resort for plain `Error`s
+ * thrown by the XHR transport, and anything unrecognised fails closed as
+ * `unknown` rather than guessing.
+ */
+export function classifyUploadError(err: unknown): UploadErrorCode {
+  if (err instanceof MediaProcessingError) return 'processing';
+  if (err instanceof MediaPollTimeoutError) return 'timeout';
+  if (err instanceof UploadContractError) return 'contract';
+  if (err instanceof ApiRequestError) {
+    const status = err.status;
+    if (status === undefined) {
+      return /offline/i.test(err.message) ? 'offline' : 'network';
+    }
+    if (status === 408) return 'timeout';
+    if (status === 429 || status >= 500) return 'server';
+    if (status >= 400 && status < 500) return 'client';
+    return 'unknown';
+  }
+  if (typeof err === 'object' && err !== null
+    && (err as { name?: string }).name === 'AbortError') {
+    return 'aborted';
+  }
+  if (err instanceof Error) {
+    if (err.message === 'Aborted') return 'aborted';
+    if (/timed?\s?out/i.test(err.message)) return 'timeout';
+    if (/could not determine file size|inaccessible/i.test(err.message)) {
+      return 'missing_file';
+    }
+    if (/network/i.test(err.message)) return 'network';
+  }
+  return 'unknown';
 }
 
 /**
@@ -124,6 +164,10 @@ export class UploadManager {
    *  (as opposed to a user pause or cancel). `processJob` consults this so
    *  the unwinding attempt leaves the job 'queued' instead of 'failed'. */
   private readonly offlineAborted = new Set<string>();
+  /** Job ids currently inside a bounded retry-backoff sleep. A scheduled
+   *  wait between attempts is not a stall — `checkStalledJobs` skips these
+   *  so a healthy retry is never misreported as a frozen upload. */
+  private readonly retryBackoff = new Set<string>();
   /** In-flight `queueUpload` calls keyed by the dedup tuple — closes the
    *  async gap between the existing-job check and job insertion. */
   private readonly pendingEnqueues = new Map<string, Promise<string>>();
@@ -201,16 +245,22 @@ export class UploadManager {
           progress: 0,
           remoteUrl: undefined,
           error: undefined,
+          errorCode: undefined,
           retries: 0,
         });
         void this.processQueue();
         return existingJob.id;
       }
-      // If the existing job is in a terminal state, re-queue it.
-      if (existingJob.status === 'failed' || existingJob.status === 'paused') {
+      // If the existing job is in a terminal state, re-queue it. A
+      // `cancelled` row survives only when the removal write failed —
+      // a fresh queueUpload for the same asset is new intent and
+      // supersedes the old cancellation.
+      if (existingJob.status === 'failed' || existingJob.status === 'paused'
+        || existingJob.status === 'cancelled') {
         await this.persistState(existingJob.id, {
           status: 'queued',
           error: undefined,
+          errorCode: undefined,
           retries: 0,
         });
         void this.processQueue();
@@ -291,8 +341,16 @@ export class UploadManager {
         this.offlineAborted.add(jobId);
         controller.abort();
         const job = this.jobsCache.get(jobId);
-        if (job && job.status !== 'completed' && job.status !== 'failed') {
-          void this.persistState(jobId, { status: 'queued', error: undefined });
+        // Terminal jobs stay settled and 'paused' is user intent — a
+        // connectivity drop must never rewrite either into 'queued',
+        // which would silently resurrect them on reconnect.
+        if (job && job.status !== 'completed' && job.status !== 'failed'
+          && job.status !== 'paused' && job.status !== 'cancelled') {
+          void this.persistState(jobId, {
+            status: 'queued',
+            error: undefined,
+            errorCode: undefined,
+          });
         }
       }
       return;
@@ -322,9 +380,20 @@ export class UploadManager {
     }
   }
 
-  /** Pause a specific job. Aborts an in-flight upload if present. */
+  /**
+   * Pause a specific job. Aborts an in-flight upload if present.
+   * Terminal jobs (`completed`/`failed`) cannot be paused — flipping a
+   * settled job back to 'paused' fabricates pending work that does not
+   * exist. Re-queueing is the only legal transition out of a terminal
+   * state (see `retryJob` / `resumeJob`).
+   */
   pauseJob(jobId: string): void {
     const controller = this.activeUploads.get(jobId);
+    const current = this.jobsCache.get(jobId);
+    if (current && (current.status === 'completed' || current.status === 'failed'
+      || current.status === 'cancelled')) {
+      return;
+    }
     // Abort but do NOT delete the entry — the owning processJob removes it
     // in its `finally`. Deleting here opens a window where resumeJob's
     // `activeUploads.has` guard passes while the first attempt is still
@@ -348,24 +417,50 @@ export class UploadManager {
       this.jobsCache.set(jobId, { ...current, session });
       await this.jobStore.updateJob(jobId, { session });
     }
-    await this.persistState(jobId, { status: 'queued', error: undefined });
+    await this.persistState(jobId, {
+      status: 'queued',
+      error: undefined,
+      errorCode: undefined,
+    });
     void this.processQueue();
   }
 
-  /** Cancel a job: abort any in-flight upload, abort multipart session, and remove from the store. */
+  /**
+   * Cancel a job: abort any in-flight upload, abort multipart session, and
+   * remove from the store. Emits `jobCancelled` so subscribers observe an
+   * explicit `Cancelled` transition (media_processor StateTag parity)
+   * rather than a silent disappearance.
+   *
+   * The `cancelled` tag is persisted BEFORE the removal write: the store
+   * swallows AsyncStorage failures, so a failed remove would otherwise
+   * leave the last live status (e.g. 'uploading') on disk — which the
+   * next launch's rehydration would revive as 'queued'. A terminal
+   * `cancelled` row can never resurrect; if it survives, retention
+   * purges it like any other settled job.
+   */
   async cancelJob(jobId: string): Promise<void> {
+    await this.hydrate();
     const controller = this.activeUploads.get(jobId);
     // Same contract as pauseJob — abort in place; processJob's finally
     // owns the removal so a concurrent resume can never double-drive.
     if (controller) controller.abort();
-    // Abort the multipart session if one exists.
     const job = this.jobsCache.get(jobId);
-    if (job?.session) {
-      await this.multipartUploader.abort(job.session, job.localPath);
+    // Persist the terminal marker unconditionally — the row may exist on
+    // disk without being in the hydrated cache, and updateJob is a no-op
+    // when no row exists at all.
+    await this.jobStore.updateJob(jobId, { status: 'cancelled' });
+    const snapshot = job
+      ? { ...job, status: 'cancelled' as const, updatedAt: Date.now() }
+      : undefined;
+    if (snapshot) this.jobsCache.set(jobId, snapshot);
+    // Abort the multipart session if one exists.
+    if (snapshot?.session) {
+      await this.multipartUploader.abort(snapshot.session, snapshot.localPath);
     }
     this.jobsCache.delete(jobId);
     this.clearThroughput(jobId);
     await this.jobStore.removeJob(jobId);
+    if (snapshot) this.emit({ type: 'jobCancelled', job: snapshot });
   }
 
   /** Retry a failed job: reset retry counter and re-queue. */
@@ -377,6 +472,7 @@ export class UploadManager {
       status: 'queued',
       retries: 0,
       error: undefined,
+      errorCode: undefined,
     });
     void this.processQueue();
   }
@@ -399,7 +495,11 @@ export class UploadManager {
         job.status === 'uploading' || job.status === 'initiating'
         || job.status === 'stalled' || job.status === 'confirming'
       )) {
-        await this.persistState(job.id, { status: 'queued', error: undefined });
+        await this.persistState(job.id, {
+          status: 'queued',
+          error: undefined,
+          errorCode: undefined,
+        });
       }
     }
     await this.processQueue();
@@ -439,7 +539,11 @@ export class UploadManager {
       if (this.activeUploads.has(job.id) || !recoverable.includes(job.status)) continue;
       resumedCount += 1;
       if (job.status !== 'queued') {
-        await this.persistState(job.id, { status: 'queued', error: undefined });
+        await this.persistState(job.id, {
+          status: 'queued',
+          error: undefined,
+          errorCode: undefined,
+        });
       }
     }
     await this.processQueue();
@@ -459,7 +563,17 @@ export class UploadManager {
     for (const [jobId, controller] of this.activeUploads) {
       this.offlineAborted.add(jobId);
       controller.abort();
-      void this.persistState(jobId, { status: 'queued', error: undefined });
+      // Same guard as setOnline: teardown must not resurrect terminal or
+      // user-paused jobs into 'queued'.
+      const job = this.jobsCache.get(jobId);
+      if (job && job.status !== 'completed' && job.status !== 'failed'
+        && job.status !== 'paused' && job.status !== 'cancelled') {
+        void this.persistState(jobId, {
+          status: 'queued',
+          error: undefined,
+          errorCode: undefined,
+        });
+      }
     }
   }
 
@@ -475,7 +589,8 @@ export class UploadManager {
           const cutoff = Date.now() - TERMINAL_JOB_RETENTION_MS;
           for (const job of jobs) {
             if (
-              (job.status === 'completed' || job.status === 'failed')
+              (job.status === 'completed' || job.status === 'failed'
+                || job.status === 'cancelled')
               && job.updatedAt < cutoff
             ) {
               void this.jobStore.removeJob(job.id);
@@ -491,9 +606,14 @@ export class UploadManager {
     await this.hydrationPromise;
   }
 
-  /** True when every job for a project is in the `completed` state. */
+  /**
+   * True when every job for a project is in the `completed` state.
+   * `cancelled` rows (survivors of a failed removal write) are excluded —
+   * dropped work is not pending work and must not pin "complete" false.
+   */
   async isProjectComplete(projectId: string): Promise<boolean> {
-    const jobs = await this.getJobs(projectId);
+    const jobs = (await this.getJobs(projectId))
+      .filter((j) => j.status !== 'cancelled');
     if (jobs.length === 0) return true;
     return jobs.every((j) => j.status === 'completed');
   }
@@ -528,7 +648,8 @@ export class UploadManager {
       const jobs = await this.getJobs(projectId);
       if (jobs.length === 0) return jobs;
       const allSettled = jobs.every(
-        (j) => j.status === 'completed' || j.status === 'failed' || j.status === 'paused',
+        (j) => j.status === 'completed' || j.status === 'failed'
+          || j.status === 'paused' || j.status === 'cancelled',
       );
       if (allSettled || opts?.signal?.aborted
         || (deadline !== undefined && Date.now() >= deadline)) {
@@ -558,6 +679,9 @@ export class UploadManager {
     let uploadedBytes = 0;
     let totalBytes = 0;
     for (const j of jobs) {
+      // Cancelled leftovers carry no pending bytes — excluding them keeps
+      // the aggregate fraction honest instead of pinning it below 1.
+      if (j.status === 'cancelled') continue;
       totalBytes += j.sizeBytes;
       uploadedBytes += j.progress * j.sizeBytes;
       if (j.status === 'completed') complete += 1;
@@ -582,7 +706,8 @@ export class UploadManager {
   async clearProjectJobs(projectId: string): Promise<void> {
     const jobs = await this.getJobs(projectId);
     for (const job of jobs) {
-      if (job.status === 'completed' || job.status === 'failed') {
+      if (job.status === 'completed' || job.status === 'failed'
+        || job.status === 'cancelled') {
         this.jobsCache.delete(job.id);
         await this.jobStore.removeJob(job.id);
       }
@@ -611,6 +736,7 @@ export class UploadManager {
           finalizationId: result.finalizationId,
           mediaAssetId: result.mediaAssetId,
           error: undefined,
+          errorCode: undefined,
         });
         const done = this.jobsCache.get(job.id);
         if (done) this.emit({ type: 'jobComplete', job: done });
@@ -628,17 +754,25 @@ export class UploadManager {
         if (
           controller.signal.aborted ||
           current?.status === 'paused' ||
+          current?.status === 'cancelled' ||
           this.offlineAborted.has(job.id)
         ) {
           return;
         }
+        const code = result.errorCode ?? 'unknown';
         await this.persistState(job.id, {
           status: 'failed',
           error: result.error ?? 'Unknown upload error',
+          errorCode: code,
         });
         const failed = this.jobsCache.get(job.id);
         if (failed) {
-          this.emit({ type: 'jobFailed', job: failed, error: failed.error ?? 'Unknown upload error' });
+          this.emit({
+            type: 'jobFailed',
+            job: failed,
+            error: failed.error ?? 'Unknown upload error',
+            code: failed.errorCode ?? code,
+          });
         }
       }
     } catch (err: unknown) {
@@ -651,15 +785,21 @@ export class UploadManager {
       if (
         controller.signal.aborted ||
         current?.status === 'paused' ||
+        current?.status === 'cancelled' ||
         this.offlineAborted.has(job.id)
       ) {
         return;
       }
       const message = err instanceof Error ? err.message : 'Unknown upload error';
-      await this.persistState(job.id, { status: 'failed', error: message });
+      const code = classifyUploadError(err);
+      await this.persistState(job.id, {
+        status: 'failed',
+        error: message,
+        errorCode: code,
+      });
       const failed = this.jobsCache.get(job.id);
       if (failed) {
-        this.emit({ type: 'jobFailed', job: failed, error: message });
+        this.emit({ type: 'jobFailed', job: failed, error: message, code });
       }
     } finally {
       // Only release the slot if the map still points at THIS attempt's
@@ -687,6 +827,7 @@ export class UploadManager {
     signal: AbortSignal,
   ): Promise<UploadAttemptResult> {
     let lastError: string | undefined;
+    let lastErrorCode: UploadErrorCode | undefined;
     // Always loop from 0 to maxRetries. Using job.retries as the start
     // meant resumed jobs got fewer retries than fresh ones â€” a job that
     // had already used 3 of 5 retries would only get 2 more on resume.
@@ -694,7 +835,7 @@ export class UploadManager {
     // visibility, not for controlling the loop bound.
     for (let attempt = 0; attempt < job.maxRetries; attempt++) {
       if (signal.aborted) {
-        return { ok: false, error: 'Aborted' };
+        return { ok: false, error: 'Aborted', errorCode: 'aborted' };
       }
       // Persist retry counter for telemetry / resume visibility.
       await this.persistState(job.id, { retries: attempt });
@@ -711,27 +852,39 @@ export class UploadManager {
         );
       } catch (err: unknown) {
         if (signal.aborted) {
-          return { ok: false, error: 'Aborted' };
+          return { ok: false, error: 'Aborted', errorCode: 'aborted' };
         }
         lastError = err instanceof Error ? err.message : String(err);
+        lastErrorCode = classifyUploadError(err);
         if (err instanceof MediaProcessingError || err instanceof UploadContractError || (
           err instanceof ApiRequestError && err.status !== undefined
           && err.status >= 400 && err.status < 500
           && err.status !== 408 && err.status !== 429
         )) {
-          return { ok: false, error: lastError };
+          return { ok: false, error: lastError, errorCode: lastErrorCode };
         }
-        // If more attempts remain, back off and continue.
+        // If more attempts remain, back off and continue. The job is
+        // marked as inside a scheduled wait while sleeping so the stall
+        // detector does not misreport a healthy retry as a frozen upload.
         if (attempt < job.maxRetries - 1) {
           const delay = computeBackoff(attempt);
-          await abortableSleep(delay, signal);
+          this.retryBackoff.add(job.id);
+          try {
+            await abortableSleep(delay, signal);
+          } finally {
+            this.retryBackoff.delete(job.id);
+          }
           if (signal.aborted) {
-            return { ok: false, error: 'Aborted' };
+            return { ok: false, error: 'Aborted', errorCode: 'aborted' };
           }
         }
       }
     }
-    return { ok: false, error: lastError ?? 'Exhausted retries' };
+    return {
+      ok: false,
+      error: lastError ?? 'Exhausted retries',
+      errorCode: lastErrorCode ?? 'exhausted',
+    };
   }
 
   // â”€â”€ Single-PUT transport (retryable, real byte progress) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -1200,6 +1353,10 @@ export class UploadManager {
     const now = Date.now();
     for (const job of this.jobsCache.values()) {
       if (job.status !== 'uploading') continue;
+      // A job inside a bounded retry backoff is not stalled — it is
+      // sleeping off a scheduled wait. Flagging it would emit a false
+      // 'stalled' state the UI cannot distinguish from a dead transfer.
+      if (this.retryBackoff.has(job.id)) continue;
       const lastProgress = job.lastProgressAt ?? job.updatedAt;
       if (now - lastProgress > STALL_THRESHOLD_MS) {
         void this.persistState(job.id, { status: 'stalled' });
@@ -1222,6 +1379,10 @@ export class UploadManager {
   private async persistState(jobId: string, updates: Partial<UploadJob>): Promise<void> {
     const current = this.jobsCache.get(jobId);
     if (!current) return;
+    // `cancelled` is terminal: the only legal transition out is an
+    // explicit re-queue (queueUpload superseding a leftover row). An
+    // unwinding attempt's late persist must never overwrite the marker.
+    if (current.status === 'cancelled' && updates.status !== 'queued') return;
     const next: UploadJob = {
       ...current,
       ...updates,

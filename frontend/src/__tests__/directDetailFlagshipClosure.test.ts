@@ -36,22 +36,29 @@ describe('direct-listing-detail flagship closure (spec 04_DIRECT)', () => {
 
   // ── §1 Remove fabricated "interested" count ──
   describe('fabricated interested count', () => {
+    // The engagement line is `signalLine` in the owner layer
+    // (itemDetailDerived). It was `interestSignal` when this gate was written;
+    // the name went away with the fabricated count it used to build, so the
+    // gate reads the derivation that exists now.
+    const signalLineMatch = derived.match(/const signalLine = \(\(\) => \{[\s\S]*?\}\)\(\);/);
+
     it('does not fabricate "people interested" by adding saved-to-collection to likes', () => {
-      // The interestSignal function should not combine likes with
-      // isItemSavedAnywhere to fabricate a higher "people interested"
-      // count. It should only show truthful likes.
-      // interestSignal is derived in the owner layer (itemDetailDerived),
-      // not the orchestrator.
-      const interestSignalMatch = derived.match(/const interestSignal = \([\s\S]*?\}\)\(\);/);
-      expect(interestSignalMatch).toBeTruthy();
-      expect(interestSignalMatch![0]).not.toContain('isItemSavedAnywhere');
-      expect(interestSignalMatch![0]).not.toContain('people interested');
+      expect(signalLineMatch).toBeTruthy();
+      const block = signalLineMatch![0];
+      expect(block).not.toContain('isItemSavedAnywhere');
+      // Nothing about whether the person saved the item may enter a count of
+      // other people's behaviour.
+      expect(block).not.toContain('saved');
+      expect(block).not.toContain('people interested');
     });
 
     it('only shows truthful likes from the backend', () => {
-      // Owner layer: itemDetailDerived builds the likes line.
-      expect(derived).toContain('item.likes');
-      expect(derived).toContain("like${item.likes > 1 ? 's' : ''}");
+      const block = signalLineMatch![0];
+      // Each clause states what it counts, and reads as one when the number is one.
+      expect(block).toContain('item.likes');
+      expect(block).toContain("item.likes === 1 ? '1 person likes this'");
+      expect(block).toContain('`${item.likes} people like this`');
+      expect(block).toContain("Number.isSafeInteger(item.likes)");
     });
   });
 

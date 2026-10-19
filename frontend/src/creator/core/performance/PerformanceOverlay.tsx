@@ -21,7 +21,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { Canvas, Rect, Line, Text as SkiaText, useFont } from '@shopify/react-native-skia';
 import { FrameProfiler, TARGET_FRAME_MS, type FrameMetrics } from './FrameProfiler';
-import { Radius } from '../../../theme/designTokens';
+import { Radius, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 
 // ── Constants ──────────────────────────────────────────────────────────
@@ -335,8 +335,8 @@ const styles = StyleSheet.create({
     width: OVERLAY_WIDTH,
     backgroundColor: 'rgba(0, 0, 0, 0.75)',
     borderRadius: Radius.md,
-    padding: 8,
-    gap: 4 },
+    padding: Space.sm,
+    gap: Space.xs },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase' },
   headerBtns: {
     flexDirection: 'row',
-    gap: 4 },
+    gap: Space.xs },
   miniBtn: {
     width: 22,
     height: 22,
@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
   fpsRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 4 },
+    gap: Space.xs },
   fpsValue: {
     fontSize: TypographyV2.display.size,
     fontWeight: '700',
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontWeight: '500' },
   graphContainer: {
-    marginVertical: 2,
+    marginVertical: Space.xxs,
     alignItems: 'center' },
   statsRow: {
     flexDirection: 'row',
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   statItem: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 4 },
+    gap: Space.xs },
   statLabel: {
     color: '#FFFFFF60',
     fontSize: TypographyV2.meta.size,
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontVariant: ['tabular-nums'] },
   threadRow: {
-    marginTop: 2 },
+    marginTop: Space.xxs },
   threadLabel: {
     color: '#FFFFFF50',
     fontSize: TypographyV2.meta.size,

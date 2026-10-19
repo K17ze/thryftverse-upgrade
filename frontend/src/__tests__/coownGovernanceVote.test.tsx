@@ -386,6 +386,30 @@ describe('CorporateActionVoteScreen', () => {
     expect(findByA11yLabel(renderer, 'Vote For')).toHaveLength(0);
   });
 
+  it('treats an open action past its voting deadline as closed — no ballot', async () => {
+    // Deadline honesty: the server leaves status 'open' after the deadline
+    // (nothing auto-transitions it). The screen must not render an
+    // interactive ballot for a ballot that closed by time.
+    fetchCoOwnAssetCorporateActions.mockResolvedValue([
+      makeAction({ status: 'open', votingDeadline: '2000-01-01T00:00:00Z' }),
+    ]);
+    fetchGovernanceVotes.mockResolvedValue(
+      makeVotes({
+        eligibility: {
+          eligible: false,
+          reason: 'The voting deadline has passed',
+          votingPowerUnits: 0,
+          recordDate: '2026-09-01T00:00:00Z',
+          status: 'open',
+        },
+      }),
+    );
+    const renderer = await renderAsync(React.createElement(CorporateActionVoteScreen));
+    expect(hasText(renderer, 'Voting closed')).toBe(true);
+    expect(findByA11yLabel(renderer, 'Cast vote')).toHaveLength(0);
+    expect(findByA11yLabel(renderer, 'Vote For')).toHaveLength(0);
+  });
+
   it('shows the server ineligibility reason and hides the ballot', async () => {
     fetchGovernanceVotes.mockResolvedValue(
       makeVotes({

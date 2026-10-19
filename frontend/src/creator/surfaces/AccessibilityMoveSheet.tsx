@@ -26,7 +26,7 @@ import {
   Keyboard,
   AccessibilityInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius, Typography, FontFamily, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -136,7 +136,7 @@ export function AccessibilityMoveSheet({
             accessibilityLabel="Close move sheet"
             accessibilityHint="Closes the accessibility move sheet"
             accessibilityRole="button"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
           </PressScale>
@@ -238,7 +238,7 @@ export function AccessibilityMoveSheet({
                   accessibilityLabel="Nudge up"
                   accessibilityHint={`Moves the object up by ${coarse ? 10 : 1} percent`}
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="up" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
                 </PressScale>
@@ -251,7 +251,7 @@ export function AccessibilityMoveSheet({
                   accessibilityLabel="Nudge left"
                   accessibilityHint={`Moves the object left by ${coarse ? 10 : 1} percent`}
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="back" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
                 </PressScale>
@@ -264,7 +264,7 @@ export function AccessibilityMoveSheet({
                   accessibilityLabel="Nudge right"
                   accessibilityHint={`Moves the object right by ${coarse ? 10 : 1} percent`}
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={HitSlop.around(IconSize.hero)}
                 >
                   <AppIcon name="forward" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
                 </PressScale>
@@ -277,7 +277,7 @@ export function AccessibilityMoveSheet({
                   accessibilityLabel="Nudge down"
                   accessibilityHint={`Moves the object down by ${coarse ? 10 : 1} percent`}
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="down" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
                 </PressScale>
@@ -341,7 +341,7 @@ export function AccessibilityMoveSheet({
               accessibilityLabel="Center on canvas"
               accessibilityHint="Moves the object to the center of the canvas"
               accessibilityRole="button"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 8, right: 8 }}
             >
               <AppIcon name="locate-outline" size={IconSize.md} color="textInverse" opticalCenter={true} accessible={false} />
               <Text style={[styles.centerBtnText, { color: colors.textInverse }]}>

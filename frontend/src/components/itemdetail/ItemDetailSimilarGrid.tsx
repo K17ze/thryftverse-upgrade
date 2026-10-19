@@ -26,7 +26,7 @@ export interface ItemDetailSimilarGridProps {
   itemBrand: string | null | undefined;
   itemCategory: string | null | undefined;
   formatFromFiat: FormatFromFiat;
-  onPressItem: (item: Listing, sectionKey?: string) => void;
+  onPressItem: (item: Listing, sectionKey?: string, position?: number) => void;
 }
 
 /**
@@ -60,7 +60,7 @@ export function ItemDetailSimilarGrid({
   return (
     <CommerceDetailSection label={discoveryLabel} divider variant="discovery">
       <View style={styles.moreLikeThisGrid}>
-        {similarItems.map((simItem) => {
+        {similarItems.map((simItem, simIndex) => {
           const simPriceFormatted = simItem.price != null
             ? formatFromFiat(simItem.price, DEFAULT_CURRENCY_CODE, { displayMode: 'fiat' })
             : null;
@@ -70,7 +70,7 @@ export function ItemDetailSimilarGrid({
               style={styles.moreLikeThisCard}
               scaleValue={0.98}
               hapticFeedback="light"
-              onPress={() => onPressItem(simItem, similarSection.key)}
+              onPress={() => onPressItem(simItem, similarSection.key, simIndex)}
               hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
               accessibilityRole="button"
               accessibilityLabel={`View ${simItem.title}${simPriceFormatted ? `, ${simPriceFormatted}` : ''}${simItem.brand ? `, ${simItem.brand}` : ''}`}
@@ -95,9 +95,11 @@ export function ItemDetailSimilarGrid({
                   {simItem.brand}
                 </Text>
               ) : null}
-              <Text style={[styles.moreLikeThisPrice, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={2}>
-                {simPriceFormatted}
-              </Text>
+              {simPriceFormatted ? (
+                <Text style={[styles.moreLikeThisPrice, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={2}>
+                  {simPriceFormatted}
+                </Text>
+              ) : null}
             </AnimatedPressable>
           );
         })}

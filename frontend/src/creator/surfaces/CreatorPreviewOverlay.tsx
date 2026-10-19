@@ -5,7 +5,6 @@ import {
   StyleSheet,
   useWindowDimensions,
   StatusBar,
-  ActivityIndicator,
   Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,10 +19,13 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { IconGrammar } from '../../theme/designTokens';
+import { IconGrammar, EditorCanvas } from '../../theme/designTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useCreator } from '../studio/CreatorContext';
 import { CreatorCanvas } from '../studio/CreatorCanvas';
+import { PreviewGhostLoading } from '../preview/PreviewGhostLoading';
 import { PressScale } from '../shared/CreatorAnimations';
+import { ScrimChrome } from '../shared/scrimChrome';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useConnectivity } from '../../hooks/useConnectivity';
@@ -63,6 +65,10 @@ interface BoundaryProps {
   children: ReactNode;
   onClose: () => void;
   colors: ThemeColors;
+  /** Pre-translated strings (class components can't call the t() hook). */
+  errorTitle: string;
+  goBackLabel: string;
+  goBackHint: string;
 }
 
 interface BoundaryState {
@@ -91,12 +97,13 @@ class PreviewCanvasBoundary extends Component<BoundaryProps, BoundaryState> {
 
   render() {
     if (this.state.hasError) {
-      const { colors } = this.props;
+      const { colors, errorTitle, goBackLabel, goBackHint } = this.props;
       return (
-        <View style={[styles.stateWrap, { backgroundColor: colors.background }]}>
-          <Ionicons name="alert-circle-outline" size={48} color={colors.textSecondary} />
-          <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>
-            Couldn't render preview
+        // Always-dark stage — the preview is a dark room in both themes.
+        <View style={[styles.stateWrap, { backgroundColor: EditorCanvas }]}>
+          <Ionicons name="alert-circle-outline" size={48} color={colors.scrimTextSecondary} />
+          <Text style={[styles.stateTitle, { color: colors.scrimTextPrimary }]}>
+            {errorTitle}
           </Text>
           <Pressable
             onPress={this.handleGoBack}
@@ -105,11 +112,11 @@ class PreviewCanvasBoundary extends Component<BoundaryProps, BoundaryState> {
               { backgroundColor: colors.brand, opacity: pressed ? 0.85 : 1 },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
-            accessibilityHint="Returns to the editor"
+            accessibilityLabel={goBackLabel}
+            accessibilityHint={goBackHint}
           >
             <Text style={[styles.stateActionText, { color: colors.textInverse }]}>
-              Go back
+              {goBackLabel}
             </Text>
           </Pressable>
         </View>
@@ -122,6 +129,7 @@ class PreviewCanvasBoundary extends Component<BoundaryProps, BoundaryState> {
 export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPreviewOverlayProps) {
   const { document } = useCreator();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const { spring } = useMotionConfig();
   const reduceMotion = useReducedMotion();
@@ -131,6 +139,9 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
 
   const pageCount = document.pages.length;
   const page = document.pages[pageIndex];
+  // No pages yet means the composition document is still hydrating — the
+  // ghost skeleton below fills the canvas region for that window.
+  const isPreparing = pageCount === 0;
 
   // A composition is "empty" when every page has no layers — the canvas
   // would render a blank surface, so we surface a hint instead.
@@ -241,10 +252,10 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
   ).current;
 
   const handlePublish = useCallback(() => {
-    if (isOffline) return;
+    if (isOffline || isPreparing) return;
     haptic.medium();
     onPublish();
-  }, [haptic, onPublish, isOffline]);
+  }, [haptic, onPublish, isOffline, isPreparing]);
 
   // Animated style for page transition (slide + fade)
   const pageTransitionStyle = useAnimatedStyle(() => ({
@@ -257,20 +268,9 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
 
   if (!visible) return null;
 
-  // ── Loading: composition still initialising (no pages yet) ──
-  if (pageCount === 0) {
-    return (
-      <View style={[styles.container, styles.stateWrap, { backgroundColor: colors.background }]}>
-        <StatusBar barStyle="light-content" />
-        <ActivityIndicator size="large" color={colors.brand} />
-        <Text style={[styles.stateTitle, { color: colors.textSecondary }]}>
-          Preparing preview…
-        </Text>
-      </View>
-    );
-  }
-
-  // Compute canvas dimensions to fill the screen while preserving aspect ratio
+  // Canvas fit — the same math drives the ghost skeleton and the live
+  // render, so the swap when the document hydrates is a content fill
+  // inside identical geometry, not a layout change.
   const ratio = document.canvas.aspectRatio;
   let canvasW = screenWidth;
   let canvasH = Math.floor(screenWidth / ratio);
@@ -283,43 +283,66 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
   const combinedGesture = Gesture.Race(pinchGesture, doubleTapGesture, swipeGesture);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    // Always-dark stage — the preview is a dark room in both app themes
+    // (EditorCanvas), so letterboxing and scrim chrome read consistently.
+    <View style={[styles.container, { backgroundColor: EditorCanvas }]}>
       <StatusBar barStyle="light-content" />
 
-      {/* Full-screen canonical composition render with gestures.
-          Wrapped in a local error boundary so a canvas render failure
-          recovers to the composer instead of crashing the preview. */}
-      <GestureDetector gesture={combinedGesture}>
+      {isPreparing ? (
+        // Ghost loading (research §A.10 preview_ghost_loading): the
+        // skeleton occupies the exact canvas region — authored background
+        // where it renders synchronously, muted fill otherwise — while the
+        // real chrome below stays live (close works, publish is gated).
         <View style={styles.canvasWrap}>
-          <Reanimated.View style={zoomStyle}>
-            <Reanimated.View style={pageTransitionStyle}>
-              <PreviewCanvasBoundary onClose={onClose} colors={colors}>
-                <CreatorCanvas
-                  document={document}
-                  page={page}
-                  canvasWidth={canvasW}
-                  canvasHeight={canvasH}
-                  mode="view"
-                />
-              </PreviewCanvasBoundary>
-            </Reanimated.View>
-          </Reanimated.View>
+          <PreviewGhostLoading
+            document={document}
+            width={canvasW}
+            height={canvasH}
+            label={t('composer.previewPreparing')}
+          />
         </View>
-      </GestureDetector>
+      ) : (
+        /* Full-screen canonical composition render with gestures.
+           Wrapped in a local error boundary so a canvas render failure
+           recovers to the composer instead of crashing the preview. */
+        <GestureDetector gesture={combinedGesture}>
+          <View style={styles.canvasWrap}>
+            <Reanimated.View style={zoomStyle}>
+              <Reanimated.View style={pageTransitionStyle}>
+                <PreviewCanvasBoundary
+                  onClose={onClose}
+                  colors={colors}
+                  errorTitle={t('composer.previewError')}
+                  goBackLabel={t('composer.goBack')}
+                  goBackHint={t('composer.goBackHint')}
+                >
+                  <CreatorCanvas
+                    document={document}
+                    page={page}
+                    canvasWidth={canvasW}
+                    canvasHeight={canvasH}
+                    mode="view"
+                  />
+                </PreviewCanvasBoundary>
+              </Reanimated.View>
+            </Reanimated.View>
+          </View>
+        </GestureDetector>
+      )}
 
       {/* Top bar — minimal, transparent floating chrome over media */}
       <SafeAreaView style={styles.topBar} edges={['top']}>
         <PressScale
           onPress={onClose}
           style={styles.topBtn}
-          accessibilityLabel="Close preview"
-          accessibilityHint="Returns to the editor"
+          accessibilityLabel={t('composer.closePreview')}
+          accessibilityHint={t('composer.goBackHint')}
         >
-          <Ionicons name="close" size={IconGrammar.hero} color={colors.scrimTextPrimary} />
+          <Ionicons name="close" size={IconGrammar.standard} color={colors.scrimTextPrimary} />
         </PressScale>
 
         <View style={styles.topCenter}>
-          {pageCount > 1 && (
+          {!isPreparing && pageCount > 1 && (
             <Text style={[styles.pageIndicator, { color: colors.scrimTextSecondary }]}>
               {pageIndex + 1} / {pageCount}
             </Text>
@@ -327,22 +350,23 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
         </View>
 
         {/* Publish — solid brand fill, scale feedback, no gradient chrome.
-            Disabled while offline; opacity communicates the gated state. */}
+            Gated while offline and while the composition is still
+            hydrating; reduced opacity communicates the gated state. */}
         <PressScale
           onPress={handlePublish}
           style={[
             styles.publishBtnWrap,
             { backgroundColor: colors.brand },
-            isOffline ? styles.publishBtnDisabled : {},
+            (isOffline || isPreparing) ? styles.publishBtnDisabled : {},
           ]}
-          accessibilityLabel="Publish"
-          accessibilityHint="Opens the publish flow"
-          accessibilityState={{ disabled: isOffline }}
+          accessibilityLabel={t('composer.publish')}
+          accessibilityHint={t('composer.publishHint')}
+          accessibilityState={{ disabled: isOffline || isPreparing }}
           scale={0.95}
-          disabled={isOffline}
+          disabled={isOffline || isPreparing}
         >
           <Text style={[styles.publishBtnText, { color: colors.textInverse }]}>
-            Publish
+            {t('composer.publish')}
           </Text>
         </PressScale>
       </SafeAreaView>
@@ -351,7 +375,7 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
       {isEmptyComposition && (
         <View pointerEvents="none" style={styles.emptyHint}>
           <Text style={[styles.emptyHintText, { color: colors.scrimTextPrimary }]}>
-            Add content to see a preview.
+            {t('composer.emptyPreview')}
           </Text>
         </View>
       )}
@@ -359,9 +383,9 @@ export function CreatorPreviewOverlay({ visible, onClose, onPublish }: CreatorPr
       {/* Offline banner — quiet, bottom-anchored. Publish is gated above. */}
       {isOffline && (
         <SafeAreaView style={styles.offlineBanner} edges={['bottom']}>
-          <Ionicons name="cloud-offline-outline" size={14} color={colors.warningText} />
-          <Text style={[styles.offlineText, { color: colors.warningText }]} numberOfLines={1}>
-            Offline — preview only, publish when connected.
+          <Ionicons name="cloud-offline-outline" size={14} color={ScrimChrome.warning} />
+          <Text style={[styles.offlineText, { color: ScrimChrome.warning }]} numberOfLines={1}>
+            {t('composer.offlinePreview')}
           </Text>
         </SafeAreaView>
       )}

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { SellerTrustSummary, VerificationTier } from '../../platform/product';
 import { VERIFICATION_TIERS } from '../../platform/product';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Typography } from '../../theme/designTokens';
+import {  Space, Typography, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
@@ -33,7 +33,11 @@ function BioText({ bio, style, linkStyle, seeMoreStyle }: { bio: string; style: 
       if (match.index > lastIndex) {
         parts.push({ text: displayBio.slice(lastIndex, match.index), isLink: false });
       }
-      parts.push({ text: match[0], isLink: true });
+      // Only real URLs are tappable — @mentions and #hashtags have no
+      // destination in the app, so rendering them as brand-coloured links
+      // would be a dead affordance. They stay plain bio text.
+      const isUrl = !/(^|\s)[@#]/.test(match[0]);
+      parts.push({ text: match[0], isLink: isUrl });
       lastIndex = match.index + match[0].length;
     }
     if (lastIndex < displayBio.length) {
@@ -43,12 +47,7 @@ function BioText({ bio, style, linkStyle, seeMoreStyle }: { bio: string; style: 
   }, [displayBio]);
 
   const handleLinkPress = (link: string) => {
-    const trimmed = link.trim();
-    if (trimmed.startsWith('@') || trimmed.startsWith('#')) {
-      // Mentions/hashtags — no dedicated screen yet; suppress to avoid dead taps
-      return;
-    }
-    let normalized = trimmed;
+    let normalized = link.trim();
     if (!/^https?:\/\//i.test(normalized)) normalized = `https://${normalized}`;
     Linking.openURL(normalized).catch(() => {});
   };
@@ -82,7 +81,9 @@ function BioText({ bio, style, linkStyle, seeMoreStyle }: { bio: string; style: 
   );
 }
 
-const AVATAR_SIZE = 96; // design contract: 96-128pt seam avatar — matches ProfileHero (2026 standard)
+// Depop `avatar_large` / `profile_image_large_size` = 100dp (resources.arsc)
+// — the reference shop-header seam avatar; matches ProfileHero.
+const AVATAR_SIZE = 100;
 const AVATAR_OVERLAP = AVATAR_SIZE / 2;
 
 interface MyProfileIdentityHeroProps {
@@ -93,13 +94,13 @@ interface MyProfileIdentityHeroProps {
   location?: string;
   website?: string | null;
   memberSince?: string;
+  /** Active listings count — rendered as the leading "for sale" stat. */
   listingCount?: number;
   sellerTrust?: SellerTrustSummary | null;
-  soldCount?: number;
   followerCount?: number;
   followingCount?: number;
   /** Average seller rating (e.g. 4.8) — rendered as the tappable review
-   *  seam beside the avatar. Omit/null when there is nothing to show. */
+   *  seam in the stats line. Omit/null when there is nothing to show. */
   rating?: number | null;
   reviewCount?: number;
   /** Seller response time label (e.g. "within 2h") — surfaced in the trust
@@ -109,7 +110,6 @@ interface MyProfileIdentityHeroProps {
   /** Distinguishes loading/error from a real zero count (M2 — truthful UI). */
   followCountsStatus?: 'loading' | 'error' | 'loaded';
   onEditProfile: () => void;
-  onPressSold?: () => void;
   onPressFollowers?: () => void;
   onPressFollowing?: () => void;
   /** Taps the "For sale" stat — scrolls to / focuses the listings tab. */
@@ -124,14 +124,14 @@ interface MyProfileIdentityHeroProps {
  * Composition:
  *   seam row:  avatar (left, overlapping cover) + identity column (right):
  *              name + verification + quiet edit glyph, @handle
- *   stats:     one inline line — social proof only
- *              "1.2k followers · 56 following"
+ *   stats:     one inline line — the Depop stat grammar
+ *              "12 for sale · 1.2k followers · 56 following · ★ 4.8 (23)"
  *   bio:       plain linkified text — the dominant content block
  *   meta:      Replies within 2h · London · Joined June 2026
  *
- * Marketplace stats (for sale, sold, rating, review count) are deliberately
- * absent from the hero — the listings tab and the review surface carry them.
- * The hero leads with identity and gives the bio the room.
+ * The shop is the product: "for sale" leads the stats line and routes to
+ * the listings tab; the rating seam routes to the reviews tab. Social
+ * counts follow; detailed trust metrics live on the review surface.
  *
  * The avatar and name share the first band so identity dominates; counts,
  * trust and links recede. The edit affordance is a 20pt glyph on the name
@@ -145,14 +145,19 @@ export function MyProfileIdentityHero({
   location,
   website,
   memberSince,
+  listingCount = 0,
   sellerTrust,
   followerCount = 0,
   followingCount = 0,
+  rating = null,
+  reviewCount = 0,
   responseTimeLabel,
   followCountsStatus = 'loaded',
   onEditProfile,
+  onPressListings,
   onPressFollowers,
-  onPressFollowing }: MyProfileIdentityHeroProps) {
+  onPressFollowing,
+  onPressRating }: MyProfileIdentityHeroProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
@@ -240,11 +245,19 @@ export function MyProfileIdentityHero({
           </View>
         </View>
 
-        {/* ── Social proof — one inline run: followers · following.
-            Marketplace stats (for sale, sold, rating) are deliberately
-            absent here — the listings tab and review surface carry them;
-            the hero leads with identity and the bio gets the room. */}
+        {/* ── Stats — one inline run, Depop grammar: the shop is the
+            product, so "for sale" leads and routes to the listings tab;
+            social counts follow; the rating seam routes to the reviews
+            tab. Every stat is a real count with a real destination. */}
         <View style={styles.statsLine}>
+          <StatLink
+            value={formatCompactCount(listingCount)}
+            word="for sale"
+            styles={styles}
+            onPress={onPressListings}
+            a11yLabel={`${formatFullCount(listingCount)} for sale — view shop`}
+          />
+          <Text style={styles.statDot} accessible={false}>·</Text>
           <StatLink
             value={countsUnknown ? '—' : formatCompactCount(followerCount)}
             word="followers"
@@ -260,14 +273,29 @@ export function MyProfileIdentityHero({
             onPress={onPressFollowing}
             a11yLabel={countsUnknown ? 'Following count loading' : `${formatFullCount(followingCount)} following`}
           />
+          {rating != null && rating > 0 ? (
+            <>
+              <Text style={styles.statDot} accessible={false}>·</Text>
+              <StatLink
+                value={`★ ${rating.toFixed(1)}`}
+                word={reviewCount > 0 ? `(${formatCompactCount(reviewCount)})` : ''}
+                styles={styles}
+                onPress={onPressRating}
+                a11yLabel={
+                  reviewCount > 0
+                    ? `Rated ${rating.toFixed(1)} from ${formatFullCount(reviewCount)} reviews — view reviews`
+                    : `Rated ${rating.toFixed(1)}`
+                }
+              />
+            </>
+          ) : null}
         </View>
 
         {bio ? <BioText bio={bio} style={styles.bio} linkStyle={styles.bioLink} seeMoreStyle={styles.bioSeeMore} /> : null}
 
-        {/* Marketplace meta — a single muted line. Sold is not restated
-            (the tappable sold stat already carries it and routes to
-            MyOrders); response time stays surfaced here rather than being
-            buried in the About tab. */}
+        {/* Marketplace meta — a single muted line. Response time stays
+            surfaced here rather than being buried in the About tab;
+            location and tenure trail it. */}
         {metaLine ? (
           <Text style={styles.metaLine} numberOfLines={1}>{metaLine}</Text>
         ) : null}
@@ -304,7 +332,7 @@ function StatLink({ value, word, styles, onPress, a11yLabel }: {
   const inner = (
     <Text numberOfLines={1}>
       <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statWord}>{' '}{word}</Text>
+      {word ? <Text style={styles.statWord}>{' '}{word}</Text> : null}
     </Text>
   );
   if (onPress) {
@@ -313,7 +341,7 @@ function StatLink({ value, word, styles, onPress, a11yLabel }: {
         style={({ pressed }) => [styles.statLink, pressed && { opacity: 0.55 }]}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={a11yLabel ?? `${value} ${word}`}
+        accessibilityLabel={a11yLabel ?? (word ? `${value} ${word}` : value)}
         hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
       >
         {inner}
@@ -321,7 +349,7 @@ function StatLink({ value, word, styles, onPress, a11yLabel }: {
     );
   }
   return (
-    <View style={styles.statLink} accessible accessibilityLabel={a11yLabel ?? `${value} ${word}`}>
+    <View style={styles.statLink} accessible accessibilityLabel={a11yLabel ?? (word ? `${value} ${word}` : value)}>
       {inner}
     </View>
   );
@@ -343,7 +371,7 @@ function createStyles(colors: ThemeColors) {
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
     borderRadius: AVATAR_SIZE / 2,
-    borderWidth: 3,
+    borderWidth: Stroke.mediaRing,
     borderColor: colors.background },
   avatarMonogram: {
     alignItems: 'center',
@@ -365,7 +393,7 @@ function createStyles(colors: ThemeColors) {
   identityColumn: {
     flex: 1,
     justifyContent: 'center',
-    paddingTop: 2 },
+    paddingTop: Space.xxs },
   displayNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -377,12 +405,12 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.screenTitle.size,
     lineHeight: TypographyV2.screenTitle.lineHeight,
     letterSpacing: -0.4,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   username: {
     color: colors.textSecondary,
     fontFamily: Typography.family.regular,
     fontSize: TypographyV2.body.size,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
 
   // Stats line — inline numbers with muted words, hairline-free.
   statsLine: {
@@ -392,7 +420,7 @@ function createStyles(colors: ThemeColors) {
     marginTop: Space.xs,
     marginBottom: Space.xs },
   statLink: {
-    paddingVertical: 2 },
+    paddingVertical: Space.xxs },
   statValue: {
     color: colors.textPrimary,
     fontFamily: Typography.family.semibold,
@@ -427,7 +455,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     marginBottom: Space.xs },
   websiteLink: {
-    paddingVertical: 2,
+    paddingVertical: Space.xxs,
     marginBottom: Space.xs },
   websiteText: {
     fontSize: TypographyV2.meta.size,

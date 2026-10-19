@@ -30,24 +30,38 @@ export type ListItem =
   | { kind: 'loadMore' }
   | { kind: 'message'; message: DisplayMessage };
 
-// ─── Context label mapping ───────────────────────────────────────────────────
-export const CONTEXT_LABELS: Record<SupportContextKind, { label: string; icon: string }> = {
-  general: { label: 'General enquiry', icon: 'help-circle-outline' },
-  order: { label: 'Order', icon: 'bag-handle-outline' },
-  listing: { label: 'Listing', icon: 'document-text-outline' },
-  payout: { label: 'Payout', icon: 'card-outline' },
-  report: { label: 'Report', icon: 'flag-outline' },
-  auction: { label: 'Auction', icon: 'trophy-outline' },
-  coown_asset: { label: 'Co-Own asset', icon: 'diamond-outline' },
-  catalog_import: { label: 'Import', icon: 'download-outline' },
-  media_job: { label: 'Media', icon: 'image-outline' } };
+/** Minimal translator shape — matches useAppTranslation('support').t. */
+export type SupportTranslator = (key: string, options?: Record<string, unknown>) => string;
+
+// ─── Context icon mapping (labels resolve through the support namespace) ──
+export const CONTEXT_ICONS: Record<SupportContextKind, string> = {
+  general: 'help-circle-outline',
+  order: 'bag-handle-outline',
+  listing: 'document-text-outline',
+  payout: 'card-outline',
+  report: 'flag-outline',
+  auction: 'trophy-outline',
+  coown_asset: 'diamond-outline',
+  catalog_import: 'download-outline',
+  media_job: 'image-outline' };
+
+const CONTEXT_LABEL_KEYS: Record<SupportContextKind, string> = {
+  general: 'context.general',
+  order: 'context.order',
+  listing: 'context.listing',
+  payout: 'context.payout',
+  report: 'context.report',
+  auction: 'context.auction',
+  coown_asset: 'context.coownAsset',
+  catalog_import: 'context.catalogImport',
+  media_job: 'context.mediaJob' };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-export function authorLabel(role: MessageAuthorRole): string {
+export function authorLabel(role: MessageAuthorRole, t: SupportTranslator): string {
   switch (role) {
-    case 'customer': return 'You';
-    case 'agent_ai': return 'AI assistant';
-    case 'agent_human': return 'Support specialist';
+    case 'customer': return t('actor.customer');
+    case 'agent_ai': return t('actor.agentAi');
+    case 'agent_human': return t('actor.agentHuman');
     case 'system': return '';
   }
 }
@@ -65,25 +79,35 @@ export function formatContextId(id: string): string {
 // Header subtitle reflects who actually owns the conversation — never
 // claims an AI assistant is answering after a human handoff or closure.
 // 'awaiting_customer' is set by human operators awaiting a reply.
-export function headerSubtitleFor(ownershipState: ConversationOwnershipState): string {
+export function headerSubtitleFor(
+  ownershipState: ConversationOwnershipState,
+  t: SupportTranslator,
+): string {
   return ownershipState === 'ai_active'
-    ? 'AI assistant'
+    ? t('conversation.subtitleAi')
     : ownershipState === 'human_queued'
-      ? 'Waiting for a specialist'
+      ? t('conversation.subtitleHumanQueued')
       : ownershipState === 'human_active' || ownershipState === 'awaiting_customer'
-        ? 'Support specialist'
-        : 'Resolved';
+        ? t('conversation.subtitleHuman')
+        : t('conversation.subtitleResolved');
 }
 
-export function stateBannerTextFor(ownershipState: ConversationOwnershipState): string | null {
-  const bannerText: Record<ConversationOwnershipState, string | null> = {
+export function stateBannerTextFor(
+  ownershipState: ConversationOwnershipState,
+  t: SupportTranslator,
+): string | null {
+  const bannerKey: Record<ConversationOwnershipState, string | null> = {
     ai_active: null,
     human_active: null,
-    human_queued: 'A support specialist will continue here.',
-    awaiting_customer: 'Waiting for your response.',
-    resolved: null,
-    closed: 'This conversation is closed.' };
-  return bannerText[ownershipState];
+    human_queued: 'conversation.bannerQueued',
+    awaiting_customer: 'conversation.bannerAwaiting',
+    // Rendered only after the customer has already answered the
+    // resolved-confirmation prompt this session — otherwise the 'resolved'
+    // branch shows the Yes/No question instead.
+    resolved: 'conversation.bannerResolved',
+    closed: 'conversation.bannerClosed' };
+  const key = bannerKey[ownershipState];
+  return key ? t(key) : null;
 }
 
 export interface SupportContextBarModel {
@@ -98,24 +122,27 @@ export function resolveSupportContext(
   conversation: SupportConversation | null,
   routeContextKind: SupportContextKind | undefined,
   routeContextId: string | undefined,
+  t: SupportTranslator,
 ): SupportContextBarModel {
   const contextKind: SupportContextKind =
     conversation?.contextKind ?? routeContextKind ?? 'general';
   const contextId = conversation?.contextId ?? routeContextId ?? null;
   const hasContext = contextKind !== 'general' && contextId !== null;
-  const config = CONTEXT_LABELS[contextKind];
   return {
     contextKind,
     contextId,
     hasContext,
-    label: config.label,
-    icon: config.icon };
+    label: t(CONTEXT_LABEL_KEYS[contextKind]),
+    icon: CONTEXT_ICONS[contextKind] };
 }
 
 export function buildListData(messages: DisplayMessage[], hasMore: boolean): ListItem[] {
   const items: ListItem[] = messages.map(m => ({ kind: 'message' as const, message: m }));
+  // Pagination is forward-only (created_at > cursor): a full first page
+  // holds the oldest messages, so the continuation row sits at the END
+  // and fetches newer messages, not earlier ones.
   if (hasMore) {
-    items.unshift({ kind: 'loadMore' });
+    items.push({ kind: 'loadMore' });
   }
   return items;
 }

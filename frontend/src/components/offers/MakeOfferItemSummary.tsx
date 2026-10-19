@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { CachedImage } from '../CachedImage';
-import { t } from '../../i18n';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
 
 export interface MakeOfferItemSummaryProps {
@@ -23,6 +23,7 @@ export function MakeOfferItemSummary({
   onMessageSeller,
 }: MakeOfferItemSummaryProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
 
   return (
@@ -39,7 +40,7 @@ export function MakeOfferItemSummary({
               contentFit="cover"
             />
           ) : (
-            <Ionicons name="shirt-outline" size={24} color={colors.textMuted} />
+            <AppIcon name="shirt-outline" size="lg" color="textMuted" accessible={false} />
           )}
         </View>
         <View style={styles.itemInfo}>
@@ -50,7 +51,7 @@ export function MakeOfferItemSummary({
             {title}
           </Text>
           <Text style={[styles.itemListingPrice, { color: colors.textSecondary }]}>
-            {t('makeOffer.item.listedAt', { amount: formatFromFiat(price, 'GBP') })}
+            {t('offers:make.item.listedAt', { amount: formatFromFiat(price, 'GBP') })}
           </Text>
         </View>
       </View>
@@ -63,14 +64,14 @@ export function MakeOfferItemSummary({
         style={styles.messageAction}
         onPress={onMessageSeller}
         accessibilityRole="button"
-        accessibilityLabel={t('makeOffer.a11y.messageSeller')}
-        accessibilityHint={t('makeOffer.a11y.opensChatSeller')}
+        accessibilityLabel={t('offers:make.a11y.messageSeller')}
+        accessibilityHint={t('offers:make.a11y.opensChatSeller')}
       >
-        <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.textSecondary} />
+        <AppIcon name="chatbubble-ellipses-outline" size="md" color="textSecondary" accessible={false} />
         <Text style={[styles.messageActionText, { color: colors.textSecondary }]}>
-          {t('makeOffer.action.messageSeller')}
+          {t('offers:make.action.messageSeller')}
         </Text>
-        <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+        <AppIcon name="chevron-forward" size="sm" color="textMuted" accessible={false} />
       </Pressable>
       </View>
     </>

@@ -10,6 +10,7 @@ import {
   deleteNotificationEvent } from '../../services/notificationsApi';
 import { ApiRequestError } from '../../lib/apiClient';
 import { resolveNotificationRoute } from '../../utils/notificationRouting';
+import { namespaceT } from '../../i18n/i18n';
 import { haptics } from '../../utils/haptics';
 import type { NotificationCard } from '../../components/notifications/notificationViewModels';
 
@@ -45,6 +46,13 @@ export interface UseNotificationActionsParams {
   notifications: NotificationCard[];
   setNotifications: React.Dispatch<React.SetStateAction<NotificationCard[]>>;
   hasUnread: boolean;
+  /**
+   * Fired after a mutation succeeds server-side — the owner silently
+   * re-syncs the feed so filtered lists and server filter-counts converge
+   * back to truth (e.g. a row marked read inside the 'unread' filter is
+   * actually removed, and the unread tab badge recomputes).
+   */
+  onMutated?: () => void;
 }
 
 /**
@@ -57,9 +65,11 @@ export function useNotificationActions({
   notifications,
   setNotifications,
   hasUnread,
+  onMutated,
 }: UseNotificationActionsParams) {
   const navigation = useNavigation<NavT>();
   const { show } = useToast();
+  const t = namespaceT('notifications');
   // Tab/app badge propagation (§37.6): mark-as-read must update the global
   // unread count immediately, not wait for the next app-state poll.
   const setNotificationCount = useStore((state) => state.setNotificationCount);
@@ -87,15 +97,16 @@ export function useNotificationActions({
       try {
         await Promise.all(unreadMemberIds(notification).map(markEventReadTolerant));
         setNotificationCount(Math.max(0, useStore.getState().notificationCount - unreadDelta));
-        show('Marked as read', 'success');
+        show(t('toasts.markedRead'), 'success');
+        onMutated?.();
       } catch {
         setNotifications((prev) =>
           prev.map((item) => (item.id === notification.id ? { ...item, read: previousRead } : item))
         );
-        show('Failed to mark as read', 'error');
+        show(t('toasts.markReadFailed'), 'error');
       }
     },
-    [show]
+    [show, setNotifications, setNotificationCount, onMutated]
   );
 
   const handleSwipeDismiss = React.useCallback(
@@ -111,20 +122,22 @@ export function useNotificationActions({
         setNotificationCount(Math.max(0, useStore.getState().notificationCount - unreadDelta));
       }
       haptics.tap();
-      void Promise.all(memberIds(notification).map(deleteNotificationEvent)).catch(() => {
+      void Promise.all(memberIds(notification).map(deleteNotificationEvent)).then(() => {
+        onMutated?.();
+      }).catch(() => {
         setNotifications(previousNotifications);
         if (unreadDelta > 0) {
           setNotificationCount(useStore.getState().notificationCount + unreadDelta);
         }
-        show('Could not delete this notification', 'error');
+        show(t('toasts.deleteFailed'), 'error');
       });
     },
-    [notifications, show, setNotificationCount]
+    [notifications, show, setNotifications, setNotificationCount, onMutated]
   );
 
   const handleMarkAllAsRead = React.useCallback(async () => {
     if (!hasUnread) {
-      show('You are all caught up', 'info');
+      show(t('toasts.allCaughtUp'), 'info');
       return;
     }
 
@@ -134,12 +147,13 @@ export function useNotificationActions({
     try {
       await markAllNotificationsRead();
       setNotificationCount(0);
-      show('Marked all notifications as read', 'success');
+      show(t('toasts.markedAllRead'), 'success');
+      onMutated?.();
     } catch {
       setNotifications(previousNotifications);
-      show('Failed to mark all as read', 'error');
+      show(t('toasts.markAllFailed'), 'error');
     }
-  }, [hasUnread, notifications, show, setNotificationCount]);
+  }, [hasUnread, notifications, show, setNotifications, setNotificationCount, onMutated]);
 
   const handleOpenNotification = React.useCallback(
     async (notification: NotificationCard) => {
@@ -155,6 +169,7 @@ export function useNotificationActions({
           // `notificationCount` goes stale when several opens happen between
           // renders.
           setNotificationCount(Math.max(0, useStore.getState().notificationCount - unreadDelta));
+          onMutated?.();
         } catch {
           setNotifications((previous) =>
             previous.map((item) => (item.id === notification.id ? { ...item, read: previousRead } : item))
@@ -175,9 +190,18 @@ export function useNotificationActions({
         return;
       }
 
-      show('No linked destination for this notification yet.', 'info');
+      // Actor-driven social events (new_follower, follows) may carry no
+      // object route — the actor's profile is the honest destination, not
+      // a dead-end toast. Restricted to the social role so system events
+      // without a route still report "no destination" truthfully.
+      if (notification.v2Event.semanticRole === 'social' && notification.actorUserId) {
+        navigation.navigate('UserProfile', { userId: notification.actorUserId });
+        return;
+      }
+
+      show(t('toasts.noDestination'), 'info');
     },
-    [navigation, show, notifications, setNotifications, setNotificationCount]
+    [navigation, show, notifications, setNotifications, setNotificationCount, onMutated]
   );
 
   /**

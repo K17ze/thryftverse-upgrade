@@ -14,6 +14,7 @@ import {
   getPendingAttemptForDocument,
 } from './publicationAttemptStore';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
+import { toPublishFlowError } from './publishErrors';
 import type { CreatorDocument } from '../core/projectStore/composition';
 import type { PublishGuard } from '../core/projectStore/compositionContract';
 import type { useHaptic } from '../../hooks/useHaptic';
@@ -88,9 +89,9 @@ export function usePublishReconciliation({
         failureCode: 'NOT_FOUND',
         lastCheckedAt: new Date().toISOString(),
       });
-      setPublishState({ tag: 'unknown', detail: 'No result yet. Check again.' });
-    } catch {
-      setPublishState({ tag: 'unknown', detail: 'No result yet. Check again.' });
+      setPublishState({ tag: 'unknown', reason: 'publication_not_found', detail: 'No result yet. Check again.' });
+    } catch (checkErr) {
+      setPublishState({ tag: 'unknown', reason: toPublishFlowError(checkErr).reason, detail: 'No result yet. Check again.' });
     } finally {
       setIsCheckingResult(false);
     }
@@ -111,7 +112,7 @@ export function usePublishReconciliation({
         const pending = await getPendingAttemptForDocument(document.id);
         // Only consider schedule-type attempts for schedule reconciliation.
         if (pending?.commandType !== 'schedule') {
-          setPublishState({ tag: 'scheduleFailed', error: "Couldn't connect. Try again." });
+          setPublishState({ tag: 'scheduleFailed', reason: 'publication_not_found', error: "Couldn't connect. Try again." });
           return;
         }
         attemptId = pending.attemptId;
@@ -142,6 +143,7 @@ export function usePublishReconciliation({
           });
           setPublishState({
             tag: 'error',
+            reason: 'publication_failed',
             message: schedule.failureReason ?? 'The post could not be published.',
             canRetry: true,
             canSaveDraft: true,
@@ -159,6 +161,7 @@ export function usePublishReconciliation({
           });
           setPublishState({
             tag: 'error',
+            reason: 'publication_superseded',
             message: 'This publish attempt was replaced by a newer one.',
             canRetry: true,
             canSaveDraft: true,
@@ -171,6 +174,7 @@ export function usePublishReconciliation({
         if (!document.metadata.scheduledFor) {
           setPublishState({
             tag: 'scheduleUnknown',
+            reason: 'publication_pending',
             detail: 'Still processing on the server — check again in a moment.',
           });
           return;
@@ -197,9 +201,9 @@ export function usePublishReconciliation({
         failureCode: 'NOT_FOUND',
         lastCheckedAt: new Date().toISOString(),
       });
-      setPublishState({ tag: 'scheduleFailed', error: 'No schedule yet. Check again.' });
-    } catch {
-      setPublishState({ tag: 'scheduleUnknown', detail: "Couldn't connect. Try again." });
+      setPublishState({ tag: 'scheduleFailed', reason: 'publication_not_found', error: 'No schedule yet. Check again.' });
+    } catch (checkErr) {
+      setPublishState({ tag: 'scheduleUnknown', reason: toPublishFlowError(checkErr).reason, detail: "Couldn't connect. Try again." });
     } finally {
       setIsCheckingResult(false);
     }

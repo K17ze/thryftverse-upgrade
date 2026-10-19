@@ -1,10 +1,14 @@
 import type { CreatorDocument } from '../projectStore/composition';
+import { ApiRequestError } from '../../../lib/apiClient';
 import {
   presignUpload,
   uploadToPresignedUrl,
   finalizePresignedMedia,
+  MediaProcessingError,
   type UploadedMedia,
 } from '../../../services/mediaUpload';
+import { abortableSleep } from './UploadBackoff';
+import { createAbortError, isAbortError } from '../../../platform/media/xhrUploadTransport';
 import {
   validateMediaAssets,
   inferMimeTypeFromUri,
@@ -124,8 +128,9 @@ function generateUploadFileName(mimeType: string): string {
  */
 async function probeBlob(
   uri: string,
+  signal?: AbortSignal,
 ): Promise<{ blob: Blob; mimeType: string }> {
-  const blob = await fetch(uri).then((response) => response.blob());
+  const blob = await fetch(uri, { signal }).then((response) => response.blob());
   // Prefer blob.type when the platform provides a non-empty value;
   // otherwise fall back to extension-based inference.
   const mimeType = blob.type && blob.type.length > 0
@@ -149,9 +154,10 @@ interface PreparedUpload {
 async function prepareAndValidateRef(
   ref: MediaLayerRef,
   options: MediaValidationOptions,
+  signal?: AbortSignal,
 ): Promise<PreparedUpload> {
   // 1. Probe the original URI for MIME + size.
-  const { blob: originalBlob, mimeType: originalMime } = await probeBlob(ref.currentUri);
+  const { blob: originalBlob, mimeType: originalMime } = await probeBlob(ref.currentUri, signal);
   const kind = resolveKind(originalMime);
 
   let uploadUri = ref.currentUri;
@@ -169,7 +175,7 @@ async function prepareAndValidateRef(
       width = normalized.width;
       height = normalized.height;
       // Re-fetch the normalized image as a blob for upload.
-      blob = await fetch(uploadUri).then((response) => response.blob());
+      blob = await fetch(uploadUri, { signal }).then((response) => response.blob());
     }
   }
 
@@ -205,6 +211,7 @@ async function prepareAndValidateRef(
 async function uploadPrepared(
   prepared: PreparedUpload,
   folder: string,
+  signal?: AbortSignal,
 ): Promise<UploadedMedia> {
   const { uploadUri, blob, asset } = prepared;
   const presign = await presignUpload(
@@ -212,22 +219,34 @@ async function uploadPrepared(
     asset.mimeType,
     folder,
     blob.size,
+    signal,
   );
-  await uploadToPresignedUrl(presign.url, uploadUri, asset.mimeType, blob);
+  await uploadToPresignedUrl(presign.url, uploadUri, asset.mimeType, blob, { signal });
   return finalizePresignedMedia({
     presign,
     fileName: asset.fileName,
     folder,
+    signal,
   });
 }
 
 // ── Public API ────────────────────────────────────────────────────────
 
+/**
+ * Upload every local media reference in the document, replacing each URI
+ * with the finalized remote URL.
+ *
+ * `opts.signal` cancels the whole pipeline: an abort is a typed terminal
+ * transition (AbortError), never retried and never re-labelled as an
+ * upload failure — matching the `media_processor` `Cancelled` semantics.
+ */
 export async function uploadAllLocalMedia(
   doc: CreatorDocument,
   onProgress?: (progress: UploadProgress) => void,
   validationOptions?: MediaValidationOptions,
+  opts?: { signal?: AbortSignal },
 ): Promise<CreatorDocument> {
+  const signal = opts?.signal;
   const refs = scanDocumentForLocalUris(doc);
   if (refs.length === 0) return doc;
 
@@ -236,6 +255,7 @@ export async function uploadAllLocalMedia(
   const folder = doc.type === 'look' ? 'looks' : 'posters';
 
   for (let i = 0; i < refs.length; i++) {
+    if (signal?.aborted) throw createAbortError();
     const ref = refs[i];
     onProgress?.({ completed: i, total: refs.length, currentLayerId: ref.layerId });
 
@@ -245,23 +265,38 @@ export async function uploadAllLocalMedia(
     } else {
       let lastError: Error | null = null;
       for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        if (signal?.aborted) throw createAbortError();
         try {
           // Validate + normalize orientation + upload in one pass.
           // Validation errors are not retryable — they will throw on
           // the first attempt and propagate immediately.
-          const prepared = await prepareAndValidateRef(ref, validationOptions ?? {});
-          uploaded = await uploadPrepared(prepared, folder);
+          const prepared = await prepareAndValidateRef(ref, validationOptions ?? {}, signal);
+          uploaded = await uploadPrepared(prepared, folder, signal);
           cache.set(ref.currentUri, uploaded);
           lastError = null;
           break;
         } catch (err: unknown) {
+          // Cancellation is never retried and never wrapped in an upload
+          // failure message — propagate the typed AbortError as-is.
+          if (isAbortError(err)) throw err;
+          if (signal?.aborted) throw createAbortError();
           lastError = err instanceof Error ? err : new Error(String(err));
-          // Validation failures are deterministic — do not retry.
-          if (lastError.message.startsWith('Media validation failed')) {
+          // Deterministic failures cannot be repaired by replaying the
+          // same request — validation rejections, terminal media-processor
+          // states, and 4xx responses (except the retryable 408/429) all
+          // fail closed on the first attempt.
+          if (
+            lastError.message.startsWith('Media validation failed') ||
+            err instanceof MediaProcessingError ||
+            (err instanceof ApiRequestError &&
+              err.status !== undefined &&
+              err.status >= 400 && err.status < 500 &&
+              err.status !== 408 && err.status !== 429)
+          ) {
             break;
           }
           if (attempt < MAX_RETRIES) {
-            await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+            await abortableSleep(500 * (attempt + 1), signal);
           }
         }
       }

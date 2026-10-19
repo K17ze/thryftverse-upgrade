@@ -12,6 +12,10 @@ export function useSellFormState() {
   const [desc, setDesc] = useState('');
   const [price, setPrice] = useState('');
   const [originalPrice, setOriginalPrice] = useState('');
+  /** Minimum offer the seller will consider, as % of list price (0–100).
+   *  Raw input string; '' means "no floor" — maps to `minOfferPct` on the
+   *  listing create/patch contract. */
+  const [minOfferPct, setMinOfferPct] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [category, setCategory] = useState<string>('');
@@ -40,6 +44,7 @@ export function useSellFormState() {
     setDesc('');
     setPrice('');
     setOriginalPrice('');
+    setMinOfferPct('');
     setTags([]);
     setTagInput('');
     setCategory('');
@@ -67,6 +72,7 @@ export function useSellFormState() {
       desc,
       price,
       originalPrice,
+      minOfferPct,
       tags,
       tagInput,
       category,
@@ -92,6 +98,7 @@ export function useSellFormState() {
       setDesc,
       setPrice,
       setOriginalPrice,
+      setMinOfferPct,
       setTags,
       setTagInput,
       setCategory,

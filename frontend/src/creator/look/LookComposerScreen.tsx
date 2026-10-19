@@ -15,8 +15,10 @@ import { LookComposerWorkspace } from './composer/LookComposerWorkspace';
 //   - neutral workspace (dark, not full-bleed story)
 //   - direct object manipulation via CreatorCanvas
 //
-// Default bottom actions (spec 10):
-//   Add item · Add photo · Crop · Text · Layout
+// Default actions (spec 10):
+//   Text · Items · Photo · Layout — on the right-edge tool rail
+//   (LookEdgeToolRail, capture-review geometry), with the source-tray peek
+//   strip at the bottom edge while the default context is active.
 //
 // Selected object produces a context toolbar (not a permanent dock).
 // Global Layers remains More/Advanced.
@@ -24,8 +26,9 @@ import { LookComposerWorkspace } from './composer/LookComposerWorkspace';
 // ── Bottom surface state machine ───────────────────────────────────────
 // Per spec: "One lower interaction surface at a time." The Look screen
 // shows exactly ONE bottom surface at any moment. The default is 'tools'
-// (the ContextToolRail). Tapping "Items" / "Layout" / "Effects" swaps
-// the bottom surface to that panel; closing the panel returns to 'tools'.
+// (the right-edge LookEdgeToolRail + source-tray peek). Tapping "Items" /
+// "Layout" / "Effects" swaps the bottom surface to that panel; closing the
+// panel returns to 'tools'.
 // This replaces the old pattern of multiple permanent rails (AutoLayoutBar,
 // LayoutPreviewRail, LookSourceTray) competing with the canvas.
 // BottomSurface type moved to composer/LookBottomSurfaces.tsx.

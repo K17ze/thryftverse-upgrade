@@ -145,5 +145,9 @@ services:
     restart: unless-stopped
 
 volumes:
+  # Canonical shared dev data — also mounted by ../docker-compose.yml so
+  # both compose paths see ONE database (no silent dataset swaps).
   thryftverse_pg_data:
+    external: true
   thryftverse_meili_data:
+    external: true

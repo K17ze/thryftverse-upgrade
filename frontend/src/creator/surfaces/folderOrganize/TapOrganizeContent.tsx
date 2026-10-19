@@ -12,7 +12,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { IconGrammar, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import type { OrganizeFolder, OrganizeItem } from '../FolderOrganizeSheet';
@@ -122,7 +122,7 @@ export function TapOrganizeContent({
                       accessibilityLabel={`Rename folder ${folder.name}`}
                       accessibilityHint="Shows the rename form"
                       accessibilityRole="button"
-                      hitSlop={8}
+                      hitSlop={HitSlop.around(18)}
                     >
                       <Ionicons name="create-outline" size={18} color={colors.textSecondary} />
                     </Pressable>
@@ -132,7 +132,7 @@ export function TapOrganizeContent({
                       accessibilityLabel={`Delete folder ${folder.name}`}
                       accessibilityHint="Shows the delete confirmation"
                       accessibilityRole="button"
-                      hitSlop={8}
+                      hitSlop={HitSlop.around(18)}
                     >
                       <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
                     </Pressable>

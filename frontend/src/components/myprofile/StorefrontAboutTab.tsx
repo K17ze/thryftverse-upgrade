@@ -8,7 +8,7 @@ import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Control, FontFamily, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -191,7 +191,7 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.md,
       paddingHorizontal: Space.md,
       paddingVertical: Space.md,
-      borderRadius: RadiusRoleValue.sheetDialog,
+      borderRadius: RadiusRoleValue.contentBlock,
       backgroundColor: colors.surfaceAlt },
     portfolioHeader: {
       flexDirection: 'row',
@@ -277,7 +277,7 @@ function createStyles(colors: ThemeColors) {
       marginHorizontal: Space.md,
       marginTop: Space.lg,
       paddingVertical: Space.sm + 2,
-      minHeight: 44 },
+      minHeight: Control.row },
     editShopLinkText: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: FontFamily.semibold,

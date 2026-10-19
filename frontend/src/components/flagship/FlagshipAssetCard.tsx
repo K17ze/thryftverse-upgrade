@@ -199,7 +199,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   actionBtn: {
     marginLeft: Space.sm,
     paddingHorizontal: Space.md,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
     backgroundColor: colors.brand,

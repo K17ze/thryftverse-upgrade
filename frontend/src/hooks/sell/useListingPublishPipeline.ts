@@ -3,7 +3,11 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useStore } from '../../store/useStore';
 import { haptics } from '../../utils/haptics';
 import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
-import { buildPublishErrors } from '../../utils/sellScreenLogic';
+import {
+  buildPublishErrors,
+  composeDescriptionWithTags,
+  parseMinOfferPct,
+} from '../../utils/sellScreenLogic';
 import { buildCreateCoOwnPrefillFromSell } from '../../utils/syndicatePrefill';
 import type { ListingMediaDraftItem } from '../../utils/mediaUploadAsset';
 import type { MediaUploadQueue } from '../../services/mediaUploadQueue';
@@ -13,9 +17,12 @@ import {
   type PublicationContext,
   type PublicationStage,
 } from '../../services/listingPublication';
+import { patchListingOnApi } from '../../services/listingsApi';
 import type { ListingMode } from '../../components/listing/ListingModeSelector';
 import type { ListingCompletenessResult } from '../../contracts/listingCategoryPolicy';
 import { track, trackFunnelStep } from '../../analytics';
+import { t } from '../../i18n';
+import { useToast } from '../../context/ToastContext';
 
 /** Performance marks are unavailable on some Hermes runtimes — never throw. */
 const safeMark = (name: string) => {
@@ -28,8 +35,13 @@ interface ListingPublishPipelineParams {
   listingMode: ListingMode;
   title: string;
   desc: string;
+  /** Collected hashtag chips — persisted into the description body so no
+   *  authored field is silently dropped (no `tags` column exists). */
+  tags: string[];
   price: string;
   originalPrice: string;
+  /** Raw seller input for the offer floor (% of list price, 0–100). */
+  minOfferPct: string;
   category: string;
   subcategory: string;
   brand: string;
@@ -67,8 +79,10 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     listingMode,
     title,
     desc,
+    tags,
     price,
     originalPrice,
+    minOfferPct,
     category,
     subcategory,
     brand,
@@ -94,14 +108,113 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
   } = params;
 
   const clearSellDraft = useStore((s) => s.clearSellDraft);
+  const updateSellDraft = useStore((s) => s.updateSellDraft);
+  const sellDraft = useStore((s) => s.sellDraft);
+  const { show: showToast } = useToast();
 
   const [isPublishing, setIsPublishing] = useState(false);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
   // Ref guard prevents double-tap publish before state update propagates (§13).
   const isPublishingRef = useRef(false);
   const [publicationStage, setPublicationStage] = useState<PublicationStage | 'idle'>('idle');
   // Recovery context from the last failed attempt. Reused on retry so the
   // reserved listing id and completed uploads/attachments are not redone.
   const recoveryRef = useRef<PublicationContext | null>(null);
+
+  /**
+   * Recovery context for a listing row the server already holds — either the
+   * failed publish attempt's context (in-session resume) or the persisted
+   * server-draft linkage restored with the sell draft. Returns null when no
+   * server-side listing exists yet.
+   */
+  const serverRecoveryContext = useCallback((): PublicationContext | null => {
+    if (recoveryRef.current?.listingId) return recoveryRef.current;
+    if (sellDraft.serverListingId && sellDraft.serverPublication) {
+      return {
+        ...sellDraft.serverPublication,
+        listingId: sellDraft.serverListingId,
+        listingCreated: true,
+        offlineQueued: false,
+        lastError: undefined,
+      };
+    }
+    return null;
+  }, [sellDraft.serverListingId, sellDraft.serverPublication]);
+
+  /**
+   * PATCH body for a listing row that already exists server-side (a saved
+   * draft being re-saved or activated). Sends the full editable field set —
+   * PATCH semantics apply them idempotently — plus the media manifest so
+   * order/removals/cover stay truthful after edits between saves.
+   */
+  const buildServerPatch = useCallback(
+    (
+      ctx: PublicationContext,
+      prevAttachedAssetIds: string[],
+      targetStatus: 'active' | 'draft',
+    ) => {
+      const listingId = ctx.listingId!;
+      const attId = (assetId: string) => `${listingId}_att_${assetId}`;
+      const attachedNow = ctx.attachedAssetIds;
+      const attachmentOrder = mediaDraftItems
+        .map((m) => m.id)
+        .filter((id) => attachedNow.includes(id))
+        .map(attId);
+      const removedAttachmentIds = prevAttachedAssetIds
+        .filter((id) => !mediaDraftItems.some((m) => m.id === id))
+        .map(attId);
+      const coverItem = mediaDraftItems.find(
+        (m) => attachedNow.includes(m.id) && m.kind === 'image',
+      );
+      const coverUrl = coverItem
+        ? ctx.uploadedMediaByAssetId[coverItem.id] || coverItem.publicUrl
+        : undefined;
+      const parsedFloor = parseMinOfferPct(minOfferPct);
+      return {
+        title: title.trim(),
+        description: composeDescriptionWithTags(desc.trim(), tags),
+        priceGbp: Number(sanitizeDecimalInput(price)),
+        category: category || undefined,
+        subcategory: subcategory || undefined,
+        brand: brand || undefined,
+        size: size || undefined,
+        condition: condition || undefined,
+        originalPriceGbp: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
+        shippingMethod: shippingMethod || undefined,
+        shippingPayer: shippingPayer || undefined,
+        minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
+        status: targetStatus,
+        imageUrl: coverUrl,
+        coverFinalizationId: coverItem ? ctx.uploadedFinalizationByAssetId[coverItem.id] : undefined,
+        attachmentOrder: attachmentOrder.length > 0 ? attachmentOrder : undefined,
+        removedAttachmentIds: removedAttachmentIds.length > 0 ? removedAttachmentIds : undefined,
+      };
+    },
+    [mediaDraftItems, minOfferPct, title, desc, tags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer],
+  );
+
+  /** Persist only the resumable parts of the context in the sell draft. */
+  const persistServerDraftLinkage = useCallback(
+    (ctx: PublicationContext) => {
+      updateSellDraft({
+        serverListingId: ctx.listingId,
+        serverPublication: {
+          clientPublicationId: ctx.clientPublicationId,
+          mode: ctx.mode,
+          stage: ctx.stage,
+          listingId: ctx.listingId,
+          listingCreated: ctx.listingCreated,
+          offlineQueued: ctx.offlineQueued,
+          uploadedMediaByAssetId: ctx.uploadedMediaByAssetId,
+          uploadedFinalizationByAssetId: ctx.uploadedFinalizationByAssetId,
+          attachedAssetIds: ctx.attachedAssetIds,
+          coverImageUrl: ctx.coverImageUrl,
+          listingStatus: ctx.listingStatus,
+        },
+      });
+    },
+    [updateSellDraft],
+  );
 
   const syncMediaFromQueue = useCallback((queue: MediaUploadQueue) => {
     const resultMap = queue.getResultMap();
@@ -139,6 +252,12 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       authPhotosLength: authPhotos.length,
       startingBid,
     });
+
+    // Offer floor — mirrors the backend contract (integer 0–100 or unset).
+    const parsedFloor = parseMinOfferPct(minOfferPct);
+    if (!parsedFloor.ok) {
+      nextErrors.minOfferPct = t('listing.create.errorMinOfferPct');
+    }
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -196,12 +315,19 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     setErrorMsg(null);
 
     const queue = uploadQueueRef.current;
+    // When the sell draft is already persisted server-side (Save draft ran
+    // earlier), resume against that same listing row instead of creating a
+    // twin. The media step uploads/attaches only what is missing; the PATCH
+    // below then carries the current field values and the activation intent.
+    const recovery = serverRecoveryContext();
+    const resumedServerListing = recovery?.listingCreated === true && !!recovery.listingId;
+    const prevAttachedAssetIds = recovery ? [...recovery.attachedAssetIds] : [];
     const result = await executePublication(
       {
         mode: listingMode === 'auction' ? 'auction' : 'sell_now',
         mediaDraftItems,
         title: trimmedTitle,
-        description: trimmedDescription,
+        description: composeDescriptionWithTags(trimmedDescription, tags),
         priceGbp: numericPrice,
         category,
         subcategory: subcategory || undefined,
@@ -211,8 +337,9 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         originalPriceGbp: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
+        minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
         sellerId: currentUser.id,
-        existingRecovery: recoveryRef.current,
+        existingRecovery: recovery,
         onStageChange: setPublicationStage,
       },
       queue
@@ -220,6 +347,28 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
     // Reflect live upload state in the draft items regardless of outcome.
     syncMediaFromQueue(queue);
+
+    // A resumed server draft was created as 'draft' — the media step does
+    // not transition it. PATCH the same row to 'active' with the current
+    // field values so the backend's activation gate (completeness, media
+    // readiness, risk/moderation) is the single source of truth.
+    let committedStatus: string | undefined = result.status;
+    if (result.ok && result.listingId && resumedServerListing) {
+      setPublicationStage('creating_listing');
+      try {
+        const patched = await patchListingOnApi(
+          result.listingId,
+          buildServerPatch(result.context, prevAttachedAssetIds, 'active'),
+        );
+        committedStatus = patched.status ?? committedStatus;
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : t('listing.create.errorPublishFailed');
+        result.context.lastError = msg;
+        result.context.stage = 'failed_recoverable';
+        result.ok = false;
+        result.error = msg;
+      }
+    }
 
     if (result.ok && result.listingId) {
       recoveryRef.current = null;
@@ -240,6 +389,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
           price: numericPrice,
           categoryId: category,
           photoUri: result.context.coverImageUrl,
+          status: committedStatus,
         });
       } else {
         navigation.replace('CreateAuction', { listingId: result.listingId });
@@ -263,11 +413,128 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
     isPublishingRef.current = false;
     setIsPublishing(false);
-  }, [isPublishing, listingMode, mediaDraftItems, title, desc, price, startingBid, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setPhotos, setErrors, setErrorMsg, syncMediaFromQueue]);
+  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, price, minOfferPct, startingBid, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setPhotos, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, buildServerPatch]);
+
+  /**
+   * Server-side draft save — the backend accepts `status: 'draft'` creates
+   * and draft PATCHes without activation completeness. Schema minimums
+   * (title ≥3, description ≥10, finite non-negative price) still apply, so
+   * those are checked up front. Media is uploaded+attached like publish so
+   * a draft saved on one device is complete on another. The returned
+   * listing id + resumable context are persisted on the sell draft so the
+   * next save PATCHes the same row and Publish activates it — no
+   * duplicate drafts, no orphan rows.
+   */
+  const handleSaveDraft = useCallback(async (): Promise<boolean> => {
+    if (!currentUser?.id) {
+      setErrorMsg(t('listing.create.draftSignIn'));
+      haptics.error();
+      return false;
+    }
+    if (isOffline) {
+      setErrorMsg(t('listing.create.draftOffline'));
+      haptics.warning();
+      return false;
+    }
+    if (isSavingDraft || isPublishing || isPublishingRef.current) return false;
+
+    const trimmedTitle = title.trim();
+    const trimmedDescription = desc.trim();
+    const numericPrice = Number(sanitizeDecimalInput(price));
+    const draftErrors: Record<string, string> = {};
+    if (trimmedTitle.length < 3) draftErrors.title = t('listing.create.errorAddTitle');
+    if (trimmedDescription.length < 10) draftErrors.description = t('listing.create.errorAddDescription');
+    if (!Number.isFinite(numericPrice) || numericPrice < 0) draftErrors.price = t('listing.create.errorValidPrice');
+    const parsedFloor = parseMinOfferPct(minOfferPct);
+    if (!parsedFloor.ok) draftErrors.minOfferPct = t('listing.create.errorMinOfferPct');
+    if (Object.keys(draftErrors).length > 0) {
+      setErrors(draftErrors);
+      setErrorMsg(t('listing.create.draftNeedsBasics'));
+      haptics.error();
+      return false;
+    }
+
+    isPublishingRef.current = true;
+    setIsSavingDraft(true);
+    setErrorMsg(null);
+    setPublicationStage('uploading_media');
+
+    const queue = uploadQueueRef.current;
+    const recovery = serverRecoveryContext();
+    const resumed = recovery?.listingCreated === true && !!recovery.listingId;
+    const prevAttachedAssetIds = recovery ? [...recovery.attachedAssetIds] : [];
+
+    try {
+      const result = await executePublication(
+        {
+          mode: listingMode === 'auction' ? 'auction' : 'sell_now',
+          mediaDraftItems,
+          title: trimmedTitle,
+          description: composeDescriptionWithTags(trimmedDescription, tags),
+          priceGbp: numericPrice,
+          category: category || undefined,
+          subcategory: subcategory || undefined,
+          brand: brand || undefined,
+          size: size || undefined,
+          condition: condition || undefined,
+          originalPriceGbp: originalPrice ? Number(sanitizeDecimalInput(originalPrice)) : undefined,
+          shippingMethod: shippingMethod || undefined,
+          shippingPayer: shippingPayer || undefined,
+          minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
+          sellerId: currentUser.id,
+          targetStatus: 'draft',
+          allowNoMedia: true,
+          existingRecovery: recovery,
+          onStageChange: setPublicationStage,
+        },
+        queue,
+      );
+      syncMediaFromQueue(queue);
+
+      if (!result.ok || !result.listingId) {
+        recoveryRef.current = result.context;
+        setPublicationStage('failed_recoverable');
+        setErrorMsg(result.error ?? t('listing.create.draftSaveFailed'));
+        haptics.error();
+        return false;
+      }
+
+      // Re-saving an existing server draft — create was skipped, so the
+      // stored row still holds the old fields. PATCH them (status stays
+      // 'draft'); media manifest keeps order/removals/cover truthful.
+      if (resumed) {
+        await patchListingOnApi(
+          result.listingId,
+          buildServerPatch(result.context, prevAttachedAssetIds, 'draft'),
+        );
+      }
+
+      persistServerDraftLinkage(result.context);
+      recoveryRef.current = null;
+      setPublicationStage('completed');
+      showToast(t('listing.create.draftSavedToAccount'), 'success');
+      haptics.success();
+      return true;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : t('listing.create.draftSaveFailed');
+      setPublicationStage('failed_recoverable');
+      setErrorMsg(msg);
+      haptics.error();
+      return false;
+    } finally {
+      isPublishingRef.current = false;
+      setIsSavingDraft(false);
+      // The staged footer copy is publish-shaped — settle back to idle so a
+      // saved draft does not read as a publish outcome.
+      setPublicationStage((s) => (s === 'completed' ? 'idle' : s));
+    }
+  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, uploadQueueRef, serverRecoveryContext, buildServerPatch, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast]);
 
   return {
     isPublishing,
+    isSavingDraft,
     publicationStage,
     handlePublish,
+    handleSaveDraft,
   };
 }

@@ -10,15 +10,42 @@
  *   - No card-on-card composition.
  *   - Visible containment must have meaning.
  *
- * Radius communicates role:
- *   0–4:  image / editorial edge
- *   8:    compact control or media thumbnail
- *   12:   sheet / dialog content
- *   16:   rare standalone panel
- *   24+:  navigation dock / genuinely dominant panel only
- *   full: pill / round avatar / control
+ * Radius communicates role. The ladder below was set against the reference
+ * applications' own compiled resource tables and shape drawables, decoded with
+ * aapt2 and cross-checked against the app's own layouts (.flagship/w101,
+ * docs/flagship-elevation/REA-SURFACE-GEOMETRY-2026-10.md). What those four
+ * products independently agree on:
  *
- * Avoid 24px rounded containers except deliberate navigation/floating chrome.
+ *   0     media. The dominant shape in all of them: eBay names it
+ *         `card_corner_radius = 0dp`, and 104 Depop / 87 eBay / 115 Pinterest
+ *         shape drawables write a corner radius of zero.
+ *   4-8   controls, chips, badges and small cards. eBay's `corner_radius_medium`
+ *         is 8dp and `rounded_corner_radius` (8dp) is referenced by 41 of its
+ *         drawables; Depop's `bg_see_all_item` points both corners at
+ *         `@dimen/space_4dp`.
+ *   12    grouped content blocks - eBay's `corner_radius_large`.
+ *   16    a dialog or menu that floats above the page - eBay's
+ *         `dialog_rounded_corner_radius`.
+ *   24    a bottom sheet or a navigation dock: a takeover surface. eBay's
+ *         `bottom_sheet_corner_radius`, referenced by 27 drawables. Depop's
+ *         inset sheets sit at `space_8dp` instead, because its sheets are
+ *         drawn as cards - a language for a lighter, editorial surface.
+ *   full  pill and circle. Pinterest writes 999dp for it at a dozen named
+ *         entries; a corner clamped to half the shorter side is a circle at
+ *         any size, so nothing is halved by hand.
+ *
+ * Two corrections came out of that reading, and both are recorded rather than
+ * quietly applied:
+ *   - `sheetDialog` (12) beside `Radius.sheet` (20) gave one surface two
+ *     published numbers, and 16 call sites were using the 12 role for content
+ *     panels that are not sheets at all. `contentBlock` now names those;
+ *     `sheetSurface` and `dialogInset` name the two different things that
+ *     used to share the word "sheet".
+ *   - A corner radius is derived from a base unit in every reference
+ *     (Pinterest publishes `base_rounding_unit = 4dp` and generates its whole
+ *     rounding scale from it). The exceptions here - `Radius.rail` 18 and
+ *     `Radius.plate` 10 - are registered in the shape contract with a reason,
+ *     not left as unexplained numbers.
  */
 
 import { Radius } from './designTokens';
@@ -28,23 +55,45 @@ import { Radius } from './designTokens';
 // ============================================================================
 
 export type RadiusRole =
-  | 'editorialEdge' // 0 — images, full-bleed media
+  | 'editorialEdge' // 0 — media, full-bleed
   | 'compactControl' // 4 — buttons, inputs, small elements
-  | 'mediaThumbnail' // 8 — small cards, chips, badges
-  | 'sheetDialog' // 12 — modals, sheets, medium cards
-  | 'standalonePanel' // 16 — large cards, containers
-  | 'dominantPanel' // 24 — navigation docks, genuinely dominant panels
+  | 'mediaThumbnail' // 8 — chips, badges, small cards
+  | 'contentBlock' // 12 — grouped panels, cards and list containers
+  | 'elevatedPanel' // 16 — a surface lifted clear of the page: dialog, menu, standalone panel
+  | 'sheetSurface' // 24 — a bottom sheet, which covers the page it came from
+  | 'dominantPanel' // 24 — navigation docks and genuinely dominant panels
   | 'pillAvatar'; // full — pills, avatars, floating buttons, tags
 
 export const RadiusRoleValue: Record<RadiusRole, number> = {
   editorialEdge: Radius.none,
   compactControl: Radius.sm,
   mediaThumbnail: Radius.md,
-  sheetDialog: Radius.lg,
-  standalonePanel: Radius.xl,
+  contentBlock: Radius.lg,
+  elevatedPanel: Radius.xl,
+  sheetSurface: Radius.sheet,
   dominantPanel: Radius.xxl,
   pillAvatar: Radius.full,
 } as const;
+
+/**
+ * A bottom sheet and a navigation dock are different decisions that happen to share
+ * one shape: both are the surface that covers the screen rather than one that sits
+ * inside it. They are kept as two roles so the reason a radius was granted stays
+ * readable, and the shape contract asserts `Radius.sheet === Radius.xxl` so the two
+ * can never drift into a second contradiction.
+ */
+
+/**
+ * `sheetDialog` is retired, not renumbered. Its comment said "modals, sheets,
+ * medium cards" and its 16 call sites used it for content panels, follow buttons
+ * and rails - none of which is a sheet or a dialog - while three components used
+ * `Radius.sheet` for real sheets. One name describing three surfaces is how a
+ * table loses its meaning. Existing code reaches the new role through this map.
+ */
+export const RETIRED_RADIUS_ROLES = {
+  sheetDialog: 'contentBlock',
+  standalonePanel: 'elevatedPanel',
+} as const satisfies Record<string, RadiusRole>;
 
 // ============================================================================
 // SURFACE TEST — when to use a card vs whitespace/separator
@@ -182,4 +231,3 @@ export function resolveStroke(role: StrokeRole): number {
  * pillAvatar, so the arithmetic at the call site has no reason to exist.
  */
 export const CIRCLE_SHAPE_TOKEN = Radius.full;
-

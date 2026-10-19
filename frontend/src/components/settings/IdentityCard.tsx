@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   meta: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: 2,
+    marginTop: Space.xxs,
     letterSpacing: TypographyV2.meta.letterSpacing,
     lineHeight: TypographyV2.meta.lineHeight },
   verifiedRow: {
@@ -147,6 +147,6 @@ const styles = StyleSheet.create({
   handle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: 2,
+    marginTop: Space.xxs,
     letterSpacing: TypographyV2.meta.letterSpacing,
     lineHeight: TypographyV2.meta.lineHeight } });

@@ -2,16 +2,22 @@ import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { CreatorDocument, CreatorLayer } from '../../core/projectStore/composition';
 import { updateLayerInPage } from '../../core/projectStore/composition';
+import type { HistoryCoalescing, HistoryPushOptions } from '../../core/projectStore/history';
+import { CreatorAnalytics } from '../../shared/creatorAnalytics';
 
 export interface UseMultiSelectOpsOptions {
+  document: CreatorDocument;
   selectedLayerIds: string[];
   activePageIndex: number;
   setDocumentState: Dispatch<SetStateAction<CreatorDocument>>;
-  pushHistory: (doc: CreatorDocument, label: string) => void;
+  pushHistory: (doc: CreatorDocument, label: string, coalesce?: HistoryCoalescing, options?: HistoryPushOptions) => void;
+  /** Registers a live (no-history) preview doc with the history stack so
+      undo discards it instead of popping the last committed entry.
+      `previewKey` identifies the commit that finalizes the preview. */
+  notePreview?: (doc: CreatorDocument, previewKey: string) => void;
   setIsDirty: Dispatch<SetStateAction<boolean>>;
   setSelectedLayerId: Dispatch<SetStateAction<string | null>>;
   setSelectedLayerIds: Dispatch<SetStateAction<string[]>>;
-  removeLayer: (id: string) => void;
 }
 
 export interface UseMultiSelectOps {
@@ -28,20 +34,34 @@ export interface UseMultiSelectOps {
 
 /** Multi-select document mutations: bulk delete, bulk transform, bulk z-order. */
 export function useMultiSelectOps({
+  document,
   selectedLayerIds,
   activePageIndex,
   setDocumentState,
   pushHistory,
+  notePreview,
   setIsDirty,
   setSelectedLayerId,
   setSelectedLayerIds,
-  removeLayer,
 }: UseMultiSelectOpsOptions): UseMultiSelectOps {
   const deleteMultiSelected = useCallback(() => {
-    selectedLayerIds.forEach((id) => removeLayer(id));
+    if (selectedLayerIds.length === 0) return;
+    const selected = new Set(selectedLayerIds);
+    setDocumentState((prev) => {
+      const page = prev.pages[activePageIndex];
+      if (!page || !page.layers.some((layer) => selected.has(layer.id))) return prev;
+      const pages = [...prev.pages];
+      pages[activePageIndex] = { ...page, layers: page.layers.filter((layer) => !selected.has(layer.id)) };
+      const doc = { ...prev, pages, updatedAt: new Date().toISOString() };
+      pushHistory(doc, 'Remove selected layers', false);
+      setIsDirty(true);
+      return doc;
+    });
+    document.pages[activePageIndex]?.layers.filter((layer) => selected.has(layer.id))
+      .forEach((layer) => CreatorAnalytics.layerRemove(document.type, layer.type));
     setSelectedLayerIds([]);
     setSelectedLayerId(null);
-  }, [selectedLayerIds, removeLayer, setSelectedLayerIds, setSelectedLayerId]);
+  }, [document, activePageIndex, selectedLayerIds, pushHistory, setDocumentState, setIsDirty, setSelectedLayerIds, setSelectedLayerId]);
 
   // Commit transforms to multiple layers in a single history entry.
   // Used by bulk align, bulk move (drag end), and distribute operations.
@@ -51,12 +71,18 @@ export function useMultiSelectOps({
   ) => {
     if (updates.length === 0) return;
     setDocumentState((prev) => {
+      const page = prev.pages[activePageIndex];
+      if (!page) return prev;
       let doc = prev;
       for (const { id, updates: layerUpdates } of updates) {
+        if (!page.layers.some((layer) => layer.id === id)) continue;
         doc = updateLayerInPage(doc, activePageIndex, id, layerUpdates);
       }
+      if (doc === prev) return prev;
       doc.updatedAt = new Date().toISOString();
-      pushHistory(doc, label);
+      // Finalizes a multi-layer drag preview recorded by updateLayersLive —
+      // one entry, not 'Adjust' + the commit.
+      pushHistory(doc, label, false, { previewKey: `layers:${page.id}` });
       setIsDirty(true);
       return doc;
     });
@@ -71,23 +97,31 @@ export function useMultiSelectOps({
   ) => {
     if (updates.length === 0) return;
     setDocumentState((prev) => {
+      const page = prev.pages[activePageIndex];
+      if (!page) return prev;
       let doc = prev;
+      let applied = false;
       for (const { id, x, y } of updates) {
+        if (!page.layers.some((layer) => layer.id === id)) continue;
         const layerUpdates: Partial<CreatorLayer> = {};
         if (x !== undefined) layerUpdates.x = x;
         if (y !== undefined) layerUpdates.y = y;
         doc = updateLayerInPage(doc, activePageIndex, id, layerUpdates);
+        applied = true;
       }
+      if (!applied) return prev;
       doc.updatedAt = new Date().toISOString();
+      notePreview?.(doc, `layers:${page.id}`);
       return doc;
     });
-  }, [activePageIndex, setDocumentState]);
+  }, [activePageIndex, setDocumentState, notePreview]);
 
   // Reorder all selected layers to the front (top of z-stack) in one
   // history entry, preserving the relative order of the selected set.
   const bringSelectedToFront = useCallback(() => {
     if (selectedLayerIds.length === 0) return;
     setDocumentState((prev) => {
+      if (!prev.pages[activePageIndex]?.layers.some((layer) => selectedLayerIds.includes(layer.id))) return prev;
       const pages = [...prev.pages];
       const page = { ...pages[activePageIndex] };
       const sorted = [...page.layers].sort((a, b) => a.zIndex - b.zIndex);
@@ -97,7 +131,7 @@ export function useMultiSelectOps({
       page.layers = [...unselected, ...selected].map((l, i) => ({ ...l, zIndex: i }));
       pages[activePageIndex] = page;
       const doc = { ...prev, pages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Bring to front');
+      pushHistory(doc, 'Bring to front', false);
       setIsDirty(true);
       return doc;
     });
@@ -108,6 +142,7 @@ export function useMultiSelectOps({
   const sendSelectedToBack = useCallback(() => {
     if (selectedLayerIds.length === 0) return;
     setDocumentState((prev) => {
+      if (!prev.pages[activePageIndex]?.layers.some((layer) => selectedLayerIds.includes(layer.id))) return prev;
       const pages = [...prev.pages];
       const page = { ...pages[activePageIndex] };
       const sorted = [...page.layers].sort((a, b) => a.zIndex - b.zIndex);
@@ -117,7 +152,7 @@ export function useMultiSelectOps({
       page.layers = [...selected, ...unselected].map((l, i) => ({ ...l, zIndex: i }));
       pages[activePageIndex] = page;
       const doc = { ...prev, pages, updatedAt: new Date().toISOString() };
-      pushHistory(doc, 'Send to back');
+      pushHistory(doc, 'Send to back', false);
       setIsDirty(true);
       return doc;
     });

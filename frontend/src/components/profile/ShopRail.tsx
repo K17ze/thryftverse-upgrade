@@ -1,12 +1,14 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, GlyphShadow } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 /**
  * Normalised item shape for the ShopRail — decoupled from both the domain
@@ -21,11 +23,13 @@ export interface ShopRailItem {
   brand: string | null;
   isSold?: boolean;
   isPinned?: boolean;
+  /** Listing format — auction lots open "Manage auction" for the owner. */
+  listingKind?: 'auction' | 'coown';
 }
 
 interface ShopRailProps {
   items: ShopRailItem[];
-  onPressItem: (id: string) => void;
+  onPressItem: (id: string, listingKind?: 'auction' | 'coown') => void;
   /** Optional: long-press handler for owner pin/unpin (MyProfile only). */
   onLongPressItem?: (id: string) => void;
 }
@@ -38,12 +42,14 @@ const CARD_IMAGE_HEIGHT = 186; // ~3:4 portrait
  * user's listings. Renders nothing when the items list is empty (no empty
  * state — the rail is simply omitted per spec).
  *
- * Design: flat canvas, one "Shop" title, hairline separator above, compact
- * portrait cards with price below the image. Pinned items show a small pin
- * glyph. No card-on-card, no decorative chrome.
+ * Design: flat canvas, one "Featured" title (the rail is the curated,
+ * pinned selection — not the full listings grid below it), hairline
+ * separator above, compact portrait cards with price below the image.
+ * Pinned items show a small pin glyph. No card-on-card, no decorative chrome.
  */
 export function ShopRail({ items, onPressItem, onLongPressItem }: ShopRailProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
 
@@ -52,7 +58,7 @@ export function ShopRail({ items, onPressItem, onLongPressItem }: ShopRailProps)
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Listings</Text>
+        <Text style={styles.title}>{t('shopRail.title')}</Text>
       </View>
       <ScrollView
         horizontal
@@ -65,7 +71,7 @@ export function ShopRail({ items, onPressItem, onLongPressItem }: ShopRailProps)
             <AnimatedPressable
               key={item.id}
               style={styles.card}
-              onPress={() => onPressItem(item.id)}
+              onPress={() => onPressItem(item.id, item.listingKind)}
               onLongPress={onLongPressItem ? () => onLongPressItem(item.id) : undefined}
               activeOpacity={0.9}
               accessibilityRole="button"
@@ -92,9 +98,16 @@ export function ShopRail({ items, onPressItem, onLongPressItem }: ShopRailProps)
                   </View>
                 ) : null}
                 {item.isSold ? (
-                  <View style={styles.soldOverlay} pointerEvents="none">
-                    <Text style={styles.soldText}>Sold</Text>
-                  </View>
+                  <>
+                    <LinearGradient
+                      colors={['transparent', 'rgba(0,0,0,0.45)']}
+                      style={styles.soldFade}
+                      pointerEvents="none"
+                    />
+                    <View style={styles.soldLabelWrap} pointerEvents="none">
+                      <Text style={styles.soldText}>{t('tile.sold')}</Text>
+                    </View>
+                  </>
                 ) : null}
               </View>
               <Text style={styles.price} numberOfLines={1}>
@@ -156,15 +169,25 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.overlay,
       alignItems: 'center',
       justifyContent: 'center' },
-    soldOverlay: {
-      ...StyleSheet.absoluteFill,
-      backgroundColor: colors.overlay,
-      alignItems: 'center',
-      justifyContent: 'center' },
+    // Quiet lower-edge sold fade — same grammar as ProfileShopTile, so
+    // sold reads as historical state, not a disabled scrim over media.
+    soldFade: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 44 },
+    soldLabelWrap: {
+      position: 'absolute',
+      bottom: 6,
+      left: Space.sm },
     soldText: {
       color: colors.scrimTextPrimary,
       fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily },
+      fontFamily: TypographyV2.meta.fontFamily,
+      letterSpacing: 0.2,
+      ...GlyphShadow.label,
+      textShadowColor: colors.shadow },
     price: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,

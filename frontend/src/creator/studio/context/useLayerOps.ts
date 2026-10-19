@@ -9,12 +9,17 @@ import {
   duplicateLayerInPage,
 } from '../../core/projectStore/composition';
 import { CreatorAnalytics } from '../../shared/creatorAnalytics';
+import { layerEditHistoryKey, type HistoryCoalescing, type HistoryPushOptions } from '../../core/projectStore/history';
 
 export interface UseLayerOpsOptions {
   document: CreatorDocument;
   activePageIndex: number;
   setDocumentState: Dispatch<SetStateAction<CreatorDocument>>;
-  pushHistory: (doc: CreatorDocument, label: string) => void;
+  pushHistory: (doc: CreatorDocument, label: string, coalesce?: HistoryCoalescing, options?: HistoryPushOptions) => void;
+  /** Registers a live (no-history) preview doc with the history stack so
+      undo discards it instead of popping the last committed entry.
+      `previewKey` identifies the commit that finalizes the preview. */
+  notePreview?: (doc: CreatorDocument, previewKey: string) => void;
   setIsDirty: Dispatch<SetStateAction<boolean>>;
   setSelectedLayerId: Dispatch<SetStateAction<string | null>>;
 }
@@ -25,7 +30,8 @@ export interface UseLayerOps {
   /** Live (no-history) layer update — mutates document state without pushing
       to the undo/redo stack. */
   updateLayerLive: (id: string, updates: Partial<CreatorLayer>) => void;
-  commitLayerTransform: (id: string, updates: Partial<CreatorLayer>, label: string, isAutoLayout?: boolean) => void;
+  commitLayerTransform: (id: string, updates: Partial<CreatorLayer>, label: string) => void;
+  applyLayerLayout: (pageId: string, updates: Array<{ id: string; updates: LayoutTransform }>, label: string, options?: { includePositioned: boolean }) => void;
   removeLayer: (id: string) => void;
   duplicateLayer: (id: string) => void;
   reorderLayer: (id: string, direction: 'front' | 'forward' | 'backward' | 'back') => void;
@@ -36,12 +42,15 @@ export interface UseLayerOps {
   alignLayerToVerticalCenter: (layerId: string) => void;
 }
 
+export type LayoutTransform = Pick<CreatorLayer, 'x' | 'y' | 'width' | 'height' | 'rotation' | 'zIndex' | 'scale'>;
+
 /** Layer CRUD mutations committed through the history stack. */
 export function useLayerOps({
   document,
   activePageIndex,
   setDocumentState,
   pushHistory,
+  notePreview,
   setIsDirty,
   setSelectedLayerId,
 }: UseLayerOpsOptions): UseLayerOps {
@@ -56,7 +65,7 @@ export function useLayerOps({
     }
     setDocumentState((prev) => {
       const doc = addLayerToPage(prev, activePageIndex, layer);
-      pushHistory(doc, `Add ${layer.type} layer`);
+      pushHistory(doc, `Add ${layer.type} layer`, false);
       setIsDirty(true);
       return doc;
     });
@@ -66,11 +75,16 @@ export function useLayerOps({
 
   const updateLayer = useCallback((id: string, updates: Partial<CreatorLayer>, label?: string) => {
     setDocumentState((prev) => {
+      const page = prev.pages[activePageIndex];
+      if (!page?.layers.some((layer) => layer.id === id)) return prev;
       const doc = updateLayerInPage(prev, activePageIndex, id, updates);
       doc.updatedAt = new Date().toISOString();
-      // Coalesce rapid updates with the same label into one history entry
-      // This prevents history spam when updateLayer is called in rapid succession
-      pushHistory(doc, label ?? 'Update layer');
+      // A continuous control may merge its own updates, never another
+      // layer's edit or a different property set with the same UI label.
+      // The same key finalizes a live preview of this property set, so a
+      // slider drag lands as ONE entry instead of 'Adjust' + the commit.
+      const editKey = layerEditHistoryKey(page.id, id, updates);
+      pushHistory(doc, label ?? 'Update layer', editKey, { previewKey: editKey });
       setIsDirty(true);
       return doc;
     });
@@ -84,37 +98,61 @@ export function useLayerOps({
   // revert by writing the previous value back through this same method.
   const updateLayerLive = useCallback((id: string, updates: Partial<CreatorLayer>) => {
     setDocumentState((prev) => {
+      const page = prev.pages[activePageIndex];
+      if (!page?.layers.some((layer) => layer.id === id)) return prev;
       const doc = updateLayerInPage(prev, activePageIndex, id, updates);
       doc.updatedAt = new Date().toISOString();
+      notePreview?.(doc, layerEditHistoryKey(page.id, id, updates));
       return doc;
     });
-  }, [activePageIndex, setDocumentState]);
+  }, [activePageIndex, setDocumentState, notePreview]);
 
-  const commitLayerTransform = useCallback((id: string, updates: Partial<CreatorLayer>, label: string, isAutoLayout?: boolean) => {
-    // Per §8.3: auto-layout NEVER silently moves a manually positioned
-    // object. When a user manually edits a layer (isAutoLayout is not
-    // true), mark it as manuallyPositioned so future auto-layout passes
-    // skip it. Auto-layout calls pass isAutoLayout: true to avoid
-    // setting the flag (the layer remains auto-arrangeable until the
-    // user manually touches it).
-    const finalUpdates = isAutoLayout
-      ? updates
-      : { ...updates, manuallyPositioned: true };
+  const commitLayerTransform = useCallback((id: string, updates: Partial<CreatorLayer>, label: string) => {
+    const finalUpdates = { ...updates, manuallyPositioned: true };
     setDocumentState((prev) => {
+      const page = prev.pages[activePageIndex];
+      if (!page?.layers.some((layer) => layer.id === id)) return prev;
       const doc = updateLayerInPage(prev, activePageIndex, id, finalUpdates);
       doc.updatedAt = new Date().toISOString();
-      pushHistory(doc, label);
+      // The gesture engine commits one completed manipulation. A second
+      // gesture is a second action, even if it finishes within 600ms.
+      pushHistory(doc, label, false);
       setIsDirty(true);
       return doc;
     });
     CreatorAnalytics.layerTransform(document.type, updates.type ?? 'transform');
   }, [activePageIndex, pushHistory, document.type, setDocumentState, setIsDirty]);
 
+  const applyLayerLayout = useCallback((pageId: string, updates: Array<{ id: string; updates: LayoutTransform }>, label: string, options?: { includePositioned: boolean }) => {
+    if (updates.length === 0 || updates.some(entry => Object.values(entry.updates).some(value => !Number.isFinite(value)))) return;
+    const byId = new Map(updates.map(entry => [entry.id, entry.updates]));
+    setDocumentState(prev => {
+      const page = prev.pages[activePageIndex];
+      if (!page || page.id !== pageId) return prev;
+      let changed = false;
+      const layers = page.layers.map(layer => {
+        const transform = byId.get(layer.id);
+        if (!transform || layer.type !== 'media' || layer.locked || layer.hidden || (layer.manuallyPositioned && !options?.includePositioned)) return layer;
+        if ((Object.keys(transform) as Array<keyof LayoutTransform>).every(key => layer[key] === transform[key])) return layer;
+        changed = true;
+        return { ...layer, ...transform };
+      });
+      if (!changed) return prev;
+      const pages = [...prev.pages];
+      pages[activePageIndex] = { ...page, layers };
+      const doc = { ...prev, pages, updatedAt: new Date().toISOString() };
+      pushHistory(doc, label, false);
+      setIsDirty(true);
+      return doc;
+    });
+  }, [activePageIndex, pushHistory, setDocumentState, setIsDirty]);
+
   const removeLayer = useCallback((id: string) => {
     const layerType = document.pages[activePageIndex]?.layers.find((l) => l.id === id)?.type ?? 'unknown';
     setDocumentState((prev) => {
+      if (!prev.pages[activePageIndex]?.layers.some((layer) => layer.id === id)) return prev;
       const doc = removeLayerFromPage(prev, activePageIndex, id);
-      pushHistory(doc, 'Remove layer');
+      pushHistory(doc, 'Remove layer', false);
       setIsDirty(true);
       return doc;
     });
@@ -126,7 +164,8 @@ export function useLayerOps({
     const layerType = document.pages[activePageIndex]?.layers.find((l) => l.id === id)?.type ?? 'unknown';
     setDocumentState((prev) => {
       const doc = duplicateLayerInPage(prev, activePageIndex, id);
-      pushHistory(doc, 'Duplicate layer');
+      if (doc === prev) return prev;
+      pushHistory(doc, 'Duplicate layer', false);
       setIsDirty(true);
       return doc;
     });
@@ -136,7 +175,8 @@ export function useLayerOps({
   const reorderLayer = useCallback((id: string, direction: 'front' | 'forward' | 'backward' | 'back') => {
     setDocumentState((prev) => {
       const doc = reorderLayerZ(prev, activePageIndex, id, direction);
-      pushHistory(doc, `Move ${direction}`);
+      if (doc === prev) return prev;
+      pushHistory(doc, `Move ${direction}`, false);
       setIsDirty(true);
       return doc;
     });
@@ -148,7 +188,7 @@ export function useLayerOps({
       const layer = prev.pages[activePageIndex]?.layers.find((l) => l.id === id);
       if (!layer) return prev;
       const doc = updateLayerInPage(prev, activePageIndex, id, { locked: !layer.locked });
-      pushHistory(doc, layer.locked ? 'Unlock layer' : 'Lock layer');
+      pushHistory(doc, layer.locked ? 'Unlock layer' : 'Lock layer', false);
       setIsDirty(true);
       return doc;
     });
@@ -159,7 +199,7 @@ export function useLayerOps({
       const layer = prev.pages[activePageIndex]?.layers.find((l) => l.id === id);
       if (!layer) return prev;
       const doc = updateLayerInPage(prev, activePageIndex, id, { hidden: !layer.hidden });
-      pushHistory(doc, layer.hidden ? 'Show layer' : 'Hide layer');
+      pushHistory(doc, layer.hidden ? 'Show layer' : 'Hide layer', false);
       setIsDirty(true);
       return doc;
     });
@@ -183,6 +223,7 @@ export function useLayerOps({
     updateLayer,
     updateLayerLive,
     commitLayerTransform,
+    applyLayerLayout,
     removeLayer,
     duplicateLayer,
     reorderLayer,

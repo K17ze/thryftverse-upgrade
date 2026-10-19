@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createEmptyDocument, type CreatorLayer } from './composition';
+import { createEmptyDocument, updateLayerInPage, type CreatorLayer } from './composition';
 import { CreatorDraftService } from './drafts';
 import { ProjectStore } from './ProjectStore';
 import { AssetRegistry } from './AssetRegistry';
 import { CrashJournal } from './CrashJournal';
 import { DrawingEditSession } from './DrawingEditSession';
 import { CreatorLayerSchema } from './composition';
+import { HistoryStack } from './history';
+import { resolveInlineTextAppearance } from '../../tools/text/inlineTextAppearance';
+import { commitTextEdit } from '../../studio/layers/textLayerFit';
+import { authorTextTypography } from '../../../../modules/thryft-media-export/src/textTypography';
 
 const disk = vi.hoisted(() => ({
   files: new Map<string, string>(),
@@ -39,7 +43,9 @@ vi.mock('expo-file-system', () => {
     get parentDirectory() { return new Directory(this.uri.slice(0, this.uri.lastIndexOf('/'))); }
     create() { disk.files.set(this.uri, ''); }
     write(value: string) {
-      disk.files.set(this.uri, disk.corruptTemp && this.uri.endsWith('.tmp') ? '{broken' : value);
+      // Simulates a torn project.json.tmp — the crash journal has its own
+      // verified tmp→rename path and is not part of this fault injection.
+      disk.files.set(this.uri, disk.corruptTemp && this.uri.endsWith('project.json.tmp') ? '{broken' : value);
     }
     textSync() {
       const value = disk.files.get(this.uri);
@@ -115,6 +121,122 @@ describe('native draft durability', () => {
     expect(doc.pages[0].layers[0]).toEqual({ ...media, rotation: 17, scale: 1.3 });
   });
 
+  it('commits and reopens a picked RGBA text fill as one undoable edit without changing its custom background', async () => {
+    const doc = createEmptyDocument('look');
+    const layer = CreatorLayerSchema.parse({
+      id: 'caption_1', type: 'text', x: 0.5, y: 0.5, width: 0.6, height: 0.2,
+      payload: {
+        text: 'Original caption', textStyle: 'clean',
+        fill: { space: 'srgb', r: 0.08, g: 0.08, b: 0.08, a: 1 },
+        textColor: '#141414',
+        background: { color: { space: 'srgb', r: 0.2, g: 0.3, b: 0.4, a: 0.42 }, radius: 9, paddingX: 13, paddingY: 7 },
+      },
+    });
+    if (layer.type !== 'text') throw new Error('Expected text layer');
+    doc.pages[0].layers = [layer];
+    const previousFill = layer.payload.fill;
+    const authoredBackground = layer.payload.background;
+    const chosenFill = { space: 'srgb' as const, r: 0.12, g: 0.48, b: 0.9, a: 0.36 };
+    const resolvedAppearance = resolveInlineTextAppearance(layer.payload, 'semi', '#ffffff', chosenFill);
+    const styleUpdates = authorTextTypography({
+      ...layer.payload,
+      text: 'Updated caption',
+      ...resolvedAppearance,
+    });
+    const history = new HistoryStack(doc);
+    let current = doc;
+    let committedLabel: string | undefined;
+    const replaceLayer = (id: string, updates: Partial<CreatorLayer>, label?: string) => {
+      const next = updateLayerInPage(current, 0, id, updates);
+      current = next;
+      committedLabel = label;
+      history.push(next, label ?? 'Edit text', false);
+    };
+
+    expect(commitTextEdit({
+      isDraft: false,
+      layer,
+      text: 'Updated caption',
+      styleUpdates,
+      addLayer: () => { throw new Error('Existing caption must update'); },
+      updateLayer: replaceLayer,
+      removeLayer: () => { throw new Error('Nonempty caption must remain'); },
+    })).toBe('updated');
+    expect(committedLabel).toBe('Edit text');
+    const updated = current.pages[0].layers[0];
+    if (updated.type !== 'text') throw new Error('Expected updated text layer');
+    expect(updated.payload.fill).toEqual(chosenFill);
+    expect(updated.payload.fill?.a).toBe(0.36);
+    expect(updated.payload.textColor).toBe(resolvedAppearance.textColor);
+    expect(updated.payload.background).toEqual(authoredBackground);
+
+    await CreatorDraftService.saveDraft(current);
+    const reopened = (await CreatorDraftService.loadDraft(doc.id))!;
+    const persistedProject = await new ProjectStore().loadProject(doc.id);
+    const persisted = reopened.pages[0].layers[0];
+    if (persisted.type !== 'text') throw new Error('Expected reopened text layer');
+    expect(persisted.payload.fill).toEqual(chosenFill);
+    expect(persisted.payload.fill?.a).toBe(0.36);
+    expect(persisted.payload.textColor).toBe(resolvedAppearance.textColor);
+    expect(persisted.payload.background).toEqual(authoredBackground);
+    expect(persistedProject?.composition.pages[0].layers[0]).toEqual(persisted);
+
+    const undone = history.undo();
+    expect(undone?.document.pages[0].layers[0]).toEqual(layer);
+    if (!undone || undone.document.pages[0].layers[0].type !== 'text') throw new Error('Expected original text layer after undo');
+    expect(undone.document.pages[0].layers[0].payload.fill).toEqual(previousFill);
+    expect(history.undo()).toBeNull();
+    const redone = history.redo();
+    expect(redone?.document.pages[0].layers[0]).toEqual(updated);
+    if (!redone || redone.document.pages[0].layers[0].type !== 'text') throw new Error('Expected committed text layer after redo');
+    expect(redone.document.pages[0].layers[0].payload.fill).toEqual(chosenFill);
+  });
+
+  it('persists a picked text-range color through reopen, undo, and redo', async () => {
+    const doc = createEmptyDocument('look');
+    const parsed = CreatorLayerSchema.parse({
+      id: 'caption_range', type: 'text', x: 0.5, y: 0.5, width: 0.6, height: 0.2,
+      payload: { text: 'Color me', textStyle: 'clean', fill: { space: 'srgb', r: 1, g: 1, b: 1, a: 1 } },
+    });
+    if (parsed.type !== 'text') throw new Error('Expected text layer');
+    const layer = parsed;
+    doc.pages[0].layers = [layer];
+    const pickedRange = [{ start: 6, end: 8, fill: { space: 'srgb' as const, r: 0.2, g: 0.65, b: 0.92, a: 0.42 } }];
+    const history = new HistoryStack(doc);
+    let current = doc;
+    const updateLayer = (id: string, updates: Partial<CreatorLayer>, label?: string) => {
+      current = updateLayerInPage(current, 0, id, updates);
+      history.push(current, label ?? 'Edit text', false);
+    };
+
+    expect(commitTextEdit({
+      isDraft: false,
+      layer,
+      text: 'Color me',
+      styleUpdates: { colorRanges: pickedRange },
+      addLayer: () => { throw new Error('Existing caption must update'); },
+      updateLayer,
+      removeLayer: () => { throw new Error('Nonempty caption must remain'); },
+    })).toBe('updated');
+    const updated = current.pages[0].layers[0];
+    if (updated.type !== 'text') throw new Error('Expected updated text layer');
+    expect(updated.payload.colorRanges).toEqual(pickedRange);
+
+    await CreatorDraftService.saveDraft(current);
+    const reopened = (await CreatorDraftService.loadDraft(doc.id))!;
+    const persisted = reopened.pages[0].layers[0];
+    if (persisted.type !== 'text') throw new Error('Expected reopened text layer');
+    expect(persisted.payload.colorRanges).toEqual(pickedRange);
+    expect((await new ProjectStore().loadProject(doc.id))?.composition.pages[0].layers[0]).toEqual(persisted);
+
+    const undone = history.undo();
+    if (!undone || undone.document.pages[0].layers[0].type !== 'text') throw new Error('Expected original caption after undo');
+    expect(undone.document.pages[0].layers[0].payload.colorRanges).toBeUndefined();
+    const redone = history.redo();
+    if (!redone || redone.document.pages[0].layers[0].type !== 'text') throw new Error('Expected colored caption after redo');
+    expect(redone.document.pages[0].layers[0].payload.colorRanges).toEqual(pickedRange);
+  });
+
   it('reuses owned media and preserves assets across later edits', async () => {
     const doc = createEmptyDocument('poster');
     const uri = 'file:///cache/clip.mp4';
@@ -134,6 +256,24 @@ describe('native draft durability', () => {
     await expect(CreatorDraftService.saveDraft(doc)).rejects.toThrow('preserve draft media');
     expect(await CreatorDraftService.listDrafts()).toEqual([]);
     expect(await CreatorDraftService.loadDraft(doc.id)).toBeNull();
+  });
+
+  it('preserves an unreadable stored payload as a .salvage sidecar before overwriting', async () => {
+    const doc = createEmptyDocument('look');
+    const key = `creator_draft_${doc.id}`;
+    index.set(key, '{broken payload that cannot be parsed');
+    await CreatorDraftService.saveDraft(doc);
+    // The original bytes survive the overwrite; the repaired draft lands
+    // in the primary slot.
+    expect(index.get(`${key}.salvage`)).toBe('{broken payload that cannot be parsed');
+    expect(JSON.parse(index.get(key)!)).toMatchObject({ id: doc.id });
+  });
+
+  it('does not sidecar a healthy stored payload on re-save', async () => {
+    const doc = createEmptyDocument('look');
+    await CreatorDraftService.saveDraft(doc);
+    await CreatorDraftService.saveDraft({ ...doc, metadata: { ...doc.metadata, caption: 'Later' } });
+    expect(index.get(`creator_draft_${doc.id}.salvage`)).toBeUndefined();
   });
 
   it('does not claim a failed checkpoint or return an unregistered asset ID', async () => {
@@ -242,5 +382,53 @@ describe('native draft durability', () => {
     expect(await journal.hasPending()).toBe(true);
     await CreatorDraftService.deleteDraft(doc.id);
     expect(await journal.hasPending()).toBe(false);
+  });
+
+  // ── Recovery model fields (snap_editor_recovery) ──────────────────
+  // The journaled entry doubles as the recovery model: `hasUserEdit`
+  // gates the restore offer and `lastEditTime` feeds the 24h expiry.
+  // An interrupted save is the only way to observe the model — a
+  // successful save checkpoints it away.
+
+  it('journals the recovery model with lastEditTime and hasUserEdit for an edited session', async () => {
+    const doc = createEmptyDocument('look');
+    disk.files.set('file:///cache/photo.jpg', 'photo');
+    doc.pages[0].layers.push(
+      createLayer('media', { mediaUri: 'file:///cache/photo.jpg', mediaType: 'image' }),
+    );
+    await CreatorDraftService.saveDraft(doc);
+    disk.corruptTemp = true;
+    // Recent enough to stay inside the 24h recovery window.
+    const updatedAt = new Date(Date.now() - 60_000).toISOString();
+    const edited = {
+      ...doc,
+      updatedAt,
+      metadata: { ...doc.metadata, caption: 'Interrupted' },
+    };
+    await expect(CreatorDraftService.saveDraft(edited)).rejects.toThrow();
+    disk.corruptTemp = false;
+    const journal = new CrashJournal(new ProjectStore().getBaseDir());
+    const pending = await journal.readRecoverable();
+    expect(pending).toMatchObject({
+      projectId: doc.id,
+      action: 'save-draft',
+      hasUserEdit: true,
+      lastEditTime: Date.parse(updatedAt),
+    });
+    expect(pending?.recoveryAttempts ?? 0).toBe(0);
+    expect(pending?.data).toMatchObject({ metadata: { caption: 'Interrupted' } });
+  });
+
+  it('marks a pristine journaled session ineligible for recovery', async () => {
+    const doc = createEmptyDocument('look');
+    disk.corruptTemp = true;
+    await expect(CreatorDraftService.saveDraft(doc)).rejects.toThrow();
+    disk.corruptTemp = false;
+    const journal = new CrashJournal(new ProjectStore().getBaseDir());
+    // The marker exists — crash detection is about the write, not the
+    // content — but readRecoverable clears it instead of offering it.
+    expect(await journal.read()).toMatchObject({ hasUserEdit: false });
+    expect(await journal.readRecoverable()).toBeNull();
+    expect(await journal.read()).toBeNull();
   });
 });

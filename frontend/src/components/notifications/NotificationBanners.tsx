@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -16,6 +17,7 @@ export interface QuietHoursBadgeProps {
  */
 export function QuietHoursBadge({ onPress }: QuietHoursBadgeProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.summaryBannerRow}>
@@ -23,10 +25,10 @@ export function QuietHoursBadge({ onPress }: QuietHoursBadgeProps) {
         style={styles.quietHoursBadge}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel="Quiet hours active. Tap to manage."
+        accessibilityLabel={t('quietHours.badgeA11y')}
       >
-        <Ionicons name="moon" size={12} color={colors.textMuted} />
-        <Text style={styles.quietHoursText}>Quiet hours on</Text>
+        <AppIcon name="moon" size="micro" color="textMuted" />
+        <Text style={styles.quietHoursText}>{t('quietHours.badge')}</Text>
       </Pressable>
     </View>
   );

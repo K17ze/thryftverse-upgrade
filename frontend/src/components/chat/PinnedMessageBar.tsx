@@ -45,7 +45,7 @@ export function PinnedMessageBar({
       accessibilityHint={text}
     >
       <View style={styles.iconWrap}>
-        <AppIcon name="pin" size={14} color={colors.brand} />
+        <AppIcon name="pin" size="xs" color={colors.brand} />
       </View>
       <View style={styles.content}>
         <Caption color={colors.brand} style={styles.senderLabel} numberOfLines={1}>
@@ -104,7 +104,7 @@ const createStyles = (colors: ThemeColors) =>
       backgroundColor: colors.brand,
       borderRadius: Radius.full,
       paddingHorizontal: Space.xs + 2,
-      paddingVertical: 2,
+      paddingVertical: Space.xxs,
       minWidth: 24,
       alignItems: 'center',
     },

@@ -21,6 +21,7 @@ import {
   NotificationsList } from '../components/notifications';
 import type { NotificationListItem, NotificationFilter } from '../components/notifications/notificationViewModels';
 import { useNotificationFeed, useNotificationActions } from '../hooks/notifications';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Space } from '../theme/designTokens';
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -30,6 +31,7 @@ const EMPTY_FILTER_COUNTS = {} as Record<NotificationFilter, number>;
 
 export default function NotificationsScreen() {
   const navigation = useNavigation<NavT>();
+  const { t } = useAppTranslation('notifications');
   const currentUser = useStore((state) => state.currentUser);
   const { isOffline } = useConnectivity();
   const { quietHours } = useSettingsPreferences();
@@ -40,6 +42,7 @@ export default function NotificationsScreen() {
     setNotifications,
     isLoading,
     isLoadingMore,
+    loadMoreFailed,
     hasSyncError,
     isRefreshing,
     activeFilter,
@@ -65,6 +68,9 @@ export default function NotificationsScreen() {
     notifications,
     setNotifications,
     hasUnread,
+    // A successful mutation is stale-truth — silent resync converges the
+    // filtered list and server filter-counts back to the server state.
+    onMutated: () => void syncNotifications({ silent: true }),
   });
 
   const renderListItem = useCallback<ListRenderItem<NotificationListItem>>(
@@ -103,7 +109,7 @@ export default function NotificationsScreen() {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Notifications"
+          title={t('screen.title')}
           onBack={() => navigation.goBack()}
           rightAction={
             <NotificationHeaderActions
@@ -139,7 +145,7 @@ export default function NotificationsScreen() {
       {hasSyncError && notifications.length > 0 ? (
         <View style={{ paddingHorizontal: Space.md, marginBottom: Space.sm }}>
           <SyncRetryBanner
-            message="Couldn't refresh notifications. Showing cached items."
+            message={t('syncError.message')}
             onRetry={() => void syncNotifications()}
             isRetrying={isLoading}
             telemetryContext="notifications_sync"
@@ -155,13 +161,9 @@ export default function NotificationsScreen() {
         onEndReached={loadMore}
         isLoading={isLoading}
         isLoadingMore={isLoadingMore}
+        loadMoreFailed={loadMoreFailed}
         hasSyncError={hasSyncError}
         hasNotifications={notifications.length > 0}
-        // `filterCounts.all` is the server-truthful "feed has items" signal —
-        // the filtered page can be empty while other filters have items.
-        hasAnyNotifications={
-          (filterCounts?.all ?? notifications.length) > 0
-        }
         activeFilter={activeFilter}
         onRetry={() => void syncNotifications()}
         onDiscover={() => navigation.navigate('MainTabs')}

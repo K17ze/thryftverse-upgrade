@@ -1,4 +1,3 @@
-export { ProfileVisualHeader } from './ProfileVisualHeader';
 export { TabRail, SegmentedControl, type TabKey, type SegmentKey } from './ProfileTabRail';
 export { ClosetBoardCard } from './ClosetBoardCard';
 export { MoodboardCollectionGrid } from './MoodboardCollectionGrid';

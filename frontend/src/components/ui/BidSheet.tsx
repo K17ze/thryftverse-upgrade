@@ -26,6 +26,9 @@ import type { SupportedCurrencyCode } from '../../constants/currencies';
 import type { FxRates } from '../../utils/currency';
 import type { AuctionDetailResponse } from '../../services/marketApi';
 import type { AuctionEffectiveState } from '../../hooks/useServerClock';
+import type { AuctionExtensionState } from '../../utils/auctionDetailLogic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { formatTime } from '../../utils/dateFormat';
 import {
   validateBidEntry,
   applyQuickIncrement,
@@ -38,7 +41,11 @@ import {
   type TransactionError } from '../../utils/transactionSheetLogic';
 import { parseApiError } from '../../lib/apiClient';
 import { useUnknownOutcomeReconciliation } from '../../hooks/useUnknownOutcomeReconciliation';
-import { lookupAuctionBidByIdempotencyKey, type MarketAuctionBid } from '../../services/marketApi';
+import {
+  lookupAuctionBidByIdempotencyKey,
+  type AuctionBidLookupValue,
+  type MarketAuctionBidResult,
+} from '../../services/marketApi';
 
 export interface BidSheetAuctionContext {
   id: string;
@@ -51,6 +58,10 @@ export interface BidSheetAuctionContext {
   effectiveState: AuctionEffectiveState;
   isSeller: boolean;
   countdownText: string;
+  /** Anti-sniping state — drives the "may extend / extended" notice
+   *  inside the entry stage so the bidder knows a late bid moves the
+   *  close before committing. */
+  extensionState?: AuctionExtensionState;
 }
 
 interface BidSheetProps {
@@ -60,7 +71,10 @@ interface BidSheetProps {
   currencyCode: SupportedCurrencyCode;
   fxRates: Partial<FxRates>;
   formatFromFiat: (amount: number, currency?: SupportedCurrencyCode, opts?: any) => string;
-  onSubmitBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<void>;
+  /** Returns the committed bid's own response — `auction.extended` is
+   *  the truthful per-bid extension signal; the sheet renders it only
+   *  from this echo or the reconciled lookup, never inferred. */
+  onSubmitBid: (gbpAmount: number, idempotencyKey: string, maxBidGbp?: number) => Promise<MarketAuctionBidResult>;
   onRefreshDetail: () => Promise<AuctionDetailResponse | null>;
   onReviewBuyNow?: () => void;
   serverClockMs: number;
@@ -81,6 +95,7 @@ export function BidSheet({
   serverClockMs,
   initialBidAmount }: BidSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   // Map theme colors to the legacy Colors interface so the static
   // StyleSheet can use themed values. This is a migration bridge �
   // the static styles below reference these via the `themed` object.
@@ -110,6 +125,11 @@ export function BidSheet({
   const [isPreflighting, setIsPreflighting] = React.useState(false);
   const [sheetOpenedAtMs, setSheetOpenedAtMs] = React.useState(0);
   const [currentMinimum, setCurrentMinimum] = React.useState(auction.minimumNextBidGbp);
+  // Extended-bidding feedback — set only from the committed bid's own
+  // response echo (`auction.extended`/`endsAt`) or the reconciled
+  // lookup replay; null means "this bid did not provably extend the
+  // close" and the success stage stays silent.
+  const [bidExtension, setBidExtension] = React.useState<{ endsAt: string | null } | null>(null);
   // Proxy bidding (max bid) state
   const [proxyEnabled, setProxyEnabled] = React.useState(false);
   const [maxBidInput, setMaxBidInput] = React.useState('');
@@ -164,6 +184,7 @@ export function BidSheet({
       setProxyEnabled(false);
       setMaxBidInput('');
       setMaxBidGbp(null);
+      setBidExtension(null);
       idempotencyKeyRef.current = null;
     }
   }, [visible, auction.minimumNextBidGbp, currencyCode, fxRates, initialBidAmount]);
@@ -368,10 +389,18 @@ export function BidSheet({
 
     try {
       // Submit the validated local variable, not stale state
-      await onSubmitBid(
+      const result = await onSubmitBid(
         validatedGbpAmount,
         idempotencyKeyRef.current,
         proxyEnabled && validatedMaxBidGbp != null ? validatedMaxBidGbp : undefined,
+      );
+      // Anti-sniping echo — only the committed bid's own response may
+      // claim an extension; rejected bids never reach this line and a
+      // replayed/capped bid reports extended: false.
+      setBidExtension(
+        result?.auction?.extended === true
+          ? { endsAt: result.auction.endsAt ?? null }
+          : null,
       );
       setStage('success');
       haptics.success();
@@ -403,10 +432,18 @@ export function BidSheet({
           setStage('error');
           return;
         }
-        const result = await reconcile<MarketAuctionBid>({
+        const result = await reconcile<AuctionBidLookupValue>({
           lookup: () => lookupAuctionBidByIdempotencyKey(key),
-          onAcknowledged: () => {
+          onAcknowledged: (bid) => {
             // Bid was committed — treat as success.
+            // The lookup replays the stored response's auction echo, so
+            // `extended` still answers "did MY bid extend the close"
+            // truthfully on the reconciled path.
+            setBidExtension(
+              bid.auction?.extended === true
+                ? { endsAt: bid.auction.endsAt ?? null }
+                : null,
+            );
             setStage('success');
             haptics.success();
             // Refresh detail so the auction reflects the new bid.
@@ -532,6 +569,21 @@ export function BidSheet({
                 </Text>
               </View>
             </View>
+
+            {/* Extended-bidding notice — one quiet line, read before the
+                amount is committed: inside the trigger window the close
+                WILL move ('may_extend'); 'extended' reports that a bid
+                already moved it. */}
+            {(auction.extensionState === 'may_extend' || auction.extensionState === 'extended') && (
+              <View style={styles.extensionNoticeRow}>
+                <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} accessible={false} />
+                <Text style={styles.extensionNoticeText}>
+                  {auction.extensionState === 'extended'
+                    ? t('auction.biddingExtended')
+                    : t('auction.finalWindowNotice')}
+                </Text>
+              </View>
+            )}
 
             <Text style={styles.entryHeading}>PLACE YOUR BID</Text>
 
@@ -705,6 +757,16 @@ export function BidSheet({
                 <Text style={styles.reviewReceiptLabel}>Time remaining</Text>
                 <Text style={styles.reviewReceiptValue}>{auction.countdownText}</Text>
               </View>
+              {(auction.extensionState === 'may_extend' || auction.extensionState === 'extended') && (
+                <View style={styles.reviewReceiptRow}>
+                  <Text style={styles.reviewReceiptLabel}>{t('auction.extendedBidding')}</Text>
+                  <Text style={styles.reviewReceiptValue}>
+                    {auction.extensionState === 'extended'
+                      ? t('auction.extended')
+                      : t('auction.mayExtend')}
+                  </Text>
+                </View>
+              )}
               <View style={styles.reviewReceiptRow}>
                 <Text style={styles.reviewReceiptLabel}>Seller</Text>
                 <Text style={styles.reviewReceiptValue}>{auction.sellerName}</Text>
@@ -808,6 +870,20 @@ export function BidSheet({
             <Text style={styles.successDetail}>
               Your bid of {formatFromFiat(gbpAmount ?? 0, 'GBP')} has been submitted
             </Text>
+            {/* Extended-bidding echo — rendered only when THIS bid's own
+                response (or the reconciled lookup replay) proves the
+                close moved. Never shown for rejected, replayed, or
+                capped bids. */}
+            {bidExtension && (
+              <View style={styles.extensionSuccessRow} accessibilityLiveRegion="polite">
+                <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} accessible={false} />
+                <Text style={styles.extensionSuccessText}>
+                  {bidExtension.endsAt
+                    ? t('auction.biddingExtendedWithTime', { time: formatTime(bidExtension.endsAt) })
+                    : t('auction.biddingExtended')}
+                </Text>
+              </View>
+            )}
             <AppButton
               style={styles.doneBtn}
               onPress={handleDismiss}
@@ -935,7 +1011,7 @@ const createStyles = (themed: {
   itemSeller: {
     fontSize: TypographyV2.meta.size,
     color: themed.textSecondary,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: themed.border,
@@ -1085,7 +1161,7 @@ const createStyles = (themed: {
   incrementChip: {
     flex: 1,
     paddingVertical: Space.sm,
-    paddingHorizontal: 12,
+    paddingHorizontal: Space.smMd,
     borderRadius: Radius.md,
     backgroundColor: themed.surfaceAlt,
     borderWidth: StyleSheet.hairlineWidth,
@@ -1160,6 +1236,29 @@ const createStyles = (themed: {
     fontSize: TypographyV2.meta.size,
     color: themed.textSecondary,
     fontFamily: TypographyV2.meta.fontFamily },
+  // Extended-bidding notice — same quiet grammar as the commitment
+  // rows: one icon, one line, no surface chrome.
+  extensionNoticeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs + 2,
+    paddingVertical: Space.xs / 2,
+    marginTop: Space.xs },
+  extensionNoticeText: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    color: themed.textSecondary,
+    fontFamily: TypographyV2.meta.fontFamily,
+    lineHeight: TypographyV2.meta.lineHeight },
+  extensionSuccessRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Space.xs + 2 },
+  extensionSuccessText: {
+    fontSize: TypographyV2.body.size,
+    color: themed.textSecondary,
+    fontFamily: TypographyV2.body.fontFamily },
   centerStage: {
     alignItems: 'center',
     paddingVertical: Space.xl,

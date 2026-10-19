@@ -26,6 +26,9 @@ interface Props {
   preBidCount?: number;
   viewerState: AuctionViewerState;
   bidCount: number;
+  /** Public watcher count — eBay pairs demand signals ("8 bids · 23
+   *  watchers") on the activity line. Omitted when zero or unset. */
+  watcherCount?: number;
   /** Primary-unit text for the "Minimum to lead" row; null when the
    *  backend reports no minimum. */
   minimumNextBidText: string | null;
@@ -54,6 +57,7 @@ export function AuctionBidPanel({
   preBidCount = 0,
   viewerState,
   bidCount,
+  watcherCount = 0,
   minimumNextBidText,
 }: Props) {
   const { colors } = useAppTheme();
@@ -103,11 +107,11 @@ export function AuctionBidPanel({
           {isLive ? 'Live bids' : isUpcoming ? 'Pre-bids' : 'Bid activity'}
         </Text>
         <Text style={[styles.transactionBidActivityValue, { color: colors.textPrimary }]} numberOfLines={1}>
-          {isUpcoming
+          {`${isUpcoming
             ? preBidCount > 0
               ? `${preBidCount} ${preBidCount === 1 ? 'pre-bid' : 'pre-bids'}`
               : 'No pre-bids yet'
-            : `${bidCount} ${bidCount === 1 ? 'bid' : 'bids'}`}
+            : `${bidCount} ${bidCount === 1 ? 'bid' : 'bids'}`}${watcherCount > 0 ? ` · ${watcherCount} watching` : ''}`}
         </Text>
       </View>
       {/* Minimum to lead (outbid) — actionable emphasis inside the

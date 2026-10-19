@@ -318,7 +318,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
 
   disclaimer: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     letterSpacing: 0.1,
     marginTop: Space.sm,

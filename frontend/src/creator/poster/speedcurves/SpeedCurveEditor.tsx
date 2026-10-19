@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Space.sm,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   easingButtons: {
     flexDirection: 'row',
     gap: Space.md },
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: Control.hit },
+    minHeight: Control.row },
   inspectorLabel: {
     fontFamily: FontFamily.medium,
     fontSize: TypographyV2.body.size,
@@ -697,7 +697,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Space.xs,
     paddingVertical: Space.sm,
-    minHeight: 44 },
+    minHeight: Control.row },
   deleteLabel: {
     fontFamily: FontFamily.medium,
     fontSize: TypographyV2.meta.size,

@@ -14,7 +14,7 @@ export interface SellerOpportunitiesModuleProps {
   opportunities: SellerHubOpportunity[] | null;
   formatMoney: (value: number | null | undefined) => string;
   onItemPress: (id: string) => void;
-  onViewAll: () => void;
+  onViewAll?: () => void;
 }
 
 const THUMB = 112;
@@ -42,17 +42,19 @@ export const SellerOpportunitiesModule: React.FC<SellerOpportunitiesModuleProps>
     <View style={styles.container}>
       <View style={styles.headerRow}>
         <Text style={[styles.title, { color: colors.textPrimary }]}>Views, no sales yet</Text>
-        <AnimatedPressable
-          onPress={onViewAll}
-          activeOpacity={0.7}
-          scaleValue={0.97}
-          hapticFeedback="light"
-          accessibilityRole="button"
-          accessibilityLabel="View all listings"
-          style={styles.viewAllHit}
-        >
-          <Text style={[styles.viewAllText, { color: colors.brand }]}>View all</Text>
-        </AnimatedPressable>
+        {onViewAll ? (
+          <AnimatedPressable
+            onPress={onViewAll}
+            activeOpacity={0.7}
+            scaleValue={0.97}
+            hapticFeedback="light"
+            accessibilityRole="button"
+            accessibilityLabel="View all listings"
+            style={styles.viewAllHit}
+          >
+            <Text style={[styles.viewAllText, { color: colors.brand }]}>View all</Text>
+          </AnimatedPressable>
+        ) : null}
       </View>
 
       <ScrollView
@@ -115,7 +117,7 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: -0.2,
     },
     viewAllHit: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       paddingLeft: Space.sm,
     },

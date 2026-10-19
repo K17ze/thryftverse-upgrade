@@ -272,7 +272,7 @@ export const AppInput = forwardRef<TextInput, AppInputProps>(function AppInput(
 
 const styles = StyleSheet.create({
   label: {
-    marginBottom: 6,
+    marginBottom: Space.xsSm,
     fontSize: TypographyV2.metaCopy.size,
     lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,

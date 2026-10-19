@@ -405,7 +405,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: Space.sm,
   },
   bidLabel: {
-    marginBottom: 2,
+    marginBottom: Space.xxs,
   },
   bidValue: {
     color: colors.brand,

@@ -4,7 +4,6 @@
  * Usage:
  *   import {
  *     LineChart,
- *     CandleChart,
  *     BarChart,
  *     type ChartTheme,
  *     type ChartPoint,
@@ -24,7 +23,6 @@ export type {
 } from './types';
 
 // ── Components ──
-export { CandleChart, type CandleChartProps } from './CandleChart';
 export { LineChart, type LineChartProps } from './LineChart';
 export { BarChart, type BarChartProps } from './BarChart';
 export { Sparkline, type SparklineProps } from './Sparkline';

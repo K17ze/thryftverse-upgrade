@@ -1,27 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useHaptic } from '../useHaptic';
-import { useStore } from '../../store/useStore';
+import { useStore, type BrowseFilterState } from '../../store/useStore';
 import { searchListingsFromApi, type ListingSearchSort } from '../../services/feedApi';
 import { searchUsers, type UserSearchResult } from '../../services/profileApi';
 import { recordRecentSearch } from '../../services/searchHistory';
 import { buildListingFeedUnit, type DiscoveryFeedUnit } from '../../contracts/discoveryFeedUnit';
 import { AspectRatio } from '../../theme/designTokens';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when this hook is mounted outside the app shell (tests, story mounts).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Search debounce ──
 const SEARCH_DEBOUNCE_MS = 180;
 /** Page size for item search — matches the limit sent to /search/listings. */
 const SEARCH_PAGE_SIZE = 50;
 
-/** Filter-sheet sort labels → GET /search/listings sort enum.
- *  'Ending soon' is auction-context only and is never offered by the sheet
- *  in search context; every other label maps to a real backend sort. */
+/** Filter-sheet sort labels → GET /search/listings sort enum
+ *  (backend/api/src/routes/searchExtended.ts). 'Ending soon' is only
+ *  offered in auction contexts, but the backend honours it for any search —
+ *  an auction-context preset applied here must reach the API verbatim
+ *  instead of silently degrading to relevance. */
 const SEARCH_SORT_MAP: Record<string, ListingSearchSort> = {
   Recommended: 'relevance',
   Newest: 'recent',
   'Price: Low to High': 'price_asc',
   'Price: High to Low': 'price_desc',
   'Most liked': 'most_liked',
+  'Ending soon': 'ending_soon',
 };
 
 export type DiscoverySearchScope = 'items' | 'people';
@@ -35,11 +42,15 @@ export type DiscoverySearchScope = 'items' | 'people';
  */
 export function useDiscoverySearch(initialQuery?: string) {
   const haptic = useHaptic();
+  const { t } = useAppTranslation('search');
   const currentUserId = useStore((state) => state.currentUser?.id);
 
   // ── Search state ──
   const [query, setQuery] = useState(initialQuery ?? '');
-  const [, setIsSearchFocused] = useState(false);
+  // Field focus drives the typeahead landing: focused + below the
+  // live-search minimum → recents/trending/suggestions layer instead of
+  // the feed (Pinterest `search_guide_*`/`search_autocomplete_*` grammar).
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [searchRetryCount, setSearchRetryCount] = useState(0);
   const [peopleRetryCount, setPeopleRetryCount] = useState(0);
   const normalizedQuery = query.trim().toLowerCase();
@@ -90,6 +101,41 @@ export function useDiscoverySearch(initialQuery?: string) {
       priceMax: null,
     });
   }, [updateBrowseFilters]);
+
+  // The facet dimensions the result surface renders as removable chips.
+  // Sort is deliberately excluded — it is a presentation preference, not a
+  // narrowing filter (same rule as activeSearchFilterCount).
+  const appliedFilters = useMemo(
+    () => ({
+      brands: browseFilters.brands,
+      sizes: browseFilters.sizes,
+      condition: browseFilters.condition,
+      priceMin: browseFilters.priceMin,
+      priceMax: browseFilters.priceMax,
+    }),
+    [browseFilters],
+  );
+
+  /** Removes exactly one applied dimension — the chip contract. */
+  const removeSearchFilter = useCallback(
+    (kind: 'brand' | 'size' | 'condition' | 'price', value?: string) => {
+      const update: Partial<BrowseFilterState> = {};
+      if (kind === 'brand' && value != null) {
+        update.brands = browseFilters.brands.filter((b) => b !== value);
+      } else if (kind === 'size' && value != null) {
+        update.sizes = browseFilters.sizes.filter((s) => s !== value);
+      } else if (kind === 'condition') {
+        update.condition = 'Any';
+      } else if (kind === 'price') {
+        update.priceMin = null;
+        update.priceMax = null;
+      } else {
+        return;
+      }
+      updateBrowseFilters(update);
+    },
+    [browseFilters, updateBrowseFilters],
+  );
 
   // ── Search results state ──
   const [searchResults, setSearchResults] = useState<DiscoveryFeedUnit[]>([]);
@@ -162,7 +208,7 @@ export function useDiscoverySearch(initialQuery?: string) {
           if (result.error) {
             setSearchResults([]);
             setSearchHasMore(false);
-            setSearchError('Search is temporarily unavailable. Try again.');
+            setSearchError(t('errors.searchUnavailableBody'));
           } else {
             setSearchError(null);
             // Map search results to feed units directly — each result becomes
@@ -224,7 +270,7 @@ export function useDiscoverySearch(initialQuery?: string) {
     // `searchFilters` is memoized — a filter edit re-issues the request.
     // `cancelled` guards this effect's own writes; the epoch additionally
     // invalidates any page fetch still in flight from the previous identity.
-  }, [normalizedQuery, searchScope, searchRetryCount, searchFilters]);
+  }, [normalizedQuery, searchScope, searchRetryCount, searchFilters, t]);
 
   // ── Search pagination — page-based (the contract supports `page`, not a
   //  cursor). Appends deduped units; an error mid-pagination keeps the
@@ -251,7 +297,7 @@ export function useDiscoverySearch(initialQuery?: string) {
         // on belongs to a dead identity — drop it entirely.
         if (epoch !== searchEpochRef.current) return;
         if (result.error) {
-          setSearchPageError('Couldn’t load more results.');
+          setSearchPageError(t('errors.loadMoreFailed'));
           return;
         }
         setSearchPage(nextPage);
@@ -292,7 +338,7 @@ export function useDiscoverySearch(initialQuery?: string) {
       })
       .catch(() => {
         if (epoch !== searchEpochRef.current) return;
-        setSearchPageError('Couldn’t load more results.');
+        setSearchPageError(t('errors.loadMoreFailed'));
       })
       .finally(() => {
         if (epoch === searchEpochRef.current) setIsSearchingMore(false);
@@ -305,6 +351,7 @@ export function useDiscoverySearch(initialQuery?: string) {
     searchHasMore,
     searchPage,
     searchFilters,
+    t,
   ]);
 
   // ── People search ──
@@ -326,22 +373,36 @@ export function useDiscoverySearch(initialQuery?: string) {
           // keep the distinction honest so the user can retry.
           if (!cancelled) {
             setPeopleResults([]);
-            setPeopleError('People search is temporarily unavailable. Try again.');
+            setPeopleError(t('errors.peopleUnavailableBody'));
           }
         })
         .finally(() => { if (!cancelled) setIsSearchingPeople(false); });
     }, 300);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [normalizedQuery, searchScope, peopleRetryCount]);
+  }, [normalizedQuery, searchScope, peopleRetryCount, t]);
 
   const handleSubmitSearch = useCallback(() => {
     if (normalizedQuery.length >= 2) {
       haptic.light();
       // Persist the submitted query so it appears in recent searches and
       // future autocomplete. Fire-and-forget — never blocks the search.
-      recordRecentSearch(normalizedQuery, currentUserId).catch(() => undefined);
+      // Record the user's casing (`query.trim()`), not the lowercased
+      // request key — history should echo what they typed.
+      recordRecentSearch(query.trim(), currentUserId).catch(() => undefined);
     }
-  }, [normalizedQuery, haptic, currentUserId]);
+  }, [normalizedQuery, query, haptic, currentUserId]);
+
+  // Typeahead pick — a tapped suggestion is a submitted query: it fills the
+  // field (which re-arms the debounced effect → results) and lands in
+  // recents exactly like a keyboard submit. Terms under the live-search
+  // minimum are rejected so a pick can never dead-end on an empty surface.
+  const pickSearchTerm = useCallback((term: string) => {
+    const trimmed = term.trim();
+    if (trimmed.length < 2) return;
+    haptic.light();
+    setQuery(trimmed);
+    recordRecentSearch(trimmed, currentUserId).catch(() => undefined);
+  }, [haptic, currentUserId]);
 
   const retrySearch = useCallback(() => {
     setSearchError(null);
@@ -367,6 +428,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     query,
     setQuery,
     setIsSearchFocused,
+    isSearchFocused,
+    pickSearchTerm,
     isSearchingMode,
     searchScope,
     setSearchScope,
@@ -386,6 +449,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     peopleError,
     retryPeopleSearch,
     activeSearchFilterCount,
+    appliedFilters,
+    removeSearchFilter,
     clearSearchFilters,
     handleSubmitSearch,
   };

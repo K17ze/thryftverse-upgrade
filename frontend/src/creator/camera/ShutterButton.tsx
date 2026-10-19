@@ -14,8 +14,11 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { RecordingRing } from './RecordingRing';
 
 // 2026 Apple HIG: the capture button is the hero control. 78pt outer with
-// a 5pt brand-color ring and 60pt inner fill — large enough to dominate
-// the bottom bar, small enough to leave the viewfinder unobstructed.
+// a white ring and 60pt inner fill (Snap 01-launch.xml: the capture ring
+// is scrim-white, not accent-tinted — an accent ring disappears against
+// the dark viewfinder whenever the accent resolves dark). Large enough
+// to dominate the bottom bar, small enough to leave the viewfinder
+// unobstructed.
 const SHUTTER_SIZE = 78;
 const SHUTTER_INNER = 60;
 const SHUTTER_RING_WIDTH = 4;
@@ -131,7 +134,10 @@ export function ShutterButton({
       <Reanimated.View
         style={[
           styles.outer,
-          { borderColor: handsFreeMode && !isRecording ? colors.brand : colors.brand },
+          // Scrim-white ring in both themes — the shutter sits on the
+          // always-dark viewfinder, so it uses the scrim text token like
+          // the rest of the camera chrome, never the accent ramp.
+          { borderColor: colors.scrimTextPrimary },
           shutterStyle,
         ]}
       >
@@ -165,7 +171,8 @@ export function ShutterButton({
 const styles = StyleSheet.create({
   // Camera overlay — shutter ring + inner fill use scrim text tokens for
   // high contrast on the dark camera preview in both themes.
-  // Outer ring — brand color border (applied inline via colors.brand).
+  // Outer ring — scrim-white border (applied inline via
+  // colors.scrimTextPrimary); the viewfinder is always dark.
   outer: {
     width: SHUTTER_SIZE,
     height: SHUTTER_SIZE,

@@ -22,8 +22,11 @@
  */
 
 import type { Listing } from '../domain';
+import type { ListingMediaDerivative } from '../contracts/listingMedia';
 import { isVideoUri, getCategoryFocalPoint } from '../utils/media';
 import { resolveListingMediaHeightRatio } from '../utils/listingMediaGeometry';
+import { namespaceT } from '../i18n/i18n';
+import { discoveryGallery, type DiscoveryPhoto } from './discoveryGallery';
 
 // ============================================================================
 // VIEW MODEL INTERFACE
@@ -38,7 +41,23 @@ export interface HomeDiscoveryItemVM {
     width?: number;
     height?: number;
     focalPoint?: { x: number; y: number };
+    /**
+     * Decodable BlurHash placeholder from the media pipeline — rendered by
+     * CachedImage while the cover loads so the tile never flashes a bare
+     * surfaceAlt rectangle (Pinterest dominant_color parity).
+     */
+    blurhash?: string;
+    /** 20px blurred-JPEG data URI — placeholder fallback when no blurhash exists. */
+    lqip?: string;
+    /**
+     * Pre-rendered rendition ladder (`media[].derivatives`) — image tiles
+     * only. Never populated for video tiles: a sized image rendition must
+     * not replace the playable source.
+     */
+    derivatives?: ListingMediaDerivative[];
   };
+  /** Real, ordered stills for in-feed inspection; no duplicate/video entries. */
+  gallery?: DiscoveryPhoto[];
   identity: {
     primary: string; // e.g. "Acne Studios wool scarf"
     secondary?: string; // e.g. size or condition if useful
@@ -228,18 +247,20 @@ function deriveContext(
   listing: Listing,
   opts: ToVMOptions,
 ): HomeDiscoveryItemVM['context'] {
+  // The fact badge is rendered copy — resolve it through the home catalogue.
+  const t = namespaceT('home');
   // Price drop: only when both current and original exist and original > current
   if (
     typeof listing.originalPrice === 'number' &&
     listing.originalPrice > listing.price &&
     listing.price > 0
   ) {
-    return { kind: 'price_drop', text: 'Price dropped' };
+    return { kind: 'price_drop', text: t('context.priceDrop') };
   }
 
   // Size match: user's size matches listing size
   if (opts.userSize && listing.size && opts.userSize.toLowerCase() === listing.size.toLowerCase()) {
-    return { kind: 'size_match', text: `Size ${listing.size}` };
+    return { kind: 'size_match', text: t('context.sizeMatch', { size: listing.size }) };
   }
 
   // Followed seller
@@ -247,7 +268,7 @@ function deriveContext(
     const username = listing.seller?.username;
     return {
       kind: 'followed_seller',
-      text: username ? `@${username}` : 'Following',
+      text: username ? `@${username}` : t('context.following'),
       avatarUrl: listing.seller?.avatar ?? undefined,
     };
   }
@@ -267,10 +288,20 @@ export function toHomeDiscoveryItemVM(
   opts: ToVMOptions,
 ): HomeDiscoveryItemVM {
   const primaryMediaUri = listing.images?.[0] ?? '';
-  const isVideo = isVideoUri(primaryMediaUri);
+  const coverRecord = listing.media?.find((record) => record.uri === primaryMediaUri || record.url === primaryMediaUri);
+  const isVideo = coverRecord?.kind === 'video' || isVideoUri(primaryMediaUri);
   const posterUri = isVideo
-    ? listing.images?.find((uri) => !isVideoUri(uri))
+    ? coverRecord?.poster ?? listing.images?.find((uri) => !isVideoUri(uri) && !listing.media?.some((record) => (record.uri === uri || record.url === uri) && record.kind === 'video'))
     : undefined;
+
+  // Canonical media record for the rendered cover — supplies the pipeline
+  // blurhash/LQIP placeholder, the authored focal point and the derivative
+  // ladder. Matched by delivery URI first (a video-first row resolves its
+  // own video record), then the first image record — the same resolution
+  // order ProductDiscoveryTile uses.
+  const primaryMedia = (listing.media ?? []).find(
+    (m) => m.uri === primaryMediaUri || m.url === primaryMediaUri,
+  ) ?? (listing.media ?? []).find((m) => m.kind === 'image') ?? null;
 
   const identity = synthesizeListingIdentity(listing);
   const context = deriveContext(listing, opts);
@@ -292,8 +323,17 @@ export function toHomeDiscoveryItemVM(
       posterUri,
       width: listing.mediaWidth ?? undefined,
       height: listing.mediaHeight ?? undefined,
-      focalPoint: getCategoryFocalPoint(listing.subcategory || listing.category),
+      // Authored focal point from the media contract wins over the
+      // category heuristic; the heuristic is the honest fallback when the
+      // record carries none.
+      focalPoint: primaryMedia?.focalPoint ?? getCategoryFocalPoint(listing.subcategory || listing.category),
+      blurhash: primaryMedia?.blurhash ?? undefined,
+      lqip: primaryMedia?.lqip ?? undefined,
+      // The rendition ladder serves image tiles only — a video tile must
+      // never swap its playable source for a sized image rendition.
+      derivatives: isVideo ? undefined : primaryMedia?.derivatives,
     },
+    gallery: isVideo ? undefined : discoveryGallery(listing),
     identity,
     price: {
       currentMinor: Math.round(listing.price * 100),

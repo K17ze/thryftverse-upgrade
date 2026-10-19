@@ -4,11 +4,12 @@ import {
   Text,
   StyleSheet,
   Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatShortDate } from '../../utils/dateFormat';
 
@@ -17,34 +18,54 @@ export interface AwayModeBannerProps {
   /** Seller-declared return instant (ISO-8601) — shown as "Back {date}"
    *  only when a real date was published; never fabricated. */
   returnDate?: string | null;
+  /** The stored flag is still on but the declared return date has already
+   *  passed — the backend's read-time expiry means buyers see the shop as
+   *  live again. The banner reflects that honestly instead of claiming the
+   *  account is still paused. */
+  ended?: boolean;
 }
 
 /**
- * Away-mode indicator — shown under the identity hero when holiday mode is
- * enabled; routes to privacy settings. Extracted from MyProfileScreen.
+ * Away-mode indicator — shown under the identity hero while holiday mode is
+ * flagged on; opens the AwayModeSheet management surface. Extracted from
+ * MyProfileScreen.
  */
-export function AwayModeBanner({ onPress, returnDate }: AwayModeBannerProps) {
+export function AwayModeBanner({ onPress, returnDate, ended = false }: AwayModeBannerProps) {
   const { colors } = useAppTheme();
   const { t: tt } = useAppTranslation('myProfile');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+
+  const subtitle = ended
+    ? tt('holiday.endedSubtitle')
+    : returnDate
+      ? `${tt('holiday.back', { date: formatShortDate(returnDate) })} · ${tt('holiday.subtitle')}`
+      : tt('holiday.subtitle');
 
   return (
     <Pressable
       style={styles.awayBanner}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={tt('accessibility.holidayMode')}
+      accessibilityLabel={ended
+        ? tt('accessibility.holidayEnded')
+        : tt('accessibility.holidayMode')}
+      accessibilityHint={tt('accessibility.holidayModeHint')}
     >
-      <Ionicons name="pause-circle" size={18} color={colors.textMuted} aria-hidden={true} />
+      <AppIcon
+        name={ended ? 'checkmark-circle-outline' : 'pause-circle'}
+        size={IconSize.md}
+        color={ended ? 'successText' : 'textMuted'}
+        accessible={false}
+      />
       <View style={styles.awayBannerTextWrap}>
-        <Text style={styles.awayBannerTitle}>{tt('holiday.title')}</Text>
+        <Text style={styles.awayBannerTitle}>
+          {ended ? tt('holiday.endedTitle') : tt('holiday.title')}
+        </Text>
         <Text style={styles.awayBannerSub} maxFontSizeMultiplier={2}>
-          {returnDate
-            ? `Back ${formatShortDate(returnDate)} · ${tt('holiday.subtitle')}`
-            : tt('holiday.subtitle')}
+          {subtitle}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} aria-hidden={true} />
+      <AppIcon name="forward" size={IconSize.sm} color="textMuted" accessible={false} />
     </Pressable>
   );
 }
@@ -59,7 +80,7 @@ function createStyles(colors: ThemeColors) {
       marginBottom: Space.md,
       paddingHorizontal: Space.md,
       paddingVertical: Space.md - 2,
-      borderRadius: RadiusRoleValue.sheetDialog,
+      borderRadius: RadiusRoleValue.contentBlock,
       backgroundColor: colors.surfaceAlt },
     awayBannerTextWrap: {
       flex: 1,

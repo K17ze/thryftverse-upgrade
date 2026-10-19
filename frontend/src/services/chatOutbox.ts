@@ -19,7 +19,7 @@
  *   7. On failure → exponential backoff, `attempt_count` incremented
  */
 import NetInfo from '@react-native-community/netinfo';
-import { getDb } from '../storage/db';
+import { getDb, isDbAvailable } from '../storage/db';
 import { sendConversationMessageOnApi } from './chatApi';
 import { ApiRequestError } from '../lib/apiClient';
 
@@ -48,6 +48,7 @@ export async function enqueueChatMessage(input: {
   metadata?: Record<string, unknown>;
   replyToMessageId?: string;
 }): Promise<void> {
+  if (!isDbAvailable()) return;
   const db = await getDb();
   db.execute(
     `INSERT OR REPLACE INTO mutation_outbox
@@ -69,6 +70,7 @@ export async function enqueueChatMessage(input: {
  * Read all pending chat message outbox entries, ordered by seq.
  */
 export async function getPendingChatOutbox(): Promise<ChatOutboxEntry[]> {
+  if (!isDbAvailable()) return [];
   const db = await getDb();
   const result = db.execute(
     `SELECT seq, operation_id, entity_id, payload_json, state, attempt_count, last_error
@@ -107,6 +109,7 @@ export async function getPendingChatOutbox(): Promise<ChatOutboxEntry[]> {
  * Remove an outbox entry after successful send.
  */
 export async function removeChatOutboxEntry(operationId: string): Promise<void> {
+  if (!isDbAvailable()) return;
   const db = await getDb();
   db.execute(
     `DELETE FROM mutation_outbox WHERE operation_id = ?;`,
@@ -123,6 +126,7 @@ export async function markChatOutboxEntryFailed(
   operationId: string,
   error: string,
 ): Promise<void> {
+  if (!isDbAvailable()) return;
   const db = await getDb();
   db.execute(
     `UPDATE mutation_outbox

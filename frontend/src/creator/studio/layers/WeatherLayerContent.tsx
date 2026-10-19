@@ -1,10 +1,9 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Radius } from '../../../theme/designTokens';
+import { Radius, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { Space } from '../../../../../../theme/designTokens';
 
 // ── Weather layer content ──────────────────────────────────────────
 export function WeatherLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'weather' }> }) {

@@ -13,6 +13,7 @@ import { CreatorSlider } from '../../controls/CreatorSlider';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
+import { HitSlop } from '../../../theme/designTokens';
 import { useHaptic } from '../../../hooks/useHaptic';
 import {
   CreatorColorPicker,
@@ -99,7 +100,7 @@ export function EffectSectionHeader({
         accessibilityHint={`Toggles the text ${subject}`}
         accessibilityRole="switch"
         accessibilityState={{ checked: enabled }}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        hitSlop={HitSlop.around(IconSize.hero)}
       >
         <AppIcon
           name={enabled ? 'checkmarkCircle' : 'ellipse-outline'}

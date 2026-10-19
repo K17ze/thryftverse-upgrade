@@ -27,15 +27,19 @@ import { SettingsRow } from '../components/settings/SettingsRow';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { RootStackParamList } from '../navigation/types';
 import { useAccessibilityPreferences } from '../context/AccessibilityPreferencesContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import type { TextSize } from '../preferences/accessibilityPreferences';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AccessibilitySettings'>;
 
-const TEXT_SIZES: { value: TextSize; label: string; sample: number }[] = [
-  { value: 'small', label: 'Small', sample: 13 },
-  { value: 'medium', label: 'Medium', sample: 15 },
-  { value: 'large', label: 'Large', sample: 17 },
-  { value: 'xlarge', label: 'XL', sample: 19 },
+/** Label is an i18n key under settings.accessibilitySettings — resolved at
+ *  render time so the selector follows the active locale. */
+type SizeLabelKey = 'sizeSmall' | 'sizeMedium' | 'sizeLarge' | 'sizeXlarge';
+const TEXT_SIZES: { value: TextSize; labelKey: SizeLabelKey; sample: number }[] = [
+  { value: 'small', labelKey: 'sizeSmall', sample: 13 },
+  { value: 'medium', labelKey: 'sizeMedium', sample: 15 },
+  { value: 'large', labelKey: 'sizeLarge', sample: 17 },
+  { value: 'xlarge', labelKey: 'sizeXlarge', sample: 19 },
 ];
 
 interface ToggleConfig {
@@ -52,6 +56,7 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
+  const { t: ts } = useAppTranslation('settings');
   const {
     textSize,
     reducedMotion,
@@ -68,8 +73,8 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
   const motionToggles: ToggleConfig[] = [
     {
       key: 'reducedMotion',
-      label: 'Reduce motion',
-      description: 'Minimise animations and transitions',
+      label: ts('accessibilitySettings.reduceMotion'),
+      description: ts('accessibilitySettings.reduceMotionDesc'),
       icon: 'pause-outline',
       iconColor: colors.commerceTrust,
       value: reducedMotion,
@@ -83,8 +88,8 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
   const displayToggles: ToggleConfig[] = [
     {
       key: 'highContrast',
-      label: 'High contrast',
-      description: 'Increase contrast between text and backgrounds',
+      label: ts('accessibilitySettings.highContrast'),
+      description: ts('accessibilitySettings.highContrastDesc'),
       icon: 'contrast-outline',
       iconColor: colors.antiqueGold,
       value: highContrast,
@@ -108,14 +113,14 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
   return (
     <FlagshipScreen
       scrollEnabled={false}
-      header={<FlagshipHeader title="Accessibility" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={ts('accessibilitySettings.title')} onBack={() => navigation.goBack()} />}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         {/* Text Size — visual segmented selector with live preview */}
-        <SettingsSection title="Text size" description="Adjust the size of text in areas of the app that use Thryftverse text styles. Works alongside your device's text size setting, which applies everywhere.">
+        <SettingsSection title={ts('accessibilitySettings.textSizeTitle')} description={ts('accessibilitySettings.textSizeDescription')}>
           <View style={styles.textSizeOptions}>
             {TEXT_SIZES.map((option, index) => {
               const isSelected = textSize === option.value;
@@ -131,7 +136,7 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
                   ]}
                   onPress={() => { haptic.selection(); setContextTextSize(option.value); }}
                   accessibilityRole="button"
-                  accessibilityLabel={`Text size ${option.label}`}
+                  accessibilityLabel={ts('accessibilitySettings.sizeOptionA11y', { label: ts(`accessibilitySettings.${option.labelKey}`) })}
                   accessibilityState={{ selected: isSelected }}
                 >
                   <Text
@@ -151,7 +156,7 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
                       isSelected && { color: colors.textInverse },
                     ]}
                   >
-                    {option.label}
+                    {ts(`accessibilitySettings.${option.labelKey}`)}
                   </Text>
                 </AnimatedPressable>
               );
@@ -160,7 +165,7 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
 
           {/* Live preview — flat text block, no card wrapper.
               Shows how body text will look at the selected size. */}
-          <Text maxFontSizeMultiplier={1.5} style={styles.previewLabel}>Preview</Text>
+          <Text maxFontSizeMultiplier={1.5} style={styles.previewLabel}>{ts('accessibilitySettings.preview')}</Text>
           <Text
             maxFontSizeMultiplier={1.5}
             style={[
@@ -172,26 +177,26 @@ export default function AccessibilitySettingsScreen({ navigation }: Props) {
                 lineHeight: previewFontSize + 6 },
             ]}
           >
-            Browse curated fashion from independent sellers. Every piece is hand-listed — no mass-market noise, just the good stuff.
+            {ts('accessibilitySettings.previewText')}
           </Text>
         </SettingsSection>
 
         {/* Motion */}
-        <SettingsSection title="Motion">
+        <SettingsSection title={ts('accessibilitySettings.motionSection')}>
           {motionToggles.map((cfg, i) => renderToggleRow(cfg, i, motionToggles.length))}
         </SettingsSection>
 
         {/* Display */}
-        <SettingsSection title="Display">
+        <SettingsSection title={ts('accessibilitySettings.displaySection')}>
           {displayToggles.map((cfg, i) => renderToggleRow(cfg, i, displayToggles.length))}
         </SettingsSection>
 
         {/* Info note — flat row, no card wrapper */}
-        <SettingsSection title="Device settings">
+        <SettingsSection title={ts('accessibilitySettings.deviceSection')}>
           <SettingsRow
             icon="information-circle-outline"
-            title="Works with your device"
-            subtitle="These settings work alongside your device's built-in accessibility features."
+            title={ts('accessibilitySettings.deviceNote')}
+            subtitle={ts('accessibilitySettings.deviceNoteDesc')}
             isFirst
             isLast
           />

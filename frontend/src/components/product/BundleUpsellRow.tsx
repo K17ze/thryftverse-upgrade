@@ -184,7 +184,7 @@ function createStyles(colors: ThemeColors) {
     height: 72,
     borderRadius: Radius.md,
     backgroundColor: colors.surfaceAlt,
-    marginBottom: 6,
+    marginBottom: Space.xsSm,
     overflow: 'hidden' },
   thumbImage: {
     width: '100%',

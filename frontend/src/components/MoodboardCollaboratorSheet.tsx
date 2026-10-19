@@ -248,7 +248,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
     rolePillSelected: { backgroundColor: colors.brandSubtle, borderColor: colors.brandBorder },
     rolePillText: { fontFamily: FontFamily.medium, fontSize: TypographyV2.meta.size, color: colors.textSecondary },
     rolePillTextSelected: { color: colors.brand },
-    removeButton: { minHeight: Control.hit, justifyContent: 'center', paddingHorizontal: Space.xs },
+    removeButton: { minHeight: Control.row, justifyContent: 'center', paddingHorizontal: Space.xs },
     removeText: { fontFamily: FontFamily.medium, fontSize: TypographyV2.meta.size, color: colors.dangerText },
     sectionLabel: {
       fontFamily: FontFamily.semibold, fontSize: TypographyV2.label.size,
@@ -256,7 +256,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       color: colors.textMuted, textTransform: 'uppercase',
       marginTop: Space.lg, marginBottom: Space.sm },
     inviteButton: {
-      minHeight: Control.hit, borderRadius: Radius.sm, backgroundColor: colors.brand,
+      minHeight: Control.row, borderRadius: Radius.sm, backgroundColor: colors.brand,
       alignItems: 'center', justifyContent: 'center', marginTop: Space.sm },
     inviteButtonText: { fontFamily: FontFamily.semibold, fontSize: TypographyV2.bodyStrong.size, color: colors.textInverse },
     tokenBox: { marginTop: Space.md, padding: Space.md, borderRadius: Radius.md, backgroundColor: colors.surfaceAlt, gap: Space.sm },
@@ -269,6 +269,6 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       justifyContent: 'center', borderRadius: Radius.sm, backgroundColor: colors.brandSubtle },
     copyButtonText: { fontFamily: FontFamily.semibold, fontSize: TypographyV2.meta.size, color: colors.brand },
     retryButton: {
-      minHeight: Control.hit, paddingHorizontal: Space.lg, justifyContent: 'center',
+      minHeight: Control.row, paddingHorizontal: Space.lg, justifyContent: 'center',
       borderRadius: Radius.sm, backgroundColor: colors.brandSubtle, marginTop: Space.md },
     retryText: { fontFamily: FontFamily.semibold, fontSize: TypographyV2.bodyStrong.size, color: colors.brand } });

@@ -73,6 +73,11 @@
     }
   },
   "home": {
+    "context": {
+      "priceDrop": "Fiyat düştü",
+      "sizeMatch": "Beden {{size}}",
+      "following": "Takip ediliyor"
+    },
     "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "Senin için",
@@ -1351,6 +1356,13 @@
     }
   },
   "conversationalSearch": {
+    "assistant": {
+      "noMatch": "Bundan belirli anahtar kelimeler çıkaramadım. Ürünü, markayı, bedeni veya fiyat aralığını tarif etmeyi dene — örneğin \"50 £ altında vintage Levi's denim\".",
+      "matched": "Şu anahtar kelimeleri eşleştirdim:\n{{summary}}\n\nSonuçları görmek için \"{{action}}\" üzerine dokun ya da aşağıda daralt."
+    },
+    "summary": {
+      "none": "Belirli anahtar kelime eşleşmedi"
+    },
     "header": {
       "title": "Thryftverse'a sor"
     },
@@ -1932,28 +1944,28 @@
   },
   "creator": {
     "effects": {
-      "title": "Efektler",
-      "closeHint": "Efektler panelini kapatır",
-      "done": "Bitti",
-      "doneHint": "Efektler panelini kapat",
-      "styleEntry": "Stil efektleri",
-      "styleEntryHint": "Foto efektlerine göz at",
-      "rail": "Filtre ön ayarları",
-      "railHint": "Filtrelere göz atmak için yatay kaydırın. Orijinalle karşılaştırmak için basılı tutun.",
-      "intensity": "Filtre yoğunluğu",
-      "intensityHint": "Filtre yoğunluğunu ayarlar",
-      "none": "Filtresiz",
-      "noneHint": "Uygulanan filtreyi kaldırır",
-      "thumbLabel": "{{name}} filtre önizlemesi",
-      "thumbHint": "Fotoğrafına {{name}} filtresini uygular",
-      "auto": "Otomatik",
-      "applied": "Uygulandı",
-      "autoLabel": "Otomatik renk düzeltme",
-      "autoRemoveHint": "Otomatik renk düzeltmeyi kaldırır",
-      "autoApplyHint": "Tek dokunuşla renk düzeltme uygular",
-      "empty": "Bir fotoğraf seçin"
-    },
-    "adjust": {
+     "title": "Efektler",
+     "closeHint": "Efektler panelini kapatır",
+     "done": "Bitti",
+     "doneHint": "Efektler panelini kapat",
+     "styleEntry": "Stil efektleri",
+     "styleEntryHint": "Foto efektlerine göz at",
+     "rail": "Filtre ön ayarları",
+     "railHint": "Filtrelere göz atmak için yatay kaydırın. Orijinalle karşılaştırmak için basılı tutun.",
+     "intensity": "Filtre yoğunluğu",
+     "intensityHint": "Filtre yoğunluğunu ayarlar",
+     "none": "Filtresiz",
+     "noneHint": "Uygulanan filtreyi kaldırır",
+     "thumbLabel": "{{name}} filtre önizlemesi",
+     "thumbHint": "Fotoğrafına {{name}} filtresini uygular",
+     "auto": "Otomatik",
+     "applied": "Uygulandı",
+     "autoLabel": "Otomatik renk düzeltme",
+     "autoRemoveHint": "Otomatik renk düzeltmeyi kaldırır",
+     "autoApplyHint": "Tek dokunuşla renk düzeltme uygular",
+     "empty": "Bir fotoğraf seçin"
+  },
+   "adjust": {
       "exposure": "Pozlama",
       "contrast": "Kontrast",
       "saturation": "Doygunluk",
@@ -2093,6 +2105,12 @@
       "sessionExpired": "Oturumunuz kapandı — oturum süresi doldu. Devam etmek için yeniden giriş yapın.",
       "dismissError": "Hatayı kapat",
       "dismissErrorHint": "Giriş hatasını kaldırır, böylece yeniden deneyebilirsiniz."
+    },
+    "landing": {
+      "headline": "Yeniden satış yatırımla buluşuyor.",
+      "support": "Bağımsız satıcılar, canlı müzayedeler, ortak sahiplik.",
+      "devBypass": "Geliştirici girişi (seed_u1)",
+      "devBypassHint": "Arayüz testleri için önceden oluşturulmuş geliştirici hesabıyla giriş yapar"
     },
     "legal": {
       "terms": "şartlar",

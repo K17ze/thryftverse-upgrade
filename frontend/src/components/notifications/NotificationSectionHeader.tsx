@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
@@ -25,12 +26,13 @@ function NotificationSectionHeaderBase({
   itemCount,
 }: NotificationSectionHeaderProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={[styles.sectionHeaderRow, isAttention && styles.sectionHeaderRowAttention]}>
       {isAttention ? (
         <View style={styles.sectionAttentionLeading}>
-          <Ionicons name="alert-circle" size={13} color={colors.dangerText} />
+          <AppIcon name="alert-circle" size="xs" color="dangerText" />
           <Text style={[styles.sectionTitle, styles.sectionTitleAttention]}>{sectionTitle}</Text>
         </View>
       ) : (
@@ -38,7 +40,7 @@ function NotificationSectionHeaderBase({
       )}
       {isAttention && itemCount > 0 ? (
         <Text style={styles.sectionAttentionHint}>
-          {itemCount} {itemCount === 1 ? 'item' : 'items'} need{itemCount === 1 ? 's' : ''} your response
+          {t('sections.attentionHint', { count: itemCount })}
         </Text>
       ) : null}
       {unreadCount > 0 ? (

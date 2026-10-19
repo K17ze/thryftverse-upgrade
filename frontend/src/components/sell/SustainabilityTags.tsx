@@ -19,7 +19,6 @@
 
 import React, { useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, AccessibilityInfo } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -30,6 +29,8 @@ import {
   FontFamily,
   Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon, type AppIconProps } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface SustainabilityTagsProps {
   /** Currently selected sustainability tag ids. */
@@ -42,7 +43,7 @@ export interface SustainabilityTagsProps {
 interface SustainabilityTagDef {
   id: string;
   label: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: NonNullable<AppIconProps['name']>;
   /** Short impact description shown in the summary. */
   impact: string;
 }
@@ -114,12 +115,7 @@ export function SustainabilityTags({
       accessibilityHint="Select eco-attributes for your listing"
     >
       <View style={styles.headerRow}>
-        <Ionicons
-          name="leaf"
-          size={Control.iconCompact}
-          color={colors.successText}
-          style={styles.headerIcon}
-        />
+        <AppIcon name="leaf" size={Control.iconCompact} color="successText" style={styles.headerIcon} accessible={false} />
         <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
           Sustainability
         </Text>
@@ -148,12 +144,7 @@ export function SustainabilityTags({
               accessibilityHint={`Mark this listing as ${def.label.toLowerCase()}`}
               accessibilityState={{ checked: selected }}
             >
-              <Ionicons
-                name={def.icon}
-                size={14}
-                color={selected ? colors.textInverse : colors.textSecondary}
-                style={styles.chipIcon}
-              />
+              <AppIcon name={def.icon} size={IconSize.xs} color={selected ? colors.textInverse : colors.textSecondary} style={styles.chipIcon} accessible={false} />
               <Text
                 style={[
                   styles.chipLabel,
@@ -178,23 +169,14 @@ export function SustainabilityTags({
           accessibilityRole="text"
         >
           <View style={styles.summaryHeader}>
-            <Ionicons
-              name="earth-outline"
-              size={Control.iconCompact}
-              color={colors.successText}
-            />
+            <AppIcon name="earth-outline" size={Control.iconCompact} color="successText" accessible={false} />
             <Text style={[styles.summaryTitle, { color: colors.successText }]}>
               Sustainability impact
             </Text>
           </View>
           {selectedDefs.map((def) => (
             <View key={`impact-${def.id}`} style={styles.summaryRow}>
-              <Ionicons
-                name="checkmark-circle"
-                size={13}
-                color={colors.successText}
-                style={styles.summaryCheck}
-              />
+              <AppIcon name="checkmark-circle" size={IconSize.micro} color="successText" style={styles.summaryCheck} accessible={false} />
               <Text style={[styles.summaryText, { color: colors.textPrimary }]}>
                 <Text style={styles.summaryLabel}>{def.label}</Text>
                 {' — '}

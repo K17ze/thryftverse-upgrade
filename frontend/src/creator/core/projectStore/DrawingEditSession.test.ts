@@ -80,8 +80,8 @@ describe('drawing edits use the canonical draft and history owners', () => {
     expect(f.persist).toHaveBeenCalledTimes(2);
     expect(f.history.canUndo()).toBe(false);
     await f.session.finish(f.ink(2));
-    expect(f.history.undo()).toBe(f.baseline);
-    expect(f.history.redo()!.pages[0].layers[0]).toEqual(f.ink(2));
+    expect(f.history.undo()?.document).toBe(f.baseline);
+    expect(f.history.redo()!.document.pages[0].layers[0]).toEqual(f.ink(2));
     expect(f.session.isCurrent()).toBe(false);
   });
 
@@ -93,8 +93,8 @@ describe('drawing edits use the canonical draft and history owners', () => {
     if (layer.type !== 'draw') throw new Error('Expected drawing');
     const next = new DrawingEditSession(f.owner, first.pages[0].id, layer, true);
     await next.finish(f.ink(2));
-    expect(f.history.undo()).toBe(first);
-    expect(f.history.undo()).toBe(f.baseline);
+    expect(f.history.undo()?.document).toBe(first);
+    expect(f.history.undo()?.document).toBe(f.baseline);
   });
 
   it('does not close or commit a failed save and can finish after storage recovers', async () => {

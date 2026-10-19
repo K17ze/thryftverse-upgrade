@@ -103,7 +103,7 @@ export function createCreatorAnalyticsStyles(colors: ThemeColors) {
     heroDeltaInline: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 2 },
+      gap: Space.xxs },
     heroDeltaInlineText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,

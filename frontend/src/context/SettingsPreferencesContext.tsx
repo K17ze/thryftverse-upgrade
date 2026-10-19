@@ -10,6 +10,7 @@ import {
   PUSH_NOTIFICATION_DEFINITIONS,
   PushNotificationToggles,
   QuietHoursSettings,
+  resolveLanguageOptionFromLocale,
   setStoredPushNotificationToggles,
   setStoredSettingsPreferences,
   SupportedLanguageOption,
@@ -18,6 +19,9 @@ import { mapLanguageOptionToLocale, mapLocaleToLanguageOption, setI18nLocale, hy
 import { setAnalyticsOptOut as setTelemetryOptOut } from '../lib/telemetry';
 import { setAnalyticsOptOut as setGateOptOut } from '../analytics/analyticsGate';
 import { fetchPrivacyConsent, patchPrivacyConsent } from '../services/consentApi';
+import { fetchMyProfile } from '../services/profileApi';
+import { updateLocalePreferences } from '../services/accountApi';
+import { useStore } from '../store/useStore';
 import { makeStableId } from '../utils/createStableId';
 import { useToast } from './ToastContext';
 
@@ -86,6 +90,11 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
   const [thirdPartySharing, setThirdPartySharingState] = React.useState(false);
   const [autoTranslateMessages, setAutoTranslateMessagesState] = React.useState(false);
   const [isHydrated, setIsHydrated] = React.useState(false);
+  // Tracks the last locale value PATCHed to the server so the hydration-time
+  // assignment doesn't fire a redundant write.
+  const prevSyncedLocaleRef = React.useRef<string | null>(null);
+  // The authenticated user — server locale preference rides on /users/me.
+  const currentUserId = useStore((state) => state.currentUser?.id ?? null);
   const { show } = useToast();
 
   // GDPR-relevant consent toggles write through to the backend. When the
@@ -155,9 +164,57 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
     };
   }, []);
 
+  // Server-locale hydrate: GET /users/me emits the account's persisted
+  // locale — when present it wins over the on-device preference so a
+  // sign-in on a second device (or after reinstall) renders the account
+  // language. Gated on isHydrated so the AsyncStorage choice lands first
+  // and can't overwrite the server value mid-flight. Applied through
+  // setLanguage so the persistence effect keeps working; the sync ref is
+  // pre-seeded so adopting the server value doesn't echo a redundant PATCH.
+  const serverLocaleUserRef = React.useRef<string | null>(null);
   React.useEffect(() => {
-    setI18nLocale(mapLanguageOptionToLocale(language));
-  }, [language]);
+    if (!isHydrated) return;
+    if (!currentUserId) {
+      serverLocaleUserRef.current = null;
+      return;
+    }
+    if (serverLocaleUserRef.current === currentUserId) return;
+    serverLocaleUserRef.current = currentUserId;
+    let cancelled = false;
+    fetchMyProfile()
+      .then((profile) => {
+        if (cancelled) return;
+        const option = resolveLanguageOptionFromLocale(profile.locale);
+        if (!option) return;
+        // The server already holds this locale — adopting it must not
+        // fire the PATCH-on-change path back at the same value.
+        prevSyncedLocaleRef.current = mapLanguageOptionToLocale(option);
+        setLanguage(option);
+      })
+      .catch(() => {
+        // Profile unreachable — the on-device preference stands.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUserId, isHydrated]);
+
+  React.useEffect(() => {
+    const locale = mapLanguageOptionToLocale(language);
+    setI18nLocale(locale);
+    // Best-effort server sync — PATCH /users/me/locale persists the choice to
+    // the account so other devices render the same language. Only fires after
+    // hydration so the mount-time default doesn't write 'en' over a stored
+    // preference, and only when the value actually changed.
+    if (!isHydrated || prevSyncedLocaleRef.current === locale) {
+      prevSyncedLocaleRef.current = locale;
+      return;
+    }
+    prevSyncedLocaleRef.current = locale;
+    updateLocalePreferences({ locale }).catch(() => {
+      // Locale still applies locally — a sync failure must not revert the UI.
+    });
+  }, [language, isHydrated]);
 
   React.useEffect(() => {
     if (!isHydrated) {

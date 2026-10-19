@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   scroll: {
     marginTop: Space.sm },
   scrollContent: {

@@ -16,6 +16,8 @@
  *     reports success when the server returns an offer entity.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import {
   View,
   Text,
@@ -24,7 +26,6 @@ import {
   PanResponder,
   LayoutChangeEvent,
   TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../../platform/server/queryKeys';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
@@ -420,7 +421,12 @@ export function MakeOfferSheet({
           accessibilityRole="button"
           accessibilityHint="Dismisses the offer sheet"
         >
-          <Ionicons name="close" size={22} color={colors.textSecondary} />
+          <AppIcon
+            name="close"
+            size={IconSize.standard}
+            color={colors.textSecondary}
+            decorative
+          />
         </Pressable>
       </View>
 
@@ -508,7 +514,12 @@ export function MakeOfferSheet({
 
       {/* Neutral control guidance; no fabricated acceptance signal. */}
       <View style={styles.sweetSpotCaption}>
-        <Ionicons name="options-outline" size={13} color={colors.textMuted} />
+        <AppIcon
+          name="options-outline"
+          size={IconSize.xs}
+          color={colors.textMuted}
+          decorative
+        />
         <Text style={[styles.sweetSpotText, { color: colors.textMuted }]}>
           Adjust the slider or enter an exact amount
         </Text>
@@ -572,14 +583,24 @@ export function MakeOfferSheet({
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
         >
-          <Ionicons name="alert-circle-outline" size={15} color={colors.dangerText} accessible={false} />
+          <AppIcon
+            name="alert-circle-outline"
+            size={IconSize.sm}
+            color={colors.dangerText}
+            decorative
+          />
           <Text style={[styles.errorText, { color: colors.dangerText }]}>{errorMsg}</Text>
         </View>
       ) : null}
 
       {/* Offer expiration notice */}
       <View style={styles.expiryRow}>
-        <Ionicons name="time-outline" size={14} color={colors.textMuted} />
+        <AppIcon
+          name="time-outline"
+          size={IconSize.xs}
+          color={colors.textMuted}
+          decorative
+        />
         <Text style={[styles.expiryText, { color: colors.textMuted }]}>
           Offer expires in {DEFAULT_EXPIRY_HOURS} hours
         </Text>
@@ -622,7 +643,7 @@ const styles = StyleSheet.create({
     paddingLeft: Space.md,
     paddingRight: Space.xs,
     paddingVertical: Space.sm,
-    minHeight: Control.hit + Space.sm },
+    minHeight: Control.row + Space.sm },
   headerTextWrap: {
     flex: 1,
     gap: Space.xs / 2 },
@@ -739,7 +760,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily },
   bindingText: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     paddingHorizontal: Space.md,
     paddingTop: Space.xs,
@@ -768,7 +789,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
     borderRadius: Radius.xl,
     borderWidth: Stroke.standard,
-    minHeight: Control.hit + Space.xs },
+    minHeight: Control.row + Space.xs },
   manualPrefix: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,

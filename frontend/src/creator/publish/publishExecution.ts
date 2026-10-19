@@ -9,9 +9,6 @@
 import type { MutableRefObject } from 'react';
 import { withSpring, type SharedValue } from 'react-native-reanimated';
 import {
-  PublishAsyncFailedError,
-  PublishAsyncTimeoutError } from '../../services/creatorPublicationsApi';
-import {
   createCreatorDocument,
   updateCreatorDocument,
   fetchCreatorDocument,
@@ -19,6 +16,10 @@ import {
 import type { CreatorDocumentSaveResult } from '../../services/creatorDocumentsApi';
 import { ApiRequestError } from '../../lib/apiClient';
 import { updatePublicationAttemptState } from './publicationAttemptStore';
+import {
+  PublishFlowError,
+  publishFailureCode,
+  toPublishFlowError } from './publishErrors';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
 import { uploadAllLocalMedia } from '../core/upload/mediaUploadPipeline';
 import { detectMimeType } from '../core/upload';
@@ -30,7 +31,6 @@ import {
   USE_UPLOAD_MANAGER,
   scanDocumentForLocalUris,
   replaceUriInDoc,
-  isNetworkError,
   humanizeUploadError,
   type PublishState } from './publishWorkflowShared';
 
@@ -109,10 +109,21 @@ export async function uploadLocalMediaForPublish({
       return null;
     }
 
-    // Check for failures
-    const failedJobs = finalJobs.filter((j) => j.status === 'failed');
+    // Check for failures — but only among the jobs this send owns.
+    // Ownership is the manager's dedup tuple (assetId + localPath): a
+    // stale failed/paused job for an asset the document no longer
+    // references must not surface as this publish's failure — the
+    // send-veto guard reports those before send instead.
+    const ownedKeys = new Set(
+      localRefs.map((r) => `${r.layerId}::${r.field}::${r.currentUri}`),
+    );
+    const ownedJobs = finalJobs.filter(
+      (j) => ownedKeys.has(`${j.assetId}::${j.localPath}`),
+    );
+    const failedJobs = ownedJobs.filter((j) => j.status === 'failed');
     if (failedJobs.length > 0) {
-      throw new Error(
+      throw new PublishFlowError(
+        'media_upload',
         humanizeUploadError(failedJobs[0].error),
       );
     }
@@ -121,13 +132,17 @@ export async function uploadLocalMediaForPublish({
     // jobs (paused mid-publish, or parked offline) must not slip
     // through — the doc still holds local URIs the server cannot
     // read, and proceeding would publish a broken projection.
-    const unsettled = finalJobs.filter((j) => j.status !== 'completed');
+    const unsettled = ownedJobs.filter((j) => j.status !== 'completed');
     if (unsettled.length > 0) {
-      throw new Error(
-        unsettled.some((j) => j.status === 'paused')
-          ? 'An upload was paused. Resume it and try publishing again.'
-          : 'Uploads did not finish. Check your connection and try again.',
-      );
+      throw unsettled.some((j) => j.status === 'paused')
+        ? new PublishFlowError(
+            'media_upload_paused',
+            'An upload was paused. Resume it and try publishing again.',
+          )
+        : new PublishFlowError(
+            'media_upload',
+            'Uploads did not finish. Check your connection and try again.',
+          );
     }
 
     // Replace local URIs in the document with remote URLs
@@ -280,6 +295,10 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
     return;
   }
 
+  // Typed classification — every state set below carries `reason`, and
+  // the persisted attempt record stores the server code when one exists.
+  const flow = toPublishFlowError(err);
+
   // Detect stale-document conflicts from the publication endpoint (409
   // with DOCUMENT_VERSION_CONFLICT or DOCUMENT_HASH_CONFLICT). The
   // server rejected the publish because the document was edited on
@@ -295,13 +314,14 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
     ) {
       setPublishState({
         tag: 'conflict',
+        reason: 'document_conflict',
         message: details?.error
           ?? 'The document was edited on another device. Reload the latest version or duplicate your changes.',
       });
       if (publicationRequestStarted && attemptId) {
         void updatePublicationAttemptState(attemptId, {
           state: 'failed',
-          failureCode: conflictCode,
+          failureCode: publishFailureCode(flow),
           lastCheckedAt: new Date().toISOString(),
         });
       }
@@ -317,21 +337,22 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
   // publication failed. Surface the server's reason; a retry creates
   // a fresh immediate schedule (the schedule endpoint cancels any
   // superseded pending row, so this can't double-publish).
-  if (err instanceof PublishAsyncFailedError) {
+  if (flow.reason === 'publication_failed') {
     setPublishState({
       tag: 'error',
-      message: err.failureReason ?? 'The post could not be published.',
+      reason: flow.reason,
+      message: flow.message,
       canRetry: true,
       canSaveDraft: true,
     });
     if (publicationRequestStarted && attemptId) {
       void updatePublicationAttemptState(attemptId, {
         state: 'failed',
-        failureCode: 'PUBLISH_FAILED',
+        failureCode: publishFailureCode(flow),
         lastCheckedAt: new Date().toISOString(),
       });
     }
-    CreatorAnalytics.publishError(document.type, err.failureReason ?? 'publish_failed');
+    CreatorAnalytics.publishError(document.type, flow.reason);
     return;
   }
 
@@ -339,19 +360,20 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
   // may still complete. This is an unknown outcome, not a failure:
   // surface the schedule-check reconciliation and let the server's
   // push notification cover late completion.
-  if (err instanceof PublishAsyncTimeoutError) {
+  if (flow.reason === 'publication_timeout') {
     setPublishState({
       tag: 'scheduleUnknown',
+      reason: flow.reason,
       detail: 'Still processing on the server — check the result in a moment.',
     });
     CreatorAnalytics.publishUnknown(document.type);
     return;
   }
 
-  const errorMessage = err instanceof Error ? err.message : 'Publishing failed';
+  const errorMessage = flow.message;
   // Once a write has left the device, a dropped response is ambiguous:
   // the backend may have committed it. Never call that failure or success.
-  const isUnknown = publicationRequestStarted && isNetworkError(errorMessage);
+  const isUnknown = publicationRequestStarted && flow.reason === 'network';
   // Distinguish schedule unknown from publish unknown so the UI
   // offers the correct reconciliation action ("Check schedule" vs
   // "Check publish result") and analytics can separate the two.
@@ -359,9 +381,19 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
   // endpoint (its attempt is stored with commandType 'schedule').
   const isSchedule = !!document.metadata.scheduledFor || usedAsyncPublish;
   if (isUnknown) {
-    setPublishState({ tag: isSchedule ? 'scheduleUnknown' : 'unknown', detail: errorMessage });
+    setPublishState({
+      tag: isSchedule ? 'scheduleUnknown' : 'unknown',
+      reason: flow.reason,
+      detail: errorMessage,
+    });
   } else {
-    setPublishState({ tag: 'error', message: errorMessage, canRetry: true, canSaveDraft: true });
+    setPublishState({
+      tag: 'error',
+      reason: flow.reason,
+      message: errorMessage,
+      canRetry: true,
+      canSaveDraft: true,
+    });
   }
   // Update the persisted attempt: definitive failure → 'failed',
   // network error → leave as 'sending' (becomes 'unknown' after
@@ -374,7 +406,7 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
     if (failedAttemptId && !isUnknown) {
       void updatePublicationAttemptState(failedAttemptId, {
         state: 'failed',
-        failureCode: err instanceof Error ? err.name : 'UNKNOWN',
+        failureCode: publishFailureCode(flow),
         lastCheckedAt: new Date().toISOString(),
       });
     }
@@ -386,5 +418,5 @@ export function mapPublishErrorToState(err: unknown, ctx: PublishErrorContext): 
       CreatorAnalytics.publishUnknown(document.type);
     }
   }
-  CreatorAnalytics.publishError(document.type, err instanceof Error ? err.message : 'Unknown error');
+  CreatorAnalytics.publishError(document.type, flow.reason);
 }

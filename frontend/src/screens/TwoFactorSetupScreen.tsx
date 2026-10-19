@@ -6,13 +6,14 @@ import {
   Image,
   TextInput,
   Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space, Radius, Stroke, Control, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipState } from '../components/flagship/FlagshipState';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
@@ -38,6 +39,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
   const haptic = useHaptic();
   const twoFactorEnabled = useStore((state) => state.twoFactorEnabled);
   const setTwoFactorEnabled = useStore((state) => state.setTwoFactorEnabled);
+  const fetchMyProfile = useStore((state) => state.fetchMyProfile);
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -94,6 +96,23 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     }
   }, []);
 
+  // The persisted flag was captured at login — 2FA may have been toggled on
+  // another device or the web since. Refresh the profile payload on mount so
+  // the entry phase reflects server truth, not a stale local snapshot.
+  useEffect(() => {
+    void fetchMyProfile();
+  }, [fetchMyProfile]);
+
+  useEffect(() => {
+    // Re-derive the entry phase only while the user is still on it — never
+    // yank them out of 'verify', 'recovery' or 'disable-confirm' when the
+    // refreshed flag lands.
+    setPhase((current) => {
+      if (current !== 'setup' && current !== 'disable') return current;
+      return twoFactorEnabled ? 'disable' : 'setup';
+    });
+  }, [twoFactorEnabled]);
+
   useEffect(() => {
     if (phase === 'setup' && !twoFactorEnabled) {
       void fetchEnrollment();
@@ -103,7 +122,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
   useEffect(() => {
     if (!otpauthUrl) return;
     let cancelled = false;
-    QRCode.toDataURL(otpauthUrl, { width: 240, margin: 2, errorCorrectionLevel: 'M' })
+    QRCode.toDataURL(otpauthUrl, { width: 240, margin: Space.xxs, errorCorrectionLevel: 'M' })
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
       })
@@ -233,7 +252,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     <>
       <View style={styles.phaseIntro}>
         <View style={[styles.statusBadge, { backgroundColor: colors.successSubtle }]}>
-          <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
+          <AppIcon name="checkmark-circle" size={IconSize.sm} color="successText" opticalCenter accessible={false} />
           <Text style={[styles.statusBadgeText, { color: colors.successText }]}>Protected</Text>
         </View>
         <Text style={styles.phaseTitle}>Two-factor authentication is on</Text>
@@ -244,21 +263,21 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
 
       <View style={styles.infoStack}>
         <View style={[styles.infoRow, { borderColor: colors.border }]}>
-          <Ionicons name="phone-portrait-outline" size={20} color={colors.textSecondary} />
+          <AppIcon name="phone-portrait-outline" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
           <View style={styles.infoText}>
             <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>Authenticator app</Text>
             <Text style={[styles.infoValue, { color: colors.textMuted }]}>Open your app to get codes</Text>
           </View>
         </View>
         <View style={[styles.infoRow, { borderColor: colors.border }]}>
-          <Ionicons name="key-outline" size={20} color={colors.textSecondary} />
+          <AppIcon name="key-outline" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
           <View style={styles.infoText}>
             <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>Recovery codes</Text>
             <Text style={[styles.infoValue, { color: colors.textMuted }]}>Generated when you enabled 2FA</Text>
           </View>
         </View>
         <View style={[styles.infoRow, { borderBottomWidth: 0 }]}>
-          <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} />
+          <AppIcon name="lock-closed-outline" size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
           <View style={styles.infoText}>
             <Text style={[styles.infoLabel, { color: colors.textPrimary }]}>Login protection</Text>
             <Text style={[styles.infoValue, { color: colors.textMuted }]}>Required at every sign-in</Text>
@@ -282,7 +301,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     <>
       <View style={styles.phaseIntro}>
         <View style={[styles.statusBadge, { backgroundColor: colors.dangerSubtle }]}>
-          <Ionicons name="lock-closed-outline" size={18} color={colors.dangerText} />
+          <AppIcon name="lock-closed-outline" size={IconSize.sm} color="dangerText" opticalCenter accessible={false} />
           <Text style={[styles.statusBadgeText, { color: colors.dangerText }]}>Remove protection</Text>
         </View>
         <Text style={styles.phaseTitle}>Confirm with a code</Text>
@@ -345,7 +364,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
           </View>
         ) : (
           <View style={[styles.qrError, { borderColor: colors.dangerBorder }]}>
-            <Ionicons name="alert-circle-outline" size={28} color={colors.dangerText} />
+            <AppIcon name="alert-circle-outline" size={IconSize.xl} color="dangerText" opticalCenter accessible={false} />
             <Text style={[styles.qrErrorText, { color: colors.dangerText }]}>Could not generate QR code</Text>
             <AnimatedPressable onPress={() => void fetchEnrollment()} scaleValue={0.96}>
               <Text style={[styles.qrRetry, { color: colors.brand }]}>Try again</Text>
@@ -363,7 +382,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
             accessibilityRole="button"
             accessibilityLabel={showManualKey ? 'Hide manual key' : 'Show manual key'}
           >
-            <Ionicons name={showManualKey ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textSecondary} />
+            <AppIcon name={showManualKey ? 'eye-off-outline' : 'eye-outline'} size={IconSize.sm} color="textSecondary" opticalCenter accessible={false} />
             <Text style={[styles.manualKeyToggleText, { color: colors.textSecondary }]}>
               {showManualKey ? 'Hide manual key' : 'Enter key manually'}
             </Text>
@@ -374,7 +393,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
                 {manualKey}
               </Text>
               <AnimatedPressable onPress={handleCopyKey} scaleValue={0.92} hapticFeedback="light">
-                <Ionicons name="copy-outline" size={20} color={colors.brand} />
+                <AppIcon name="copy-outline" size={IconSize.md} color="brand" opticalCenter accessible={false} />
               </AnimatedPressable>
             </View>
           ) : null}
@@ -458,7 +477,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
     <>
       <View style={styles.phaseIntro}>
         <View style={[styles.statusBadge, { backgroundColor: colors.successSubtle }]}>
-          <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
+          <AppIcon name="checkmark-circle" size={IconSize.sm} color="successText" opticalCenter accessible={false} />
           <Text style={[styles.statusBadgeText, { color: colors.successText }]}>Enabled</Text>
         </View>
         <Text style={styles.phaseTitle}>Save your recovery codes</Text>
@@ -491,7 +510,7 @@ export default function TwoFactorSetupScreen({ navigation }: Props) {
           accessibilityRole="button"
           accessibilityLabel="Copy all recovery codes"
         >
-          <Ionicons name={codesCopied ? 'checkmark' : 'copy-outline'} size={18} color={codesCopied ? colors.successText : colors.textPrimary} />
+          <AppIcon name={codesCopied ? 'checkmark' : 'copy-outline'} size={IconSize.sm} color={codesCopied ? colors.successText : 'textPrimary'} opticalCenter accessible={false} />
           <Text style={[styles.recoveryActionText, { color: colors.textPrimary }]}>
             {codesCopied ? 'Copied' : 'Copy all'}
           </Text>
@@ -581,7 +600,7 @@ function createStyles(colors: ThemeColors) {
   phaseBody: {
     fontSize: TypographyV2.bodyCopy.size,
     fontFamily: TypographyV2.bodyCopy.fontFamily,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+    lineHeight: TypographyV2.bodyCopy.lineHeight,
     letterSpacing: TypographyV2.bodyCopy.letterSpacing },
   statusBadge: {
     flexDirection: 'row',
@@ -757,7 +776,7 @@ function createStyles(colors: ThemeColors) {
     borderRadius: Radius.md,
     paddingVertical: Space.sm + 2,
     borderWidth: StyleSheet.hairlineWidth,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   recoveryActionText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -765,7 +784,7 @@ function createStyles(colors: ThemeColors) {
   recoveryWarning: {
     fontSize: TypographyV2.metaCopy.size,
     fontFamily: TypographyV2.metaCopy.fontFamily,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     letterSpacing: TypographyV2.metaCopy.letterSpacing,
     textAlign: 'center' } });
 }

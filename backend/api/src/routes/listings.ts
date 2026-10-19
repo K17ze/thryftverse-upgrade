@@ -186,6 +186,11 @@ app.post('/listings/:listingId/report', async (request, reply) => {
     // Client-supplied dedupe key (migration 294): a retried submission
     // resolves the original report row instead of double-filing.
     idempotencyKey: z.string().min(2).max(200).optional(),
+    // Native attaches uploaded evidence URIs. listing_reports.details is
+    // CHECK-constrained to 500 chars, so URIs travel in the notice's
+    // subject snapshot (JSONB, ops-visible) instead of folding into
+    // details the way conversation/user reports do.
+    evidence_uris: z.array(z.string().trim().min(1).max(2000)).max(6).optional(),
   });
   const { listingId } = paramsSchema.parse(request.params);
   const payload = bodySchema.parse(request.body);
@@ -215,6 +220,9 @@ app.post('/listings/:listingId/report', async (request, reply) => {
       sellerId: listing.seller_id,
       title: listing.title,
       status: listing.status,
+      ...(payload.evidence_uris?.length
+        ? { evidenceUris: payload.evidence_uris }
+        : {}),
     },
   });
   reply.code(201);

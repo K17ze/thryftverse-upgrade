@@ -263,8 +263,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: Stroke.standard,
     borderColor: colors.border,
     backgroundColor: colors.surfaceAlt,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: Space.smPlus,
+    paddingVertical: Space.xsSm,
   },
   issuerAvatar: {
     width: 18,

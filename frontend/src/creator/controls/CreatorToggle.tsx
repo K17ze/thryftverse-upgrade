@@ -18,6 +18,7 @@
  */
 import React, { useCallback } from 'react';
 import { StyleSheet, Pressable } from 'react-native';
+import { Space } from '../../theme/designTokens';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -29,7 +30,6 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion, REDUCED_SPRING } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
-import { Space } from '../../../../../theme/designTokens';
 
 // ── Constants ────────────────────────────────────────────────────────
 

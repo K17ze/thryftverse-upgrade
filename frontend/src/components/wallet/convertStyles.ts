@@ -175,7 +175,7 @@ export function createConvertStyles(colors: ThemeColors) {
       letterSpacing: TypographyV2.bodyStrong.letterSpacing },
     reviewHint: {
       fontSize: TypographyV2.metaCopy.size,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       fontFamily: TypographyV2.metaCopy.fontFamily,
       letterSpacing: TypographyV2.metaCopy.letterSpacing,
       marginTop: Space.sm + Space.xs },

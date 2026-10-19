@@ -503,7 +503,7 @@ function useStyles(colors: ThemeColors) {
           color: colors.scrimTextSecondary },
         stageRetryBtn: {
           marginTop: Space.sm,
-          minHeight: Control.hit,
+          minHeight: Control.row,
           paddingHorizontal: Space.lg,
           justifyContent: 'center',
           alignItems: 'center' },

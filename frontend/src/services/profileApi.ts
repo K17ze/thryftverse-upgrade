@@ -1,4 +1,4 @@
-import { fetchJson } from '../lib/apiClient';
+import { ApiRequestError, fetchJson } from '../lib/apiClient';
 
 export interface ProfileUser {
   id: string;
@@ -22,6 +22,16 @@ export interface ProfileUser {
   identityVerified?: boolean;
   /** Seller standards verification — separate from email/identity. */
   sellerVerified?: boolean;
+  /**
+   * Server-persisted locale preference (PATCH /users/me/locale). Null when
+   * the user never chose one — callers fall back to the on-device locale
+   * rather than guessing.
+   */
+  locale?: string | null;
+  /** Server-persisted fiat currency preference. */
+  currencyCode?: string | null;
+  /** Server-persisted region code. */
+  regionCode?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -183,6 +193,24 @@ export async function checkUsernameAvailability(username: string): Promise<boole
     { method: 'GET' },
   );
   return response.available;
+}
+
+/**
+ * Public username → user id resolution (GET /users/by-username/:username).
+ * Returns the user id when the handle exists, null on 404. Other failures
+ * propagate — a network/server error is not "user not found".
+ */
+export async function resolveUserIdByUsername(username: string): Promise<string | null> {
+  try {
+    const response = await fetchJson<{ ok: boolean; user: { id: string } }>(
+      `/users/by-username/${encodeURIComponent(username)}`,
+      { method: 'GET' },
+    );
+    return response.user.id;
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 export async function fetchPublicProfile(userId: string): Promise<PublicProfileUser> {
@@ -384,13 +412,19 @@ export async function reportUser(
   userId: string,
   reason: ReportReason,
   details?: string,
-  evidenceUris?: string[]
+  evidenceUris?: string[],
+  idempotencyKey?: string
 ): Promise<{ reportId: string }> {
   const response = await fetchJson<{ ok: boolean; reportId: string }>(
     `/users/${encodeURIComponent(userId)}/report`,
     {
       method: 'POST',
-      body: JSON.stringify({ reason, details: details ?? undefined, evidence_uris: evidenceUris }),
+      body: JSON.stringify({
+        reason,
+        details: details ?? undefined,
+        evidence_uris: evidenceUris,
+        idempotencyKey,
+      }),
     }
   );
   return { reportId: response.reportId };

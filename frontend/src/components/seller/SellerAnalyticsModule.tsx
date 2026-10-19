@@ -172,7 +172,7 @@ function createStyles(colors: ThemeColors) {
     container: {
       marginTop: Space.lg,
       marginHorizontal: Space.md,
-      minHeight: Control.hit,
+      minHeight: Control.row,
     },
     labelRow: {
       flexDirection: 'row',

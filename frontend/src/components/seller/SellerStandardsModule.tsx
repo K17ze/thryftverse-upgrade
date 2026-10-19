@@ -415,7 +415,7 @@ function createStyles(colors: ThemeColors) {
       marginHorizontal: Space.md,
       marginTop: Space.xs,
       paddingVertical: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle,
     },
@@ -439,7 +439,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingVertical: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.borderSubtle,
     },
@@ -465,7 +465,7 @@ function createStyles(colors: ThemeColors) {
       gap: Space.lg,
     },
     appealActionHit: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     appealActionText: {

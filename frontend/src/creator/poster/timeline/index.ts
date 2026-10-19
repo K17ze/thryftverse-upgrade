@@ -35,6 +35,27 @@ export type { TimelineRulerProps } from './TimelineRuler';
 export { WaveformTrack } from './WaveformTrack';
 export type { WaveformTrackProps } from './WaveformTrack';
 
+// Mid-gesture flag (Snap's "mid-dragging" veto) + send-validity duration
+// gate (Snap's isDurationValidForSend / showInvalidDurationAlertIfNeeded).
+export {
+  beginTimelineGesture,
+  endTimelineGesture,
+  isTimelineGestureActive,
+  subscribeTimelineGestures,
+  useTimelineGestureActive,
+} from './TimelineGestureRegistry';
+export {
+  TIMELINE_CLIP_MIN_DURATION_MS,
+  TIMELINE_CLIP_MAX_DURATION_MS,
+  evaluateDurationForSend,
+  isDurationValidForSend,
+  invalidDurationAlertIfNeeded,
+} from './TimelineDurationGate';
+export type {
+  DurationInvalidReason,
+  DurationValidity,
+} from './TimelineDurationGate';
+
 // Pure timeline operations (immutable clip mutations).
 export {
   trimClipStart,

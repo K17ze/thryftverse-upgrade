@@ -16,6 +16,7 @@ import {
   sweepExpiredCoOwnOrders,
   runPlatformReconciliation,
   processDomainOutboxBatch,
+  processAuctionOutboxBatch,
   processQueuedOnezeMintReserveAllocation,
   processQueuedOnezeWithdrawalExecution,
   processMediaIngestJob,
@@ -90,6 +91,17 @@ async function main(): Promise<void> {
       },
       handleOutboxDrainJob: async () => {
         await processDomainOutboxBatch();
+        // T2/R3: ride the ~2s domain_outbox_drain tick so auction_outbox
+        // rows orphaned by a crash between COMMIT and the producer's
+        // post-commit drain are recovered at drain cadence rather than
+        // waiting for the 30s auction_sweep tick. Failure is logged, not
+        // thrown — a fault here must not fail the shared drain job (rows
+        // stay 'pending' and the next tick retries).
+        try {
+          await processAuctionOutboxBatch();
+        } catch (error) {
+          logger.error({ err: error }, '[workers] auction outbox drain failed — rows stay pending for the next drain tick');
+        }
       },
       handleOnezeMintReserveJob: async ({ mintOperationId, initiatedBy, reason }) => {
         await processQueuedOnezeMintReserveAllocation({

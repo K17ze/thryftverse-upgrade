@@ -624,7 +624,7 @@ function createStyles(colors: ThemeColors) {
     replyInputWrap: {
       flex: 1,
       position: 'relative',
-      height: Control.hit,
+      height: Control.row,
       borderRadius: Radius.full,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.glassBorder,
@@ -643,7 +643,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.full,
       backgroundColor: colors.glassBg },
     replyInput: {
-      height: Control.hit,
+      height: Control.row,
       maxHeight: 80,
       borderRadius: Radius.full,
       paddingHorizontal: Space.md,
@@ -688,7 +688,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.sm,
       paddingVertical: Space.sm,
       flex: 1,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     activityBtnText: {
       color: colors.scrimTextPrimary,
       fontFamily: Typography.family.semibold,

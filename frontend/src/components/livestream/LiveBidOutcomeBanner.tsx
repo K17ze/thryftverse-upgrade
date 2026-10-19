@@ -50,7 +50,7 @@ export function LiveBidOutcomeBanner({ checkPending, onCheck, onDismiss }: LiveB
           style={[styles.unknownCheckBtn, { backgroundColor: colors.warning }]}
           hapticFeedback="medium"
           accessibilityRole="button"
-          accessibilityLabel="Check bid status"
+          accessibilityLabel={t('a11y.checkBidStatus')}
           accessibilityState={{ busy: checkPending }}
         >
           {checkPending ? (
@@ -66,7 +66,7 @@ export function LiveBidOutcomeBanner({ checkPending, onCheck, onDismiss }: LiveB
           style={styles.unknownDismissBtn}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel="Dismiss unknown bid status"
+          accessibilityLabel={t('a11y.dismissBidStatus')}
         >
           <Text style={[styles.unknownDismissBtnText, { color: colors.textSecondary }]}>
             {t('unknown.dismiss')}
@@ -108,7 +108,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: Space.sm,
     paddingLeft: Space.xl },
   unknownCheckBtn: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.lg,
     borderRadius: Radius.md,
     alignItems: 'center',
@@ -117,7 +117,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily },
   unknownDismissBtn: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.md,
     justifyContent: 'center' },
   unknownDismissBtnText: {

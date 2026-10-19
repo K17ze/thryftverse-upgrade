@@ -650,6 +650,17 @@ export interface ConvertQuotePayload {
   netFiatAmount: number;
   fiatCurrency: string;
   rateUsed: number;
+  /**
+   * Quote validity contract (preview and execution emit it identically):
+   * where the reference rate came from, when it was observed, and how long
+   * the quote holds. Optional for backward compatibility with payloads
+   * minted before the contract — surfaces render a real countdown only when
+   * `expiresAt` is present, never a fabricated validity window.
+   */
+  rateSource?: string;
+  observedAt?: string;
+  expiresAt?: string;
+  validForSeconds?: number;
 }
 
 interface ConvertIzeToFiatResponse {
@@ -711,6 +722,45 @@ export async function convertIzeToFiat(input: {
       idempotencyKey: input.idempotencyKey,
     }),
   });
+}
+
+// ── Unknown-outcome reconciliation for conversions ──────────────────
+//
+// When a POST /wallet/convert-1ze-to-fiat response is lost (network
+// timeout, process death, offline-queue capture), the client cannot tell
+// whether the conversion committed. This lookup resolves the ambiguity by
+// querying the wallet_idempotency_keys record the claim-before-mutate flow
+// writes atomically with the burn+credit — the same contract
+// lookupPayoutByIdempotencyKey exposes for payout requests.
+//
+//   - 'acknowledged': a conversion committed under this key; value is the
+//     stored `conversion` payload (receipt truth, not a reconstruction)
+//   - 'processing':   transient lookup failure or a pending claim — poll again
+//   - 'safe_to_retry': no conversion exists under this key (the caller may
+//     still refuse a fresh submit when an offline-queue replay is pending)
+export async function lookupConversionByIdempotencyKey(
+  userId: string,
+  idempotencyKey: string,
+): Promise<LookupResult<ConvertQuotePayload>> {
+  try {
+    const payload = await fetchJson<{
+      ok: true;
+      status: 'acknowledged' | 'processing';
+      conversion?: ConvertQuotePayload;
+    }>(
+      `/wallet/1ze/${encodeURIComponent(userId)}/conversions/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
+    );
+    if (payload.status === 'acknowledged' && payload.conversion) {
+      return { status: 'acknowledged', value: payload.conversion };
+    }
+    return { status: 'processing' };
+  } catch (error: unknown) {
+    const status = (error as { status?: number }).status;
+    if (status === 404) {
+      return { status: 'safe_to_retry' };
+    }
+    return { status: 'processing' };
+  }
 }
 
 // Buy 1ze using Fiat Balance

@@ -7,6 +7,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import type { Listing } from '../../services/listingsApi';
 import { SaveToCollectionModal } from '../closet/SaveToCollectionModal';
 import { ShareSheet } from '../ShareSheet';
+import { ShareCard, buildListingShareUrl } from '../share';
 import { ForwardSheet } from '../chat/ForwardSheet';
 import { sendListingShareMessage } from '../../services/chatApi';
 import { useStore } from '../../store/useStore';
@@ -28,7 +29,6 @@ import type {
 } from '../../hooks/itemDetail/useItemDetailOverlays';
 import { Space, FontFamily, Control, IconGrammar } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
-import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 import type { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import type { ItemDetailConditionMeta } from '../../hooks/itemDetail/itemDetailDerived';
@@ -162,12 +162,23 @@ export function ItemDetailSheets({
       <ShareSheet
         visible={shareVisible}
         onDismiss={onShareDismiss}
-        url={`https://thryftverse.com/item/${item.id}`}
+        url={buildListingShareUrl(item.id)}
         title={displayTitle}
         subtitle={item.brand ? `${item.brand} · ${formattedPrice}` : formattedPrice}
         imageUri={item.images?.[0]}
         contentType="listing"
         contentId={item.id}
+        preview={
+          <ShareCard
+            variant="listing"
+            title={displayTitle}
+            imageUri={item.images?.[0]}
+            formattedPrice={hasPrice ? formattedPrice : undefined}
+            brand={item.brand}
+            sellerUsername={item.seller?.username}
+            url={buildListingShareUrl(item.id)}
+          />
+        }
         onSendToChat={() => {
           if (!requireAuth('message_seller')) return;
           setChatPickerVisible(true);
@@ -185,6 +196,7 @@ export function ItemDetailSheets({
       <SizeGuideSheet
         visible={visibility.sizeGuide}
         category={item.category}
+        brand={item.brand}
         currentSize={item.size}
         onClose={dismiss.sizeGuide}
       />
@@ -425,9 +437,12 @@ export function ItemDetailSheets({
             </AnimatedPressable>
           </View>
           <View style={styles.conditionSheetBody}>
-            <View style={[styles.conditionSheetBadge, { backgroundColor: conditionMeta ? `${conditionMeta.color}14` : colors.surfaceAlt }]}>
+            {/* Grade echo — flat dot + name, matching the condition
+                evidence block in "Item details". One primitive for the
+                same fact; a tinted badge would be a second grammar. */}
+            <View style={styles.conditionSheetGrade}>
               <View style={[styles.conditionDot, { backgroundColor: conditionMeta?.color ?? colors.textMuted }]} />
-              <Text style={[styles.conditionSheetBadgeText, { color: conditionMeta?.color ?? colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+              <Text style={[styles.conditionSheetGradeText, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 {item.condition}
               </Text>
             </View>
@@ -451,7 +466,7 @@ export function ItemDetailSheets({
                 accessibilityLabel="View all item photos"
                 accessibilityRole="button"
               >
-                <AppIcon name="images-outline" size={18} color="brand" />
+                <AppIcon name="images-outline" size={Control.iconCompact} color="brand" />
                 <Text style={[styles.conditionEvidenceJumpText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                   View all photos
                 </Text>
@@ -527,7 +542,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.md,
     paddingVertical: Space.md,
-    minHeight: Control.hit + Space.xs,
+    minHeight: Control.row + Space.xs,
   },
   overflowRowText: {
     fontSize: TypographyV2.body.size,
@@ -550,7 +565,7 @@ const styles = StyleSheet.create({
     paddingLeft: Space.md,
     paddingRight: Space.xs,
     paddingVertical: Space.sm,
-    minHeight: Control.hit + Space.sm,
+    minHeight: Control.row + Space.sm,
   },
   conditionSheetTitle: {
     fontSize: TypographyV2.sectionTitle.size,
@@ -562,16 +577,12 @@ const styles = StyleSheet.create({
     paddingTop: Space.sm,
     gap: Space.md,
   },
-  conditionSheetBadge: {
+  conditionSheetGrade: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    alignSelf: 'flex-start',
-    paddingHorizontal: Space.sm + 2,
-    paddingVertical: Space.sm,
-    borderRadius: RadiusRoleValue.sheetDialog,
   },
-  conditionSheetBadgeText: {
+  conditionSheetGradeText: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: FontFamily.semibold,
@@ -587,7 +598,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingVertical: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
   },
   conditionEvidenceJumpText: {
     flex: 1,

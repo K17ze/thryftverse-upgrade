@@ -11,7 +11,7 @@ import {
   Pressable,
   Modal } from 'react-native';
 import { Image } from 'expo-image';
-import { Space, Radius } from '../../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { AppIcon } from '../../../components/common/AppIcon';
@@ -45,7 +45,7 @@ export function LargePreviewModal({ asset, onClose, colors }: LargePreviewModalP
             </View>
           )}
         </View>
-        <Pressable style={[previewStyles.closeBtn, { backgroundColor: colors.scrimTextTertiary }]} onPress={onClose} hitSlop={12} accessibilityLabel="Close preview" accessibilityHint="Returns to the media grid" accessibilityRole="button">
+        <Pressable style={[previewStyles.closeBtn, { backgroundColor: colors.scrimTextTertiary }]} onPress={onClose} hitSlop={HitSlop.around(IconSize.hero)} accessibilityLabel="Close preview" accessibilityHint="Returns to the media grid" accessibilityRole="button">
           <AppIcon name="close" size={IconSize.hero} color="textInverse" opticalCenter={true} accessible={false} />
         </Pressable>
       </Pressable>

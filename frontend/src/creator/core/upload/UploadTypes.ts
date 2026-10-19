@@ -77,7 +77,19 @@ export type UploadSession = {
 
 // ── Job types ───────────────────────────────────────────────────────
 
-/** Lifecycle states for a single upload job. */
+/**
+ * Lifecycle states for a single upload job — the per-item `StateTag`
+ * grammar (media_processor parity):
+ *
+ *   queued → initiating → uploading → confirming → completed
+ *     └─ stalled (recoverable) · paused (user intent)
+ *     └─ failed (typed `errorCode`) · cancelled (explicit terminal)
+ *
+ * `cancelled` is a real terminal state, not a silent deletion: the
+ * manager persists the tag before removing the record so a failed
+ * removal write can never resurrect a user-cancelled upload as
+ * `queued` on the next launch.
+ */
 export type UploadJobStatus =
   | 'queued'
   | 'initiating'
@@ -86,7 +98,48 @@ export type UploadJobStatus =
   | 'stalled'
   | 'paused'
   | 'completed'
-  | 'failed';
+  | 'failed'
+  | 'cancelled';
+
+/**
+ * Typed failure taxonomy for upload jobs — mirrors the recovered
+ * `media_processor` error constants (`ABORT_JOB`, `NO_NETWORK_UPLOAD`,
+ * `TIMEOUT_UPLOAD`, `BACKEND_SERVICE_ERROR`, `MAX_ATTEMPTS_EXCEEDED`,
+ * `FAILED_DUE_TO_MISSING_FILE_ERROR`, `INVALID_DETAILED_STATE`).
+ *
+ * `error` carries human-readable copy; `errorCode` carries the
+ * machine-readable cause so UI and telemetry can branch on it without
+ * substring-matching a message string.
+ *
+ * - `aborted` — the job's AbortSignal fired (pause, cancel, dispose,
+ *   connectivity drop). Never surfaced as a failure to the user.
+ * - `offline` — the request could not leave the device.
+ * - `network` — transport failure with no HTTP response.
+ * - `timeout` — the request or transfer exceeded its deadline.
+ * - `server` — retryable server-side rejection (5xx, 429).
+ * - `client` — deterministic server rejection (4xx). Retrying the same
+ *   request cannot succeed.
+ * - `contract` — the server answered 2xx but the receipt violated the
+ *   contract (missing finalization/media reference).
+ * - `processing` — the media pipeline rejected the asset (quarantined,
+ *   integrity_failed, etc.).
+ * - `missing_file` — the local media could not be read or measured.
+ * - `exhausted` — the bounded retry budget ran out without a more
+ *   specific cause.
+ * - `unknown` — anything else; fails closed rather than guessing.
+ */
+export type UploadErrorCode =
+  | 'aborted'
+  | 'offline'
+  | 'network'
+  | 'timeout'
+  | 'server'
+  | 'client'
+  | 'contract'
+  | 'processing'
+  | 'missing_file'
+  | 'exhausted'
+  | 'unknown';
 
 /**
  * A durable upload job record. Only metadata + session state is persisted
@@ -127,6 +180,8 @@ export type UploadJob = {
     expiresAt: string;
   };
   error?: string;
+  /** Typed failure cause paired with `error`. See {@link UploadErrorCode}. */
+  errorCode?: UploadErrorCode;
   retries: number;
   maxRetries: number;
   /** Timestamp (ms) of the last real progress event. Used for stall detection. */
@@ -163,8 +218,12 @@ export type UploadEvent =
   | { type: 'progress'; progress: UploadProgress }
   | { type: 'jobConfirming'; job: UploadJob }
   | { type: 'jobComplete'; job: UploadJob }
-  | { type: 'jobFailed'; job: UploadJob; error: string }
+  | { type: 'jobFailed'; job: UploadJob; error: string; code: UploadErrorCode }
   | { type: 'jobStalled'; job: UploadJob; error: string }
+  /** The job was deliberately cancelled and removed from the store.
+   *  `job` is the pre-removal snapshot — cancellation is an explicit
+   *  terminal transition, not a silent disappearance. */
+  | { type: 'jobCancelled'; job: UploadJob }
   | { type: 'allComplete'; projectId: string }
   | { type: 'connectivityChanged'; online: boolean };
 

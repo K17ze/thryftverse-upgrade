@@ -9,7 +9,8 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Linking } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
+import { Control, Space } from '../theme/designTokens';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useToast } from '../context/ToastContext';
@@ -26,13 +27,14 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { SettingsRow } from '../components/settings/SettingsRow';
 import { haptics } from '../utils/haptics';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space } from '../theme/designTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { TypographyV2 } from '../theme/typography.v2';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PushNotifications'>;
 
 export default function PushNotificationsScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const { show } = useToast();
   const { pushEnabledCount: enabledCount } = useSettingsPreferences();
   const [isSyncingDevice, setIsSyncingDevice] = React.useState(false);
@@ -76,7 +78,7 @@ export default function PushNotificationsScreen({ navigation }: Props) {
         finalStatus = request.status;
       }
       if (finalStatus !== 'granted') {
-        show('Push permissions were denied on this device.', 'error');
+        show(t('push.toasts.permDenied'), 'error');
         return;
       }
       const device = await registerCurrentPushDevice({
@@ -84,19 +86,19 @@ export default function PushNotificationsScreen({ navigation }: Props) {
       setRegisteredDeviceId(device.id);
       setIsDeviceRegistered(true);
       haptics.success();
-      show('This device is now registered for push delivery.', 'success');
+      show(t('push.toasts.registered'), 'success');
     } catch (error) {
-      const parsed = parseApiError(error, 'Unable to register this device for push notifications.');
+      const parsed = parseApiError(error, t('push.toasts.registerFailed'));
       show(parsed.message, 'error');
     } finally {
       setIsSyncingDevice(false);
     }
-  }, [enabledCount, show]);
+  }, [enabledCount, show, t]);
 
   const disableDeviceRegistration = React.useCallback(async () => {
     if (!registeredDeviceId) {
       setIsDeviceRegistered(false);
-      show('This device is already not registered for push delivery.', 'info');
+      show(t('push.toasts.alreadyUnregistered'), 'info');
       return;
     }
     setIsSyncingDevice(true);
@@ -104,14 +106,14 @@ export default function PushNotificationsScreen({ navigation }: Props) {
       await deactivateCurrentPushDevice();
       setIsDeviceRegistered(false);
       setRegisteredDeviceId(null);
-      show('Push delivery paused for this device.', 'info');
+      show(t('push.toasts.paused'), 'info');
     } catch (error) {
-      const parsed = parseApiError(error, 'Unable to pause push delivery for this device.');
+      const parsed = parseApiError(error, t('push.toasts.pauseFailed'));
       show(parsed.message, 'error');
     } finally {
       setIsSyncingDevice(false);
     }
-  }, [registeredDeviceId, show]);
+  }, [registeredDeviceId, show, t]);
 
   const handleDeliveryToggle = React.useCallback((v: boolean) => {
     haptics.tap();
@@ -125,22 +127,22 @@ export default function PushNotificationsScreen({ navigation }: Props) {
   const permissionDenied = pushPermissionStatus?.status === 'denied';
 
   return (
-    <FlagshipScreen header={<FlagshipHeader title="Push notifications" onBack={() => navigation.goBack()} />}>
+    <FlagshipScreen header={<FlagshipHeader title={t('push.title')} onBack={() => navigation.goBack()} />}>
       {permissionDenied && (
         <View style={styles.permissionBanner}>
-          <Ionicons name="notifications-off-outline" size={18} color={colors.dangerText} />
+          <AppIcon name="notifications-off-outline" size={Control.iconCompact} color="dangerText" />
           <Text style={styles.permissionBannerText}>
-            Push is blocked. Enable it in Settings to receive alerts.
+            {t('push.blocked')}
           </Text>
           <AnimatedPressable
             onPress={() => Linking.openSettings()}
             activeOpacity={0.7}
             scaleValue={0.95}
             hapticFeedback="light"
-            accessibilityLabel="Open device settings"
+            accessibilityLabel={t('prefs.openSettingsA11y')}
             hitSlop={8}
           >
-            <Text style={styles.permissionBannerAction}>Open settings</Text>
+            <Text style={styles.permissionBannerAction}>{t('prefs.openSettings')}</Text>
           </AnimatedPressable>
         </View>
       )}
@@ -148,20 +150,20 @@ export default function PushNotificationsScreen({ navigation }: Props) {
       {/* Posture summary — flat canvas, no card chrome */}
       <View style={styles.postureSummary}>
         <Text style={[styles.postureTitle, { color: colors.textPrimary }]}>
-          {isDeviceRegistered ? 'Push on for this device' : 'Push off for this device'}
+          {isDeviceRegistered ? t('push.onForDevice') : t('push.offForDevice')}
         </Text>
         <Text style={[styles.postureSubtitle, { color: colors.textSecondary }]}>
           {isDeviceRegistered
-            ? 'This device is registered to receive push alerts'
-            : 'Register this device to receive push alerts'}
+            ? t('push.registeredDesc')
+            : t('push.registerDesc')}
         </Text>
       </View>
 
-      <SettingsSection title="This device" noCard>
+      <SettingsSection title={t('push.thisDevice')} noCard>
         <SettingsRow
           icon="phone-portrait-outline"
-          title="Push delivery"
-          subtitle={isDeviceRegistered ? 'Registered for push alerts' : 'Not registered'}
+          title={t('push.delivery')}
+          subtitle={isDeviceRegistered ? t('push.registered') : t('push.notRegistered')}
           toggleValue={isDeviceRegistered}
           onToggle={handleDeliveryToggle}
           syncing={isSyncingDevice}
@@ -170,11 +172,11 @@ export default function PushNotificationsScreen({ navigation }: Props) {
         />
       </SettingsSection>
 
-      <SettingsSection title="What you receive" noCard>
+      <SettingsSection title={t('push.whatYouReceive')} noCard>
         <SettingsRow
           icon="options-outline"
-          title="Categories & quiet hours"
-          subtitle="Choose which alerts arrive and when"
+          title={t('push.categoriesAndQuiet')}
+          subtitle={t('push.categoriesAndQuietDesc')}
           onPress={() => navigation.navigate('NotificationPreferences')}
           isFirst
           isLast

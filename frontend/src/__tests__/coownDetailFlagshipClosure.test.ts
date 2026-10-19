@@ -24,10 +24,15 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
 
   // ── §1 Replace three-column fundamentals with stacked layout ──
   describe('fundamentals layout', () => {
-    it('uses stacked fundamentals layout, not three columns', () => {
-      const fundamentals = readComponent('asset/FundamentalsSection.tsx');
-      expect(fundamentals).toContain('fundamentalsStacked');
-      expect(fundamentals).toContain('fundamentalsRow');
+    it('surfaces fundamentals as a key-stats strip plus grouped detail rows', () => {
+      // The three-column fundamentals grid is gone: AssetOverviewDetails
+      // renders the always-visible statStrip (volume / listed / holders /
+      // all-time traded) and the expanded disclosure groups metric rows
+      // under DetailGroup labels instead of columns.
+      const overviewDetails = readSection('AssetOverviewDetails.tsx');
+      expect(overviewDetails).toContain('statStrip');
+      expect(overviewDetails).toContain('statCell');
+      expect(overviewDetails).toContain('DetailGroup');
     });
 
     it('does not use the old three-column marketSecondaryFacts in JSX', () => {
@@ -249,8 +254,11 @@ describe('co-own-detail flagship closure (spec 03_COOWN)', () => {
     });
 
     it('displays avg entry in the holder position', () => {
-      const holderSummary = readComponent('asset/HolderPositionSummary.tsx');
-      expect(holderSummary).toContain('Avg. entry');
+      // HolderPositionSummary was superseded by AssetOwnershipSection —
+      // the position hero carries "Cost basis" (avg entry × units) and
+      // the ownership breakdown row "Average entry per unit".
+      const ownershipSection = readSection('AssetOwnershipSection.tsx');
+      expect(ownershipSection).toContain('Average entry per unit');
     });
   });
 

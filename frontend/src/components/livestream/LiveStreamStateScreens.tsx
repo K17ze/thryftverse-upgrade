@@ -286,7 +286,7 @@ const createStyles = (colors: ThemeColors, screenHeight: number) => StyleSheet.c
     marginTop: Space.sm },
   endedDoneBtn: {
     width: '100%',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center',

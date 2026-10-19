@@ -26,7 +26,6 @@ import {
   ActivityIndicator,
   PanResponder } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -55,6 +54,9 @@ import {
   type EnhancementCapability,
   type EnhancementProvenance } from '../services/aiPhotoEnhancementApi';
 import { setEnhancementResult } from '../services/enhancementResultHandoff';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AIPhotoEnhancement'>;
 
@@ -69,35 +71,36 @@ type ScreenPhase =
 
 // -- Operation-specific copy (report §7.2 + §6) ----------------------------
 
-function getStageText(type: EnhancementOptionType | null): string {
+function getStageKey(type: EnhancementOptionType | null): string {
   switch (type) {
-    case 'background_removal': return 'Removing background…';
-    case 'color_correction': return 'Correcting colour…';
-    case 'auto_crop': return 'Cropping and centring…';
-    case 'background_replace': return 'Replacing background…';
-    default: return 'Processing…';
+    case 'background_removal': return 'stage.backgroundRemoval';
+    case 'color_correction': return 'stage.colorCorrection';
+    case 'auto_crop': return 'stage.autoCrop';
+    case 'background_replace': return 'stage.backgroundReplace';
+    default: return 'stage.processing';
   }
 }
 
-function getOperationSummary(type: EnhancementOptionType | null): string {
+function getSummaryKey(type: EnhancementOptionType | null): string {
   switch (type) {
-    case 'background_removal': return 'Background removed, item preserved.';
-    case 'color_correction': return 'Colours adjusted for accuracy.';
-    case 'background_replace': return 'Background replaced with a new scene.';
-    default: return 'Photo enhanced.';
+    case 'background_removal': return 'summary.backgroundRemoval';
+    case 'color_correction': return 'summary.colorCorrection';
+    case 'background_replace': return 'summary.backgroundReplace';
+    default: return 'summary.generic';
   }
 }
 
-function disclosureLabel(type: EnhancementProvenance['disclosureType']): string {
+function disclosureKey(type: EnhancementProvenance['disclosureType']): string {
   switch (type) {
-    case 'standard_editing': return 'Standard editing';
-    case 'ai_assisted': return 'AI-assisted edit';
-    case 'ai_generated': return 'AI-generated';
-    default: return 'Edited';
+    case 'standard_editing': return 'disclosure.standardEditing';
+    case 'ai_assisted': return 'disclosure.aiAssisted';
+    case 'ai_generated': return 'disclosure.aiGenerated';
+    default: return 'disclosure.edited';
   }
 }
 
 export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
+  const { t } = useAppTranslation('photoEnhance');
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
@@ -121,7 +124,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
   const [showScenes, setShowScenes] = useState(false);
   const [result, setResult] = useState<EnhancementResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [stageText, setStageText] = useState('Preparing…');
+  const [stageText, setStageText] = useState(() => t('stage.preparing'));
   const [activeOperationType, setActiveOperationType] = useState<EnhancementOptionType | null>(null);
 
   // -- Before/after comparison state (WCAG 2.2 §2.5.7) ---------------------
@@ -227,7 +230,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
   const handleApply = useCallback(async () => {
     if (!imageUri) return;
     if (isOffline) {
-      setError('You appear to be offline. Check your connection and try again.');
+      setError(t('offline.applyError'));
       haptic.error();
       setPhase('error');
       return;
@@ -250,7 +253,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
 
     setPhase('submitting');
     setError(null);
-    setStageText(getStageText(activeType));
+    setStageText(t(getStageKey(activeType)));
     cancelledRef.current = false;
 
     try {
@@ -280,11 +283,14 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
       setPhase('candidate_ready');
       haptic.patterns.save();
       AccessibilityInfo.announceForAccessibility(
-        `Enhancement complete: ${res.appliedOperationLabel}. ${getOperationSummary(activeType)} Use the slider or buttons to compare before and after.`,
+        t('compareView.announce', {
+          label: res.appliedOperationLabel,
+          summary: t(getSummaryKey(activeType)),
+        }),
       );
     } catch (e: unknown) {
       if (e instanceof EnhancementCapabilityError) {
-        setError('AI photo enhancement is not available right now.');
+        setError(t('unavailable.applyError'));
         setPhase('unavailable');
         haptic.error();
         return;
@@ -293,10 +299,10 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
       const msg =
         typeof e === 'object' && e && 'message' in e
           ? (e as Error).message
-          : 'Enhancement failed.';
+          : t('error.generic');
       // If the error looks like a network issue, show outcome_unknown
       if (msg.includes('network') || msg.includes('fetch') || msg.includes('timeout')) {
-        setError('The connection dropped. The enhancement may still be processing.');
+        setError(t('outcomeUnknown.dropped'));
         setPhase('outcome_unknown');
       } else {
         setError(msg);
@@ -304,7 +310,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
       }
       haptic.error();
     }
-  }, [imageUri, isOffline, options, presets, selectedOperationId, selectedPresetId, selectedSceneId, showScenes, haptic, updateSliderPosition]);
+  }, [imageUri, isOffline, options, presets, selectedOperationId, selectedPresetId, selectedSceneId, showScenes, haptic, updateSliderPosition, t]);
 
   // -- Cancel an in-flight submit (local abandon; server cancel on result) -
   const handleCancelSubmit = useCallback(() => {
@@ -394,21 +400,21 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
   // clipped to (100 - sliderPosition)%. Holding overrides to full Before.
   const beforePct = isHolding ? 100 : 100 - sliderPosition;
   const afterPct = isHolding ? 0 : sliderPosition;
-  const descriptiveText = `${beforePct}% before, ${afterPct}% after`;
+  const descriptiveText = t('compareView.description', { before: beforePct, after: afterPct });
   const isShowingAfter = sliderPosition >= 50;
 
   // -- Empty state (no image URI) -------------------------------------------
   if (!imageUri) {
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]}>
-        <Header title="Enhance Photo" onBack={() => navigation.goBack()} colors={colors} styles={styles} />
+        <Header title={t('title')} onBack={() => navigation.goBack()} colors={colors} styles={styles} />
         <View style={styles.emptyWrap}>
-          <Ionicons name="image-outline" size={40} color={colors.textMuted} />
+          <AppIcon name="image-outline" size={IconSize.hero} color="textMuted" accessible={false} />
           <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
-            No photo selected
+            {t('empty.title')}
           </Text>
           <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-            Choose a photo from the listing flow to enhance.
+            {t('empty.body')}
           </Text>
         </View>
       </View>
@@ -418,7 +424,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
   // -- Render ---------------------------------------------------------------
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <Header title="Enhance Photo" onBack={() => navigation.goBack()} colors={colors} styles={styles} />
+      <Header title={t('title')} onBack={() => navigation.goBack()} colors={colors} styles={styles} />
 
       {isOffline && phase !== 'candidate_ready' && (
         <OfflineNotice colors={colors} styles={styles} />
@@ -445,8 +451,8 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
             accessibilityRole="image"
             accessibilityLabel={
               result
-                ? `Comparison photo. ${descriptiveText}.`
-                : 'Photo preview'
+                ? t('compareView.photoWithState', { description: descriptiveText })
+                : t('compareView.photoPreview')
             }
           >
             {/* After image — base layer (full) */}
@@ -470,12 +476,12 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
               <View style={styles.mediaLabelRow}>
                 <View style={[styles.mediaLabel, { backgroundColor: colors.surfaceAlt }]}>
                   <Text style={[styles.mediaLabelText, { color: colors.textPrimary }]}>
-                    Before
+                    {t('compareView.before')}
                   </Text>
                 </View>
                 <View style={[styles.mediaLabel, { backgroundColor: colors.brand }]}>
                   <Text style={[styles.mediaLabelText, { color: colors.textInverse }]}>
-                    After
+                    {t('compareView.after')}
                   </Text>
                 </View>
               </View>
@@ -488,11 +494,11 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
               style={[styles.sliderHandle, { left: `${sliderPosition}%` }]}
               {...panResponder.panHandlers}
               accessibilityRole="adjustable"
-              accessibilityLabel="Before and after comparison slider"
+              accessibilityLabel={t('compareView.slider')}
               accessibilityValue={{ min: 0, max: 100, now: sliderPosition, text: descriptiveText }}
               accessibilityActions={[
-                { name: 'increment', label: 'Show more after' },
-                { name: 'decrement', label: 'Show more before' },
+                { name: 'increment', label: t('compareView.showMoreAfter') },
+                { name: 'decrement', label: t('compareView.showMoreBefore') },
               ]}
               onAccessibilityAction={(e) => {
                 if (e.nativeEvent.actionName === 'increment') {
@@ -504,7 +510,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
             >
               <View style={styles.sliderLine} />
               <View style={[styles.sliderKnob, { backgroundColor: colors.brand }]}>
-                <Ionicons name="swap-horizontal" size={16} color={colors.textInverse} />
+                <AppIcon name="swap-horizontal" size={IconSize.sm} color="textInverse" accessible={false} />
               </View>
             </View>
           )}
@@ -522,10 +528,10 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
                 onPress={handleCancelSubmit}
                 hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
                 accessibilityRole="button"
-                accessibilityLabel="Cancel enhancement"
+                accessibilityLabel={t('actions.cancelEnhancement')}
               >
                 <Text style={[styles.cancelLink, { color: colors.textInverse }]}>
-                  Cancel
+                  {t('actions.cancel')}
                 </Text>
               </Pressable>
             </View>
@@ -536,18 +542,18 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
         {phase === 'candidate_ready' && result && (
           <View style={styles.quickPosRow}>
             {([
-              { label: 'Before', pos: 0, hint: 'Show the original photo' },
-              { label: 'Split', pos: 50, hint: 'Show a 50/50 split' },
-              { label: 'After', pos: 100, hint: 'Show the enhanced photo' },
-            ] as const).map(({ label, pos, hint }) => {
+              { label: t('compareView.before'), view: t('compareView.beforeView'), hint: t('compareView.beforeHint'), pos: 0 },
+              { label: t('compareView.center'), view: t('compareView.centerView'), hint: t('compareView.centerHint'), pos: 50 },
+              { label: t('compareView.after'), view: t('compareView.afterView'), hint: t('compareView.afterHint'), pos: 100 },
+            ] as const).map(({ label, view, hint, pos }) => {
               const isSelected = sliderPosition === pos;
               return (
                 <Pressable
-                  key={label}
+                  key={pos}
                   onPress={() => { haptic.light(); updateSliderPosition(pos); }}
                   style={styles.quickPosBtn}
                   accessibilityRole="button"
-                  accessibilityLabel={`${label} view`}
+                  accessibilityLabel={view}
                   accessibilityHint={hint}
                   accessibilityState={{ selected: isSelected }}
                 >
@@ -565,40 +571,40 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
         {/* ── Checking state ── */}
         {phase === 'checking' && (
           <View style={styles.stateBlock}>
-            <Text style={[styles.stateTitle, { color: colors.textSecondary }]}>Checking availability…</Text>
+            <Text style={[styles.stateTitle, { color: colors.textSecondary }]}>{t('checking')}</Text>
           </View>
         )}
 
         {/* ── Unavailable state — honest, fail-closed ── */}
         {phase === 'unavailable' && (
           <View style={styles.stateBlock}>
-            <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>Not yet available</Text>
+            <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>{t('unavailable.title')}</Text>
             <Text style={[styles.stateBody, { color: colors.textSecondary }]}>
-              AI photo enhancement is being prepared. Your original photo is unchanged — you can still use it in your listing.
+              {t('unavailable.body')}
             </Text>
-            <RetryLink label="Check again" onPress={handleRetry} colors={colors} styles={styles} />
+            <RetryLink label={t('unavailable.retry')} onPress={handleRetry} colors={colors} styles={styles} />
           </View>
         )}
 
         {/* ── Error state ── */}
         {phase === 'error' && error && (
           <View style={styles.stateBlock}>
-            <Text style={[styles.stateTitle, { color: colors.dangerText }]}>Something went wrong</Text>
+            <Text style={[styles.stateTitle, { color: colors.dangerText }]}>{t('error.title')}</Text>
             <Text style={[styles.stateBody, { color: colors.textSecondary }]}>{error}</Text>
-            <RetryLink label="Try again" onPress={handleRetry} colors={colors} styles={styles} />
+            <RetryLink label={t('error.retry')} onPress={handleRetry} colors={colors} styles={styles} />
           </View>
         )}
 
         {/* ── Outcome unknown — network dropped during submit ── */}
         {phase === 'outcome_unknown' && (
           <View style={styles.stateBlock}>
-            <Ionicons name="help-circle-outline" size={24} color={colors.warningText} />
-            <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>Check result</Text>
+            <AppIcon name="help-circle-outline" size={IconSize.lg} color="warningText" accessible={false} />
+            <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>{t('outcomeUnknown.title')}</Text>
             <Text style={[styles.stateBody, { color: colors.textSecondary }]}>
-              {error ?? 'The connection dropped during enhancement. The job may still be processing.'}
+              {error ?? t('outcomeUnknown.body')}
             </Text>
             <View style={styles.unknownActions}>
-              <RetryLink label="Retry safely" onPress={handleRetry} colors={colors} styles={styles} />
+              <RetryLink label={t('outcomeUnknown.retry')} onPress={handleRetry} colors={colors} styles={styles} />
             </View>
           </View>
         )}
@@ -635,7 +641,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
         {/* ── Presets — contextual, not a competing rail ── */}
         {phase === 'available' && presets.length > 0 && (
           <View style={styles.presetsRow}>
-            <Text style={[styles.presetsLabel, { color: colors.textMuted }]}>Presets</Text>
+            <Text style={[styles.presetsLabel, { color: colors.textMuted }]}>{t('presets')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetsContent}>
               {presets.map((preset) => {
                 const isSelected = selectedPresetId === preset.id;
@@ -644,7 +650,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
                     key={preset.id}
                     onPress={() => handleSelectPreset(preset)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Preset: ${preset.label}`}
+                    accessibilityLabel={t('presetA11y', { label: preset.label })}
                     accessibilityHint={preset.description}
                     accessibilityState={{ selected: isSelected }}
                   >
@@ -670,7 +676,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
         {/* ── Scene picker — only when background replace is selected ── */}
         {showScenes && phase === 'available' && scenes.length > 0 && (
           <View style={styles.sceneSection}>
-            <Text style={[styles.sceneLabel, { color: colors.textMuted }]}>Background</Text>
+            <Text style={[styles.sceneLabel, { color: colors.textMuted }]}>{t('background')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sceneContent}>
               {scenes.map((scene) => {
                 const isSelected = selectedSceneId === scene.id;
@@ -679,8 +685,8 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
                     key={scene.id}
                     onPress={() => handleSelectScene(scene)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Background: ${scene.label}`}
-                    accessibilityHint={`Category: ${scene.category}`}
+                    accessibilityLabel={t('backgroundA11y', { label: scene.label })}
+                    accessibilityHint={t('sceneCategoryA11y', { category: scene.category })}
                     accessibilityState={{ selected: isSelected }}
                   >
                     <View style={[styles.sceneChip, {
@@ -701,7 +707,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
         {phase === 'candidate_ready' && result && (
           <View style={styles.candidateInfo}>
             <View style={styles.compareHint}>
-              <Ionicons name="swap-horizontal" size={16} color={colors.textMuted} />
+              <AppIcon name="swap-horizontal" size={IconSize.sm} color="textMuted" accessible={false} />
               <Text style={[styles.compareHintText, { color: colors.textMuted }]}>
                 {result.appliedOperationLabel}
               </Text>
@@ -709,15 +715,15 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
                 onPress={handleToggleCompare}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 accessibilityRole="button"
-                accessibilityLabel={isShowingAfter ? 'Show original photo' : 'Show enhanced photo'}
+                accessibilityLabel={isShowingAfter ? t('compareView.showOriginalA11y') : t('compareView.showEnhancedA11y')}
               >
                 <Text style={[styles.compareToggleLink, { color: colors.brand }]}>
-                  {isShowingAfter ? 'Show Before' : 'Show After'}
+                  {isShowingAfter ? t('compareView.showBefore') : t('compareView.showAfter')}
                 </Text>
               </Pressable>
             </View>
             <Text style={[styles.provenanceText, { color: colors.textMuted }]}>
-              {disclosureLabel(result.provenance.disclosureType)} · {result.provenance.provider}
+              {t(disclosureKey(result.provenance.disclosureType))} · {result.provenance.provider}
             </Text>
           </View>
         )}
@@ -732,33 +738,33 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
           {phase === 'candidate_ready' ? (
             <View style={styles.footerRow}>
               <AppButton
-                title="Revert"
+                title={t('actions.revert')}
                 onPress={handleRevert}
                 variant="ghost"
                 size="md"
-                accessibilityLabel="Revert enhancement"
-                accessibilityHint="Discards the enhanced result and returns to the original"
+                accessibilityLabel={t('actions.revertA11y')}
+                accessibilityHint={t('actions.revertHint')}
                 style={styles.footerSecondaryBtn}
               />
               <AppButton
-                title="Use Photo"
+                title={t('actions.usePhoto')}
                 onPress={handleUsePhoto}
                 variant="primary"
                 size="md"
-                accessibilityLabel="Use enhanced photo"
-                accessibilityHint="Saves the enhanced photo and returns to the listing flow"
+                accessibilityLabel={t('actions.usePhotoA11y')}
+                accessibilityHint={t('actions.usePhotoHint')}
                 style={styles.footerPrimaryBtn}
               />
             </View>
           ) : (
             <AppButton
-              title="Generate Preview"
+              title={t('actions.generatePreview')}
               onPress={handleApply}
               disabled={!canApply}
               variant="primary"
               size="md"
-              accessibilityLabel="Generate preview"
-              accessibilityHint="Applies the selected enhancement and shows a before/after preview"
+              accessibilityLabel={t('actions.generatePreviewA11y')}
+              accessibilityHint={t('actions.generatePreviewHint')}
               style={styles.footerFullBtn}
             />
           )}
@@ -804,18 +810,19 @@ interface HeaderProps {
 }
 
 function Header({ title, onBack, colors, styles }: HeaderProps) {
+  const { t } = useAppTranslation('photoEnhance');
   return (
     <View style={[styles.header, { borderBottomColor: colors.borderSubtle }]}>
       <AnimatedPressable
         style={styles.headerBack}
         onPress={onBack}
         accessibilityRole="button"
-        accessibilityLabel="Go back"
+        accessibilityLabel={t('actions.goBack')}
         scaleValue={0.92}
         hapticFeedback="light"
         activeOpacity={0.62}
       >
-        <Ionicons name="arrow-back" size={Control.icon} color={colors.textPrimary} />
+        <AppIcon name="arrow-back" size={Control.icon} color="textPrimary" accessible={false} />
       </AnimatedPressable>
       <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
         {title}
@@ -835,11 +842,12 @@ interface OfflineNoticeProps {
 }
 
 function OfflineNotice({ colors, styles }: OfflineNoticeProps) {
+  const { t } = useAppTranslation('photoEnhance');
   return (
     <View style={[styles.offlineNotice, { backgroundColor: colors.dangerSubtle }]}>
-      <Ionicons name="cloud-offline-outline" size={16} color={colors.dangerText} />
+      <AppIcon name="cloud-offline-outline" size={IconSize.sm} color="dangerText" accessible={false} />
       <Text style={[styles.offlineNoticeText, { color: colors.dangerText }]}>
-        Offline — enhancement requires a connection
+        {t('offline.notice')}
       </Text>
     </View>
   );
@@ -904,7 +912,7 @@ function createStyles(colors: ThemeColors, previewHeight: number) {
     // Quick-position buttons (Before / Split / After)
     quickPosRow: { flexDirection: 'row', marginTop: Space.sm, gap: Space.sm },
     quickPosBtn: {
-      flex: 1, minHeight: Control.hit, justifyContent: 'center', alignItems: 'center',
+      flex: 1, minHeight: Control.row, justifyContent: 'center', alignItems: 'center',
       paddingVertical: Space.sm },
     quickPosText: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
     // Submitting overlay — honest stage text + spinner, no scanline
@@ -923,7 +931,7 @@ function createStyles(colors: ThemeColors, previewHeight: number) {
       letterSpacing: TypographyV2.itemTitle.letterSpacing },
     stateBody: {
       fontSize: TypographyV2.bodyCopy.size, fontFamily: TypographyV2.bodyCopy.fontFamily,
-      lineHeight: TypographyV2.bodyCopy.lineHeight + 2 },
+      lineHeight: TypographyV2.bodyCopy.lineHeight },
     retryLink: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, paddingVertical: Space.xs },
     unknownActions: { flexDirection: 'row', gap: Space.lg },
     // Tool strip — flat, hairline-separated, not carded
@@ -947,7 +955,7 @@ function createStyles(colors: ThemeColors, previewHeight: number) {
     presetChipText: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
     presetDescription: {
       fontSize: TypographyV2.metaCopy.size, fontFamily: TypographyV2.metaCopy.fontFamily,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2, paddingTop: Space.xs },
+      lineHeight: TypographyV2.metaCopy.lineHeight, paddingTop: Space.xs },
     // Scene picker — contextual expansion
     sceneSection: { marginTop: Space.md, gap: Space.xs },
     sceneLabel: {
@@ -966,7 +974,7 @@ function createStyles(colors: ThemeColors, previewHeight: number) {
     compareToggleLink: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
     verifyText: {
       fontSize: TypographyV2.metaCopy.size, fontFamily: TypographyV2.metaCopy.fontFamily,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+      lineHeight: TypographyV2.metaCopy.lineHeight },
     provenanceText: {
       fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily,
       letterSpacing: TypographyV2.meta.letterSpacing },

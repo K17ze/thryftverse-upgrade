@@ -26,7 +26,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Image as ExpoImage } from 'expo-image';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, Stroke, PressScale } from '../../theme/designTokens';
+import { Space, Radius, Control, Stroke, PressScale, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { isVideoUri, getCategoryFocalPoint } from '../../utils/media';
 import { CachedImage } from '../CachedImage';
@@ -55,7 +55,7 @@ const createSubComponentStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: Space.sm,
     borderRadius: Radius.full,
     backgroundColor: colors.surfaceAlt,
-    minHeight: 44 },
+    minHeight: Control.row },
   retryText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -244,38 +244,23 @@ function MediaPage({
             </Pressable>
           </ImageEmptyGraphic>
         ) : (
-          item.focalPoint ? (
-            <CachedImage
-              key={retryKey}
-              uri={item.uri}
-              previewUri={item.blurhash ? undefined : (item.lqip ?? undefined)}
-              blurhash={item.blurhash ?? undefined}
-              derivatives={item.derivatives}
-              style={subComponentStyles.image}
-              containerStyle={subComponentStyles.image}
-              contentFit={item.fit ?? 'cover'}
-              transition={Motion.duration.normal}
-              focalPoint={item.focalPoint}
-              sharedTransitionTag={sharedTransitionTag}
-              onError={() => setFailed(true)}
-              downscaleWidth={width}
-            />
-          ) : (
-            <CachedImage
-              key={retryKey}
-              uri={item.uri}
-              previewUri={item.blurhash ? undefined : (item.lqip ?? undefined)}
-              blurhash={item.blurhash ?? undefined}
-              derivatives={item.derivatives}
-              style={subComponentStyles.image}
-              containerStyle={subComponentStyles.image}
-              contentFit={item.fit ?? 'cover'}
-              transition={Motion.duration.normal}
-              sharedTransitionTag={sharedTransitionTag}
-              onError={() => setFailed(true)}
-              downscaleWidth={width}
-            />
-          )
+          // Single image path — the focal point (when the media contract
+          // carries one) is a prop, not a branching condition.
+          <CachedImage
+            key={retryKey}
+            uri={item.uri}
+            previewUri={item.blurhash ? undefined : (item.lqip ?? undefined)}
+            blurhash={item.blurhash ?? undefined}
+            derivatives={item.derivatives}
+            style={subComponentStyles.image}
+            containerStyle={subComponentStyles.image}
+            contentFit={item.fit ?? 'cover'}
+            transition={Motion.duration.normal}
+            focalPoint={item.focalPoint ?? undefined}
+            sharedTransitionTag={sharedTransitionTag}
+            onError={() => setFailed(true)}
+            downscaleWidth={width}
+          />
         )}
       </Reanimated.View>
     </GestureDetector>
@@ -581,7 +566,7 @@ function VideoPage({
               onPress={togglePlayPause}
               accessibilityLabel={isPlaying ? 'Pause video' : 'Play video'}
               accessibilityRole="button"
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.md)}
             >
               <AppIcon name={isPlaying ? 'pause' : 'play'} variant="filled" size={IconSize.md} color="scrimTextPrimary" />
             </Pressable>
@@ -626,7 +611,7 @@ function VideoPage({
               onPress={toggleMute}
               accessibilityLabel={isMuted ? 'Unmute video' : 'Mute video'}
               accessibilityRole="button"
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.md)}
             >
               <AppIcon name={isMuted ? 'volume-mute' : 'volume-medium'} size={IconSize.md} color="scrimTextPrimary" />
             </Pressable>
@@ -637,7 +622,7 @@ function VideoPage({
               onPress={handleFullscreen}
               accessibilityLabel="Open video fullscreen"
               accessibilityRole="button"
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.md)}
             >
               <AppIcon name="expand" size={IconSize.md} color="scrimTextPrimary" />
             </Pressable>
@@ -684,7 +669,7 @@ const createVideoControlStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center' },
   scrubTrack: {
     flex: 1,
-    height: Control.hit,
+    height: Control.row,
     justifyContent: 'center',
     paddingHorizontal: Space.xs },
   scrubTrackBg: {
@@ -1026,13 +1011,18 @@ export function CommerceMediaStage({
         pointerEvents="none"
       />
 
-      {/* Image count badge — top-right pill showing current/total.
-          Per Aug 2026 research: subtle scrim pill, tabular numerals.
-          Sits above the topScrim for legibility; pointerEvents none so
-          it never intercepts header controls or image gestures. */}
+      {/* Image count badge — "1/8" pill under the right-hand rail
+          cluster (eBay/Vinted placement). It must clear the status bar:
+          the rail owns the top strip, so the badge hangs one control
+          height below it rather than floating at top:8 inside the
+          unsafe area. pointerEvents none — it never intercepts header
+          controls or image gestures. */}
       {mediaItems.length > 1 && (
         <View
-          style={styles.countBadge}
+          style={[
+            styles.countBadge,
+            { top: Math.max(topInset, Space.sm) + Control.hit },
+          ]}
           accessibilityLabel={`Image ${activeIndex + 1} of ${mediaItems.length}`}
           accessibilityRole="text"
           pointerEvents="none"
@@ -1136,8 +1126,67 @@ export function CommerceMediaStage({
         </View>
       )}
 
-      {overlayBottomContent && (
+      {(overlayBottomContent || (showThumbnailStrip && mediaItems.length > 1)) && (
         <Reanimated.View style={[styles.overlayBottomZone, bottomContentStyle]} pointerEvents="box-none">
+          {showThumbnailStrip && mediaItems.length > 1 && (
+            // In-flow inside the bottom zone so the thumbnail rail stacks
+            // above the identity overlay instead of overlapping it.
+            // box-none keeps the strip's padding area swipe-through.
+            <View style={styles.thumbnailStrip} pointerEvents="box-none">
+              <FlatList
+                data={mediaItems}
+                keyExtractor={(item, i) => item.id ?? `${item.uri}-${i}`}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.thumbnailContent}
+                renderItem={({ item, index }) => {
+                  const isActive = index === activeIndex;
+                  const isVid = item.kind === 'video';
+                  return (
+                    <Pressable
+                      onPress={() => {
+                        scrollToIndex(index);
+                        announceMedia(index);
+                      }}
+                      accessibilityLabel={`View ${isVid ? 'video' : 'image'} ${index + 1}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isActive }}
+                      style={({ pressed }) => [styles.thumbnail, isActive && styles.thumbnailActive, pressed && styles.thumbnailPressed]}
+
+                      hitSlop={Control.glyphHitSlop}>
+                      {/* A video page uses its poster frame as the thumb —
+                          a real authored still beats a dark box, and it
+                          honours the same focal crop the stills get. Only
+                          when no poster exists does the glyph fallback
+                          render. */}
+                      {isVid && !item.posterUri ? (
+                        <View style={[styles.thumbnailImage, styles.thumbnailVideoFallback]}>
+                          <AppIcon name="play-circle" size={IconSize.md} color="scrimTextPrimary" />
+                        </View>
+                      ) : (
+                        <CachedImage
+                          uri={isVid ? (item.posterUri ?? item.uri) : item.uri}
+                          previewUri={item.blurhash ? undefined : (item.lqip ?? undefined)}
+                          blurhash={item.blurhash ?? undefined}
+                          derivatives={isVid ? undefined : item.derivatives}
+                          downscaleWidth={40}
+                          style={styles.thumbnailImage}
+                          containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.sm }}
+                          contentFit="cover"
+                          focalPoint={item.focalPoint ?? undefined}
+                        />
+                      )}
+                      {isVid && (
+                        <View style={styles.thumbnailVideoBadge}>
+                          <AppIcon name="play" variant="filled" size={IconSize.micro} color="scrimTextPrimary" />
+                        </View>
+                      )}
+                    </Pressable>
+                  );
+                }}
+              />
+            </View>
+          )}
           {overlayBottomContent}
         </Reanimated.View>
       )}
@@ -1189,60 +1238,6 @@ export function CommerceMediaStage({
         </Reanimated.View>
       )}
 
-      {showThumbnailStrip && mediaItems.length > 1 && (
-        // box-none: the strip's padding area passes swipes to the pager;
-        // the rail itself still owns touches on the thumbnails.
-        <View style={styles.thumbnailStrip} pointerEvents="box-none">
-          <FlatList
-            data={mediaItems}
-            keyExtractor={(item, i) => item.id ?? `${item.uri}-${i}`}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.thumbnailContent}
-            renderItem={({ item, index }) => {
-              const isActive = index === activeIndex;
-              const isVid = item.kind === 'video';
-              return (
-                <Pressable
-                  onPress={() => {
-                    scrollToIndex(index);
-                    announceMedia(index);
-                  }}
-                  accessibilityLabel={`View ${isVid ? 'video' : 'image'} ${index + 1}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isActive }}
-                  style={({ pressed }) => [styles.thumbnail, isActive && styles.thumbnailActive, pressed && styles.thumbnailPressed]}
-                
-                  hitSlop={Control.glyphHitSlop}>
-                  {isVid ? (
-                    <View style={[styles.thumbnailImage, styles.thumbnailVideoFallback]}>
-                      <AppIcon name="play-circle" size={IconSize.md} color="scrimTextPrimary" />
-                    </View>
-                  ) : (
-                    <CachedImage
-                      uri={item.uri}
-                      previewUri={item.posterUri ?? item.lqip ?? undefined}
-                      blurhash={item.blurhash ?? undefined}
-                      derivatives={item.derivatives}
-                      downscaleWidth={40}
-                      style={styles.thumbnailImage}
-                      containerStyle={{ width: '100%', height: '100%', borderRadius: Radius.sm }}
-                      contentFit="cover"
-                      focalPoint={item.focalPoint ?? undefined}
-                    />
-                  )}
-                  {isVid && (
-                    <View style={styles.thumbnailVideoBadge}>
-                      <AppIcon name="play" variant="filled" size={IconSize.micro} color="scrimTextPrimary" />
-                    </View>
-                  )}
-                </Pressable>
-              );
-            }}
-          />
-        </View>
-      )}
-
     </Reanimated.View>
   );
 }
@@ -1263,11 +1258,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     left: 0,
     right: 0,
     height: 132 },
-  // Image count badge — top-right pill (e.g. "1/8").
+  // Image count badge — "1/8" pill. Top is computed inline so it clears
+  // the status bar and sits one control-height under the media rail.
   // Semi-transparent dark pill with white tabular-nums text.
   countBadge: {
     position: 'absolute',
-    top: Space.sm,
     right: Space.sm,
     backgroundColor: colors.overlay,
     borderRadius: Radius.full,
@@ -1414,11 +1409,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     right: 0,
     bottom: 0,
     height: '48%' },
+  // In-flow inside overlayBottomZone — stacks above the identity block.
+  // Negative horizontal margin restores the full-bleed scroll edge the
+  // strip had when it was absolutely positioned (the zone pads by Space.md).
   thumbnailStrip: {
-    position: 'absolute',
-    bottom: 40,
-    left: 0,
-    right: 0 },
+    marginHorizontal: -Space.md,
+    marginBottom: Space.sm },
   thumbnailContent: {
     paddingHorizontal: Space.md,
     gap: Space.xs + 2 },

@@ -14,7 +14,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { LiveLot } from '../../services/liveShoppingApi';
 import { LiveSheetScaffold } from './LiveSheetScaffold';
-import { suggestedBidAmounts } from './livestreamUtils';
+import { deriveLotStatus, lotStatusLabel, suggestedBidAmounts } from './livestreamUtils';
 
 interface LiveBidSheetProps {
   lot: LiveLot;
@@ -34,8 +34,14 @@ export function LiveBidSheet({ lot, bidPending, onBid, onClose }: LiveBidSheetPr
     [lot.currentPrice, lot.minIncrementMinor],
   );
 
+  // The lot can close while the sheet is open — a terminal status replaces
+  // the bid ladder rather than letting a dead suggestion submit a bid the
+  // server will reject.
+  const lotOpen = lot.status === 'active';
+  const closedStatus = lotOpen ? null : deriveLotStatus(lot);
+
   return (
-    <LiveSheetScaffold onClose={onClose} overlayAccessibilityLabel="Close bid sheet">
+    <LiveSheetScaffold onClose={onClose} overlayAccessibilityLabel={t('a11y.closeBidSheet')}>
       <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>{t('bidSheet.title')}</Text>
       <Text style={[styles.sheetFieldLabel, { color: colors.textSecondary, textAlign: 'center' }]}>
         {t('bidSheet.currentBid')}
@@ -43,24 +49,43 @@ export function LiveBidSheet({ lot, bidPending, onBid, onClose }: LiveBidSheetPr
       <Text style={[styles.sheetPrice, { color: colors.textPrimary, textAlign: 'center' }]}>
         {formatFromFiat(lot.currentPrice, 'GBP')}
       </Text>
-      <View style={styles.quickBidRow}>
-        {suggestedBids.map((amount) => (
-          <AnimatedPressable
-            key={amount}
-            onPress={() => onBid(amount)}
-            disabled={bidPending}
-            style={[styles.quickBidBtn, { borderColor: colors.border }]}
-            hapticFeedback="medium"
-            accessibilityRole="button"
-            accessibilityLabel={`Bid ${currencySymbol}${amount}`}
-            accessibilityState={{ busy: bidPending }}
-          >
-            <Text style={[styles.quickBidText, { color: colors.textPrimary }]}>
-              {formatFromFiat(amount, 'GBP')}
-            </Text>
-          </AnimatedPressable>
-        ))}
-      </View>
+      {closedStatus ? (
+        <Text
+          style={[
+            styles.sheetFieldLabel,
+            {
+              color: closedStatus === 'sold'
+                ? colors.successText
+                : closedStatus === 'closing'
+                  ? colors.warningText
+                  : colors.textSecondary,
+              textAlign: 'center',
+            },
+          ]}
+        >
+          {lotStatusLabel(closedStatus, lot.currentPrice, t)}
+        </Text>
+      ) : null}
+      {lotOpen ? (
+        <View style={styles.quickBidRow}>
+          {suggestedBids.map((amount) => (
+            <AnimatedPressable
+              key={amount}
+              onPress={() => onBid(amount)}
+              disabled={bidPending}
+              style={[styles.quickBidBtn, { borderColor: colors.border }]}
+              hapticFeedback="medium"
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y.bidAmount', { amount: `${currencySymbol}${amount}` })}
+              accessibilityState={{ busy: bidPending }}
+            >
+              <Text style={[styles.quickBidText, { color: colors.textPrimary }]}>
+                {formatFromFiat(amount, 'GBP')}
+              </Text>
+            </AnimatedPressable>
+          ))}
+        </View>
+      ) : null}
       <AnimatedPressable
         onPress={onClose}
         style={styles.sheetCloseBtn}
@@ -99,7 +124,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center' },
   quickBidBtn: {
     paddingHorizontal: Space.lg,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     minWidth: Space.xxl * 2,
@@ -110,7 +135,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily,
     fontVariant: ['tabular-nums'] },
   sheetCloseBtn: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
   sheetCloseText: {

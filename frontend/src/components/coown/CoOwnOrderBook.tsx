@@ -15,7 +15,8 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, ExchangeLayout, FontFamily } from '../../theme/designTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { Control, ExchangeLayout, FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { buildDepthRows } from '../../utils/orderBookDepth';
 import { formatFullCount } from '../../utils/numberFormat';
@@ -62,6 +63,13 @@ export interface CoOwnOrderBookProps {
    * identical. */
   embedded?: boolean;
   onRequestQuote?: () => void;
+  /** Prices (GBP) where the viewer has a resting bid at this level —
+   *  matched with a half-penny tolerance. Marked in the ladder so the
+   *  book answers "where am I in the queue" (Binance/Polymarket own-order
+   *  marker convention). */
+  yourBidPrices?: readonly number[];
+  /** Same as yourBidPrices, for the ask side. */
+  yourAskPrices?: readonly number[];
 }
 
 export function CoOwnOrderBook({
@@ -74,8 +82,15 @@ export function CoOwnOrderBook({
   mode,
   embedded = false,
   onRequestQuote,
+  yourBidPrices,
+  yourAskPrices,
 }: CoOwnOrderBookProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('coOwn');
+  // A11y suffix for levels carrying the viewer's resting order.
+  const yourLevelA11y = t('orderBook.yourLevelA11y', {
+    defaultValue: 'includes your resting order',
+  });
 
   // ── Responsive financial layout (audit F10) ──
   // Measure the real width the book is given (the card insets differ
@@ -159,6 +174,8 @@ export function CoOwnOrderBook({
             maxCumulative={getMaxCumulative(asks, bids)}
             onSelectLevel={undefined}
             stacked={stackedLayout}
+            yourPrices={yourAskPrices}
+            yourLevelA11y={yourLevelA11y}
           />
           <SpreadRow
             bestBid={bids[0]?.price}
@@ -174,6 +191,8 @@ export function CoOwnOrderBook({
             maxCumulative={getMaxCumulative(asks, bids)}
             onSelectLevel={undefined}
             stacked={stackedLayout}
+            yourPrices={yourBidPrices}
+            yourLevelA11y={yourLevelA11y}
           />
         </View>
       </View>
@@ -245,6 +264,8 @@ export function CoOwnOrderBook({
         onSelectLevel={onSelectLevel}
         reverseOrder
         stacked={stackedLayout}
+        yourPrices={yourAskPrices}
+        yourLevelA11y={yourLevelA11y}
       />
 
       {/* Spread row — recessed band between the two sides */}
@@ -265,6 +286,8 @@ export function CoOwnOrderBook({
         maxCumulative={maxCumulative}
         onSelectLevel={onSelectLevel}
         stacked={stackedLayout}
+        yourPrices={yourBidPrices}
+        yourLevelA11y={yourLevelA11y}
       />
 
       {/* Bid/ask imbalance — proportional B/S strip under the ladder.
@@ -342,6 +365,8 @@ const BookLevelRow = React.memo(function BookLevelRow({
   colors,
   onSelectLevel,
   stacked = false,
+  isYourLevel = false,
+  yourLevelA11y,
 }: {
   level: CoOwnBookLevel;
   side: 'bid' | 'ask';
@@ -356,6 +381,12 @@ const BookLevelRow = React.memo(function BookLevelRow({
    * never truncated — the row grows instead.
    */
   stacked?: boolean;
+  /** True when the viewer has a resting order at this price level.
+   *  Marked with a leading edge accent so the book answers "where am I
+   *  in the queue" (Binance/Polymarket own-order marker convention). */
+  isYourLevel?: boolean;
+  /** Localised a11y suffix appended to the level label when isYourLevel. */
+  yourLevelA11y?: string;
 }) {
   // Depth fills are the order book's core visual: full-strength theme
   // subtle tints so the green bid / red ask mass reads at a glance.
@@ -363,6 +394,7 @@ const BookLevelRow = React.memo(function BookLevelRow({
   // Per Design.md: use coownUp/coownDown for financial truth (bid=up/buy,
   // ask=down/sell), not generic success/danger.
   const priceColor = side === 'bid' ? colors.coownUp : colors.coownDown;
+  const levelA11y = `${side === 'bid' ? 'Bid' : 'Ask'} ${level.price.toFixed(2)} 1ZE, ${level.size} units, ${cumulative} cumulative units${isYourLevel ? `, ${yourLevelA11y ?? 'includes your resting order'}` : ''}`;
 
   const depthBar = (
     <View
@@ -376,18 +408,31 @@ const BookLevelRow = React.memo(function BookLevelRow({
     />
   );
 
+  // Own-order marker — a quiet brand accent on the row's inner edge so
+  // "my level" scans at a glance without a label column. Bids anchor the
+  // left edge, asks the right edge, matching each side's depth-bar axis.
+  const yourLevelMark = isYourLevel ? (
+    <View
+      style={[
+        side === 'bid' ? styles.yourLevelMarkLeft : styles.yourLevelMarkRight,
+        { backgroundColor: colors.brand },
+      ]}
+    />
+  ) : null;
+
   if (stacked) {
     return (
       <Pressable
         onPress={() => onSelectLevel?.(side, level.price)}
         disabled={!onSelectLevel}
         accessibilityRole={onSelectLevel ? 'button' : undefined}
-        accessibilityLabel={`${side === 'bid' ? 'Bid' : 'Ask'} ${level.price.toFixed(2)} 1ZE, ${level.size} units, ${cumulative} cumulative units`}
+        accessibilityLabel={levelA11y}
         accessibilityHint={onSelectLevel ? 'Opens a limit order at this price for review' : undefined}
         style={({ pressed }) => pressed && { opacity: 0.6 }}
       >
         <View style={[styles.levelRowStacked, { minHeight: BOOK_ROW_HEIGHT }]}>
           {depthBar}
+          {yourLevelMark}
           <View style={styles.levelStackedText}>
             {/* Exact price on its own line — no numberOfLines clamp, so a
                 long quote wraps instead of clipping at 200% text. */}
@@ -408,7 +453,7 @@ const BookLevelRow = React.memo(function BookLevelRow({
       onPress={() => onSelectLevel?.(side, level.price)}
       disabled={!onSelectLevel}
       accessibilityRole={onSelectLevel ? 'button' : undefined}
-      accessibilityLabel={`${side === 'bid' ? 'Bid' : 'Ask'} ${level.price.toFixed(2)} 1ZE, ${level.size} units, ${cumulative} cumulative units`}
+      accessibilityLabel={levelA11y}
       accessibilityHint={onSelectLevel ? 'Opens a limit order at this price for review' : undefined}
       style={({ pressed }) => pressed && { opacity: 0.6 }}
     >
@@ -418,6 +463,7 @@ const BookLevelRow = React.memo(function BookLevelRow({
             the spread, full bars at the far edge. Bids grow from the left,
             asks from the right. */}
         {depthBar}
+        {yourLevelMark}
         {/* Financial values must remain exact at large text sizes — no
             line clamp: the row height grows rather than silently clipping
             an executable quote (F10). */}
@@ -441,6 +487,10 @@ const BookLevelRow = React.memo(function BookLevelRow({
   );
 });
 
+/** Price-match tolerance for own-order level markers — half a penny,
+ *  matching the book's 2dp quote granularity. */
+const YOUR_LEVEL_EPSILON_GBP = 0.005;
+
 /** Render one side of the book (asks or bids). */
 function BookSide({
   levels,
@@ -450,6 +500,8 @@ function BookSide({
   onSelectLevel,
   reverseOrder,
   stacked = false,
+  yourPrices,
+  yourLevelA11y,
 }: {
   levels: CoOwnBookLevel[];
   side: 'bid' | 'ask';
@@ -458,6 +510,10 @@ function BookSide({
   onSelectLevel?: (side: 'bid' | 'ask', price: number) => void;
   reverseOrder?: boolean;
   stacked?: boolean;
+  /** Prices where the viewer has a resting order on this side. */
+  yourPrices?: readonly number[];
+  /** Localised a11y suffix for marked levels. */
+  yourLevelA11y?: string;
 }) {
   // For asks, we want highest price at top (reverse of natural ascending)
 
@@ -494,6 +550,9 @@ function BookSide({
         // Depth fills scale by cumulative units at this level relative to
         // the deepest side's total — the classic book fan.
         const depthFraction = cumulative / maxCumulative;
+        const isYourLevel = yourPrices?.some(
+          (p) => Number.isFinite(p) && Math.abs(p - level.price) <= YOUR_LEVEL_EPSILON_GBP,
+        ) ?? false;
 
         return (
           <BookLevelRow
@@ -505,6 +564,8 @@ function BookSide({
             colors={colors}
             onSelectLevel={onSelectLevel}
             stacked={stacked}
+            isYourLevel={isYourLevel}
+            yourLevelA11y={yourLevelA11y}
           />
         );
       })}
@@ -648,7 +709,6 @@ const styles = StyleSheet.create({
   colHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
     paddingBottom: Space.xs,
     paddingTop: Space.xs,
     paddingHorizontal: Space.xs,
@@ -761,6 +821,25 @@ const styles = StyleSheet.create({
     bottom: 0,
     right: 0,
     zIndex: 0,
+  },
+  // Own-order edge accent — a 3pt brand bar on the row's inner edge.
+  // zIndex above the depth fill; the fixed rails and stacked text start
+  // at paddingHorizontal Space.xs so the mark never collides with copy.
+  yourLevelMarkLeft: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 3,
+    zIndex: 1,
+  },
+  yourLevelMarkRight: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: 3,
+    zIndex: 1,
   },
   levelPrice: {
     width: PRICE_COL_WIDTH,
@@ -920,7 +999,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.sm + 2,
     borderRadius: Radius.md,
     marginTop: Space.xs,
-    minHeight: 44,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center',
   },

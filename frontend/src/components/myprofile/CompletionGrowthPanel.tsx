@@ -153,7 +153,7 @@ function createStyles(colors: ThemeColors) {
     profileStatusPanel: {
       marginHorizontal: Space.md,
       marginBottom: Space.md,
-      borderRadius: RadiusRoleValue.sheetDialog,
+      borderRadius: RadiusRoleValue.contentBlock,
       overflow: 'hidden',
       backgroundColor: colors.surfaceAlt },
     profileStatusDivider: {
@@ -206,7 +206,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: Space.xs,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: RadiusRoleValue.mediaThumbnail,
       paddingHorizontal: Space.md,
       backgroundColor: colors.brand },

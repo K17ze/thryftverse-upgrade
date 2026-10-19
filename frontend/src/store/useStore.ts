@@ -10,7 +10,7 @@ import { makeStableId } from '../utils/createStableId';
 import { setSentryUser } from '../platform/monitoring/sentry';
 import { identifyUser, resetIdentity, track } from '../analytics';
 import { appStorage } from '../storage/mmkv';
-import { updateUserAccountPreferences, fetchAccountPreferences, updateUserPostagePreferences, fetchPostagePreferences, updateUserPersonalisation, updateChatPrivacy } from '../services/accountApi';
+import { updateUserAccountPreferences, fetchAccountPreferences, updateUserPostagePreferences, fetchPostagePreferences, updateUserPersonalisation, fetchUserPersonalisation, updateChatPrivacy, fetchChatPrivacy } from '../services/accountApi';
 import { addToCoOwnWatchlist, removeFromCoOwnWatchlist, fetchCoOwnWatchlist } from '../services/marketApi';
 import {
   listSavedSearches as listSavedSearchesFromApi,
@@ -82,6 +82,7 @@ import {
 import {
   createCollection as createCollectionOnApi,
   listCollections as listCollectionsFromApi,
+  getCollection as getCollectionFromApi,
   addListingToCollection as addListingToCollectionOnApi,
   removeListingFromCollection as removeListingFromCollectionOnApi,
   updateCollection as updateCollectionOnApi,
@@ -151,6 +152,19 @@ interface DraftListing {
   originalPrice?: string;
   photos?: string[];
   mediaDraftItems?: import('../utils/mediaUploadAsset').ListingMediaDraftItem[];
+  /** Seller-declared minimum offer as % of list price (0–100) — maps to the
+   *  `minOfferPct` create/patch contract field. Stored as the raw input
+   *  string so the field round-trips exactly. */
+  minOfferPct?: string;
+  /** Server-side draft linkage — the listing id returned by the first
+   *  successful "Save draft" POST /listings (status 'draft'). Subsequent
+   *  saves PATCH the same row so drafts are never duplicated, and Publish
+   *  transitions the same row to 'active' instead of creating a twin. */
+  serverListingId?: string;
+  /** Serialized publication context for the server draft — uploaded media
+   *  urls, finalization ids and attached asset ids so a resumed draft never
+   *  re-uploads or double-attaches media the server already holds. */
+  serverPublication?: import('../services/listingPublication').PublicationContext;
   tags?: string[];
   listingMode?: 'sell_now' | 'co_own' | 'auction';
   shippingMethod?: 'standard' | 'express' | null;
@@ -396,6 +410,7 @@ export interface Collection {
   description?: string | null;
   itemIds: string[];
   coverImage?: string;
+  coverImages?: string[];
   isPrivate?: boolean;
   createdAt: number;
   updatedAt: number;
@@ -449,6 +464,7 @@ interface StoreState {
   isWishlisted: (id: string) => boolean;
   savedProducts: string[];
   toggleSavedProduct: (id: string) => void;
+  setSavedProduct: (id: string, saved: boolean) => Promise<{ persisted: boolean }>;
   isSavedProduct: (id: string) => boolean;
   /** Pull the server-canonical wishlist + saved id lists (post-login and
    *  Closet mount). Local-only entries for this device are preserved via a
@@ -566,7 +582,11 @@ interface StoreState {
 
   // Settings preferences
   accountPreferences: AccountPreferences;
-  updateAccountPreferences: (updates: Partial<AccountPreferences>) => void;
+  /** Applies updates optimistically and persists them server-side. Resolves
+   *  `true` when the write landed; on failure the previous preferences are
+   *  restored and it resolves `false` so callers can render honest
+   *  feedback instead of a premature success toast. */
+  updateAccountPreferences: (updates: Partial<AccountPreferences>) => Promise<boolean>;
   /** Rehydrate server-canonical account preferences (holidayMode etc.) —
    *  called at login so a stale locally-persisted flag can't diverge from
    *  the server truth that commerce gates on. */
@@ -577,11 +597,23 @@ interface StoreState {
   updatePostagePreferences: (updates: Partial<PostagePreferences>) => void;
   hydratePostagePreferences: () => Promise<void>;
   personalisationPreferences: PersonalisationPreferences;
-  /** Applies updates optimistically and persists them server-side. Resolves
-   *  `true` when the write landed; on failure the previous preferences are
-   *  restored and it resolves `false` so callers can render honest
-   *  feedback instead of a premature success toast. */
+  /** True when local personalisation choices were made without a session
+   *  (the onboarding flow runs before signup) and have not yet been pushed
+   *  to the account. `login()` calls `syncPersonalisationPreferences`,
+   *  which uploads them; cleared once the server confirms the write. */
+  personalisationPendingSync: boolean;
+  /** Applies updates optimistically. While unauthenticated the choice is
+   *  persisted locally and flagged `personalisationPendingSync` — the
+   *  server write is impossible without a session and pretending otherwise
+   *  would surface a false "could not save" on every onboarding tap.
+   *  Authenticated writes persist server-side; on failure the previous
+   *  preferences are restored and it resolves `false` so callers can render
+   *  honest feedback instead of a premature success toast. */
   updatePersonalisationPreferences: (updates: Partial<PersonalisationPreferences>) => Promise<boolean>;
+  /** Reconciles personalisation after auth: pushes pending local choices
+   *  when flagged, otherwise hydrates the server-canonical values so a
+   *  returning account's saved preferences survive a reinstall. */
+  syncPersonalisationPreferences: () => Promise<void>;
 
   // Notifications
   notificationCount: number;
@@ -667,9 +699,11 @@ interface StoreState {
     patch: { isBlocked?: boolean; isRestricted?: boolean; isAuthorMuted?: boolean }
   ) => void;
   readReceiptsEnabled: boolean;
-  setReadReceiptsEnabled: (v: boolean) => void;
+  /** Optimistic set + server persist + rollback. The returned promise
+   *  rejects after the rollback lands so callers can surface the failure. */
+  setReadReceiptsEnabled: (v: boolean) => Promise<void>;
   allowMessagesFrom: 'everyone' | 'following' | 'nobody';
-  setAllowMessagesFrom: (v: 'everyone' | 'following' | 'nobody') => void;
+  setAllowMessagesFrom: (v: 'everyone' | 'following' | 'nobody') => Promise<void>;
   archivedConversationIds: string[];
   toggleArchivedConversation: (id: string) => Promise<void>;
   isArchivedConversation: (id: string) => boolean;
@@ -688,9 +722,15 @@ interface StoreState {
   getSupportTicketsForOrder: (orderId: string) => SupportTicket[];
   // Marketplace chat settings
   offersInChatEnabled: boolean;
-  setOffersInChatEnabled: (v: boolean) => void;
+  /** Optimistic set + server persist + rollback. The returned promise
+   *  rejects after the rollback lands so callers can surface the failure. */
+  setOffersInChatEnabled: (v: boolean) => Promise<void>;
   orderUpdatesInChatEnabled: boolean;
-  setOrderUpdatesInChatEnabled: (v: boolean) => void;
+  setOrderUpdatesInChatEnabled: (v: boolean) => Promise<void>;
+  /** Pull the server-persisted chat privacy settings (read receipts,
+   *  allowMessagesFrom, offers/order updates in chat) into local state.
+   *  Without this the toggles render defaults, not the persisted truth. */
+  hydrateChatPrivacy: () => Promise<void>;
   // Quick replies (persisted to API, locally editable)
   sellerQuickReplies: QuickReply[];
   addSellerQuickReply: (reply: QuickReply) => void;
@@ -786,6 +826,8 @@ interface StoreState {
   setCreateSheetVisible: (visible: boolean) => void;
 }
 
+let savedProductWrite: Promise<void> = Promise.resolve();
+
 export const useStore = create<StoreState>()(
   persist(
     (set, get) => ({
@@ -815,6 +857,9 @@ export const useStore = create<StoreState>()(
     get().hydrateBlockedUsers().catch(() => undefined);
     get().hydrateMutedUsers().catch(() => undefined);
     get().hydrateRestrictedUsers().catch(() => undefined);
+    // Chat privacy toggles persist server-side; hydrate so settings renders
+    // the saved values rather than defaults on a new device.
+    get().hydrateChatPrivacy().catch(() => undefined);
     // U05: Reconcile watchlist with server on login so cross-device
     // changes and account-isolated state are reflected.
     get().hydrateCoOwnWatchlist().catch(() => undefined);
@@ -828,6 +873,10 @@ export const useStore = create<StoreState>()(
     // server is authoritative — rehydrate so a stale cached flag can't
     // keep the shop visually paused (or unpaused) after relogin.
     get().hydrateAccountPreferences().catch(() => undefined);
+    // Personalisation: guest choices made during onboarding are pushed up
+    // when pending; otherwise the account's saved values hydrate over the
+    // local defaults.
+    get().syncPersonalisationPreferences().catch(() => undefined);
   },
   logout: (opts) => {
     set({ currentUser: null, isAuthenticated: false, twoFactorEnabled: false, biometricLoginPending: false, blockedUsers: [], mutedUsers: [], restrictedUsers: [], coOwnWatchlist: [], coOwnWatchStatus: {}, savedSearches: [], wishlist: [], savedProducts: [], collections: [], sessionExpiredNotice: opts?.sessionExpired === true });
@@ -879,6 +928,14 @@ export const useStore = create<StoreState>()(
           : null,
         userAvatar: profile.avatar ?? null,
         userCover: profile.coverPhoto ?? null,
+        // The top-level 2FA flag mirrors the server payload — without this it
+        // stays at its login-time value and security screens render stale
+        // state when 2FA was toggled on another device or the web. When the
+        // field is absent the previous value is kept rather than clobbered.
+        twoFactorEnabled:
+          typeof profile.twoFactorEnabled === 'boolean'
+            ? profile.twoFactorEnabled
+            : state.twoFactorEnabled,
       }));
     } catch {
       // Silently fail; profile will remain as cached or null.
@@ -919,24 +976,35 @@ export const useStore = create<StoreState>()(
   },
   isWishlisted: (id) => get().wishlist.includes(id),
   savedProducts: [],
-  // Same contract as toggleWishlist: instant local toggle, server sync when
-  // authenticated. A failed sync keeps the local toggle (offline / guest
-  // semantics) — hydrateSavedLists adopts it on next login.
+  // Compatibility entry point. Interactive surfaces use the awaitable action
+  // below to display pending/failure states; all writes share its queue.
   toggleSavedProduct: (id) => {
-    const previous = get().savedProducts;
-    const isSaved = previous.includes(id);
-    const next = isSaved
-      ? previous.filter((savedId) => savedId !== id)
-      : [...previous, id];
-    set({ savedProducts: next });
-    if (!get().isAuthenticated) return;
-    void setSavedListItem('saved', id, isSaved ? 'remove' : 'add')
-      .then((itemIds) => set({ savedProducts: itemIds }))
-      .catch(() => {
-        // Sync failure keeps the local toggle (offline / guest semantics).
-      });
+    void get().setSavedProduct(id, !get().isSavedProduct(id)).catch(() => undefined);
   },
   isSavedProduct: (id) => get().savedProducts.includes(id),
+  setSavedProduct: (id, saved) => {
+    if (!get().isAuthenticated) {
+      set((state) => ({ savedProducts: saved
+        ? [...new Set([...state.savedProducts, id])]
+        : state.savedProducts.filter((savedId) => savedId !== id) }));
+      return Promise.resolve({ persisted: false });
+    }
+    const accountId = get().currentUser?.id;
+    const write = async () => {
+      const sameAccount = () => !!accountId && get().isAuthenticated && get().currentUser?.id === accountId;
+      if (!sameAccount()) throw new Error('Your session changed. Please try again.');
+      const itemIds = await setSavedListItem('saved', id, saved ? 'add' : 'remove');
+      if (!sameAccount()) throw new Error('Your session changed. Please try again.');
+      if (itemIds.includes(id) !== saved) throw new Error('The saved state could not be confirmed.');
+      set({ savedProducts: itemIds });
+      return { persisted: true };
+    };
+    // The endpoint returns the entire list. Serialize writes so an older
+    // response cannot replace the results of a newer save on another item.
+    const operation = savedProductWrite.then(write, write);
+    savedProductWrite = operation.then(() => undefined, () => undefined);
+    return operation;
+  },
   hydrateSavedLists: async () => {
     if (!get().isAuthenticated) return;
     const [wishlistRes, savedRes] = await Promise.all([
@@ -974,7 +1042,11 @@ export const useStore = create<StoreState>()(
     return id;
   },
   createCollectionOnApi: async (name, description, isPrivate) => {
+    const accountId = get().currentUser?.id;
     const apiCollection = await createCollectionOnApi(name, description, isPrivate);
+    if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
+      throw new Error('Your session changed. Please try again.');
+    }
     set((state) => ({
       collections: [
         ...state.collections,
@@ -984,6 +1056,7 @@ export const useStore = create<StoreState>()(
           description: apiCollection.description ?? undefined,
           isPrivate: apiCollection.isPrivate,
           itemIds: apiCollection.itemIds,
+          coverImages: apiCollection.coverImages ?? [],
           createdAt: new Date(apiCollection.createdAt).getTime(),
           updatedAt: new Date(apiCollection.updatedAt).getTime(),
         },
@@ -992,7 +1065,12 @@ export const useStore = create<StoreState>()(
     return apiCollection.id;
   },
   loadCollectionsFromApi: async () => {
+    const accountId = get().currentUser?.id;
     const apiCollections = await listCollectionsFromApi();
+    if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
+      throw new Error('Your session changed. Please try again.');
+    }
+    const remoteIds = new Set(apiCollections.map((collection) => collection.id));
     set((state) => ({
       collections: [
         ...apiCollections.map((c) => ({
@@ -1001,12 +1079,13 @@ export const useStore = create<StoreState>()(
           description: c.description ?? undefined,
           isPrivate: c.isPrivate,
           itemIds: c.itemIds,
+          coverImages: c.coverImages ?? [],
           createdAt: new Date(c.createdAt).getTime(),
           updatedAt: new Date(c.updatedAt).getTime(),
         })),
         // Local-id collections (legacy local path / pre-auth creates) aren't
         // server rows — dropping them would silently wipe user-made boards.
-        ...state.collections.filter((c) => c.id.startsWith('collection_')),
+        ...state.collections.filter((c) => /^collection_\d+_[A-Za-z0-9]+$/.test(c.id) && !remoteIds.has(c.id)),
       ],
     }));
   },
@@ -1045,11 +1124,17 @@ export const useStore = create<StoreState>()(
       ),
     })),
   addToCollectionOnApi: async (collectionId, itemId) => {
+    const accountId = get().currentUser?.id;
     await addListingToCollectionOnApi(collectionId, itemId);
+    const confirmed = await getCollectionFromApi(collectionId);
+    if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
+      throw new Error('Your session changed. Please try again.');
+    }
+    if (!confirmed.itemIds.includes(itemId)) throw new Error('Collection membership could not be confirmed.');
     set((state) => ({
       collections: state.collections.map((c) =>
-        c.id === collectionId && !(c.itemIds?.includes(itemId) ?? false)
-          ? { ...c, itemIds: [...(c.itemIds ?? []), itemId], updatedAt: Date.now() }
+        c.id === collectionId
+          ? { ...c, itemIds: confirmed.itemIds, coverImages: confirmed.coverImages ?? [], updatedAt: new Date(confirmed.updatedAt).getTime() }
           : c
       ),
     }));
@@ -1063,11 +1148,17 @@ export const useStore = create<StoreState>()(
       ),
     })),
   removeFromCollectionOnApi: async (collectionId, itemId) => {
+    const accountId = get().currentUser?.id;
     await removeListingFromCollectionOnApi(collectionId, itemId);
+    const confirmed = await getCollectionFromApi(collectionId);
+    if (!get().isAuthenticated || !accountId || get().currentUser?.id !== accountId) {
+      throw new Error('Your session changed. Please try again.');
+    }
+    if (confirmed.itemIds.includes(itemId)) throw new Error('Collection membership could not be confirmed.');
     set((state) => ({
       collections: state.collections.map((c) =>
         c.id === collectionId
-          ? { ...c, itemIds: (c.itemIds ?? []).filter((id) => id !== itemId), updatedAt: Date.now() }
+          ? { ...c, itemIds: confirmed.itemIds, coverImages: confirmed.coverImages ?? [], updatedAt: new Date(confirmed.updatedAt).getTime() }
           : c
       ),
     }));
@@ -1599,11 +1690,14 @@ export const useStore = create<StoreState>()(
     set((state) => ({
       accountPreferences: { ...state.accountPreferences, ...updates },
     }));
-    void updateUserAccountPreferences(updates).catch(() => {
-      // Rollback on failure — restore previous state so the UI stays
-      // truthful (same convention as updatePostagePreferences).
-      set({ accountPreferences: prev });
-    });
+    return updateUserAccountPreferences(updates)
+      .then(() => true)
+      .catch(() => {
+        // Rollback on failure — restore previous state so the UI stays
+        // truthful (same convention as updatePostagePreferences).
+        set({ accountPreferences: prev });
+        return false;
+      });
   },
   hydrateAccountPreferences: async () => {
     try {
@@ -1654,11 +1748,22 @@ export const useStore = create<StoreState>()(
     brandsPref: 'Any',
     membersPref: 'Everyone',
   },
+  personalisationPendingSync: false,
   updatePersonalisationPreferences: (updates) => {
     const prev = get().personalisationPreferences;
     set((state) => ({
       personalisationPreferences: { ...state.personalisationPreferences, ...updates },
     }));
+
+    // Guests have no session — /users/me/personalisation would 401. The
+    // choice is real either way (it persists locally and feeds guest
+    // surfaces); flag it so `syncPersonalisationPreferences` uploads it
+    // the moment an account exists.
+    if (!get().isAuthenticated) {
+      set({ personalisationPendingSync: true });
+      return Promise.resolve(true);
+    }
+
     return updateUserPersonalisation(updates)
       .then(() => true)
       .catch(() => {
@@ -1667,6 +1772,37 @@ export const useStore = create<StoreState>()(
         set({ personalisationPreferences: prev });
         return false;
       });
+  },
+  syncPersonalisationPreferences: async () => {
+    if (!get().isAuthenticated) {
+      return;
+    }
+    if (get().personalisationPendingSync) {
+      try {
+        await updateUserPersonalisation(get().personalisationPreferences);
+        set({ personalisationPendingSync: false });
+      } catch {
+        // Keep the flag — the pending choices retry on the next login.
+      }
+      return;
+    }
+    // Nothing pending: the server is canonical, hydrate so a returning
+    // account's saved preferences win over local defaults.
+    try {
+      const remote = await fetchUserPersonalisation();
+      set((state) => ({
+        personalisationPreferences: {
+          genderFilter: remote.genderFilter ?? state.personalisationPreferences.genderFilter,
+          categoriesAndSizesPref:
+            remote.categoriesAndSizesPref ?? state.personalisationPreferences.categoriesAndSizesPref,
+          brandsPref: remote.brandsPref ?? state.personalisationPreferences.brandsPref,
+          membersPref: remote.membersPref ?? state.personalisationPreferences.membersPref,
+        },
+      }));
+    } catch {
+      // Offline or endpoint failure — keep local values; they are either
+      // this account's last synced choices or the defaults.
+    }
   },
 
   notificationCount: ENABLE_RUNTIME_MOCKS ? 3 : 0,
@@ -2133,20 +2269,26 @@ export const useStore = create<StoreState>()(
   setReadReceiptsEnabled: (v) => {
     const previous = get().readReceiptsEnabled;
     set({ readReceiptsEnabled: v });
-    void updateChatPrivacy({ readReceiptsEnabled: v }).catch(() => {
-      // Revert optimistic state so the UI tells the truth (§11): the setting
-      // did not persist server-side. The toggle will visually snap back.
-      set({ readReceiptsEnabled: previous });
-    });
+    return updateChatPrivacy({ readReceiptsEnabled: v })
+      .then(() => undefined)
+      .catch((error) => {
+        // Revert optimistic state so the UI tells the truth (§11): the setting
+        // did not persist server-side. The toggle will visually snap back.
+        set({ readReceiptsEnabled: previous });
+        throw error;
+      });
   },
   allowMessagesFrom: 'everyone',
   setAllowMessagesFrom: (v) => {
     const previous = get().allowMessagesFrom;
     set({ allowMessagesFrom: v });
-    void updateChatPrivacy({ allowMessagesFrom: v }).catch(() => {
-      // Revert optimistic state so the UI tells the truth (§11).
-      set({ allowMessagesFrom: previous });
-    });
+    return updateChatPrivacy({ allowMessagesFrom: v })
+      .then(() => undefined)
+      .catch((error) => {
+        // Revert optimistic state so the UI tells the truth (§11).
+        set({ allowMessagesFrom: previous });
+        throw error;
+      });
   },
   archivedConversationIds: [],
   toggleArchivedConversation: (id) => {
@@ -2229,17 +2371,38 @@ export const useStore = create<StoreState>()(
   setOffersInChatEnabled: (v) => {
     const previous = get().offersInChatEnabled;
     set({ offersInChatEnabled: v });
-    void updateChatPrivacy({ offersInChatEnabled: v }).catch(() => {
-      set({ offersInChatEnabled: previous });
-    });
+    return updateChatPrivacy({ offersInChatEnabled: v })
+      .then(() => undefined)
+      .catch((error) => {
+        set({ offersInChatEnabled: previous });
+        throw error;
+      });
   },
   orderUpdatesInChatEnabled: true,
   setOrderUpdatesInChatEnabled: (v) => {
     const previous = get().orderUpdatesInChatEnabled;
     set({ orderUpdatesInChatEnabled: v });
-    void updateChatPrivacy({ orderUpdatesInChatEnabled: v }).catch(() => {
-      set({ orderUpdatesInChatEnabled: previous });
-    });
+    return updateChatPrivacy({ orderUpdatesInChatEnabled: v })
+      .then(() => undefined)
+      .catch((error) => {
+        set({ orderUpdatesInChatEnabled: previous });
+        throw error;
+      });
+  },
+  hydrateChatPrivacy: async () => {
+    try {
+      const prefs = await fetchChatPrivacy();
+      // Server is the source of truth — overwrite all four fields so a
+      // stale persisted snapshot can't outvote what is actually saved.
+      set({
+        readReceiptsEnabled: prefs.readReceiptsEnabled,
+        allowMessagesFrom: prefs.allowMessagesFrom,
+        offersInChatEnabled: prefs.offersInChatEnabled,
+        orderUpdatesInChatEnabled: prefs.orderUpdatesInChatEnabled,
+      });
+    } catch {
+      // Best-effort — leave persisted/defaults in place when offline.
+    }
   },
   sellerQuickReplies: [],
   addSellerQuickReply: (reply) => set((state) => ({
@@ -2266,9 +2429,13 @@ export const useStore = create<StoreState>()(
   loadQuickRepliesFromApi: async () => {
     try {
       const apiReplies = await fetchQuickRepliesFromApi();
+      // sortOrder is the server's display contract — honour it rather than
+      // trusting array order, so the rendered list always matches the order
+      // the composer quick-reply rail will show.
+      const ordered = [...apiReplies].sort((a, b) => a.sortOrder - b.sortOrder);
       const sellerReplies: QuickReply[] = [];
       const buyerReplies: QuickReply[] = [];
-      for (const r of apiReplies) {
+      for (const r of ordered) {
         const reply: QuickReply = { id: r.id, title: r.title, message: r.body };
         if (r.role === 'seller') sellerReplies.push(reply);
         else buyerReplies.push(reply);
@@ -2866,6 +3033,7 @@ export const useStore = create<StoreState>()(
         paymentPreferences: state.paymentPreferences,
         postagePreferences: state.postagePreferences,
         personalisationPreferences: state.personalisationPreferences,
+        personalisationPendingSync: state.personalisationPendingSync,
         blockedUsers: state.blockedUsers,
         mutedUsers: state.mutedUsers,
         restrictedUsers: state.restrictedUsers,

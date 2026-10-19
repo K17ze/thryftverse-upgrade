@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   viewerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.xsSm,
   },
   viewerTitle: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -476,7 +476,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    minHeight: 22,
+    paddingVertical: Space.xxs,
   },
   supplyRowLabel: {
     fontSize: TypographyV2.body.size,

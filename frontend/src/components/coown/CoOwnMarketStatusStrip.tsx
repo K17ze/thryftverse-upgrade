@@ -13,7 +13,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, ExchangeLayout } from '../../theme/designTokens';
+import { Space, Radius, ExchangeLayout, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { MARKET_COLORS, type CoOwnMarketMode } from '../../constants/colors';
 
@@ -188,7 +188,7 @@ function PressableChip({
       accessibilityRole="button"
       accessibilityLabel={`Rights version ${label}. Tap to view.`}
       onPress={onPress}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      hitSlop={{ top: HitSlop.around(10), bottom: HitSlop.around(10), left: 8, right: 8 }}
     >
       <Text style={[styles.chipText, { color: colors.textSecondary }]} numberOfLines={1}>
         {label}

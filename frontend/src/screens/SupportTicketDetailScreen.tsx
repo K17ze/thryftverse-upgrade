@@ -2,9 +2,7 @@ import React, { useMemo, useCallback, useState, useEffect } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
-  ActivityIndicator } from 'react-native';
-import { Ionicons, type Ionicons as IoniconsType } from '@expo/vector-icons';
+  StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -21,74 +19,16 @@ import { Meta, BodyEmphasis, Caption } from '../components/ui/Text';
 import { CommerceOrder, getOrder } from '../services/commerceApi';
 import { CachedImage } from '../components/CachedImage';
 import { getListingCoverUri } from '../utils/media';
-import { useFormattedPrice } from '../hooks/useFormattedPrice';
-import { getSupportCase } from '../services/supportConversationApi';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
-import type {
-  SupportCase,
-  SupportCaseEvent,
-  CaseResolutionDisposition } from '../contracts/support';
+import { AppIcon } from '../components/common/AppIcon';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SupportTicketDetail'>;
 
-const STATUS_CONFIG: Record<string, { label: string; tone: 'pending' | 'success' | 'neutral' | 'shipped' | 'paid' | 'delivered' }> = {
-  open: { label: 'Open', tone: 'pending' },
-  resolved: { label: 'Resolved', tone: 'success' },
-  closed: { label: 'Closed', tone: 'neutral' } };
-
-const DISPOSITION_LABELS: Record<CaseResolutionDisposition, string> = {
-  information_provided: 'Information provided',
-  customer_withdrew: 'Customer withdrew',
-  seller_resolved: 'Seller resolved',
-  refund_approved: 'Refund approved',
-  refund_denied: 'Refund denied',
-  return_approved: 'Return approved',
-  not_eligible: 'Not eligible',
-  no_violation: 'No violation found',
-  violation_actioned: 'Violation actioned',
-  duplicate: 'Duplicate case',
-  merged: 'Merged case',
-  external_dispute: 'External dispute',
-  unable_to_resolve: 'Unable to resolve' };
-
-interface EventDescriptor {
-  label: string;
-  icon: keyof typeof IoniconsType.glyphMap;
-}
-
-const EVENT_DESCRIPTORS: Record<string, EventDescriptor> = {
-  case_created: { label: 'Case opened', icon: 'flag-outline' },
-  case_reopened: { label: 'Case reopened', icon: 'refresh-outline' },
-  message_sent: { label: 'Message sent', icon: 'chatbubble-outline' },
-  customer_message: { label: 'Your message', icon: 'chatbubble-outline' },
-  agent_message: { label: 'Agent reply', icon: 'chatbubble-ellipses-outline' },
-  agent_ai_message: { label: 'Assistant reply', icon: 'bulb-outline' },
-  agent_human_message: { label: 'Support reply', icon: 'chatbubble-ellipses-outline' },
-  system_message: { label: 'System notice', icon: 'information-circle-outline' },
-  handoff_requested: { label: 'Escalated to human agent', icon: 'person-add-outline' },
-  triaged: { label: 'Triaged', icon: 'list-outline' },
-  assigned: { label: 'Assigned to operator', icon: 'person-outline' },
-  queued: { label: 'Placed in queue', icon: 'hourglass-outline' },
-  in_review: { label: 'In review', icon: 'search-outline' },
-  evidence_reviewed: { label: 'Evidence reviewed', icon: 'eye-outline' },
-  awaiting_customer: { label: 'Awaiting your response', icon: 'mail-outline' },
-  awaiting_external: { label: 'Awaiting third party', icon: 'time-outline' },
-  resolved: { label: 'Resolved', icon: 'checkmark-circle-outline' },
-  closed: { label: 'Closed', icon: 'close-circle-outline' },
-  customer_withdrew: { label: 'Request withdrawn', icon: 'remove-circle-outline' },
-  appealed: { label: 'Appealed', icon: 'arrow-up-circle-outline' },
-  action_proposed: { label: 'Action proposed', icon: 'bulb-outline' },
-  action_confirmed: { label: 'Action confirmed', icon: 'checkmark-outline' },
-  action_executed: { label: 'Action completed', icon: 'checkmark-done-outline' } };
-
-function describeEvent(eventType: string): EventDescriptor {
-  const known = EVENT_DESCRIPTORS[eventType];
-  if (known) return known;
-  const pretty = eventType
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-  return { label: pretty, icon: 'ellipse-outline' };
-}
+const STATUS_CONFIG: Record<string, { labelKey: string; tone: 'pending' | 'success' | 'neutral' | 'shipped' | 'paid' | 'delivered' }> = {
+  open: { labelKey: 'state.open', tone: 'pending' },
+  resolved: { labelKey: 'state.resolved', tone: 'success' },
+  closed: { labelKey: 'state.closed', tone: 'neutral' } };
 
 function formatDate(ts: string | number): string {
   return new Date(ts).toLocaleDateString('en-GB', {
@@ -97,31 +37,18 @@ function formatDate(ts: string | number): string {
     year: 'numeric' });
 }
 
-function formatTime(ts: string | number): string {
-  return new Date(ts).toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit' });
-}
 
 export default function SupportTicketDetailScreen({ navigation, route }: Props) {
   const { ticketId } = route.params ?? {};
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('support');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { show } = useToast();
   const haptic = useHaptic();
-  const { formatFromFiat } = useFormattedPrice();
 
   const supportTickets = useStore((state) => state.supportTickets);
   const updateSupportTicketStatus = useStore((state) => state.updateSupportTicketStatus);
   const [order, setOrder] = useState<CommerceOrder | null>(null);
-
-  // Case projection state — backfilled tickets expose a support_case via
-  // the `case_{ticketId}` id pattern (migration 150). When the lookup
-  // succeeds we render the real event-sourced timeline; on any failure we
-  // silently fall back to the legacy static two-step timeline.
-  const [caseData, setCaseData] = useState<SupportCase | null>(null);
-  const [caseEvents, setCaseEvents] = useState<SupportCaseEvent[]>([]);
-  const [caseLoading, setCaseLoading] = useState(true);
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
     title: string;
@@ -135,8 +62,6 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
     () => supportTickets.find((t) => t.id === ticketId),
     [supportTickets, ticketId]
   );
-
-  const caseId = useMemo(() => `case_${ticketId}`, [ticketId]);
 
   useEffect(() => {
     if (!ticket?.orderId) return;
@@ -153,109 +78,48 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
     return () => { cancelled = true; };
   }, [ticket?.orderId]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const fetchCase = async () => {
-      setCaseLoading(true);
-      try {
-        const result = await getSupportCase(caseId);
-        if (cancelled) return;
-        setCaseData(result.case);
-        setCaseEvents(result.events);
-      } catch {
-        // Case not backfilled yet — fall back to static timeline.
-        if (cancelled) return;
-        setCaseData(null);
-        setCaseEvents([]);
-      } finally {
-        if (!cancelled) setCaseLoading(false);
-      }
-    };
-    void fetchCase();
-    return () => { cancelled = true; };
-  }, [caseId]);
-
-  const refreshCase = useCallback(async () => {
-    try {
-      const result = await getSupportCase(caseId);
-      setCaseData(result.case);
-      setCaseEvents(result.events);
-    } catch {
-      // Case may have been removed; keep existing state.
-    }
-  }, [caseId]);
-
   const config = ticket ? STATUS_CONFIG[ticket.status] : null;
-
-  const publicEvents = useMemo(
-    () => caseEvents.filter((e) => e.isPublic).sort(
-      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-    ),
-    [caseEvents]
-  );
-
-  const dispositionLabel = useMemo(() => {
-    if (!caseData?.resolutionDisposition) return null;
-    return DISPOSITION_LABELS[caseData.resolutionDisposition] ?? null;
-  }, [caseData?.resolutionDisposition]);
-
-  const hasConversation = Boolean(caseData?.conversationId);
 
   const handleClose = useCallback(() => {
     if (!ticket) return;
     haptic.heavy();
     setConfirmSheet({
       visible: true,
-      title: 'Close this request?',
-      message: 'This withdraws your request. You can reopen it later if the issue is not resolved.',
-      confirmLabel: 'Close',
+      title: t('ticket.closeTitle'),
+      message: t('ticket.closeBody'),
+      confirmLabel: t('ticket.closeConfirm'),
       variant: 'danger',
       onConfirm: async () => {
         try {
           await updateSupportTicketStatus(ticket.id, 'closed');
-          if (caseData) {
-            void refreshCase();
-          }
-          show('Request closed', 'info');
+          show(t('ticket.closedToast'), 'info');
         } catch {
-          show('Could not close the request. Check your connection and try again.', 'error');
+          show(t('ticket.closeError'), 'error');
         }
       } });
-  }, [ticket, haptic, updateSupportTicketStatus, caseData, refreshCase, show, setConfirmSheet]);
+  }, [ticket, haptic, updateSupportTicketStatus, show, setConfirmSheet, t]);
 
   const handleReopen = useCallback(async () => {
     if (!ticket) return;
     haptic.medium();
     try {
       await updateSupportTicketStatus(ticket.id, 'open');
-      if (caseData) {
-        void refreshCase();
-      }
-      show('Request reopened', 'success');
+      show(t('ticket.reopenedToast'), 'success');
     } catch {
-      show('Could not reopen the request. Check your connection and try again.', 'error');
+      show(t('ticket.reopenError'), 'error');
     }
-  }, [ticket, haptic, updateSupportTicketStatus, caseData, refreshCase, show]);
-
-  const handleViewConversation = useCallback(() => {
-    if (!caseData?.conversationId) return;
-    haptic.light();
-    navigation.navigate('SupportConversation', {
-      conversationId: caseData.conversationId,
-      contextKind: 'order',
-      contextId: ticket?.orderId });
-  }, [caseData?.conversationId, haptic, navigation, ticket?.orderId]);
+  }, [ticket, haptic, updateSupportTicketStatus, show, t]);
 
   if (!ticket) {
     return (
       <FlagshipScreen
         scrollEnabled={false}
-        header={<FlagshipHeader title="Support Request" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('header.ticket')} onBack={() => navigation.goBack()} />}
       >
         <View style={styles.center}>
-          <Ionicons name="help-circle-outline" size={48} color={colors.textMuted} />
-          <Text style={styles.emptyTitle}>Ticket not found</Text>
-          <Text style={styles.emptySub}>This support request may have been removed.</Text>
+          <AppIcon name="help-circle-outline" size="display" color="textMuted" />
+          <Text style={styles.emptyTitle}>{t('ticket.notFound')}</Text>
+          <Text style={styles.emptySub}>{t('ticket.notFoundSub')}</Text>
         </View>
       </FlagshipScreen>
     );
@@ -268,7 +132,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Support Request" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('header.ticket')} onBack={() => navigation.goBack()} />}
       contentStyle={{ gap: Space.lg }}
     >
         {/* Order context — flat section, no card chrome */}
@@ -284,7 +148,9 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
               )}
               <View style={styles.orderContextInfo}>
                 <Text style={styles.orderContextTitle} numberOfLines={2}>{order.listingTitle}</Text>
-                <Text style={styles.orderContextMeta}>Order #{ticket.orderId.slice(-8).toUpperCase()}</Text>
+                <Text style={styles.orderContextMeta}>
+                  {t('ticket.orderId', { id: ticket.orderId.slice(-8).toUpperCase() })}
+                </Text>
                 <Text style={styles.orderContextStatus}>{order.status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</Text>
               </View>
             </View>
@@ -294,18 +160,18 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
         {/* Status header — flat canvas, no nested surface */}
         <View>
           <View style={styles.statusHeader}>
-            <Ionicons name="checkmark-circle-outline" size={28} color={colors.brand} />
+            <AppIcon name="checkmark-circle-outline" size="xl" color="brand" />
             <View style={{ flex: 1 }}>
               <BodyEmphasis style={styles.statusTitle}>{ticket.topicLabel}</BodyEmphasis>
               <Caption color={colors.textMuted} style={styles.statusId}>
-                Ticket #{ticket.id.slice(-8).toUpperCase()}
+                {t('ticket.ticketId', { id: ticket.id.slice(-8).toUpperCase() })}
               </Caption>
             </View>
             {config && (
               <AppStatusPill
                 variant="block"
                 tone={config.tone}
-                label={config.label}
+                label={t(config.labelKey)}
                 icon={
                   ticket.status === 'open'
                     ? 'time-outline'
@@ -319,28 +185,20 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
 
           <View style={styles.metaRow}>
             <View style={styles.metaItem}>
-              <Meta color={colors.textMuted}>ORDER</Meta>
+              <Meta color={colors.textMuted}>{t('ticket.orderLabel').toUpperCase()}</Meta>
               <Text style={styles.metaValue}>#{ticket.orderId.slice(-8).toUpperCase()}</Text>
             </View>
             <View style={styles.metaItem}>
-              <Meta color={colors.textMuted}>DATE</Meta>
+              <Meta color={colors.textMuted}>{t('ticket.dateLabel').toUpperCase()}</Meta>
               <Text style={styles.metaValue}>{createdDate}</Text>
             </View>
           </View>
 
-          {/* Resolution disposition — flat row, only when set */}
-          {dispositionLabel && (
-            <View style={styles.dispositionRow}>
-              <Ionicons name="checkmark-done-circle-outline" size={18} color={colors.brand} />
-              <Text style={styles.dispositionLabel}>Resolution</Text>
-              <Text style={styles.dispositionValue}>{dispositionLabel}</Text>
-            </View>
-          )}
         </View>
 
         {/* Details */}
         <View>
-          <Meta color={colors.textMuted} style={styles.sectionLabel}>DETAILS</Meta>
+          <Meta color={colors.textMuted} style={styles.sectionLabel}>{t('ticket.details').toUpperCase()}</Meta>
           <View style={styles.detailsCard}>
             <Text style={styles.detailsText}>{ticket.details}</Text>
           </View>
@@ -349,7 +207,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
         {/* Evidence */}
         {evidenceUrls.length > 0 && (
           <View>
-            <Meta color={colors.textMuted} style={styles.sectionLabel}>EVIDENCE</Meta>
+            <Meta color={colors.textMuted} style={styles.sectionLabel}>{t('ticket.evidence').toUpperCase()}</Meta>
             <View style={styles.evidenceCard}>
               <View style={styles.evidenceThumbs}>
                 {evidenceUrls.map((uri) => (
@@ -360,125 +218,73 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
           </View>
         )}
 
-        {/* Timeline — real event projection when a case exists, otherwise
-            the legacy static two-step timeline. Rendered as a flat vertical
-            line with dots, never a card-on-card composition. */}
+        {/* Timeline — the ticket record only carries two truthful facts
+            (submitted at createdAt, current status at updatedAt). No
+            fabricated intermediate "under review" theatre: nothing else is
+            emitted by the /support/tickets contract, so nothing else is
+            rendered. */}
         <View>
-          <Meta color={colors.textMuted} style={styles.sectionLabel}>TIMELINE</Meta>
-          {caseLoading ? (
-            <View style={styles.timelineLoading}>
-              <ActivityIndicator size="small" color={colors.textMuted} />
-            </View>
-          ) : publicEvents.length > 0 ? (
-            <View style={styles.timeline}>
-              {publicEvents.map((event, index) => {
-                const desc = describeEvent(event.eventType);
-                const isLast = index === publicEvents.length - 1;
-                const payloadNote = typeof event.payload?.['note'] === 'string'
-                  ? (event.payload['note'] as string)
-                  : null;
-                return (
-                  <View key={event.id} style={styles.timelineEntry}>
-                    <View style={styles.timelineRail}>
-                      <View style={styles.timelineDot} />
-                      {!isLast && <View style={styles.timelineConnector} />}
-                    </View>
-                    <View style={styles.timelineBody}>
-                      <View style={styles.timelineTitleRow}>
-                        <Ionicons name={desc.icon} size={14} color={colors.textSecondary} />
-                        <Text style={styles.timelineItemTitle}>{desc.label}</Text>
-                      </View>
-                      <Text style={styles.timelineItemDate}>
-                        {formatDate(event.createdAt)} · {formatTime(event.createdAt)}
-                      </Text>
-                      {payloadNote && (
-                        <Text style={styles.timelineItemNote} numberOfLines={3}>{payloadNote}</Text>
-                      )}
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <View style={styles.timeline}>
-              <View style={styles.timelineEntry}>
-                <View style={styles.timelineRail}>
-                  <View style={styles.timelineDot} />
-                  <View style={styles.timelineConnector} />
-                </View>
-                <View style={styles.timelineBody}>
-                  <View style={styles.timelineTitleRow}>
-                    <Ionicons name="flag-outline" size={14} color={colors.textSecondary} />
-                    <Text style={styles.timelineItemTitle}>Request submitted</Text>
-                  </View>
-                  <Text style={styles.timelineItemDate}>{createdDate}</Text>
-                </View>
+          <Meta color={colors.textMuted} style={styles.sectionLabel}>{t('ticket.timeline').toUpperCase()}</Meta>
+          <View style={styles.timeline}>
+            <View style={styles.timelineEntry}>
+              <View style={styles.timelineRail}>
+                <View style={styles.timelineDot} />
+                <View style={styles.timelineConnector} />
               </View>
-              <View style={styles.timelineEntry}>
-                <View style={styles.timelineRail}>
-                  <View style={styles.timelineDot} />
+              <View style={styles.timelineBody}>
+                <View style={styles.timelineTitleRow}>
+                  <AppIcon name="flag-outline" size="xs" color="textSecondary" />
+                  <Text style={styles.timelineItemTitle}>{t('ticket.submitted')}</Text>
                 </View>
-                <View style={styles.timelineBody}>
-                  <View style={styles.timelineTitleRow}>
-                    <Ionicons
-                      name={ticket.status === 'open' ? 'time-outline' : ticket.status === 'resolved' ? 'checkmark-circle-outline' : 'close-circle-outline'}
-                      size={14}
-                      color={colors.textSecondary}
-                    />
-                    <Text style={styles.timelineItemTitle}>
-                      {ticket.status === 'open' ? 'Awaiting review' : ticket.status === 'resolved' ? 'Resolved' : 'Closed'}
-                    </Text>
-                  </View>
-                  <Text style={styles.timelineItemDate}>
-                    {ticket.status === 'open' ? 'In progress' : updatedDate}
+                <Text style={styles.timelineItemDate}>{createdDate}</Text>
+              </View>
+            </View>
+            <View style={styles.timelineEntry}>
+              <View style={styles.timelineRail}>
+                <View style={styles.timelineDot} />
+              </View>
+              <View style={styles.timelineBody}>
+                <View style={styles.timelineTitleRow}>
+                  <AppIcon
+                    name={ticket.status === 'open' ? 'time-outline' : ticket.status === 'resolved' ? 'checkmark-circle-outline' : 'close-circle-outline'}
+                    size="xs"
+                    color="textSecondary"
+                  />
+                  <Text style={styles.timelineItemTitle}>
+                    {t(config?.labelKey ?? 'state.open')}
                   </Text>
                 </View>
+                <Text style={styles.timelineItemDate}>{updatedDate}</Text>
               </View>
             </View>
-          )}
+          </View>
         </View>
 
         {/* Actions */}
         <View style={styles.actionsCard}>
           {ticket.status === 'open' && (
             <AppButton
-              title="Close Request"
+              title={t('ticket.closeAction')}
               variant="secondary"
               size="lg"
-              icon={<Ionicons name="close-circle-outline" size={18} color={colors.textPrimary} />}
+              icon={<AppIcon name="close-circle-outline" size="sm" color="textPrimary" />}
               style={styles.actionBtn}
               onPress={handleClose}
               hapticFeedback="medium"
-              accessibilityLabel="Close support request"
+              accessibilityLabel={t('ticket.closeA11y')}
             />
           )}
           {ticket.status !== 'open' && (
             <AppButton
-              title="Reopen Request"
+              title={t('ticket.reopenAction')}
               variant="primary"
               size="lg"
-              icon={<Ionicons name="refresh-outline" size={18} color={colors.background} />}
+              icon={<AppIcon name="refresh-outline" size="sm" color="background" />}
               style={styles.actionBtn}
               onPress={handleReopen}
               hapticFeedback="medium"
-              accessibilityLabel="Reopen support request"
+              accessibilityLabel={t('ticket.reopenA11y')}
             />
-          )}
-
-          {hasConversation && (
-            <AnimatedPressable
-              style={styles.conversationLink}
-              onPress={handleViewConversation}
-              activeOpacity={0.7}
-              scaleValue={0.98}
-              hapticFeedback="light"
-              accessibilityRole="button"
-              accessibilityLabel="View conversation"
-            >
-              <Ionicons name="chatbubbles-outline" size={18} color={colors.textSecondary} />
-              <Text style={styles.conversationLinkText}>View conversation</Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-            </AnimatedPressable>
           )}
 
           <AnimatedPressable
@@ -488,11 +294,11 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
             scaleValue={0.98}
             hapticFeedback="light"
             accessibilityRole="button"
-            accessibilityLabel="View order"
+            accessibilityLabel={t('ticket.viewOrder')}
           >
-            <Ionicons name="bag-handle-outline" size={18} color={colors.textSecondary} />
-            <Text style={styles.orderLinkText}>View order</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            <AppIcon name="bag-handle-outline" size="sm" color="textSecondary" />
+            <Text style={styles.orderLinkText}>{t('ticket.viewOrder')}</Text>
+            <AppIcon name="chevron-forward" size="sm" color="textMuted" />
           </AnimatedPressable>
         </View>
 
@@ -501,7 +307,7 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
         onDismiss={() => setConfirmSheet((prev) => ({ ...prev, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('ticket.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
       />
@@ -550,25 +356,6 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary },
-  dispositionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-    paddingTop: Space.md,
-    marginTop: Space.md },
-  dispositionLabel: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: TypographyV2.meta.letterSpacing },
-  dispositionValue: {
-    flex: 1,
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.brand },
   sectionLabel: {
     marginLeft: Space.sm,
     letterSpacing: 1.2,
@@ -591,17 +378,6 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: Space.md,
     paddingHorizontal: Space.lg },
   orderLinkText: {
-    flex: 1,
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textPrimary },
-  conversationLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-    paddingVertical: Space.md,
-    paddingHorizontal: Space.lg },
-  conversationLinkText: {
     flex: 1,
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -647,9 +423,6 @@ function createStyles(colors: ThemeColors) {
   // ── Timeline — flat vertical line with dots, no card wrapper ──
   timeline: {
     paddingVertical: Space.xs },
-  timelineLoading: {
-    paddingVertical: Space.lg,
-    alignItems: 'center' },
   timelineEntry: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -685,11 +458,5 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
-    marginTop: Space.xs / 2 },
-  timelineItemNote: {
-    fontSize: TypographyV2.metaCopy.size,
-    fontFamily: TypographyV2.metaCopy.fontFamily,
-    color: colors.textSecondary,
-    marginTop: Space.xs / 2,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2 } });
+    marginTop: Space.xs / 2 } });
 }

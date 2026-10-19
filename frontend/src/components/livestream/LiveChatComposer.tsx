@@ -74,7 +74,7 @@ export function LiveChatComposer({
         onSubmitEditing={onSend}
         returnKeyType="send"
         editable={!muted}
-        accessibilityLabel="Chat message input"
+        accessibilityLabel={t('a11y.chatInput')}
         accessibilityState={{ disabled: muted }}
       />
       <AnimatedPressable
@@ -83,7 +83,7 @@ export function LiveChatComposer({
         style={[styles.iconHit, (muted || !value.trim()) && { opacity: 0.4 }]}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel="Send message"
+        accessibilityLabel={t('a11y.sendMessage')}
         accessibilityState={{ disabled: muted }}
       >
         <AppIcon
@@ -101,8 +101,8 @@ export function LiveChatComposer({
           accessibilityRole="button"
           accessibilityLabel={
             typeof likeCount === 'number' && likeCount > 0
-              ? `Like this stream — ${likeCount} likes`
-              : 'Like this stream'
+              ? t('a11y.likeStreamCount', { count: likeCount })
+              : t('a11y.likeStream')
           }
         >
           <AppIcon
@@ -131,7 +131,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingTop: Space.xs },
   composerInput: {
     flex: 1,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.sm,
     borderBottomWidth: Stroke.standard,
     fontSize: TypographyV2.body.size,

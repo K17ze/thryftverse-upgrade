@@ -24,7 +24,9 @@ interface LiveStreamTopChromeProps {
   canFollow: boolean;
   isFollowing: boolean;
   followPending: boolean;
-  viewerCount: number;
+  /** null = no viewer count has been observed yet — renders nothing
+   *  rather than a fabricated zero. A real 0 still displays. */
+  viewerCount: number | null;
   onLeave: () => void;
   onFollowToggle: () => void;
   onShare: () => void;
@@ -53,7 +55,7 @@ export function LiveStreamTopChrome({
           style={styles.iconHit}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel="Leave stream"
+          accessibilityLabel={t('a11y.leaveStream')}
         >
           <AppIcon name="back" size={IconSize.lg} color="scrimTextPrimary" accessible={false} />
         </AnimatedPressable>
@@ -82,7 +84,7 @@ export function LiveStreamTopChrome({
                 style={styles.followHit}
                 hapticFeedback="light"
                 accessibilityRole="button"
-                accessibilityLabel={isFollowing ? 'Unfollow seller' : 'Follow seller'}
+                accessibilityLabel={isFollowing ? t('a11y.unfollowSeller') : t('a11y.followSeller')}
                 accessibilityState={{ busy: followPending }}
               >
                 {followPending ? (
@@ -100,7 +102,7 @@ export function LiveStreamTopChrome({
 
       <View style={styles.topRightCluster}>
         <LiveBadge compact label={t('live.label')} />
-        {viewerCount > 0 ? (
+        {viewerCount != null ? (
           <View style={styles.viewerMeta} accessible={false}>
             <AppIcon name="eye" size={IconSize.xs} color="scrimTextPrimary" accessible={false} />
             <Text style={[styles.viewerText, { color: colors.scrimTextPrimary }]}>
@@ -113,7 +115,7 @@ export function LiveStreamTopChrome({
           style={styles.iconHit}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel="Share stream"
+          accessibilityLabel={t('a11y.shareStream')}
         >
           <AppIcon name="share" size={IconSize.md} color="scrimTextPrimary" accessible={false} />
         </AnimatedPressable>
@@ -162,7 +164,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     flexShrink: 1 },
   followHit: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center',
     paddingHorizontal: Space.xs },
   followText: {

@@ -4,5 +4,6 @@ export * from './metadata';
 export * from './document';
 export * from './constants';
 export * from './migrations';
+export * from './salvage';
 export * from './operations';
 export * from './fixtures';

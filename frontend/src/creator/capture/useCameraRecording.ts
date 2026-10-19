@@ -36,7 +36,7 @@ import { Motion } from '../../theme/motionTokens';
 import { type GreenScreenSettings } from '../camera/GreenScreenSheet';
 import type { CameraEffectId } from '../camera/CameraEffectBar';
 import { CreatorAnalytics } from '../shared/creatorAnalytics';
-import type { CreatorInitialMedia } from '../../navigation/types';
+import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import type { CreatorCapturePermissions } from './useCreatorCapturePermissions';
 import type { CapturedMediaMetadata, UseCameraReviewResult } from './useCameraReview';
 import {
@@ -80,7 +80,7 @@ export interface UseCameraRecordingOptions {
   speedMode: string;
   cameraEffect: CameraEffectId;
   greenScreenSettings: GreenScreenSettings | null;
-  onCaptureBatch?: (captures: CreatorInitialMedia[]) => void;
+  onCaptureBatch?: (captures: CreatorInitialMedia[], intent?: CreatorEntryIntent) => void;
   captureFlash: SharedValue<number>;
   /** Synchronous hold state — written by the shutter hold grammar in
    *  useCaptureGestures, read here so a pending mic-permission await can

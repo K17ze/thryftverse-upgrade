@@ -22,7 +22,7 @@ import { getMyAuctionBids, getWatchlist, listAuctions, type MyAuctionBid, type M
 import { haptics } from '../utils/haptics';
 import { useBucketedServerClock } from '../hooks/useServerClock';
 import { useCurrencyContext } from '../context/CurrencyContext';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -154,6 +154,9 @@ export default function MyBidsScreen() {
   const { formatFromFiat } = useFormattedPrice();
   const { currencyCode } = useCurrencyContext();
   const { isOffline } = useConnectivity();
+  // commerce namespace — activity keys live under commerce.auction.activity.*
+  // (eBay `myebay_auction_bids_count` grammar: a real bid tally on the row).
+  const { t } = useAppTranslation('commerce');
   // Server-offset clock for the "Xh left" labels — same resync path as the
   // auction detail clock. Neither /users/me/auction-bids nor
   // /auctions/watchlist stamps `serverNow`; the board (GET /auctions) does,
@@ -288,7 +291,7 @@ export default function MyBidsScreen() {
         activeOpacity={0.92}
         scaleValue={0.985}
         accessibilityRole="button"
-        accessibilityLabel={`${item.title}, ${stateInfo.label}, your bid ${formatFromFiat(item.amountGbp, 'GBP')}`}
+        accessibilityLabel={`${item.title}, ${stateInfo.label}, your bid ${formatFromFiat(item.amountGbp, 'GBP')}${item.bidCount > 0 ? `, ${t('auction.activity.bids', { count: item.bidCount })}` : ''}`}
         accessibilityHint={item.bidState === 'outbid' ? 'Opens auction with bid sheet ready to place a new bid' : 'Opens auction details'}
       >
         {/* Edge-aligned imagery */}
@@ -339,6 +342,14 @@ export default function MyBidsScreen() {
               <Meta style={styles.activityMetaLabel}>Time</Meta>
               <Text style={styles.activityMetaValue}>{formatActivityTime(item.endsAt, item.lifecycle, minuteClock)}</Text>
             </View>
+            {/* eBay `myebay_auction_bids_count` — the market heat on the
+                auction is a decision fact on both bid and watch rows. */}
+            {item.bidCount > 0 && (
+              <View style={styles.activityMetaCol}>
+                <Meta style={styles.activityMetaLabel}>{t('auction.activity.bidsLabel')}</Meta>
+                <Text style={styles.activityMetaValue}>{item.bidCount}</Text>
+              </View>
+            )}
             {(item.bidState === 'won' || item.bidState === 'lost') && (
               <View style={styles.activityMetaCol}>
                 <Meta style={styles.activityMetaLabel}>Result</Meta>
@@ -376,6 +387,7 @@ export default function MyBidsScreen() {
     navigation,
     formatFromFiat,
     currencyCode,
+    t,
   ]);
 
   return (
@@ -464,10 +476,25 @@ export default function MyBidsScreen() {
               onCtaPress={() => { setError(null); setLoading(true); void fetchItems(filter); }}
             />
           ) : (
+            /* eBay myebay_watching/myebay_auction empty grammar: every
+               empty state says what lands here AND gives the next
+               action — browse the market. */
             <EmptyState
               icon="hammer-outline"
-              title={filter === 'won' ? 'No wins yet' : filter === 'lost' ? 'No lost bids' : filter === 'active' ? 'No active bids' : filter === 'watching' ? 'Not watching anything' : 'No activity yet'}
-              subtitle={filter === 'won' ? 'Auctions you win appear here.' : filter === 'lost' ? "Bids you didn't win appear here." : filter === 'active' ? 'Active bids where you are leading or outbid appear here.' : filter === 'watching' ? 'Auctions you watch appear here.' : 'Bids you place appear here.'}
+              title={
+                filter === 'won' ? t('auction.activity.emptyWonTitle')
+                : filter === 'lost' ? t('auction.activity.emptyLostTitle')
+                : filter === 'watching' ? t('auction.activity.emptyWatchingTitle')
+                : t('auction.activity.emptyActiveTitle')
+              }
+              subtitle={
+                filter === 'won' ? t('auction.activity.emptyWonBody')
+                : filter === 'lost' ? t('auction.activity.emptyLostBody')
+                : filter === 'watching' ? t('auction.activity.emptyWatchingBody')
+                : t('auction.activity.emptyActiveBody')
+              }
+              ctaLabel={t('auction.activity.browseAuctions')}
+              onCtaPress={() => navigation.navigate('AuctionHome')}
             />
           )
         }
@@ -505,10 +532,10 @@ function createStyles(colors: ThemeColors) {
   stateRailContent: {
     paddingHorizontal: Space.md,
     alignItems: 'center',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     gap: Space.md },
   stateRailTab: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.xs,
     alignItems: 'center',
     justifyContent: 'center',

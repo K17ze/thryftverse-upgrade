@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.body.fontFamily,
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
-    minHeight: Control.hit,
+    minHeight: Control.row,
   },
   note: {
     flexDirection: 'row',

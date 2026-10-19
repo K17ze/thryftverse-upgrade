@@ -143,7 +143,7 @@ interface CompositionLayer {
    * Timed overlay window (page-clip-relative ms) from BaseLayerSchema.
    * When present, the overlay is only visible while the output clock is
    * inside [startMs, endMs). Burned into video renders via FFmpeg
-   * `enable='gte(t,start)*lt(t,end)'` gating on drawtext/overlay filters.
+   * `enable='gte(t,start)*lt(t,end)'` gating on the overlay filters.
    */
   timeRange?: { startMs: number; endMs: number };
   /**
@@ -571,7 +571,7 @@ export function isCompositionNonTrivial(doc: unknown): boolean {
 
   const media = mediaLayers[0];
   if (!media) return false;
-  if (media.opacity < 1) return true;
+  if (media.opacity < 1 || num(media.payload['opacity'], 1) < 1) return true;
   // A cutout mask is a visible authored edit — serving the raw source
   // would silently drop the cutout.
   if (media.maskRef) return true;
@@ -676,7 +676,7 @@ export function getVideoRenderPath(doc: unknown): 'trivial' | 'remux' | 'transco
   // opacity, and any static transform (rotation, scale, off-centre
   // position, non-full-bleed size) that the preview applies but a plain
   // stream copy would drop.
-  if (media.opacity < 1) return 'transcode';
+  if (media.opacity < 1 || num(media.payload['opacity'], 1) < 1) return 'transcode';
   if (media.rotation % 360 !== 0) return 'transcode';
   if (media.scale !== 1) return 'transcode';
   if (media.x !== 0.5 || media.y !== 0.5 || media.width !== 1 || media.height !== 1) {
@@ -1179,16 +1179,6 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
   return { r: 26, g: 26, b: 26 };
 }
 
-function creatorColorToRgba(color: unknown, fallback = 'rgba(255,255,255,1)'): string {
-  if (!color || typeof color !== 'object') return fallback;
-  const c = color as Record<string, unknown>;
-  const r = Math.round(num(c['r'], 1) * 255);
-  const g = Math.round(num(c['g'], 1) * 255);
-  const b = Math.round(num(c['b'], 1) * 255);
-  const a = num(c['a'], 1);
-  return `rgba(${r},${g},${b},${a})`;
-}
-
 // ── Background ─────────────────────────────────────────────────────────
 
 function buildBackgroundSvg(width: number, height: number, bg: CompositionBackground): Buffer {
@@ -1276,7 +1266,12 @@ async function renderMediaLayer(
   image = await applyPixelEffects(image, effects, layerW, layerH);
 
   // Flatten to a compositable buffer (with alpha for opacity/contain).
-  const hasOpacity = layer.opacity < 1;
+  // Both opacity fields apply: the device export renders
+  // `layer.opacity * (p.opacity ?? 1)` (drawMediaLayer), so a payload
+  // opacity authored on a media/gif layer must multiply into the alpha —
+  // previously only layer.opacity was honoured here.
+  const effectiveOpacity = clamp(layer.opacity * num(layer.payload['opacity'], 1), 0, 1);
+  const hasOpacity = effectiveOpacity < 1;
   const buffer = await image
     .ensureAlpha()
     .png({ quality: 90 })
@@ -1324,7 +1319,7 @@ async function renderMediaLayer(
     finalBuffer = await sharp(finalBuffer)
       .composite([{
         input: Buffer.from(
-          `<svg width="${layerW}" height="${layerH}" xmlns="http://www.w3.org/2000/svg"><rect width="${layerW}" height="${layerH}" fill="black" opacity="${layer.opacity}"/></svg>`,
+          `<svg width="${layerW}" height="${layerH}" xmlns="http://www.w3.org/2000/svg"><rect width="${layerW}" height="${layerH}" fill="black" opacity="${effectiveOpacity}"/></svg>`,
         ),
         blend: 'dest-in',
       }])
@@ -1335,7 +1330,7 @@ async function renderMediaLayer(
   return { buffer: finalBuffer, width: layerW, height: layerH };
 }
 
-// ── Text layer rendering ───────────────────────────────────────────────
+// ── SVG text escaping (sticker overlays) ───────────────────────────────
 
 function escapeXml(text: string): string {
   // Build XML entities from char codes to avoid the editor decoding the
@@ -1349,79 +1344,321 @@ function escapeXml(text: string): string {
     .replace(/'/g, amp + '#39;');
 }
 
-function buildTextLayerSvg(
-  layer: CompositionLayer,
-  canvasWidth: number,
-  canvasHeight: number,
-): Buffer | null {
-  const p = layer.payload;
-  const text = str(p['text'], '');
-  if (!text) return null;
+// ── Sticker layer rendering ─────────────────────────────────────────────
+//
+// The canvas renders sticker chrome from theme tokens — the overlay style
+// sheet in `layerContentShared.ts` (`createOverlayStyles`) plus the
+// `mediaOverlay*`/`scrimText*` tokens — resolved against the app's default
+// dark palette. The export has no theme context, so those values are
+// pinned here as constants. Chrome dimensions are authored in canvas
+// points on a 360pt reference canvas (the same `TEXT_REFERENCE_WIDTH` the
+// text system uses) and scale with the render width via `u` — never with
+// `layer.scale`, which on the canvas grows the sticker's box while the
+// chrome inside stays a constant point size.
 
-  const layerW = Math.max(1, Math.round(layer.width * canvasWidth * layer.scale));
-  const layerH = Math.max(1, Math.round(layer.height * canvasHeight * layer.scale));
+const STICKER_SURFACE = '#141414';
+const STICKER_SURFACE_ALT = '#1C1C1C';
+const STICKER_BORDER = '#262626';
+const STICKER_TEXT = '#FFFFFF';
+const STICKER_TEXT_SECONDARY = '#A3A3A3';
+const STICKER_TEXT_MUTED = '#8C8C8C';
+const STICKER_BRAND = '#F4F0E8';
+const STICKER_SUCCESS = '#215634';
+const STICKER_SUCCESS_SUBTLE = 'rgba(33,86,52,0.10)';
+const STICKER_SUCCESS_BORDER = 'rgba(33,86,52,0.20)';
+const STICKER_SUCCESS_TEXT = '#4BB377';
+const STICKER_DANGER_TEXT = '#EF6461';
+const STICKER_SCRIM = 'rgba(0,0,0,0.6)';
+const STICKER_SCRIM_TEXT = '#FFFFFF';
+const STICKER_SCRIM_TEXT_SECONDARY = 'rgba(255,255,255,0.88)';
+const STICKER_SCRIM_TEXT_TERTIARY = 'rgba(255,255,255,0.60)';
+const STICKER_BRONZE = '#C9A46A';
+const STICKER_FONT = 'sans-serif';
 
-  const fontSizeRaw = num(p['fontSize'], 0);
-  const fontPx = fontSizeRaw > 0
-    ? Math.min(Math.round(fontSizeRaw * (canvasWidth / 1080)), Math.round(layerH * 0.95))
-    : Math.round(layerH * 0.7);
-
-  const fill = p['fill'] !== undefined
-    ? creatorColorToRgba(p['fill'], 'rgba(255,255,255,1)')
-    : svgSolidColor(p['textColor'], '#ffffff');
-
-  const bold = bool(p['bold'], false);
-  const italic = bool(p['italic'], false);
-  const fontWeight = p['fontWeight'] !== undefined ? String(p['fontWeight']) : (bold ? 'bold' : 'normal');
-  const fontStyle = italic ? 'italic' : 'normal';
-  const fontFamily = str(p['fontFamilyId'], 'sans-serif') || 'sans-serif';
-  const alignment = str(p['alignment'], 'center');
-  const textAnchor = alignment === 'left' ? 'start' : alignment === 'right' ? 'end' : 'middle';
-  const x = alignment === 'left' ? 0 : alignment === 'right' ? layerW : layerW / 2;
-
-  const lineHeight = num(p['lineHeight'], 1.2);
-  const letterSpacing = num(p['letterSpacing'], 0);
-  const opacity = num(p['opacity'], 1);
-
-  // Split into lines for multi-line text.
-  const lines = text.split('\n');
-  const totalTextHeight = lines.length * fontPx * lineHeight;
-  const startY = (layerH - totalTextHeight) / 2 + fontPx * 0.85;
-
-  const stroke = p['stroke'];
-  const strokeSvg = stroke && typeof stroke === 'object'
-    ? ` stroke="${creatorColorToRgba((stroke as Record<string, unknown>)['color'], 'rgba(0,0,0,1)')}" stroke-width="${num((stroke as Record<string, unknown>)['width'], 2)}" paint-order="stroke"`
-    : '';
-
-  const shadow = p['shadow'];
-  const shadowFilter = shadow && typeof shadow === 'object'
-    ? `<filter id="sh" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceAlpha" stdDeviation="${num((shadow as Record<string, unknown>)['blur'], 4)}"/><feOffset dx="${num((shadow as Record<string, unknown>)['offsetX'], 0)}" dy="${num((shadow as Record<string, unknown>)['offsetY'], 2)}" result="off"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
-    : '';
-
-  const background = p['background'];
-  let bgRect = '';
-  if (background && typeof background === 'object') {
-    const bgC = background as Record<string, unknown>;
-    const bgRadius = num(bgC['radius'], 4);
-    const padX = num(bgC['paddingX'], 8);
-    const padY = num(bgC['paddingY'], 4);
-    bgRect = `<rect x="${-padX}" y="${startY - fontPx - padY}" width="${layerW + padX * 2}" height="${totalTextHeight + padY * 2}" rx="${bgRadius}" fill="${creatorColorToRgba(bgC['color'], 'rgba(0,0,0,0)')}" opacity="${num((bgC['color'] as Record<string, unknown> | undefined)?.['a'] ?? 1, 1)}"/>`;
-  } else if (p['backgroundColor'] !== undefined) {
-    bgRect = `<rect x="0" y="${startY - fontPx}" width="${layerW}" height="${totalTextHeight + 8}" rx="4" fill="${svgSolidColor(p['backgroundColor'], 'transparent')}"/>`;
-  }
-
-  const textLines = lines.map((line, i) => {
-    const y = startY + i * fontPx * lineHeight;
-    return `<text x="${x}" y="${y}" font-family="${escapeXml(fontFamily)}" font-size="${fontPx}" font-weight="${escapeXml(fontWeight)}" font-style="${fontStyle}" fill="${fill}" text-anchor="${textAnchor}" letter-spacing="${letterSpacing}"${strokeSvg}${shadowFilter ? ' filter="url(#sh)"' : ''}>${escapeXml(line)}</text>`;
-  }).join('');
-
-  const svg = `<svg width="${layerW}" height="${layerH}" xmlns="http://www.w3.org/2000/svg">${shadowFilter}${bgRect}${textLines}</svg>`;
-  return Buffer.from(svg);
+interface StickerTextOptions {
+  anchor?: 'start' | 'middle' | 'end';
+  weight?: number;
+  opacity?: number;
+  spacing?: number;
 }
 
-// ── Sticker layer rendering ─────────────────────────────────────────────
+function stickerText(
+  x: number, y: number, size: number, fill: string, content: string,
+  opts: StickerTextOptions = {},
+): string {
+  let attrs =
+    `x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-family="${STICKER_FONT}"` +
+    ` font-size="${Math.max(1, Math.round(size))}" fill="${fill}"`;
+  if (opts.anchor) attrs += ` text-anchor="${opts.anchor}"`;
+  if (opts.weight !== undefined) attrs += ` font-weight="${opts.weight}"`;
+  if (opts.opacity !== undefined) attrs += ` opacity="${opts.opacity.toFixed(3)}"`;
+  if (opts.spacing !== undefined) attrs += ` letter-spacing="${opts.spacing.toFixed(2)}"`;
+  return `<text ${attrs}>${escapeXml(content)}</text>`;
+}
 
-function buildStickerLayerSvg(
+/** Rough latin glyph advance for centring sticker text groups. */
+function approxTextWidth(s: string, size: number): number {
+  return s.length * size * 0.58;
+}
+
+/** Stroke attribute bundle shared by every minimal icon glyph. */
+function iconStroke(color: string, size: number): string {
+  return `fill="none" stroke="${color}" stroke-width="${Math.max(0.75, size * 0.09).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"`;
+}
+
+/**
+ * Minimal stroke glyphs mirroring the Ionicons chrome the canvas renders
+ * inside sticker shells (timer badge, location pin, link chain, chat
+ * bubble, shirt, bag, play, music note). Clean-room equivalents centred on
+ * (cx, cy) inside a `size` box.
+ */
+function stickerIcon(name: string, cx: number, cy: number, size: number, color: string): string {
+  const s = size;
+  const st = iconStroke(color, s);
+  switch (name) {
+    case 'timer':
+    case 'clock':
+      return `<circle cx="${cx}" cy="${cy}" r="${(s * 0.4).toFixed(2)}" ${st}/>` +
+        `<polyline points="${cx},${(cy - s * 0.2).toFixed(2)} ${cx},${cy} ${(cx + s * 0.16).toFixed(2)},${(cy + s * 0.12).toFixed(2)}" ${st}/>`;
+    case 'pin':
+      return `<path d="M ${cx} ${(cy + s * 0.45).toFixed(2)} C ${(cx - s * 0.55).toFixed(2)} ${(cy - s * 0.02).toFixed(2)} ${(cx - s * 0.38).toFixed(2)} ${(cy - s * 0.48).toFixed(2)} ${cx} ${(cy - s * 0.48).toFixed(2)} C ${(cx + s * 0.38).toFixed(2)} ${(cy - s * 0.48).toFixed(2)} ${(cx + s * 0.55).toFixed(2)} ${(cy - s * 0.02).toFixed(2)} ${cx} ${(cy + s * 0.45).toFixed(2)} Z" ${st}/>` +
+        `<circle cx="${cx}" cy="${(cy - s * 0.12).toFixed(2)}" r="${(s * 0.13).toFixed(2)}" ${st}/>`;
+    case 'link':
+      return `<g transform="rotate(-45 ${cx} ${cy})">` +
+        `<rect x="${(cx - s * 0.44).toFixed(2)}" y="${(cy - s * 0.28).toFixed(2)}" width="${(s * 0.52).toFixed(2)}" height="${(s * 0.56).toFixed(2)}" rx="${(s * 0.28).toFixed(2)}" ${st}/>` +
+        `<rect x="${(cx - s * 0.08).toFixed(2)}" y="${(cy - s * 0.28).toFixed(2)}" width="${(s * 0.52).toFixed(2)}" height="${(s * 0.56).toFixed(2)}" rx="${(s * 0.28).toFixed(2)}" ${st}/>` +
+        `</g>`;
+    case 'chatbubble':
+      return `<rect x="${(cx - s * 0.44).toFixed(2)}" y="${(cy - s * 0.4).toFixed(2)}" width="${(s * 0.88).toFixed(2)}" height="${(s * 0.64).toFixed(2)}" rx="${(s * 0.16).toFixed(2)}" ${st}/>` +
+        `<polyline points="${(cx - s * 0.26).toFixed(2)},${(cy + s * 0.24).toFixed(2)} ${(cx - s * 0.26).toFixed(2)},${(cy + s * 0.46).toFixed(2)} ${(cx - s * 0.02).toFixed(2)},${(cy + s * 0.24).toFixed(2)}" ${st}/>`;
+    case 'arrow-up':
+      return `<line x1="${cx}" y1="${(cy + s * 0.38).toFixed(2)}" x2="${cx}" y2="${(cy - s * 0.4).toFixed(2)}" ${st}/>` +
+        `<polyline points="${(cx - s * 0.24).toFixed(2)},${(cy - s * 0.16).toFixed(2)} ${cx},${(cy - s * 0.4).toFixed(2)} ${(cx + s * 0.24).toFixed(2)},${(cy - s * 0.16).toFixed(2)}" ${st}/>`;
+    case 'check':
+      return `<polyline points="${(cx - s * 0.32).toFixed(2)},${cy} ${(cx - s * 0.08).toFixed(2)},${(cy + s * 0.24).toFixed(2)} ${(cx + s * 0.34).toFixed(2)},${(cy - s * 0.26).toFixed(2)}" ${st}/>`;
+    case 'close':
+      return `<line x1="${(cx - s * 0.22).toFixed(2)}" y1="${(cy - s * 0.22).toFixed(2)}" x2="${(cx + s * 0.22).toFixed(2)}" y2="${(cy + s * 0.22).toFixed(2)}" ${st}/>` +
+        `<line x1="${(cx + s * 0.22).toFixed(2)}" y1="${(cy - s * 0.22).toFixed(2)}" x2="${(cx - s * 0.22).toFixed(2)}" y2="${(cy + s * 0.22).toFixed(2)}" ${st}/>`;
+    case 'bag':
+      return `<rect x="${(cx - s * 0.34).toFixed(2)}" y="${(cy - s * 0.22).toFixed(2)}" width="${(s * 0.68).toFixed(2)}" height="${(s * 0.62).toFixed(2)}" rx="${(s * 0.1).toFixed(2)}" ${st}/>` +
+        `<path d="M ${(cx - s * 0.15).toFixed(2)} ${(cy - s * 0.22).toFixed(2)} a ${(s * 0.15).toFixed(2)} ${(s * 0.17).toFixed(2)} 0 0 1 ${(s * 0.3).toFixed(2)} 0" ${st}/>`;
+    case 'shirt':
+      return `<path d="M ${(cx - s * 0.42).toFixed(2)} ${(cy - s * 0.26).toFixed(2)} L ${(cx - s * 0.18).toFixed(2)} ${(cy - s * 0.42).toFixed(2)} Q ${cx} ${(cy - s * 0.28).toFixed(2)} ${(cx + s * 0.18).toFixed(2)} ${(cy - s * 0.42).toFixed(2)} L ${(cx + s * 0.42).toFixed(2)} ${(cy - s * 0.26).toFixed(2)} L ${(cx + s * 0.28).toFixed(2)} ${(cy - s * 0.08).toFixed(2)} L ${(cx + s * 0.14).toFixed(2)} ${(cy - s * 0.18).toFixed(2)} L ${(cx + s * 0.14).toFixed(2)} ${(cy + s * 0.42).toFixed(2)} L ${(cx - s * 0.14).toFixed(2)} ${(cy + s * 0.42).toFixed(2)} L ${(cx - s * 0.14).toFixed(2)} ${(cy - s * 0.18).toFixed(2)} L ${(cx - s * 0.28).toFixed(2)} ${(cy - s * 0.08).toFixed(2)} Z" ${st}/>`;
+    case 'play':
+      return `<path d="M ${(cx - s * 0.16).toFixed(2)} ${(cy - s * 0.24).toFixed(2)} L ${(cx + s * 0.26).toFixed(2)} ${cy} L ${(cx - s * 0.16).toFixed(2)} ${(cy + s * 0.24).toFixed(2)} Z" fill="${color}"/>`;
+    case 'music-note':
+      return `<ellipse cx="${(cx - s * 0.16).toFixed(2)}" cy="${(cy + s * 0.28).toFixed(2)}" rx="${(s * 0.17).toFixed(2)}" ry="${(s * 0.13).toFixed(2)}" fill="${color}"/>` +
+        `<path d="M ${cx} ${(cy + s * 0.28).toFixed(2)} L ${cx} ${(cy - s * 0.34).toFixed(2)} L ${(cx + s * 0.28).toFixed(2)} ${(cy - s * 0.24).toFixed(2)}" ${st}/>`;
+    case 'alert':
+      return `<line x1="${cx}" y1="${(cy - s * 0.26).toFixed(2)}" x2="${cx}" y2="${(cy + s * 0.1).toFixed(2)}" ${st}/>` +
+        `<circle cx="${cx}" cy="${(cy + s * 0.3).toFixed(2)}" r="${(s * 0.06).toFixed(2)}" fill="${color}"/>`;
+    case 'info':
+      return `<circle cx="${cx}" cy="${(cy - s * 0.28).toFixed(2)}" r="${(s * 0.06).toFixed(2)}" fill="${color}"/>` +
+        `<line x1="${cx}" y1="${(cy - s * 0.08).toFixed(2)}" x2="${cx}" y2="${(cy + s * 0.3).toFixed(2)}" ${st}/>`;
+    case 'stats':
+      return [0.32, 0.5, 0.18].map((h, i) => {
+        const bx = cx - s * 0.36 + i * s * 0.3;
+        return `<line x1="${bx.toFixed(2)}" y1="${(cy + s * 0.36).toFixed(2)}" x2="${bx.toFixed(2)}" y2="${(cy + s * 0.36 - s * h * 1.4).toFixed(2)}" ${st}/>`;
+      }).join('');
+    default:
+      return '';
+  }
+}
+
+// ── Decorative shape geometry ──────────────────────────────────────────
+// Clean-room path geometry for the primitive/icon stickers. The canvas
+// draws Ionicons glyphs and CSS border triangles; these paths mirror the
+// device export renderer's Skia equivalents
+// (frontend/modules/thryft-media-export drawDecorativeLayer) so publish
+// and share exports agree.
+
+/** 5-point star: alternating outer/inner vertices from the top. */
+function starPathD(cx: number, cy: number, rOut: number, rIn: number): string {
+  const parts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? rOut : rIn;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    parts.push(`${i === 0 ? 'M' : 'L'} ${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`);
+  }
+  return parts.join(' ') + ' Z';
+}
+
+/** Heart silhouette: two lobes over a tapered bottom. */
+function heartPathD(x0: number, y0: number, w: number, h: number): string {
+  const cx = x0 + w / 2;
+  return `M ${cx.toFixed(2)} ${(y0 + h * 0.3).toFixed(2)} ` +
+    `C ${(cx - w * 0.55).toFixed(2)} ${(y0 - h * 0.15).toFixed(2)} ${(x0 - w * 0.05).toFixed(2)} ${(y0 + h * 0.45).toFixed(2)} ${cx.toFixed(2)} ${(y0 + h).toFixed(2)} ` +
+    `C ${(x0 + w * 1.05).toFixed(2)} ${(y0 + h * 0.45).toFixed(2)} ${(cx + w * 0.55).toFixed(2)} ${(y0 - h * 0.15).toFixed(2)} ${cx.toFixed(2)} ${(y0 + h * 0.3).toFixed(2)} Z`;
+}
+
+/** Flat-topped hexagon (vertices on the bounding ellipse). */
+function hexagonPathD(cx: number, cy: number, rx: number, ry: number): string {
+  const parts: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    parts.push(`${i === 0 ? 'M' : 'L'} ${(cx + rx * Math.cos(a)).toFixed(2)} ${(cy + ry * Math.sin(a)).toFixed(2)}`);
+  }
+  return parts.join(' ') + ' Z';
+}
+
+/** Up-pointing triangle — the canvas's CSS border-triangle silhouette. */
+function trianglePathD(x0: number, y0: number, w: number, h: number): string {
+  return `M ${(x0 + w / 2).toFixed(2)} ${y0.toFixed(2)} L ${(x0 + w).toFixed(2)} ${(y0 + h).toFixed(2)} L ${x0.toFixed(2)} ${(y0 + h).toFixed(2)} Z`;
+}
+
+/** Stroked up-arrow (Ionicons `arrow-up`): shaft + open chevron head. */
+function strokeArrowSvg(cx: number, cy: number, size: number, color: string, rotateDeg = 0): string {
+  const s = size;
+  const st = iconStroke(color, s);
+  const arrow =
+    `<line x1="0" y1="${(s * 0.42).toFixed(2)}" x2="0" y2="${(-s * 0.42).toFixed(2)}" ${st}/>` +
+    `<polyline points="${(-s * 0.26).toFixed(2)},${(-s * 0.18).toFixed(2)} 0,${(-s * 0.44).toFixed(2)} ${(s * 0.26).toFixed(2)},${(-s * 0.18).toFixed(2)}" ${st}/>`;
+  return `<g transform="translate(${cx.toFixed(2)} ${cy.toFixed(2)})${rotateDeg ? ` rotate(${rotateDeg})` : ''}">${arrow}</g>`;
+}
+
+/** Direction map for arrow-family icon stickers (canvas Ionicons names). */
+const ARROW_ICON_ROTATION: Record<string, number> = {
+  'arrow-up': 0,
+  'arrow-up-right-box': 45,
+  'arrow-forward': 90,
+  'arrow-down-right-box': 135,
+  'arrow-down': 180,
+  'arrow-back': 270,
+};
+
+/**
+ * Rasterise a decorative icon sticker's Ionicons glyph name into a
+ * clean-room SVG approximation. Covers the ShapePicker/StickerCategories
+ * icon set; returns null for a name with no equivalent so the caller can
+ * fall back to the primitive `shape` render.
+ */
+function decorativeIconSvg(icon: string, cx: number, cy: number, size: number, color: string): string | null {
+  const s = size;
+  const half = s / 2;
+  const st = iconStroke(color, s);
+  const strokeJoin = (d: string) => `<path d="${d}" ${st}/>`;
+  const fillPath = (d: string) => `<path d="${d}" fill="${color}"/>`;
+  switch (icon) {
+    case 'ellipse-outline':
+      return `<circle cx="${cx}" cy="${cy}" r="${(half * 0.88).toFixed(2)}" ${st}/>`;
+    case 'ellipse':
+      return `<circle cx="${cx}" cy="${cy}" r="${(half * 0.88).toFixed(2)}" fill="${color}"/>`;
+    case 'square-outline':
+      return `<rect x="${(cx - half * 0.8).toFixed(2)}" y="${(cy - half * 0.8).toFixed(2)}" width="${(s * 0.8).toFixed(2)}" height="${(s * 0.8).toFixed(2)}" rx="${(s * 0.08).toFixed(2)}" ${st}/>`;
+    case 'square':
+      return `<rect x="${(cx - half * 0.8).toFixed(2)}" y="${(cy - half * 0.8).toFixed(2)}" width="${(s * 0.8).toFixed(2)}" height="${(s * 0.8).toFixed(2)}" rx="${(s * 0.08).toFixed(2)}" fill="${color}"/>`;
+    case 'triangle-outline':
+      return strokeJoin(trianglePathD(cx - half * 0.9, cy - half * 0.8, s * 0.9, s * 0.8));
+    case 'triangle':
+      return fillPath(trianglePathD(cx - half * 0.9, cy - half * 0.8, s * 0.9, s * 0.8));
+    case 'star-outline':
+      return strokeJoin(starPathD(cx, cy, half * 0.95, half * 0.38));
+    case 'star':
+      return fillPath(starPathD(cx, cy, half * 0.95, half * 0.38));
+    case 'heart-outline':
+      return strokeJoin(heartPathD(cx - half, cy - half, s, s));
+    case 'heart':
+      return fillPath(heartPathD(cx - half, cy - half, s, s));
+    case 'stop-outline':
+      return strokeJoin(hexagonPathD(cx, cy, half * 0.85, half * 0.85));
+    case 'stop':
+      return fillPath(hexagonPathD(cx, cy, half * 0.85, half * 0.85));
+    case 'arrow-up':
+    case 'arrow-down':
+    case 'arrow-back':
+    case 'arrow-forward':
+      return strokeArrowSvg(cx, cy, s, color, ARROW_ICON_ROTATION[icon]);
+    case 'arrow-up-right-box':
+    case 'arrow-down-right-box':
+      return `<rect x="${(cx - half * 0.85).toFixed(2)}" y="${(cy - half * 0.85).toFixed(2)}" width="${(s * 0.85).toFixed(2)}" height="${(s * 0.85).toFixed(2)}" rx="${(s * 0.1).toFixed(2)}" ${st}/>` +
+        strokeArrowSvg(cx, cy + s * 0.02, s * 0.55, color, ARROW_ICON_ROTATION[icon]);
+    case 'checkmark-circle-outline':
+      return `<circle cx="${cx}" cy="${cy}" r="${(half * 0.88).toFixed(2)}" ${st}/>` + stickerIcon('check', cx, cy, s * 0.6, color);
+    case 'close-circle-outline':
+      return `<circle cx="${cx}" cy="${cy}" r="${(half * 0.88).toFixed(2)}" ${st}/>` + stickerIcon('close', cx, cy, s * 0.6, color);
+    case 'help-circle-outline':
+      return `<circle cx="${cx}" cy="${cy}" r="${(half * 0.88).toFixed(2)}" ${st}/>` +
+        stickerText(cx, cy + s * 0.24, s * 0.62, color, '?', { anchor: 'middle', weight: 600 });
+    case 'alert-circle-outline':
+      return `<circle cx="${cx}" cy="${cy}" r="${(half * 0.88).toFixed(2)}" ${st}/>` + stickerIcon('alert', cx, cy, s * 0.6, color);
+    case 'information-circle-outline':
+      return `<circle cx="${cx}" cy="${cy}" r="${(half * 0.88).toFixed(2)}" ${st}/>` + stickerIcon('info', cx, cy, s * 0.6, color);
+    case 'at-outline':
+      return stickerText(cx, cy + s * 0.3, s * 0.95, color, '@', { anchor: 'middle' });
+    case 'stats-chart-outline':
+      return stickerIcon('stats', cx, cy, s, color);
+    case 'flower-outline': {
+      const petals: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+        petals.push(`<circle cx="${(cx + s * 0.26 * Math.cos(a)).toFixed(2)}" cy="${(cy + s * 0.26 * Math.sin(a)).toFixed(2)}" r="${(s * 0.16).toFixed(2)}" ${st}/>`);
+      }
+      petals.push(`<circle cx="${cx}" cy="${cy}" r="${(s * 0.13).toFixed(2)}" ${st}/>`);
+      return petals.join('');
+    }
+    case 'gift-outline':
+      return `<rect x="${(cx - half * 0.8).toFixed(2)}" y="${(cy - s * 0.22).toFixed(2)}" width="${(s * 0.8).toFixed(2)}" height="${(s * 0.62).toFixed(2)}" rx="${(s * 0.06).toFixed(2)}" ${st}/>` +
+        `<line x1="${cx - half * 0.8}" y1="${(cy - s * 0.22).toFixed(2)}" x2="${(cx + half * 0.8).toFixed(2)}" y2="${(cy - s * 0.22).toFixed(2)}" ${st}/>` +
+        `<line x1="${cx}" y1="${(cy - s * 0.4).toFixed(2)}" x2="${cx}" y2="${(cy + s * 0.4).toFixed(2)}" ${st}/>` +
+        `<path d="M ${cx} ${(cy - s * 0.4).toFixed(2)} a ${(s * 0.14).toFixed(2)} ${(s * 0.12).toFixed(2)} 0 1 0 ${(-s * 0.28).toFixed(2)} ${(-s * 0.02).toFixed(2)}" ${st}/>` +
+        `<path d="M ${cx} ${(cy - s * 0.4).toFixed(2)} a ${(s * 0.14).toFixed(2)} ${(s * 0.12).toFixed(2)} 0 1 1 ${(s * 0.28).toFixed(2)} ${(-s * 0.02).toFixed(2)}" ${st}/>`;
+    case 'diamond-outline':
+      return `<polyline points="${cx},${(cy - half * 0.85).toFixed(2)} ${(cx + half * 0.8).toFixed(2)},${(cy - s * 0.08).toFixed(2)} ${cx},${(cy + half * 0.85).toFixed(2)} ${(cx - half * 0.8).toFixed(2)},${(cy - s * 0.08).toFixed(2)} ${cx},${(cy - half * 0.85).toFixed(2)}" ${st}/>`;
+    case 'ribbon-outline':
+      return `<circle cx="${cx}" cy="${(cy - s * 0.08).toFixed(2)}" r="${(s * 0.1).toFixed(2)}" ${st}/>` +
+        `<path d="M ${cx} ${(cy - s * 0.08).toFixed(2)} L ${(cx - s * 0.3).toFixed(2)} ${(cy - s * 0.32).toFixed(2)} L ${(cx - s * 0.34).toFixed(2)} ${(cy + s * 0.06).toFixed(2)} Z" ${st}/>` +
+        `<path d="M ${cx} ${(cy - s * 0.08).toFixed(2)} L ${(cx + s * 0.3).toFixed(2)} ${(cy - s * 0.32).toFixed(2)} L ${(cx + s * 0.34).toFixed(2)} ${(cy + s * 0.06).toFixed(2)} Z" ${st}/>` +
+        `<line x1="${(cx - s * 0.08).toFixed(2)}" y1="${(cy + s * 0.02).toFixed(2)}" x2="${(cx - s * 0.16).toFixed(2)}" y2="${(cy + s * 0.36).toFixed(2)}" ${st}/>` +
+        `<line x1="${(cx + s * 0.08).toFixed(2)}" y1="${(cy + s * 0.02).toFixed(2)}" x2="${(cx + s * 0.16).toFixed(2)}" y2="${(cy + s * 0.36).toFixed(2)}" ${st}/>`;
+    default:
+      return null;
+  }
+}
+
+/** Vote/quiz option rows parsed defensively from the payload (schema: 2–4). */
+function parseStickerOptions(raw: unknown): Array<{ id: string; label: string }> {
+  if (!Array.isArray(raw)) return [];
+  const out: Array<{ id: string; label: string }> = [];
+  for (const o of raw.slice(0, 4)) {
+    if (!o || typeof o !== 'object') continue;
+    const r = o as Record<string, unknown>;
+    const label = str(r['label'], '');
+    if (!label) continue;
+    out.push({ id: str(r['id'], `option_${out.length}`), label });
+  }
+  return out;
+}
+
+/** The vote timer badge's compact label (`4h` / `30m` / `45s`). */
+function formatTimerLabel(timerMs: number): string {
+  const seconds = Math.round(timerMs / 1000);
+  if (seconds >= 3600) return `${Math.floor(seconds / 3600)}h`;
+  if (seconds >= 60) return `${Math.floor(seconds / 60)}m`;
+  return `${seconds}s`;
+}
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Mirrors TimeLayerContent's per-format date rendering. */
+function formatTimeSticker(displayTime: string, format: string): string {
+  const d = new Date(displayTime);
+  if (Number.isNaN(d.getTime())) return '';
+  const h24 = d.getHours();
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const h12 = ((h24 + 11) % 12) + 1;
+  const ampm = h24 < 12 ? 'AM' : 'PM';
+  const dateStr = `${MONTH_SHORT[d.getMonth()]} ${d.getDate()}`;
+  if (format === 'date') return dateStr;
+  if (format === 'datetime') return `${dateStr}, ${h12}:${mm} ${ampm}`;
+  return `${h12}:${mm} ${ampm}`;
+}
+
+/**
+ * Build the sticker's SVG raster at the layer's authored box (canvas px).
+ * Returns null for layer types with no sticker representation so the
+ * caller can fail the render.
+ */
+export function buildStickerLayerSvg(
   layer: CompositionLayer,
   canvasWidth: number,
   canvasHeight: number,
@@ -1429,94 +1666,466 @@ function buildStickerLayerSvg(
   const layerW = Math.max(1, Math.round(layer.width * canvasWidth * layer.scale));
   const layerH = Math.max(1, Math.round(layer.height * canvasHeight * layer.scale));
   const p = layer.payload;
-  const opacity = num(p['opacity'], layer.opacity);
+  // Both opacity fields apply: the canvas paints `payload.opacity` inside
+  // the content view on top of the layer container's `layer.opacity`, and
+  // the device export multiplies `layer.opacity * (p.opacity ?? 1)`.
+  const opacity = clamp(layer.opacity * num(p['opacity'], 1), 0, 1);
+  const u = canvasWidth / 360;
+  const pillRx = 8 * u;                      // Radius.md
+  const strokeW = Math.max(0.5, u);          // Stroke.standard = 1 canvas pt
+  const pill = (fill: string, rx = pillRx, bordered = true): string =>
+    `<rect width="${layerW}" height="${layerH}" rx="${rx.toFixed(2)}" fill="${fill}"` +
+    (bordered ? ` stroke="${STICKER_BORDER}" stroke-width="${strokeW.toFixed(2)}"` : '') + '/>';
+  const centerY = (fontSize: number) => layerH / 2 + fontSize * 0.35;
+  const centeredRow = (iconName: string | null, iconSize: number, label: string, fontSize: number, color: string, gap: number): string => {
+    const labelW = approxTextWidth(label, fontSize);
+    const iconW = iconName ? iconSize + gap : 0;
+    const groupX = layerW / 2 - (iconW + labelW) / 2;
+    let markup = '';
+    if (iconName) {
+      markup += stickerIcon(iconName, groupX + iconSize / 2, layerH / 2, iconSize, color);
+    }
+    markup += stickerText(groupX + iconW, centerY(fontSize), fontSize, color, label);
+    return markup;
+  };
 
   let content = '';
   switch (layer.type) {
     case 'mention': {
       const username = '@' + str(p['username'], 'user');
-      content = `<rect width="${layerW}" height="${layerH}" rx="${layerH / 2}" fill="rgba(0,0,0,0.45)"/><text x="${layerW / 2}" y="${layerH * 0.68}" font-family="sans-serif" font-size="${Math.round(layerH * 0.5)}" font-weight="600" fill="white" text-anchor="middle">${escapeXml(username)}</text>`;
+      const fs = 14 * u;
+      content = pill(STICKER_SURFACE) +
+        stickerText(layerW / 2, centerY(fs), fs, STICKER_TEXT, username, { anchor: 'middle', weight: 600 });
       break;
     }
     case 'vote': {
       const question = str(p['question'], 'Vote');
-      content = `<rect width="${layerW}" height="${layerH}" rx="12" fill="rgba(155,2,2,0.85)"/><text x="${layerW / 2}" y="${layerH * 0.6}" font-family="sans-serif" font-size="${Math.round(layerH * 0.32)}" font-weight="700" fill="white" text-anchor="middle">${escapeXml(question)}</text>`;
+      const options = parseStickerOptions(p['options']);
+      const pad = 8 * u;
+      const gap = 8 * u;
+      const titleSize = 14 * u;
+      const optSize = 12 * u;
+      const parts: string[] = [pill(svgSolidColor(p['backgroundColor'], STICKER_SURFACE))];
+
+      // Optional timer badge — the canvas pins it to the right of the
+      // question inside the same row (VoteLayerContent).
+      const timerMs = num(p['timerMs'], 0);
+      const timerLabel = timerMs > 0 ? formatTimerLabel(timerMs) : '';
+      const badgeH = 20 * u;
+      const badgeW = timerLabel ? approxTextWidth(timerLabel, optSize) + 24 * u : 0;
+      const titleH = Math.max(titleSize * 1.45, timerLabel ? badgeH : 0);
+
+      // Result bars only when the payload actually carries vote counts.
+      const votes = Array.isArray(p['votes'])
+        ? p['votes'].map((v) => Math.max(0, num(v, 0)))
+        : null;
+      const hasResults = votes !== null && votes.length >= options.length && votes.some((v) => v > 0);
+      const total = hasResults ? votes.slice(0, options.length).reduce((a, b) => a + b, 0) : 0;
+
+      // The canvas wraps options at max-width 48% → two pills per row.
+      const cols = Math.min(Math.max(options.length, 1), 2);
+      const rows = Math.ceil(options.length / cols);
+      const optPadV = 8 * u;
+      const optPadH = 16 * u;
+      const barH = 5 * u;
+      const optH = optPadV * 2 + optSize * 1.35 + (hasResults ? barH + 4 * u : 0);
+      const optW = (layerW - pad * 2 - gap * (cols - 1)) / cols;
+      const gridH = rows * optH + Math.max(0, rows - 1) * gap;
+      const contentH = titleH + (options.length > 0 ? gap + gridH : 0);
+      let y = Math.max(0, (layerH - contentH) / 2);
+
+      // Question row (title + optional timer badge, centred as a group).
+      const rowCy = y + titleH / 2;
+      if (timerLabel) {
+        const titleW = approxTextWidth(question, titleSize);
+        const groupX = layerW / 2 - (titleW + gap + badgeW) / 2;
+        parts.push(stickerText(groupX, rowCy + titleSize * 0.35, titleSize, STICKER_TEXT, question, { weight: 600 }));
+        const bx = groupX + titleW + gap;
+        parts.push(`<rect x="${bx.toFixed(2)}" y="${(rowCy - badgeH / 2).toFixed(2)}" width="${badgeW.toFixed(2)}" height="${badgeH.toFixed(2)}" rx="${pillRx.toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
+        parts.push(stickerIcon('timer', bx + 10 * u, rowCy, 12 * u, STICKER_TEXT));
+        parts.push(stickerText(bx + 18 * u, rowCy + optSize * 0.35, optSize, STICKER_TEXT, timerLabel, { weight: 500 }));
+      } else {
+        parts.push(stickerText(layerW / 2, rowCy + titleSize * 0.35, titleSize, STICKER_TEXT, question, { anchor: 'middle', weight: 600 }));
+      }
+      y += titleH + gap;
+
+      // Option pills — result mode adds a percentage + filled bar (the
+      // vote bar the canvas projects once tallies exist).
+      options.forEach((opt, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const px = pad + col * (optW + gap);
+        const py = y + row * (optH + gap);
+        parts.push(`<rect x="${px.toFixed(2)}" y="${py.toFixed(2)}" width="${optW.toFixed(2)}" height="${optH.toFixed(2)}" rx="${pillRx.toFixed(2)}" fill="${STICKER_SURFACE_ALT}" stroke="${STICKER_BORDER}" stroke-width="${strokeW.toFixed(2)}"/>`);
+        if (hasResults) {
+          const frac = total > 0 ? clamp(votes[i] ?? 0, 0, total) / total : 0;
+          const labelY = py + optPadV + optSize * 0.9;
+          parts.push(stickerText(px + optPadH, labelY, optSize, STICKER_TEXT, opt.label, { weight: 500 }));
+          parts.push(stickerText(px + optW - optPadH, labelY, optSize, STICKER_TEXT_SECONDARY, `${Math.round(frac * 100)}%`, { anchor: 'end' }));
+          const barY = py + optH - optPadV - barH;
+          const barW = optW - optPadH * 2;
+          parts.push(`<rect x="${(px + optPadH).toFixed(2)}" y="${barY.toFixed(2)}" width="${barW.toFixed(2)}" height="${barH.toFixed(2)}" rx="${(barH / 2).toFixed(2)}" fill="${STICKER_SURFACE}"/>`);
+          if (frac > 0) {
+            parts.push(`<rect x="${(px + optPadH).toFixed(2)}" y="${barY.toFixed(2)}" width="${Math.max(barH, barW * frac).toFixed(2)}" height="${barH.toFixed(2)}" rx="${(barH / 2).toFixed(2)}" fill="${STICKER_BRAND}"/>`);
+          }
+        } else {
+          parts.push(stickerText(px + optW / 2, py + optH / 2 + optSize * 0.35, optSize, STICKER_TEXT, opt.label, { anchor: 'middle', weight: 500 }));
+        }
+      });
+      content = parts.join('');
       break;
     }
     case 'quiz': {
       const question = str(p['question'], 'Quiz');
-      content = `<rect width="${layerW}" height="${layerH}" rx="12" fill="rgba(0,0,0,0.6)"/><text x="${layerW / 2}" y="${layerH * 0.6}" font-family="sans-serif" font-size="${Math.round(layerH * 0.3)}" font-weight="700" fill="white" text-anchor="middle">${escapeXml(question)}</text>`;
+      const emoji = str(p['emoji'], '🎯');
+      const options = parseStickerOptions(p['options']);
+      const correctId = str(p['correctOptionId'], '');
+      const pad = 8 * u;
+      const optGap = 8 * u;
+      const headGap = 12 * u;             // Space.smMd between header and list
+      const qSize = 14 * u;
+      const optSize = 12 * u;
+      const emojiSize = 16 * u;
+      const optPadV = 8 * u;
+      const optPadH = 16 * u;
+      const optH = optPadV * 2 + optSize * 1.35;
+      const qRowH = Math.max(qSize * 1.45, emojiSize);
+      const listH = options.length * optH + Math.max(0, options.length - 1) * optGap;
+      const contentH = qRowH + (options.length > 0 ? headGap + listH : 0);
+      let y = Math.max(0, (layerH - contentH) / 2);
+      const parts: string[] = [pill(STICKER_SURFACE)];
+
+      // Header row: emoji + question (QuizLayerContent).
+      const headCy = y + qRowH / 2;
+      parts.push(stickerText(pad, headCy + emojiSize * 0.35, emojiSize, STICKER_TEXT, emoji));
+      parts.push(stickerText(pad + emojiSize + 8 * u, headCy + qSize * 0.35, qSize, STICKER_TEXT, question, { weight: 600 }));
+      y += qRowH + headGap;
+
+      // Options are full-width rows; the authored correct option takes the
+      // success treatment: tinted surface, success border + text, and the
+      // check badge the canvas pins to the row's trailing edge.
+      options.forEach((opt) => {
+        const isCorrect = correctId !== '' && opt.id === correctId;
+        parts.push(`<rect x="${pad.toFixed(2)}" y="${y.toFixed(2)}" width="${(layerW - pad * 2).toFixed(2)}" height="${optH.toFixed(2)}" rx="${pillRx.toFixed(2)}" fill="${isCorrect ? STICKER_SUCCESS_SUBTLE : STICKER_SURFACE_ALT}" stroke="${isCorrect ? STICKER_SUCCESS_BORDER : STICKER_BORDER}" stroke-width="${strokeW.toFixed(2)}"/>`);
+        parts.push(stickerText(pad + optPadH, y + optH / 2 + optSize * 0.35, optSize, isCorrect ? STICKER_SUCCESS_TEXT : STICKER_TEXT, opt.label));
+        if (isCorrect) {
+          const badgeR = 9 * u;
+          const bcx = layerW - pad - optPadH - badgeR;
+          const bcy = y + optH / 2;
+          parts.push(`<circle cx="${bcx.toFixed(2)}" cy="${bcy.toFixed(2)}" r="${badgeR.toFixed(2)}" fill="${STICKER_SUCCESS}"/>`);
+          parts.push(stickerIcon('check', bcx, bcy, 12 * u, STICKER_TEXT));
+        }
+        y += optH + optGap;
+      });
+      content = parts.join('');
       break;
     }
     case 'question': {
       const prompt = str(p['prompt'], 'Ask me');
-      content = `<rect width="${layerW}" height="${layerH}" rx="12" fill="${svgSolidColor(p['backgroundColor'], '#9b0202')}"/><text x="${layerW / 2}" y="${layerH * 0.6}" font-family="sans-serif" font-size="${Math.round(layerH * 0.3)}" fill="${svgSolidColor(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(prompt)}</text>`;
+      const placeholder = str(p['placeholder'], 'Type something...');
+      const bg = svgSolidColor(p['backgroundColor'], '#9b0202');
+      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const pad = 8 * u;
+      const gap = 8 * u;
+      const promptSize = 15 * u;
+      const phSize = 12 * u;
+      const affordPadX = 10 * u;
+      const affordH = 16 * u + phSize * 1.4;   // paddingV sm + meta line
+      const contentH = promptSize * 1.4 + gap + affordH;
+      let y = Math.max(0, (layerH - contentH) / 2);
+      const parts: string[] = [pill(bg)];
+
+      parts.push(stickerText(layerW / 2, y + promptSize * 1.05, promptSize, fg, prompt, { anchor: 'middle', weight: 600 }));
+      y += promptSize * 1.4 + gap;
+
+      // Response affordance — the input-shaped row the canvas draws under
+      // the prompt (QuestionLayerContent overlayInputAffordance).
+      const affordY = y;
+      parts.push(`<rect x="${pad.toFixed(2)}" y="${affordY.toFixed(2)}" width="${(layerW - pad * 2).toFixed(2)}" height="${affordH.toFixed(2)}" rx="${pillRx.toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
+      const affordCy = affordY + affordH / 2;
+      parts.push(stickerIcon('chatbubble', pad + affordPadX + 8 * u, affordCy, 16 * u, STICKER_TEXT_SECONDARY));
+      const sendR = 9 * u;
+      const sendCx = layerW - pad - affordPadX - sendR;
+      parts.push(`<circle cx="${sendCx.toFixed(2)}" cy="${affordCy.toFixed(2)}" r="${sendR.toFixed(2)}" fill="${STICKER_SURFACE_ALT}" stroke="${STICKER_BORDER}" stroke-width="${strokeW.toFixed(2)}"/>`);
+      parts.push(stickerIcon('arrow-up', sendCx, affordCy, 12 * u, STICKER_TEXT_MUTED));
+      parts.push(stickerText(pad + affordPadX + 20 * u, affordCy + phSize * 0.35, phSize, STICKER_TEXT_SECONDARY, placeholder, { weight: 600 }));
+      content = parts.join('');
       break;
     }
     case 'countdown': {
       const label = str(p['label'], 'Countdown');
-      content = `<rect width="${layerW}" height="${layerH}" rx="12" fill="${svgSolidColor(p['color'], '#C9A46A')}"/><text x="${layerW / 2}" y="${layerH * 0.6}" font-family="sans-serif" font-size="${Math.round(layerH * 0.32)}" font-weight="700" fill="${svgSolidColor(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(label)}</text>`;
+      const bg = svgSolidColor(p['color'], STICKER_BRONZE);
+      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      // The canvas ticks live; the export bakes the remaining interval at
+      // render time — the same value the author saw when publishing.
+      const endMs = new Date(str(p['endDateTime'], '')).getTime();
+      const remaining = Number.isFinite(endMs) ? Math.max(0, endMs - Date.now()) : 0;
+      const hours = Math.floor(remaining / 3600000);
+      const mins = Math.floor((remaining % 3600000) / 60000);
+      const secs = Math.floor((remaining % 60000) / 1000);
+      const days = Math.floor(hours / 24);
+      const timeStr = days > 0
+        ? `${days}d ${hours % 24}h ${mins}m`
+        : `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      const labelSize = 12 * u;
+      const timeSize = 24 * u;
+      const labelH = labelSize * 1.4;
+      const timeH = timeSize * 1.35;
+      const contentH = labelH + 2 * u + timeH;
+      const y = Math.max(0, (layerH - contentH) / 2);
+      const parts: string[] = [pill(bg, 12 * u, false)];   // Radius.lg
+      // Icon + uppercase label row centred as a group.
+      const labelText = label.toUpperCase();
+      const labelW = approxTextWidth(labelText, labelSize) + 4 * u;
+      const groupX = layerW / 2 - (16 * u + labelW) / 2;
+      parts.push(stickerIcon('timer', groupX + 8 * u, y + labelH / 2, 12 * u, fg));
+      parts.push(stickerText(groupX + 16 * u, y + labelH * 0.72, labelSize, fg, labelText, { weight: 600, spacing: 0.3 * u }));
+      parts.push(stickerText(layerW / 2, y + labelH + 2 * u + timeH * 0.78, timeSize, fg, timeStr, { anchor: 'middle', weight: 500, spacing: 0.5 * u }));
+      content = parts.join('');
       break;
     }
     case 'link': {
       const cta = str(p['ctaText'], 'Link');
-      content = `<rect width="${layerW}" height="${layerH}" rx="${layerH / 2}" fill="${svgSolidColor(p['backgroundColor'], '#C9A46A')}"/><text x="${layerW / 2}" y="${layerH * 0.68}" font-family="sans-serif" font-size="${Math.round(layerH * 0.45)}" font-weight="600" fill="${svgSolidColor(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(cta)}</text>`;
+      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const fs = 12 * u;
+      content = pill(svgSolidColor(p['backgroundColor'], STICKER_BRONZE), pillRx, false) +
+        centeredRow('link', 16 * u, cta, fs, fg, 8 * u);
       break;
     }
     case 'location': {
       const place = str(p['placeName'], 'Location');
-      content = `<rect width="${layerW}" height="${layerH}" rx="${layerH / 2}" fill="rgba(0,0,0,0.45)"/><text x="${layerW / 2}" y="${layerH * 0.68}" font-family="sans-serif" font-size="${Math.round(layerH * 0.42)}" fill="white" text-anchor="middle">${escapeXml(place)}</text>`;
+      const fs = 12 * u;
+      content = pill(STICKER_SCRIM, pillRx, false) +
+        centeredRow('pin', 16 * u, place, fs, STICKER_SCRIM_TEXT, 8 * u);
       break;
     }
     case 'hashtag': {
       const tag = '#' + str(p['tag'], 'tag');
-      content = `<rect width="${layerW}" height="${layerH}" rx="${layerH / 2}" fill="${svgSolidColor(p['backgroundColor'], '#C9A46A')}"/><text x="${layerW / 2}" y="${layerH * 0.68}" font-family="sans-serif" font-size="${Math.round(layerH * 0.42)}" font-weight="600" fill="${svgSolidColor(p['textColor'], '#ffffff')}" text-anchor="middle">${escapeXml(tag)}</text>`;
+      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const fs = 12 * u;
+      content = pill(svgSolidColor(p['backgroundColor'], STICKER_BRONZE), pillRx, false) +
+        stickerText(layerW / 2, centerY(fs), fs, fg, tag, { anchor: 'middle' });
+      break;
+    }
+    case 'time': {
+      const bg = p['backgroundColor'] !== undefined
+        ? svgSolidColor(p['backgroundColor'], STICKER_SCRIM)
+        : STICKER_SCRIM;
+      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const fs = 12 * u;
+      const timeStr = formatTimeSticker(str(p['displayTime'], ''), str(p['format'], 'time'));
+      content = pill(bg, pillRx, false) +
+        centeredRow('clock', 16 * u, timeStr, fs, fg, 8 * u);
+      break;
+    }
+    case 'weather': {
+      const bg = p['backgroundColor'] !== undefined
+        ? svgSolidColor(p['backgroundColor'], STICKER_SCRIM)
+        : STICKER_SCRIM;
+      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const emoji = str(p['emoji'], '☀️');
+      const emojiSize = 20 * u;
+      const mainSize = 12 * u;
+      const subSize = 12 * u;
+      const temp = num(p['temperature'], NaN);
+      const condition = str(p['condition'], '');
+      const mainLine = `${Number.isFinite(temp) ? Math.round(temp) : ''}° ${condition}`.trim();
+      const locationName = str(p['locationName'], '');
+      const pad = 12 * u;
+      const parts: string[] = [pill(bg, pillRx, false)];
+      const textX = pad + emojiSize + 8 * u;
+      parts.push(stickerText(pad, layerH / 2 + emojiSize * 0.35, emojiSize, fg, emoji));
+      if (locationName) {
+        parts.push(stickerText(textX, layerH / 2 - 2 * u + mainSize * 0.1, mainSize, fg, mainLine));
+        parts.push(stickerText(textX, layerH / 2 + subSize * 1.15, subSize, fg, locationName, { opacity: 0.7 }));
+      } else {
+        parts.push(stickerText(textX, centerY(mainSize), mainSize, fg, mainLine));
+      }
+      content = parts.join('');
+      break;
+    }
+    case 'music': {
+      // Track sticker: artwork tile (or the bronze note tile), track name,
+      // artist, and the trailing play affordance (MusicLayerContent).
+      const track = str(p['trackName'], 'Track');
+      const artist = str(p['artistName'], '');
+      const pad = 12 * u;
+      const tile = 40 * u;
+      const nameSize = 12 * u;
+      const artistSize = 12 * u;
+      const parts: string[] = [pill(STICKER_SCRIM, 12 * u, false)];
+      const tileY = layerH / 2 - tile / 2;
+      parts.push(`<rect x="${pad.toFixed(2)}" y="${tileY.toFixed(2)}" width="${tile.toFixed(2)}" height="${tile.toFixed(2)}" rx="${(4 * u).toFixed(2)}" fill="rgba(201,164,106,0.2)"/>`);
+      parts.push(stickerIcon('music-note', pad + tile / 2, layerH / 2, 16 * u, 'rgba(201,164,106,0.8)'));
+      const textX = pad + tile + 12 * u;
+      parts.push(stickerText(textX, layerH / 2 - (artist ? 2 * u - nameSize * 0.1 : -nameSize * 0.35), nameSize, STICKER_SCRIM_TEXT, track));
+      if (artist) {
+        parts.push(stickerText(textX, layerH / 2 + artistSize * 1.1, artistSize, STICKER_SCRIM_TEXT_SECONDARY, artist));
+      }
+      const playR = 11 * u;
+      const playCx = layerW - pad - playR;
+      parts.push(`<circle cx="${playCx.toFixed(2)}" cy="${layerH / 2}" r="${playR.toFixed(2)}" fill="${STICKER_SCRIM_TEXT_TERTIARY}"/>`);
+      parts.push(stickerIcon('play', playCx, layerH / 2, 12 * u, STICKER_SCRIM_TEXT));
+      content = parts.join('');
       break;
     }
     case 'emojiSlider': {
-      const emoji = str(p['emoji'], '😍');
       const question = str(p['question'], '');
-      content = `<text x="${layerH * 0.5}" y="${layerH * 0.75}" font-size="${Math.round(layerH * 0.6)}">${escapeXml(emoji)}</text><text x="${layerH + 4}" y="${layerH * 0.6}" font-family="sans-serif" font-size="${Math.round(layerH * 0.3)}" fill="white">${escapeXml(question)}</text>`;
+      const emoji = str(p['emoji'], '😍');
+      const endLabel = str(p['endLabel'], '');
+      const sliderColor = svgSolidColor(p['sliderColor'], STICKER_BRONZE);
+      const pad = 8 * u;
+      const qSize = 14 * u;
+      const emojiSize = 32 * u;
+      const labelSize = 12 * u;
+      const qH = qSize * 1.45;
+      const rowH = Math.max(emojiSize, 14 * u);
+      const contentH = qH + 12 * u + rowH;
+      const y = Math.max(0, (layerH - contentH) / 2);
+      const parts: string[] = [pill(STICKER_SURFACE)];
+      parts.push(stickerText(layerW / 2, y + qSize * 1.1, qSize, STICKER_TEXT, question, { anchor: 'middle', weight: 600 }));
+      const rowCy = y + qH + 12 * u + rowH / 2;
+      const emojiX = pad;
+      const endW = endLabel ? approxTextWidth(endLabel, labelSize) + 12 * u : 0;
+      const trackX = emojiX + emojiSize + 12 * u;
+      const trackW = Math.max(20 * u, layerW - trackX - pad - endW);
+      const trackH = 6 * u;
+      const thumbR = 7 * u;
+      parts.push(stickerText(emojiX, rowCy + emojiSize * 0.35, emojiSize, STICKER_TEXT, emoji));
+      parts.push(`<rect x="${trackX.toFixed(2)}" y="${(rowCy - trackH / 2).toFixed(2)}" width="${trackW.toFixed(2)}" height="${trackH.toFixed(2)}" rx="${(trackH / 2).toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
+      // The canvas renders the fill at the rest position (50%).
+      parts.push(`<rect x="${trackX.toFixed(2)}" y="${(rowCy - trackH / 2).toFixed(2)}" width="${(trackW / 2).toFixed(2)}" height="${trackH.toFixed(2)}" rx="${(trackH / 2).toFixed(2)}" fill="${sliderColor}"/>`);
+      parts.push(`<circle cx="${(trackX + trackW / 2).toFixed(2)}" cy="${rowCy.toFixed(2)}" r="${thumbR.toFixed(2)}" fill="${STICKER_TEXT}" stroke="${sliderColor}" stroke-width="${(2 * u).toFixed(2)}"/>`);
+      if (endLabel) {
+        parts.push(stickerText(trackX + trackW + 12 * u, rowCy + labelSize * 0.35, labelSize, STICKER_TEXT_SECONDARY, endLabel));
+      }
+      content = parts.join('');
       break;
     }
     case 'decorative': {
       const shape = str(p['shape'], 'circle');
-      const color = svgSolidColor(p['color'], '#ffffff');
-      const fillColor = svgSolidColor(p['fillColor'], 'none', true);
-      if (shape === 'circle') {
-        content = `<circle cx="${layerW / 2}" cy="${layerH / 2}" r="${Math.min(layerW, layerH) / 2}" fill="${fillColor}" stroke="${color}" stroke-width="3"/>`;
-      } else if (shape === 'square') {
-        content = `<rect width="${layerW}" height="${layerH}" fill="${fillColor}" stroke="${color}" stroke-width="3"/>`;
-      } else if (shape === 'line') {
-        content = `<line x1="0" y1="${layerH / 2}" x2="${layerW}" y2="${layerH / 2}" stroke="${color}" stroke-width="3"/>`;
-      } else if (shape === 'arrow') {
-        content = `<line x1="0" y1="${layerH / 2}" x2="${layerW - 10}" y2="${layerH / 2}" stroke="${color}" stroke-width="3"/><polyline points="${layerW - 14},${layerH / 2 - 8} ${layerW - 4},${layerH / 2} ${layerW - 14},${layerH / 2 + 8}" fill="none" stroke="${color}" stroke-width="3"/>`;
-      } else {
-        content = `<rect width="${layerW}" height="${layerH}" fill="${color}"/>`;
+      // Fill grammar mirrored from the device export (`p.fillColor ?? color`)
+      // with the canvas's brand-colour default when neither is authored —
+      // previously this fell back to a transparent fill.
+      const fill = svgSolidColor(p['fillColor'] ?? p['color'], STICKER_BRAND);
+      const icon = str(p['icon'], '');
+
+      // Icon stickers persist their picked glyph — render it directly so
+      // an "arrow-down" sticker draws a down arrow (DecorativeLayerContent).
+      if (icon) {
+        const iconSize = Math.min(layerW, layerH);
+        const glyph = decorativeIconSvg(icon, layerW / 2, layerH / 2, iconSize, fill)
+          ?? (ARROW_ICON_ROTATION[icon] !== undefined ? strokeArrowSvg(layerW / 2, layerH / 2, iconSize, fill, ARROW_ICON_ROTATION[icon]) : null);
+        // Unmapped glyph names fall through to the primitive shape below —
+        // better a real shape than a missing sticker.
+        if (glyph) {
+          content = glyph;
+          break;
+        }
+      }
+
+      switch (shape) {
+        case 'circle':
+          // borderRadius w/2 on a 100% box — an ellipse when the box isn't square.
+          content = `<ellipse cx="${layerW / 2}" cy="${layerH / 2}" rx="${layerW / 2}" ry="${layerH / 2}" fill="${fill}"/>`;
+          break;
+        case 'square':
+          content = `<rect width="${layerW}" height="${layerH}" rx="${pillRx.toFixed(2)}" fill="${fill}"/>`;
+          break;
+        case 'line': {
+          // The canvas draws a fixed 4pt bar centred vertically.
+          const barH = 4 * u;
+          content = `<rect x="0" y="${(layerH / 2 - barH / 2).toFixed(2)}" width="${layerW}" height="${barH.toFixed(2)}" rx="${(barH / 2).toFixed(2)}" fill="${fill}"/>`;
+          break;
+        }
+        case 'arrow':
+          content = strokeArrowSvg(layerW / 2, layerH / 2, Math.min(layerW, layerH), fill);
+          break;
+        case 'star':
+          content = `<path d="${starPathD(layerW / 2, layerH / 2, Math.min(layerW, layerH) / 2 * 0.95, Math.min(layerW, layerH) / 2 * 0.38)}" fill="${fill}"/>`;
+          break;
+        case 'heart':
+          content = `<path d="${heartPathD(0, 0, layerW, layerH)}" fill="${fill}"/>`;
+          break;
+        case 'triangle':
+          content = `<path d="${trianglePathD(0, 0, layerW, layerH)}" fill="${fill}"/>`;
+          break;
+        case 'hexagon':
+          content = `<path d="${hexagonPathD(layerW / 2, layerH / 2, layerW / 2, layerH / 2)}" fill="${fill}"/>`;
+          break;
+        default:
+          // Unknown/forward-compatible shapes paint nothing, matching the
+          // canvas's `default: return null`.
+          content = '';
+          break;
       }
       break;
     }
-    case 'product':
+    case 'product': {
+      const title = str(p['snapshotTitle'], 'Listing');
+      const hotspot = str(p['hotspotLabel'], '');
+      const isSold = str(p['availability'], 'active') === 'sold';
+      const isDeleted = str(p['availability'], 'active') === 'deleted';
+      const labelSize = 12 * u;
+      const priceText = p['snapshotPriceGbp'] !== undefined
+        ? (isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : `£${num(p['snapshotPriceGbp'], 0).toFixed(0)}`)
+        : '';
+      if (hotspot) {
+        // Hotspot capsule: dot + label + price (ProductLayerContent).
+        const dotR = 3.5 * u;
+        const dotD = dotR * 2;
+        const gap = 8 * u;
+        const labelW = approxTextWidth(hotspot, labelSize);
+        const priceW = priceText ? approxTextWidth(priceText, labelSize) + gap : 0;
+        const groupW = dotD + gap + labelW + priceW;
+        const gx = layerW / 2 - groupW / 2;
+        content = pill(STICKER_SURFACE, layerH / 2) +
+          `<circle cx="${(gx + dotR).toFixed(2)}" cy="${layerH / 2}" r="${dotR.toFixed(2)}" fill="${STICKER_TEXT}" stroke="${STICKER_BRAND}" stroke-width="${strokeW.toFixed(2)}"/>` +
+          stickerText(gx + dotD + gap, centerY(labelSize), labelSize, STICKER_TEXT, hotspot, { weight: 500 }) +
+          (priceText ? stickerText(gx + dotD + gap + labelW + gap, centerY(labelSize), labelSize, STICKER_BRAND, priceText) : '');
+      } else {
+        const gap = 8 * u;
+        const iconSize = 12 * u;
+        const labelW = approxTextWidth(title, labelSize);
+        const priceW = priceText ? approxTextWidth(priceText, labelSize) + gap : 0;
+        const groupW = iconSize + gap + labelW + priceW;
+        const gx = layerW / 2 - groupW / 2;
+        content = pill(STICKER_SURFACE) +
+          stickerIcon('bag', gx + iconSize / 2, layerH / 2, iconSize, STICKER_TEXT) +
+          stickerText(gx + iconSize + gap, centerY(labelSize), labelSize, STICKER_TEXT, title) +
+          (priceText ? stickerText(gx + iconSize + gap + labelW + gap, centerY(labelSize), labelSize, isSold ? STICKER_DANGER_TEXT : STICKER_BRAND, priceText) : '');
+      }
+      break;
+    }
     case 'look': {
-      const label = str(p['snapshotTitle'] ?? p['snapshotCaption'] ?? p['hotspotLabel'], layer.type === 'product' ? 'Product' : 'Look');
-      content = `<circle cx="${layerW / 2}" cy="${layerH / 2}" r="${Math.min(layerW, layerH) / 2}" fill="rgba(201,164,106,0.9)"/><text x="${layerW / 2}" y="${layerH * 0.68}" font-family="sans-serif" font-size="${Math.round(layerH * 0.35)}" font-weight="600" fill="white" text-anchor="middle">${escapeXml(label)}</text>`;
+      const caption = str(p['snapshotCaption'], 'View look');
+      const fs = 12 * u;
+      content = pill(STICKER_SURFACE) + centeredRow('shirt', 12 * u, caption, fs, STICKER_TEXT, 4 * u);
       break;
     }
     default:
       return null;
   }
 
-  const svg = `<svg width="${layerW}" height="${layerH}" xmlns="http://www.w3.org/2000/svg" opacity="${opacity}">${content}</svg>`;
+  const svg = `<svg width="${layerW}" height="${layerH}" xmlns="http://www.w3.org/2000/svg" opacity="${opacity}">` +
+    `<clipPath id="box"><rect width="${layerW}" height="${layerH}"/></clipPath>` +
+    `<g clip-path="url(#box)">${content}</g></svg>`;
   return Buffer.from(svg);
 }
 
 async function renderOverlayPng(layer: CompositionLayer, width: number, height: number): Promise<Buffer | null> {
   if (layer.type === 'draw') return renderDrawingLayer(layer, width, height);
-  if (layer.type === 'text' && layer.payload['fontReferenceWidth'] !== undefined) {
+  if (layer.type === 'text') {
+    // One renderer for all text: the published text system in
+    // `creatorTextRenderer.ts`. The legacy SVG dialect (a generic font
+    // family, a height-derived font size, 1.2 leading) and the FFmpeg
+    // drawtext dialect (a host font file, a height-derived font size, one
+    // line per filter) both painted text the editor itself never showed, so
+    // they are removed rather than reconciled.
     if (!str(layer.payload['text'], '')) return null;
     return renderAuthoredText(layer, width, height);
   }
-  const svg = layer.type === 'text' ? buildTextLayerSvg(layer, width, height) : buildStickerLayerSvg(layer, width, height);
+  const svg = buildStickerLayerSvg(layer, width, height);
   return svg ? sharp(svg).png().toBuffer() : null;
 }
 
@@ -1779,141 +2388,16 @@ function overlayTimeEnable(range?: { startMs: number; endMs: number } | null): s
   return `:enable='gte(t,${msToSec(range.startMs)})*lt(t,${msToSec(range.endMs)})'`;
 }
 
-// ── Video overlay burn-in helpers ──────────────────────────────────────
-
 /**
- * Font file path for FFmpeg `drawtext`. The `drawtext` filter requires a
- * concrete font file (`fontfile`) when libfontconfig is unavailable (the
- * default in the Alpine runtime image). Overridable via env so deployments
- * can point at an installed font. When absent, legacy drawtext rendering
- * fails; authored overlays are never removed to make an encode succeed.
+ * Rasterise every static overlay layer of one authored time window into a
+ * single transparent PNG the size of the video frame, positioned at each
+ * layer's authored location. Text goes through {@link renderAuthoredText}
+ * and sticker shapes through {@link buildStickerLayerSvg} (reused from the
+ * image path); both are composited onto the same transparent canvas.
+ * Required layers must all rasterise; a partial overlay cannot represent the
+ * authored composition. Returns `null` for no layers.
  */
-const DRAWTEXT_FONT_PATH =
-  process.env['FFMPEG_DRAWTEXT_FONT_PATH'] ?? '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
-
-function toHex2(value: number): string {
-  return clamp(Math.round(value), 0, 255).toString(16).padStart(2, '0');
-}
-
-/**
- * Resolve a text layer's fill colour to an FFmpeg `drawtext` `fontcolor`
- * value (`0xRRGGBB`, with an `@alpha` suffix when semi-transparent). Mirrors
- * the SVG path's colour resolution: a Creator colour object takes
- * precedence, falling back to the `textColor` hex string.
- */
-function drawtextFontColor(layer: CompositionLayer): string {
-  const p = layer.payload;
-  if (p['fill'] !== undefined && typeof p['fill'] === 'object') {
-    const c = p['fill'] as Record<string, unknown>;
-    const r = num(c['r'], 1) * 255;
-    const g = num(c['g'], 1) * 255;
-    const b = num(c['b'], 1) * 255;
-    const a = num(c['a'], 1);
-    const hex = `0x${toHex2(r)}${toHex2(g)}${toHex2(b)}`;
-    return a < 1 ? `${hex}@${a.toFixed(3)}` : hex;
-  }
-  const hex = p['textColor'] === undefined ? '#ffffff' : p['textColor'];
-  if (typeof hex !== 'string' || !/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(hex)) {
-    throw new Error('Legacy video text requires a hexadecimal color');
-  }
-  const digits = hex.slice(1);
-  return `0x${digits.length < 6 ? [...digits].map(digit => digit + digit).join('') : digits}`;
-}
-
-/**
- * Escape a string for use as the `text` value of an FFmpeg `drawtext`
- * filter. The value is wrapped in single quotes (so `:`, `,`, `;` and spaces
- * are literal); a literal single quote is emitted as `'\''` (close, escape,
- * reopen) and `%` is backslash-escaped so drawtext does not interpret it as
- * a variable expansion. Newlines collapse to spaces (drawtext renders a
- * single line per filter).
- */
-function escapeDrawtextText(text: string): string {
-  return `'${text.replace(/\n/g, ' ').replace(/'/g, "'\\''").replace(/%/g, '\\%')}'`;
-}
-
-/**
- * Build a single `drawtext` filter string for a text overlay layer. Maps
- * the layer's normalized position/size to pixel coordinates based on the
- * video dimensions, scales the authored font size to the video resolution,
- * and honours horizontal alignment via drawtext `text_w` expressions.
- * Returns `null` when the layer has no text or a non-positive font size.
- */
-function buildDrawtextFilter(
-  layer: CompositionLayer,
-  videoWidth: number,
-  videoHeight: number,
-  canvasWidth: number,
-  fps = 30,
-  outputDurationMs = 0,
-): string | null {
-  const p = layer.payload;
-  const text = str(p['text'], '');
-  if (!text) return null;
-
-  const layerW = layer.width * videoWidth * layer.scale;
-  const layerH = layer.height * videoHeight * layer.scale;
-  const left = layer.x * videoWidth - layerW / 2;
-  const top = layer.y * videoHeight - layerH / 2;
-
-  const fontSizeRaw = num(p['fontSize'], 0);
-  const fontPx = fontSizeRaw > 0
-    ? Math.min(Math.round(fontSizeRaw * (videoWidth / canvasWidth)), Math.round(layerH * 0.95))
-    : Math.round(layerH * 0.7);
-  if (fontPx <= 0) return null;
-
-  const fontColor = drawtextFontColor(layer);
-  const alignment = str(p['alignment'], 'center');
-  // Position keyframes drive the layer's X-centre (normalized 0–1) — the
-  // preview maps the keyframed value straight to translateX, so an animated
-  // drawtext follows center semantics regardless of authored alignment.
-  const posSamples = layer.keyframes
-    ? samplePropertyTrack(layer.keyframes, 'position', fps, outputDurationMs)
-    : null;
-  let xExpr: string;
-  if (posSamples) {
-    xExpr = `(${samplesToStaircaseExpr(posSamples, fps)})*W-text_w/2`;
-  } else if (alignment === 'left') {
-    xExpr = String(Math.round(left));
-  } else if (alignment === 'right') {
-    xExpr = `${Math.round(left + layerW)}-text_w`;
-  } else {
-    xExpr = `${Math.round(left + layerW / 2)}-text_w/2`;
-  }
-  const yExpr = String(Math.round(top));
-
-  // Opacity keyframes → drawtext `alpha` expression (evaluated per frame,
-  // 0–1 range), folded with the layer's static opacity.
-  const opaSamples = layer.keyframes
-    ? samplePropertyTrack(layer.keyframes, 'opacity', fps, outputDurationMs)
-    : null;
-  const alphaOpt = opaSamples
-    ? `:alpha='(${samplesToStaircaseExpr(opaSamples.map((v) => clamp(v, 0, 1)), fps)})*${layer.opacity.toFixed(3)}'`
-    : '';
-
-  // Timed overlay window: gate the drawtext on output time so the text is
-  // only burned in during its authored [startMs, endMs) window. `t` is the
-  // output timestamp in seconds; the clip's page timeline starts at 0.
-  const enable = overlayTimeEnable(layer.timeRange);
-
-  return (
-    `drawtext=fontfile='${DRAWTEXT_FONT_PATH}'` +
-    `:text=${escapeDrawtextText(text)}` +
-    `:fontcolor=${fontColor}:fontsize=${fontPx}:x='${xExpr}':y='${yExpr}'` +
-    alphaOpt +
-    enable
-  );
-}
-
-/**
- * Rasterise every sticker overlay layer into a single transparent PNG the
- * size of the video frame, positioned at each layer's authored location.
- * Sticker SVGs are produced by {@link buildStickerLayerSvg} (reused from the
- * image path) and converted to PNG with sharp, then composited onto a
- * transparent canvas. Required layers must all rasterise; a partial overlay
- * cannot represent the authored composition. Returns `null` for no layers.
- */
-async function buildStickerOverlayPng(
+async function buildStaticOverlayPng(
   layers: CompositionLayer[],
   videoWidth: number,
   videoHeight: number,
@@ -1947,7 +2431,7 @@ async function buildStickerOverlayPng(
     } catch (error) {
       logger.warn(
         { layerId: layer.id, layerType: layer.type, error: String(error) },
-        '[compositionRenderer] required sticker overlay render failed',
+        '[compositionRenderer] required overlay render failed',
       );
       throw error;
     }
@@ -2076,12 +2560,14 @@ function animatedOverlayXY(layer: CompositionLayer, plan: AnimatedOverlayPlan): 
  * trim (`-ss`/`-t`) and a `setpts`/`atempo` speed filter chain, then encodes
  * to H.264 + AAC for standard web playback.
  *
- * Text overlays are burned in via FFmpeg `drawtext` filters and sticker
- * overlays via a composited PNG burned in with the `overlay` filter. The
- * `setpts` speed filter always leads the video filter chain, followed by
- * `drawtext` and then `overlay`. When sticker overlays are present the
- * whole graph is expressed with `-filter_complex` (the `overlay` filter
- * needs a second input); otherwise a simple `-vf` chain is used.
+ * Every authored overlay — text or sticker — is rasterised to a PNG by the
+ * production renderer and burned in with the `overlay` filter: static layers
+ * as one full-frame PNG per authored time window, keyframed layers as a
+ * per-layer input transformed frame by frame. The `setpts` speed filter
+ * always leads the video filter chain, and the canvas-wrap and `overlay`
+ * stages follow it. Because `overlay` needs a second input, any composition
+ * that carries an authored overlay is expressed with `-filter_complex`;
+ * only an overlay-free video keeps the simple `-vf` chain.
  *
  * Defensive by contract: any failure (fetch, probe, transcode, I/O) is logged
  * and returns `null` so the publication flow falls back to the source URL.
@@ -2092,7 +2578,6 @@ function animatedOverlayXY(layer: CompositionLayer, plan: AnimatedOverlayPlan): 
 async function renderVideoComposition(
   layer: CompositionLayer,
   overlayLayers: CompositionLayer[],
-  canvasWidth: number,
   sourceUrl: string,
   onProgress?: (fraction: number) => void,
   canvasBackgroundColor = '#1a1a1a',
@@ -2237,9 +2722,10 @@ async function renderVideoComposition(
     // ── Segment model ────────────────────────────────────────────────
     // Advanced edits (speed curve, freeze frame, reverse) decompose the
     // trimmed window into output-ordered segments concatenated by FFmpeg.
-    // Advanced graphs and sticker overlays both require -filter_complex;
-    // plain speed/text still uses the cheaper -vf/-af path. Computed before
-    // the overlay build because keyframe sampling needs outputDurationMs.
+    // Advanced graphs and authored overlays both require -filter_complex;
+    // a video with only speed edits keeps the cheaper -vf/-af path.
+    // Computed before the overlay build because keyframe sampling needs
+    // outputDurationMs.
     const frameMs = 1000 / probeFrameRate;
     const windowMs = trimmedDurationMs > 0 ? trimmedDurationMs : durationMs;
     const hasFreeze = Number.isFinite(freezeFrameMs) && freezeDurationMs > 0
@@ -2254,46 +2740,27 @@ async function renderVideoComposition(
         ? windowMs / speed
         : windowMs;
 
-    // Build overlay burn-in: text layers → drawtext filters, sticker layers
-    // → composited PNGs overlaid via the `overlay` filter. Sticker layers
-    // are grouped by their authored timeRange so each PNG input can be
-    // gated independently via a half-open enable expression — a single composite
-    // PNG could not express per-layer timing.
+    // Build overlay burn-in: every authored overlay is rasterised by the
+    // production renderer and burned in with the `overlay` filter. Text is
+    // not a separate dialect — the published text system is a raster concern
+    // (a licensed face, Pango wrapping, per-style leading and tracking), and
+    // FFmpeg `drawtext` can name a font file and a point size but cannot
+    // resolve that table, so a burned-in text layer is a PNG like any other
+    // overlay. A text layer with no text renders nothing, as before.
     //
-    // Keyframed layers split off into per-layer animated inputs: drawtext
-    // can only express position (x) and opacity per frame, so a text layer
-    // carrying scale/rotation keyframes is rasterised into the animated-PNG
-    // path where all four properties are realizable.
-    const textLayers = overlayLayers.filter((l) => l.type === 'text');
-    const stickerLayers = overlayLayers.filter((l) => l.type !== 'text');
-    const drawtextLayers = textLayers.filter(
-      (l) => l.payload['fontReferenceWidth'] === undefined
-        && !(l.keyframes ?? []).some((k) => k.property === 'scale' || k.property === 'rotation'),
+    // Static overlays are grouped by their authored timeRange so each PNG
+    // input can be gated independently via a half-open enable expression —
+    // a single composite PNG could not express per-layer timing. Keyframed
+    // overlays split off into per-layer animated inputs where position,
+    // scale, rotation and opacity are all realizable per frame.
+    const authoredOverlays = overlayLayers.filter(
+      (l) => l.type !== 'text' || str(l.payload['text'], '') !== '',
     );
-    const animatedOverlayLayers = [
-      ...stickerLayers.filter((l) => layerHasKeyframes(l.keyframes)),
-      ...textLayers.filter((l) => !drawtextLayers.includes(l)),
-    ];
-    const staticStickerLayers = stickerLayers.filter((l) => !layerHasKeyframes(l.keyframes));
+    const animatedOverlayLayers = authoredOverlays.filter((l) => layerHasKeyframes(l.keyframes));
+    const staticOverlayLayers = authoredOverlays.filter((l) => !layerHasKeyframes(l.keyframes));
 
     if (overlayLayers.length > 0 && (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)) {
       throw new Error('Video dimensions are required to render authored overlays');
-    }
-
-    const drawtextFilters: string[] = [];
-    for (const tl of drawtextLayers) {
-      try {
-        const filter = width > 0 && height > 0
-          ? buildDrawtextFilter(tl, width, height, canvasWidth, probeFrameRate, outputDurationMs)
-          : null;
-        if (filter) drawtextFilters.push(filter);
-      } catch (error) {
-        logger.warn(
-          { layerId: tl.id, error: String(error) },
-          '[compositionRenderer] required text overlay build failed',
-        );
-        throw error;
-      }
     }
 
     // Rasterise each keyframed overlay into its own tight PNG. Scale and
@@ -2311,13 +2778,13 @@ async function renderVideoComposition(
           ...al,
           scale: plan.scaleExpr ? 1 : al.scale,
           opacity: plan.opacityExpr ? 1 : al.opacity,
-          payload: plan.opacityExpr ? { ...al.payload, opacity: 1 } : al.payload,
+          // payload.opacity stays in the raster: it is static, not
+          // per-frame-varying, and the sticker/text renderers fold it into
+          // `layer.opacity * payload.opacity` — the geq chain then applies
+          // keyframe × layer.opacity on top for the full product.
         };
         const png = await renderOverlayPng(rasterLayer, width, height);
-        if (!png) {
-          if (al.type === 'text' && !str(al.payload['text'], '')) continue;
-          throw new Error(`Required ${al.type} overlay could not be rendered`);
-        }
+        if (!png) throw new Error(`Required ${al.type} overlay could not be rendered`);
         const pngPath = path.join(tmpdir(), `comp-anov-${randomUUID()}.png`);
         await writeFile(pngPath, png);
         overlayPngPaths.push(pngPath);
@@ -2331,11 +2798,12 @@ async function renderVideoComposition(
       }
     }
 
-    // Group sticker layers by identical timeRange (empty key = always on).
-    const stickerGroups: Array<{ pngPath: string; timeRange: { startMs: number; endMs: number } | null }> = [];
-    if (staticStickerLayers.length > 0 && width > 0 && height > 0) {
+    // Group static overlay layers by identical timeRange (empty key = always
+    // on). One PNG per window, one `overlay` filter per PNG.
+    const overlayGroups: Array<{ pngPath: string; timeRange: { startMs: number; endMs: number } | null }> = [];
+    if (staticOverlayLayers.length > 0 && width > 0 && height > 0) {
       const buckets = new Map<string, { layers: CompositionLayer[]; timeRange: { startMs: number; endMs: number } | null }>();
-      for (const sl of staticStickerLayers) {
+      for (const sl of staticOverlayLayers) {
         const tr = sl.timeRange ?? null;
         const key = tr ? `${tr.startMs}:${tr.endMs}` : '';
         const bucket = buckets.get(key) ?? { layers: [], timeRange: tr };
@@ -2344,16 +2812,16 @@ async function renderVideoComposition(
       }
       for (const bucket of buckets.values()) {
         try {
-          const png = await buildStickerOverlayPng(bucket.layers, width, height);
-          if (!png) throw new Error('Required sticker overlay group could not be rendered');
+          const png = await buildStaticOverlayPng(bucket.layers, width, height);
+          if (!png) throw new Error('Required overlay group could not be rendered');
           const pngPath = path.join(tmpdir(), `comp-overlay-${randomUUID()}.png`);
           await writeFile(pngPath, png);
           overlayPngPaths.push(pngPath);
-          stickerGroups.push({ pngPath, timeRange: bucket.timeRange });
+          overlayGroups.push({ pngPath, timeRange: bucket.timeRange });
         } catch (error) {
           logger.warn(
             { error: String(error) },
-            '[compositionRenderer] required sticker overlay group failed',
+            '[compositionRenderer] required overlay group failed',
           );
           throw error;
         }
@@ -2401,14 +2869,13 @@ async function renderVideoComposition(
       }
       a.push('-i', inputPath!);
 
-      const activeDrawtexts = drawtextFilters;
-      const activeStickerGroups = stickerGroups;
+      const activeOverlayGroups = overlayGroups;
       const activeAnimated = animatedOverlays;
-      // Sticker PNGs are inputs 1..K (one per timeRange group); each
+      // Static overlay PNGs are inputs 1..K (one per timeRange group); each
       // animated layer follows as a `-loop 1` input at the output frame
       // rate so its `t` tracks output time for the sampled expressions.
-      for (const g of activeStickerGroups) a.push('-i', g.pngPath);
-      const animBase = 1 + activeStickerGroups.length;
+      for (const g of activeOverlayGroups) a.push('-i', g.pngPath);
+      const animBase = 1 + activeOverlayGroups.length;
       for (const ap of activeAnimated) {
         a.push('-loop', '1', '-framerate', String(probeFrameRate), '-i', ap.pngPath);
       }
@@ -2421,9 +2888,10 @@ async function renderVideoComposition(
         || layer.rotation % 360 !== 0
         || layer.scale !== 1
         || layer.opacity < 1
+        || num(layer.payload['opacity'], 1) < 1
         || layer.x !== 0.5 || layer.y !== 0.5
         || layer.width !== 1 || layer.height !== 1;
-      const useComplex = advancedVideo || activeStickerGroups.length > 0
+      const useComplex = advancedVideo || activeOverlayGroups.length > 0
         || activeAnimated.length > 0 || mediaAnimated;
 
       if (useComplex) {
@@ -2500,7 +2968,9 @@ async function renderVideoComposition(
                 ?? (layer.scale !== 1 ? layer.scale.toFixed(4) : null),
             },
             layer.rotation,
-            layer.opacity,
+            // Same combined-opacity grammar as the image path and the
+            // device export: layer.opacity × payload.opacity.
+            clamp(layer.opacity * num(layer.payload['opacity'], 1), 0, 1),
           );
           parts.push(`[${vCur}]${preScale}${chain}[vmed]`);
           parts.push(
@@ -2511,11 +2981,7 @@ async function renderVideoComposition(
           parts.push(`[bgv][vmed]overlay=x='${x}':y='${y}'[${vNext()}]`);
           vCur = `v${vSeq - 1}`;
         }
-        if (activeDrawtexts.length > 0) {
-          parts.push(`[${vCur}]${activeDrawtexts.join(',')}[${vNext()}]`);
-          vCur = `v${vSeq - 1}`;
-        }
-        activeStickerGroups.forEach((g, i) => {
+        activeOverlayGroups.forEach((g, i) => {
           const enable = overlayTimeEnable(g.timeRange);
           parts.push(`[${vCur}][${i + 1}:v]overlay=0:0${enable}[${vNext()}]`);
           vCur = `v${vSeq - 1}`;
@@ -2598,12 +3064,13 @@ async function renderVideoComposition(
         // silently fell back to the no-overlay retry).
         if (aCur) a.push('-map', aCur === '0:a' ? '0:a' : `[${aCur}]`);
       } else {
-        // Simple path: single-input -vf/-af chains (trim + speed + text +
-        // volume + fades). No sticker inputs and no advanced segments.
+        // Simple path: single-input -vf/-af chains (trim + speed + effects
+        // + volume + fades). No overlay inputs and no advanced segments —
+        // any authored overlay needs a second input, so it takes the
+        // complex graph above.
         const vChain: string[] = [];
         if (speed !== 1) vChain.push(`setpts=PTS/${speed}`);
         vChain.push(...effectChain);
-        vChain.push(...activeDrawtexts);
         if (vChain.length > 0) a.push('-vf', vChain.join(','));
 
         if (audioOut) {
@@ -2693,7 +3160,8 @@ async function renderVideoComposition(
         reversed,
         hasFreeze,
         speedCurve: speedCurve !== null,
-        overlayCount: drawtextFilters.length + stickerGroups.length + animatedOverlays.length,
+        overlayCount: authoredOverlays.length,
+        overlayInputs: overlayGroups.length + animatedOverlays.length,
         size: buffer.length,
       },
       '[compositionRenderer] video composition rendered',
@@ -2779,12 +3247,17 @@ export async function renderComposition(
   if (primaryMedia && str(primaryMedia.payload['mediaType'], 'image') === 'video') {
     if (primaryMedia.maskRef || page.layers.some((layer) => layer !== primaryMedia
       && layer.type === 'media' && !layer.hidden && layer.opacity > 0)) return null;
-    // Non-media layers (text, stickers) on this page are burned into the
-    // video as drawtext/overlay filters. Hidden layers are skipped.
-    const overlayLayers = page.layers.filter(
-      (l) => l !== primaryMedia && !l.hidden && l.opacity > 0
-        && num(l.payload['opacity'], 1) > 0 && l.type !== 'media',
-    );
+    // Non-media layers (text, stickers) on this page are rasterised and
+    // burned into the video with the overlay filter. Hidden layers are
+    // skipped, and the burn-in order is the same painter's order the image
+    // path uses (zIndex, then authored order for a tie) — otherwise a layer
+    // authored below another would paint above it in the export.
+    const overlayLayers = page.layers
+      .filter(
+        (l) => l !== primaryMedia && !l.hidden && l.opacity > 0
+          && num(l.payload['opacity'], 1) > 0 && l.type !== 'media',
+      )
+      .sort((a, b) => a.zIndex - b.zIndex);
     const bg = doc.canvas.background;
     // This video path accepts only solid backgrounds. Refuse other authored
     // backgrounds until it can composite them instead of dropping the edit.
@@ -2798,7 +3271,6 @@ export async function renderComposition(
     return renderVideoComposition(
       primaryMedia,
       overlayLayers,
-      canvasWidth,
       sourceMediaUrl,
       options?.onProgress,
       bgColor,

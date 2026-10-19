@@ -17,7 +17,6 @@ import {
   ActivityIndicator,
   ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
@@ -36,6 +35,7 @@ import { ImportReadinessBar } from '../components/catalogImport/ImportReadinessB
 import { useCatalogImport } from '../hooks/useCatalogImport';
 import type { RootStackParamList } from '../navigation/types';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { AppIcon } from '../components/common/AppIcon';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'CatalogImportProgress'>;
 type ProgressRoute = RouteProp<RootStackParamList, 'CatalogImportProgress'>;
@@ -317,7 +317,7 @@ function BackButton({
       accessibilityLabel="Go back"
       style={styles.backHit}
     >
-      <Ionicons name="chevron-back" size={Control.icon} color={colors.textPrimary} />
+      <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
     </AnimatedPressable>
   );
 }
@@ -331,7 +331,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.xs,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     backHit: {
       width: Control.hit,
       height: Control.hit,

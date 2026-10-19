@@ -29,6 +29,7 @@ describe('recommendation viewability identity', () => {
     act(() => report(
       { id: 'item_listing-1', routeId: 'listing-1' },
       { id: 'looks-rail-1', type: 'looks', looks: [] },
+      { id: 'home-discovery-support', type: 'support' },
     ));
     await act(async () => { vi.advanceTimersByTime(500); });
     expect(flush).toHaveBeenCalledExactlyOnceWith([{ listingId: 'listing-1', status: 'viewable' }]);

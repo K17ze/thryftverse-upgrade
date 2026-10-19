@@ -10,7 +10,6 @@ import Reanimated, {
   useAnimatedStyle,
   withTiming,
   useSharedValue } from 'react-native-reanimated';
-import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -42,8 +41,7 @@ import {
 
   validateBulkListing,
   submitBulkListings,
-  type BulkListingItem,
-  type BulkListingResult } from '../services/bulkListingApi';
+  type BulkListingItem } from '../services/bulkListingApi';
 import { t } from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BulkListing'>;
@@ -69,11 +67,20 @@ function emptyDraft(): BulkListingItem {
     errors: [] };
 }
 
-const STATUS_META: Record<ItemStatus, { label: string; colorKey: 'textMuted' | 'warningText' | 'successText' | 'dangerText' }> = {
-  pending: { label: 'Pending', colorKey: 'textMuted' },
-  validating: { label: 'Validating', colorKey: 'warningText' },
-  ready: { label: 'Ready', colorKey: 'successText' },
-  error: { label: 'Error', colorKey: 'dangerText' } };
+const STATUS_COLOR: Record<ItemStatus, 'textMuted' | 'warningText' | 'successText' | 'dangerText'> = {
+  pending: 'textMuted',
+  validating: 'warningText',
+  ready: 'successText',
+  error: 'dangerText' };
+
+function statusLabelFor(status: ItemStatus): string {
+  switch (status) {
+    case 'pending': return t('bulkListing.status.pending');
+    case 'validating': return t('bulkListing.status.validating');
+    case 'ready': return t('bulkListing.status.ready');
+    case 'error': return t('bulkListing.status.error');
+  }
+}
 
 export default function BulkListingScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
@@ -96,7 +103,6 @@ export default function BulkListingScreen({ navigation }: Props) {
   const [pickerMode, setPickerMode] = useState<'Category' | 'Condition' | null>(null);
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState({ done: 0, total: 0 });
-  const [publishResults, setPublishResults] = useState<BulkListingResult[] | null>(null);
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
     title: string;
@@ -105,7 +111,7 @@ export default function BulkListingScreen({ navigation }: Props) {
     cancelLabel: string;
     onConfirm: () => void;
     variant: 'default' | 'danger';
-  }>({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' });
+  }>({ visible: false, title: '', message: '', confirmLabel: t('bulkListing.confirm'), cancelLabel: t('bulkListing.cancel'), onConfirm: () => {}, variant: 'default' });
 
   // Sheet form state (used for both add and edit)
   const [form, setForm] = useState<BulkListingItem>(emptyDraft());
@@ -139,7 +145,7 @@ export default function BulkListingScreen({ navigation }: Props) {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        show('Allow gallery access to add photos.', 'error');
+        show(t('bulkListing.galleryPermission'), 'error');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -152,7 +158,7 @@ export default function BulkListingScreen({ navigation }: Props) {
         setForm((prev) => ({ ...prev, images: [...prev.images, ...uris].slice(0, 10) }));
       }
     } catch {
-      show('Could not open photo picker.', 'error');
+      show(t('bulkListing.pickerFailed'), 'error');
     }
   }, [show]);
 
@@ -180,22 +186,25 @@ export default function BulkListingScreen({ navigation }: Props) {
 
   const validateAll = useCallback(() => {
     haptics.selection();
-    setItems((prev) =>
-      prev.map((it) => {
-        const result = validateBulkListing(it);
-        return { ...it, status: result.valid ? 'ready' : 'error', errors: result.errors };
-      }),
-    );
-    show(errorCount > 0 ? 'Some items need attention.' : 'All items ready to publish.', errorCount > 0 ? 'error' : 'success');
-  }, [show, errorCount]);
+    // Compute the failing count from the validation just run — the
+    // pre-render `errorCount` is stale by one pass and would report the
+    // previous state (e.g. "all ready" while items still fail).
+    const validated = items.map((it) => {
+      const result = validateBulkListing(it);
+      return { ...it, status: (result.valid ? 'ready' : 'error') as BulkListingItem['status'], errors: result.errors };
+    });
+    setItems(validated);
+    const failing = validated.filter((it) => it.status === 'error').length;
+    show(failing > 0 ? t('bulkListing.someNeedAttention') : t('bulkListing.allReady'), failing > 0 ? 'error' : 'success');
+  }, [items, show]);
 
   const publishAll = useCallback(async () => {
     if (!currentUser?.id) {
-      show('Sign in to publish listings.', 'error');
+      show(t('bulkListing.signIn'), 'error');
       return;
     }
     if (isOffline) {
-      show('You are offline. Connect to publish.', 'error');
+      show(t('bulkListing.offline'), 'error');
       return;
     }
     // Validate everything first; only ready items are submitted.
@@ -206,34 +215,55 @@ export default function BulkListingScreen({ navigation }: Props) {
     setItems(validated);
     const ready = validated.filter((it) => it.status === 'ready');
     if (ready.length === 0) {
-      show('Fix validation errors before publishing.', 'error');
+      show(t('bulkListing.fixErrors'), 'error');
       return;
     }
 
     setIsPublishing(true);
-    setPublishResults(null);
     setPublishProgress({ done: 0, total: ready.length });
     try {
       const results = await submitBulkListings(ready, currentUser.id, (done, total) => {
         setPublishProgress({ done, total });
       });
-      setPublishResults(results);
-      const successes = results.filter((r) => r.success).length;
-      const failures = results.length - successes;
+      const succeeded = results.filter((r) => r.success);
+      // A held publish is a real per-item outcome — 'risk_pending' means
+      // "under review", not live. Count it separately so the toast never
+      // claims a held item went live.
+      const held = succeeded.filter((r) => r.status === 'risk_pending').length;
+      const failures = results.length - succeeded.length;
       if (failures === 0) {
-        show(`Published ${successes} listing${successes === 1 ? '' : 's'}.`, 'success');
+        show(
+          held > 0
+            ? t('bulkListing.publishedWithReview', {
+                count: succeeded.length,
+                plural: succeeded.length === 1 ? '' : 's',
+                review: held })
+            : t('bulkListing.publishedCount', {
+                count: succeeded.length,
+                plural: succeeded.length === 1 ? '' : 's' }),
+          'success',
+        );
         haptics.success();
         // Clear published drafts on full success
         setItems([]);
       } else {
-        show(`Published ${successes}, ${failures} failed.`, 'error');
+        show(t('bulkListing.publishedPartial', { successes: succeeded.length, failures }), 'error');
         haptics.error();
-        // Keep failed items so the user can retry; remove successful ones
-        const successTempIds = new Set(results.filter((r) => r.success).map((r) => r.tempId));
-        setItems((prev) => prev.filter((it) => !successTempIds.has(it.tempId)));
+        // Keep failed items so the user can retry; annotate each with the
+        // real per-item error from the receipt instead of a generic note.
+        const resultByTempId = new Map(results.map((r) => [r.tempId, r]));
+        setItems((prev) =>
+          prev
+            .filter((it) => resultByTempId.get(it.tempId)?.success !== true)
+            .map((it) => {
+              const res = resultByTempId.get(it.tempId);
+              return res
+                ? { ...it, status: 'error' as const, errors: [res.error ?? t('bulkListing.publishItemFailed')] }
+                : it;
+            }));
       }
     } catch {
-      show('Publishing failed. Try again.', 'error');
+      show(t('bulkListing.publishFailed'), 'error');
       haptics.error();
     } finally {
       setIsPublishing(false);
@@ -244,14 +274,13 @@ export default function BulkListingScreen({ navigation }: Props) {
     if (items.length === 0) return;
     setConfirmSheet({
       visible: true,
-      title: 'Clear all drafts',
-      message: 'Remove all draft listings from this batch?',
-      confirmLabel: 'Clear',
-      cancelLabel: 'Cancel',
+      title: t('bulkListing.clearTitle'),
+      message: t('bulkListing.clearMessage'),
+      confirmLabel: t('bulkListing.clearLabel'),
+      cancelLabel: t('bulkListing.cancel'),
       onConfirm: () => {
         setItems([]);
         setExpandedId(null);
-        setPublishResults(null);
         haptics.selection();
       },
       variant: 'danger' });
@@ -279,7 +308,7 @@ export default function BulkListingScreen({ navigation }: Props) {
   );
 
   const pickerOptions = pickerMode === 'Category' ? categoryOptions : conditionOptions;
-  const pickerTitle = pickerMode === 'Category' ? 'Select category' : 'Select condition';
+  const pickerTitle = pickerMode === 'Category' ? t('bulkListing.pickerCategory') : t('bulkListing.pickerCondition');
   const pickerSelected = pickerMode === 'Category' ? form.category : form.condition;
 
   const renderHeader = () => {
@@ -292,42 +321,42 @@ export default function BulkListingScreen({ navigation }: Props) {
             onPress={validateAll}
             disabled={isPublishing}
             accessibilityRole="button"
-            accessibilityLabel="Validate all draft listings"
+            accessibilityLabel={t('bulkListing.a11y.validateAll')}
           >
             <AppIcon name="checkmark-done-outline" size={IconSize.sm} color="brand" accessible={false} />
-            <Text style={[styles.bulkActionText, { color: colors.brand }]}>Validate all</Text>
+            <Text style={[styles.bulkActionText, { color: colors.brand }]}>{t('bulkListing.validateAll')}</Text>
           </AnimatedPressable>
           <AnimatedPressable
             style={[styles.bulkAction, { borderColor: colors.border }]}
             onPress={publishAll}
             disabled={!canPublish}
             accessibilityRole="button"
-            accessibilityLabel="Publish all ready listings"
+            accessibilityLabel={t('bulkListing.a11y.publishAll')}
           >
             <AppIcon name="cloud-upload-outline" size={IconSize.sm} color={canPublish ? 'successText' : 'textMuted'} accessible={false} />
-            <Text style={[styles.bulkActionText, { color: canPublish ? colors.successText : colors.textMuted }]}>Publish all</Text>
+            <Text style={[styles.bulkActionText, { color: canPublish ? colors.successText : colors.textMuted }]}>{t('bulkListing.publishAll')}</Text>
           </AnimatedPressable>
           <AnimatedPressable
             style={[styles.bulkAction, { borderColor: colors.dangerBorder }]}
             onPress={clearAll}
             disabled={isPublishing}
             accessibilityRole="button"
-            accessibilityLabel="Clear all draft listings"
+            accessibilityLabel={t('bulkListing.a11y.clearAll')}
           >
             <AppIcon name="trash-outline" size={IconSize.sm} color="dangerText" accessible={false} />
-            <Text style={[styles.bulkActionText, { color: colors.dangerText }]}>Clear all</Text>
+            <Text style={[styles.bulkActionText, { color: colors.dangerText }]}>{t('bulkListing.clearAll')}</Text>
           </AnimatedPressable>
         </View>
         {(readyCount > 0 || errorCount > 0) && (
           <View style={styles.statusSummaryRow}>
             {readyCount > 0 && (
               <Text style={[styles.statusSummaryText, { color: colors.successText }]}>
-                {readyCount} ready
+                {t('bulkListing.readyCount', { count: readyCount })}
               </Text>
             )}
             {errorCount > 0 && (
               <Text style={[styles.statusSummaryText, { color: colors.dangerText }]}>
-                {errorCount} need attention
+                {t('bulkListing.attentionCount', { count: errorCount })}
               </Text>
             )}
           </View>
@@ -340,8 +369,8 @@ export default function BulkListingScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Bulk List"
-          subtitle={items.length > 0 ? `${items.length} draft${items.length === 1 ? '' : 's'}` : undefined}
+          title={t('bulkListing.title')}
+          subtitle={items.length > 0 ? t('bulkListing.draftCount', { count: items.length, plural: items.length === 1 ? '' : 's' }) : undefined}
           onBack={() => navigation.goBack()}
           rightAction={
             <AnimatedPressable
@@ -350,7 +379,7 @@ export default function BulkListingScreen({ navigation }: Props) {
               disabled={isPublishing}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel="Add a new draft listing"
+              accessibilityLabel={t('bulkListing.a11y.addDraft')}
             >
               <AppIcon name="add" size={IconSize.lg} color="brand" accessible={false} />
             </AnimatedPressable>
@@ -364,9 +393,9 @@ export default function BulkListingScreen({ navigation }: Props) {
         <View style={styles.emptyBody}>
           <EmptyState
             icon="layers-outline"
-            title="Add your first item"
-            subtitle="Build a batch of listings, then publish them all at once."
-            ctaLabel="Add item"
+            title={t('bulkListing.emptyTitle')}
+            subtitle={t('bulkListing.emptySubtitle')}
+            ctaLabel={t('bulkListing.emptyCta')}
             onCtaPress={openAddSheet}
           />
         </View>
@@ -390,7 +419,7 @@ export default function BulkListingScreen({ navigation }: Props) {
           <View style={[styles.progressCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <ActivityIndicator size="small" color={colors.brand} />
             <Text style={[styles.progressText, { color: colors.textPrimary }]}>
-              Publishing {publishProgress.done} of {publishProgress.total}…
+              {t('bulkListing.publishing', { done: publishProgress.done, total: publishProgress.total })}
             </Text>
           </View>
         </View>
@@ -471,8 +500,8 @@ const BulkRow = React.memo(function BulkRow({
   onEdit,
   onDelete }: RowProps) {
   const { formatFromFiat, currencyCode } = useFormattedPrice();
-  const meta = STATUS_META[item.status];
-  const statusColor = colors[meta.colorKey];
+  const statusLabel = statusLabelFor(item.status);
+  const statusColor = colors[STATUS_COLOR[item.status]];
   const reducedMotion = useReducedMotion();
   const rotate = useSharedValue(expanded ? 1 : 0);
 
@@ -489,7 +518,7 @@ const BulkRow = React.memo(function BulkRow({
         style={styles.row}
         onPress={onToggleExpand}
         accessibilityRole="button"
-        accessibilityLabel={`Draft ${item.title || 'untitled'}, status ${meta.label}. Tap to expand.`}
+        accessibilityLabel={`${t('bulkListing.rowA11y', { title: item.title || t('bulkListing.untitled'), status: statusLabel })} ${t('bulkListing.tapToExpand')}`}
       >
         {/* Thumbnail */}
         {item.images[0] ? (
@@ -506,11 +535,11 @@ const BulkRow = React.memo(function BulkRow({
             <TextInput
               style={[styles.rowTitleInput, { color: colors.textPrimary }]}
               value={item.title}
-              placeholder="Untitled"
+              placeholder={t('bulkListing.untitled')}
               placeholderTextColor={colors.textMuted}
               onChangeText={onTitleChange}
               numberOfLines={1}
-              accessibilityLabel="Edit draft title"
+              accessibilityLabel={t('bulkListing.a11y.editTitle')}
             />
           </View>
           <View style={styles.rowPriceRow}>
@@ -522,15 +551,15 @@ const BulkRow = React.memo(function BulkRow({
               placeholderTextColor={colors.textMuted}
               keyboardType="decimal-pad"
               onChangeText={onPriceChange}
-              accessibilityLabel="Edit draft price"
+              accessibilityLabel={t('bulkListing.a11y.editPrice')}
             />
           </View>
           <View style={styles.rowStatusRow}>
             <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-            <Text style={[styles.statusText, { color: statusColor }]}>{meta.label}</Text>
+            <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
             {item.images.length > 0 && (
               <Text style={[styles.metaText, { color: colors.textMuted }]}>
-                {item.images.length} photo{item.images.length === 1 ? '' : 's'}
+                {t('bulkListing.photoCount', { count: item.images.length, plural: item.images.length === 1 ? '' : 's' })}
               </Text>
             )}
           </View>
@@ -559,14 +588,14 @@ const BulkRow = React.memo(function BulkRow({
                 {item.category}
               </Text>
             ) : (
-              <Text style={[styles.expandedMetaText, { color: colors.textMuted }]}>No category</Text>
+              <Text style={[styles.expandedMetaText, { color: colors.textMuted }]}>{t('bulkListing.noCategory')}</Text>
             )}
             {item.condition ? (
               <Text style={[styles.expandedMetaText, { color: colors.textSecondary }]}>
                 {item.condition}
               </Text>
             ) : (
-              <Text style={[styles.expandedMetaText, { color: colors.textMuted }]}>No condition</Text>
+              <Text style={[styles.expandedMetaText, { color: colors.textMuted }]}>{t('bulkListing.noCondition')}</Text>
             )}
           </View>
           {item.description ? (
@@ -575,15 +604,15 @@ const BulkRow = React.memo(function BulkRow({
             </Text>
           ) : null}
           <View style={styles.expandedActions}>
-            <AppButton title="Edit" variant="secondary" size="sm" onPress={onEdit} hapticFeedback="light" />
+            <AppButton title={t('bulkListing.edit')} variant="secondary" size="sm" onPress={onEdit} hapticFeedback="light" />
             <AppButton
-              title="Delete"
+              title={t('bulkListing.delete')}
               variant="ghost"
               size="sm"
               onPress={onDelete}
               titleStyle={{ color: colors.dangerText }}
               hapticFeedback="medium"
-              accessibilityLabel="Delete this draft"
+              accessibilityLabel={t('bulkListing.a11y.deleteDraft')}
             />
           </View>
         </View>
@@ -626,7 +655,7 @@ function DraftForm({
   return (
     <View style={styles.formWrap}>
       <Text style={[styles.formTitle, { color: colors.textPrimary }]}>
-        {isEditing ? 'Edit draft' : 'New draft'}
+        {isEditing ? t('bulkListing.editDraft') : t('bulkListing.newDraft')}
       </Text>
 
       {/* Photos */}
@@ -639,7 +668,7 @@ function DraftForm({
                 style={[styles.photoRemove, { backgroundColor: colors.danger }]}
                 onPress={() => onRemovePhoto(i)}
                 accessibilityRole="button"
-                accessibilityLabel="Remove photo"
+                accessibilityLabel={t('bulkListing.a11y.removePhoto')}
               >
                 <AppIcon name="close" size={IconSize.micro} color="textInverse" accessible={false} />
               </AnimatedPressable>
@@ -650,28 +679,28 @@ function DraftForm({
               style={[styles.photoAdd, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
               onPress={onPickPhotos}
               accessibilityRole="button"
-              accessibilityLabel="Add photos"
+              accessibilityLabel={t('bulkListing.a11y.addPhotos')}
             >
               <AppIcon name="camera-outline" size={IconSize.md} color="brand" accessible={false} />
-              <Text style={[styles.photoAddText, { color: colors.brand }]}>Add</Text>
+              <Text style={[styles.photoAddText, { color: colors.brand }]}>{t('bulkListing.add')}</Text>
             </AnimatedPressable>
           )}
         </View>
       </View>
 
       <AppInput
-        label="Title"
+        label={t('bulkListing.field.title')}
         value={form.title}
         onChangeText={(text) => setForm((prev) => ({ ...prev, title: text }))}
-        placeholder="e.g. Nike Tech Fleece Hoodie"
+        placeholder={t('bulkListing.field.titlePlaceholder')}
         containerStyle={styles.field}
       />
 
       <AppInput
-        label="Description"
+        label={t('bulkListing.field.description')}
         value={form.description}
         onChangeText={(text) => setForm((prev) => ({ ...prev, description: text }))}
-        placeholder="Condition details, fit, flaws…"
+        placeholder={t('bulkListing.field.descPlaceholder')}
         multiline
         containerStyle={styles.field}
         inputStyle={{ minHeight: Space.xxl + Space.xxl }}
@@ -679,7 +708,7 @@ function DraftForm({
 
       <View style={styles.fieldRow}>
         <AppInput
-          label={`Price (${currencyCode})`}
+          label={t('bulkListing.field.price', { code: currencyCode })}
           value={form.price > 0 ? String(form.price) : ''}
           onChangeText={(text) => {
             const numeric = parseFloat(text.replace(/[^0-9.]/g, ''));
@@ -691,10 +720,10 @@ function DraftForm({
           containerStyle={[styles.field, { flex: 1 }]}
         />
         <AppInput
-          label="Brand"
+          label={t('bulkListing.field.brand')}
           value={form.brand ?? ''}
           onChangeText={(text) => setForm((prev) => ({ ...prev, brand: text }))}
-          placeholder="Optional"
+          placeholder={t('bulkListing.field.optional')}
           containerStyle={[styles.field, { flex: 1 }]}
         />
       </View>
@@ -704,12 +733,12 @@ function DraftForm({
           style={[styles.pickerField, { borderColor: colors.border, backgroundColor: colors.input }]}
           onPress={() => onOpenPicker('Category')}
           accessibilityRole="button"
-          accessibilityLabel="Select category"
+          accessibilityLabel={t('bulkListing.a11y.selectCategory')}
         >
-          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>Category</Text>
+          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>{t('bulkListing.field.category')}</Text>
           <View style={styles.pickerValueRow}>
             <Text style={[styles.pickerValue, { color: form.category ? colors.textPrimary : colors.textMuted }]}>
-              {form.category || 'Select…'}
+              {form.category || t('bulkListing.select')}
             </Text>
             <AppIcon name="chevron-down" size={IconSize.sm} color="textMuted" accessible={false} />
           </View>
@@ -718,12 +747,12 @@ function DraftForm({
           style={[styles.pickerField, { borderColor: colors.border, backgroundColor: colors.input }]}
           onPress={() => onOpenPicker('Condition')}
           accessibilityRole="button"
-          accessibilityLabel="Select condition"
+          accessibilityLabel={t('bulkListing.a11y.selectCondition')}
         >
-          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>Condition</Text>
+          <Text style={[styles.pickerLabel, { color: colors.textSecondary }]}>{t('bulkListing.field.condition')}</Text>
           <View style={styles.pickerValueRow}>
             <Text style={[styles.pickerValue, { color: form.condition ? colors.textPrimary : colors.textMuted }]}>
-              {form.condition || 'Select…'}
+              {form.condition || t('bulkListing.select')}
             </Text>
             <AppIcon name="chevron-down" size={IconSize.sm} color="textMuted" accessible={false} />
           </View>
@@ -731,10 +760,10 @@ function DraftForm({
       </View>
 
       <AppInput
-        label="Size"
+        label={t('bulkListing.field.size')}
         value={form.size ?? ''}
         onChangeText={(text) => setForm((prev) => ({ ...prev, size: text }))}
-        placeholder="Optional"
+        placeholder={t('bulkListing.field.optional')}
         containerStyle={styles.field}
       />
 
@@ -749,9 +778,9 @@ function DraftForm({
       )}
 
       <View style={styles.formActions}>
-        <AppButton title="Cancel" variant="ghost" size="md" onPress={onCancel} style={{ flex: 1 }} />
+        <AppButton title={t('bulkListing.cancel')} variant="ghost" size="md" onPress={onCancel} style={{ flex: 1 }} />
         <AppButton
-          title={isEditing ? 'Save changes' : 'Add to batch'}
+          title={isEditing ? t('bulkListing.saveChanges') : t('bulkListing.addToBatch')}
           variant="primary"
           size="md"
           onPress={onSave}
@@ -800,7 +829,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.sm,
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     bulkActionText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily },
@@ -963,7 +992,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: Space.sm + 2,
       paddingVertical: Space.sm,
       gap: Space.xs / 2,
-      minHeight: Control.hit + Space.sm,
+      minHeight: Control.row + Space.sm,
       justifyContent: 'center' },
     pickerLabel: {
       fontSize: TypographyV2.meta.size,

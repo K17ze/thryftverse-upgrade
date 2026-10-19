@@ -58,27 +58,30 @@ const PRIMITIVE_FILES = new Set([
 ]);
 
 // ─── Optical size system ─────────────────────────────────────────────────────
-// IconSize (theme/iconTokens.ts): micro:12 xs:14 sm:16 md:20 lg:24 xl:28 hero:32 display:48
+// IconSize (theme/iconTokens.ts): micro:12 xs:14 sm:16 compact:18 md:20 standard:22 lg:24 xl:28 hero:32 xxl:40 display:48
 // IconGrammar (theme/designTokens.ts): badge:12 metadata:16 standard:22 hero:28
 const ICON_SIZE_TOKENS = new Map([
   [12, 'IconSize.micro / IconGrammar.badge'],
   [14, 'IconSize.xs'],
   [16, 'IconSize.sm / IconGrammar.metadata'],
+  [18, 'IconSize.compact'],
   [20, 'IconSize.md'],
-  [22, 'IconGrammar.standard'],
+  [22, 'IconSize.standard / IconGrammar.standard'],
   [24, 'IconSize.lg'],
   [28, 'IconSize.xl / IconGrammar.hero'],
   [32, 'IconSize.hero'],
+  [40, 'IconSize.xxl'],
   [48, 'IconSize.display'],
 ]);
 
 // Declared optical bands — a numeric size is "off-band" when no band owns it.
 // badge 12–14 + metadata 14–18 merge to 12–18; standard 20–24; hero 28–32;
-// display 48 exactly.
+// state 40 exactly; display 48 exactly.
 const OPTICAL_BANDS = [
   { min: 12, max: 18, label: 'badge/metadata' },
   { min: 20, max: 24, label: 'standard' },
   { min: 28, max: 32, label: 'hero' },
+  { min: 40, max: 40, label: 'state' },
   { min: 48, max: 48, label: 'display' },
 ];
 

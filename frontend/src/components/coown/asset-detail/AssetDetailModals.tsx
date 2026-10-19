@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, ScrollView, Linking } from 'react-na
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { IconSize } from '../../../theme/iconTokens';
 import { AppIcon } from '../../common/AppIcon';
-import { Space, PressScale, Control } from '../../../theme/designTokens';
+import { Space, PressScale, Control, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { BottomSheet } from '../../BottomSheet';
 import { FullscreenMediaViewer } from '../../product';
@@ -211,7 +211,7 @@ export const AssetDetailModals = React.memo(function AssetDetailModals({
           </Text>
           <Pressable
             onPress={() => onCloseSheet('riskDisclosure')}
-            hitSlop={12}
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
             style={({ pressed }) => [styles.sheetCloseTarget, pressed && { opacity: 0.85, transform: [{ scale: PressScale.gentle }] }]}
             accessibilityLabel="Close risk disclosure"
             accessibilityRole="button"
@@ -248,7 +248,7 @@ export const AssetDetailModals = React.memo(function AssetDetailModals({
           </Text>
           <Pressable
             onPress={() => onCloseSheet('dossier')}
-            hitSlop={12}
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
             style={({ pressed }) => [styles.sheetCloseTarget, pressed && { opacity: 0.85, transform: [{ scale: PressScale.gentle }] }]}
             accessibilityLabel="Close asset dossier"
             accessibilityRole="button"
@@ -280,7 +280,7 @@ export const AssetDetailModals = React.memo(function AssetDetailModals({
           </Text>
           <Pressable
             onPress={() => onCloseSheet('prospectus')}
-            hitSlop={12}
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
             style={({ pressed }) => [styles.sheetCloseTarget, pressed && { opacity: 0.85, transform: [{ scale: PressScale.gentle }] }]}
             accessibilityLabel="Close asset prospectus"
             accessibilityRole="button"
@@ -471,7 +471,7 @@ function CoOwnAssetDossierSheetContent({
             <Pressable
               key={idx}
               onPress={() => void Linking.openURL(doc.url)}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconSize.micro)}
               style={({ pressed }) => [dossierStyles.docChip, pressed && { opacity: 0.7 }]}
               accessibilityRole="link"
               accessibilityLabel={doc.accessibilityLabel}
@@ -583,7 +583,7 @@ function CoOwnAssetDossierSheetContent({
       {onOpenProspectus ? (
         <Pressable
           onPress={onOpenProspectus}
-          hitSlop={8}
+          hitSlop={HitSlop.around(IconSize.xs)}
           style={({ pressed }) => [dossierStyles.diligenceLink, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
           accessibilityLabel="View asset prospectus"
@@ -598,7 +598,7 @@ function CoOwnAssetDossierSheetContent({
       {/* Risk disclosure row — opens the risk disclosure sheet */}
       <Pressable
         onPress={onOpenRiskDisclosure}
-        hitSlop={8}
+        hitSlop={HitSlop.around(IconSize.xs)}
         style={({ pressed }) => [dossierStyles.diligenceLink, pressed && { opacity: 0.7 }]}
         accessibilityRole="button"
         accessibilityLabel="Open risk disclosure"
@@ -612,7 +612,7 @@ function CoOwnAssetDossierSheetContent({
       {/* Full due diligence link — navigates to the due diligence screen */}
       <Pressable
         onPress={onOpenDiligence}
-        hitSlop={8}
+        hitSlop={HitSlop.around(IconSize.xs)}
         style={({ pressed }) => [dossierStyles.diligenceLink, pressed && { opacity: 0.7 }]}
         accessibilityRole="button"
         accessibilityLabel="Open full due diligence"

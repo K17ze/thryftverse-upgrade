@@ -1,9 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 interface PaymentDeadlineCountdown {
   text: string;
@@ -45,7 +46,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Reserve not met"
       >
-        <Ionicons name="information-circle-outline" size={16} color={colors.warningText} />
+        <AppIcon name="information-circle-outline" size={IconSize.sm} color="warningText" />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={2}
@@ -72,9 +73,9 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel={`Payment deadline: ${paymentDeadlineCountdown.text}`}
       >
-        <Ionicons
+        <AppIcon
           name="time-outline"
-          size={16}
+          size={IconSize.sm}
           color={isUrgent ? colors.textInverse : colors.warningText}
         />
         <Text
@@ -100,7 +101,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Awaiting buyer payment"
       >
-        <Ionicons name="time-outline" size={16} color={colors.warningText} />
+        <AppIcon name="time-outline" size={IconSize.sm} color="warningText" />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={1}
@@ -118,7 +119,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Payment expired"
       >
-        <Ionicons name="information-circle-outline" size={16} color={colors.warningText} />
+        <AppIcon name="information-circle-outline" size={IconSize.sm} color="warningText" />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={1}
@@ -136,7 +137,7 @@ export function AuctionPostEndBanners({
         accessibilityLiveRegion="polite"
         accessibilityLabel="Second chance available"
       >
-        <Ionicons name="gift-outline" size={16} color={colors.warningText} />
+        <AppIcon name="gift-outline" size={IconSize.sm} color="warningText" />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary }]}
           numberOfLines={2}

@@ -10,17 +10,32 @@ import { TypographyV2 } from '../../theme/typography.v2';
  * the masonry grid's `horizontalPadding` AND for every content rail on the
  * discovery surface: first chips, rail cards, section titles and meta lines
  * all align to this one 8pt rail instead of stacking a wider text margin.
+ *
+ * Evidence (Pinterest base.apk, `dimen/pin_grid_cell_outer_margin`): the
+ * packaged outer margin is 7dp — the nearest point on our 4pt scale is 8,
+ * and 8 keeps every discovery rail on one token line.
  */
 export const DISCOVERY_GRID_PADDING = Space.sm;
 
 /**
+ * Inter-brick spacing of the masonry canvas.
+ *
+ * Evidence (Pinterest base.apk, `dimen/pin_grid_cell_margin`): 9dp on the
+ * default configuration (12dp @ sw600dp). This is the gutter between two
+ * neighbouring tiles AND the vertical rhythm between rows — the value the
+ * grid's `gap` prop defaults to, kept here so every consumer derives from
+ * one measured source instead of its own approximation.
+ */
+export const DISCOVERY_GRID_GAP = 9;
+
+/**
  * Horizontal inset the masonry grid applies around its content container —
- * `horizontalPadding − gap/2` for the grid's default geometry (= 5pt).
+ * `horizontalPadding − gap/2` for the grid's default geometry (= 3.5pt).
  * Header modules opt out with the negative of this value so media can bleed
  * to the screen edge while their inner DISCOVERY_GRID_PADDING padding keeps
  * first children on the same 8pt rail as the tiles below.
  */
-export const DISCOVERY_GRID_INSET = DISCOVERY_GRID_PADDING - (Space.xs + 2) / 2;
+export const DISCOVERY_GRID_INSET = DISCOVERY_GRID_PADDING - DISCOVERY_GRID_GAP / 2;
 
 /**
  * Shared stylesheet for the UnifiedDiscovery surface — used by the screen
@@ -145,28 +160,13 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       color: colors.scrimTextSecondary,
       fontFamily: FontFamily.regular,
       fontSize: TypographyV2.meta.size },
-    // Collections rail — one quiet header marks the content-type change;
-    // the cards already carry theme + title + curator, so nothing else is
-    // labelled.
-    collectionsSection: {
-      marginTop: Space.lg },
-    sectionTitle: {
-      paddingHorizontal: DISCOVERY_GRID_PADDING,
-      fontSize: TypographyV2.sectionTitle.size,
-      lineHeight: TypographyV2.sectionTitle.lineHeight,
-      letterSpacing: TypographyV2.sectionTitle.letterSpacing,
-      fontFamily: FontFamily.semibold,
-      color: colors.textPrimary,
-      marginBottom: Space.sm },
-    railContent: {
-      paddingHorizontal: DISCOVERY_GRID_PADDING },
     // Breathing room between the last header module and the first tiles —
     // one 8pt beat, matching the tile edge margin and the chips→hero gap.
     feedStartSpace: {
       height: Space.sm },
-    // Skeleton — MasonrySkeleton owns its own horizontal padding AND top
-    // rhythm (its category bar carries the same paddingTop as the real bar),
-    // so the wrapper adds no band of its own.
+    // Skeleton — the real chip bar mounts above MasonrySkeleton so resolving
+    // content only fills the media area; the skeleton owns its own grid
+    // padding, so the wrapper adds no band of its own.
     skeletonWrap: {
       flex: 1 },
     // Search results
@@ -205,7 +205,7 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
       justifyContent: 'center',
       paddingHorizontal: Space.sm,
       minWidth: Control.hit,
-      minHeight: 44 },
+      minHeight: Control.row },
     // Results meta — quiet count + retrieval-fallback note above the grid.
     // Meta size, muted ink; the grid is the dominant object, not the label.
     resultsMetaWrap: {
@@ -225,10 +225,10 @@ export function createUnifiedDiscoveryStyles(colors: ThemeColors) {
     filterTrigger: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: Space.xs,
       paddingVertical: Space.sm + 2,
       paddingLeft: DISCOVERY_GRID_PADDING,
-      minHeight: 44 },
+      minHeight: Control.row },
     filterTriggerText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.medium,

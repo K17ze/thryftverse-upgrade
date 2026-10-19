@@ -487,7 +487,7 @@ describe('P1-1 — useDiscoveryContent request identity', () => {
     expect(discovery.looks[0]?.id).toBe('look-new');
     expect(discovery.posters[0]?.id).toBe('poster-new');
     expect(discovery.staleModules).toEqual([]);
-    expect(discovery.discoveryError).toBeNull();
+    expect(discovery.discoveryFailed).toBe(false);
 
     act(() => { renderer.unmount(); });
   });
@@ -519,7 +519,7 @@ describe('P1-1 — useDiscoveryContent request identity', () => {
     });
     expect(discovery.staleModules).toEqual([]);
     expect(discovery.looks[0]?.id).toBe('look-new');
-    expect(discovery.discoveryError).toBeNull();
+    expect(discovery.discoveryFailed).toBe(false);
 
     act(() => { renderer.unmount(); });
   });
@@ -1099,32 +1099,45 @@ describe('P2 — LiveShoppingHomeScreen request identity', () => {
   it('a stale load resolving last cannot overwrite a fresher summary', async () => {
     const dA = deferred<any>();
     const dB = deferred<any>();
+    const dC = deferred<any>();
     fetchLiveSessionsMock
       .mockImplementationOnce(() => dA.promise)
-      .mockImplementationOnce(() => dB.promise);
+      .mockImplementationOnce(() => dB.promise)
+      .mockImplementationOnce(() => dC.promise);
 
     const renderer = await mount(<LiveShoppingHomeScreen />);
-    // Mount load A in flight — pull-to-refresh issues load B. The
-    // RefreshControl is an element prop on the mocked ScrollView, not a
-    // rendered child, so it is read off the ScrollView's props.
+    // The RefreshControl lives on the populated-state FlashList — it does
+    // not exist during the mount load's skeleton. Resolve the mount load
+    // first, then drive refreshes through the list host that carries the
+    // refreshControl prop.
+    await act(async () => {
+      dA.resolve({ sessions: [{ id: 'seed', status: 'live', title: 'Seed' }] });
+      await Promise.resolve();
+    });
     const refreshControl = () =>
-      (findHost(renderer, 'ScrollView')[0].props.refreshControl as React.ReactElement)
+      (renderer.root.findAll((n) => n.props?.refreshControl != null)[0]
+        .props.refreshControl as React.ReactElement)
         .props as { onRefresh: () => void; refreshing: boolean };
+
+    // Refresh B, then refresh C while B is still in flight.
     await act(async () => {
       refreshControl().onRefresh();
     });
-    expect(fetchLiveSessionsMock).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      refreshControl().onRefresh();
+    });
+    expect(fetchLiveSessionsMock).toHaveBeenCalledTimes(3);
 
     // Newer load lands first.
     await act(async () => {
-      dB.resolve({ sessions: [{ id: 'fresh', status: 'live', title: 'Fresh show' }] });
+      dC.resolve({ sessions: [{ id: 'fresh', status: 'live', title: 'Fresh show' }] });
       await Promise.resolve();
     });
     expect(hasText(renderer, 'LIVE-CARD fresh')).toBe(true);
 
     // Older load resolves last — pre-repair it overwrote summary wholesale.
     await act(async () => {
-      dA.resolve({ sessions: [{ id: 'stale', status: 'live', title: 'Stale show' }] });
+      dB.resolve({ sessions: [{ id: 'stale', status: 'live', title: 'Stale show' }] });
       await Promise.resolve();
     });
     expect(hasText(renderer, 'LIVE-CARD fresh')).toBe(true);
@@ -1136,14 +1149,26 @@ describe('P2 — LiveShoppingHomeScreen request identity', () => {
   it('a stale finisher does not clear refreshing while a newer load runs', async () => {
     const dA = deferred<any>();
     const dB = deferred<any>();
+    const dC = deferred<any>();
     fetchLiveSessionsMock
       .mockImplementationOnce(() => dA.promise)
-      .mockImplementationOnce(() => dB.promise);
+      .mockImplementationOnce(() => dB.promise)
+      .mockImplementationOnce(() => dC.promise);
 
     const renderer = await mount(<LiveShoppingHomeScreen />);
+    await act(async () => {
+      dA.resolve({ sessions: [{ id: 'seed', status: 'live', title: 'Seed' }] });
+      await Promise.resolve();
+    });
     const refreshControl = () =>
-      (findHost(renderer, 'ScrollView')[0].props.refreshControl as React.ReactElement)
+      (renderer.root.findAll((n) => n.props?.refreshControl != null)[0]
+        .props.refreshControl as React.ReactElement)
         .props as { onRefresh: () => void; refreshing: boolean };
+
+    // Refresh B, then refresh C while B is still in flight.
+    await act(async () => {
+      refreshControl().onRefresh();
+    });
     await act(async () => {
       refreshControl().onRefresh();
     });
@@ -1152,7 +1177,7 @@ describe('P2 — LiveShoppingHomeScreen request identity', () => {
     // OLDER load finishes first — its finally must not clear the pending
     // flag the newer load still owns.
     await act(async () => {
-      dA.resolve({ sessions: [{ id: 'stale', status: 'live', title: 'Stale' }] });
+      dB.resolve({ sessions: [{ id: 'stale', status: 'live', title: 'Stale' }] });
       await Promise.resolve();
     });
     expect(refreshControl().refreshing).toBe(true);
@@ -1160,7 +1185,7 @@ describe('P2 — LiveShoppingHomeScreen request identity', () => {
     expect(hasText(renderer, 'LIVE-CARD stale')).toBe(false);
 
     await act(async () => {
-      dB.resolve({ sessions: [{ id: 'fresh', status: 'live', title: 'Fresh' }] });
+      dC.resolve({ sessions: [{ id: 'fresh', status: 'live', title: 'Fresh' }] });
       await Promise.resolve();
     });
     expect(refreshControl().refreshing).toBe(false);

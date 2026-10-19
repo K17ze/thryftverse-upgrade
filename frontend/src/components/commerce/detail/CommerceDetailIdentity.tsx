@@ -52,8 +52,10 @@ export interface CommerceDetailIdentityProps {
   discountBadge?: string;
   /** One secondary truth line (e.g. "Original £120" or "5 bids"). */
   secondaryLine?: string;
-  /** Optional compact interest signal (e.g. "23 watching"). */
-  interestSignal?: string;
+  // There is no `interestSignal` here. An engagement line is built by the
+  // surface that holds the evidence (itemDetailDerived → socialProofLine) and
+  // states what it counted; an unlabelled "23 watching" string passed into a
+  // presentational block is the shape that count got fabricated in.
   /** Optional small family chip rendered inline with the eyebrow. */
   familyChip?: React.ReactNode;
   /** Optional single quiet trust row (e.g. seller verification) rendered
@@ -77,7 +79,6 @@ export function CommerceDetailIdentity({
   originalValue,
   discountBadge,
   secondaryLine,
-  interestSignal,
   familyChip,
   trustSlot,
   family = 'direct',
@@ -189,19 +190,6 @@ export function CommerceDetailIdentity({
           numberOfLines={1}
         >
           {secondaryLine}
-        </Text>
-      ) : null}
-
-      {interestSignal ? (
-        <Text
-          style={[
-            styles.interest,
-            isMedia && styles.interestMedia,
-            { color: isMedia ? colors.scrimTextSecondary : colors.textMuted },
-          ]}
-          numberOfLines={1}
-        >
-          {interestSignal}
         </Text>
       ) : null}
 
@@ -348,16 +336,4 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: FontFamily.medium,
     textShadowColor: colors.shadow,
     textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 6 },
-  // Interest signal sits on its own line below the value row — a
-  // quiet metadata line, not a third member of the value cluster.
-  interest: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: Space.xs },
-  interestMedia: {
-    fontFamily: FontFamily.medium,
-    textShadowColor: colors.shadow,
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 5 } });
+    textShadowRadius: 6 } });

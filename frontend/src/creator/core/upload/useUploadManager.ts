@@ -265,9 +265,13 @@ export function useUploadManager(projectId?: string): UseUploadManagerResult {
     : { bytesPerSecond: undefined, etaSeconds: undefined };
 
   const isProjectComplete = useMemo(
-    () =>
-      filteredJobs.length > 0 &&
-      filteredJobs.every((j) => j.status === 'completed'),
+    () => {
+      // A cancelled row that survived a failed removal is terminal —
+      // dropped work, not pending work.
+      const pending = filteredJobs.filter((j) => j.status !== 'cancelled');
+      return pending.length > 0
+        && pending.every((j) => j.status === 'completed');
+    },
     [filteredJobs],
   );
 

@@ -1,16 +1,23 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { formatCountdownSentence } from '../../utils/auctionDetailLogic';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+import { formatCountdownSentence, type AuctionExtensionState } from '../../utils/auctionDetailLogic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   isLive: boolean;
   liveMsToEnd: number;
   isUpcoming: boolean;
   liveMsToStart: number;
+  /** Anti-sniping state — 'may_extend' while a bid inside the trigger
+   *  window would push the close, 'extended' once a committed bid
+   *  already has. Renders a quiet suffix on the live countdown; no
+   *  extra chrome. */
+  extensionState?: AuctionExtensionState;
 }
 
 /**
@@ -19,11 +26,18 @@ interface Props {
  * remaining (urgency). Shows the server-authoritative countdown so
  * the user always knows the time state without scrolling.
  */
-export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToStart }: Props) {
+export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToStart, extensionState = 'none' }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
 
   if (isLive && liveMsToEnd > 0) {
     const isUrgent = liveMsToEnd < 60 * 60 * 1000;
+    const extensionLabel =
+      extensionState === 'extended'
+        ? t('auction.extended')
+        : extensionState === 'may_extend'
+          ? t('auction.mayExtend')
+          : null;
     return (
       <View
         style={[
@@ -34,11 +48,20 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
           },
         ]}
         accessibilityLiveRegion="polite"
-        accessibilityLabel={`Time remaining: ${formatCountdownSentence(liveMsToEnd)}`}
+        accessibilityLabel={
+          extensionLabel
+            ? t('auction.timeRemainingExtendedA11y', {
+              remaining: formatCountdownSentence(liveMsToEnd),
+              state: extensionLabel,
+            })
+            : t('auction.timeRemainingA11y', {
+              remaining: formatCountdownSentence(liveMsToEnd),
+            })
+        }
       >
-        <Ionicons
+        <AppIcon
           name="time-outline"
-          size={16}
+          size={IconSize.sm}
           color={isUrgent ? colors.textInverse : colors.textSecondary}
         />
         <Text
@@ -53,6 +76,17 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
         >
           {`Ends in ${formatCountdownSentence(liveMsToEnd)}`}
         </Text>
+        {extensionLabel && (
+          <Text
+            style={[
+              styles.countdownBarSuffix,
+              { color: isUrgent ? colors.textInverse : colors.textSecondary },
+            ]}
+            numberOfLines={1}
+          >
+            {extensionLabel}
+          </Text>
+        )}
         {isUrgent && (
           <View style={[styles.countdownBarUrgencyDot, { backgroundColor: colors.textInverse }]} />
         )}
@@ -65,9 +99,9 @@ export function AuctionCountdownBar({ isLive, liveMsToEnd, isUpcoming, liveMsToS
       <View
         style={[styles.countdownBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}
         accessibilityLiveRegion="polite"
-        accessibilityLabel={`Starts in: ${formatCountdownSentence(liveMsToStart)}`}
+        accessibilityLabel={t('auction.startsInA11y', { remaining: formatCountdownSentence(liveMsToStart) })}
       >
-        <Ionicons name="time-outline" size={16} color={colors.brand} />
+        <AppIcon name="time-outline" size={IconSize.sm} color="brand" />
         <Text
           style={[styles.countdownBarText, { color: colors.textPrimary, fontVariant: ['tabular-nums'] as any }]}
           numberOfLines={1}
@@ -101,5 +135,11 @@ const styles = StyleSheet.create({
     width: Space.xs + 2,
     height: Space.xs + 2,
     borderRadius: (Space.xs + 2) / 2,
+  },
+  countdownBarSuffix: {
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: FontFamily.regular,
+    flexShrink: 0,
   },
 });

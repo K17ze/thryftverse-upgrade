@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: Control.hit / 2,
+    minHeight: Control.row / 2,
   },
   heading: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   showAll: {
     marginTop: Space.xs,
     alignSelf: 'flex-start',
-    minHeight: Control.hit / 2,
+    minHeight: Control.row / 2,
     justifyContent: 'center',
   },
   showAllText: {

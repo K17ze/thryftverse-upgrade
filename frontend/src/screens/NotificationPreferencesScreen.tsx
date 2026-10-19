@@ -39,7 +39,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform, Linking, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
+import { Control } from '../theme/designTokens';
 import * as Notifications from 'expo-notifications';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -61,6 +62,7 @@ import {
   updateNotificationPreferences,
   type NotificationPreviewPolicy } from '../services/notificationsApi';
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Space, Radius, Typography } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { formatHour } from '../utils/timeFormat';
@@ -75,14 +77,11 @@ const PAUSED_MIX_KEY = '@thryftverse/notif_prefs_paused_mix';
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => i);
 const HOUR_LABELS = HOUR_OPTIONS.map((h) => formatHour(h));
 
-const PREVIEW_POLICY_LABELS: Record<NotificationPreviewPolicy, string> = {
-  full: 'Show content',
-  sender_only: 'Sender only',
-  hidden: 'Hidden' };
 const PREVIEW_POLICY_ORDER: NotificationPreviewPolicy[] = ['full', 'sender_only', 'hidden'];
 
 export default function NotificationPreferencesScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const haptic = useHaptic();
   const { show } = useToast();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -191,9 +190,9 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
     }).catch(() => {
       setPreviewPolicy(previous);
       AsyncStorage.setItem(SHOW_PREVIEW_KEY, previous).catch(() => {});
-      show('Failed to update preview setting. Try again.', 'error');
+      show(t('prefs.toasts.previewFailed'), 'error');
     });
-  }, [haptic, previewPolicy, toggles, show]);
+  }, [haptic, previewPolicy, toggles, show, t]);
 
   // Quiet hours — user-level on the server so every device honours the
   // same DND window. Local state applies instantly; failure rolls back.
@@ -214,10 +213,10 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
         });
       } catch {
         setQuietHours(previous);
-        show('Failed to update quiet hours. Try again.', 'error');
+        show(t('prefs.toasts.quietFailed'), 'error');
       }
     },
-    [quietHours, toggles, setQuietHours, show]
+    [quietHours, toggles, setQuietHours, show, t]
   );
 
   const masterOn = enabledCount > 0;
@@ -247,7 +246,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
         }
         pausedMixRef.current = null;
         AsyncStorage.removeItem(PAUSED_MIX_KEY).catch(() => {});
-        show('Failed to update push preferences. Try again.', 'error');
+        show(t('prefs.toasts.pushFailed'), 'error');
       }
       return;
     }
@@ -271,7 +270,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
       }
       pausedMixRef.current = snapshot;
       if (snapshot) AsyncStorage.setItem(PAUSED_MIX_KEY, JSON.stringify(snapshot)).catch(() => {});
-      show('Failed to update push preferences. Try again.', 'error');
+      show(t('prefs.toasts.pushFailed'), 'error');
     }
   };
 
@@ -285,7 +284,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
     } catch {
       // Rollback on failure
       setPushNotificationToggle(key, !nextEnabled);
-      show('Failed to update preference. Try again.', 'error');
+      show(t('prefs.toasts.prefFailed'), 'error');
     } finally {
       setSyncingKeys((prev) => {
         const next = new Set(prev);
@@ -300,18 +299,18 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
     try {
       const { status } = await Notifications.getPermissionsAsync();
       if (status !== 'granted') {
-        show('Enable push notifications to test them.', 'error');
+        show(t('prefs.toasts.enableToTest'), 'error');
         return;
       }
       // Exercise the real pipeline (queue → Expo → device) — a local
       // scheduled notification proves nothing about server delivery.
       await sendTestPushNotification({
-        title: 'Test notification',
-        body: 'Your notification settings are working correctly.',
+        title: t('prefs.toasts.testTitle'),
+        body: t('prefs.toasts.testBody'),
       });
-      show('Test push sent — it should arrive shortly.', 'success');
+      show(t('prefs.toasts.testSent'), 'success');
     } catch {
-      show('Could not send test notification.', 'error');
+      show(t('prefs.toasts.testFailed'), 'error');
     }
   };
 
@@ -319,7 +318,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Notifications"
+          title={t('screen.title')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -329,31 +328,31 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
         <View
           style={[styles.permissionBanner, { backgroundColor: colors.surfaceAlt }]}
           accessibilityRole="alert"
-          accessibilityLabel="Push notifications blocked by device settings"
+          accessibilityLabel={t('prefs.blockedA11y')}
         >
-          <Ionicons name="notifications-off-outline" size={18} color={colors.dangerText} />
+          <AppIcon name="notifications-off-outline" size={Control.iconCompact} color="dangerText" />
           <Text style={[styles.permissionBannerText, { color: colors.textSecondary }]}>
-            Push is blocked by device settings.
+            {t('prefs.blocked')}
           </Text>
           <AnimatedPressable
             scaleValue={0.98}
             hapticFeedback="light"
             onPress={() => Linking.openSettings()}
             accessibilityRole="button"
-            accessibilityLabel="Open device settings"
+            accessibilityLabel={t('prefs.openSettingsA11y')}
             hitSlop={8}
           >
-            <Text style={[styles.permissionBannerAction, { color: colors.brand }]}>Open settings</Text>
+            <Text style={[styles.permissionBannerAction, { color: colors.brand }]}>{t('prefs.openSettings')}</Text>
           </AnimatedPressable>
         </View>
       )}
 
       {/* ── Master toggle — a pause/resume, not a category reset ── */}
-        <SettingsSection title="Delivery" noCard>
+        <SettingsSection title={t('prefs.delivery')} noCard>
           <SettingsRow
             icon="notifications-outline"
-            title="Push notifications"
-            subtitle={masterOn ? 'Alerts reach this device' : 'Paused — your categories are kept'}
+            title={t('prefs.pushNotifications')}
+            subtitle={masterOn ? t('prefs.alertsReachDevice') : t('prefs.pausedCategoriesKept')}
             toggleValue={masterOn}
             onToggle={(v) => void handleMasterToggle(v)}
             isFirst
@@ -363,11 +362,11 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
 
       {/* ── Category toggles — full definition set, grouped ── */}
         {prefsLoading ? (
-          <SettingsSection title="Categories" noCard>
+          <SettingsSection title={t('prefs.categories')} noCard>
             <View style={styles.prefsLoading} accessibilityRole="progressbar">
               <ActivityIndicator size="small" color={colors.textSecondary} />
               <Text style={[styles.prefsLoadingText, { color: colors.textMuted }]}>
-                Loading preferences…
+                {t('prefs.loading')}
               </Text>
             </View>
           </SettingsSection>
@@ -376,13 +375,13 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
             const groupItems = PUSH_NOTIFICATION_DEFINITIONS.filter((n) => n.group === group.key);
             if (groupItems.length === 0) return null;
             return (
-              <SettingsSection key={group.key} title={group.label} noCard>
+              <SettingsSection key={group.key} title={t(`prefs.groups.${group.key}`, { defaultValue: group.label })} noCard>
                 {groupItems.map((item, idx) => (
                   <SettingsRow
                     key={item.key}
                     icon={item.icon}
-                    title={item.label}
-                    subtitle={item.subtitle}
+                    title={t(`prefs.category.${item.key}.label`, { defaultValue: item.label })}
+                    subtitle={t(`prefs.category.${item.key}.subtitle`, { defaultValue: item.subtitle })}
                     toggleValue={!!toggles[item.key]}
                     onToggle={() => void toggleCategory(item.key)}
                     disabled={!masterOn}
@@ -397,10 +396,10 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
         )}
 
       {/* ── Quiet Hours ── */}
-        <SettingsSection title="Quiet hours" noCard>
+        <SettingsSection title={t('prefs.quietHours')} noCard>
           <SettingsRow
             icon="moon-outline"
-            title="Do Not Disturb"
+            title={t('prefs.doNotDisturb')}
             toggleValue={quietHours.enabled}
             onToggle={() => { haptic.selection(); void applyQuietHours({ enabled: !quietHours.enabled }); }}
             isFirst
@@ -414,41 +413,43 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
                 style={styles.quietTimePicker}
                 onPress={() => setEditingQuietTime(editingQuietTime === 'start' ? null : 'start')}
                 accessibilityRole="button"
-                accessibilityLabel={`Quiet hours start: ${formatHour(quietHours.startHour)}. Tap to change.`}
+                accessibilityLabel={t('prefs.quietStartA11y', { time: formatHour(quietHours.startHour) })}
               >
-                <Text style={styles.quietTimeLabel}>From</Text>
+                <Text style={styles.quietTimeLabel}>{t('prefs.from')}</Text>
                 <Text style={styles.quietTimeValue}>{formatHour(quietHours.startHour)}</Text>
-                <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
+                <AppIcon name="chevron-down" size="xs" color="textMuted" />
               </AnimatedPressable>
-              <Ionicons name="arrow-forward" size={16} color={colors.textMuted} />
+              <AppIcon name="arrow-forward" size="sm" color="textMuted" />
               <AnimatedPressable
                 scaleValue={0.98}
                 hapticFeedback="light"
                 style={[styles.quietTimePicker, { backgroundColor: colors.surfaceAlt }]}
                 onPress={() => setEditingQuietTime(editingQuietTime === 'end' ? null : 'end')}
                 accessibilityRole="button"
-                accessibilityLabel={`Quiet hours end: ${formatHour(quietHours.endHour)}. Tap to change.`}
+                accessibilityLabel={t('prefs.quietEndA11y', { time: formatHour(quietHours.endHour) })}
               >
-                <Text style={[styles.quietTimeLabel, { color: colors.textMuted }]}>To</Text>
+                <Text style={[styles.quietTimeLabel, { color: colors.textMuted }]}>{t('prefs.to')}</Text>
                 <Text style={[styles.quietTimeValue, { color: colors.textPrimary }]}>{formatHour(quietHours.endHour)}</Text>
-                <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
+                <AppIcon name="chevron-down" size="xs" color="textMuted" />
               </AnimatedPressable>
             </View>
           ) : null}
           {quietHours.enabled ? (
             <SettingsInfoBanner
               icon="moon-outline"
-              text={`Urgent alerts still arrive. Non-urgent push is silenced between ${formatHour(quietHours.startHour)} and ${formatHour(quietHours.endHour)}.`}
+              text={t('prefs.quietInfo', {
+                start: formatHour(quietHours.startHour),
+                end: formatHour(quietHours.endHour) })}
             />
           ) : null}
         </SettingsSection>
 
       {/* ── Notification preview — lock-screen policy, three choices ── */}
-        <SettingsSection title="Lock screen" noCard>
+        <SettingsSection title={t('prefs.lockScreen')} noCard>
           <SettingsRow
             icon="eye-off-outline"
-            title="Notification preview"
-            subtitle={PREVIEW_POLICY_LABELS[previewPolicy]}
+            title={t('prefs.preview')}
+            subtitle={t(`prefs.previewOptions.${previewPolicy}`)}
             onPress={() => { haptic.selection(); setPreviewPickerOpen(true); }}
             isFirst
             isLast
@@ -462,10 +463,10 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
           onPress={() => void handleTestNotification()}
           style={styles.testLink}
           accessibilityRole="button"
-          accessibilityLabel="Send a test push notification"
+          accessibilityLabel={t('prefs.sendTestA11y')}
         >
           <Text style={[styles.testLinkText, { color: colors.textMuted }]}>
-            Send test notification
+            {t('prefs.sendTest')}
           </Text>
         </AnimatedPressable>
 
@@ -473,7 +474,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
       <BottomSheetPicker
         visible={editingQuietTime !== null}
         onClose={() => setEditingQuietTime(null)}
-        title={editingQuietTime === 'start' ? 'Quiet hours start' : 'Quiet hours end'}
+        title={editingQuietTime === 'start' ? t('prefs.quietStart') : t('prefs.quietEnd')}
         options={HOUR_LABELS}
         selectedValue={formatHour(editingQuietTime === 'start' ? quietHours.startHour : quietHours.endHour)}
         onSelect={(label) => {
@@ -491,11 +492,11 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
       <BottomSheetPicker
         visible={previewPickerOpen}
         onClose={() => setPreviewPickerOpen(false)}
-        title="Notification preview"
-        options={PREVIEW_POLICY_ORDER.map((policy) => PREVIEW_POLICY_LABELS[policy])}
-        selectedValue={PREVIEW_POLICY_LABELS[previewPolicy]}
+        title={t('prefs.preview')}
+        options={PREVIEW_POLICY_ORDER.map((policy) => t(`prefs.previewOptions.${policy}`))}
+        selectedValue={t(`prefs.previewOptions.${previewPolicy}`)}
         onSelect={(label) => {
-          const policy = PREVIEW_POLICY_ORDER.find((p) => PREVIEW_POLICY_LABELS[p] === label);
+          const policy = PREVIEW_POLICY_ORDER.find((p) => t(`prefs.previewOptions.${p}`) === label);
           if (policy) handlePreviewPolicyChange(policy);
         }}
       />
@@ -559,7 +560,7 @@ function createStyles(colors: ThemeColors) {
       alignSelf: 'center',
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: 44,
+      minHeight: Control.row,
       paddingHorizontal: Space.md,
       marginTop: Space.lg },
     testLinkText: {

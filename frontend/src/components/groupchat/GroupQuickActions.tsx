@@ -81,11 +81,11 @@ const styles = StyleSheet.create({
   },
   action: {
     flex: 1,
-    minHeight: Control.hit + Space.sm,
+    minHeight: Control.row + Space.sm,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: Space.xs,
-    gap: 4,
+    gap: Space.xs,
   },
   iconSlot: {
     width: 28,

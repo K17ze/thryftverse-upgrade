@@ -79,7 +79,7 @@ export function useEditorStyles(colors: ThemeColors) {
           position: 'relative' },
         tabItem: {
           flex: 1,
-          height: Control.hit,
+          height: Control.row,
           alignItems: 'center',
           justifyContent: 'center' },
         tabUnderline: {
@@ -107,7 +107,7 @@ export function useEditorStyles(colors: ThemeColors) {
           alignItems: 'center',
           gap: Space.sm,
           paddingVertical: Space.xs,
-          minHeight: 44 },
+          minHeight: Control.row },
         colorWell: {
           width: 28,
           height: 28,
@@ -143,7 +143,7 @@ export function useEditorStyles(colors: ThemeColors) {
           alignItems: 'center',
           gap: Space.xs,
           paddingHorizontal: Space.smMd,
-          height: Control.hit },
+          height: Control.row },
         animTabLabel: {
           fontFamily: Typography.family.medium,
           fontSize: TypographyV2.meta.size },

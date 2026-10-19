@@ -156,7 +156,33 @@ export interface VideoExportRequest {
   outputWidth?: number;
   /** Target output height in pixels. Omit for source-native. */
   outputHeight?: number;
-  /** Target video bitrate in kbps. Omit for platform default. */
+  /**
+   * Target video bitrate in kbps. Omit for the platform default. The value
+   * is a *target* — the platforms enforce it with different fidelity, so a
+   * caller that needs to know what was produced should read
+   * `VideoExportResult.measuredBitrateKbps` rather than assume this number:
+   *
+   * - **Android (Media3 Transformer):** routed into the video encoder via
+   *   `DefaultEncoderFactory` → `VideoEncoderSettings.bitrate` on both
+   *   re-encode paths (transcode, compose). The codec then owns it: the
+   *   hardware encoder clamps the request into its supported range, and
+   *   Media3 may deviate from requested settings to avoid a codec-config
+   *   failure. Treated as an average-rate target under the encoder's own
+   *   rate-control mode.
+   * - **iOS (AVAssetExportSession):** the session API has no per-bitrate
+   *   control — real `kVTCompressionPropertyKey_AverageBitRate` control
+   *   would require an AVAssetReader/Writer pipeline this module does not
+   *   have. The value selects the closest `AVAssetExportPreset` quality
+   *   tier (Low < ~1.2 Mbps ≤ Medium < ~5 Mbps ≤ Highest). Tolerance is
+   *   wide: the tier is the honest statement, not the number. Apple's
+   *   quality tiers can also constrain output dimensions when
+   *   `outputWidth`/`outputHeight` are unset.
+   * - **Remux:** a stream copy cannot change an elementary stream's rate,
+   *   so setting this field always selects a re-encode path.
+   *
+   * Must be finite and > 0 — non-positive or non-finite values reject as
+   * `invalid_input` rather than being silently dropped.
+   */
   outputBitrateKbps?: number;
   /** Stable id for cancellation + progress polling. */
   sessionId: string;
@@ -182,6 +208,31 @@ export interface VideoExportResult {
   /** Output MIME type. Only 'video/mp4' today; typed as string because a
    *  bare string literal cannot cross the Nitro boundary unambiguously. */
   mimeType: string;
+  /**
+   * Echo of `VideoExportRequest.outputBitrateKbps` when the request set a
+   * target — present so a caller can compare requested vs produced without
+   * threading the request through the result. Absent when no target was
+   * requested (and always absent on remux, where a bitrate request would
+   * have forced a re-encode instead).
+   */
+  requestedBitrateKbps?: number;
+  /**
+   * The produced output's measured average bitrate in kbps. What is being
+   * measured differs by what the platform reports:
+   *
+   * - **Android re-encode paths:** the video-track average reported by
+   *   Media3's `ExportResult.averageVideoBitrate` (bits/sec ÷ 1000).
+   * - **Android remux:** the source video track's declared rate
+   *   (`MediaFormat.KEY_BIT_RATE`) — the copy preserves it bit-for-bit.
+   * - **iOS:** the output video track's `estimatedDataRate`.
+   * - **Fallback on every path** (no per-track rate reported): the overall
+   *   container rate `sizeBytes` × 8 ÷ `durationMs`, which includes the
+   *   audio track and container overhead and therefore reads slightly
+   *   above the video-only rate.
+   *
+   * Absent only when the verified file reports no usable duration.
+   */
+  measuredBitrateKbps?: number;
 }
 
 // ── Errors ──────────────────────────────────────────────────────────

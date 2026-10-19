@@ -29,6 +29,7 @@ import type { ThryftMediaExport } from './ThryftMediaExport.nitro';
 import { collectImageResources, loadImageResources, releaseImageResources } from './imageResources';
 import { gradientEndpoints } from './backgroundGeometry';
 import { drawTextLayer } from './textRenderer';
+import type { TextColorRange } from './textColorRanges';
 import { drawDrawingLayer } from './drawingRenderer';
 import type { DrawingStroke } from './drawingGeometry';
 import { loadDrawingEmojiResources } from './drawingEmojiResources';
@@ -254,6 +255,7 @@ interface JsLayerPayload {
   text?: string;
   fill?: { r: number; g: number; b: number; a: number };
   textColor?: string;
+  colorRanges?: TextColorRange[];
   fontSize?: number;
   fontReferenceWidth?: number;
   fontFamilyId?: string;
@@ -1001,6 +1003,20 @@ function drawDecorativeLayer(
 }
 
 /**
+ * Cooperative yield for the render loop below — the export split-yield
+ * semantic (`prepareExportDataYielding`). The layer draw is a synchronous
+ * block of Skia calls on the JS thread; a document with a deep layer
+ * stack holds it for as long as the draws take. Yielding on a frame
+ * budget lets pending UI — the paused preview, a progress sheet — paint
+ * between layers instead of after the encode.
+ */
+const RENDER_YIELD_FRAME_BUDGET_MS = 16;
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
  * Render a single image composition (poster/look frame) to a PNG file
  * using an offscreen Skia surface. This is the JS fallback for the native
  * `exportImage` method — it handles image layers with overlays (text,
@@ -1101,6 +1117,7 @@ export async function jsExportImage(
     onProgress?.(0.3);
 
     const totalLayers = visibleLayers.length;
+    let lastYieldAt = Date.now();
     for (let i = 0; i < totalLayers; i++) {
       const layer = visibleLayers[i]!;
       const progress = 0.3 + (i / Math.max(totalLayers, 1)) * 0.6;
@@ -1165,6 +1182,13 @@ export async function jsExportImage(
       }
 
       onProgress?.(progress);
+
+      // Split-yield on a frame budget — see the helper above. Progress
+      // reported on a thread that never yields is progress nobody sees.
+      if (Date.now() - lastYieldAt >= RENDER_YIELD_FRAME_BUDGET_MS) {
+        await yieldToEventLoop();
+        lastYieldAt = Date.now();
+      }
     }
 
     onProgress?.(0.9);

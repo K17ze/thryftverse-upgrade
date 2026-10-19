@@ -30,6 +30,11 @@ type ProfileUserRow = {
   avatar: string | null;
   cover_photo: string | null;
   cover_video: string | null;
+  // Locale preference columns — optional: only the self-profile queries
+  // select them; the public-profile query leaves them unselected.
+  locale?: string | null;
+  currency_code?: string | null;
+  region_code?: string | null;
   role: string;
   email_verified_at: string | null;
   two_factor_enabled: boolean;
@@ -106,7 +111,8 @@ app.get('/users/me', async (request, reply) => {
     `
       SELECT
         id, username, email, display_name, bio, location, website, phone, avatar, cover_photo, cover_video,
-        role, email_verified_at, two_factor_enabled, pronouns, gender, is_ai_creator, created_at, updated_at
+        role, email_verified_at, two_factor_enabled, pronouns, gender, is_ai_creator,
+        locale, currency_code, region_code, created_at, updated_at
       FROM users
       WHERE id = $1
       LIMIT 1
@@ -391,7 +397,8 @@ app.patch('/users/me', async (request, reply) => {
     `
       SELECT
         id, username, email, display_name, bio, location, website, phone, avatar, cover_photo, cover_video,
-        role, email_verified_at, two_factor_enabled, pronouns, gender, is_ai_creator, created_at, updated_at
+        role, email_verified_at, two_factor_enabled, pronouns, gender, is_ai_creator,
+        locale, currency_code, region_code, created_at, updated_at
       FROM users
       WHERE id = $1
       LIMIT 1
@@ -2490,6 +2497,11 @@ app.post('/users/:userId/report', async (request, reply) => {
     // Client-supplied dedupe key (migration 294): a retried submission
     // resolves the original report row instead of double-filing.
     idempotencyKey: z.string().min(2).max(200).optional(),
+    // Native attaches uploaded evidence URIs — user_reports has no
+    // evidence column, so they fold into details below (visible to ops)
+    // rather than being silently stripped. Same convention as chat
+    // conversation reports.
+    evidence_uris: z.array(z.string().trim().min(1).max(2000)).max(6).optional(),
   });
   const { userId } = paramsSchema.parse(request.params);
   const body = bodySchema.parse(request.body ?? {});
@@ -2514,13 +2526,24 @@ app.post('/users/:userId/report', async (request, reply) => {
   }
 
   const reportId = `report_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  // Evidence URIs ride details (no dedicated column) — appended as
+  // labeled lines so ops can open them; capped so a long user note plus
+  // URIs can't fail the write.
+  const detailsWithEvidence =
+    [
+      body.details ?? '',
+      ...(body.evidence_uris ?? []).map((u) => `Evidence: ${u}`),
+    ]
+      .filter(Boolean)
+      .join('\n')
+      .slice(0, 2000) || null;
   const { reportId: effectiveReportId, noticeId } = await recordConsumerReport(db, {
     kind: 'user',
     reportId,
     reporterId,
     subjectId: userId,
     reason: body.reason,
-    details: body.details ?? null,
+    details: detailsWithEvidence,
     idempotencyKey: body.idempotencyKey ?? null,
     subjectSnapshot: { username: subject.username, displayName: subject.display_name },
   });
@@ -2822,12 +2845,19 @@ const fetchSavedListingItems = async (userId: string, list: SavedList) => {
       condition: string | null;
       original_price_gbp: number | string | null;
       created_at: string;
+      auction_ends_at: string | null;
+      auction_bid_count: number | null;
+      auction_current_bid_gbp: number | string | null;
     }>(
       `SELECT l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
               l.status, l.category, l.brand, l.size, l.condition,
-              l.original_price_gbp, l.created_at
+              l.original_price_gbp, l.created_at,
+              live_a.ends_at AS auction_ends_at,
+              live_a.bid_count AS auction_bid_count,
+              live_a.current_bid_gbp AS auction_current_bid_gbp
        FROM user_saved_listings usl
        JOIN listings l ON l.id = usl.listing_id
+       LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
        WHERE usl.user_id = $1 AND usl.list = $2
        ORDER BY usl.created_at DESC`,
       [userId, list],
@@ -2850,6 +2880,15 @@ const fetchSavedListingItems = async (userId: string, list: SavedList) => {
     condition: row.condition,
     originalPriceGbp: row.original_price_gbp === null ? null : Number(row.original_price_gbp),
     createdAt: row.created_at,
+    // Live-auction market state — the same LEFT JOIN auctions projection
+    // feed.ts/searchExtended.ts emit. NULL legs mean "no live auction",
+    // never zero; saved tiles render "Ending soon" only off a real clock.
+    auctionEndsAt: row.auction_ends_at,
+    bidCount: row.auction_bid_count,
+    currentBidGbp:
+      row.auction_current_bid_gbp === null
+        ? null
+        : Number(row.auction_current_bid_gbp),
   }));
 };
 

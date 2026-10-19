@@ -35,8 +35,8 @@
     {
       "id": "golden-home",
       "department": "Discovery",
-      "screen": "DiscoverScene",
-      "file": "src/scenes/discovery/DiscoverScene.tsx",
+      "screen": "HomeScreen",
+      "file": "src/screens/HomeScreen.tsx",
       "baselinePrefix": "golden-home",
       "threshold": 0.01
     },

@@ -8,10 +8,11 @@ import { SettingsInfoBanner } from '../settings/SettingsInfoBanner';
 import { VerificationFlowCard } from './VerificationFlowCard';
 import { VerificationFlowNav } from './VerificationFlowNav';
 import { createVerificationScreenStyles } from './verificationScreenStyles';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   TAX_RESIDENCE_COUNTRIES,
-  dac7StepTitle,
-  resolveDac7RowSubtitle } from '../../domain/verification';
+  dac7StepKey,
+  resolveDac7RowSubtitleKey } from '../../domain/verification';
 import type { UseDac7FlowResult } from '../../hooks/verification/useDac7Flow';
 
 export interface Dac7SectionProps {
@@ -29,15 +30,17 @@ export interface Dac7SectionProps {
  */
 export function Dac7Section({ flow, completed, savedCountry }: Dac7SectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('verification');
   const styles = React.useMemo(() => createVerificationScreenStyles(colors), [colors]);
   return (
     <>
-      <SettingsSection title="Tax information (DAC7)">
+      <SettingsSection title={t('dac7.sectionTitle')}>
         <SettingsRow
           icon="document-text-outline"
           iconColor={completed ? colors.brand : colors.textMuted}
-          title="DAC7 tax details"
-          subtitle={resolveDac7RowSubtitle(completed, savedCountry ?? flow.country)}
+          title={t('dac7.rowTitle')}
+          subtitle={t(resolveDac7RowSubtitleKey(completed), {
+            country: savedCountry ?? flow.country })}
           onPress={flow.toggleOpen}
           isFirst
           isLast
@@ -46,28 +49,28 @@ export function Dac7Section({ flow, completed, savedCountry }: Dac7SectionProps)
 
       {flow.step !== 'status' ? (
         <VerificationFlowCard
-          title={dac7StepTitle(flow.step)}
+          title={t(dac7StepKey(flow.step))}
           onClose={flow.cancel}
-          closeAccessibilityLabel="Cancel"
-          closeAccessibilityHint="Cancels and returns to status screen"
+          closeAccessibilityLabel={t('dac7.cancelA11y')}
+          closeAccessibilityHint={t('dac7.cancelA11yHint')}
         >
           {flow.step === 'details' ? (
             <>
               <SettingsInfoBanner
                 icon="information-circle-outline"
-                text="Under the EU DAC7 directive, digital platforms must report seller tax information. This data is shared with EU tax authorities."
+                text={t('dac7.infoBanner')}
               />
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Tax identification number (TIN)</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('dac7.tinLabel')}</Text>
               <TextInput
                 style={[styles.input, { color: colors.textPrimary, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
                 value={flow.tin}
                 onChangeText={flow.setTin}
-                placeholder="Your TIN / National Insurance number"
+                placeholder={t('dac7.tinPlaceholder')}
                 placeholderTextColor={colors.textMuted}
                 autoCapitalize="characters"
                 returnKeyType="done"
               />
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Country of tax residence</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('dac7.countryLabel')}</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -86,7 +89,7 @@ export function Dac7Section({ flow, completed, savedCountry }: Dac7SectionProps)
                     onPress={() => flow.selectCountry(code)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: flow.country === code }}
-                    accessibilityLabel={`Select ${code}`}
+                    accessibilityLabel={t('dac7.countrySelectA11y', { code })}
                   >
                     <Text style={[styles.countryChipText, { color: flow.country === code ? colors.brand : colors.textPrimary }]}>
                       {code}
@@ -99,7 +102,7 @@ export function Dac7Section({ flow, completed, savedCountry }: Dac7SectionProps)
                 onPress={flow.toggleSelfDeclared}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: flow.selfDeclared }}
-                accessibilityLabel="Confirm tax information is accurate"
+                accessibilityLabel={t('dac7.confirmA11y')}
               >
                 <Ionicons
                   name={flow.selfDeclared ? 'checkbox-outline' : 'square-outline'}
@@ -107,16 +110,16 @@ export function Dac7Section({ flow, completed, savedCountry }: Dac7SectionProps)
                   color={flow.selfDeclared ? colors.brand : colors.textMuted}
                 />
                 <Text style={[styles.checkboxText, { color: colors.textSecondary }]}>
-                  I confirm this tax information is accurate and complete
+                  {t('dac7.confirmLabel')}
                 </Text>
               </Pressable>
               <VerificationFlowNav
                 onBack={flow.cancel}
-                backLabel="Cancel"
-                backAccessibilityLabel="Cancel tax information entry"
+                backLabel={t('dac7.cancel')}
+                backAccessibilityLabel={t('dac7.cancelActionA11y')}
                 onPrimary={flow.submit}
-                primaryLabel="Save"
-                primaryAccessibilityLabel="Save tax information"
+                primaryLabel={t('dac7.save')}
+                primaryAccessibilityLabel={t('dac7.saveA11y')}
                 primaryLoading={flow.isSubmitting}
               />
             </>

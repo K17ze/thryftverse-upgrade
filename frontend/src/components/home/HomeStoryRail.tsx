@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { HorizontalRail } from '../HorizontalRail';
 import { PremiumSkeletonTile } from '../discover/PremiumSkeletonTile';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -66,6 +66,37 @@ export function HomeStoryRail({ postersLoading, posters }: HomeStoryRailProps) {
           const isUnwatched = !story.seenByViewer;
           // Show unwatched badge on the first unwatched story
           const showUnwatchedBadge = isUnwatched && idx === 0 && unwatchedCount > 1;
+          // One tile body for both states — the unwatched treatment is only
+          // a ring + fresh dot, not a forked layout. No full-tile scrim: the
+          // artwork is the anchor and the caption chip carries its own
+          // legibility surface.
+          const tileBody = (
+            <>
+              <PosterStoryArtwork story={story} />
+              <View style={styles.posterCreatorOverlay}>
+                <Text style={styles.posterCreatorName} numberOfLines={1} maxFontSizeMultiplier={1.5}>
+                  @{story.creator.username ?? story.creatorId}
+                </Text>
+                <View
+                  style={isUnwatched ? styles.posterFreshDot : styles.posterSeenDot}
+                  accessible={false}
+                />
+              </View>
+
+              {story.totalFrameCount > 1 && (
+                <View style={styles.frameCountBadge} accessible={false}>
+                  <AppIcon name="layers" variant="filled" size="micro" color="scrimTextPrimary" />
+                  <Text style={styles.frameCountBadgeText}>{story.totalFrameCount}</Text>
+                </View>
+              )}
+
+              {showUnwatchedBadge && (
+                <View style={styles.unwatchedBadge} accessible={false}>
+                  <Text style={styles.unwatchedBadgeText}>{unwatchedCount} new</Text>
+                </View>
+              )}
+            </>
+          );
           return (
             <AnimatedPressable
               key={story.id}
@@ -77,56 +108,10 @@ export function HomeStoryRail({ postersLoading, posters }: HomeStoryRailProps) {
             >
               {isUnwatched ? (
                 <View style={styles.posterTileRing}>
-                  <View style={styles.posterTileInner}>
-                    <PosterStoryArtwork story={story} />
-                    <View style={styles.posterShade} />
-
-                    <View style={styles.posterCreatorOverlay}>
-                      <Text style={styles.posterCreatorName} numberOfLines={1} maxFontSizeMultiplier={1.5}>
-                        @{story.creator.username ?? story.creatorId}
-                      </Text>
-                      <View
-                        style={styles.posterFreshDot}
-                        accessible={false}
-                      />
-                    </View>
-
-                    {story.totalFrameCount > 1 && (
-                      <View style={styles.frameCountBadge} accessible={false}>
-                        <Ionicons name="layers" size={10} color={colors.scrimTextPrimary} />
-                        <Text style={styles.frameCountBadgeText}>{story.totalFrameCount}</Text>
-                      </View>
-                    )}
-
-                    {showUnwatchedBadge && (
-                      <View style={styles.unwatchedBadge} accessible={false}>
-                        <Text style={styles.unwatchedBadgeText}>{unwatchedCount} new</Text>
-                      </View>
-                    )}
-                  </View>
+                  <View style={styles.posterTileInner}>{tileBody}</View>
                 </View>
               ) : (
-                <View style={[styles.posterTile, styles.posterTileSeen]}>
-                  <PosterStoryArtwork story={story} />
-                  <View style={styles.posterShade} />
-
-                  <View style={styles.posterCreatorOverlay}>
-                    <Text style={styles.posterCreatorName} numberOfLines={1} maxFontSizeMultiplier={1.5}>
-                      @{story.creator.username ?? story.creatorId}
-                    </Text>
-                    <View
-                      style={styles.posterSeenDot}
-                      accessible={false}
-                    />
-                  </View>
-
-                  {story.totalFrameCount > 1 && (
-                    <View style={styles.frameCountBadge} accessible={false}>
-                      <Ionicons name="layers" size={10} color={colors.scrimTextPrimary} />
-                      <Text style={styles.frameCountBadgeText}>{story.totalFrameCount}</Text>
-                    </View>
-                  )}
-                </View>
+                <View style={[styles.posterTile, styles.posterTileSeen]}>{tileBody}</View>
               )}
             </AnimatedPressable>
           );
@@ -150,28 +135,25 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   posterTile: {
     width: POSTER_CARD_WIDTH,
     height: POSTER_CARD_HEIGHT,
-    borderRadius: RadiusRoleValue.sheetDialog,
+    borderRadius: RadiusRoleValue.contentBlock,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: colors.surfaceAlt },
   posterTileRing: {
     width: POSTER_CARD_WIDTH,
     height: POSTER_CARD_HEIGHT,
-    borderRadius: RadiusRoleValue.sheetDialog + Stroke.emphasis,
+    borderRadius: RadiusRoleValue.contentBlock + Stroke.emphasis,
     borderWidth: Stroke.emphasis,
     borderColor: colors.brand },
   posterTileInner: {
     flex: 1,
-    borderRadius: RadiusRoleValue.sheetDialog,
+    borderRadius: RadiusRoleValue.contentBlock,
     overflow: 'hidden',
     position: 'relative',
     backgroundColor: colors.surfaceAlt },
   posterTileSeen: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border },
-  posterShade: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.overlay },
   posterCreatorOverlay: {
     position: 'absolute',
     left: 5,
@@ -181,7 +163,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingHorizontal: 6,
+    paddingHorizontal: Space.xsSm,
     borderRadius: RadiusRoleValue.compactControl,
     backgroundColor: colors.overlay },
   posterCreatorName: {

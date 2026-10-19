@@ -4,11 +4,12 @@ import {
   StyleSheet,
   Pressable,
   Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { CachedImage } from '../CachedImage';
 import { haptics } from '../../utils/haptics';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { Space, Radius, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { AuctionHomeItem } from '../../utils/auctionHomeLogic';
 import { AuctionValueLockup } from './AuctionValueLockup';
@@ -71,11 +72,11 @@ export const UpcomingRow = memo(function UpcomingRow({
       <Pressable
         style={styles.upcomingNotify}
         onPress={() => { haptics.tap(); onPress(); }}
-        hitSlop={8}
+        hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
         accessibilityRole="button"
         accessibilityLabel="View auction"
       >
-        <Ionicons name="chevron-forward" size={18} color={colors.brand} />
+        <AppIcon name="chevron-forward" size={IconSize.sm} color="brand" />
       </Pressable>
     </Pressable>
   );

@@ -381,7 +381,7 @@ function usePickerStyles(colors: ThemeColors) {
           flexDirection: 'row',
           alignItems: 'center',
           gap: Space.sm,
-          minHeight: Control.hit },
+          minHeight: Control.row },
         colorWell: {
           width: 44,
           height: 44,

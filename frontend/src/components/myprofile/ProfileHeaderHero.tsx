@@ -235,7 +235,7 @@ function createStyles(colors: ThemeColors) {
     topUtilityVisible: {
       width: Space.xl - 2,
       height: Space.xl - 2,
-      borderRadius: RadiusRoleValue.standalonePanel,
+      borderRadius: RadiusRoleValue.elevatedPanel,
       borderWidth: StyleSheet.hairlineWidth,
       alignItems: 'center',
       justifyContent: 'center',

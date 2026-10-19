@@ -3,17 +3,24 @@ import { View, Text, StyleSheet, LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSharedValue, runOnJS } from 'react-native-reanimated';
-import { Space, FontFamily, Radius } from '../../../theme/designTokens';
+import { Space, FontFamily, Radius, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { formatTimecode, type PosterClip } from './TimelineTypes';
+import {
+  beginTimelineGesture,
+  endTimelineGesture,
+  isTimelineGestureActive,
+} from './TimelineGestureRegistry';
 import { getToolLabel, getSliderLabel } from '../../core/a11y/CanvasAccessibilityLabels';
 
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
+import { ScrimChrome } from '../../shared/scrimChrome';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 // ───────────────────────────────────────────────────────────────────────────
 // TimelineToolbar — context-sensitive toolbar for the selected clip.
@@ -76,6 +83,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
   onToggleLock,
 }: TimelineToolbarProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
 
   if (!selectedClip) return null;
@@ -90,50 +98,59 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
       {hasPlaybackIntegration && (
         <View style={toolbarStyles.playbackRow}>
           <PressScale
-            onPress={() => { haptic.light(); onPlayPause!(); }}
+            onPress={() => {
+              // Snap TimelineHeader parity: "onTapPlayButton no-op due to
+              // mid-dragging" — starting playback while a trim/slip/
+              // reorder/scrub is mid-flight hijacks the gesture's commit.
+              // The press is fully vetoed (no haptic either — nothing
+              // happened).
+              if (isTimelineGestureActive()) return;
+              haptic.light();
+              onPlayPause!();
+            }}
             style={toolbarStyles.playBtn}
             accessibilityLabel={getToolLabel(isPlaying ? 'pause' : 'play')}
             accessibilityHint="Plays or pauses the timeline"
             accessibilityRole="button"
             accessibilityState={{ selected: isPlaying }}
-            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+            hitSlop={HitSlop.around(IconSize.sm)}
           >
             <AppIcon
               name={isPlaying ? 'pause' : 'play'}
               size={IconSize.sm}
-              color="textPrimary"
+              color="scrimTextPrimary"
               opticalCenter={true}
               accessible={false}
             />
           </PressScale>
-          <Text style={[toolbarStyles.timecode, { color: colors.textSecondary }]}>
+          <Text style={[toolbarStyles.timecode, { color: colors.scrimTextSecondary }]}>
             {formatTimecode(currentTimeMs ?? 0)} / {formatTimecode(totalDurationMs ?? 0)}
           </Text>
         </View>
       )}
 
       <View style={toolbarStyles.metaRow}>
-        <Text style={[toolbarStyles.metaText, { color: colors.textSecondary }]}>
+        <Text style={[toolbarStyles.metaText, { color: colors.scrimTextSecondary }]}>
           {formatTimecode(selectedClip.durationMs)}
         </Text>
-        <Text style={[toolbarStyles.metaDivider, { color: colors.textMuted }]}>·</Text>
-        <Text style={[toolbarStyles.metaText, { color: colors.textSecondary }]}>
+        <Text style={[toolbarStyles.metaDivider, { color: colors.scrimTextTertiary }]}>·</Text>
+        <Text style={[toolbarStyles.metaText, { color: colors.scrimTextSecondary }]}>
           {selectedClip.speed.toFixed(2)}x
         </Text>
-        <Text style={[toolbarStyles.metaDivider, { color: colors.textMuted }]}>·</Text>
-        <Text style={[toolbarStyles.metaText, { color: colors.textSecondary }]}>
+        <Text style={[toolbarStyles.metaDivider, { color: colors.scrimTextTertiary }]}>·</Text>
+        <Text style={[toolbarStyles.metaText, { color: colors.scrimTextSecondary }]}>
           {Math.round(selectedClip.volume * 100)}%
         </Text>
       </View>
 
       <View style={toolbarStyles.toolsRow}>
-        <ToolButton icon="cut-outline" label="Split" a11yLabel={getToolLabel('split')} onPress={onSplit} haptic={haptic} disabled={isLocked} />
-        <ToolButton icon="copy-outline" label="Duplicate" a11yLabel={getToolLabel('duplicate')} onPress={onDuplicate} haptic={haptic} disabled={isLocked} />
-        <ToolButton icon="swap-horizontal-outline" label="Replace" a11yLabel={getToolLabel('replace')} onPress={onReplace} haptic={haptic} disabled={isLocked} />
+        <ToolButton icon="cut-outline" label={t('composer.splitClip')} a11yLabel={getToolLabel('split')} onPress={onSplit} haptic={haptic} disabled={isLocked} />
+        <ToolButton icon="copy-outline" label={t('composer.duplicateClip')} a11yLabel={getToolLabel('duplicate')} onPress={onDuplicate} haptic={haptic} disabled={isLocked} />
+        <ToolButton icon="swap-horizontal-outline" label={t('composer.replaceClip')} a11yLabel={getToolLabel('replace')} onPress={onReplace} haptic={haptic} disabled={isLocked} />
         {onToggleLock && (
           <ToolButton
             icon={isLocked ? 'lock-closed' : 'lock-open-outline'}
-            label={isLocked ? 'Unlock' : 'Lock'}
+            label={isLocked ? t('composer.unlockClip') : t('composer.lockClip')}
             onPress={onToggleLock}
             haptic={haptic}
           />
@@ -145,7 +162,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
           <View style={toolbarStyles.sliderFlex}>
             <SliderRow
               icon="speedometer-outline"
-              label="Speed"
+              label={t('composer.speed')}
               value={selectedClip.speed}
               min={SPEED_MIN}
               max={SPEED_MAX}
@@ -163,8 +180,8 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
               onPress={() => { if (!isLocked) { haptic.light(); onOpenSpeedCurve(); } }}
               style={{ ...toolbarStyles.curveButton, opacity: isLocked ? 0.35 : 1 }}
               accessibilityRole="button"
-              accessibilityLabel="Variable speed curve"
-              accessibilityHint="Opens the speed ramp editor for this clip"
+              accessibilityLabel={t('composer.speedCurve')}
+              accessibilityHint={t('composer.speedCurveHint')}
               accessibilityState={{ disabled: !!isLocked }}
             >
               <Ionicons name="analytics-outline" size={18} color={colors.brand} />
@@ -173,7 +190,7 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
         </View>
         <SliderRow
           icon="volume-medium-outline"
-          label="Volume"
+          label={t('composer.volume')}
           value={selectedClip.volume}
           min={0}
           max={1}
@@ -186,12 +203,12 @@ export const TimelineToolbar = React.memo(function TimelineToolbar({
         />
       </View>
 
-      <View style={[toolbarStyles.divider, { backgroundColor: colors.borderSubtle }]} />
+      <View style={[toolbarStyles.divider, { backgroundColor: ScrimChrome.hairline }]} />
 
       <View style={toolbarStyles.toolsRow}>
         <ToolButton
           icon="trash-outline"
-          label="Delete"
+          label={t('composer.deleteClip')}
           a11yLabel={getToolLabel('delete')}
           onPress={onDelete}
           danger
@@ -224,7 +241,8 @@ const ToolButton = React.memo(function ToolButton({
   haptic,
 }: ToolButtonProps) {
   const { colors } = useAppTheme();
-  const tint = danger ? colors.dangerText : colors.textPrimary;
+  const { t } = useAppTranslation('creator');
+  const tint = danger ? colors.dangerText : colors.scrimTextPrimary;
   return (
     <PressScale
       onPress={() => {
@@ -235,12 +253,12 @@ const ToolButton = React.memo(function ToolButton({
       }}
       style={{ ...toolbarStyles.tool, opacity: disabled ? 0.35 : 1 }}
       accessibilityLabel={a11yLabel ?? label}
-      accessibilityHint="Activates this timeline tool"
+      accessibilityHint={t('composer.toolHint')}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
-      hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+      hitSlop={HitSlop.around(IconSize.lg)}
     >
-      <AppIcon name={icon} size={IconSize.lg} color={danger ? 'dangerText' : 'textPrimary'} opticalCenter={true} accessible={false} />
+      <AppIcon name={icon} size={IconSize.lg} color={danger ? 'dangerText' : 'scrimTextPrimary'} opticalCenter={true} accessible={false} />
       <Text style={[toolbarStyles.toolLabel, { color: tint }]} numberOfLines={1}>
         {label}
       </Text>
@@ -278,6 +296,7 @@ const SliderRow = React.memo(function SliderRow({
   haptic,
 }: SliderRowProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const widthSV = useSharedValue(0);
 
   const handleLayout = useCallback((e: LayoutChangeEvent) => {
@@ -305,6 +324,10 @@ const SliderRow = React.memo(function SliderRow({
           runOnJS(haptic.selection)();
           runOnJS(onChange)(v);
         })
+        .onStart(() => {
+          'worklet';
+          runOnJS(beginTimelineGesture)(`slider:${label}`);
+        })
         .onChange((e) => {
           'worklet';
           const w = widthSV.value;
@@ -315,25 +338,29 @@ const SliderRow = React.memo(function SliderRow({
             lastEmittedSV.value = v;
             runOnJS(onChange)(v);
           }
+        })
+        .onFinalize(() => {
+          'worklet';
+          runOnJS(endTimelineGesture)(`slider:${label}`);
         }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [min, max, range, step, onChange, haptic, lastEmittedSV]
+    [min, max, range, step, onChange, haptic, lastEmittedSV, label]
   );
 
   return (
     <View style={[toolbarStyles.sliderRow, disabled && toolbarStyles.disabledOpacity]}>
-      <AppIcon name={icon} size={IconSize.sm} color="textSecondary" opticalCenter={true} accessible={false} />
-      <Text style={[toolbarStyles.sliderLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <AppIcon name={icon} size={IconSize.sm} color="scrimTextSecondary" opticalCenter={true} accessible={false} />
+      <Text style={[toolbarStyles.sliderLabel, { color: colors.scrimTextSecondary }]}>{label}</Text>
       <GestureDetector gesture={disabled ? Gesture.Pan().enabled(false) : panGesture}>
         <View
           style={toolbarStyles.sliderTrack}
           onLayout={handleLayout}
           accessibilityLabel={getSliderLabel(label, value, min, max, formatValue)}
-          accessibilityHint="Drag to adjust the value"
+          accessibilityHint={t('composer.sliderHint')}
           accessibilityRole="adjustable"
           accessibilityState={{ disabled: !!disabled }}
         >
-          <View style={[toolbarStyles.sliderTrackBg, { backgroundColor: colors.border }]} />
+          <View style={[toolbarStyles.sliderTrackBg, { backgroundColor: ScrimChrome.inactiveTrack }]} />
           <View
             style={[
               toolbarStyles.sliderFill,
@@ -343,7 +370,7 @@ const SliderRow = React.memo(function SliderRow({
           <View style={[toolbarStyles.sliderThumb, { left: `${pct}%`, backgroundColor: color }]} />
         </View>
       </GestureDetector>
-      <Text style={[toolbarStyles.sliderValue, { color: colors.textPrimary }]}>
+      <Text style={[toolbarStyles.sliderValue, { color: colors.scrimTextPrimary }]}>
         {formatValue(value)}
       </Text>
     </View>

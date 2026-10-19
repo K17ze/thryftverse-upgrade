@@ -73,6 +73,11 @@
     }
   },
   "home": {
+    "context": {
+      "priceDrop": "値下げ",
+      "sizeMatch": "サイズ {{size}}",
+      "following": "フォロー中"
+    },
     "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "おすすめ",
@@ -1347,6 +1352,13 @@
     }
   },
   "conversationalSearch": {
+    "assistant": {
+      "noMatch": "具体的なキーワードを拾えませんでした。アイテムやブランド、サイズ、価格帯を入れてみてください — 例:「50ポンド以下のヴィンテージ Levi's デニム」。",
+      "matched": "次のキーワードに一致しました:\n{{summary}}\n\n「{{action}}」をタップして結果を見るか、下で絞り込んでください。"
+    },
+    "summary": {
+      "none": "一致するキーワードがありません"
+    },
     "header": {
       "title": "Thryftverseに質問"
     },
@@ -1928,28 +1940,28 @@
   },
   "creator": {
     "effects": {
-      "title": "効果",
-      "closeHint": "効果パネルを閉じます",
-      "done": "完了",
-      "doneHint": "効果パネルを閉じる",
-      "styleEntry": "スタイル効果",
-      "styleEntryHint": "写真効果を閲覧する",
-      "rail": "フィルタープリセット",
-      "railHint": "横にスワイプしてフィルターを閲覧します。長押しで元の写真と比較します。",
-      "intensity": "フィルターの強度",
-      "intensityHint": "フィルターの強度を調整します",
-      "none": "フィルターなし",
-      "noneHint": "適用中のフィルターを取り除きます",
-      "thumbLabel": "フィルター {{name}} のプレビュー",
-      "thumbHint": "写真にフィルター {{name}} を適用します",
-      "auto": "オート",
-      "applied": "適用済み",
-      "autoLabel": "自動色補正",
-      "autoRemoveHint": "自動色補正を取り除きます",
-      "autoApplyHint": "ワンタップで色を自動補正します",
-      "empty": "写真を選択してください"
-    },
-    "adjust": {
+     "title": "効果",
+     "closeHint": "効果パネルを閉じます",
+     "done": "完了",
+     "doneHint": "効果パネルを閉じる",
+     "styleEntry": "スタイル効果",
+     "styleEntryHint": "写真効果を閲覧する",
+     "rail": "フィルタープリセット",
+     "railHint": "横にスワイプしてフィルターを閲覧します。長押しで元の写真と比較します。",
+     "intensity": "フィルターの強度",
+     "intensityHint": "フィルターの強度を調整します",
+     "none": "フィルターなし",
+     "noneHint": "適用中のフィルターを取り除きます",
+     "thumbLabel": "フィルター {{name}} のプレビュー",
+     "thumbHint": "写真にフィルター {{name}} を適用します",
+     "auto": "オート",
+     "applied": "適用済み",
+     "autoLabel": "自動色補正",
+     "autoRemoveHint": "自動色補正を取り除きます",
+     "autoApplyHint": "ワンタップで色を自動補正します",
+     "empty": "写真を選択してください"
+  },
+   "adjust": {
       "exposure": "露出",
       "contrast": "コントラスト",
       "saturation": "彩度",
@@ -2089,6 +2101,12 @@
       "sessionExpired": "サインアウトされました — セッションの有効期限が切れました。続行するにはもう一度サインインしてください。",
       "dismissError": "エラーを閉じる",
       "dismissErrorHint": "サインインのエラーを消して、もう一度試せるようにします。"
+    },
+    "landing": {
+      "headline": "リセールと投資の出会い。",
+      "support": "独立した出品者、ライブオークション、共有オーナーシップ。",
+      "devBypass": "開発者サインイン（seed_u1）",
+      "devBypassHint": "UIテスト用にシードされた開発者アカウントでサインインします"
     },
     "legal": {
       "terms": "利用規約",

@@ -3,6 +3,7 @@ import { Text, ScrollView } from 'react-native';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createVisualSearchStyles } from './visualSearchStyles';
 
 interface Props {
@@ -38,6 +39,7 @@ function FacetChipRailBase({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createVisualSearchStyles(colors), [colors]);
   const haptic = useHaptic();
+  const { t } = useAppTranslation('visualSearch');
 
   return (
     <ScrollView
@@ -70,8 +72,8 @@ function FacetChipRailBase({
             accessibilityRole="button"
             accessibilityLabel={
               count !== undefined
-                ? `Filter by ${value}${labelSuffix}, ${count} item${count === 1 ? '' : 's'}`
-                : `Filter by ${value}${labelSuffix}`
+                ? t('refine.facetA11yCount', { value, suffix: labelSuffix, count })
+                : t('refine.facetA11y', { value, suffix: labelSuffix })
             }
             accessibilityState={{ selected: active }}
           >

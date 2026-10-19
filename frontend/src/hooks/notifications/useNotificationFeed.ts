@@ -50,6 +50,10 @@ export function useNotificationFeed() {
   const [overflowVisible, setOverflowVisible] = React.useState(false);
   const [serverFilterCounts, setServerFilterCounts] = React.useState<Record<NotificationFilter, number> | null>(null);
   const swipeableRefs = React.useRef<Record<string, Swipeable | null>>({});
+  // The feed's filterCounts include the server-authoritative unread total —
+  // publish it to the global badge store on every sync so the tab badge
+  // can't drift from the feed's own truth.
+  const setNotificationCount = useStore((state) => state.setNotificationCount);
 
   // Clean up stale Swipeable refs on unmount. When FlashList recycles items,
   // the Swipeable component's ref callback fires with null, but the ref map
@@ -65,7 +69,12 @@ export function useNotificationFeed() {
     };
   }, []);
 
-  const unreadCount = React.useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  // Loaded-page unread count. The server-wide truth lives in
+  // serverFilterCounts.unread — `unreadCount` prefers it so the header
+  // badge/mark-all button reflect unread rows beyond page one; a server
+  // that supplies no counts falls back to the loaded window.
+  const loadedUnreadCount = React.useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  const unreadCount = serverFilterCounts?.unread ?? loadedUnreadCount;
 
   /** Translate the UI filter into list query params. */
   const filterOptionsFor = React.useCallback(
@@ -94,7 +103,11 @@ export function useNotificationFeed() {
         setHasSyncError(false);
         setLoadMoreFailed(false);
         if (filterCounts) {
-          setServerFilterCounts(filterCounts as Record<NotificationFilter, number>);
+          const counts = filterCounts as Record<NotificationFilter, number>;
+          setServerFilterCounts(counts);
+          if (typeof counts.unread === 'number') {
+            setNotificationCount(counts.unread);
+          }
         }
       } catch {
         setHasSyncError(true);
@@ -104,7 +117,7 @@ export function useNotificationFeed() {
         }
       }
     },
-    [activeFilter, filterOptionsFor]
+    [activeFilter, filterOptionsFor, setNotificationCount]
   );
 
   const loadMore = React.useCallback(
@@ -200,14 +213,18 @@ export function useNotificationFeed() {
       setHasSyncError(false);
       setLoadMoreFailed(false);
       if (filterCounts) {
-        setServerFilterCounts(filterCounts as Record<NotificationFilter, number>);
+        const counts = filterCounts as Record<NotificationFilter, number>;
+        setServerFilterCounts(counts);
+        if (typeof counts.unread === 'number') {
+          setNotificationCount(counts.unread);
+        }
       }
     } catch {
       setHasSyncError(true);
     } finally {
       setIsRefreshing(false);
     }
-  }, [activeFilter, filterOptionsFor]);
+  }, [activeFilter, filterOptionsFor, setNotificationCount]);
 
   // Idempotent fallback: when the server already applied the filter this
   // pass is a no-op; when it ignored the params it still narrows the window.
@@ -229,7 +246,11 @@ export function useNotificationFeed() {
     [sections]
   );
 
-  const hasUnread = React.useMemo(() => notifications.some((item) => !item.read), [notifications]);
+  // Mark-all-read stays reachable while ANY unread exist — loaded or not.
+  const hasUnread = React.useMemo(
+    () => loadedUnreadCount > 0 || (serverFilterCounts?.unread ?? 0) > 0,
+    [loadedUnreadCount, serverFilterCounts]
+  );
 
   const registerSwipeableRef = React.useCallback(
     (id: string, ref: Swipeable | null) => {

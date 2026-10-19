@@ -131,7 +131,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     fontVariant: ['tabular-nums'],
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   withdrawalDate: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -143,7 +143,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   withdrawalDot: {
     width: 7,
     height: 7,

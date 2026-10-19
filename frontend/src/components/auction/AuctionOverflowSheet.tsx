@@ -1,10 +1,11 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { BottomSheet } from '../BottomSheet';
 import { Headline } from '../ui/Text';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Space, FontFamily, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface Props {
@@ -49,7 +50,7 @@ export function AuctionOverflowSheet({
       </View>
       <Pressable
         style={[styles.overflowRow, { borderColor: colors.borderSubtle }]}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 10, right: 10 }}
         onPress={() => {
           onDismiss();
           onToggleWatch();
@@ -58,9 +59,9 @@ export function AuctionOverflowSheet({
         accessibilityLabel={isWatched ? 'Remove from watchlist' : (isUpcoming ? 'Get notified when this goes live' : 'Add to watchlist')}
         accessibilityState={{ selected: isWatched }}
       >
-        <Ionicons
+        <AppIcon
           name={isWatched ? 'eye' : 'eye-outline'}
-          size={20}
+          size={IconSize.md}
           color={isWatched ? colors.brand : colors.textPrimary}
         />
         <Text style={[styles.overflowRowText, { color: colors.textPrimary }]}>
@@ -69,7 +70,7 @@ export function AuctionOverflowSheet({
       </Pressable>
       <Pressable
         style={[styles.overflowRow, { borderColor: colors.borderSubtle }]}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 10, right: 10 }}
         onPress={() => {
           onDismiss();
           onShare();
@@ -77,12 +78,12 @@ export function AuctionOverflowSheet({
         accessibilityRole="button"
         accessibilityLabel="Share auction"
       >
-        <Ionicons name="share-outline" size={20} color={colors.textPrimary} />
+        <AppIcon name="share-outline" size={IconSize.md} color="textPrimary" />
         <Text style={[styles.overflowRowText, { color: colors.textPrimary }]}>Share auction</Text>
       </Pressable>
       <Pressable
         style={[styles.overflowRow, { borderColor: colors.borderSubtle }]}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 10, right: 10 }}
         onPress={() => {
           onDismiss();
           onOpenCollectionPicker();
@@ -91,9 +92,9 @@ export function AuctionOverflowSheet({
         accessibilityLabel={isSavedToCollection ? 'Saved to collection' : 'Save to collection'}
         accessibilityState={{ selected: isSavedToCollection }}
       >
-        <Ionicons
+        <AppIcon
           name={isSavedToCollection ? 'bookmark' : 'bookmark-outline'}
-          size={20}
+          size={IconSize.md}
           color={isSavedToCollection ? colors.brand : colors.textPrimary}
         />
         <Text style={[styles.overflowRowText, { color: colors.textPrimary }]}>
@@ -102,7 +103,7 @@ export function AuctionOverflowSheet({
       </Pressable>
       <Pressable
         style={[styles.overflowRow, { borderColor: colors.borderSubtle }]}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 10, right: 10 }}
         onPress={() => {
           onDismiss();
           onToggleLike();
@@ -111,9 +112,9 @@ export function AuctionOverflowSheet({
         accessibilityLabel={isLiked ? 'Remove from wishlist' : 'Add to wishlist'}
         accessibilityState={{ selected: isLiked }}
       >
-        <Ionicons
+        <AppIcon
           name={isLiked ? 'heart' : 'heart-outline'}
-          size={20}
+          size={IconSize.md}
           color={isLiked ? colors.dangerText : colors.textPrimary}
         />
         <Text style={[styles.overflowRowText, { color: colors.textPrimary }]}>

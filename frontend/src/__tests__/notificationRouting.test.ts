@@ -141,6 +141,30 @@ describe('resolveNotificationRoute', () => {
     });
   });
 
+  it('resolves VerificationResponse when payload carries a string demandId (BIGSERIAL)', () => {
+    // coown_verification_demanded/responded payloads persist demand.id —
+    // an int8 column surfaced as a string by node-pg. It must still reach
+    // the seller's response form, not degrade to AssetDetail.
+    const result = resolveNotificationRoute(null, { assetId: 'ast_1', demandId: '7' });
+    expect(result).toEqual({ screen: 'VerificationResponse', params: { assetId: 'ast_1', demandId: 7 } });
+  });
+
+  it('resolves VerificationResponse when payload carries a numeric demandId', () => {
+    const result = resolveNotificationRoute(null, { assetId: 'ast_1', demandId: 7 });
+    expect(result).toEqual({ screen: 'VerificationResponse', params: { assetId: 'ast_1', demandId: 7 } });
+  });
+
+  it('falls back to AssetDetail when demandId is absent or malformed', () => {
+    expect(resolveNotificationRoute(null, { assetId: 'ast_1' })).toEqual({
+      screen: 'AssetDetail',
+      params: { assetId: 'ast_1' },
+    });
+    expect(resolveNotificationRoute(null, { assetId: 'ast_1', demandId: 'abc' })).toEqual({
+      screen: 'AssetDetail',
+      params: { assetId: 'ast_1' },
+    });
+  });
+
   it('returns null when all inputs are null/undefined', () => {
     const result = resolveNotificationRoute(null, null);
     expect(result).toBeNull();

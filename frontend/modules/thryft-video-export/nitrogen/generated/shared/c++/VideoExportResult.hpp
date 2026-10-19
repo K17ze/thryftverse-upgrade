@@ -31,6 +31,7 @@
 
 
 #include <string>
+#include <optional>
 
 namespace margelo::nitro::videoexport {
 
@@ -45,10 +46,12 @@ namespace margelo::nitro::videoexport {
     double durationMs     SWIFT_PRIVATE;
     double sizeBytes     SWIFT_PRIVATE;
     std::string mimeType     SWIFT_PRIVATE;
+    std::optional<double> requestedBitrateKbps     SWIFT_PRIVATE;
+    std::optional<double> measuredBitrateKbps     SWIFT_PRIVATE;
 
   public:
     VideoExportResult() = default;
-    explicit VideoExportResult(std::string uri, double width, double height, double durationMs, double sizeBytes, std::string mimeType): uri(uri), width(width), height(height), durationMs(durationMs), sizeBytes(sizeBytes), mimeType(mimeType) {}
+    explicit VideoExportResult(std::string uri, double width, double height, double durationMs, double sizeBytes, std::string mimeType, std::optional<double> requestedBitrateKbps, std::optional<double> measuredBitrateKbps): uri(uri), width(width), height(height), durationMs(durationMs), sizeBytes(sizeBytes), mimeType(mimeType), requestedBitrateKbps(requestedBitrateKbps), measuredBitrateKbps(measuredBitrateKbps) {}
 
   public:
     friend bool operator==(const VideoExportResult& lhs, const VideoExportResult& rhs) = default;
@@ -69,7 +72,9 @@ namespace margelo::nitro {
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "height"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "durationMs"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sizeBytes"))),
-        JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "mimeType")))
+        JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "mimeType"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "requestedBitrateKbps"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "measuredBitrateKbps")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::videoexport::VideoExportResult& arg) {
@@ -80,6 +85,8 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "durationMs"), JSIConverter<double>::toJSI(runtime, arg.durationMs));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "sizeBytes"), JSIConverter<double>::toJSI(runtime, arg.sizeBytes));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "mimeType"), JSIConverter<std::string>::toJSI(runtime, arg.mimeType));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "requestedBitrateKbps"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.requestedBitrateKbps));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "measuredBitrateKbps"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.measuredBitrateKbps));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -96,6 +103,8 @@ namespace margelo::nitro {
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "durationMs")))) return false;
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sizeBytes")))) return false;
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "mimeType")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "requestedBitrateKbps")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "measuredBitrateKbps")))) return false;
       return true;
     }
   };

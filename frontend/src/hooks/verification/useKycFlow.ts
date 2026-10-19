@@ -1,21 +1,18 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { useToast } from '../../context/ToastContext';
 import { useStore } from '../../store/useStore';
 import { useConnectivity } from '../useConnectivity';
 import { createKycSession } from '../../services/complianceApi';
-import { uploadMedia } from '../../services/mediaUpload';
 import { parseApiError } from '../../lib/apiClient';
 import {
-  isKycIdentityFormComplete,
+  isDobMaskComplete,
   toIsoDateOfBirth,
-  type KycDocumentType,
   type KycStep } from '../../domain/verification';
 
 export interface UseKycFlowOptions {
-  /** Backend-authoritative verified flag — guards re-entering the flow. */
-  kycVerified: boolean;
+  /** Backend-authoritative lifecycle status — guards re-entering the flow. */
+  kycStatus: 'not_started' | 'pending' | 'verified' | 'rejected' | 'expired' | null;
   /** Re-fetch KYC status after a successful session submission. */
   refreshKycStatus: () => Promise<void>;
 }
@@ -26,39 +23,30 @@ export interface UseKycFlowResult {
   setFullName: (v: string) => void;
   dob: string;
   setDob: (v: string) => void;
-  addressLine: string;
-  setAddressLine: (v: string) => void;
-  city: string;
-  setCity: (v: string) => void;
-  postcode: string;
-  setPostcode: (v: string) => void;
-  documentType: KycDocumentType;
-  setDocumentType: (t: KycDocumentType) => void;
-  /** Public URL of the uploaded document photo, once uploaded. */
-  documentUri: string | null;
-  isUploadingDocument: boolean;
   isSubmitting: boolean;
-  /** Status-row press: toast-guard for verified users, then opens the flow. */
+  /** Status-row press: toast-guard for states that can't start a session. */
   start: () => void;
   /** Close button: back to the status surface. */
   cancel: () => void;
-  continueToDocument: () => void;
   continueToReview: () => void;
   backToIdentity: () => void;
-  backToDocument: () => void;
-  pickDocument: () => Promise<void>;
-  takeDocumentPhoto: () => Promise<void>;
-  removeDocument: () => void;
   submit: () => Promise<void>;
 }
 
 /**
  * useKycFlow — owns the identity-verification step machine
- * (status → identity → document → review), the form fields, the ID-document
- * pick/capture/upload wiring, and the KYC-session submission.
+ * (status → identity → review) and the KYC-session submission.
+ *
+ * Honesty contract: the session endpoint consumes only legalName,
+ * dateOfBirth and countryCode, then hands capture off to the provider's
+ * hosted flow (document + selfie happen there). This hook collects exactly
+ * that — it previously asked for an address and a document photo that were
+ * uploaded to the media service and then discarded, never reaching the KYC
+ * case. Collecting PII that goes nowhere is a defect, so those fields are
+ * gone.
  */
 export function useKycFlow({
-  kycVerified,
+  kycStatus,
   refreshKycStatus }: UseKycFlowOptions): UseKycFlowResult {
   const { show } = useToast();
   const { isOffline } = useConnectivity();
@@ -68,85 +56,34 @@ export function useKycFlow({
   const [step, setStep] = React.useState<KycStep>('status');
   const [fullName, setFullName] = React.useState('');
   const [dob, setDob] = React.useState('');
-  const [addressLine, setAddressLine] = React.useState('');
-  const [city, setCity] = React.useState('');
-  const [postcode, setPostcode] = React.useState('');
   const [country] = React.useState('GB');
-  const [documentType, setDocumentType] = React.useState<KycDocumentType>('passport');
-  const [documentUri, setDocumentUri] = React.useState<string | null>(null);
-  const [isUploadingDocument, setIsUploadingDocument] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const start = React.useCallback(() => {
-    if (kycVerified) {
+    if (kycStatus === 'verified') {
       show('Your identity is already verified', 'info');
       return;
     }
+    if (kycStatus === 'pending') {
+      show('Your verification is already under review', 'info');
+      return;
+    }
     setStep('identity');
-  }, [kycVerified, show]);
+  }, [kycStatus, show]);
 
   const cancel = React.useCallback(() => setStep('status'), []);
-  const continueToDocument = React.useCallback(() => setStep('document'), []);
   const continueToReview = React.useCallback(() => setStep('review'), []);
   const backToIdentity = React.useCallback(() => setStep('identity'), []);
-  const backToDocument = React.useCallback(() => setStep('document'), []);
-  const removeDocument = React.useCallback(() => setDocumentUri(null), []);
-
-  const uploadKycDocument = React.useCallback(async (uri: string) => {
-    setIsUploadingDocument(true);
-    try {
-      const uploaded = await uploadMedia(uri, 'kyc');
-      setDocumentUri(uploaded.publicUrl);
-      show('Document uploaded successfully.', 'success');
-    } catch (uploadErr) {
-      const isNetworkError = isOffline || (uploadErr instanceof Error && /network|fetch|timeout/i.test(uploadErr.message));
-      const parsed = parseApiError(uploadErr, isNetworkError ? 'You appear to be offline. Check your connection and try again.' : 'Could not upload document.');
-      show(parsed.message, 'error');
-    } finally {
-      setIsUploadingDocument(false);
-    }
-  }, [isOffline, show]);
-
-  const pickDocument = React.useCallback(async () => {
-    if (isUploadingDocument) return;
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        show('Allow photo access to upload your ID document.', 'error');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsMultipleSelection: false,
-        quality: 0.85 });
-      if (result.canceled || !result.assets?.[0]?.uri) return;
-      await uploadKycDocument(result.assets[0].uri);
-    } catch {
-      show('Could not open photo library.', 'error');
-    }
-  }, [isUploadingDocument, show, uploadKycDocument]);
-
-  const takeDocumentPhoto = React.useCallback(async () => {
-    if (isUploadingDocument) return;
-    try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        show('Allow camera access to photograph your ID document.', 'error');
-        return;
-      }
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.85 });
-      if (result.canceled || !result.assets?.[0]?.uri) return;
-      await uploadKycDocument(result.assets[0].uri);
-    } catch {
-      show('Could not open camera.', 'error');
-    }
-  }, [isUploadingDocument, show, uploadKycDocument]);
 
   const submit = React.useCallback(async () => {
-    if (!isKycIdentityFormComplete({ fullName, dob, addressLine, city, postcode })) {
+    // Distinguish "empty" from "malformed" — a filled but incomplete DOB
+    // mask must not be told fields are missing.
+    if (!fullName.trim() || !dob.trim()) {
       show('Fill in all fields', 'error');
+      return;
+    }
+    if (!isDobMaskComplete(dob)) {
+      show('Enter your date of birth as DD/MM/YYYY', 'error');
       return;
     }
     if (!currentUser?.id) {
@@ -165,20 +102,26 @@ export function useKycFlow({
       // Update local compliance state
       updateCoOwnCompliance({ kycVerified: false });
 
-      // If the provider returned a verification URL, open it
-      if (result.session.verificationUrl) {
-        show('Opening identity verification...', 'success');
-        const canOpen = await Linking.canOpenURL(result.session.verificationUrl);
-        if (canOpen) {
-          await Linking.openURL(result.session.verificationUrl);
-        }
-        show('Complete verification in your browser. We\'ll review within 24 hours.', 'success');
-      } else {
-        // Provider not configured — submission is recorded as pending
-        show('Identity verification submitted. We\'ll review your documents within 24 hours.', 'success');
+      const url = result.session.verificationUrl;
+      if (!url) {
+        // The provider handed back no hosted capture URL — the honest
+        // answer is "unavailable", never a fabricated pending review.
+        // (The backend 503s without a URL, so this is a defensive branch.)
+        show('Verification is temporarily unavailable. Try again later.', 'error');
+        return;
       }
 
-      // Refresh backend status
+      // Hand off to the provider's hosted document + selfie capture.
+      show('Opening identity verification...', 'success');
+      const canOpen = await Linking.canOpenURL(url);
+      if (!canOpen) {
+        show('Could not open the verification page. Try again later.', 'error');
+        return;
+      }
+      await Linking.openURL(url);
+      show('Complete verification in your browser.', 'info');
+
+      // Refresh backend status — the webhook decides what happens next.
       await refreshKycStatus();
 
       setStep('status');
@@ -190,7 +133,7 @@ export function useKycFlow({
       setIsSubmitting(false);
     }
   }, [
-    fullName, dob, addressLine, city, postcode, country,
+    fullName, dob, country,
     currentUser?.id, updateCoOwnCompliance, refreshKycStatus,
     isOffline, show,
   ]);
@@ -199,22 +142,11 @@ export function useKycFlow({
     step,
     fullName, setFullName,
     dob, setDob,
-    addressLine, setAddressLine,
-    city, setCity,
-    postcode, setPostcode,
-    documentType, setDocumentType,
-    documentUri,
-    isUploadingDocument,
     isSubmitting,
     start,
     cancel,
-    continueToDocument,
     continueToReview,
     backToIdentity,
-    backToDocument,
-    pickDocument,
-    takeDocumentPhoto,
-    removeDocument,
     submit,
   };
 }

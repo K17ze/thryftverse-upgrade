@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { AppIcon } from '../../components/common/AppIcon';
 import { AppIconButton } from '../../components/common/AppIconButton';
-import type { CreatorInitialMedia } from '../../navigation/types';
+import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import { Control, EditorCanvas, Radius, Space } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -15,7 +15,7 @@ import type { CaptureViewport } from './CaptureViewport';
 export interface CreatorCameraProps {
   mode: 'poster' | 'look' | 'visual-search' | 'moodboard';
   onCapture: (uri: string) => void;
-  onCaptureBatch?: (captures: CreatorInitialMedia[]) => void;
+  onCaptureBatch?: (captures: CreatorInitialMedia[], intent?: CreatorEntryIntent) => void;
   onGallery: () => void;
   onGalleryLongPress?: () => void;
   onClose: () => void;
@@ -27,6 +27,9 @@ export interface CreatorCameraProps {
    *  multi-select, so these are intentionally unused. */
   initialMultiCapture?: boolean;
   maxCaptures?: number;
+  /** Prop parity with the native camera — the web acquisition surface has
+   *  no in-place review overlay, so this is intentionally unused. */
+  reviewComposerActions?: boolean;
 }
 
 /**
@@ -138,7 +141,7 @@ const styles = StyleSheet.create({
   },
   primaryAction: {
     minWidth: 184,
-    minHeight: Control.hit + 12,
+    minHeight: Control.row + 12,
     marginTop: Space.xl,
     paddingHorizontal: Space.lg,
     borderRadius: Radius.full,

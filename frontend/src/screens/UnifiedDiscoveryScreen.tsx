@@ -37,11 +37,13 @@ import {
   useDiscoveryCategories,
   useDiscoveryContent,
   useDiscoveryFeed,
-  useDiscoverySearch } from '../hooks/discovery';
+  useDiscoverySearch,
+  useDiscoveryTypeahead } from '../hooks/discovery';
 import { FlagshipScreen } from '../components/flagship';
 import {
   DiscoveryFeedView,
   DiscoverySearchHeader,
+  DiscoverySearchLanding,
   DiscoverySearchResultsView,
   createUnifiedDiscoveryStyles } from '../components/discovery';
 import type { DiscoveryFeedUnit } from '../contracts/discoveryFeedUnit';
@@ -53,6 +55,7 @@ import { IconSize } from '../theme/iconTokens';
 import { Control, FontFamily, Radius, Space } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { FeedExplanationSheet } from '../components/algorithm/FeedExplanationSheet';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
   markItemNotInterested,
   showFewerLikeThis,
@@ -84,7 +87,7 @@ const feedbackStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.md,
     paddingHorizontal: Space.sm },
   sheetRowText: {
@@ -148,6 +151,7 @@ const NOTICE_FAILED_DISMISS_MS = 8000;
 
 export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('discovery');
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
   const styles = useMemo(() => createUnifiedDiscoveryStyles(colors), [colors]);
@@ -162,13 +166,32 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
   const content = useDiscoveryContent();
   const categories = useDiscoveryCategories();
   const search = useDiscoverySearch(route.params?.initialQuery);
+  // Typeahead landing — the focused, sub-threshold search surface (Pinterest
+  // `search_guide_*`/`search_autocomplete_*` evidence): recents bubbles,
+  // backend trending rows, and catalogue suggestions while typing. Active
+  // only while the field is focused AND live results aren't running.
+  const showSearchLanding = search.isSearchFocused && !search.isSearchingMode;
+  const typeahead = useDiscoveryTypeahead(showSearchLanding, search.query);
 
   // ── Save-search: persist the live query + applied filters with match
-  //  alerts enabled. Dedup mirrors addSavedSearch's normalized-query key. ──
+  //  alerts enabled. Truthful saved-state: "Saved" only when a stored
+  //  search matches the FULL live selection — query plus every filter
+  //  dimension. Matching on the query alone would show "Saved" while the
+  //  stored search silently lacks the user's price bounds or facets. ──
   const savedSearches = useStore((s) => s.savedSearches);
   const addSavedSearch = useStore((s) => s.addSavedSearch);
+  const discoveryFilters = useStore((s) => s.browseFilters);
+  const normalizedQuery = search.query.trim().toLowerCase();
   const isSearchSaved = savedSearches.some(
-    (s) => s.query.trim().toLowerCase() === search.query.trim().toLowerCase(),
+    (s) =>
+      s.query.trim().toLowerCase() === normalizedQuery &&
+      s.filters.brands.join(',') === discoveryFilters.brands.join(',') &&
+      s.filters.sizes.join(',') === discoveryFilters.sizes.join(',') &&
+      s.filters.condition === discoveryFilters.condition &&
+      s.filters.sort === discoveryFilters.sort &&
+      (s.filters.minPrice ?? null) === discoveryFilters.priceMin &&
+      (s.filters.maxPrice ?? null) === discoveryFilters.priceMax &&
+      (s.filters.category ?? undefined) === undefined,
   );
   const handleSaveSearch = useCallback(() => {
     if (search.query.trim().length < 2 || isSearchSaved) return;
@@ -194,7 +217,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
     posters: content.posters,
     moodboards: content.moodboards,
     isDiscoveryLoading: content.isDiscoveryLoading,
-    discoveryError: content.discoveryError,
+    discoveryFailed: content.discoveryFailed,
   });
 
   // ── Feed controls — long-press a listing tile for "Not interested" /
@@ -614,8 +637,10 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             onRetry={search.retrySearch}
             onScopeChange={search.setSearchScope}
             activeFilterCount={search.activeSearchFilterCount}
-            onOpenFilters={() => navigation.navigate('Filter', { categoryId: 'search', title: 'Search' })}
+            onOpenFilters={() => navigation.navigate('Filter', { categoryId: 'search', title: t('filterNav.title') })}
             onClearFilters={search.clearSearchFilters}
+            appliedFilters={search.appliedFilters}
+            onRemoveFilter={search.removeSearchFilter}
             usedFallback={search.searchUsedFallback}
             resultCount={search.searchResults.length}
             hasMore={search.searchHasMore}
@@ -668,6 +693,26 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
           />
         )}
 
+        {/* Search landing overlay — covers the feed only while the field is
+            focused under the live-search minimum. Absolute overlay (not a
+            branch swap) so the FlashList feed stays mounted behind it and
+            keeps its scroll position when the layer dismisses on blur. */}
+        {showSearchLanding ? (
+          <View
+            style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}
+            accessibilityLabel={t('filterNav.title')}
+          >
+            <DiscoverySearchLanding
+              query={search.query}
+              recentSearches={typeahead.recentSearches}
+              trendingSearches={typeahead.trendingSearches}
+              suggestions={typeahead.suggestions}
+              onPickTerm={search.pickSearchTerm}
+              onClearRecent={typeahead.clearRecent}
+            />
+          </View>
+        ) : null}
+
         {/* Feed-control notice — honest persistence state for "Not
             interested" / "Show less": queued (undoable), saved, session-only
             (guest), or failed with retry. One quiet strip, no modal. */}
@@ -683,26 +728,26 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
             >
               {feedbackNotice.action === 'not_interested'
                 ? feedbackNotice.status === 'saved'
-                  ? "Hidden — won't be recommended again"
+                  ? t('feedback.hiddenSaved')
                   : feedbackNotice.status === 'session'
-                    ? 'Hidden for this session'
+                    ? t('feedback.hiddenSession')
                     : feedbackNotice.status === 'failed'
-                      ? "Couldn't save this preference"
-                      : 'Hidden from your feed'
+                      ? t('feedback.hiddenFailed')
+                      : t('feedback.hiddenQueued')
                 : feedbackNotice.status === 'session'
-                  ? 'Sign in to keep feed preferences'
-                  : "Couldn't save this preference"}
+                  ? t('feedback.sessionOnly')
+                  : t('feedback.hiddenFailed')}
             </Text>
             {feedbackNotice.status === 'failed' && (
               <Pressable
                 onPress={handleRetryNotice}
                 accessibilityRole="button"
-                accessibilityLabel="Retry saving preference"
+                accessibilityLabel={t('feedback.retrySave')}
                 hitSlop={8}
                 style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
               >
                 <Text style={[noticeStyles.action, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                  Retry
+                  {t('feedback.retry')}
                 </Text>
               </Pressable>
             )}
@@ -713,12 +758,12 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
               <Pressable
                 onPress={handleUndoHide}
                 accessibilityRole="button"
-                accessibilityLabel={`Undo hiding ${feedbackNotice.listing.title}`}
+                accessibilityLabel={t('feedback.undoHide', { title: feedbackNotice.listing.title })}
                 hitSlop={8}
                 style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
               >
                 <Text style={[noticeStyles.action, { color: colors.textPrimary }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-                  Undo
+                  {t('feedback.undo')}
                 </Text>
               </Pressable>
             )}
@@ -739,7 +784,7 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
           style={[feedbackStyles.sheetScrim, { backgroundColor: colors.overlay }]}
           onPress={() => setFeedbackItem(null)}
           accessibilityRole="button"
-          accessibilityLabel="Dismiss feed controls"
+          accessibilityLabel={t('feedback.dismissA11y')}
         >
           <View
             style={[feedbackStyles.sheet, { backgroundColor: colors.surface }]}
@@ -756,12 +801,12 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
                     style={feedbackStyles.sheetRow}
                     onPress={handleSearchImage}
                     accessibilityRole="button"
-                    accessibilityLabel={`Search image for ${feedbackItem.title}`}
-                    accessibilityHint="Opens visual search seeded with this item's photo"
+                    accessibilityLabel={t('feedback.searchImageA11y', { title: feedbackItem.title })}
+                    accessibilityHint={t('feedback.searchImageHint')}
                   >
                     <AppIcon name="images-outline" size={IconSize.md} color="textPrimary" accessible={false} />
                     <Text style={[feedbackStyles.sheetRowText, { color: colors.textPrimary }]}>
-                      Search image
+                      {t('feedback.searchImage')}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -770,12 +815,12 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
                   style={feedbackStyles.sheetRow}
                   onPress={handleNotInterested}
                   accessibilityRole="button"
-                  accessibilityLabel={`Not interested in ${feedbackItem.title}`}
-                  accessibilityHint="Hides this item from your recommendations and tries to save the preference; you can undo or retry"
+                  accessibilityLabel={t('feedback.notInterestedA11y', { title: feedbackItem.title })}
+                  accessibilityHint={t('feedback.notInterestedHint')}
                 >
                   <AppIcon name="eye-off-outline" size={IconSize.md} color="textPrimary" accessible={false} />
                   <Text style={[feedbackStyles.sheetRowText, { color: colors.textPrimary }]}>
-                    Not interested
+                    {t('feedback.notInterested')}
                   </Text>
                 </Pressable>
 
@@ -783,12 +828,12 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
                   style={feedbackStyles.sheetRow}
                   onPress={handleShowLess}
                   accessibilityRole="button"
-                  accessibilityLabel={`Show less like ${feedbackItem.title}`}
-                  accessibilityHint="Lowers similar items in your feed without hiding them"
+                  accessibilityLabel={t('feedback.showLessA11y', { title: feedbackItem.title })}
+                  accessibilityHint={t('feedback.showLessHint')}
                 >
                   <AppIcon name="remove-circle-outline" size={IconSize.md} color="textPrimary" accessible={false} />
                   <Text style={[feedbackStyles.sheetRowText, { color: colors.textPrimary }]}>
-                    Show less like this
+                    {t('feedback.showLess')}
                   </Text>
                 </Pressable>
 
@@ -796,12 +841,12 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
                   style={feedbackStyles.sheetRow}
                   onPress={handleWhySeeing}
                   accessibilityRole="button"
-                  accessibilityLabel={`Why am I seeing ${feedbackItem.title}`}
-                  accessibilityHint="Shows the signals that placed this item in your feed"
+                  accessibilityLabel={t('feedback.whySeeingA11y', { title: feedbackItem.title })}
+                  accessibilityHint={t('feedback.whySeeingHint')}
                 >
                   <AppIcon name="information-circle-outline" size={IconSize.md} color="textMuted" accessible={false} />
                   <Text style={[feedbackStyles.sheetRowText, { color: colors.textSecondary }]}>
-                    Why am I seeing this?
+                    {t('feedback.whySeeing')}
                   </Text>
                 </Pressable>
               </>

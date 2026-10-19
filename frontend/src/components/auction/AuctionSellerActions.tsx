@@ -2,8 +2,10 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BottomSheet } from '../BottomSheet';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Space, FontFamily, IconGrammar } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface Props {
@@ -14,7 +16,6 @@ interface Props {
   onViewBids: () => void;
   onViewListing?: () => void;
   onViewOrder?: () => void;
-  onViewAll: () => void;
   onCancel?: () => void;
   cancelPending: boolean;
 }
@@ -32,7 +33,6 @@ export function AuctionSellerActions(props: Props) {
     { label: `Bid history · ${props.bidCount}`, icon: 'list-outline', run: props.onViewBids },
     ...(props.onViewOrder ? [{ label: 'Manage sale order', icon: 'receipt-outline' as const, run: props.onViewOrder }] : []),
     ...(props.onViewListing ? [{ label: 'View item listing', icon: 'shirt-outline' as const, run: props.onViewListing }] : []),
-    { label: 'All your auctions', icon: 'albums-outline', run: props.onViewAll },
     ...(props.onCancel ? [{ label: props.cancelPending ? 'Cancelling…' : 'Cancel auction', icon: 'close-circle-outline' as const, run: props.onCancel, destructive: true, disabled: props.cancelPending }] : []),
   ];
   return (
@@ -48,9 +48,9 @@ export function AuctionSellerActions(props: Props) {
           accessibilityState={{ disabled: action.disabled, busy: action.disabled }}
           style={({ pressed }) => [styles.row, { borderTopColor: colors.borderSubtle, opacity: pressed || action.disabled ? 0.6 : 1 }]}
         >
-          <Ionicons name={action.icon} size={22} color={action.destructive ? colors.dangerText : colors.textSecondary} />
+          <AppIcon name={action.icon} size={IconGrammar.standard} color={action.destructive ? colors.dangerText : colors.textSecondary} />
           <Text style={[styles.label, { color: action.destructive ? colors.dangerText : colors.textPrimary }]}>{action.label}</Text>
-          {!action.destructive ? <Ionicons name="chevron-forward" size={18} color={colors.textMuted} /> : null}
+          {!action.destructive ? <AppIcon name="chevron-forward" size={IconSize.sm} color="textMuted" /> : null}
         </Pressable>
       ))}
       <View style={{ height: Space.md }} />

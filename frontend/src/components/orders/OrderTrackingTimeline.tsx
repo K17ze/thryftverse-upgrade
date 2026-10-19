@@ -32,13 +32,16 @@ export function OrderTrackingTimeline({ entries, warningText }: Props) {
       ) : null}
       {entries.map((entry, index) => {
         const isLast = index === entries.length - 1;
+        // eBay timeline grammar: completed = filled check, current = a
+        // solid "now" marker (a clock icon reads as waiting/SLA, not
+        // progress), pending = hollow dot, failure = close mark.
         const iconName: React.ComponentProps<typeof Ionicons>['name'] =
           entry.state === 'failure'
             ? 'close-circle'
             : entry.state === 'completed'
               ? 'checkmark-circle'
               : entry.state === 'active'
-                ? 'time-outline'
+                ? 'ellipse'
                 : 'ellipse-outline';
         const iconColor =
           entry.state === 'failure'
@@ -49,15 +52,30 @@ export function OrderTrackingTimeline({ entries, warningText }: Props) {
                 ? colors.brand
                 : colors.border;
 
+        // The connector reports progress passed THROUGH this step: brand
+        // below completed and active steps, the failure tone below a
+        // failed one, plain hairline below a step still ahead.
+        const connectorStyle =
+          entry.state === 'failure'
+            ? { backgroundColor: colors.dangerText }
+            : entry.state === 'completed' || entry.state === 'active'
+              ? { backgroundColor: colors.brand }
+              : null;
+
         return (
-          <View key={entry.id} style={styles.entryRow}>
+          <View
+            key={entry.id}
+            style={styles.entryRow}
+            accessible
+            accessibilityLabel={`${entry.label}. ${entry.subtitle}${entry.date ? ` ${entry.date}` : ''}`}
+          >
             <View style={styles.leftCol}>
               <Ionicons name={iconName} size={20} color={iconColor} />
               {!isLast ? (
                 <View
                   style={[
                     styles.connector,
-                    entry.state === 'completed' && styles.connectorCompleted,
+                    connectorStyle,
                   ]}
                 />
               ) : null}
@@ -68,9 +86,7 @@ export function OrderTrackingTimeline({ entries, warningText }: Props) {
                   style={[
                     styles.label,
                     entry.state === 'pending' && styles.labelPending,
-                    entry.state === 'active' && styles.labelActive,
                   ]}
-                  accessibilityLabel={`${entry.label}${entry.date ? `, ${entry.date}` : ''}`}
                 >
                   {entry.label}
                 </Text>
@@ -110,15 +126,16 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   leftCol: {
     alignItems: 'center',
     width: Space.xl },
+  // The connector is a hairline-progress rule, not a track: emphasis
+  // width made it read as a decorative bar. Stroke.standard keeps it in
+  // the same stroke grammar as every separator on this surface.
   connector: {
-    width: Stroke.emphasis,
+    width: Stroke.standard,
     flex: 1,
     backgroundColor: colors.border,
     marginVertical: Space.xs,
     minHeight: Space.xl + Space.sm,
     borderRadius: Radius.sm },
-  connectorCompleted: {
-    backgroundColor: colors.brand },
   contentCol: {
     flex: 1,
     paddingBottom: Space.md },
@@ -126,7 +143,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   label: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -134,8 +151,6 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexShrink: 1 },
   labelPending: {
     color: colors.textMuted },
-  labelActive: {
-    color: colors.brand },
   date: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

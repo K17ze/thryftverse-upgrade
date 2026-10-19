@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import Reanimated, {
   useAnimatedStyle,
   interpolate,
@@ -127,16 +127,19 @@ export function HomeHeader({
             accessibilityRole="button"
             accessibilityHint="Opens sell listing flow"
           >
-            <Ionicons name="add" size={24} color={colors.textPrimary} />
+            <AppIcon concept="add" size="lg" color="textPrimary" />
           </AnimatedPressable>
           <AnimatedPressable
             style={styles.headerBtn}
-            onPress={() => rootNavigation?.navigate('UnifiedDiscovery')}
+            // Root navigator first (UnifiedDiscovery lives there); fall back
+            // to the local navigator so the action can never silently no-op
+            // when the nesting chain is shallower than expected.
+            onPress={() => (rootNavigation ?? navigation).navigate('UnifiedDiscovery')}
             accessibilityLabel="Search and discover"
             accessibilityRole="button"
             accessibilityHint="Opens discovery — explore items, looks, mood boards, editorials and more"
           >
-            <Ionicons name="search" size={22} color={colors.textPrimary} />
+            <AppIcon concept="search" size="lg" color="textPrimary" />
           </AnimatedPressable>
           <AnimatedPressable
             style={styles.headerBtn}
@@ -145,7 +148,7 @@ export function HomeHeader({
             accessibilityRole="button"
             accessibilityHint="Opens notifications center"
           >
-            <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
+            <AppIcon concept="notification" size="lg" color="textPrimary" />
             {notificationCount > 0 && (
               <View style={styles.notificationBadge} pointerEvents="none" accessible={false}>
                 <Text style={styles.notificationBadgeText} maxFontSizeMultiplier={1.5}>

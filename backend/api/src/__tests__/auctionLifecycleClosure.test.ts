@@ -850,6 +850,103 @@ test('Anti-sniping: multiple sequential extensions accumulate correctly', () => 
 });
 
 // ═══════════════════════════════════════════════════════════════
+// ANTI-SNIPING WIRE ECHO (mirrors the POST /bids response assembly)
+// ═══════════════════════════════════════════════════════════════
+// The route echoes `extended`, `extendedBySeconds`, `extensionCount`
+// and the authoritative post-bid `endsAt` in the 201 body, the stored
+// idempotent response, and both realtime payloads — the committed
+// bid's own response is the only place "this bid extended the close"
+// may be claimed. These tests pin that contract: a bid that did not
+// extend reports extended:false and extendedBySeconds:null, never a
+// guess.
+
+interface AntiSnipingEcho {
+  endsAt: string;
+  extended: boolean;
+  extendedBySeconds: number | null;
+  extensionCount: number;
+}
+
+function buildAntiSnipingEcho(input: AntiSnipingExtensionInput): AntiSnipingEcho {
+  const result = resolveAntiSnipingExtension(input);
+  return {
+    endsAt: result.newEndsAt ?? new Date(input.endsAt).toISOString(),
+    extended: result.applies,
+    extendedBySeconds: result.applies ? (input.antiSniping?.extensionSeconds ?? 0) : null,
+    extensionCount: result.newExtensionCount ?? input.extensionCount,
+  };
+}
+
+test('Anti-sniping echo: applied extension reports seconds, new count, and new endsAt', () => {
+  const echo = buildAntiSnipingEcho({
+    antiSniping: makeAntiSnipingConfig(), // windowSeconds 60, extensionSeconds 120
+    endsAt: ANTI_SNIPING_END,
+    extensionCount: 0,
+    bidTime: BID_INSIDE_WINDOW,
+  });
+  assert.equal(echo.extended, true);
+  assert.equal(echo.extendedBySeconds, 120);
+  assert.equal(echo.extensionCount, 1);
+  assert.equal(echo.endsAt, new Date('2025-06-20T12:02:00.000Z').toISOString());
+});
+
+test('Anti-sniping echo: bid outside the window never claims an extension', () => {
+  const echo = buildAntiSnipingEcho({
+    antiSniping: makeAntiSnipingConfig(),
+    endsAt: ANTI_SNIPING_END,
+    extensionCount: 0,
+    bidTime: BID_OUTSIDE_WINDOW,
+  });
+  assert.equal(echo.extended, false);
+  assert.equal(echo.extendedBySeconds, null);
+  assert.equal(echo.extensionCount, 0);
+  assert.equal(echo.endsAt, ANTI_SNIPING_END.toISOString());
+});
+
+test('Anti-sniping echo: capped lot reports extended:false even inside the window', () => {
+  const echo = buildAntiSnipingEcho({
+    antiSniping: makeAntiSnipingConfig({ maxExtensions: 3 }),
+    endsAt: ANTI_SNIPING_END,
+    extensionCount: 3,
+    bidTime: BID_INSIDE_WINDOW,
+  });
+  assert.equal(echo.extended, false);
+  assert.equal(echo.extendedBySeconds, null);
+  assert.equal(echo.extensionCount, 3);
+  assert.equal(echo.endsAt, ANTI_SNIPING_END.toISOString());
+});
+
+test('Anti-sniping echo: same bid inputs produce a byte-identical echo (idempotent replay)', () => {
+  const input: AntiSnipingExtensionInput = {
+    antiSniping: makeAntiSnipingConfig(),
+    endsAt: ANTI_SNIPING_END,
+    extensionCount: 1,
+    bidTime: BID_INSIDE_WINDOW,
+  };
+  const first = buildAntiSnipingEcho(input);
+  const replay = buildAntiSnipingEcho(input);
+  assert.deepEqual(replay, first);
+  assert.equal(replay.extended, true);
+  assert.equal(replay.extensionCount, 2);
+});
+
+test('Anti-sniping echo: rejected-window bid at/after endsAt cannot extend', () => {
+  // The route's in-window guard is `msRemaining > 0 && <= window` —
+  // a bid landing at or after the close must never move the end.
+  for (const bidTime of [ANTI_SNIPING_END, BID_AFTER_END]) {
+    const echo = buildAntiSnipingEcho({
+      antiSniping: makeAntiSnipingConfig(),
+      endsAt: ANTI_SNIPING_END,
+      extensionCount: 0,
+      bidTime,
+    });
+    assert.equal(echo.extended, false);
+    assert.equal(echo.extendedBySeconds, null);
+    assert.equal(echo.extensionCount, 0);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
 // BUY NOW LIFECYCLE TESTS
 // ═══════════════════════════════════════════════════════════════
 

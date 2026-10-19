@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, FontFamily } from '../../theme/designTokens';
+import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
@@ -588,7 +588,7 @@ const styles = StyleSheet.create({
   },
   buyBtn: {
     flex: 1,
-    minHeight: 44,
+    minHeight: Control.row,
     paddingVertical: Space.smMd,
     borderRadius: Radius.md,
     alignItems: 'center',
@@ -600,7 +600,7 @@ const styles = StyleSheet.create({
   },
   sellBtn: {
     flex: 1,
-    minHeight: 44,
+    minHeight: Control.row,
     paddingVertical: Space.smMd,
     borderRadius: Radius.md,
     alignItems: 'center',

@@ -29,18 +29,26 @@ import {
   PublishGuard } from '../core/projectStore/compositionContract';
 import { useStore } from '../../store/useStore';
 import { createPublishStyles } from './CreatorPublishStyles';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   REVIEW_STATE,
   buildPublishCommand,
   documentMayRequireRender,
   generatePublicationAttemptId,
   invalidateCachesAfterPublish,
+  scanDocumentForLocalUris,
   type PublishState,
   type CreatorPublishSheetProps } from './publishWorkflowShared';
+import { PublishFlowError } from './publishErrors';
+import {
+  evaluatePublishVetos,
+  uploadReadinessVeto,
+  type PublishVeto } from './publishGuards';
 import {
   uploadLocalMediaForPublish,
   saveWorkingDocumentToServer,
   mapPublishErrorToState } from './publishExecution';
+import { usePublishPreload } from './usePublishPreload';
 import { usePublishUploadMonitor } from './usePublishUploadMonitor';
 import { usePublishDraftActions } from './usePublishDraftActions';
 import { usePublishReconciliation } from './usePublishReconciliation';
@@ -76,6 +84,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const { show: showToast } = useToast();
+  const { t } = useAppTranslation('creator');
   const reduceMotion = useReducedMotion();
   const { spring } = useMotionConfig();
   // UploadManager hook — provides durable, resumable uploads with real
@@ -132,6 +141,17 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
     setPublishState,
   });
 
+  // ── Send-surface preload (send_to_preload parity) ───────────────
+  // Primes the server document's save metadata (lock_version /
+  // document_hash / head_revision) when the sheet opens, so the send's
+  // save step is a single conditional update instead of a lazy
+  // create → 428 → fetch → update chain mid-publish.
+  usePublishPreload({
+    visible,
+    documentId: document.id,
+    serverDocMetaRef,
+  });
+
   const handleClose = useCallback(() => {
     // During upload/publishing, allow dismissing to background — the upload
     // continues and the user gets a toast on completion. This matches the
@@ -163,7 +183,37 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
     setScheduleAttemptId,
   });
 
+  // Map a send-veto to its honest user-facing copy. A guard that knows
+  // the concrete bound it blocked on (e.g. the timeline duration gate)
+  // ships its own message; the i18n map is the fallback.
+  const vetoMessage = useCallback((veto: PublishVeto): string => {
+    if (veto.message) return veto.message;
+    switch (veto.reason) {
+      case 'uploads_in_flight': return t('publish.veto.uploadsInFlight');
+      case 'uploads_unresolved': return t('publish.veto.uploadsUnresolved');
+      case 'tool_busy': return t('publish.veto.toolBusy');
+      case 'invalid_duration': return t('publish.veto.invalidDuration');
+    }
+  }, [t]);
+
   const handlePublish = useCallback(async () => {
+    // ── Send-veto evaluation (send-guard parity) ──────────────────
+    // Registered mid-edit tools, then the built-in upload readiness
+    // guard, can veto send while their state is unresolved — Snap's
+    // ISnapEditorActionGuard contract. A vetoed send never touches the
+    // submission guard or the attempt record: no request was sent.
+    const veto = evaluatePublishVetos()[0]
+      ?? uploadReadinessVeto(
+        uploadManager.jobs,
+        scanDocumentForLocalUris(document),
+      );
+    if (veto) {
+      haptic.warning();
+      showToast(vetoMessage(veto), 'info');
+      CreatorAnalytics.publishError(document.type, `send_vetoed:${veto.sourceId}:${veto.reason}`);
+      return;
+    }
+
     // Prevent duplicate submissions
     if (!publishGuardRef.current.begin(document.id)) {
       return;
@@ -193,7 +243,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
       // 1. Validate document structure (allows local URIs — they will be uploaded next)
       const structureValidation = validateDocumentStructure(document);
       if (!structureValidation.valid) {
-        throw new Error(structureValidation.errors.join('; '));
+        throw new PublishFlowError('validation', structureValidation.errors.join('; '));
       }
 
       let workingDoc = document;
@@ -230,7 +280,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
 
       const postUploadValidation = validateForPublish(workingDoc);
       if (!postUploadValidation.valid) {
-        throw new Error(postUploadValidation.errors.join('; '));
+        throw new PublishFlowError('validation', postUploadValidation.errors.join('; '));
       }
 
       // 4. Save the canonical document to the server before publishing.
@@ -246,7 +296,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
         await saveWorkingDocumentToServer(workingDoc, serverDocMetaRef);
       } catch (err) {
         if (err instanceof CreatorDocumentConflictError) {
-          setPublishState({ tag: 'conflict', message: err.message });
+          setPublishState({ tag: 'conflict', reason: 'document_conflict', message: err.message });
           publishGuardRef.current.fail();
           return;
         }
@@ -390,7 +440,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
         serverDocMetaRef,
       });
     }
-  }, [document, reduceMotion, spring, uploadManager, currentUser, haptic, progressWidth, updateMetadataLive]);
+  }, [document, reduceMotion, spring, uploadManager, currentUser, haptic, showToast, vetoMessage, progressWidth, updateMetadataLive]);
 
   const handleRetry = useCallback(() => {
     haptic.medium();

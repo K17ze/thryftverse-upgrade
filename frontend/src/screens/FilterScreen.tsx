@@ -8,7 +8,8 @@ import {
   useWindowDimensions } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Radius, Elevation } from '../theme/designTokens';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
@@ -27,6 +28,7 @@ import {
   getContextualSortOptions } from '../components/filters/filterTypes';
 import { createFilterStyles } from '../components/filters/filterStyles';
 import { FilterSheetHeader } from '../components/filters/FilterSheetHeader';
+import { FilterAppliedRail, type AppliedFilterChip } from '../components/filters/FilterAppliedRail';
 import { FilterPresets } from '../components/filters/FilterPresets';
 import { FilterLoadingState } from '../components/filters/FilterLoadingState';
 import { FilterSortSection } from '../components/filters/FilterSortSection';
@@ -39,6 +41,11 @@ import { FilterFooter } from '../components/filters/FilterFooter';
 import { useFilterSheet } from '../hooks/filters/useFilterSheet';
 import { useFilterScreenState } from '../hooks/filters/useFilterScreenState';
 import { useFilterResultCount } from '../hooks/filters/useFilterResultCount';
+import { useFacetCounts } from '../hooks/filters/useFacetCounts';
+import { useFormattedPrice } from '../hooks/useFormattedPrice';
+// Side-effect import: initializes i18next for this screen's namespaced copy.
+import '../i18n/i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type FilterRoute = RouteProp<RootStackParamList, 'Filter'>;
 
@@ -50,6 +57,8 @@ export default function FilterScreen() {
   const { listings, source, isSyncing, lastError, refreshListings } = useBackendData();
   const { brands: taxonomyBrands } = useTaxonomy();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('filters');
+  const { currencySymbol } = useFormattedPrice();
   const reducedMotion = useReducedMotion();
   const { height } = useWindowDimensions();
   const SNAP_HALF = height * 0.5;
@@ -144,13 +153,28 @@ export default function FilterScreen() {
         source,
         hasError: Boolean(lastError),
         labels: {
-          live: 'Live data' } }),
-    [isSyncing, lastError, source],
+          live: t('liveData') } }),
+    [isSyncing, lastError, source, t],
   );
 
   const showFilterLoadingState = isSyncing && listings.length === 0 && !lastError;
 
   const resultCount = useFilterResultCount({
+    listings,
+    categoryId,
+    subcategoryId,
+    title,
+    query: browseFilters.query,
+    selectedBrands,
+    selectedSizes,
+    selectedCondition,
+    priceMin,
+    priceMax });
+
+  // Dynamic facet counts — the refinement panel's per-option result count.
+  // Same snapshot semantics as resultCount: in search context these are
+  // approximations against the local snapshot.
+  const facetCounts = useFacetCounts({
     listings,
     categoryId,
     subcategoryId,
@@ -202,10 +226,78 @@ export default function FilterScreen() {
   };
 
   const applyLabel = showFilterLoadingState
-    ? 'Loading options...'
+    ? t('loadingOptions')
     : isSearchContext
-      ? 'Apply filters'
-      : `Show ${resultCount} items`;
+      ? t('apply')
+      : t('showItems', { count: resultCount });
+
+  // Applied-selection rail — one removable chip per draft facet value plus
+  // a trailing "Clear all", mirroring the refinement panel's selected-strip
+  // (each removal edits the draft; nothing commits until Apply).
+  const appliedChips = React.useMemo<AppliedFilterChip[]>(() => {
+    const chips: AppliedFilterChip[] = [];
+    if (activeSort !== 'Recommended') {
+      chips.push({
+        key: 'sort',
+        label: t('applied.sort', { value: activeSort }),
+        a11yRemoveLabel: t('applied.removeSortA11y', { value: activeSort }),
+        onRemove: () => setActiveSort('Recommended') });
+    }
+    for (const brand of selectedBrands) {
+      chips.push({
+        key: `brand:${brand}`,
+        label: brand,
+        a11yRemoveLabel: t('applied.removeA11y', { value: brand }),
+        onRemove: () => toggleBrand(brand) });
+    }
+    for (const size of selectedSizes) {
+      chips.push({
+        key: `size:${size}`,
+        label: size,
+        a11yRemoveLabel: t('applied.removeA11y', { value: size }),
+        onRemove: () => toggleSize(size) });
+    }
+    if (selectedCondition !== 'Any') {
+      chips.push({
+        key: 'condition',
+        label: selectedCondition,
+        a11yRemoveLabel: t('applied.removeA11y', { value: selectedCondition }),
+        onRemove: () => setSelectedCondition('Any') });
+    }
+    const trimmedMin = priceMin.trim();
+    const trimmedMax = priceMax.trim();
+    if (trimmedMin !== '' || trimmedMax !== '') {
+      const label =
+        trimmedMin !== '' && trimmedMax !== ''
+          ? t('applied.priceRange', { min: `${currencySymbol}${trimmedMin}`, max: `${currencySymbol}${trimmedMax}` })
+          : trimmedMax !== ''
+            ? t('applied.priceUnder', { max: `${currencySymbol}${trimmedMax}` })
+            : t('applied.priceOver', { min: `${currencySymbol}${trimmedMin}` });
+      chips.push({
+        key: 'price',
+        label,
+        a11yRemoveLabel: t('applied.removeA11y', { value: label }),
+        onRemove: () => {
+          setPriceMin('');
+          setPriceMax('');
+        } });
+    }
+    return chips;
+  }, [
+    activeSort,
+    selectedBrands,
+    selectedSizes,
+    selectedCondition,
+    priceMin,
+    priceMax,
+    currencySymbol,
+    t,
+    setActiveSort,
+    toggleBrand,
+    toggleSize,
+    setSelectedCondition,
+    setPriceMin,
+    setPriceMax ]);
 
   return (
     <View style={styles.container} accessibilityViewIsModal={true}>
@@ -216,8 +308,8 @@ export default function FilterScreen() {
           style={StyleSheet.absoluteFill}
           onPress={closeBottomSheet}
           accessibilityRole="button"
-          accessibilityLabel="Dismiss filters"
-          accessibilityHint="Closes the filter sheet without applying"
+          accessibilityLabel={t('dismissA11y')}
+          accessibilityHint={t('dismissHint')}
         />
       </Reanimated.View>
 
@@ -228,10 +320,16 @@ export default function FilterScreen() {
           <FilterSheetHeader
             activeFilterCount={activeFilterCount}
             onClose={closeBottomSheet}
+            onClearAll={handleClear}
+            clearAllDisabled={!hasActiveSelection}
           />
 
           <GestureDetector gesture={scrollGesture}>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={filterStyles.scrollContent}>
+            {/* Selected refinements strip — removable chips for every draft
+                selection plus Clear all (eBay's applied-facet rail). */}
+            <FilterAppliedRail chips={appliedChips} onClearAll={handleClear} />
+
             {/* Quiet meta block — capability line + sync state scroll with
                 the controls rather than occupying the sticky chrome. */}
             <View style={filterStyles.statusRow}>
@@ -241,8 +339,8 @@ export default function FilterScreen() {
                   capability instead. */}
               <Text style={filterStyles.statusMeta}>
                 {isSearchContext
-                  ? 'Filters apply to the current search'
-                  : `${resultCount} matches currently`}
+                  ? t('appliesToSearch')
+                  : t('matchesCurrent', { count: resultCount })}
               </Text>
               <SyncStatusPill tone={filterStatus.tone} label={filterStatus.label} compact />
             </View>
@@ -253,10 +351,10 @@ export default function FilterScreen() {
                 onPress={() => navigation.navigate('CategoryTree', { categoryPrefix: categoryId === 'search' ? '' : categoryId })}
                 activeOpacity={0.85}
                 accessibilityRole="button"
-                accessibilityLabel="Open category tree"
-                accessibilityHint="Shows the full category tree for this filter context"
+                accessibilityLabel={t('openCategoryTree')}
+                accessibilityHint={t('categoryTreeHint')}
               >
-                <Ionicons name="funnel-outline" size={16} color={colors.textPrimary} aria-hidden={true} />
+                <AppIcon name="funnel-outline" size={IconSize.sm} color="textPrimary" accessible={false} />
                 <Text style={filterStyles.contextText} numberOfLines={1}>
                   {title ?? categoryId}
                 </Text>
@@ -271,7 +369,7 @@ export default function FilterScreen() {
 
             {lastError ? (
               <SyncRetryBanner
-                message="Live filter data is delayed. Showing cached catalog options."
+                message={t('syncDelayed')}
                 onRetry={() => void refreshListings()}
                 isRetrying={isSyncing}
                 telemetryContext="filter_sync"
@@ -300,6 +398,7 @@ export default function FilterScreen() {
                   brandOptions={brandOptions}
                   selectedBrands={selectedBrands}
                   onToggleBrand={toggleBrand}
+                  counts={facetCounts.brandCounts}
                 />
 
                 <View style={filterStyles.sectionDivider} />
@@ -310,6 +409,7 @@ export default function FilterScreen() {
                   sizeOptions={sizeOptions}
                   selectedSizes={selectedSizes}
                   onToggleSize={toggleSize}
+                  counts={facetCounts.sizeCounts}
                 />
 
                 <View style={filterStyles.sectionDivider} />
@@ -319,6 +419,7 @@ export default function FilterScreen() {
                   onToggle={() => toggleSection('condition')}
                   value={selectedCondition}
                   onChange={setSelectedCondition}
+                  counts={facetCounts.conditionCounts}
                 />
 
                 <View style={filterStyles.sectionDivider} />
@@ -330,7 +431,11 @@ export default function FilterScreen() {
                   priceMax={priceMax}
                   onChangeMin={setPriceMin}
                   onChangeMax={setPriceMax}
-                  error={priceRangeInvalid ? 'Minimum price must not exceed maximum price' : undefined}
+                  onClear={() => {
+                    setPriceMin('');
+                    setPriceMax('');
+                  }}
+                  error={priceRangeInvalid ? t('price.invalidRange') : undefined}
                 />
 
                 {/* Advanced Section — collapsible, gated by the
@@ -369,9 +474,7 @@ export default function FilterScreen() {
           lets it ride with dismiss drags / the entry slide. */}
       <Reanimated.View style={[styles.footerDock, dockStyle]}>
         <FilterFooter
-          resetDisabled={!hasActiveSelection}
-          onReset={handleClear}
-          applyLabel={priceRangeInvalid ? 'Fix price range' : applyLabel}
+          applyLabel={priceRangeInvalid ? t('fixPriceRange') : applyLabel}
           applyDisabled={showFilterLoadingState || priceRangeInvalid}
           onApply={handleApply}
         />

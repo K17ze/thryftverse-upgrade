@@ -16,6 +16,7 @@ import { AppInput } from '../components/ui/AppInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppButton } from '../components/ui/AppButton';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useHaptic } from '../hooks/useHaptic';
 import { Motion } from '../theme/motionTokens';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
@@ -30,6 +31,7 @@ type SignUpStep = 0 | 1 | 2;
 export default function SignUpScreen() {
   const navigation = useNavigation<any>();
   const { colors, isDark } = useAppTheme();
+  const { t } = useAppTranslation('auth');
   const haptic = useHaptic();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const login = useStore((state) => state.login);
@@ -51,6 +53,11 @@ export default function SignUpScreen() {
   const [usernameError, setUsernameError] = useState('');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
+  // Depop password grammar: "Show password" affordance inside the field.
+  const [showPassword, setShowPassword] = useState(false);
+  // Depop email-taken recovery: the signup error carries a "Log in" path
+  // (signup_email_existing_error → "…please use another or Log in").
+  const [showLoginRecovery, setShowLoginRecovery] = useState(false);
   const reducedMotionEnabled = useReducedMotion();
 
   const hasGoogleOAuth = Boolean(
@@ -144,6 +151,16 @@ export default function SignUpScreen() {
   };
 
   const canSubmit = username.trim().length > 0 && email.trim().length > 0 && password.length > 0 && termsAccepted && !isSubmitting;
+
+  // Password requirements — live-checklist rendering of Depop's stated
+  // rule ("at least 8 characters and include both a symbol and a number",
+  // signup_password_card_body). Each row ticks as the requirement is met,
+  // so the rule is legible before the first submit attempt, not after.
+  const passwordRequirements = useMemo(() => [
+    { key: 'length', label: t('signUp.passwordReqLength'), met: password.length >= 8 },
+    { key: 'number', label: t('signUp.passwordReqNumber'), met: /\d/.test(password) },
+    { key: 'symbol', label: t('signUp.passwordReqSymbol'), met: /[^A-Za-z0-9]/.test(password) },
+  ], [password, t]);
 
   // Password strength — computed from length, character variety, and common
   // pattern checks. Provides real-time behavioral feedback so the user knows
@@ -243,6 +260,7 @@ export default function SignUpScreen() {
       setEmailError('');
       setPasswordError('');
       setUsernameError('');
+      setShowLoginRecovery(false);
     } else {
       navigation.goBack();
     }
@@ -274,6 +292,7 @@ export default function SignUpScreen() {
 
     setErrorMsg('');
     setUsernameError('');
+    setShowLoginRecovery(false);
     setIsSubmitting(true);
     trackFunnelStep('signup', 'signup_started', { method: 'email' });
 
@@ -291,7 +310,12 @@ export default function SignUpScreen() {
       trackFunnelStep('signup', 'signup_completed', { method: 'email' });
       navigation.replace('MainTabs');
     } catch (error) {
-      setErrorMsg((error as Error).message || 'Unable to create account right now.');
+      const message = (error as Error).message || 'Unable to create account right now.';
+      setErrorMsg(message);
+      // The backend returns 409 "An account with this email already
+      // exists" for a taken email — offer Depop's recovery path ("please
+      // use another or Log in") instead of a dead-end error.
+      setShowLoginRecovery(/already exists|already in use|is taken/i.test(message));
       triggerErrorFeedback();
     } finally {
       setIsSubmitting(false);
@@ -437,6 +461,7 @@ export default function SignUpScreen() {
                   if (errorMsg) setErrorMsg('');
                   if (emailError) setEmailError('');
                   if (authError) setAuthError(null);
+                  if (showLoginRecovery) setShowLoginRecovery(false);
                 }}
                 onSubmitEditing={() => {
                   Keyboard.dismiss();
@@ -451,7 +476,21 @@ export default function SignUpScreen() {
                 <AppInput
                   label="Password"
                   placeholder="Create a password"
-                  secureTextEntry
+                  secureTextEntry={!showPassword}
+                  rightAction={
+                    <Pressable
+                      onPress={() => setShowPassword((v) => !v)}
+                      hitSlop={Control.hit / 4}
+                      accessibilityRole="button"
+                      accessibilityLabel={showPassword ? t('signUp.hidePassword') : t('signUp.showPassword')}
+                    >
+                      <Ionicons
+                        name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                        size={20}
+                        color={colors.textMuted}
+                      />
+                    </Pressable>
+                  }
                   returnKeyType="done"
                   value={password}
                   errorText={passwordError || undefined}
@@ -459,6 +498,7 @@ export default function SignUpScreen() {
                     setPassword(value);
                     if (errorMsg) setErrorMsg('');
                     if (passwordError) setPasswordError('');
+                    if (showLoginRecovery) setShowLoginRecovery(false);
                   }}
                   onSubmitEditing={() => {
                     Keyboard.dismiss();
@@ -466,6 +506,26 @@ export default function SignUpScreen() {
                   }}
                   containerStyle={styles.inputGroup}
                 />
+                {/* Requirement checklist — Depop's rule stated as live
+                    rows ("at least 8 characters and include both a symbol
+                    and a number"), each ticking as it is satisfied. */}
+                <View style={styles.passwordReqList} accessibilityLiveRegion="polite">
+                  {passwordRequirements.map((req) => (
+                    <View key={req.key} style={styles.passwordReqRow}>
+                      <Ionicons
+                        name={req.met ? 'checkmark-circle' : 'ellipse-outline'}
+                        size={14}
+                        color={req.met ? colors.brand : colors.textMuted}
+                      />
+                      <Text
+                        style={[styles.passwordReqText, req.met && { color: colors.textPrimary }]}
+                        maxFontSizeMultiplier={1.3}
+                      >
+                        {req.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
                 {/* Password strength indicator — behavioral-level feedback.
                     Shows the user how strong their password is as they type. */}
                 {password.length > 0 && (
@@ -511,6 +571,7 @@ export default function SignUpScreen() {
                     setUsername(value);
                     if (errorMsg) setErrorMsg('');
                     if (usernameError) setUsernameError('');
+                    if (showLoginRecovery) setShowLoginRecovery(false);
                   }}
                   onSubmitEditing={() => {
                     Keyboard.dismiss();
@@ -588,6 +649,17 @@ export default function SignUpScreen() {
               maxFontSizeMultiplier={1.4}
             >
               {errorMsg}
+              {showLoginRecovery ? (
+                <Text
+                  style={styles.errorLoginLink}
+                  onPress={() => navigation.navigate('Login')}
+                  accessibilityRole="link"
+                  accessibilityLabel={t('signUp.loginLink')}
+                  accessibilityHint={t('signUp.loginLinkHint')}
+                >
+                  {' '}{t('signUp.loginLink')}
+                </Text>
+              ) : null}
             </Reanimated.Text>
           )}
 
@@ -634,13 +706,13 @@ function createStyles(colors: ThemeColors) {
     paddingBottom: Space.sm },
   progressTrack: {
     height: Space.xs,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     backgroundColor: colors.surfaceAlt,
     overflow: 'hidden' },
   progressFill: {
     height: '100%',
     backgroundColor: colors.brand,
-    borderRadius: Radius.sm },
+    borderRadius: Radius.full },
   progressText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -664,7 +736,9 @@ function createStyles(colors: ThemeColors) {
     gap: Space.sm + 2 },
   socialFullBtn: {
     flexDirection: 'row',
-    height: Space.xl + Space.xl + 4,
+    minHeight: 52,
+    paddingVertical: Space.sm,
+    paddingHorizontal: Space.md,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
@@ -714,6 +788,19 @@ function createStyles(colors: ThemeColors) {
 
   inputGroup: { marginBottom: Space.md },
 
+  passwordReqList: {
+    gap: Space.xs,
+    marginTop: -Space.xs,
+    marginBottom: Space.sm },
+  passwordReqRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs + 2 },
+  passwordReqText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted,
+    lineHeight: TypographyV2.meta.lineHeight },
   passwordStrength: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -727,7 +814,7 @@ function createStyles(colors: ThemeColors) {
   strengthBar: {
     flex: 1,
     height: 3,
-    borderRadius: Radius.sm },
+    borderRadius: Radius.full },
   strengthLabel: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
@@ -742,11 +829,11 @@ function createStyles(colors: ThemeColors) {
     width: Control.chrome,
     height: Control.chrome,
     borderRadius: Radius.sm,
-    borderWidth: Stroke.emphasis,
+    borderWidth: Stroke.standard,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2 },
+    marginTop: Space.xxs },
   checkboxActive: {
     backgroundColor: colors.brand,
     borderColor: colors.brand },
@@ -755,11 +842,14 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.metaCopy.size,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     color: colors.textSecondary,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+    lineHeight: TypographyV2.metaCopy.lineHeight },
   termsLink: { fontFamily: Typography.family.semibold, color: colors.textPrimary, textDecorationLine: 'underline' },
 
   footer: { paddingBottom: Space.sm, position: 'relative' },
   errorText: { color: colors.dangerText, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, textAlign: 'center', marginBottom: Space.md - 4 },
+  // Recovery link inside the error line — weight + underline affordance in
+  // the same danger hue, matching Depop's bold-not-coloured link grammar.
+  errorLoginLink: { fontFamily: Typography.family.semibold, textDecorationLine: 'underline' },
   primaryBtn: { backgroundColor: colors.brand, height: 56, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
   primaryBtnDisabled: { opacity: 0.45 },
   primaryText: { color: colors.textInverse, fontSize: TypographyV2.body.size + 2, fontFamily: TypographyV2.body.fontFamily } });

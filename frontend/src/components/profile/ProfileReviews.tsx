@@ -97,9 +97,11 @@ interface ProfileReviewRowProps {
  * Review row — flagship quality with:
  * - Inline 5-star display (not just "★ 4")
  * - Verified buyer badge
+ * - Purchased-item thumbnail at the header trailing edge — Depop
+ *   `item_list_user_review` grammar (avatar + name/stars + item image);
+ *   the object is the label, so the thumbnail itself routes to the listing
  * - Photo thumbnails
  * - Seller response section
- * - Listing context visually subordinate
  * The full reviewer identity region (avatar + name + date) is tappable.
  */
 export const ProfileReviewRow = React.memo(function ProfileReviewRow({
@@ -185,6 +187,27 @@ export const ProfileReviewRow = React.memo(function ProfileReviewRow({
             <Text style={styles.reviewDate}>{dateText}</Text>
           </View>
         </View>
+        {/* Purchased-item thumbnail — Depop item_list_user_review grammar:
+            the bought item sits at the header trailing edge and opens the
+            listing. The title stays in the context line below as the
+            textual caption for the same destination. */}
+        {item.listing?.imageUrl ? (
+          <Pressable
+            style={({ pressed }) => pressed && { opacity: 0.6 }}
+            onPress={() => canOpenListing && onOpenListing!(item.listing!.id!)}
+            disabled={!canOpenListing}
+            accessibilityRole={canOpenListing ? 'button' : undefined}
+            accessibilityLabel={canOpenListing ? `Open listing ${item.listing!.title}` : undefined}
+            hitSlop={{ top: 6, bottom: 6 }}
+          >
+            <CachedImage
+              uri={item.listing.imageUrl}
+              style={styles.reviewHeaderThumb}
+              containerStyle={{ width: AvatarSize.md + 4, height: AvatarSize.md + 4, borderRadius: Radius.sm }}
+              contentFit="cover"
+            />
+          </Pressable>
+        ) : null}
       </Pressable>
 
       {/* Comment — auto rows carry none; render the truthful explanation
@@ -252,7 +275,9 @@ export const ProfileReviewRow = React.memo(function ProfileReviewRow({
         </Pressable>
       )}
 
-      {/* Listing context */}
+      {/* Listing context — textual caption naming what was purchased.
+          The header already carries the item thumbnail, so this row stays
+          text-only (no second image for the same destination). */}
       {item.listing ? (
         <Pressable
           style={({ pressed }) => [styles.reviewListingContext, pressed && styles.reviewListingPressed]}
@@ -262,14 +287,7 @@ export const ProfileReviewRow = React.memo(function ProfileReviewRow({
           accessibilityLabel={canOpenListing ? `Open listing ${item.listing!.title}` : undefined}
           hitSlop={{ top: 6, bottom: 6, left: 0, right: 0 }}
         >
-          {item.listing.imageUrl ? (
-            <CachedImage
-              uri={item.listing.imageUrl}
-              style={styles.reviewListingThumb}
-              containerStyle={{ width: 28, height: 28, borderRadius: Radius.sm }}
-              contentFit="cover"
-            />
-          ) : null}
+          <Ionicons name="bag-handle-outline" size={13} color={colors.textMuted} />
           <Text style={styles.reviewListingTitle} numberOfLines={1}>{item.listing.title}</Text>
         </Pressable>
       ) : null}
@@ -362,9 +380,9 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.brandSubtle,
     alignSelf: 'flex-start' },
   respondBtnText: { fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.brand },
+  reviewHeaderThumb: { width: AvatarSize.md + 4, height: AvatarSize.md + 4, borderRadius: Radius.sm },
   reviewListingContext: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, marginTop: Space.sm, paddingVertical: Space.xs },
   reviewListingPressed: { opacity: 0.6 },
-  reviewListingThumb: { width: 28, height: 28, borderRadius: Radius.sm },
   reviewListingTitle: { flex: 1, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary },
   reportRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: Space.xs },
   reportLink: { paddingVertical: Space.xs / 2, paddingHorizontal: Space.xs },

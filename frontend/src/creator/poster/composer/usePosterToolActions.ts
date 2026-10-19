@@ -79,7 +79,6 @@ export function usePosterToolActions({
   duplicateLayer,
   reorderLayer,
   selectLayer,
-  addLayer,
   addPage,
   setEditingTextLayerId,
   setPickerMode,
@@ -105,23 +104,15 @@ export function usePosterToolActions({
 
   // ── Bottom tool rail handlers (default — no selection) ─────────────
   // Direct-on-canvas text placement (Snapchat/Instagram pattern):
-  // tapping Text creates a text layer directly on the canvas — centered,
-  // selected, with placeholder copy — then opens the text editor in EDIT
-  // mode for that layer so the keyboard opens immediately. The text is
-  // already on the canvas when the editor opens; dismissing the editor
-  // without typing leaves the layer on the canvas for later editing. This
-  // replaces the former "tap Text → open empty picker sheet → type →
-  // confirm → layer appears" modal flow where the canvas was hidden and
-  // the text only appeared after confirmation.
+  // tapping Text opens the in-place editor over a DRAFT caption centered
+  // on the canvas — nothing enters the document (or history) yet. The
+  // stage recognizes an editingTextLayerId with no committed layer and
+  // commits the draft as ONE addLayer only when the user confirms
+  // non-empty text; dismissing empty discards it with no document change.
   const handleAddText = useCallback(() => {
     haptic.light();
-    const newLayer = buildPosterTextLayer();
-    addLayer(newLayer);
-    // Enter in-place text editing immediately — the InlineTextEditor
-    // renders AT the layer's position on the canvas so the user can type
-    // in place (Snapchat/Instagram pattern). No modal sheet needed.
-    setEditingTextLayerId(newLayer.id);
-  }, [haptic, addLayer, setEditingTextLayerId]);
+    setEditingTextLayerId(buildPosterTextLayer().id);
+  }, [haptic, setEditingTextLayerId]);
 
   const handleAddStickers = useCallback(() => {
     haptic.light();

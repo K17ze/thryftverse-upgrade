@@ -7,15 +7,17 @@ import { useCreatorPublishWorkflow, REVIEW_STATE, type CreatorPublishSheetProps 
 export type { CreatorPublishSheetProps } from './useCreatorPublishWorkflow';
 import { PublishReview } from './CreatorPublishReview';
 import { SharingStateView, ErrorStateView, SuccessView, UnknownOutcomeView, ConflictStateView, ScheduleFailedView, ConfirmationView, formatScheduledDate } from './CreatorPublishStates';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPreview }: CreatorPublishSheetProps) {
+  const { t } = useAppTranslation('creator');
   const { document, navigation, colors, haptic, reduceMotion, publishState, setPublishState, isCheckingResult, styles, stage, progressWidth, progressAnimatedStyle, uploadManager, handleClose, handlePublish, handleSaveDraftWithState, handleCancelUpload, handleRetry, handleSaveDraftFromError, handleCheckPublishResult, handleCheckSchedule, handleRetrySchedule, handleReloadFromServer, handleDuplicateAsNewDraft, errorMessage, publishedId, scheduleError } = useCreatorPublishWorkflow({ visible, onClose, editingLookId });
   if (!visible && stage === 'review') return null;
   return (
     <SheetContainer visible={visible} onClose={handleClose} maxHeight={0.85}>
         <View style={styles.header}>
-          <Text style={styles.title}>Share</Text>
-          <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel="Close share" accessibilityHint="Closes the share sheet" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          <Text style={styles.title}>{t('common:buttons.share')}</Text>
+          <PressScale onPress={handleClose} style={styles.closeBtn} accessibilityLabel={t('publish.closeShare')} accessibilityHint={t('publish.closeShareHint')} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
             <Ionicons name="close" size={IconGrammar.standard} color={colors.textPrimary} aria-hidden={true} />
           </PressScale>
         </View>
@@ -27,7 +29,7 @@ export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPre
         {stage === 'saving' && (
           <View style={styles.centerState}>
             <ActivityIndicator size="small" color={colors.brand} />
-            <Text style={styles.centerStateTitle}>Saving draft…</Text>
+            <Text style={styles.centerStateTitle}>{t('publish.savingDraft')}</Text>
           </View>
         )}
 
@@ -72,10 +74,10 @@ export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPre
               const isLook = document.type === 'look';
               const message = isLook
                 ? (document.metadata.caption
-                    ? `${document.metadata.caption}\n\nLook ID: ${publishedId}`
-                    : `View this Look on Thryftverse.\n\nLook ID: ${publishedId}`)
+                    ? `${document.metadata.caption}\n\n${t('publish.lookIdLabel')} ${publishedId}`
+                    : `${t('publish.lookShareFallback')}\n\n${t('publish.lookIdLabel')} ${publishedId}`)
                 : `https://thryftverse.com/story/${publishedId}`;
-              void Share.share(isLook ? { title: 'Thryftverse Look', message } : { message });
+              void Share.share(isLook ? { title: t('publish.lookShareTitle'), message } : { message });
             } : undefined}
           />
         )}
@@ -86,31 +88,31 @@ export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPre
             reduceMotion={reduceMotion}
             icon="time-outline"
             iconColor={colors.brand}
-            title="Scheduled"
+            title={t('publish.scheduledTitle')}
             body={publishState.tag === 'scheduled' && publishState.dueAt
-              ? `${document.type === 'look' ? 'Your look will go live' : 'Your story will go live'}\n${formatScheduledDate(publishState.dueAt)}`
-              : (document.type === 'look' ? 'Your look is scheduled' : 'Your story is scheduled')}
+              ? `${document.type === 'look' ? t('publish.lookWillGoLive') : t('publish.storyWillGoLive')}\n${formatScheduledDate(publishState.dueAt)}`
+              : (document.type === 'look' ? t('publish.lookIsScheduled') : t('publish.storyIsScheduled'))}
             primaryAction={{
-              label: 'New',
+              label: t('publish.newPost'),
               onPress: () => {
                 haptic.selection();
                 onClose();
                 setPublishState(REVIEW_STATE);
                 navigation.navigate('CreatorStudio', { type: document.type });
               },
-              accessibilityLabel: 'Create new post',
-              accessibilityHint: 'Starts a new creation in the studio',
+              accessibilityLabel: t('publish.createNewPost'),
+              accessibilityHint: t('publish.createNewPostHint'),
             }}
             secondaryAction={{
-              label: 'Done',
+              label: t('common:buttons.done'),
               onPress: () => {
                 haptic.selection();
                 onClose();
                 setPublishState(REVIEW_STATE);
                 navigation.navigate('CreatorStudio', { type: document.type });
               },
-              accessibilityLabel: 'Back to studio',
-              accessibilityHint: 'Returns to the creator studio',
+              accessibilityLabel: t('publish.backToStudio'),
+              accessibilityHint: t('publish.backToStudioHint'),
             }}
           />
         )}
@@ -143,7 +145,7 @@ export function CreatorPublishSheet({ visible, onClose, editingLookId, onOpenPre
             detail={errorMessage}
             isChecking={isCheckingResult}
             onCheck={handleCheckSchedule}
-            checkLabel="Check schedule"
+            checkLabel={t('publish.checkSchedule')}
           />
         )}
 

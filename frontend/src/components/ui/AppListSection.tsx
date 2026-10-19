@@ -42,7 +42,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: Space.md },
   header: {
     marginBottom: Space.smMd,
-    gap: 2 },
+    gap: Space.xxs },
   title: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Control } from '../../../theme/designTokens';
+import { IconSize, type IoniconsGlyphName } from '../../../theme/iconTokens';
+import { AppIcon } from '../../common/AppIcon';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 
@@ -26,7 +27,7 @@ export interface CommerceDetailUnavailableInlineProps {
   /** Optional retry action when the state is a failed request. */
   onRetry?: () => void;
   /** Optional leading glyph. Defaults to "information-circle-outline". */
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: IoniconsGlyphName;
   /** When true, the block renders in the danger colour (e.g. hard
    * failure). Default is muted (calm unavailable). */
   critical?: boolean;
@@ -43,11 +44,12 @@ export function CommerceDetailUnavailableInline({
   return (
     <View style={styles.container}>
       <View style={styles.textCluster}>
-        <Ionicons
+        <AppIcon
           name={icon}
-          size={Control.iconCompact}
-          color={critical ? colors.dangerText : colors.textMuted}
+          size={IconSize.compact}
+          color={critical ? 'dangerText' : 'textMuted'}
           style={styles.icon}
+          decorative
         />
         <View style={styles.copy}>
           <Text
@@ -113,7 +115,7 @@ const styles = StyleSheet.create({
   retry: {
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs + 2,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
   pressed: {

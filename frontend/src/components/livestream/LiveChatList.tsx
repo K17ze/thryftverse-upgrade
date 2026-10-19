@@ -74,7 +74,7 @@ export function LiveChatList({ messages, pinnedMessage }: LiveChatListProps) {
         style={styles.chatRow}
         onLongPress={reportable ? () => confirmReport(item) : undefined}
         accessibilityRole="button"
-        accessibilityLabel={`${item.userName}: ${item.message}`}
+        accessibilityLabel={t('a11y.chatMessage', { name: item.userName, message: item.message })}
         accessibilityHint={reportable ? t('chat.reportHint') : undefined}
       >
         <Text style={styles.chatLine} numberOfLines={2}>
@@ -100,7 +100,7 @@ export function LiveChatList({ messages, pinnedMessage }: LiveChatListProps) {
       {pinnedMessage ? (
         <View
           style={styles.pinnedRow}
-          accessibilityLabel={`Pinned message from ${pinnedMessage.userName}: ${pinnedMessage.message}`}
+          accessibilityLabel={t('a11y.pinnedMessage', { name: pinnedMessage.userName, message: pinnedMessage.message })}
         >
           <AppIcon name="pin" size={IconSize.xs} color="scrimTextSecondary" accessible={false} />
           <Text style={styles.chatLine} numberOfLines={2}>

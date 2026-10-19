@@ -49,7 +49,7 @@ import {
   addTopic } from '../services/algorithmTransparencyApi';
 import { formatSignalLabel } from '../services/algorithmicSignalsService';
 
-import { Space, Radius, FontFamily, Control } from '../theme/designTokens';
+import { Space, Radius, FontFamily, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 
@@ -57,20 +57,22 @@ type Props = NativeStackScreenProps<RootStackParamList, 'YourAlgorithm'>;
 
 type ScreenStatus = 'loading' | 'populated' | 'empty' | 'error' | 'offline';
 
-/** Curated starter topics — the fast path to a tuned feed. */
-const SUGGESTED_TOPICS = [
-  'Vintage denim',
-  'Sneakers',
-  'Streetwear',
-  'Minimalist style',
-  'Tailored outerwear',
-  'Vintage watches',
-  'Workwear',
-  'Leather goods',
-  'Knitwear',
-  'Archive fashion',
-  'Knit vests',
-  'Sustainability',
+/** Curated starter-topic keys — labels resolve through the catalogue so a
+ *  suggested topic is authored in the user's language, matching what the
+ *  profile will show once added. */
+const SUGGESTED_TOPIC_KEYS = [
+  'vintageDenim',
+  'sneakers',
+  'streetwear',
+  'minimalist',
+  'tailoring',
+  'watches',
+  'workwear',
+  'leather',
+  'knitwear',
+  'archive',
+  'knitVests',
+  'sustainability',
 ] as const;
 
 const DEFAULT_CATEGORY = 'Category preference';
@@ -86,6 +88,10 @@ export default function YourAlgorithmScreen({ navigation }: Props) {
   const [isAdding, setIsAdding] = useState(false);
   const [pendingTopicId, setPendingTopicId] = useState<string | null>(null);
   const [sheetTopicId, setSheetTopicId] = useState<string | null>(null);
+  // Truthful mutation reporting — the service throws when a real
+  // /recommendations/intent mutate call fails; an uncaught throw was an
+  // unhandled rejection that left the optimistic profile edit standing.
+  const [mutationError, setMutationError] = useState<string | null>(null);
 
   const loadProfile = useCallback(async () => {
     setStatus('loading');
@@ -127,16 +133,21 @@ export default function YourAlgorithmScreen({ navigation }: Props) {
     }
     haptic.light();
     setIsAdding(true);
+    setMutationError(null);
     try {
       const created = await addTopic(label, DEFAULT_CATEGORY);
       setProfile((prev) =>
         prev ? { ...prev, topics: [created, ...prev.topics] } : prev);
       setStatus((prev) => (prev === 'empty' ? 'populated' : prev));
       setQuery('');
+    } catch {
+      // The intent mutation did not persist — say so instead of silently
+      // swallowing the rejection.
+      setMutationError(t('error.mutationFailed'));
     } finally {
       setIsAdding(false);
     }
-  }, [isAdding, topics, haptic]);
+  }, [isAdding, topics, haptic, t]);
 
   const handleWeightChange = useCallback(async (topicId: string, weight: TopicWeight) => {
     haptic.light();
@@ -145,6 +156,7 @@ export default function YourAlgorithmScreen({ navigation }: Props) {
     setProfile((prev) => prev
       ? { ...prev, topics: prev.topics.map((tp) => (tp.id === topicId ? { ...tp, weight } : tp)) }
       : prev);
+    setMutationError(null);
     try {
       const updated = await updateTopicWeight(topicId, weight);
       if (updated) {
@@ -154,14 +166,20 @@ export default function YourAlgorithmScreen({ navigation }: Props) {
       } else if (previous) {
         setProfile(previous);
       }
+    } catch {
+      // Backend threw — roll the optimistic weight back and surface the
+      // failure so the visible weight is never a change that didn't persist.
+      if (previous) setProfile(previous);
+      setMutationError(t('error.mutationFailed'));
     } finally {
       setPendingTopicId(null);
     }
-  }, [profile, haptic]);
+  }, [profile, haptic, t]);
 
   const handleRemoveTopic = useCallback(async (topicId: string) => {
     haptic.medium();
     setPendingTopicId(topicId);
+    setMutationError(null);
     try {
       const ok = await removeTopic(topicId);
       if (ok) {
@@ -173,10 +191,12 @@ export default function YourAlgorithmScreen({ navigation }: Props) {
         });
         setSheetTopicId(null);
       }
+    } catch {
+      setMutationError(t('error.mutationFailed'));
     } finally {
       setPendingTopicId(null);
     }
-  }, [haptic]);
+  }, [haptic, t]);
 
   const handleRetry = useCallback(() => {
     loadProfile();
@@ -185,14 +205,19 @@ export default function YourAlgorithmScreen({ navigation }: Props) {
   const removableTopics = topics.filter((tp) => tp.removable);
   const lockedTopics = topics.filter((tp) => !tp.removable);
 
+  const suggestedTopics = useMemo(
+    () => SUGGESTED_TOPIC_KEYS.map((key) => t(`suggested.${key}`)),
+    [t],
+  );
+
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
     const existing = new Set(topics.map((tp) => tp.label.toLowerCase()));
-    return SUGGESTED_TOPICS
+    return suggestedTopics
       .filter((s) => !existing.has(s.toLowerCase()))
       .filter((s) => (q ? s.toLowerCase().includes(q) : true))
       .slice(0, 8);
-  }, [query, topics]);
+  }, [query, topics, suggestedTopics]);
 
   const queryHasExactMatch = topics.some(
     (tp) => tp.label.toLowerCase() === query.trim().toLowerCase());
@@ -207,7 +232,7 @@ export default function YourAlgorithmScreen({ navigation }: Props) {
     <Pressable
       onPress={() => void addTopicByName(query)}
       disabled={isAdding || !canAddQuery}
-      hitSlop={8}
+      hitSlop={HitSlop.around(IconSize.lg)}
       accessibilityRole="button"
       accessibilityLabel={t('addTopic.addBtn')}
       accessibilityState={{ disabled: !canAddQuery || isAdding }}
@@ -237,6 +262,21 @@ export default function YourAlgorithmScreen({ navigation }: Props) {
         />
       }
     >
+      {/* ── Mutation failure — honest, dismissible, never silent ── */}
+      {mutationError && interactive && (
+        <Pressable
+          onPress={() => setMutationError(null)}
+          accessibilityRole="button"
+          accessibilityLabel={t('error.dismiss')}
+          style={styles.mutationBanner}
+        >
+          <AppIcon name="alert-circle-outline" size={IconSize.sm} color={colors.dangerText} accessible={false} />
+          <Text style={[styles.mutationBannerText, { color: colors.dangerText }]}>
+            {mutationError}
+          </Text>
+        </Pressable>
+      )}
+
       {/* ── Interactive surface (real profile only) ── */}
       {interactive && (
         <>
@@ -525,6 +565,20 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
     addRow: {
       paddingHorizontal: Space.md,
       paddingTop: Space.sm },
+    mutationBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.xs,
+      marginHorizontal: Space.md,
+      marginTop: Space.sm,
+      paddingHorizontal: Space.md,
+      paddingVertical: Space.sm,
+      borderRadius: Radius.md,
+      backgroundColor: colors.surfaceAlt },
+    mutationBannerText: {
+      flex: 1,
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily },
     topicInput: {
       borderRadius: Radius.lg },
     chipCloud: {
@@ -584,7 +638,7 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.md,
       paddingHorizontal: Space.md },
     sheetRowText: {

@@ -35,7 +35,13 @@ data class VideoExportResult(
   val sizeBytes: Double,
   @DoNotStrip
   @Keep
-  val mimeType: String
+  val mimeType: String,
+  @DoNotStrip
+  @Keep
+  val requestedBitrateKbps: Double?,
+  @DoNotStrip
+  @Keep
+  val measuredBitrateKbps: Double?
 ) {
   /* primary constructor */
 
@@ -48,6 +54,8 @@ data class VideoExportResult(
       && Objects.deepEquals(this.durationMs, other.durationMs)
       && Objects.deepEquals(this.sizeBytes, other.sizeBytes)
       && Objects.deepEquals(this.mimeType, other.mimeType)
+      && Objects.deepEquals(this.requestedBitrateKbps, other.requestedBitrateKbps)
+      && Objects.deepEquals(this.measuredBitrateKbps, other.measuredBitrateKbps)
   }
 
   override fun hashCode(): Int {
@@ -57,7 +65,9 @@ data class VideoExportResult(
       height,
       durationMs,
       sizeBytes,
-      mimeType
+      mimeType,
+      requestedBitrateKbps,
+      measuredBitrateKbps
     ).contentDeepHashCode()
   }
 
@@ -69,8 +79,8 @@ data class VideoExportResult(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(uri: String, width: Double, height: Double, durationMs: Double, sizeBytes: Double, mimeType: String): VideoExportResult {
-      return VideoExportResult(uri, width, height, durationMs, sizeBytes, mimeType)
+    private fun fromCpp(uri: String, width: Double, height: Double, durationMs: Double, sizeBytes: Double, mimeType: String, requestedBitrateKbps: Double?, measuredBitrateKbps: Double?): VideoExportResult {
+      return VideoExportResult(uri, width, height, durationMs, sizeBytes, mimeType, requestedBitrateKbps, measuredBitrateKbps)
     }
   }
 }

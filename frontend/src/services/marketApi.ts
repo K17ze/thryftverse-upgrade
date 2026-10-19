@@ -156,6 +156,9 @@ export interface AuctionDetail {
     maxExtensions: number;
     windowSeconds: number;
   } | null;
+  /** Total times the close has been extended by anti-sniping bids —
+   *  the audit counter paired with antiSniping.maxExtensions. */
+  extensionCount?: number;
   auctionSequence?: number;
   createdAt: string;
   /** Terminal fulfilment summary. Per spec 02_AUCTION §8: backend-backed
@@ -268,6 +271,17 @@ export interface MarketAuctionBidResult {
     currentBidGbp: number;
     bidCount: number;
     isBuyNow?: boolean;
+    /** Authoritative close AFTER this bid committed — already reflects
+     *  any anti-sniping extension this bid applied. */
+    endsAt?: string;
+    /** True only when THIS bid's transaction extended the close —
+     *  never set for rejected bids, capped extensions, or plain bids
+     *  that landed outside the trigger window. */
+    extended?: boolean;
+    /** Seconds added by this bid — null when no extension applied. */
+    extendedBySeconds?: number | null;
+    /** Total extensions the lot has accumulated after this bid. */
+    extensionCount?: number | null;
   };
   aml?: {
     alertId: string;
@@ -1259,14 +1273,31 @@ export async function getMyAuctionBids(
 
 import type { LookupResult } from '../hooks/useUnknownOutcomeReconciliation';
 
+/** Bid row plus the auction echo the lookup endpoint replays from the
+ *  stored idempotent response — `extended` answers "did THIS bid extend
+ *  the close" while `endsAt`/`extensionCount` are the lot's current
+ *  authoritative values. Absent on backends predating the echo. */
+export interface AuctionBidLookupValue extends MarketAuctionBid {
+  auction?: {
+    endsAt?: string | null;
+    extended?: boolean;
+    extensionCount?: number | null;
+  };
+}
+
 export async function lookupAuctionBidByIdempotencyKey(
   idempotencyKey: string,
-): Promise<LookupResult<MarketAuctionBid>> {
+): Promise<LookupResult<AuctionBidLookupValue>> {
   try {
-    const payload = await fetchJson<{ ok: true; status: 'acknowledged'; bid: MarketAuctionBid }>(
+    const payload = await fetchJson<{
+      ok: true;
+      status: 'acknowledged';
+      bid: MarketAuctionBid;
+      auction?: AuctionBidLookupValue['auction'];
+    }>(
       `/users/me/auction-bids/lookup-by-key/${encodeURIComponent(idempotencyKey)}`,
     );
-    return { status: 'acknowledged', value: payload.bid };
+    return { status: 'acknowledged', value: { ...payload.bid, auction: payload.auction } };
   } catch (error: unknown) {
     const status = (error as { status?: number }).status;
     if (status === 404) {

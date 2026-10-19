@@ -13,6 +13,7 @@ import { useToast } from '../../context/ToastContext';
 import { isDbAvailable } from '../../storage/db';
 import { clearMoodboardOutboxForBoard } from '../../storage/moodboardOutbox';
 import { createStableId } from '../../utils/createStableId';
+import { t } from '../../i18n';
 import {
   fetchMoodboardDetail,
   addItemToMoodboard,
@@ -381,10 +382,10 @@ export function useMoodboardMutations({ board, selection }: UseMoodboardMutation
     try {
       await publishMoodboardAsPoster(moodboard.id);
       haptic.success();
-      show('Published as poster', 'success');
+      show(t('moodboard.hooks.published'), 'success');
     } catch {
       haptic.error();
-      show('Could not publish', 'error');
+      show(t('moodboard.hooks.publishFailed'), 'error');
     } finally {
       setPublishing(false);
     }

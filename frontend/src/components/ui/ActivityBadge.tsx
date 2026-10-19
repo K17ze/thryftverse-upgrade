@@ -170,7 +170,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: Radius.sm,
-    marginRight: 6 },
+    marginRight: Space.xsSm },
   icon: {
     marginRight: Space.xs },
   text: {

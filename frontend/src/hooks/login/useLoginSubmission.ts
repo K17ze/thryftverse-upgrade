@@ -8,7 +8,9 @@ import {
 } from '../../services/authApi';
 import { namespaceT } from '../../i18n/i18n';
 import {
+  authFailureMessage,
   formatOtpErrorMessage,
+  isAuthTransportError,
   isOtpTwoFactorRequired,
   isTwoFactorChallengeError,
   magicLinkInfoMessage,
@@ -109,11 +111,16 @@ export function useLoginSubmission({ form, triggerErrorFeedback, onAuthSuccess }
         setRequiresTwoFactor(true);
         setInfoMsg(namespaceT('auth')('login.twoFactorContinue'));
       }
-      // Surface the server's remaining-attempts count on credential failures
-      // (same shape the OTP path uses) — a user approaching lockout must see
-      // the countdown, not just a generic failure. The count and the reason are
-      // one sentence in the catalogue, never two fragments glued together.
-      const baseMessage = authError.message || namespaceT('auth')('login.loginFailed');
+      // Transport failures (offline / rate-limited) render fixed copy so a
+      // connectivity problem is never mistaken for a credential rejection;
+      // credential failures keep the server's reason — and surface the
+      // remaining-attempts count when the server provides one (same shape
+      // the OTP path uses). A user approaching lockout must see the
+      // countdown, not just a generic failure.
+      const baseMessage = authFailureMessage(
+        authError,
+        namespaceT('auth')('login.loginFailed'),
+      );
       setErrorMsg(
         typeof authError.attemptsRemaining === 'number'
           ? namespaceT('auth')('login.failedWithAttempts', { message: baseMessage, count: authError.attemptsRemaining })
@@ -154,7 +161,7 @@ export function useLoginSubmission({ form, triggerErrorFeedback, onAuthSuccess }
 
       setInfoMsg(otpRequestInfoMessage(result));
     } catch (error) {
-      setErrorMsg((error as Error).message || namespaceT('auth')('login.sendOtpFailed'));
+      setErrorMsg(authFailureMessage(error, namespaceT('auth')('login.sendOtpFailed')));
       setInfoMsg('');
       triggerErrorFeedback();
     } finally {
@@ -184,7 +191,7 @@ export function useLoginSubmission({ form, triggerErrorFeedback, onAuthSuccess }
       const result = await requestMagicLink(normalizedEmail);
       setInfoMsg(magicLinkInfoMessage(result));
     } catch (error) {
-      setErrorMsg((error as Error).message || namespaceT('auth')('login.sendMagicFailed'));
+      setErrorMsg(authFailureMessage(error, namespaceT('auth')('login.sendMagicFailed')));
       setInfoMsg('');
       triggerErrorFeedback();
     } finally {
@@ -231,7 +238,13 @@ export function useLoginSubmission({ form, triggerErrorFeedback, onAuthSuccess }
         setInfoMsg(namespaceT('auth')('login.twoFactorRequired'));
         setErrorMsg('');
       } else {
-        setErrorMsg(formatOtpErrorMessage(error));
+        // Wrong/expired codes keep the server reason (with the attempts
+        // countdown); offline and rate-limited failures get fixed copy.
+        setErrorMsg(
+          isAuthTransportError(error)
+            ? authFailureMessage(error, namespaceT('auth')('login.otpVerifyFailed'))
+            : formatOtpErrorMessage(error),
+        );
         triggerErrorFeedback();
       }
     } finally {
@@ -273,7 +286,7 @@ export function useLoginSubmission({ form, triggerErrorFeedback, onAuthSuccess }
     } catch (error) {
       // The challenge is not consumed on TWO_FACTOR_REQUIRED — keep it so
       // the user can retry with a corrected code.
-      setErrorMsg((error as Error).message || namespaceT('auth')('twoFactor.verifyFailed'));
+      setErrorMsg(authFailureMessage(error, namespaceT('auth')('twoFactor.verifyFailed')));
       triggerErrorFeedback();
     } finally {
       setIsOtpTwoFactorVerifying(false);

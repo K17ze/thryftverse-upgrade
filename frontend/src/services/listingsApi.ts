@@ -43,6 +43,10 @@ export type ListingLifecycleStatus =
   | 'sold'
   | 'deleted'
   | 'removed'
+  // Real server status: a publish/edit held by the risk or text-moderation
+  // gate. Owner transitions are refused while held — surfaces must render
+  // it as "under review", never collapse it into 'active'/'unknown'.
+  | 'risk_pending'
   | 'unknown';
 
 export interface Listing {
@@ -103,6 +107,10 @@ export interface Listing {
   /** Structured per-category specifics (listings.attributes) — schema in
    *  services/categoryAttributes.ts. Null when the seller authored none. */
   attributes?: ListingAttributes | null;
+  /** Seller-declared offer floor as % of list price — null = no floor. */
+  minOfferPct?: number | null;
+  /** Server-computed floor in GBP (minOfferPct × current price). */
+  offerFloorGbp?: number | null;
 }
 
 interface ApiListingRow {
@@ -141,6 +149,10 @@ interface ApiListingRow {
   materialComposition?: string | null;
   weightKg?: number | null;
   attributes?: ListingAttributes | null;
+  /** Seller-declared offer floor as % of list price — null = no floor. */
+  minOfferPct?: number | null;
+  /** Server-computed floor in GBP (minOfferPct × current price). */
+  offerFloorGbp?: number | null;
 }
 
 interface ApiListingsResponse {
@@ -223,10 +235,16 @@ export async function fetchFilteredListings(options?: {
    *  single `brand` value on the backend. */
   brands?: string[];
   size?: string;
+  /** Multi-select sizes — serialized as CSV; takes precedence over the
+   *  single `size` value on the backend (mirrors `brands`). */
+  sizes?: string[];
   condition?: string;
   minPrice?: number;
   maxPrice?: number;
-  sort?: 'newest' | 'price_asc' | 'price_desc' | 'most_liked' | 'ending_soon';
+  /** Mirrors the sort enum in backend/api/src/lib/listingSort.ts — 'recommended'
+   *  ranks by like_count DESC (same ordering the client-side Recommended
+   *  fallback applies). */
+  sort?: 'newest' | 'price_asc' | 'price_desc' | 'most_liked' | 'ending_soon' | 'recommended';
   limit?: number;
   cursor?: string;
 }): Promise<ListingsSyncResult> {
@@ -236,7 +254,8 @@ export async function fetchFilteredListings(options?: {
   if (options?.subcategory) params.set('subcategory', options.subcategory);
   if (options?.brands?.length) params.set('brands', options.brands.join(','));
   else if (options?.brand) params.set('brand', options.brand);
-  if (options?.size) params.set('size', options.size);
+  if (options?.sizes?.length) params.set('sizes', options.sizes.join(','));
+  else if (options?.size) params.set('size', options.size);
   if (options?.condition) params.set('condition', options.condition);
   if (options?.minPrice !== undefined) params.set('minPrice', String(options.minPrice));
   if (options?.maxPrice !== undefined) params.set('maxPrice', String(options.maxPrice));
@@ -589,6 +608,9 @@ export interface ListingCreateBody {
   removedAttachmentIds?: string[];
   media?: ListingMediaCommand[];
   coverMediaId?: string | null;
+  /** Seller-declared offer floor — % of list price below which offers are
+   *  rejected server-side (OFFER_BELOW_FLOOR). 0/null = no floor. */
+  minOfferPct?: number | null;
 }
 
 export interface ListingApiItem {
@@ -631,6 +653,21 @@ export interface ListingApiItem {
   materialComposition?: string | null;
   weightKg?: number | null;
   attributes?: ListingAttributes | null;
+  /** Seller-declared offer floor as % of list price — null = no floor. */
+  minOfferPct?: number | null;
+  /** Server-computed floor in GBP (minOfferPct × current price). Emitted
+   *  so clients never recompute the enforcement boundary. */
+  offerFloorGbp?: number | null;
+  /**
+   * Live-auction end timestamp — emitted by the inventory list endpoint
+   * (GET /users/:id/listings joins live auctions). Null when the listing
+   * has no live auction. Drives the eBay-style "time left" row signal.
+   */
+  auctionEndsAt?: string | null;
+  /** Live-auction bid count — same provenance as `auctionEndsAt`. */
+  bidCount?: number | null;
+  /** Live-auction current bid in GBP — same provenance as `auctionEndsAt`. */
+  currentBidGbp?: number | null;
 }
 
 export interface ListingSoldComparables {
@@ -747,8 +784,13 @@ export interface ListingsResponse {
 // upserts with ON CONFLICT (id). No Idempotency-Key header: the backend
 // never read it, and sending it implied a header-keyed contract that does
 // not exist.
-export async function createListingOnApi(body: ListingCreateBody): Promise<{ ok: boolean; listingId: string }> {
-  return fetchJson<{ ok: boolean; listingId: string }>('/listings', {
+export async function createListingOnApi(
+  body: ListingCreateBody
+): Promise<{ ok: boolean; listingId: string; status?: string }> {
+  // The response carries the real persisted status — a risk/moderation hold
+  // lands 'risk_pending', not 'active'. Callers must surface it rather than
+  // assuming the requested status was applied.
+  return fetchJson<{ ok: boolean; listingId: string; status?: string }>('/listings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -841,14 +883,20 @@ export async function reportListing(
   listingId: string,
   reason: ListingReportReason,
   details?: string,
-  evidenceUris?: string[]
+  evidenceUris?: string[],
+  idempotencyKey?: string
 ): Promise<{ reportId: string }> {
   return fetchJson<{ ok: boolean; reportId: string }>(
     `/listings/${encodeURIComponent(listingId)}/report`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason, details, evidence_uris: evidenceUris }),
+      body: JSON.stringify({
+        reason,
+        details,
+        evidence_uris: evidenceUris,
+        idempotencyKey,
+      }),
     }
   );
 }
@@ -907,8 +955,10 @@ export async function patchListingOnApi(
      */
     expectedUpdatedAt?: string | null;
   }
-): Promise<{ ok: boolean; listingId: string; updatedAt?: string }> {
-  return fetchJson<{ ok: boolean; listingId: string; updatedAt?: string }>(`/listings/${listingId}`, {
+): Promise<{ ok: boolean; listingId: string; updatedAt?: string; status?: string }> {
+  // `status` is the landing status — a publish transition held by risk or
+  // moderation returns 'risk_pending', not the requested 'active'.
+  return fetchJson<{ ok: boolean; listingId: string; updatedAt?: string; status?: string }>(`/listings/${listingId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(patch),

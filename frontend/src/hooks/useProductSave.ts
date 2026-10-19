@@ -1,0 +1,45 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useStore } from '../store/useStore';
+import { useToast } from '../context/ToastContext';
+import { useHaptic } from './useHaptic';
+import { ProductAnalytics } from '../platform/product/productAnalytics';
+
+/** Shared Saved-list interaction for discovery, product details and filing. */
+export function useProductSave(itemId: string, onOrganize?: () => void) {
+  const saved = useStore((state) => state.savedProducts.includes(itemId));
+  const setSavedProduct = useStore((state) => state.setSavedProduct);
+  const { show } = useToast();
+  const haptic = useHaptic();
+  const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
+  const currentItem = useRef(itemId);
+  useEffect(() => {
+    currentItem.current = itemId;
+    return () => { currentItem.current = ''; };
+  }, [itemId]);
+
+  const toggle = useCallback(async () => {
+    if (!itemId || inFlight.current) return;
+    const nextSaved = !useStore.getState().isSavedProduct(itemId);
+    inFlight.current = true;
+    setPending(true);
+    haptic.light();
+    try {
+      const result = await setSavedProduct(itemId, nextSaved);
+      if (currentItem.current !== itemId) return;
+      if (nextSaved) ProductAnalytics.itemSave(itemId);
+      show(nextSaved ? (result.persisted ? 'Saved' : 'Saved on this device') : 'Removed from Saved',
+        result.persisted ? 'success' : 'info',
+        nextSaved && onOrganize ? { action: { label: 'Organize', onPress: onOrganize } } : undefined);
+    } catch {
+      if (currentItem.current === itemId) {
+        show("Couldn't confirm the change. Try again.", 'error');
+      }
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  }, [itemId, setSavedProduct, haptic, show, onOrganize]);
+
+  return { saved, pending, toggle };
+}

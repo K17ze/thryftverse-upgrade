@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import type { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
@@ -51,13 +53,14 @@ export function AudiencePreferenceGrid({
             }${isSelected ? '. Selected' : ''}`}
           >
             <View style={styles.tileHeader}>
-              <Ionicons
+              <AppIcon
                 name={option.icon}
-                size={20}
-                color={isSelected ? colors.textPrimary : colors.textSecondary}
+                size={IconSize.md}
+                color={isSelected ? 'textPrimary' : 'textSecondary'}
+                accessible={false}
               />
               {isSelected && (
-                <Ionicons name="checkmark" size={16} color={colors.textPrimary} />
+                <AppIcon name="check" size={IconSize.sm} color="textPrimary" accessible={false} />
               )}
             </View>
             <Text
@@ -104,7 +107,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textSecondary,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   tileLabelSelected: {
     color: colors.textPrimary },
   tileSubtitle: {

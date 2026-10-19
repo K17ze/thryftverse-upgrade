@@ -36,11 +36,17 @@ function createReply() {
 }
 
 interface SavedRow { user_id: string; listing_id: string; list: string; created_at: string }
+interface LiveAuctionRow { ends_at: string; bid_count: number; current_bid_gbp: number | string | null }
 
 /** In-memory pool answering the three queries the saved-list routes issue. */
-function createFakePool(opts: { listings?: Set<string>; saved?: SavedRow[] }) {
+function createFakePool(opts: {
+  listings?: Set<string>;
+  saved?: SavedRow[];
+  auctions?: Map<string, LiveAuctionRow>;
+}) {
   const saved = opts.saved ?? [];
   const knownListings = opts.listings ?? new Set<string>();
+  const liveAuctions = opts.auctions ?? new Map<string, LiveAuctionRow>();
   const inserted: SavedRow[] = [];
   const pool = {
     async query(sql: string, params?: unknown[]) {
@@ -52,23 +58,33 @@ function createFakePool(opts: { listings?: Set<string>; saved?: SavedRow[] }) {
       }
       if (text.includes('FROM user_saved_listings usl')) {
         const [userId, list] = params as [string, string];
+        // Auction columns only exist when the query carries the live-auction
+        // LEFT JOIN — emitting them unconditionally would let the projection
+        // test pass against a query that never joined `auctions`.
+        const joinsAuctions = text.includes('LEFT JOIN auctions');
         const rows = saved
           .filter((r) => r.user_id === userId && r.list === list && knownListings.has(r.listing_id))
-          .map((r) => ({
-            id: r.listing_id,
-            seller_id: 'seller_1',
-            title: 'Saved item',
-            description: null,
-            price_gbp: 42,
-            image_url: 'https://cdn.test/img.jpg',
-            status: 'active',
-            category: 'tops',
-            brand: null,
-            size: null,
-            condition: 'good',
-            original_price_gbp: null,
-            created_at: r.created_at,
-          }));
+          .map((r) => {
+            const auction = joinsAuctions ? liveAuctions.get(r.listing_id) : undefined;
+            return {
+              id: r.listing_id,
+              seller_id: 'seller_1',
+              title: 'Saved item',
+              description: null,
+              price_gbp: 42,
+              image_url: 'https://cdn.test/img.jpg',
+              status: 'active',
+              category: 'tops',
+              brand: null,
+              size: null,
+              condition: 'good',
+              original_price_gbp: null,
+              created_at: r.created_at,
+              auction_ends_at: auction?.ends_at ?? null,
+              auction_bid_count: auction?.bid_count ?? null,
+              auction_current_bid_gbp: auction?.current_bid_gbp ?? null,
+            };
+          });
         return { rows, rowCount: rows.length };
       }
       if (text.startsWith('SELECT id FROM listings')) {
@@ -137,6 +153,31 @@ test('GET returns itemIds plus hydrated ListingSummary items', async () => {
   assert.equal(res.items[0].priceGbp, 42);
   assert.equal(res.items[0].status, 'active');
   assert.ok(Array.isArray(res.items[0].images));
+});
+
+test('GET projects live-auction state; null legs when no live auction', async () => {
+  const { pool } = createFakePool({
+    listings: new Set(['l_1', 'l_2']),
+    saved: [
+      { user_id: 'user_1', listing_id: 'l_1', list: 'wishlist', created_at: '2026-09-15T00:00:00Z' },
+      { user_id: 'user_1', listing_id: 'l_2', list: 'wishlist', created_at: '2026-09-14T00:00:00Z' },
+    ],
+    auctions: new Map([
+      ['l_1', { ends_at: '2026-10-01T12:00:00Z', bid_count: 3, current_bid_gbp: '57.00' }],
+    ]),
+  });
+  const handlers = register(pool);
+  const res = await handlers.get('GET /users/me/wishlist')!(authed(), createReply());
+  assert.equal(res.ok, true);
+  const live = res.items.find((item: { id: string }) => item.id === 'l_1');
+  const plain = res.items.find((item: { id: string }) => item.id === 'l_2');
+  assert.equal(live.auctionEndsAt, '2026-10-01T12:00:00Z');
+  assert.equal(live.bidCount, 3);
+  assert.equal(live.currentBidGbp, 57);
+  // No live auction → honest nulls, never fabricated end times or zero bids.
+  assert.equal(plain.auctionEndsAt, null);
+  assert.equal(plain.bidCount, null);
+  assert.equal(plain.currentBidGbp, null);
 });
 
 test('POST add inserts idempotently and returns the canonical list', async () => {

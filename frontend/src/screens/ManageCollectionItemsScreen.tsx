@@ -332,7 +332,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: Space.md,
       paddingVertical: Space.smMd,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     rowRemoving: {
       opacity: 0.5 },
     availableInfo: {

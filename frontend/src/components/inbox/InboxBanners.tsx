@@ -1,11 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Space, Control, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface InboxSyncBannerProps {
   onRetry: () => Promise<void>;
@@ -17,23 +18,24 @@ export interface InboxSyncBannerProps {
  */
 export function InboxSyncBanner({ onRetry }: InboxSyncBannerProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('messaging');
   return (
     <View style={[styles.errorBanner, { backgroundColor: colors.dangerSubtle, borderBottomColor: colors.border }]}>
-      <Ionicons name="alert-circle-outline" size={16} color={colors.dangerText} accessible={false} />
+      <AppIcon name="alert-circle-outline" size="sm" color="dangerText" accessible={false} />
       <View style={styles.errorBannerCopy}>
-        <Text style={[styles.errorBannerTitle, { color: colors.dangerText }]} accessibilityLiveRegion="polite">Couldn't sync messages</Text>
-        <Text style={[styles.errorBannerSub, { color: colors.textMuted }]}>Check your connection or retry.</Text>
+        <Text style={[styles.errorBannerTitle, { color: colors.dangerText }]} accessibilityLiveRegion="polite">{t('inbox.syncError')}</Text>
+        <Text style={[styles.errorBannerSub, { color: colors.textMuted }]}>{t('inbox.syncErrorSub')}</Text>
       </View>
       <AnimatedPressable
         onPress={() => void onRetry()}
         activeOpacity={0.7}
         scaleValue={0.95}
         hapticFeedback="light"
-        accessibilityLabel="Retry loading conversations"
+        accessibilityLabel={t('inbox.retryLoad')}
         accessibilityRole="button"
         style={styles.errorBannerRetryBtn}
       >
-        <Text style={[styles.errorBannerRetry, { color: colors.brand }]}>Retry</Text>
+        <Text style={[styles.errorBannerRetry, { color: colors.brand }]}>{t('common.retry')}</Text>
       </AnimatedPressable>
     </View>
   );
@@ -47,15 +49,16 @@ export interface InboxListingFilterBannerProps {
 export function InboxListingFilterBanner({ title, onShowAll }: InboxListingFilterBannerProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t } = useAppTranslation('messaging');
   return (
     <View style={[styles.listingFilterBanner, { backgroundColor: colors.surfaceAlt, borderBottomColor: colors.border }]}>
-      <Ionicons name="pricetag-outline" size={16} color={colors.brand} accessible={false} />
+      <AppIcon name="pricetag-outline" size="sm" color="brand" accessible={false} />
       <View style={styles.listingFilterCopy}>
         <Text style={[styles.listingFilterTitle, { color: colors.textPrimary }]} numberOfLines={1}>
           {title}
         </Text>
         <Text style={[styles.listingFilterSub, { color: colors.textMuted }]}>
-          Showing conversations about this listing
+          {t('inbox.listingFilterSub')}
         </Text>
       </View>
       <AnimatedPressable
@@ -66,12 +69,12 @@ export function InboxListingFilterBanner({ title, onShowAll }: InboxListingFilte
         activeOpacity={0.7}
         scaleValue={0.95}
         hapticFeedback="light"
-        accessibilityLabel="Show all conversations"
-        accessibilityHint="Clear the listing filter and show all conversations"
+        accessibilityLabel={t('inbox.showAllConversations')}
+        accessibilityHint={t('inbox.showAllConversationsHint')}
         accessibilityRole="button"
         style={styles.listingFilterShowAll}
       >
-        <Text style={[styles.listingFilterShowAllText, { color: colors.brand }]}>Show all</Text>
+        <Text style={[styles.listingFilterShowAllText, { color: colors.brand }]}>{t('inbox.showAll')}</Text>
       </AnimatedPressable>
     </View>
   );

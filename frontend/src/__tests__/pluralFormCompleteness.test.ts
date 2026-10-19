@@ -81,6 +81,7 @@ const AWAITING_THEIR_SCREEN = [
   'support.orderSupport.photosAttachedToast',
   'supportMedia.attachedToast',
   'supportMedia.count',
+  'visualSearch.refine.facetA11yCount',
   'visualSearch.results.coverage',
   'visualSearch.results.provenanceFilterOnly',
   'visualSearch.results.provenanceHeuristic',
@@ -93,6 +94,24 @@ const AWAITING_THEIR_SCREEN = [
   'settings.dataRetention.keptThenAnonymised',
   'settings.dataRetention.keptThenDeleted',
   'settings.dataRetention.backupDetail',
+  // The auction activity bid count and the checkout seller-rating count
+  // shipped English-only with the commerce surfaces; the camera tool's
+  // photo-selection counter with the creator flow; the bulk-edit apply/
+  // result counters and header with the inventory console; and the
+  // connected-accounts and sustainability-impact counts with their
+  // settings screens. Each waits on the translation pass that localises
+  // the surface that owns it — naming them here keeps the register true
+  // until that pass lands.
+  'commerce.auction.activity.bids',
+  'commerce.checkout.sellerRating',
+  'creator.camera.toolsPhotosSelected',
+  'inventory.bulkEdit.apply',
+  'inventory.bulkEdit.resultFailed',
+  'inventory.bulkEdit.resultSkipped',
+  'inventory.bulkEdit.resultUpdated',
+  'inventory.bulkEdit.title',
+  'settings.connectedAccounts.countConnected',
+  'settings.sustainability.impactItems',
 ].sort();
 
 const readCatalogue = (lang: SupportedLocale) =>

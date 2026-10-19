@@ -88,7 +88,6 @@ export interface ItemDetailDerived {
   commerce: ListingCommerceContext;
   bundleItems: DisplayReadyListing[];
   seenInLooksItems: RecommendationLook[];
-  interestSignal: string | undefined;
   socialProofLine: string | undefined;
   attributeLine: string;
   conditionMeta: ItemDetailConditionMeta | null;
@@ -139,9 +138,10 @@ export function buildItemDetailDerived(
   } = input;
 
   const displayTitle = item.title ?? 'Listing details';
-  const hasPrice = item.price !== null;
+  const hasPrice = typeof item.price === 'number' && Number.isFinite(item.price) && item.price > 0;
   const hasDiscount = hasPrice
     && item.originalPrice !== undefined
+    && Number.isFinite(item.originalPrice)
     && item.originalPrice > item.price!;
   const formattedPrice = hasPrice
     ? formatFromFiat(item.price!, DEFAULT_CURRENCY_CODE, { displayMode: 'fiat' })
@@ -152,12 +152,12 @@ export function buildItemDetailDerived(
   const discountPercent = hasDiscount && item.originalPrice
     ? ((item.originalPrice - item.price!) / item.originalPrice) * 100
     : null;
-  const formattedProtectionTotal = serverCommerce?.estimatedTotal != null
+  const formattedProtectionTotal = serverCommerce?.estimatedTotal != null && Number.isFinite(serverCommerce.estimatedTotal) && serverCommerce.estimatedTotal > 0
     ? formatFromFiat(serverCommerce.estimatedTotal, DEFAULT_CURRENCY_CODE, { displayMode: 'fiat' })
     : null;
-  const priceIzeText = hasPrice && fxRates && displayMode !== 'fiat'
-    ? formatIzeAmount(toIze(item.price!, 'GBP', fxRates))
-    : null;
+  const equivalentIze = hasPrice && fxRates ? toIze(item.price!, 'GBP', fxRates) : null;
+  const priceIzeText = equivalentIze != null && Number.isFinite(equivalentIze) && equivalentIze > 0 && displayMode !== 'fiat'
+    ? `≈ ${formatIzeAmount(equivalentIze, equivalentIze >= 1 ? 2 : 6)}` : null;
 
   const capabilities = buildCapabilities(item, currentUserId);
   // Use the platform view-model builder for the commerce context
@@ -196,43 +196,29 @@ export function buildItemDetailDerived(
     ? seenInLooksSection.items.filter(isRecommendationLook)
     : [];
 
-  const interestSignal = (() => {
-    if (item.likes && item.likes > 0) return `${item.likes} like${item.likes > 1 ? 's' : ''}`;
-    return undefined;
-  })();
-
-  // ── Conversational signal line (dock beat) ──
-  // The eBay VI conversational line that sits directly under the buy
-  // buttons. Every clause comes from a real contract counter — active
-  // offers, views, likes, sold comparables — never fabricated. Resale
-  // stock is one-of-one, so the scarcity clause is structural truth.
-  // Self-omits for the owner and sold states: their docks are factual
-  // state surfaces, not conversion beats.
+  // Engagement is evidence, not inventory. No quantity/stock field exists
+  // in this contract, so zero engagement cannot become a scarcity claim.
   const signalLine = (() => {
-    if (capabilities.isOwner || capabilities.isSold) return undefined;
+    if (capabilities.isOwner || !capabilities.isAvailable) return undefined;
     const demand: string[] = [];
     const activeOffers = listingEngagement?.activeOfferCount;
-    if (activeOffers != null && activeOffers > 0) {
+    if (activeOffers != null && Number.isSafeInteger(activeOffers) && activeOffers > 0) {
       demand.push(`${activeOffers} offer${activeOffers > 1 ? 's' : ''} active`);
     }
-    if (item.views != null && item.views > 0) {
+    if (item.views != null && Number.isSafeInteger(item.views) && item.views > 0) {
       demand.push(`${item.views} view${item.views > 1 ? 's' : ''}`);
     }
-    if (item.likes > 0) {
+    if (Number.isSafeInteger(item.likes) && item.likes > 0) {
       demand.push(item.likes === 1 ? '1 person likes this' : `${item.likes} people like this`);
     }
-    if (soldComps && soldComps.sampleSize >= 2) {
-      demand.push(`${soldComps.sampleSize} similar sold`);
-    }
-    if (demand.length === 0) return 'One only — once it\u2019s gone, it\u2019s gone';
-    return `One only · ${demand.slice(0, 2).join(' · ')}`;
+    return demand.slice(0, 2).join(' · ') || undefined;
   })();
 
   // Condition is deliberately absent here — the condition chip in the
   // same identity block already renders the grade, so repeating it in
   // the attribute line is adjacent duplication, not information.
   const attributeLine = [
-    item.size && `Size ${item.size}`,
+    item.size,
     item.category,
   ].filter(Boolean).join(' · ');
 
@@ -431,7 +417,6 @@ export function buildItemDetailDerived(
     commerce,
     bundleItems,
     seenInLooksItems,
-    interestSignal,
     socialProofLine: signalLine,
     attributeLine,
     conditionMeta,

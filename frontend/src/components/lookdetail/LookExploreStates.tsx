@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, LetterSpacing } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 /**
  * Labeled soft seam — a deliberate mode-shift between the detail
@@ -21,10 +21,11 @@ import { IconSize } from '../../theme/iconTokens';
 function ExploreSeamImpl() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('looks');
   return (
     <View style={styles.exploreSeam}>
       <View style={styles.exploreSeamDivider} />
-      <Text style={styles.exploreSeamLabel}>More looks you might like</Text>
+      <Text style={styles.exploreSeamLabel}>{t('explore.seam')}</Text>
     </View>
   );
 }
@@ -46,6 +47,7 @@ export interface ExploreFooterProps {
 function ExploreFooterImpl({ loading, loadingMore, error, hasItems, hasMore, onRetryMore }: ExploreFooterProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('looks');
 
   if (loading) {
     return (
@@ -68,10 +70,10 @@ function ExploreFooterImpl({ loading, loadingMore, error, hasItems, hasMore, onR
         style={styles.exploreRetry}
         onPress={onRetryMore}
         accessibilityRole="button"
-        accessibilityLabel="Retry loading more looks"
+        accessibilityLabel={t('explore.retryMore')}
       >
-        <Ionicons name="refresh-outline" size={16} color={colors.textSecondary} aria-hidden={true} />
-        <Text style={styles.exploreRetryText}>Couldn't load more. Tap to retry.</Text>
+        <AppIcon name="refresh-outline" size={IconSize.sm} color={colors.textSecondary} accessible={false} />
+        <Text style={styles.exploreRetryText}>{t('explore.retryMoreText')}</Text>
       </Pressable>
     );
   }
@@ -82,8 +84,8 @@ function ExploreFooterImpl({ loading, loadingMore, error, hasItems, hasMore, onR
     return (
       <View style={styles.exploreEnd}>
         <View style={styles.exploreEndDivider} />
-        <Text style={styles.exploreEndText}>You're all caught up</Text>
-        <Text style={styles.exploreEndSub}>Fresh looks drop daily — come back tomorrow</Text>
+        <Text style={styles.exploreEndText}>{t('endOfList')}</Text>
+        <Text style={styles.exploreEndSub}>{t('endOfListSub')}</Text>
       </View>
     );
   }
@@ -105,21 +107,22 @@ export interface ExploreEmptyProps {
 function ExploreEmptyImpl({ loading, error, onRetry }: ExploreEmptyProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('looks');
 
   if (loading) return null; // footer handles loading
   if (error) {
     return (
       <View style={styles.exploreEmpty}>
-        <Ionicons name="cloud-offline-outline" size={32} color={colors.textMuted} aria-hidden={true} />
-        <Text style={styles.exploreEmptyTitle}>Couldn't load more looks</Text>
-        <Text style={styles.exploreEmptySub}>Check your connection and try again.</Text>
+        <AppIcon name="cloud-offline-outline" size={IconSize.hero} color={colors.textMuted} accessible={false} />
+        <Text style={styles.exploreEmptyTitle}>{t('explore.loadFailedTitle')}</Text>
+        <Text style={styles.exploreEmptySub}>{t('error.subtitle')}</Text>
         <Pressable
           style={styles.exploreEmptyRetry}
           onPress={onRetry}
           accessibilityRole="button"
-          accessibilityLabel="Retry loading looks"
+          accessibilityLabel={t('explore.retry')}
         >
-          <Text style={styles.exploreEmptyRetryText}>Try again</Text>
+          <Text style={styles.exploreEmptyRetryText}>{t('detail.tryAgain')}</Text>
         </Pressable>
       </View>
     );
@@ -127,8 +130,8 @@ function ExploreEmptyImpl({ loading, error, onRetry }: ExploreEmptyProps) {
   return (
     <View style={styles.exploreEmpty}>
       <AppIcon name="search-outline" size={IconSize.hero} color="textMuted" opticalCenter accessible={false} />
-      <Text style={styles.exploreEmptyTitle}>No more looks to explore</Text>
-      <Text style={styles.exploreEmptySub}>Fresh looks drop daily — check back soon.</Text>
+      <Text style={styles.exploreEmptyTitle}>{t('explore.emptyTitle')}</Text>
+      <Text style={styles.exploreEmptySub}>{t('explore.emptySub')}</Text>
     </View>
   );
 }

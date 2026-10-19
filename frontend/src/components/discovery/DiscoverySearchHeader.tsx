@@ -8,6 +8,10 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { PressScale } from '../../theme/designTokens';
 import { createUnifiedDiscoveryStyles } from './unifiedDiscoveryStyles';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when the header mounts outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ============================================================================
 // SEARCH HEADER — one quiet row: back glyph + a single-line search field.
@@ -34,6 +38,7 @@ export function DiscoverySearchHeader({
   onBack,
   onVisualSearch }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('search');
   const styles = useMemo(() => createUnifiedDiscoveryStyles(colors), [colors]);
   const [isFocused, setIsFocused] = useState(false);
 
@@ -48,8 +53,8 @@ export function DiscoverySearchHeader({
         style={styles.headerBtn}
         onPress={onBack}
         accessibilityRole="button"
-        accessibilityLabel="Go back"
-        accessibilityHint="Returns to the previous screen"
+        accessibilityLabel={t('common:navigation.back')}
+        accessibilityHint={t('navigation.backHint')}
         scaleValue={PressScale.icon}
         hapticFeedback="light"
         activeOpacity={0.62}
@@ -58,7 +63,7 @@ export function DiscoverySearchHeader({
       </AnimatedPressable>
       <View style={[styles.searchFieldWrap, isFocused && styles.searchFieldWrapFocused]}>
         <AppSearchBar
-          placeholder="Search items, people, brands…"
+          placeholder={t('placeholderEverything')}
           value={query}
           onChangeText={onQueryChange}
           onClear={() => { onQueryChange(''); onSearchFocusChange(false); }}

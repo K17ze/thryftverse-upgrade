@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
     fontWeight: TypographyV2.priceList.weight,
     letterSpacing: TypographyV2.priceList.letterSpacing,
     fontVariant: ['tabular-nums'] as ['tabular-nums'],
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   legend: {
     flex: 1,

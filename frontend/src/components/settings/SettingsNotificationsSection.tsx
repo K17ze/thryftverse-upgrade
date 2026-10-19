@@ -29,7 +29,10 @@ export function SettingsNotificationsSection({
     pushEnabledCount,
     pushTotalCount } = useSettingsPreferences();
 
-  const notificationSummary = `${pushEnabledCount}/${pushTotalCount} categories`;
+  const notificationSummary = ts('notificationSummary', {
+    enabled: pushEnabledCount,
+    total: pushTotalCount,
+  });
 
   return (
     <SettingsSection title={ts('sections.notifications')}>
@@ -57,7 +60,7 @@ export function SettingsNotificationsSection({
       <SettingsRow
         icon="mail"
         title={ts('rows.emailPreferences')}
-        subtitle={emailNotificationsEnabled ? 'On' : 'Off'}
+        subtitle={emailNotificationsEnabled ? ts('rows.emailOn') : ts('rows.emailOff')}
         onPress={() => navigation.navigate('EmailNotifications')}
         isLast
       />

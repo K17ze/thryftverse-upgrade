@@ -27,6 +27,7 @@
  */
 
 import type { Pool, PoolClient } from 'pg';
+import { toDecodableBlurhash, toUnitInterval } from './mediaPlaceholder.js';
 
 type Queryable = Pick<Pool | PoolClient, 'query'>;
 
@@ -61,27 +62,14 @@ export interface ListingMediaItem {
   derivatives: ListingMediaDerivative[];
 }
 
-/**
- * Pre-fix builds persisted a truncated SHA-256 hex digest in the blurhash
- * column — a placeholder that no BlurHash decoder can render. Filter those
- * out at the seam so clients never receive an undecodable value; a missing
- * blurhash is honest, a hex digest masquerading as one is not.
- */
-const LEGACY_HEX_PLACEHOLDER = /^[0-9a-f]{32}$/;
-
-function toDecodableBlurhash(value: string | null): string | null {
-  if (!value) return null;
-  return LEGACY_HEX_PLACEHOLDER.test(value) ? null : value;
-}
+// The hex-placeholder filter (`toDecodableBlurhash`) and unit-interval
+// clamp (`toUnitInterval`) live in ./mediaPlaceholder.js — shared with the
+// non-listing projections (looks / poster frames / moodboard covers) so a
+// blurhash emitted anywhere meets the same decodability bar.
 
 function toFinitePositiveInt(value: unknown): number | null {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
-}
-
-function toUnitInterval(value: unknown): number | null {
-  const n = Number(value);
-  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : null;
 }
 
 interface ListingMediaRow {

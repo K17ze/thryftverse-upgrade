@@ -2,11 +2,7 @@ import React, { useMemo, useCallback, useState, useEffect, useRef } from 'react'
 import {
   View,
   Text,
-  StyleSheet,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  Alert } from 'react-native';
+  StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -28,73 +24,80 @@ import type {
   CaseResolutionDisposition } from '../contracts/support';
 import { getSupportCase, sendSupportCaseMessage, appealSupportCase } from '../services/supportConversationApi';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { AppIcon } from '../components/common/AppIcon';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SupportCaseDetail'>;
+
+type IoniconName = keyof typeof Ionicons.glyphMap;
 
 // ============================================================================
 // STATE MAPPING — CaseOperationalState → display label + pill tone + icon
 // ============================================================================
 interface StateDisplay {
-  label: string;
+  labelKey: string;
   tone: AppStatusTone;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IoniconName;
 }
 
 const STATE_DISPLAY: Record<CaseOperationalState, StateDisplay> = {
-  new: { label: 'New', tone: 'pending', icon: 'time-outline' },
-  triaged: { label: 'Triaged', tone: 'pending', icon: 'time-outline' },
-  awaiting_customer: { label: 'Awaiting your response', tone: 'warning', icon: 'alert-circle-outline' },
-  queued: { label: 'In queue', tone: 'pending', icon: 'hourglass-outline' },
-  in_review: { label: 'Under review', tone: 'pending', icon: 'search-outline' },
-  awaiting_external: { label: 'Awaiting external party', tone: 'pending', icon: 'globe-outline' },
-  resolved: { label: 'Resolved', tone: 'success', icon: 'checkmark-circle-outline' },
-  closed: { label: 'Closed', tone: 'neutral', icon: 'lock-closed-outline' } };
+  new: { labelKey: 'state.new', tone: 'pending', icon: 'time-outline' },
+  triaged: { labelKey: 'state.triaged', tone: 'pending', icon: 'time-outline' },
+  awaiting_customer: { labelKey: 'state.awaitingCustomer', tone: 'warning', icon: 'alert-circle-outline' },
+  queued: { labelKey: 'state.queued', tone: 'pending', icon: 'hourglass-outline' },
+  in_review: { labelKey: 'state.inReview', tone: 'pending', icon: 'search-outline' },
+  awaiting_external: { labelKey: 'state.awaitingExternal', tone: 'pending', icon: 'globe-outline' },
+  resolved: { labelKey: 'state.resolved', tone: 'success', icon: 'checkmark-circle-outline' },
+  closed: { labelKey: 'state.closed', tone: 'neutral', icon: 'lock-closed-outline' } };
 
 // ============================================================================
 // RESOLUTION DISPOSITION MAPPING
 // ============================================================================
-const DISPOSITION_LABEL: Record<CaseResolutionDisposition, string> = {
-  information_provided: 'Information provided',
-  customer_withdrew: 'Withdrawn by customer',
-  seller_resolved: 'Resolved by seller',
-  refund_approved: 'Refund approved',
-  refund_denied: 'Refund denied',
-  return_approved: 'Return approved',
-  not_eligible: 'Not eligible',
-  no_violation: 'No violation found',
-  violation_actioned: 'Violation actioned',
-  duplicate: 'Duplicate case',
-  merged: 'Merged with another case',
-  external_dispute: 'Resolved via external dispute',
-  unable_to_resolve: 'Unable to resolve' };
+const DISPOSITION_KEYS: Record<CaseResolutionDisposition, string> = {
+  information_provided: 'disposition.information_provided',
+  customer_withdrew: 'disposition.customer_withdrew',
+  seller_resolved: 'disposition.seller_resolved',
+  refund_approved: 'disposition.refund_approved',
+  refund_denied: 'disposition.refund_denied',
+  return_approved: 'disposition.return_approved',
+  not_eligible: 'disposition.not_eligible',
+  no_violation: 'disposition.no_violation',
+  violation_actioned: 'disposition.violation_actioned',
+  duplicate: 'disposition.duplicate',
+  merged: 'disposition.merged',
+  external_dispute: 'disposition.external_dispute',
+  unable_to_resolve: 'disposition.unable_to_resolve' };
 
 // ============================================================================
 // PRIORITY MAPPING — subtle indicator, not decorative
 // ============================================================================
 interface PriorityDisplay {
-  label: string;
+  labelKey: string;
   color: 'dangerText' | 'warningText' | 'textSecondary' | 'textMuted';
 }
 
 const PRIORITY_DISPLAY: Record<SupportCase['priority'], PriorityDisplay> = {
-  urgent: { label: 'Urgent', color: 'dangerText' },
-  high: { label: 'High', color: 'warningText' },
-  normal: { label: 'Normal', color: 'textSecondary' },
-  low: { label: 'Low', color: 'textMuted' } };
+  urgent: { labelKey: 'priority.urgent', color: 'dangerText' },
+  high: { labelKey: 'priority.high', color: 'warningText' },
+  normal: { labelKey: 'priority.normal', color: 'textSecondary' },
+  low: { labelKey: 'priority.low', color: 'textMuted' } };
+
+type TranslateFn = ReturnType<typeof useAppTranslation>['t'];
 
 // ============================================================================
-// ACTOR ROLE MAPPING
+// ACTOR ROLE MAPPING — attribution is real; unknown roles fall back to the
+// pretty-printed backend value, never an invented label.
 // ============================================================================
-function actorRoleLabel(role: string): string {
+function actorRoleLabel(role: string, t: TranslateFn): string {
   switch (role) {
     case 'customer':
-      return 'You';
+      return t('actor.customer');
     case 'agent_ai':
-      return 'AI Assistant';
+      return t('actor.agentAi');
     case 'agent_human':
-      return 'Support Agent';
+      return t('actor.agentHuman');
     case 'system':
-      return 'System';
+      return t('actor.system');
     default:
       return role.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
@@ -108,63 +111,68 @@ interface EventRender {
   summary: string | null;
 }
 
-function renderEvent(event: SupportCaseEvent): EventRender {
+function renderEvent(event: SupportCaseEvent, t: TranslateFn): EventRender {
   const p = event.payload;
   const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
+  const dispositionLabel = (raw: string | null): string | null => {
+    if (!raw) return null;
+    const key = DISPOSITION_KEYS[raw as CaseResolutionDisposition];
+    // Unknown disposition — surface the real backend value rather than hide it.
+    return key ? t(key) : raw;
+  };
 
   switch (event.eventType) {
     case 'case_created': {
       const issueType = str(p.issueType);
-      return { label: 'Case opened', summary: issueType ? `Issue: ${issueType}` : null };
+      return {
+        label: t('event.case_created'),
+        summary: issueType ? t('case.eventIssue', { type: issueType }) : null };
     }
     case 'evidence_received': {
       const count = typeof p.count === 'number' ? p.count : null;
       return {
-        label: 'Evidence received',
-        summary: count != null ? `${count} item${count === 1 ? '' : 's'} attached` : null };
+        label: t('event.evidence_received'),
+        summary: count != null ? t('case.eventEvidenceCount', { count }) : null };
     }
     case 'assigned': {
       const team = str(p.team) ?? str(p.assignedTeam);
       const operator = str(p.operatorName) ?? str(p.assignedOperatorName);
       const target = team && operator ? `${team} · ${operator}` : team ?? operator;
-      return { label: 'Assigned', summary: target ? `Assigned to ${target}` : null };
+      return {
+        label: t('event.assigned'),
+        summary: target ? t('case.eventAssignedTo', { target }) : null };
     }
     case 'additional_information_requested': {
       const question = str(p.question) ?? str(p.detail);
-      return { label: 'More information requested', summary: question };
+      return { label: t('event.additional_information_requested'), summary: question };
     }
     case 'external_update': {
       const detail = str(p.detail) ?? str(p.statusDetail) ?? str(p.summary);
-      return { label: 'Status update', summary: detail };
+      return { label: t('event.external_update'), summary: detail };
     }
     case 'decision_made': {
-      const dispositionRaw = str(p.disposition) as CaseResolutionDisposition | null;
+      const dispositionRaw = str(p.disposition);
       const reason = str(p.reason) ?? str(p.rationale);
-      const dispositionLabel = dispositionRaw ? DISPOSITION_LABEL[dispositionRaw] ?? dispositionRaw : null;
-      const summary = [dispositionLabel, reason].filter(Boolean).join(' — ') || null;
-      return { label: 'Decision', summary };
+      const summary = [dispositionLabel(dispositionRaw), reason].filter(Boolean).join(' — ') || null;
+      return { label: t('event.decision_made'), summary };
     }
     case 'customer_notified': {
       const subject = str(p.subject) ?? str(p.channel);
-      return { label: 'Customer notified', summary: subject };
+      return { label: t('event.customer_notified'), summary: subject };
     }
     case 'appeal_requested': {
       const reason = str(p.reason);
-      return { label: 'Appeal requested', summary: reason };
+      return { label: t('event.appeal_requested'), summary: reason };
     }
     case 'case_resolved': {
-      const dispositionRaw = str(p.disposition) as CaseResolutionDisposition | null;
-      const dispositionLabel = dispositionRaw ? DISPOSITION_LABEL[dispositionRaw] ?? dispositionRaw : null;
-      return { label: 'Case resolved', summary: dispositionLabel };
+      return { label: t('event.case_resolved'), summary: dispositionLabel(str(p.disposition)) };
     }
     case 'case_closed': {
-      const dispositionRaw = str(p.disposition) as CaseResolutionDisposition | null;
-      const dispositionLabel = dispositionRaw ? DISPOSITION_LABEL[dispositionRaw] ?? dispositionRaw : null;
-      return { label: 'Case closed', summary: dispositionLabel };
+      return { label: t('event.case_closed'), summary: dispositionLabel(str(p.disposition)) };
     }
     case 'customer_message': {
       const body = str(p.body) ?? str(p.message);
-      return { label: 'You added information', summary: body };
+      return { label: t('case.eventInfoAdded'), summary: body };
     }
     default: {
       const detail = str(p.detail) ?? str(p.summary);
@@ -208,18 +216,18 @@ function extractContextLinks(events: SupportCaseEvent[]): ContextLink[] {
   return links;
 }
 
-function contextLinkLabel(kind: ContextLinkKind): string {
+function contextLinkLabel(kind: ContextLinkKind, t: TranslateFn): string {
   switch (kind) {
     case 'order':
-      return 'Order';
+      return t('case.contextOrder');
     case 'listing':
-      return 'Listing';
+      return t('case.contextListing');
     case 'payout':
-      return 'Payout';
+      return t('case.contextPayout');
   }
 }
 
-function contextLinkIcon(kind: ContextLinkKind): keyof typeof Ionicons.glyphMap {
+function contextLinkIcon(kind: ContextLinkKind): IoniconName {
   switch (kind) {
     case 'order':
       return 'bag-handle-outline';
@@ -269,6 +277,7 @@ function formatDate(iso: string): string {
 export default function SupportCaseDetailScreen({ navigation, route }: Props) {
   const { caseId } = route.params ?? {};
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('support');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { show } = useToast();
   const haptic = useHaptic();
@@ -347,49 +356,49 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
       const event = await sendSupportCaseMessage(caseRecord.id, trimmed);
       setEvents((prev) => [...prev, event]);
       setMessageText('');
-      show('Information added to case', 'success');
+      show(t('case.sentToast'), 'success');
     } catch {
-      show('Could not send. Check your connection and try again.', 'error');
+      show(t('case.sendError'), 'error');
     } finally {
       setSendingMessage(false);
     }
-  }, [messageText, caseRecord, sendingMessage, haptic, show]);
+  }, [messageText, caseRecord, sendingMessage, haptic, show, t]);
 
   const handleAppeal = useCallback(() => {
     if (!caseRecord || appealing) return;
     haptic.heavy();
     setConfirmSheet({
       visible: true,
-      title: 'Appeal this decision?',
-      message: 'Submitting an appeal asks the support team to review the decision on this case.',
-      confirmLabel: 'Submit Appeal',
+      title: t('case.appealTitle'),
+      message: t('case.appealBody'),
+      confirmLabel: t('case.appealConfirm'),
       onConfirm: async () => {
         if (!caseRecord) return;
         setAppealing(true);
         try {
-          const event = await appealSupportCase(caseRecord.id, 'Appeal requested by customer from case detail.');
+          const event = await appealSupportCase(caseRecord.id, t('case.appealReason'));
           setEvents((prev) => [...prev, event]);
-          show('Appeal submitted', 'success');
+          show(t('case.appealToast'), 'success');
         } catch {
-          show('Could not submit appeal. Try again later.', 'error');
+          show(t('case.appealError'), 'error');
         } finally {
           setAppealing(false);
         }
       } });
-  }, [caseRecord, appealing, haptic, show, setConfirmSheet]);
+  }, [caseRecord, appealing, haptic, show, setConfirmSheet, t]);
 
   const handleContextLinkPress = useCallback(
     (link: ContextLink) => {
       const route = contextLinkRoute(link.kind, link.id);
       if (!route) {
         haptic.light();
-        show(`${contextLinkLabel(link.kind)} details are not available here.`, 'info');
+        show(t('case.contextUnavailable', { kind: contextLinkLabel(link.kind, t) }), 'info');
         return;
       }
       haptic.light();
       navigation.navigate(route.name as 'OrderDetail', route.params as { orderId: string });
     },
-    [navigation, haptic, show]
+    [navigation, haptic, show, t]
   );
 
   // ── Loading state ────────────────────────────────────────────────────────
@@ -397,9 +406,9 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
     return (
       <FlagshipScreen
         scrollEnabled={false}
-        header={<FlagshipHeader title="Support Case" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('header.case')} onBack={() => navigation.goBack()} />}
       >
-        <FlagshipState variant="loading" title="Loading case" subtitle="One moment while we retrieve the case record." />
+        <FlagshipState variant="loading" title={t('case.loadingTitle')} subtitle={t('case.loadingSub')} />
       </FlagshipScreen>
     );
   }
@@ -409,13 +418,13 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
     return (
       <FlagshipScreen
         scrollEnabled={false}
-        header={<FlagshipHeader title="Support Case" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('header.case')} onBack={() => navigation.goBack()} />}
       >
         <FlagshipState
           variant="error"
-          title="Could not load case"
-          subtitle="Check your connection and try again."
-          actionLabel="Retry"
+          title={t('case.errorTitle')}
+          subtitle={t('case.errorSub')}
+          actionLabel={t('case.retry')}
           onAction={loadCase}
         />
       </FlagshipScreen>
@@ -427,13 +436,13 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
     return (
       <FlagshipScreen
         scrollEnabled={false}
-        header={<FlagshipHeader title="Support Case" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('header.case')} onBack={() => navigation.goBack()} />}
       >
         <FlagshipState
           variant="unavailable"
-          title="Case not found"
-          subtitle="This case may have been removed or is no longer accessible."
-          actionLabel="Go back"
+          title={t('case.notFound')}
+          subtitle={t('case.notFoundSub')}
+          actionLabel={t('case.goBack')}
           onAction={() => navigation.goBack()}
         />
       </FlagshipScreen>
@@ -445,7 +454,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Support Case" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('header.case')} onBack={() => navigation.goBack()} />}
       contentStyle={styles.content}
     >
       {/* ── Case identity — flat canvas, no card ─────────────────────────── */}
@@ -454,14 +463,14 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={styles.issueType}>{caseRecord.issueType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</Text>
             <Caption color={colors.textMuted} style={styles.caseId}>
-              Case #{caseRecord.id.slice(-8).toUpperCase()}
+              {t('case.caseId', { id: caseRecord.id.slice(-8).toUpperCase() })}
             </Caption>
           </View>
           {stateDisplay && (
             <AppStatusPill
               variant="block"
               tone={stateDisplay.tone}
-              label={stateDisplay.label}
+              label={t(stateDisplay.labelKey)}
               icon={stateDisplay.icon}
             />
           )}
@@ -473,7 +482,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
             <View style={styles.metaItem}>
               <View style={styles.priorityValueRow}>
                 <View style={[styles.priorityDot, { backgroundColor: priorityColor }]} />
-                <Text style={[styles.metaValue, { color: priorityColor }]}>{priorityDisplay.label}</Text>
+                <Text style={[styles.metaValue, { color: priorityColor }]}>{t(priorityDisplay.labelKey)}</Text>
               </View>
             </View>
           )}
@@ -499,7 +508,10 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
       {caseRecord.resolutionDisposition && (
         <View style={styles.section}>
           <Text style={styles.outcomeText}>
-            {DISPOSITION_LABEL[caseRecord.resolutionDisposition] ?? caseRecord.resolutionDisposition.replace(/_/g, ' ')}
+            {/* Unknown disposition → surface the raw backend value. */}
+            {DISPOSITION_KEYS[caseRecord.resolutionDisposition]
+              ? t(DISPOSITION_KEYS[caseRecord.resolutionDisposition])
+              : caseRecord.resolutionDisposition.replace(/_/g, ' ')}
           </Text>
         </View>
       )}
@@ -517,12 +529,12 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
                   scaleValue={0.98}
                   hapticFeedback="light"
                   accessibilityRole="button"
-                  accessibilityLabel={`${contextLinkLabel(link.kind)} ${link.id.slice(-8).toUpperCase()}`}
+                  accessibilityLabel={`${contextLinkLabel(link.kind, t)} ${link.id.slice(-8).toUpperCase()}`}
                 >
-                  <Ionicons name={contextLinkIcon(link.kind)} size={18} color={colors.textSecondary} />
-                  <Text style={styles.contextLabel}>{contextLinkLabel(link.kind)}</Text>
+                  <AppIcon name={contextLinkIcon(link.kind)} size="sm" color="textSecondary" />
+                  <Text style={styles.contextLabel}>{contextLinkLabel(link.kind, t)}</Text>
                   <Text style={styles.contextId}>#{link.id.slice(-8).toUpperCase()}</Text>
-                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                  <AppIcon name="chevron-forward" size="sm" color="textMuted" />
                 </AnimatedPressable>
                 {index < contextLinks.length - 1 && <View style={styles.hairline} />}
               </React.Fragment>
@@ -534,11 +546,11 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
       {/* ── Timeline — vertical line with dots, flat (no card) ───────────── */}
       <View style={styles.section}>
         {publicEvents.length === 0 ? (
-          <Text style={styles.emptyTimelineText}>No public activity yet.</Text>
+          <Text style={styles.emptyTimelineText}>{t('case.emptyTimeline')}</Text>
         ) : (
           <View style={styles.timeline}>
             {publicEvents.map((event, index) => {
-              const rendered = renderEvent(event);
+              const rendered = renderEvent(event, t);
               const isLast = index === publicEvents.length - 1;
               const isCustomer = event.actorRole === 'customer';
               return (
@@ -553,7 +565,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
                       <Text style={styles.timelineSummary} numberOfLines={3}>{rendered.summary}</Text>
                     )}
                     <View style={styles.timelineMeta}>
-                      <Text style={styles.timelineActor}>{actorRoleLabel(event.actorRole)}</Text>
+                      <Text style={styles.timelineActor}>{actorRoleLabel(event.actorRole, t)}</Text>
                       <Text style={styles.timelineTime}>{formatTimestamp(event.createdAt)}</Text>
                     </View>
                   </View>
@@ -568,15 +580,15 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
       {canAppeal && (
         <View style={styles.section}>
           <AppButton
-            title="Appeal Decision"
+            title={t('case.appealAction')}
             variant="secondary"
             size="lg"
-            icon={<Ionicons name="arrow-undo-circle-outline" size={18} color={colors.textPrimary} />}
+            icon={<AppIcon name="arrow-undo-circle-outline" size="sm" color="textPrimary" />}
             onPress={handleAppeal}
             loading={appealing}
             disabled={appealing}
             hapticFeedback="heavy"
-            accessibilityLabel="Appeal the decision on this case"
+            accessibilityLabel={t('case.appealA11y')}
             style={styles.fullWidth}
           />
         </View>
@@ -585,26 +597,26 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
       {/* ── Message input — add information to the case ───────────────────── */}
       {canSendMessage && (
         <View style={styles.messageSection}>
-          <Meta color={colors.textMuted} style={styles.sectionLabel}>Add information</Meta>
+          <Meta color={colors.textMuted} style={styles.sectionLabel}>{t('case.addInformation')}</Meta>
           <AppInput
             ref={inputRef}
             value={messageText}
             onChangeText={setMessageText}
-            placeholder="Add context, details, or a follow-up…"
+            placeholder={t('case.messagePlaceholder')}
             multiline
             appearance="filled"
             inputStyle={styles.messageInput}
             inputContainerStyle={styles.messageInputContainer}
           />
           <AppButton
-            title="Send"
+            title={t('case.send')}
             variant="primary"
             size="md"
             onPress={handleSendMessage}
             loading={sendingMessage}
             disabled={!messageText.trim() || sendingMessage}
             hapticFeedback="medium"
-            accessibilityLabel="Send information to support"
+            accessibilityLabel={t('case.sendA11y')}
             style={styles.sendBtn}
           />
         </View>
@@ -613,8 +625,8 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
       {/* ── Closed notice — when no message input is available ────────────── */}
       {!canSendMessage && (
         <View style={styles.closedNotice}>
-          <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} />
-          <Text style={styles.closedNoticeText}>This case is closed. Contact support to reopen it.</Text>
+          <AppIcon name="lock-closed-outline" size="sm" color="textMuted" />
+          <Text style={styles.closedNoticeText}>{t('case.closedNotice')}</Text>
         </View>
       )}
 
@@ -623,7 +635,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
         onDismiss={() => setConfirmSheet((prev) => ({ ...prev, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('case.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
       />
@@ -746,7 +758,7 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: TypographyV2.body.letterSpacing },
     timelineSummary: {
       fontSize: TypographyV2.bodyCopy.size,
-      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      lineHeight: TypographyV2.bodyCopy.lineHeight,
       fontFamily: TypographyV2.bodyCopy.fontFamily,
       color: colors.textSecondary,
       marginTop: Space.xs / 2 },

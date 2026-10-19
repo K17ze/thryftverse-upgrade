@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native';
 import { Space, Radius, Typography, Stroke, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { ScrimChrome } from '../shared/scrimChrome';
 type ThemeColorsType = ReturnType<typeof useAppTheme>['colors'];
 
 export function createPublishStyles(colors: ThemeColorsType) {
@@ -440,7 +441,9 @@ function createReviewStyles(colors: ThemeColorsType) {
       width: 28,
       height: 28,
       borderRadius: Radius.full,
-      backgroundColor: colors.surfaceElevated,
+      // Scrim chip over the media thumbnail — a themed elevated plate
+      // flips light/dark and reads as chrome pasted on the media.
+      backgroundColor: ScrimChrome.chip,
       justifyContent: 'center',
       alignItems: 'center' },
     previewHint: {
@@ -477,7 +480,7 @@ function createReviewStyles(colors: ThemeColorsType) {
       backgroundColor: colors.surfaceAlt,
       justifyContent: 'center',
       alignItems: 'center',
-      paddingHorizontal: 6 },
+      paddingHorizontal: Space.xsSm },
     pageCountText: {
       fontFamily: Typography.family.semibold,
       fontSize: TypographyV2.meta.size,

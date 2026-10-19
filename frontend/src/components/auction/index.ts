@@ -23,6 +23,7 @@ export { AuctionBidHistorySheet } from './AuctionBidHistorySheet';
 export { AuctionRetractBidSheet } from './AuctionRetractBidSheet';
 export { AuctionRulesSheet } from './AuctionRulesSheet';
 export { AuctionBidLadderPreview } from './AuctionBidLadderPreview';
+export { AuctionBidTermsProvider, useAuctionBidTerms } from './AuctionBidTermsContext';
 export { SellerAuctionRow } from './SellerAuctionRow';
 export { SellerAuctionSummary } from './SellerAuctionSummary';
 export { SellerAuctionTabRail } from './SellerAuctionTabRail';

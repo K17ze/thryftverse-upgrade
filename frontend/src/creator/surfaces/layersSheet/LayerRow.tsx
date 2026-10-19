@@ -14,7 +14,7 @@ import Reanimated, {
   useAnimatedStyle,
   withTiming,
   type SharedValue } from 'react-native-reanimated';
-import { IconGrammar } from '../../../theme/designTokens';
+import { IconGrammar, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { SwipeableRow } from '../../../components/SwipeableRow';
@@ -162,7 +162,7 @@ export function LayerRow({
               accessibilityLabel={layer.hidden ? 'Show layer' : 'Hide layer'}
               accessibilityHint="Toggles layer visibility"
               accessibilityRole="button"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(24)}
             >
               <Ionicons name={layer.hidden ? 'eye-off-outline' : 'eye-outline'} size={24} color={colors.textSecondary} />
             </PressScale>
@@ -172,7 +172,7 @@ export function LayerRow({
               accessibilityLabel="More layer actions"
               accessibilityHint="Opens duplicate, delete and reorder options"
               accessibilityRole="button"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(20)}
             >
               <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
             </PressScale>
@@ -182,7 +182,7 @@ export function LayerRow({
               accessibilityLabel="Drag handle, long press to reorder"
               accessibilityHint="Long press then use arrows to move this layer"
               accessibilityRole="button"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(24)}
             >
               <Ionicons name="reorder-three-outline" size={24} color={colors.textMuted} />
             </PressScale>

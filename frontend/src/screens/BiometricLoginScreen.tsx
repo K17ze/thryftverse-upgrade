@@ -1,14 +1,15 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, StatusBar, ActivityIndicator } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useStore } from '../store/useStore';
 import { AppButton } from '../components/ui/AppButton';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { Space, Radius, Control } from '../theme/designTokens';
+import { Control, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { restoreAuthSession } from '../services/authApi';
 import { track } from '../analytics';
@@ -30,6 +31,33 @@ import { track } from '../analytics';
  * fingerprints since enabling the feature), the screen falls back to the
  * manual sign-in flow rather than blocking forever — truthful UI per AGENTS.md.
  */
+
+/**
+ * Maps an expo-local-authentication failure code to the sentence the screen
+ * renders. Kept pure and exported so the mapping is testable without
+ * mounting the screen. Every branch names the real outcome — a cancelled
+ * prompt, a device lockout, a removed enrolment and a device without a
+ * passcode are different situations and must not collapse into "failed".
+ */
+export function localAuthErrorMessage(errorCode: string | undefined): string {
+  switch (errorCode) {
+    case 'user_cancel':
+    case 'app_cancel':
+    case 'system_cancel':
+      return 'Authentication cancelled';
+    case 'user_fallback':
+      return 'Password fallback selected';
+    case 'lockout':
+      return 'Too many attempts — biometric sign-in is temporarily locked on this device.';
+    case 'not_enrolled':
+    case 'not_available':
+      return 'Biometric sign-in is no longer set up on this device.';
+    case 'passcode_not_set':
+      return 'Set a device passcode first — biometric sign-in needs it as a fallback.';
+    default:
+      return 'Authentication failed';
+  }
+}
 export default function BiometricLoginScreen() {
   const navigation = useNavigation<any>();
   const { colors, isDark } = useAppTheme();
@@ -95,13 +123,7 @@ export default function BiometricLoginScreen() {
         handleSuccess();
         return;
       }
-      const message =
-        result.error === 'user_cancel'
-          ? 'Authentication cancelled'
-          : result.error === 'user_fallback'
-            ? 'Password fallback selected'
-            : 'Authentication failed';
-      setError(message);
+      setError(localAuthErrorMessage(result.error));
     } catch {
       setError('Authentication failed');
     } finally {
@@ -109,12 +131,22 @@ export default function BiometricLoginScreen() {
     }
   }, [currentUser?.username, handleSuccess, isAuthenticating]);
 
-  // Auto-prompt when hardware is confirmed available.
+  // Auto-prompt exactly once when hardware is confirmed available. Without
+  // the one-shot guard, a cancelled/failed attempt flips isAuthenticating
+  // back to false and this effect re-fires — the OS prompt reopens
+  // immediately and the user can never reach the manual sign-in path.
+  const autoPromptedRef = useRef(false);
   useEffect(() => {
-    if (hardwareChecked && biometricAvailable && !isAuthenticating) {
-      void authenticate();
+    if (!hardwareChecked || !biometricAvailable || autoPromptedRef.current) {
+      return;
     }
-  }, [hardwareChecked, biometricAvailable, authenticate, isAuthenticating]);
+    autoPromptedRef.current = true;
+    void authenticate();
+    // `authenticate` is intentionally omitted from the deps — it is
+    // re-created every time isAuthenticating flips, and re-running on that
+    // signal is exactly the re-prompt loop this guard prevents.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hardwareChecked, biometricAvailable]);
 
   // If biometric hardware is not available, fall back to sign-in immediately.
   useEffect(() => {
@@ -136,7 +168,13 @@ export default function BiometricLoginScreen() {
       <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
 
       <View style={styles.content}>
-        <Ionicons name="finger-print-outline" size={56} color={colors.brand} style={styles.biometricIcon} />
+        <AppIcon
+          name="fingerprint"
+          size={IconSize.display}
+          color="brand"
+          accessible={false}
+          style={styles.biometricIcon}
+        />
 
         <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">
           Welcome back
@@ -148,7 +186,11 @@ export default function BiometricLoginScreen() {
         </Text>
 
         {error ? (
-          <Text style={styles.errorText} maxFontSizeMultiplier={1.3}>
+          <Text
+            style={styles.errorText}
+            maxFontSizeMultiplier={1.3}
+            accessibilityLiveRegion="polite"
+          >
             {error}
           </Text>
         ) : null}
@@ -225,7 +267,7 @@ function createStyles(colors: ThemeColors) {
       marginTop: Space.lg,
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
-      minHeight: 44,
+      minHeight: Control.row,
       alignItems: 'center',
       justifyContent: 'center' },
     fallbackText: {

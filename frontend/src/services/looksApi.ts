@@ -26,6 +26,12 @@ export interface LookMediaEntry {
   downloadUrl?: string | null;
   mediaFinalizationId?: string;
   mediaAssetId?: string;
+  /** Decodable BlurHash placeholder, when the media pipeline produced one. */
+  blurhash?: string | null;
+  /** 20px blurred-JPEG data URI — placeholder fallback when no blurhash exists. */
+  lqip?: string | null;
+  /** Authored focal point (unit-interval coordinates), when stored. */
+  focalPoint?: { x: number; y: number } | null;
 }
 
 export interface LookApiItem {
@@ -40,6 +46,14 @@ export interface LookApiItem {
   posterUrl?: string | null;
   /** Progressive MP4 for save/share flows on video looks. */
   downloadUrl?: string | null;
+  /** Decodable BlurHash placeholder for the cover media, when the media
+   *  pipeline produced one. Absent/null → tiles render the designed
+   *  no-placeholder state (fail-closed). */
+  blurhash?: string | null;
+  /** 20px blurred-JPEG data URI — placeholder fallback when no blurhash exists. */
+  lqip?: string | null;
+  /** Authored focal point of the cover media (unit-interval), when stored. */
+  focalPoint?: { x: number; y: number } | null;
   /** Media type — defaults to 'image' when absent for backward compatibility */
   mediaType?: 'image' | 'video';
   /** Additional carousel slides beyond the primary mediaUrl. Empty array when

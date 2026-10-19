@@ -4,6 +4,7 @@ import type {
   AuctionFulfilmentSummary,
   AuctionViewerState,
 } from '../../services/marketApi';
+import type { AuctionBidTerms } from '../../services/auctionBidTermsApi';
 import type { AuctionEffectiveState } from '../useServerClock';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../useFormattedPrice';
@@ -20,6 +21,7 @@ import {
   buildDetailAccessibilityLabel,
   resolvePaymentDeadlineCountdown,
   type AuctionDetailInput,
+  type AuctionExtensionState,
   type AuctionMediaItemView,
   type AuctionPresentationState,
   type CountdownStage,
@@ -27,6 +29,7 @@ import {
   type ReserveStatus,
   type StateActionConfig,
   resolveReserveStatus,
+  resolveExtensionState,
   buildAuctionMediaItems,
   resolveTerminalAmountText,
   resolveTerminalAmountGbp,
@@ -41,6 +44,7 @@ import {
   resolveHasDualDock,
 } from '../../utils/auctionDetailLogic';
 
+
 export interface UseAuctionDetailPresentationParams {
   auction: AuctionDetail | null;
   effectiveState: AuctionEffectiveState | null;
@@ -50,6 +54,12 @@ export interface UseAuctionDetailPresentationParams {
   currentUserId: string | undefined;
   /** Bottom safe-area inset — used to keep the sticky dock clear of content. */
   bottomInset: number;
+  /** Server-projected bid terms (GET /auctions/:id/bid-terms). Advisory:
+   *  when present the server's reserve verdict and extension count win
+   *  over the same facts re-derived from the detail payload — the payload
+   *  can be a beat stale after an extension or retraction. Null while the
+   *  read is in flight or failed; the client derivation carries on. */
+  bidTerms?: AuctionBidTerms | null;
 }
 
 export interface AuctionDetailPresentation {
@@ -98,6 +108,11 @@ export interface AuctionDetailPresentation {
   /** Min-next-bid lockup for the live dock value / outbid row. Null
    *  when the backend reports no minimum. */
   minimumNextBidLockup: AuctionValueLockup | null;
+  /** Anti-sniping presentation state — 'may_extend' while a bid inside
+   *  the trigger window would push the close, 'extended' once a
+   *  committed bid already has. Drives the countdown suffix and the
+   *  subordinate state line. */
+  extensionState: AuctionExtensionState;
   isPaymentConfirmed: boolean;
   hasValidWinner: boolean;
   sellerSaleTitle: string;
@@ -132,6 +147,7 @@ export function useAuctionDetailPresentation({
   isBuyNowLoading,
   currentUserId,
   bottomInset,
+  bidTerms,
 }: UseAuctionDetailPresentationParams): AuctionDetailPresentation {
   const { colors } = useAppTheme();
   const { formatFromFiat } = useFormattedPrice();
@@ -176,13 +192,17 @@ export function useAuctionDetailPresentation({
       cancelledBy: auction.cancelledBy,
       cancelledReason: auction.cancelledReason,
       antiSniping: auction.antiSniping,
+      // The bid-terms read is the fresher extension ledger: it counts
+      // committed extensions server-side, while the detail payload can
+      // lag a beat after a retract/recompute.
+      extensionCount: bidTerms?.antiSniping.extensionsUsed ?? auction.extensionCount ?? 0,
       winnerBidderId: auction.winnerBidderId,
       auctionSequence: auction.auctionSequence,
       lifecycle: auction.lifecycle,
       terminalReason: auction.terminalReason,
       fulfilment: auction.fulfilment ?? null,
     };
-  }, [auction]);
+  }, [auction, bidTerms?.antiSniping.extensionsUsed]);
 
   const timing = React.useMemo(() => {
     if (!auction || !effectiveState) return null;
@@ -279,7 +299,16 @@ export function useAuctionDetailPresentation({
 
   const isSeller = viewerState === 'seller';
   const buyNowAvailable = detailInput ? isBuyNowAvailable(detailInput, effectiveState ?? 'upcoming') : false;
-  const reserveStatus = detailInput ? resolveReserveStatus(detailInput) : 'none';
+  // Reserve verdict: when the bid-terms read has landed, the server's
+  // comparison is authoritative — never let a stale detail payload argue
+  // a reserve auction into 'met'/'not_met' differently than settlement.
+  const reserveStatus: ReserveStatus | 'none' = !detailInput
+    ? 'none'
+    : bidTerms
+      ? bidTerms.reserve.status === 'not_set'
+        ? 'hidden'
+        : bidTerms.reserve.status
+      : resolveReserveStatus(detailInput);
   const showBidControls = !isTerminal && !isPostEnd && !isSeller;
 
   // ── Second-chance recipient detection ──
@@ -392,8 +421,17 @@ export function useAuctionDetailPresentation({
     };
   }, [presentation, colors]);
 
-  // The dedicated countdown bar owns time display; avoid a second
-  // countdown line in the transaction surface.
+  // ── Extended bidding state — the countdown bar owns the clock; this
+  //   resolver owns the "did the close move" fact so the surface can
+  //   say so without re-deriving it per component. ──
+  const extensionState = React.useMemo<AuctionExtensionState>(() => {
+    if (!detailInput || !timing) return 'none';
+    return resolveExtensionState(detailInput, timing);
+  }, [detailInput, timing]);
+
+  // The dedicated countdown bar owns time display (and the extension
+  // suffix now rides it); avoid a second countdown/state line in the
+  // transaction surface.
   const subordinateStateText = React.useMemo<string | null>(() => {
     return null;
   }, []);
@@ -453,6 +491,7 @@ export function useAuctionDetailPresentation({
     terminalPrimaryText,
     terminalEquivalentText,
     minimumNextBidLockup,
+    extensionState,
     isPaymentConfirmed,
     hasValidWinner,
     sellerSaleTitle,

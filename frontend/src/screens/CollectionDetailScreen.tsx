@@ -33,13 +33,14 @@ import { CachedImage } from '../components/CachedImage';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { SharedTransitionView } from '../components/SharedTransitionView';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { BoardEmptyGraphic } from '../components/profile/BoardEmptyGraphic';
 import { ShareSheet } from '../components/ShareSheet';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
-import { Space, Radius, DockConstants, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, DockConstants, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 const COVER_H = 220;
 
@@ -72,6 +73,7 @@ export default function CollectionDetailScreen() {
   const haptic = useHaptic();
   const { show } = useToast();
   const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('collection');
   const { colors, isDark } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const { width: SCREEN_W } = useWindowDimensions();
@@ -105,6 +107,35 @@ export default function CollectionDetailScreen() {
     () => listings.filter((l) => collection?.itemIds?.includes(l.id) ?? false),
     [listings, collection]
   );
+
+  // ── Suggested sections (Pinterest `board_sections_suggestions_header`) ──
+  // Pinterest lets a board split into named sections; our collections have
+  // no backend section contract, so the honest analog is the auto-org
+  // pattern Pinterest itself ships (`unorganized_ideas_module` /
+  // auto-org clusters): group the grid by the items' real category when
+  // the board spans more than one. Single-category boards stay a flat
+  // grid — one section header would only restate the collection title.
+  const itemSections = useMemo(() => {
+    if (collectionItems.length === 0) return null;
+    const groups = new Map<string, { label: string; items: typeof collectionItems }>();
+    for (const item of collectionItems) {
+      const raw = (item.category ?? '').trim();
+      const key = raw ? raw.toLowerCase() : '__other__';
+      const label = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '__other__';
+      const group = groups.get(key) ?? { label, items: [] as typeof collectionItems };
+      group.items.push(item);
+      groups.set(key, group);
+    }
+    const categoryKeys = [...groups.keys()].filter((k) => k !== '__other__');
+    if (categoryKeys.length < 2) return null;
+    // Category groups first (alphabetical for a stable scan), the
+    // uncategorised remainder last — Pinterest's "unorganized" section.
+    const sections = categoryKeys
+      .sort((a, b) => groups.get(a)!.label.localeCompare(groups.get(b)!.label))
+      .map((k) => groups.get(k)!);
+    if (groups.has('__other__')) sections.push(groups.get('__other__')!);
+    return sections;
+  }, [collectionItems]);
 
   const coverImages = useMemo(() => {
     if (!collection?.itemIds?.length) return [];
@@ -223,7 +254,7 @@ export default function CollectionDetailScreen() {
           No circular chrome per AGENTS.md §4 (separate hit area from visible shape). */}
       <View style={styles.absoluteBack} pointerEvents="box-none">
         <AnimatedPressable style={styles.backBtnOverlay} onPress={handleGoBack} activeOpacity={0.85}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={HitSlop.around(22)}
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
@@ -306,7 +337,7 @@ export default function CollectionDetailScreen() {
                   style={styles.actionBtnOverlay}
                   onPress={handleShare}
                   activeOpacity={0.85}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 8, right: 8 }}
                   accessibilityLabel="Share collection"
                   accessibilityRole="button"
                 >
@@ -317,7 +348,7 @@ export default function CollectionDetailScreen() {
                   style={styles.actionBtnOverlay}
                   onPress={() => { haptic.light(); navigation.navigate('EditCollection', { collectionId }); }}
                   activeOpacity={0.85}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 8, right: 8 }}
                   accessibilityLabel="Edit collection"
                   accessibilityRole="button"
                 >
@@ -360,7 +391,7 @@ export default function CollectionDetailScreen() {
                 style={styles.actionBtnTransparent}
                 onPress={handleShare}
                 activeOpacity={0.85}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 10, right: 10 }}
                 accessibilityLabel="Share collection"
                 accessibilityRole="button"
               >
@@ -371,7 +402,7 @@ export default function CollectionDetailScreen() {
                 style={styles.actionBtnTransparent}
                 onPress={() => { haptic.light(); navigation.navigate('EditCollection', { collectionId }); }}
                 activeOpacity={0.85}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 10, right: 10 }}
                 accessibilityLabel="Edit collection"
                 accessibilityRole="button"
               >
@@ -403,13 +434,34 @@ export default function CollectionDetailScreen() {
           <OfflineBanner onRetry={() => void handleRefresh()} />
         ) : null}
 
-        {/* Grid — 3-column media mosaic with 3:4 portrait thumbnails */}
-        {count > 0 && (
+        {/* Grid — 3-column media mosaic with 3:4 portrait thumbnails.
+            Multi-category boards render as labeled sections (Pinterest
+            board-section reps): quiet header + the same mosaic, hairline
+            separators instead of cards. */}
+        {count > 0 && !itemSections && (
           <View style={{ marginTop: Space.md }}>
             <ClosetMediaMosaic
               items={collectionItems}
               onPressItem={(item: any) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'CollectionDetail' })}
             />
+          </View>
+        )}
+        {count > 0 && itemSections && (
+          <View style={{ marginTop: Space.md }}>
+            {itemSections.map((section, sIndex) => (
+              <View key={section.label} style={sIndex > 0 ? styles.sectionBlock : undefined}>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>
+                    {section.label === '__other__' ? t('sections.other') : section.label}
+                  </Text>
+                  <Text style={styles.sectionCount}>{section.items.length}</Text>
+                </View>
+                <ClosetMediaMosaic
+                  items={section.items}
+                  onPressItem={(item: any) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'CollectionDetail' })}
+                />
+              </View>
+            ))}
           </View>
         )}
         {count === 0 && (
@@ -747,5 +799,27 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
   morePrice: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textPrimary } });
+    color: colors.textPrimary },
+  // ── Suggested sections (Pinterest board_section reps) ──
+  // Quiet header + hairline rhythm — the section name does the work, no
+  // card chrome around each group (surface budget).
+  sectionBlock: {
+    marginTop: Space.lg,
+    borderTopWidth: Stroke.hairline,
+    borderTopColor: colors.borderSubtle,
+    paddingTop: Space.md },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Space.xs,
+    paddingHorizontal: Space.md,
+    marginBottom: Space.sm },
+  sectionTitle: {
+    fontSize: TypographyV2.body.size,
+    fontFamily: TypographyV2.body.fontFamily,
+    color: colors.textPrimary },
+  sectionCount: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted } });
 }

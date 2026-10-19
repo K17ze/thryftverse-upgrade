@@ -7,8 +7,11 @@ import {
   StyleProp,
   AccessibilityActionEvent,
   AccessibilityActionInfo } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import type { IoniconsGlyphName, IconSizeKey } from '../../theme/iconTokens';
+import type { Ionicons } from '@expo/vector-icons';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import {
@@ -102,6 +105,7 @@ export function NotificationRowBase({
   accessibilityLabel,
   style }: NotificationRowBaseProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const isUnread = !event.readAt;
   const timeColor = resolveTimestampColor(event.createdAt, colors);
@@ -137,7 +141,7 @@ export function NotificationRowBase({
           {/* Timestamp — right-aligned, top-right of the body column */}
           <Text
             style={[styles.time, { color: timeColor }]}
-            accessibilityLabel={`Time: ${time}`}
+            accessibilityLabel={t('a11y.time', { time })}
           >
             {time}
           </Text>
@@ -160,7 +164,7 @@ export function NotificationRowBase({
           <View style={styles.metaRow}>
             <View
               style={styles.aggregatedBadge}
-              accessibilityLabel={`${aggregatedCount} similar notifications`}
+              accessibilityLabel={t('a11y.aggregated', { count: aggregatedCount })}
             >
               <Text style={styles.aggregatedText}>+{aggregatedCount - 1}</Text>
             </View>
@@ -185,6 +189,8 @@ export function NotificationThumbnail({
   size = 44,
   colors }: {
   uri?: string;
+  // CachedImage's emptyIcon contract requires a real Ionicons glyph key;
+  // AppIcon accepts it as a subset of IoniconsGlyphName (string).
   fallbackIcon?: keyof typeof Ionicons.glyphMap;
   size?: number;
   colors: ThemeColors;
@@ -193,7 +199,7 @@ export function NotificationThumbnail({
   if (!uri) {
     return (
       <View style={styles.placeholder}>
-        <Ionicons name={fallbackIcon} size={size * 0.45} color={colors.textMuted} />
+        <AppIcon name={fallbackIcon} size={Math.round(size * 0.45)} color="textMuted" />
       </View>
     );
   }
@@ -220,13 +226,13 @@ export function NotificationThumbnail({
 export function NotificationStatusIcon({
   icon,
   accentColor,
-  size = 24 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  size = 'lg' }: {
+  icon: IoniconsGlyphName;
   accentColor: string;
-  size?: number;
+  size?: IconSizeKey;
 }) {
   return (
-    <Ionicons name={icon} size={size} color={accentColor} />
+    <AppIcon name={icon} size={size} color={accentColor} />
   );
 }
 
@@ -315,7 +321,7 @@ function createStyles(colors: ThemeColors) {
     textContentWrap: {
       flex: 1,
       flexDirection: 'column',
-      gap: 2 },
+      gap: Space.xxs },
     metaRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -326,7 +332,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       color: colors.textMuted,
       flexShrink: 0,
-      marginTop: 2 },
+      marginTop: Space.xxs },
     aggregatedBadge: {
       minWidth: Space.md + 4,
       height: Space.md + 4,
@@ -345,7 +351,7 @@ function createStyles(colors: ThemeColors) {
     actionButton: {
       alignSelf: 'flex-start',
       marginTop: Space.xs / 2,
-      minHeight: Control.hit / 2 },
+      minHeight: Control.row / 2 },
     actionLabel: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.semibold,
@@ -381,7 +387,7 @@ function createActionStyles(colors: ThemeColors, variant: 'primary' | 'quiet') {
   const isPrimary = variant === 'primary';
   return StyleSheet.create({
     button: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingHorizontal: Space.sm + 2,
       paddingVertical: Space.xs + 2,
       borderRadius: Radius.full,

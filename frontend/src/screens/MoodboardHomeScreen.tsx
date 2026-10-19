@@ -11,7 +11,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Space, Radius, Control, LetterSpacing, PressScale } from '../theme/designTokens';
+import { Space, Radius, Control, LetterSpacing, PressScale, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { RootStackParamList } from '../navigation/types';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -35,6 +35,7 @@ import {
   fetchPublicMoodboards,
   type Moodboard } from '../services/moodboardApi';
 import { useFeatureFlag } from '../analytics';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -97,13 +98,21 @@ const CoverCollage = React.memo(function CoverCollage({
   }
 
   if (items.length <= 1) {
-    // Single item or cover image — full bleed
+    // Single item or cover image — full bleed. The board's cover placeholder
+    // fields come from the asset that produced coverImage; a single item's
+    // own fields stand in when the cover URL IS that item's image.
+    const single = items[0];
+    const coverFromItem = !moodboard.coverImage && single;
     return (
       <CachedImage
-        uri={coverUri ?? items[0]?.imageUri}
+        uri={coverUri ?? single?.imageUri}
         style={{ width, height } as ImageStyle}
         contentFit="cover"
         priority="normal"
+        blurhash={coverFromItem ? (single.blurhash ?? undefined) : (moodboard.coverBlurhash ?? undefined)}
+        previewUri={coverFromItem ? (single.lqip ?? undefined) : (moodboard.coverLqip ?? undefined)}
+        focalPoint={coverFromItem ? (single.focalPoint ?? undefined) : (moodboard.coverFocalPoint ?? undefined)}
+        downscaleWidth={width}
         accessible={false}
       />
     );
@@ -127,6 +136,10 @@ const CoverCollage = React.memo(function CoverCollage({
               style={{ width: '100%', height: '100%' } as ImageStyle}
               contentFit="cover"
               priority="normal"
+              blurhash={img.blurhash ?? undefined}
+              previewUri={img.lqip ?? undefined}
+              focalPoint={img.focalPoint ?? undefined}
+              downscaleWidth={Math.ceil(halfW)}
               accessible={false}
             />
           </View>
@@ -146,6 +159,7 @@ const UserMoodboardCard = React.memo(function UserMoodboardCard({
   onPress: () => void;
 }) {
   const styles = useStyles();
+  const { t } = useAppTranslation('moodboard');
 
   return (
     <AnimatedPressable
@@ -154,8 +168,8 @@ const UserMoodboardCard = React.memo(function UserMoodboardCard({
       activeOpacity={0.92}
       scaleValue={0.98}
       accessibilityRole="button"
-      accessibilityLabel={`Moodboard: ${moodboard.title}, ${moodboard.items.length} items`}
-      accessibilityHint="Opens the moodboard editor"
+      accessibilityLabel={t('home.cardA11y', { title: moodboard.title, count: moodboard.items.length })}
+      accessibilityHint={t('home.openEditorHint')}
     >
       <View style={styles.userCardImageWrap}>
         <CoverCollage moodboard={moodboard} width={USER_CARD_WIDTH} height={USER_CARD_HEIGHT - 56} />
@@ -165,7 +179,7 @@ const UserMoodboardCard = React.memo(function UserMoodboardCard({
           </Text>
           <View style={styles.userCardMetaRow}>
             <Text style={styles.userCardCount} numberOfLines={1}>
-              {moodboard.items.length} {moodboard.items.length === 1 ? 'item' : 'items'}
+              {t('home.itemCount', { count: moodboard.items.length })}
             </Text>
             {moodboard.updatedAt ? (
               <>
@@ -194,6 +208,7 @@ const PublicMoodboardCard = React.memo(function PublicMoodboardCard({
   cardHeight: number;
 }) {
   const styles = useStyles();
+  const { t } = useAppTranslation('moodboard');
   const { width: SCREEN_W } = useWindowDimensions();
   const MASONRY_COL_WIDTH =
     (SCREEN_W - MASONRY_PADDING * 2 - MASONRY_GAP * (MASONRY_COLUMN_COUNT - 1)) /
@@ -206,8 +221,8 @@ const PublicMoodboardCard = React.memo(function PublicMoodboardCard({
       activeOpacity={0.92}
       scaleValue={0.98}
       accessibilityRole="button"
-      accessibilityLabel={`Moodboard: ${moodboard.title} by ${moodboard.curator}, ${moodboard.items.length} items`}
-      accessibilityHint="Opens the moodboard editor"
+      accessibilityLabel={t('home.cardA11yBy', { title: moodboard.title, curator: moodboard.curator, count: moodboard.items.length })}
+      accessibilityHint={t('home.openEditorHint')}
     >
       <View style={[styles.publicCardImageWrap, { height: cardHeight }]}>
         <CoverCollage moodboard={moodboard} width={MASONRY_COL_WIDTH} height={cardHeight} />
@@ -237,11 +252,12 @@ const PublicMoodboardCard = React.memo(function PublicMoodboardCard({
 // ---------------------------------------------------------------------------
 function UserRailSkeleton() {
   const styles = useStyles();
+  const { t } = useAppTranslation('moodboard');
   return (
     <HorizontalRail
       contentContainerStyle={styles.railContent}
       showsHorizontalScrollIndicator={false}
-      accessibilityLabel="Loading your moodboards"
+      accessibilityLabel={t('home.loading')}
     >
       {Array.from({ length: 3 }).map((_, i) => (
         <View key={i} style={[styles.userCard, { width: USER_CARD_WIDTH }]}>
@@ -303,6 +319,7 @@ function SectionHeader({ title }: { title: string }) {
 export default function MoodboardHomeScreen() {
   const navigation = useNavigation<NavT>();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   const haptic = useHaptic();
   const { isOffline } = useConnectivity();
   const { width: SCREEN_W } = useWindowDimensions();
@@ -341,12 +358,12 @@ export default function MoodboardHomeScreen() {
       setUserMoodboards(userMbs);
       setPublicMoodboards(publicMbs);
     } catch (e) {
-      setError('We couldn\u2019t load moodboards. Try again.');
+      setError(t('home.loadError'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadAll(false);
@@ -438,7 +455,7 @@ export default function MoodboardHomeScreen() {
           <AppInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search moodboards"
+            placeholder={t('home.searchPlaceholder')}
             placeholderTextColor={colors.textMuted}
             appearance="filled"
             returnKeyType="search"
@@ -451,11 +468,11 @@ export default function MoodboardHomeScreen() {
             suffix={
               searchQuery.length > 0 ? (
                 <Pressable
-                  hitSlop={{ top: 13, bottom: 13, left: 13, right: 13 }}
+                  hitSlop={HitSlop.around(IconSize.sm)}
                   onPress={() => setSearchQuery('')}
                   accessibilityRole="button"
-                  accessibilityLabel="Clear search"
-                  accessibilityHint="Clears the search query"
+                  accessibilityLabel={t('home.clearSearch')}
+                  accessibilityHint={t('home.clearSearchHint')}
                 >
                   <AppIcon name="closeCircle" size={IconSize.sm} color="textMuted" accessible={false} />
                 </Pressable>
@@ -467,16 +484,16 @@ export default function MoodboardHomeScreen() {
         {/* ── Section 1: Your Moodboards rail ── */}
         {loading ? (
           <View style={styles.sectionWrap}>
-            <SectionHeader title="Your moodboards" />
+            <SectionHeader title={t('home.yourMoodboards')} />
             <UserRailSkeleton />
           </View>
         ) : userMoodboards.length > 0 ? (
           <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(250)} style={styles.sectionWrap}>
-            <SectionHeader title="Your moodboards" />
+            <SectionHeader title={t('home.yourMoodboards')} />
             <HorizontalRail
               contentContainerStyle={styles.railContent}
               showsHorizontalScrollIndicator={false}
-              accessibilityLabel="Your moodboards rail"
+              accessibilityLabel={t('home.railA11y')}
             >
               {userMoodboards.map((mb) => (
                 <UserMoodboardCard
@@ -492,15 +509,15 @@ export default function MoodboardHomeScreen() {
         {/* ── Section 2: Discover Moodboards — header + loading/empty states ── */}
         {loading ? (
           <View style={styles.sectionWrap}>
-            <SectionHeader title="Discover" />
+            <SectionHeader title={t('home.discover')} />
             <DiscoverMasonrySkeleton />
           </View>
         ) : searchQuery.trim().length > 0 && filteredPublicMoodboards.length === 0 ? (
           <View style={styles.sectionWrap}>
-            <SectionHeader title="Discover" />
+            <SectionHeader title={t('home.discover')} />
             <View style={styles.searchEmptyWrap}>
               <Text style={styles.searchEmptyTitle}>
-                No moodboards match '{searchQuery.trim()}'
+                {t('home.noMatch', { query: searchQuery.trim() })}
               </Text>
               <AnimatedPressable
                 style={styles.searchEmptyCta}
@@ -508,14 +525,14 @@ export default function MoodboardHomeScreen() {
                 activeOpacity={0.8}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 accessibilityRole="button"
-                accessibilityLabel="Clear search query"
+                accessibilityLabel={t('home.clearSearchA11y')}
               >
-                <Text style={styles.searchEmptyCtaText}>Clear search</Text>
+                <Text style={styles.searchEmptyCtaText}>{t('home.clearSearch')}</Text>
               </AnimatedPressable>
             </View>
           </View>
         ) : filteredPublicMoodboards.length > 0 ? (
-          <SectionHeader title="Discover" />
+          <SectionHeader title={t('home.discover')} />
         ) : null}
       </View>
     ),
@@ -528,6 +545,7 @@ export default function MoodboardHomeScreen() {
       styles,
       colors,
       handleMoodboardPress,
+      t,
     ],
   );
 
@@ -536,22 +554,22 @@ export default function MoodboardHomeScreen() {
       !loading && userMoodboards.length === 0 && publicMoodboards.length > 0 ? (
         <View style={{ marginHorizontal: -(MASONRY_PADDING - MASONRY_GAP / 2), marginTop: Space.lg }}>
           <View style={styles.inlineEmptyWrap}>
-            <Text style={styles.inlineEmptyTitle}>Create your first moodboard</Text>
+            <Text style={styles.inlineEmptyTitle}>{t('home.createFirst')}</Text>
             <AnimatedPressable
               style={styles.inlineEmptyCta}
               onPress={handleCreatePress}
               activeOpacity={0.8}
               scaleValue={0.97}
               accessibilityRole="button"
-              accessibilityLabel="Create your first moodboard"
-              accessibilityHint="Opens the moodboard editor"
+              accessibilityLabel={t('home.createFirst')}
+              accessibilityHint={t('home.openEditorHint')}
             >
-              <Text style={styles.inlineEmptyCtaText}>Start creating</Text>
+              <Text style={styles.inlineEmptyCtaText}>{t('home.startCreating')}</Text>
             </AnimatedPressable>
           </View>
         </View>
       ) : null,
-    [loading, userMoodboards.length, publicMoodboards.length, styles, colors, handleCreatePress],
+    [loading, userMoodboards.length, publicMoodboards.length, styles, colors, handleCreatePress, t],
   );
 
   // ── Header actions — transparent 44pt icon targets (AGENTS.md §4) ──
@@ -564,8 +582,8 @@ export default function MoodboardHomeScreen() {
         scaleValue={PressScale.icon}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel="Create moodboard with Poster Studio"
-        accessibilityHint="Opens the Poster Creator with moodboard collage templates"
+        accessibilityLabel={t('home.createWithPosterStudio')}
+        accessibilityHint={t('home.createWithPosterStudioHint')}
       >
         <AppIcon name="edit" size={IconSize.md} color="textPrimary" accessible={false} />
       </AnimatedPressable>
@@ -576,8 +594,8 @@ export default function MoodboardHomeScreen() {
         scaleValue={PressScale.icon}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel={moodboardBetaEnabled ? 'Create a new moodboard (beta)' : 'Create a new moodboard'}
-        accessibilityHint="Opens the moodboard editor to create a new collage"
+        accessibilityLabel={moodboardBetaEnabled ? t('home.createNewBeta') : t('home.createNew')}
+        accessibilityHint={t('home.createNewHint')}
       >
         <AppIcon name="plus" size={IconSize.lg} color="textPrimary" accessible={false} />
       </AnimatedPressable>
@@ -590,15 +608,15 @@ export default function MoodboardHomeScreen() {
       <FlagshipScreen
         scrollEnabled={false}
         header={
-          <FlagshipHeader title="Moodboards" onBack={handleGoBack} />
+          <FlagshipHeader title={t('home.title')} onBack={handleGoBack} />
         }
       >
         <View style={styles.stateContainer}>
           <FlagshipState
             variant="error"
-            title="Moodboards unavailable"
+            title={t('home.unavailableTitle')}
             subtitle={error}
-            actionLabel="Retry"
+            actionLabel={t('common:buttons.retry')}
             onAction={() => void loadAll(false)}
           />
         </View>
@@ -616,16 +634,16 @@ export default function MoodboardHomeScreen() {
       <FlagshipScreen
         scrollEnabled={false}
         header={
-          <FlagshipHeader title="Moodboards" onBack={handleGoBack} rightAction={headerActions} />
+          <FlagshipHeader title={t('home.title')} onBack={handleGoBack} rightAction={headerActions} />
         }
       >
         <View style={styles.stateContainer}>
           <FlagshipState
             variant="empty"
             actionIcon="image"
-            title="No moodboards yet"
-            subtitle="Create a collage from your listings."
-            actionLabel="Create a moodboard"
+            title={t('home.emptyTitle')}
+            subtitle={t('home.emptySubtitle')}
+            actionLabel={t('home.emptyCta')}
             onAction={handleCreatePress}
           />
         </View>
@@ -639,12 +657,12 @@ export default function MoodboardHomeScreen() {
       scrollEnabled={false}
       contentStyle={styles.screenContent}
       header={
-        <FlagshipHeader title="Moodboards" onBack={handleGoBack} rightAction={headerActions} />
+        <FlagshipHeader title={t('home.title')} onBack={handleGoBack} rightAction={headerActions} />
       }
     >
       {/* Offline banner */}
       {isOffline && (
-        <OfflineBanner message="Offline — moodboards aren't refreshing." />
+        <OfflineBanner message={t('home.offlineBanner')} />
       )}
 
       <FlashList

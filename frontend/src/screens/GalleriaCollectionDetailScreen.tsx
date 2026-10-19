@@ -14,14 +14,14 @@ import Reanimated, {
   interpolate,
   Extrapolation } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { Space, Radius, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, Stroke, Control, IconGrammar } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { RootStackParamList } from '../navigation/types';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -38,6 +38,7 @@ import {
   type GalleriaFeaturedAsset,
   type GalleriaCollectionDetail } from '../services/galleriaApi';
 import { openProductDetail } from '../platform/product/openProductDetail';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GalleriaCollectionDetail'>;
 
@@ -91,6 +92,7 @@ const CollectionItemCard = React.memo(function CollectionItemCard({
   sharedTag?: string;
 }) {
   const styles = useStyles();
+  const { t } = useAppTranslation('galleria');
   const { formatFromFiat } = useFormattedPrice();
   const { width: SCREEN_W } = useWindowDimensions();
   const MASONRY_COL_WIDTH =
@@ -105,8 +107,8 @@ const CollectionItemCard = React.memo(function CollectionItemCard({
       activeOpacity={0.92}
       scaleValue={0.98}
       accessibilityRole="button"
-      accessibilityLabel={`${asset.title}, valued at ${formatFromFiat(asset.valuation)}`}
-      accessibilityHint="Opens the item detail"
+      accessibilityLabel={t('accessibility.asset', { title: asset.title, value: formatFromFiat(asset.valuation) })}
+      accessibilityHint={t('collectionDetail.openItemHint')}
     >
       <View style={[styles.assetImageWrap, { height: imageHeight }]}>
         <CachedImage
@@ -169,6 +171,7 @@ function MasonrySkeleton() {
 // ---------------------------------------------------------------------------
 export default function GalleriaCollectionDetailScreen({ route }: Props) {
   const navigation = useNavigation<Props['navigation']>();
+  const { t } = useAppTranslation('galleria');
   const { colors, isDark } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const haptic = useHaptic();
@@ -205,13 +208,13 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
         const result = await fetchCollectionDetail(collectionId);
         setDetail(result);
       } catch (e) {
-        setError('We couldn\u2019t load this collection. Try again.');
+        setError(t('collectionDetail.loadError'));
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [collectionId],
+    [collectionId, t],
   );
 
   useEffect(() => {
@@ -301,17 +304,17 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
             onPress={handleGoBack}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
-            accessibilityHint="Returns to the Galleria"
+            accessibilityLabel={t('common:accessibility.goBack')}
+            accessibilityHint={t('collectionDetail.backHint')}
           >
-            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+            <AppIcon name="arrow-back" size={IconGrammar.standard} color={colors.textPrimary} accessible={false} />
           </AnimatedPressable>
         </View>
         <EmptyState
           icon="cloud-offline-outline"
-          title="Collection unavailable"
+          title={t('collectionDetail.unavailableTitle')}
           subtitle={error}
-          ctaLabel="Retry"
+          ctaLabel={t('common:buttons.retry')}
           onCtaPress={() => void loadDetail(false)}
         />
       </View>
@@ -329,17 +332,17 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
             onPress={handleGoBack}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
-            accessibilityHint="Returns to the Galleria"
+            accessibilityLabel={t('common:accessibility.goBack')}
+            accessibilityHint={t('collectionDetail.backHint')}
           >
-            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+            <AppIcon name="arrow-back" size={IconGrammar.standard} color={colors.textPrimary} accessible={false} />
           </AnimatedPressable>
         </View>
         <EmptyState
           icon="alert-circle-outline"
-          title="Collection not found"
-          subtitle="This collection may have been removed."
-          ctaLabel="Back to Galleria"
+          title={t('collectionDetail.notFoundTitle')}
+          subtitle={t('collectionDetail.notFoundSubtitle')}
+          ctaLabel={t('collectionDetail.backCta')}
           onCtaPress={handleGoBack}
         />
       </View>
@@ -358,10 +361,10 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
             onPress={handleGoBack}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Go back"
-            accessibilityHint="Returns to the Galleria"
+            accessibilityLabel={t('common:accessibility.goBack')}
+            accessibilityHint={t('collectionDetail.backHint')}
           >
-            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+            <AppIcon name="arrow-back" size={IconGrammar.standard} color={colors.textPrimary} accessible={false} />
           </AnimatedPressable>
           <Text style={styles.floatingTitle} numberOfLines={1}>
             {collection?.title ?? ''}
@@ -377,16 +380,16 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
           onPress={handleGoBack}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Go back"
-          accessibilityHint="Returns to the Galleria"
+          accessibilityLabel={t('common:accessibility.goBack')}
+          accessibilityHint={t('collectionDetail.backHint')}
         >
-          <Ionicons name="arrow-back" size={22} color={colors.textInverse} />
+          <AppIcon name="arrow-back" size={IconGrammar.standard} color={colors.textInverse} accessible={false} />
         </AnimatedPressable>
       </View>
 
       {/* Offline banner */}
       {isOffline && (
-        <OfflineBanner message="Offline — showing cached content" />
+        <OfflineBanner message={t('collectionDetail.offlineBanner')} />
       )}
 
       <Reanimated.ScrollView
@@ -448,7 +451,7 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
         {/* ── Items section ── */}
         <View style={styles.itemsSection}>
           <Text style={styles.itemsSectionEyebrow}>
-            {items.length} {items.length === 1 ? 'piece' : 'pieces'}
+            {t('collectionDetail.itemCount', { count: items.length })}
           </Text>
 
           {loading ? (
@@ -457,9 +460,9 @@ export default function GalleriaCollectionDetailScreen({ route }: Props) {
             <EmptyState
               density="compact"
               icon="albums-outline"
-              title="No pieces in this collection yet"
-              subtitle="The curator hasn't added any items to this collection."
-              ctaLabel="Refresh"
+              title={t('collectionDetail.emptyTitle')}
+              subtitle={t('collectionDetail.emptySubtitle')}
+              ctaLabel={t('common:buttons.refresh')}
               onCtaPress={() => void loadDetail(true)}
             />
           ) : (

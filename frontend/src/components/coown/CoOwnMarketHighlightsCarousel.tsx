@@ -24,6 +24,11 @@ export interface CoOwnMarketHighlight {
   categoryLabel: string;
   unitPriceLabel: string;
   localReferenceLabel: string;
+  /** Backend-reported 24h move, preformatted (e.g. "+2.4%"). Rendered in
+   * the price row in movement colour; absent when the market reports no
+   * 24h move. */
+  dayMoveLabel?: string;
+  dayMoveDirection?: 'up' | 'down' | 'flat';
   availabilityLabel: string;
   liquidityLabel?: string;
   allocatedPct: number;
@@ -98,6 +103,13 @@ export function CoOwnMarketHighlightsCarousel({
       : item.status === 'paused'
         ? colors.warningText
         : colors.textMuted;
+    // Scrim-safe delta colours — coownUp/coownDown are canvas tokens that
+    // fail AA on the dark media scrim in light theme.
+    const moveColor = item.dayMoveDirection === 'up'
+      ? colors.scrimDeltaPositive
+      : item.dayMoveDirection === 'down'
+        ? colors.scrimDeltaNegative
+        : colors.scrimTextSecondary;
 
     return (
       <AnimatedPressable
@@ -107,7 +119,7 @@ export function CoOwnMarketHighlightsCarousel({
         activeOpacity={0.96}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel={`${item.title}, ${item.unitPriceLabel} per unit, ${item.localReferenceLabel}, ${item.availabilityLabel}, ${item.liquidityLabel ?? 'Liquidity unavailable'}, ${item.statusLabel}`}
+        accessibilityLabel={`${item.title}, ${item.unitPriceLabel} per unit, ${item.localReferenceLabel}${item.dayMoveLabel ? `, ${item.dayMoveLabel} in 24 hours` : ''}, ${item.availabilityLabel}, ${item.liquidityLabel ?? 'Liquidity unavailable'}, ${item.statusLabel}`}
         accessibilityHint="Opens this market"
       >
         <CachedImage
@@ -140,6 +152,16 @@ export function CoOwnMarketHighlightsCarousel({
           <View style={styles.priceRow}>
             <Text style={styles.price} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} maxFontSizeMultiplier={1.25}>{item.unitPriceLabel}</Text>
             <Text style={styles.localReference} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.86} maxFontSizeMultiplier={1.25}>{item.localReferenceLabel}</Text>
+            {item.dayMoveLabel ? (
+              <View style={styles.moveGroup}>
+                <Ionicons
+                  name={item.dayMoveDirection === 'up' ? 'arrow-up' : item.dayMoveDirection === 'down' ? 'arrow-down' : 'remove'}
+                  size={11}
+                  color={moveColor}
+                />
+                <Text style={[styles.moveText, { color: moveColor }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{item.dayMoveLabel}</Text>
+              </View>
+            ) : null}
           </View>
           <View style={styles.footerRow}>
             <View style={styles.availabilityGroup}>
@@ -225,11 +247,11 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     position: 'absolute',
     top: Space.sm,
     left: Space.sm,
-    minHeight: 28,
+    height: 28,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
+    gap: Space.xsSm,
+    paddingHorizontal: Space.smPlus,
     borderRadius: Radius.full,
     backgroundColor: colors.overlay,
   },
@@ -288,6 +310,18 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
   },
+  moveGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    flexShrink: 0,
+  },
+  moveText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    fontVariant: ['tabular-nums'],
+  },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -325,7 +359,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.scrimTextPrimary,
   },
   marketAction: {
-    minHeight: 32,
+    height: 32,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -338,7 +372,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
   },
   indicatorRow: {
-    minHeight: 28,
+    height: 28,
     paddingHorizontal: Space.md,
     flexDirection: 'row',
     alignItems: 'center',

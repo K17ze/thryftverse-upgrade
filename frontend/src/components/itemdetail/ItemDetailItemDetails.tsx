@@ -1,16 +1,19 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import type { Listing } from '../../services/listingsApi';
 import { CategoryEvidence } from '../commerce';
 import { CommerceDetailSection } from '../commerce/detail';
+import { CommerceSpecTable } from '../commerce/detail/CommerceSpecTable';
 import { resolveEvidenceGroups } from '../../platform/commerce/categoryEvidence';
 import { Space, FontFamily, Control } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import type { ItemDetailConditionMeta } from '../../hooks/itemDetail/itemDetailDerived';
+import { projectItemSpecifics } from './itemSpecifics';
 
 export interface ItemDetailItemDetailsProps {
   /** The resolved listing. */
@@ -92,11 +95,11 @@ export function ItemDetailItemDetails({
               accessibilityLabel="View all item photos"
               accessibilityRole="button"
             >
-              <Ionicons name="images-outline" size={18} color={colors.brand} />
+              <AppIcon name="images-outline" size={Control.iconCompact} color="brand" />
               <Text style={[styles.conditionEvidenceJumpText, { color: colors.brand }]} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
                 View all photos
               </Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.brand} />
+              <AppIcon name="chevron-forward" size={IconSize.sm} color="brand" />
             </AnimatedPressable>
           ) : null}
         </View>
@@ -134,7 +137,7 @@ export function ItemDetailItemDetails({
           >
             <Text
               style={[styles.descriptionText, { color: colors.textPrimary }]}
-              numberOfLines={descriptionExpanded ? undefined : 3}
+              numberOfLines={descriptionExpanded ? undefined : DESCRIPTION_COLLAPSED_LINES}
               maxFontSizeMultiplier={MAX_FONT_SCALE.content}
             >
               {item.description}
@@ -267,9 +270,19 @@ export function ItemDetailItemDetails({
           viewingLocation: pickStr('viewingLocation'),
           seaTrialAvailable: pickStr('seaTrialAvailable'),
         });
-        return evidenceGroups.length > 0 ? (
-          <CategoryEvidence groups={evidenceGroups} embedded />
-        ) : null;
+        const existingEvidenceKeys = new Set(evidenceGroups.flatMap((group) => group.items.map((entry) => entry.key)));
+        const itemSpecifics = projectItemSpecifics(
+          item.category,
+          item.subcategory,
+          item.attributes,
+          existingEvidenceKeys,
+        );
+        return (
+          <>
+            {evidenceGroups.length > 0 ? <CategoryEvidence groups={evidenceGroups} embedded /> : null}
+            <CommerceSpecTable items={itemSpecifics} />
+          </>
+        );
       })()}
 
       {item.createdAt ? (
@@ -283,7 +296,7 @@ export function ItemDetailItemDetails({
 
 const styles = StyleSheet.create({
   quietTextTarget: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center',
   },
   // ── Inline condition evidence ──
@@ -321,7 +334,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingVertical: Space.sm,
-    minHeight: Control.hit,
+    minHeight: Control.row,
   },
   conditionEvidenceJumpText: {
     flex: 1,

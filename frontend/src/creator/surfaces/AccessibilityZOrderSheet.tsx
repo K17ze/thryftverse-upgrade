@@ -23,7 +23,7 @@ import {
   StyleSheet,
   ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius, Typography, FontFamily, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -135,7 +135,7 @@ export function AccessibilityZOrderSheet({
             accessibilityLabel="Close z-order sheet"
             accessibilityHint="Closes the accessibility z-order sheet"
             accessibilityRole="button"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
           </PressScale>
@@ -182,7 +182,7 @@ export function AccessibilityZOrderSheet({
                   accessibilityHint={action.hint}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: action.disabled }}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name={action.icon} size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
                   <Text

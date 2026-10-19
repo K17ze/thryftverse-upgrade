@@ -38,7 +38,10 @@ function effectiveLedgerKinds(): Set<string> {
     const match = sql.match(/kind\s+IN\s*\(([^)]*)\)/i);
     if (!match) continue;
     kinds = new Set(
-      [...match[1].matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]),
+      // [A-Z0-9_]+ — not [A-Z_]+. 'BUY_1ZE' and 'CONVERT_FROM_1ZE' carry a
+      // digit; the narrower class matched nothing for them, which is exactly
+      // how 'BUY_1ZE' shipped un-admitted until migration 363.
+      [...match[1].matchAll(/'([A-Z0-9_]+)'/g)].map((m) => m[1]),
     );
   }
   assert.ok(kinds, 'no wallet_ledger kind CHECK found in migrations');
@@ -68,13 +71,14 @@ function writtenLedgerKinds(): Map<string, string[]> {
       const src = readFileSync(full, 'utf8');
 
       // applyWalletLedgerDelta({ kind: 'X' ... })
-      for (const m of src.matchAll(/kind:\s*'([A-Z_]+)'/g)) {
+      // Digit-bearing kinds ('BUY_1ZE', 'CONVERT_FROM_1ZE') need [A-Z0-9_].
+      for (const m of src.matchAll(/kind:\s*'([A-Z0-9_]+)'/g)) {
         record(m[1], `${rel} (applyWalletLedgerDelta/insertWalletLedger input)`);
       }
       // Raw SQL: INSERT INTO wallet_ledger ... '<KIND>' literal in VALUES.
       const insertRe = /INSERT\s+INTO\s+wallet_ledger[\s\S]*?VALUES\s*\(([^;]+?)\)/gi;
       for (const m of src.matchAll(insertRe)) {
-        for (const lit of m[1].matchAll(/'([A-Z_]{3,})'/g)) {
+        for (const lit of m[1].matchAll(/'([A-Z0-9_]{3,})'/g)) {
           // Heuristic: VALUES literals that look like kinds (uppercase) and
           // are not the asset column ('1ZE', 'FIAT') or ref_type snake_case.
           if (lit[1] !== '1ZE' && lit[1] !== 'FIAT') {
@@ -102,13 +106,14 @@ describe('wallet_ledger kind contract', () => {
     );
   });
 
-  it('migration 324 kinds are present in the effective CHECK', () => {
+  it('migration 324/363 kinds are present in the effective CHECK', () => {
     const admitted = effectiveLedgerKinds();
     for (const kind of [
       'ONEZE_REFUND',
       'CONVERT_TO_FIAT',
       'CREATOR_EARNING_PAYOUT',
       'CO_OWN_DRIP',
+      'BUY_1ZE',
     ]) {
       assert.ok(admitted.has(kind), `effective wallet_ledger CHECK must admit ${kind}`);
     }

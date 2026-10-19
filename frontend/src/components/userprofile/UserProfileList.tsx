@@ -31,6 +31,8 @@ interface UserProfileListProps {
   emptyContent: React.ReactNode;
   numColumns: number;
   gridGap: number;
+  /** Horizontal inset for grid rows — 0 for the edge-to-edge shop mosaic. */
+  gridPaddingH?: number;
   cellWidth: number;
   currentDestination: string;
   reducedMotion: boolean;
@@ -58,6 +60,7 @@ export function UserProfileList({
   emptyContent,
   numColumns,
   gridGap,
+  gridPaddingH = Space.md,
   cellWidth,
   currentDestination,
   reducedMotion,
@@ -98,7 +101,7 @@ export function UserProfileList({
         )}
         {data.length > 0 && (
           numColumns > 1 ? (
-            <View style={{ paddingHorizontal: Space.md, flexDirection: 'row', flexWrap: 'wrap', gap: gridGap }}>
+            <View style={{ paddingHorizontal: gridPaddingH, flexDirection: 'row', flexWrap: 'wrap', gap: gridGap }}>
               {data.map((item, index) => {
                 const rendered = renderItem({ item });
                 return rendered ? <View key={(item as { id?: string }).id ?? `item-${index}`} style={{ width: cellWidth }}>{rendered}</View> : null;
@@ -135,7 +138,7 @@ export function UserProfileList({
       ) : null}
       ListFooterComponent={listFooter}
       numColumns={numColumns}
-      {...(numColumns > 1 ? { columnWrapperStyle: { paddingHorizontal: Space.md, gap: gridGap } } : {})}
+      {...(numColumns > 1 ? { columnWrapperStyle: { paddingHorizontal: gridPaddingH, gap: gridGap } } : {})}
       contentContainerStyle={{ paddingBottom: 120 }}
       showsVerticalScrollIndicator={false}
       onScroll={scrollHandler}

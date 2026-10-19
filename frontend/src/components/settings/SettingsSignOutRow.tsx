@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -39,6 +40,7 @@ const createStyles = (colors: ThemeColors) =>
 
 export function SettingsSignOutRow({ username, onSignOut }: SettingsSignOutRowProps) {
   const { colors } = useAppTheme();
+  const { t: ts } = useAppTranslation('settings');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [isBusy, setIsBusy] = useState(false);
   const [confirmVisible, setConfirmVisible] = useState(false);
@@ -66,8 +68,8 @@ export function SettingsSignOutRow({ username, onSignOut }: SettingsSignOutRowPr
       hapticFeedback="medium"
       disabled={isBusy}
       accessibilityRole="button"
-      accessibilityLabel="Sign out"
-      accessibilityHint="Opens a confirmation dialog to sign out of your account"
+      accessibilityLabel={ts('signOut.a11yLabel')}
+      accessibilityHint={ts('signOut.a11yHint')}
       accessibilityState={{ busy: isBusy, disabled: isBusy }}
     >
       <View style={styles.row}>
@@ -79,7 +81,7 @@ export function SettingsSignOutRow({ username, onSignOut }: SettingsSignOutRowPr
           </View>
         )}
         <Text style={styles.label}>
-          {isBusy ? 'Signing out…' : 'Sign Out'}
+          {isBusy ? ts('signOut.signingOut') : ts('signOut.label')}
         </Text>
       </View>
     </AnimatedPressable>
@@ -87,13 +89,13 @@ export function SettingsSignOutRow({ username, onSignOut }: SettingsSignOutRowPr
     <ConfirmationSheet
       visible={confirmVisible}
       onDismiss={() => setConfirmVisible(false)}
-      title="Sign Out"
+      title={ts('signOut.confirmTitle')}
       message={
         username
-          ? `You'll be signed out of @${username} on this device.`
-          : 'You\'ll be signed out of your account on this device.'
+          ? ts('signOut.confirmBodyUser', { username })
+          : ts('signOut.confirmBody')
       }
-      confirmLabel="Sign Out"
+      confirmLabel={ts('signOut.label')}
       variant="danger"
       onConfirm={handleConfirm}
     />

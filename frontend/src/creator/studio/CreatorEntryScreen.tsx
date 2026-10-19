@@ -14,7 +14,7 @@ import { Typography, Radius, Space, EditorMaterial, Stroke} from '../../theme/de
 import { TypographyV2 } from '../../theme/typography.v2';
 import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
-import type { CreatorInitialMedia } from '../../navigation/types';
+import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import CreatorCamera from '../capture/CreatorCamera';
 import type { CaptureViewport } from '../capture/CaptureViewport';
 import { PressScale, SheetContainer } from '../shared/CreatorAnimations';
@@ -71,8 +71,11 @@ export interface CreatorEntryScreenProps {
    * CreatorInitialMedia[] payload. The caller (CreatorStudioShell) is
    * responsible for deciding how to seed the document — Poster creates
    * one page per asset, Look creates stacked layers on one page.
+   * `intent` carries the capture-review verb when the user confirmed via
+   * a seeded surface (caption prompt or Send) rather than the plain
+   * confirm — the composer maps it to a landing action.
    */
-  onMediaSelected: (media: CreatorInitialMedia[]) => void;
+  onMediaSelected: (media: CreatorInitialMedia[], intent?: CreatorEntryIntent) => void;
   /** Switches the canonical composer before any media is committed. */
   onDocumentTypeChange: (type: 'look' | 'poster' | 'moodboard') => void;
   onBlankStart: () => void;
@@ -199,9 +202,9 @@ export function CreatorEntryScreen({
   // ── Camera batch capture → typed media payload → enter editor ──
   // Direct capture → editor: a single capture is sent as a single-element
   // array. No review page, no intermediate action page.
-  const handleCaptureBatch = useCallback((captures: CreatorInitialMedia[]) => {
+  const handleCaptureBatch = useCallback((captures: CreatorInitialMedia[], intent?: CreatorEntryIntent) => {
     if (captures.length === 0) return;
-    onMediaSelected(captures);
+    onMediaSelected(captures, intent);
   }, [onMediaSelected]);
 
   // ── Photos: MediaBrowserSheet confirm → typed media payload ──
@@ -280,6 +283,9 @@ export function CreatorEntryScreen({
         onCapture={handleCapture}
         onCaptureBatch={handleCaptureBatch}
         onViewportChange={onViewportChange}
+        // This host routes captures into the composers, so the review
+        // surface carries Snap's preview verbs (caption prompt, Send).
+        reviewComposerActions
         onGallery={() => { haptic.selection(); void handleSystemPicker(); }}
         onGalleryLongPress={() => { haptic.selection(); setShowPhotos(true); }}
         onClose={onClose}
@@ -463,7 +469,7 @@ const styles = StyleSheet.create({
     right: -4,
     minWidth: 16,
     height: 16,
-    paddingHorizontal: 4,
+    paddingHorizontal: Space.xs,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center' },

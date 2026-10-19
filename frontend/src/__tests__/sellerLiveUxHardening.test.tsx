@@ -305,24 +305,24 @@ describe('End-stream confirm (H-2)', () => {
   it('header "End" opens the confirm sheet — the stream is not ended on the first tap', async () => {
     const renderer = await renderSellerScreen();
 
-    expect(findByLabel(renderer, 'End stream')).toHaveLength(1);
+    expect(findByLabel(renderer, 'live.endStreamA11y')).toHaveLength(1);
     await act(async () => {
-      findByLabel(renderer, 'End stream')[0].props.onPress();
+      findByLabel(renderer, 'live.endStreamA11y')[0].props.onPress();
     });
 
     // The destructive call has NOT fired — the shared sheet is asking.
     expect(handleEndStreamMock).not.toHaveBeenCalled();
-    expect(hasText(renderer, 'liveEnd.confirmTitle')).toBe(true);
-    expect(hasText(renderer, 'liveEnd.confirmBody')).toBe(true);
+    expect(hasText(renderer, 'endStream.confirmTitle')).toBe(true);
+    expect(hasText(renderer, 'endStream.confirmBody')).toBe(true);
   });
 
   it('the sheet confirm action is the only path that ends the stream', async () => {
     const renderer = await renderSellerScreen();
     await act(async () => {
-      findByLabel(renderer, 'End stream')[0].props.onPress();
+      findByLabel(renderer, 'live.endStreamA11y')[0].props.onPress();
     });
     await act(async () => {
-      findByLabel(renderer, 'liveEnd.confirmAction')[0].props.onPress();
+      findByLabel(renderer, 'endStream.confirmAction')[0].props.onPress();
     });
 
     expect(handleEndStreamMock).toHaveBeenCalledTimes(1);
@@ -331,35 +331,35 @@ describe('End-stream confirm (H-2)', () => {
   it('cancel keeps the broadcast live and closes the sheet', async () => {
     const renderer = await renderSellerScreen();
     await act(async () => {
-      findByLabel(renderer, 'End stream')[0].props.onPress();
+      findByLabel(renderer, 'live.endStreamA11y')[0].props.onPress();
     });
     await act(async () => {
-      findByLabel(renderer, 'liveEnd.cancelAction')[0].props.onPress();
+      findByLabel(renderer, 'endStream.cancelAction')[0].props.onPress();
     });
 
     expect(handleEndStreamMock).not.toHaveBeenCalled();
-    expect(hasText(renderer, 'liveEnd.confirmTitle')).toBe(false);
+    expect(hasText(renderer, 'endStream.confirmTitle')).toBe(false);
   });
 
   it('the lot panel all-done "End stream" routes through the same sheet', async () => {
     fakeLotControls = { ...fakeLotControls, currentLot: makeLotAggregate({ status: 'sold' }), nextLot: null };
     const renderer = await renderSellerScreen();
 
-    // Header End + panel "End stream" share the accessibility label —
-    // locate the panel's by its 'End stream' text child.
+    // Header End + the panel's all-done button resolve to different keys —
+    // the panel's row carries 'lot.endStream' as both label and text.
     const panelEnd = renderer.root.findAll((n) =>
       n.type === ('Pressable' as never)
-      && n.props?.accessibilityLabel === 'End stream'
-      && n.findAll((d) => d.type === ('Text' as never) && d.props?.children === 'End stream').length > 0);
+      && n.props?.accessibilityLabel === 'lot.endStream'
+      && n.findAll((d) => d.type === ('Text' as never) && d.props?.children === 'lot.endStream').length > 0);
     expect(panelEnd).toHaveLength(1);
     await act(async () => {
       panelEnd[0].props.onPress();
     });
 
     expect(handleEndStreamMock).not.toHaveBeenCalled();
-    expect(hasText(renderer, 'liveEnd.confirmTitle')).toBe(true);
+    expect(hasText(renderer, 'endStream.confirmTitle')).toBe(true);
     await act(async () => {
-      findByLabel(renderer, 'liveEnd.confirmAction')[0].props.onPress();
+      findByLabel(renderer, 'endStream.confirmAction')[0].props.onPress();
     });
     expect(handleEndStreamMock).toHaveBeenCalledTimes(1);
   });
@@ -370,18 +370,18 @@ describe('Host chat composer (H-2)', () => {
   it('the live phase renders the shared composer on the canvas surface', async () => {
     const renderer = await renderSellerScreen();
     const input = renderer.root.findByType('TextInput' as never);
-    expect(input.props.placeholder).toBe('liveChat.hostPlaceholder');
+    expect(input.props.placeholder).toBe('chat.hostPlaceholder');
     // Canvas surface — the field reads on the screen canvas, not the dark
     // stage overlay.
     expect(input.props.placeholderTextColor).toBe(themeColors.textMuted);
-    const sendHit = findByLabel(renderer, 'Send message');
+    const sendHit = findByLabel(renderer, 'a11y.sendMessage');
     expect(sendHit).toHaveLength(1);
   });
 
   it('the composer send hits the same endpoint path the viewer uses', async () => {
     const renderer = await renderSellerScreen();
     await act(async () => {
-      findByLabel(renderer, 'Send message')[0].props.onPress();
+      findByLabel(renderer, 'a11y.sendMessage')[0].props.onPress();
     });
     // The phase delegates to the useLiveChatComposer send — same hook,
     // same sendStreamChatMessage endpoint, isSeller marked server-side.

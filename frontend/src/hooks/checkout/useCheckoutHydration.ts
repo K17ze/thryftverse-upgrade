@@ -324,6 +324,14 @@ export function useCheckoutHydration({
     isHydrating,
     isRefreshing,
     boundOrder,
+    /** Replaces the bound-order state with a freshly fetched/created
+     *  server order. Used by the payment flow when the server reprices an
+     *  order mid-checkout (bundle reprice, combined-postage change, stale
+     *  listing price) so the displayed totals realign to the order's
+     *  authoritative values instead of the client-side estimate. For
+     *  listing checkout (no bound order yet) it adopts the created order
+     *  as the totals source of truth. */
+    applyServerOrder: setBoundOrder,
     boundOrderLoadFailed,
     boundOrderNotPayable,
     backendAddresses,

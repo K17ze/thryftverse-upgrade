@@ -1,10 +1,11 @@
 import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Radius, Space} from '../../theme/designTokens';
+import { Radius, Space, HitSlop } from '../../theme/designTokens';
 import { IconGrammar } from '../../theme/designTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // 2026 Apple HIG: gallery thumbnail is a compact 44pt — large enough to
 // read the last capture, small enough to keep the viewfinder dominant.
@@ -55,6 +56,7 @@ export function GalleryCarousel({
 }: GalleryCarouselProps) {
   const haptic = useHaptic();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
 
   return (
     <>
@@ -78,9 +80,12 @@ export function GalleryCarousel({
                     onGallery();
                   }
                 }}
-                hitSlop={12}
-                accessibilityLabel={`Recent ${item.isVideo ? 'video' : 'photo'} ${i + 1}`}
-                accessibilityHint="Opens this recent item"
+                hitSlop={HitSlop.around(16)}
+                accessibilityLabel={t(
+                  item.isVideo ? 'camera.recentVideoA11y' : 'camera.recentPhotoA11y',
+                  { index: i + 1 },
+                )}
+                accessibilityHint={t('camera.recentItemHint')}
                 accessibilityRole="button"
               >
                 {item.isVideo ? (
@@ -110,9 +115,9 @@ export function GalleryCarousel({
         style={styles.galleryBtn}
         onPress={onGallery}
         onLongPress={onLongPress}
-        hitSlop={16}
-        accessibilityLabel="Choose photos from gallery"
-        accessibilityHint="Opens the photo gallery"
+        hitSlop={HitSlop.around(18)}
+        accessibilityLabel={t('camera.galleryA11y')}
+        accessibilityHint={t('camera.galleryHint')}
         accessibilityRole="button"
       >
         {lastItem ? (

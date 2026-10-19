@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { BottomSheet } from '../BottomSheet';
 import { Headline, Meta } from '../ui/Text';
@@ -18,6 +17,8 @@ import {
   type BidActivityDisplayRow,
 } from '../../utils/auctionDetailLogic';
 import type { AuctionBidActivity } from '../../services/marketApi';
+import { useAuctionBidTerms } from './AuctionBidTermsContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 /** Wire retraction reasons → the quiet label the bidder reads back on
  *  their own withdrawn rows. Never rendered to other viewers — they
@@ -60,6 +61,30 @@ export function AuctionBidHistorySheet({
   onRetractBid,
 }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
+
+  // Server-projected retraction eligibility (GET …/bid-terms). When the
+  // terms read has landed, `viewer.canRetract` is the only truthful gate —
+  // a bidder inside the final close window with an aged bid sees no
+  // affordance instead of a refusal after the fact. While the terms are
+  // absent (read in flight / endpoint unreachable) the previous isLive
+  // gate stands; the retract route re-derives the window regardless.
+  const bidTerms = useAuctionBidTerms();
+  const viewerRetraction = bidTerms?.retraction.viewer ?? null;
+  const serverCanRetract =
+    bidTerms == null ? undefined : viewerRetraction?.canRetract === true;
+  // Participant whose window has closed — honest explanation instead of a
+  // silently missing affordance.
+  const retractionClosedNote =
+    bidTerms != null &&
+    viewerRetraction?.participant === true &&
+    viewerRetraction.canRetract === false &&
+    viewerRetraction.reason === 'window_closed'
+      ? t('auction.bidHistory.retractionClosed', {
+          hours: bidTerms.retraction.closeWindowHours,
+          minutes: bidTerms.retraction.recentBidMinutes,
+        })
+      : null;
 
   // "Top bid" means the standing leader — a withdrawn row can't hold it.
   const topIndex = bidActivity.findIndex((bid) => bid.retractedAt == null);
@@ -73,7 +98,9 @@ export function AuctionBidHistorySheet({
       <View style={styles.sheetHeader}>
         <Headline style={styles.sheetTitle}>Bid history</Headline>
         {bidCount > 0 && (
-          <Meta style={[styles.sheetSubtitle, { color: colors.textMuted }]}>{bidCount} bids</Meta>
+          <Meta style={[styles.sheetSubtitle, { color: colors.textMuted }]}>
+            {bidCount} {bidCount === 1 ? 'bid' : 'bids'}
+          </Meta>
         )}
       </View>
 
@@ -82,6 +109,7 @@ export function AuctionBidHistorySheet({
           <Text style={[styles.subSectionErrorText, { color: colors.textMuted }]}>Couldn't load bid history</Text>
           <Pressable
             onPress={onRetry}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={({ pressed }) => pressed && { opacity: 0.5 }}
             accessibilityRole="button"
             accessibilityLabel="Retry loading bid history"
@@ -101,7 +129,12 @@ export function AuctionBidHistorySheet({
             {bidActivity.map((bid, index) => {
               const row: BidActivityDisplayRow = formatBidActivityRow(bid, index, formatFromFiat, serverNow);
               const isTopBid = !row.isRetracted && index === topIndex;
-              const canRetract = isLive && row.isViewer && !row.isRetracted && !!onRetractBid;
+              const canRetract =
+                isLive &&
+                row.isViewer &&
+                !row.isRetracted &&
+                !!onRetractBid &&
+                serverCanRetract !== false;
               return (
                 <View
                   key={bid.id}
@@ -160,6 +193,14 @@ export function AuctionBidHistorySheet({
           </View>
         </ScrollView>
       )}
+
+      {/* Honest eligibility note — a participating bidder whose window has
+          closed reads why the affordance is gone instead of guessing. */}
+      {retractionClosedNote && !bidActivityError && bidActivity.length > 0 ? (
+        <Text style={[styles.retractionNote, { color: colors.textMuted, borderTopColor: colors.border }]}>
+          {retractionClosedNote}
+        </Text>
+      ) : null}
     </BottomSheet>
   );
 }
@@ -272,6 +313,13 @@ const styles = StyleSheet.create({
     borderRadius: RadiusRoleValue.mediaThumbnail,
   },
   subSectionErrorText: {},
+  retractionNote: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.regular,
+    paddingTop: Space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   retryText: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,

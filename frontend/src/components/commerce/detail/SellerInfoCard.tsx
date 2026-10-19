@@ -1,15 +1,25 @@
 /**
- * SellerInfoCard — richer seller confidence module for the product page.
+ * SellerInfoCard — the Depop-grade seller strip for the product page.
  *
- * Per AGENTS.md §4 (surface budget): this is a flat composed section on
- * the page canvas, not a nested bordered card. A hairline top border
- * separates it from the identity chapter above. Avatar uses Radius.full
- * (the one permitted avatar radius); trust-signal chips use the compact
- * utility radius. No card-on-card.
+ * One row: avatar, shop identity (name + verification + away marker),
+ * and the two facts a buyer reads on a strip — star rating with review
+ * count, and completed sales — folded into the subline. Trailing are a
+ * transparent message glyph and one compact outlined Follow pill. The
+ * identity region is the sole profile navigation target (no "View Shop"
+ * label-everything text); the action affordances are siblings of the
+ * pressable, never nested inside it.
  *
- * Trust signals (fast shipper, top-rated, responsive) reuse the canonical
- * `SellerStandardsBadges` + `VerificationBadge` primitives so badge
- * derivation stays truthful (only earned badges render).
+ * Response-rate / dispatch facts are NOT repeated here — the first-
+ * viewport trust dossier already owns them, and restating them inside
+ * the strip is duplication, not signal. Below the row only the earned
+ * `SellerStandardsBadges` render (badges are a different signal class
+ * than stats).
+ *
+ * Per AGENTS.md §4 (surface budget): flat on the page canvas — a
+ * hairline top border (drawn by the section) separates it from the
+ * identity chapter; avatar uses Radius.full; the Follow pill shares the
+ * compact-utility radius with the condition chip so the viewport keeps
+ * a two-radius grammar. No card-on-card.
  *
  * Truthful UI (AGENTS.md §11): stats only render when the seller trust
  * summary actually carries the value. Missing values are omitted, never
@@ -19,7 +29,7 @@ import React from 'react';
 import { View, StyleSheet, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Radius, Control, PressScale } from '../../../theme/designTokens';
+import { Space, Radius, Control, PressScale, Stroke, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -27,6 +37,10 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { CachedImage } from '../../CachedImage';
 import { VerificationBadge, resolveVerificationTier } from '../../profile/VerificationBadge';
 import { SellerStandardsBadges } from '../../profile/SellerStandardsBadges';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
+import { formatShortDate } from '../../../utils/dateFormat';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import type { SellerTrustSummary } from '../../../platform/product';
 
 export interface SellerInfoCardProps {
@@ -42,10 +56,6 @@ export interface SellerInfoCardProps {
   onViewShop?: () => void;
 }
 
-interface StatCell {
-  value: string;
-}
-
 export function SellerInfoCard({
   seller,
   isOwner = false,
@@ -55,6 +65,7 @@ export function SellerInfoCard({
   onMessage,
   onViewShop }: SellerInfoCardProps) {
   const { colors } = useAppTheme();
+  const { t: tt } = useAppTranslation('listing');
   const haptic = useHaptic();
   const reducedMotion = useReducedMotion();
 
@@ -63,135 +74,176 @@ export function SellerInfoCard({
     cb();
   };
 
-  // ── Truthful stats — concise inline values (spec 12: no KPI card) ──
-  const stats: StatCell[] = [];
-  if (seller.rating != null) {
-    stats.push({
-      value: `${seller.rating.toFixed(1)}${seller.reviewCount != null ? ` (${seller.reviewCount})` : ''}` });
+  // ── Depop-grade subline — the two facts a buyer reads on a seller
+  //    strip: star rating (with review count) and completed sales.
+  //    Response rate / dispatch are deliberately NOT repeated here —
+  //    the first-viewport trust dossier already owns those facts, and
+  //    restating them inside the strip is duplication, not signal.
+  //    When neither reputation fact exists the subline falls back to
+  //    location; with neither, the row carries the name alone. ──
+  const rating = seller.rating != null && seller.rating > 0 ? seller.rating : null;
+  const reputationParts: string[] = [];
+  if (rating != null) {
+    reputationParts.push(
+      `${rating.toFixed(1)}${seller.reviewCount != null && seller.reviewCount > 0 ? ` (${seller.reviewCount})` : ''}`,
+    );
   }
-  if (seller.completedSales != null) {
-    stats.push({
-      value: seller.completedSales >= 1000
-        ? `${(seller.completedSales / 1000).toFixed(1)}k sold`
-        : `${seller.completedSales} sold` });
+  if (seller.completedSales != null && seller.completedSales > 0) {
+    reputationParts.push(
+      tt('detail.soldCount', {
+        // String count — keeps i18next on the plain interpolation path
+        // (a numeric count would trigger plural-form key resolution).
+        count: seller.completedSales >= 1000
+          ? `${(seller.completedSales / 1000).toFixed(1)}k`
+          : String(seller.completedSales),
+      }),
+    );
   }
-  if (seller.responseRate != null) {
-    // The backend emits responseRate on a 0–100 scale
-    // (sellerPerformance.ts) — render it directly, never rescale.
-    stats.push({
-      value: `${Math.round(seller.responseRate)}% responds` });
-  }
-  if (seller.dispatchTimeLabel) {
-    stats.push({
-      value: seller.dispatchTimeLabel });
-  }
+  const subline = reputationParts.length > 0
+    ? reputationParts.join(' · ')
+    : seller.location ?? null;
 
   const verificationTier = resolveVerificationTier(seller.verified, seller.verificationTier);
 
+  // Seller away — `holidayMode` arrives pre-resolved on this payload:
+  // GET /sellers/:id emits it only while the seller is effectively away
+  // (backend lib/sellerAway.ts computes expiry at read time), so the raw
+  // flag is already the same buyer-facing truth CommerceTrustDossier's
+  // away row reads. `holidayModeUntil` is emitted only while away and a
+  // real return date was published — render it verbatim, never derive.
+  const sellerAway = seller.holidayMode === true;
+
   return (
     <View style={styles.container}>
-      {/* Identity row */}
-      <Pressable
-        onPress={onViewShop}
-        disabled={!onViewShop}
-        style={({ pressed }) => [
-          styles.identityRow,
-          onViewShop && pressed && styles.pressed,
-        ]}
-        accessibilityLabel={`View ${seller.username}'s shop`}
-        accessibilityRole="button"
-        accessibilityHint="Opens the seller's profile and shop"
-      >
-        <View style={[styles.avatar, { backgroundColor: colors.surfaceAlt }]}>
-          {seller.avatar ? (
-            <CachedImage
-              uri={seller.avatar}
-              style={styles.avatarImage}
-              transition={Motion.duration.normal}
-              emptyIcon="person-outline"
+      {/* ── One-row seller strip (Depop pattern) ──
+          Avatar + shop identity + follow, on a single row. The identity
+          region is the profile navigation; the trailing actions are
+          siblings, not nested inside the nav target — nested pressables
+          would both confuse the a11y tree and swallow touch geometry. */}
+      <View style={styles.stripRow}>
+        <Pressable
+          onPress={onViewShop}
+          disabled={!onViewShop}
+          style={({ pressed }) => [
+            styles.identityPress,
+            onViewShop && pressed && styles.pressed,
+          ]}
+          accessibilityLabel={tt('detail.viewShopA11y', { name: seller.username })}
+          accessibilityRole="button"
+          accessibilityHint={tt('detail.viewShopHint')}
+        >
+          <View style={[styles.avatar, { backgroundColor: colors.surfaceAlt }]}>
+            {seller.avatar ? (
+              <CachedImage
+                uri={seller.avatar}
+                style={styles.avatarImage}
+                transition={Motion.duration.normal}
+                emptyIcon="person-outline"
+              />
+            ) : (
+              <Text style={[styles.avatarInitial, { color: colors.textSecondary }]}>
+                {seller.username.charAt(0).toUpperCase()}
+              </Text>
+            )}
+          </View>
+          <View style={styles.identityText}>
+            <View style={styles.nameRow}>
+              <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
+                {seller.username}
+              </Text>
+              {verificationTier ? <VerificationBadge tier={verificationTier} compact /> : null}
+              {sellerAway ? (
+                <View style={styles.awayBadge}>
+                  <AppIcon name="pause-circle" size={IconSize.xs} color="textMuted" accessible={false} />
+                  <Text style={[styles.awayBadgeText, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={2}>
+                    {seller.holidayModeUntil
+                      ? tt('detail.sellerAwayBack', { date: formatShortDate(seller.holidayModeUntil) })
+                      : tt('detail.sellerAway')}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            {subline ? (
+              <View style={styles.sublineRow}>
+                {rating != null ? (
+                  <AppIcon
+                    name="star"
+                    size={IconSize.micro}
+                    color={colors.textSecondary}
+                    decorative
+                  />
+                ) : null}
+                <Text style={[styles.sublineText, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {subline}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </Pressable>
+
+        {/* Trailing actions — the message affordance is a transparent
+            44pt glyph (no pill chrome); Follow is the one contained
+            control, a compact outlined pill. Both live on the same row
+            as the identity — no second action line. */}
+        {!isOwner && onMessage ? (
+          <Pressable
+            onPress={() => handleAction(onMessage)}
+            hitSlop={HitSlop.around(20)}
+            style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}
+            accessibilityLabel={tt('detail.messageSellerA11y', { name: seller.username })}
+            accessibilityRole="button"
+            accessibilityHint={tt('detail.messageSellerHint')}
+          >
+            <AppIcon
+              name="chatbubble-ellipses-outline"
+              size={IconSize.md}
+              color={colors.textSecondary}
+              decorative
             />
-          ) : (
-            <Text style={[styles.avatarInitial, { color: colors.textSecondary }]}>
-              {seller.username.charAt(0).toUpperCase()}
-            </Text>
-          )}
-        </View>
-        <View style={styles.identityText}>
-          <View style={styles.nameRow}>
-            <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-              {seller.username}
-            </Text>
-            {verificationTier ? <VerificationBadge tier={verificationTier} compact /> : null}
-          </View>
-          {seller.location ? (
-            <Text style={[styles.location, { color: colors.textSecondary }]} numberOfLines={1}>
-              {seller.location}
-            </Text>
-          ) : null}
-        </View>
-        {onViewShop ? (
-          <View style={styles.shopChevron}>
-            <Text style={[styles.shopLabel, { color: colors.brand }]}>View Shop</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.brand} />
-          </View>
+          </Pressable>
         ) : null}
-      </Pressable>
+        {!isOwner && onFollow ? (
+          <Pressable
+            onPress={() => handleAction(onFollow)}
+            disabled={isFollowPending}
+            style={({ pressed }) => [
+              styles.followPill,
+              {
+                borderColor: isFollowing ? colors.borderSubtle : colors.border,
+              },
+              pressed && styles.pressed,
+              isFollowPending && { opacity: 0.6 },
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isFollowing, busy: isFollowPending }}
+            accessibilityLabel={isFollowing
+              ? tt('detail.unfollowSellerA11y', { name: seller.username })
+              : tt('detail.followSellerA11y', { name: seller.username })}
+            accessibilityHint={isFollowing
+              ? tt('detail.followStateHintOn')
+              : tt('detail.followStateHintOff')}
+          >
+            <Text
+              style={[
+                styles.followPillText,
+                { color: isFollowing ? colors.textSecondary : colors.textPrimary },
+              ]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={2}
+            >
+              {isFollowPending
+                ? tt('detail.followPending')
+                : isFollowing
+                  ? tt('detail.following')
+                  : tt('detail.follow')}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
 
-      {/* Concise trust line — replaces the former 4-cell KPI stats row.
-          Per spec 12: "Keep response/dispatch/reviews concise. Avoid
-          transforming seller trust into a KPI card." A single inline
-          text line with middot separators is scannable and quiet. */}
-      {stats.length > 0 ? (
-        <Text style={[styles.trustLine, { color: colors.textSecondary }]} numberOfLines={2}>
-          {stats.map((stat) => stat.value).join(' · ')}
-        </Text>
-      ) : null}
-
-      {/* Trust signals — reuse canonical badge primitives */}
+      {/* Trust signals — reuse canonical badge primitives. Earned badges
+          only; the rating/sales reputation already lives in the subline. */}
       <SellerStandardsBadges sellerTrust={seller} size="sm" />
-
-      {/* Actions — quiet text actions, not bordered pills */}
-      {!isOwner && (onFollow || onMessage) ? (
-        <View style={styles.actionsRow}>
-          {onMessage ? (
-            <Pressable
-              onPress={() => handleAction(onMessage)}
-              hitSlop={8}
-              style={({ pressed }) => [styles.actionHitTarget, pressed && styles.actionPressed]}
-              accessibilityLabel={`Message ${seller.username}`}
-              accessibilityRole="button"
-              accessibilityHint="Starts a chat with the seller"
-            >
-              <Text style={[styles.actionText, { color: colors.textPrimary }]}>
-                Message
-              </Text>
-            </Pressable>
-          ) : null}
-          {onFollow ? (
-            <Pressable
-              onPress={() => handleAction(onFollow)}
-              disabled={isFollowPending}
-              hitSlop={8}
-              style={({ pressed }) => [styles.actionHitTarget, pressed && styles.actionPressed]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isFollowing, busy: isFollowPending }}
-              accessibilityLabel={isFollowing ? `Unfollow ${seller.username}` : `Follow ${seller.username}`}
-              accessibilityHint={isFollowing ? 'Stops following this seller' : 'Follows this seller'}
-            >
-              <Text
-                style={[
-                  styles.actionText,
-                  {
-                    color: isFollowing ? colors.textSecondary : colors.brand,
-                    opacity: isFollowPending ? 0.6 : 1 },
-                ]}
-              >
-                {isFollowPending ? 'Following…' : isFollowing ? 'Following' : 'Follow'}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -201,11 +253,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm + Space.xs,
     gap: Space.sm },
-  identityRow: {
+  // The strip — one row: identity press region + trailing actions.
+  stripRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    minHeight: 44 },
+  // Identity region is the shop navigation target. It flexes so the
+  // trailing actions never get squeezed, and the press feedback covers
+  // the avatar + name as one unit.
+  identityPress: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.sm,
-    minHeight: 44 },
+    minWidth: 0,
+    minHeight: Control.row },
   pressed: {
     opacity: 0.85,
     transform: [{ scale: PressScale.gentle }] },
@@ -226,7 +289,8 @@ const styles = StyleSheet.create({
   identityText: {
     flex: 1,
     gap: Space.xs / 2,
-    flexShrink: 1 },
+    flexShrink: 1,
+    minWidth: 0 },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -234,38 +298,53 @@ const styles = StyleSheet.create({
   name: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
-    fontFamily: TypographyV2.bodyStrong.fontFamily },
-  location: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily },
-  shopChevron: {
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    flexShrink: 1 },
+  // Inline away marker — flat icon + muted meta text, no pill chrome.
+  // Sits in the name row next to the verification badge.
+  awayBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs / 2,
-    flexShrink: 0,
-    minHeight: Control.hit },
-  shopLabel: {
+    flexShrink: 0 },
+  awayBadgeText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily },
-  // Concise trust line — single inline text, no KPI card chrome.
-  // Per spec 12: avoid transforming seller trust into a KPI card.
-  trustLine: {
-    fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
-    fontFamily: TypographyV2.metaCopy.fontFamily,
-    fontVariant: ['tabular-nums'] },
-  actionsRow: {
+  // Subline — "★ 4.9 (120) · 240 sold" or the location fallback. The
+  // star glyph is drawn, not a unicode char, so it renders consistently
+  // across platforms and matches the icon grammar.
+  sublineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Space.lg },
-  actionHitTarget: {
-    minHeight: 44,
-    justifyContent: 'center' },
-  actionPressed: {
-    opacity: 0.85 },
-  actionText: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: TypographyV2.body.fontFamily } });
+    gap: Space.xs / 2 },
+  sublineText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    fontVariant: ['tabular-nums'],
+    flexShrink: 1 },
+  // Message — a transparent 44pt glyph target (no pill chrome). The
+  // icon is the affordance; a contained button here would compete with
+  // the follow pill.
+  iconAction: {
+    width: Control.hit,
+    height: Control.hit,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0 },
+  // Follow — the strip's single contained control: compact outlined
+  // pill at the compact-utility radius (shared with the condition
+  // chip so the viewport keeps a two-radius grammar).
+  followPill: {
+    borderWidth: Stroke.standard,
+    borderRadius: Radius.sm,
+    paddingHorizontal: Space.sm + Space.xs,
+    paddingVertical: Space.xs + 1,
+    minHeight: 32,
+    justifyContent: 'center',
+    flexShrink: 0 },
+  followPillText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily } });

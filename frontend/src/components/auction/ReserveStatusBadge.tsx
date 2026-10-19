@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { type ReserveStatus } from '../../utils/auctionDetailLogic';
@@ -25,7 +26,7 @@ export function ReserveStatusBadge({ status, compact, showExplanation }: Props) 
     ? 'The seller\u2019s minimum price has been reached.'
     : 'The seller may decline the winning bid if the reserve is not met.';
 
-  const iconSize = compact ? 11 : 13;
+  const iconSize = compact ? IconSize.micro : IconSize.xs;
   const fontSize = TypographyV2.meta.size;
   const pillPaddingH = compact ? 6 : Space.xs;
   const pillPaddingV = compact ? 2 : 3;
@@ -47,7 +48,7 @@ export function ReserveStatusBadge({ status, compact, showExplanation }: Props) 
             paddingVertical: pillPaddingV },
         ]}
       >
-        <Ionicons name={iconName} size={iconSize} color={color} />
+        <AppIcon name={iconName} size={iconSize} color={color} />
         <Text style={[styles.label, { color, fontSize }]} numberOfLines={1}>
           {label}
         </Text>
@@ -63,12 +64,12 @@ export function ReserveStatusBadge({ status, compact, showExplanation }: Props) 
 
 const styles = StyleSheet.create({
   wrapper: {
-    gap: 4,
+    gap: Space.xs,
     alignSelf: 'flex-start' },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: Space.xs,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     alignSelf: 'flex-start' },

@@ -364,7 +364,7 @@ const createStyles = (
     },
     handleWrap: {
       alignItems: 'center',
-      paddingTop: 10,
+      paddingTop: Space.smPlus,
       paddingBottom: Space.sm,
     },
     handle: {

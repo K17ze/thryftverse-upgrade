@@ -1,4 +1,52 @@
 import { ApiRequestError, clearAuthSession, fetchJson, getAuthSession, setAuthSession } from '../lib/apiClient';
+import type { FetchJsonOptions } from '../lib/apiClient';
+
+/**
+ * Interactive auth submissions (login, OTP, magic link, password reset)
+ * fail fast: no automatic retry. A rate-limited auth endpoint (the backend
+ * allows 5 attempts/minute) would otherwise sit through up to three
+ * Retry-After sleeps — minutes of spinner before the user learns why.
+ * Transient blips surface immediately; the user's next tap is the retry.
+ */
+const AUTH_FAIL_FAST: FetchJsonOptions = { maxRetries: 0 };
+
+/** Normalised failure codes the auth UI branches on for honest messaging. */
+export const AUTH_ERROR_CODE_RATE_LIMITED = 'RATE_LIMITED';
+export const AUTH_ERROR_CODE_NETWORK = 'NETWORK_UNREACHABLE';
+
+interface TransportContext {
+  code?: string;
+  status?: number;
+}
+
+/**
+ * Extracts transport-level failure context from an ApiRequestError so auth
+ * screens can distinguish rate-limit (429) and connectivity failures from
+ * credential rejections — the response body alone does not carry that
+ * distinction. Server-provided `details.code` wins when present.
+ */
+function transportContextFor(error: unknown): TransportContext {
+  if (!(error instanceof ApiRequestError)) {
+    return {};
+  }
+  const details = error.details;
+  const detailCode =
+    details && typeof details === 'object' && !Array.isArray(details)
+      ? (details as { code?: unknown }).code
+      : undefined;
+  const code = typeof detailCode === 'string' ? detailCode : undefined;
+
+  if (error.status === 429) {
+    return { code: code ?? AUTH_ERROR_CODE_RATE_LIMITED, status: 429 };
+  }
+  if (error.status === undefined) {
+    // No HTTP status — the request never reached the server (offline,
+    // DNS, timeout). `code` may already carry a richer offline marker
+    // (OFFLINE_UNREACHABLE) from the client layer; keep it.
+    return { code: code ?? AUTH_ERROR_CODE_NETWORK, status: undefined };
+  }
+  return { code, status: error.status };
+}
 
 export interface AuthUser {
   id: string;
@@ -66,15 +114,29 @@ export interface OtpRequestResult {
 export interface OtpVerificationError extends Error {
   code?: string;
   attemptsRemaining?: number;
+  /** HTTP status when the server answered; undefined on transport failure. */
+  status?: number;
 }
 
 export interface MagicLinkConsumeError extends Error {
   code?: string;
+  /** HTTP status when the server answered; undefined on transport failure. */
+  status?: number;
 }
 
 export interface LoginWithPasswordError extends Error {
   code?: string;
   attemptsRemaining?: number;
+  /** HTTP status when the server answered; undefined on transport failure. */
+  status?: number;
+}
+
+/** Error shape for password-reset calls — carries transport context so the
+ *  screen can distinguish an invalid/expired token from offline or
+ *  rate-limited failures instead of substring-matching messages. */
+export interface PasswordResetError extends Error {
+  code?: string;
+  status?: number;
 }
 
 interface TwoFactorEnrollResponse {
@@ -131,6 +193,29 @@ function toFriendlyError(error: unknown, fallback: string) {
     ) {
       return (details as { error: string }).error;
     }
+
+    // Transport failures carry the raw client message ("Network request
+    // failed for https://api…/auth/login: …") — strip the internal URL so
+    // the label is user-safe. The transport code still distinguishes the
+    // failure class for callers that render distinct copy.
+    if (error.status === undefined && error.message) {
+      const offlineCode =
+        details &&
+        typeof details === 'object' &&
+        typeof (details as { code?: unknown }).code === 'string'
+          ? (details as { code: string }).code
+          : undefined;
+      if (offlineCode) {
+        // Client-layer offline messages are already written for users.
+        return error.message;
+      }
+      if (error.message.startsWith('Request timed out')) {
+        return 'The request timed out';
+      }
+      if (error.message.includes('Network request failed')) {
+        return 'Network request failed';
+      }
+    }
   }
 
   if (error instanceof Error && error.message) {
@@ -179,12 +264,19 @@ function toOtpVerificationError(error: unknown, fallback: string): OtpVerificati
         typeof (details as { attemptsRemaining?: unknown }).attemptsRemaining === 'number'
           ? (details as { attemptsRemaining: number }).attemptsRemaining
           : undefined;
+      otpError.status = error.status;
+      // A 429 body has no `code` — fill it so the UI can name the failure.
+      otpError.code = otpError.code ?? transportContextFor(error).code;
 
       return otpError;
     }
   }
 
-  return new Error(toFriendlyError(error, fallback)) as OtpVerificationError;
+  const otpError = new Error(toFriendlyError(error, fallback)) as OtpVerificationError;
+  const context = transportContextFor(error);
+  otpError.code = context.code;
+  otpError.status = context.status;
+  return otpError;
 }
 
 function toMagicLinkConsumeError(error: unknown, fallback: string): MagicLinkConsumeError {
@@ -201,12 +293,18 @@ function toMagicLinkConsumeError(error: unknown, fallback: string): MagicLinkCon
         typeof (details as { code?: unknown }).code === 'string'
           ? (details as { code: string }).code
           : undefined;
+      magicLinkError.status = error.status;
+      magicLinkError.code = magicLinkError.code ?? transportContextFor(error).code;
 
       return magicLinkError;
     }
   }
 
-  return new Error(toFriendlyError(error, fallback)) as MagicLinkConsumeError;
+  const magicLinkError = new Error(toFriendlyError(error, fallback)) as MagicLinkConsumeError;
+  const context = transportContextFor(error);
+  magicLinkError.code = context.code;
+  magicLinkError.status = context.status;
+  return magicLinkError;
 }
 
 function toLoginError(error: unknown, fallback: string): LoginWithPasswordError {
@@ -226,11 +324,26 @@ function toLoginError(error: unknown, fallback: string): LoginWithPasswordError 
         typeof (details as { attemptsRemaining?: unknown }).attemptsRemaining === 'number'
           ? (details as { attemptsRemaining: number }).attemptsRemaining
           : undefined;
+      loginError.status = error.status;
+      loginError.code = loginError.code ?? transportContextFor(error).code;
       return loginError;
     }
   }
 
-  return new Error(toFriendlyError(error, fallback)) as LoginWithPasswordError;
+  const loginError = new Error(toFriendlyError(error, fallback)) as LoginWithPasswordError;
+  const context = transportContextFor(error);
+  loginError.code = context.code;
+  loginError.status = context.status;
+  return loginError;
+}
+
+/** Password-reset calls share the same transport classification. */
+function toPasswordResetError(error: unknown, fallback: string): PasswordResetError {
+  const resetError = new Error(toFriendlyError(error, fallback)) as PasswordResetError;
+  const context = transportContextFor(error);
+  resetError.code = context.code;
+  resetError.status = context.status;
+  return resetError;
 }
 
 export async function loginWithPassword(input: {
@@ -244,7 +357,7 @@ export async function loginWithPassword(input: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
-    });
+    }, AUTH_FAIL_FAST);
 
     if (!isAuthSuccess(payload)) {
       const loginError = new Error(payload.error) as LoginWithPasswordError;
@@ -270,7 +383,7 @@ export async function signupWithPassword(input: { username: string; email: strin
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
-    });
+    }, AUTH_FAIL_FAST);
 
     if (!isAuthSuccess(payload)) {
       throw new Error('Unable to create account');
@@ -293,9 +406,9 @@ export async function requestPasswordReset(email: string) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
-    });
+    }, AUTH_FAIL_FAST);
   } catch (error) {
-    throw new Error(toFriendlyError(error, 'Unable to start password reset right now.'));
+    throw toPasswordResetError(error, 'Unable to start password reset right now.');
   }
 }
 
@@ -310,11 +423,12 @@ export async function confirmPasswordReset(
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, newPassword }),
-      }
+      },
+      AUTH_FAIL_FAST
     );
     return { passkeysEnrolled: result.passkeysEnrolled ?? false };
   } catch (error) {
-    throw new Error(toFriendlyError(error, 'Unable to reset your password right now.'));
+    throw toPasswordResetError(error, 'Unable to reset your password right now.');
   }
 }
 
@@ -324,7 +438,7 @@ export async function loginWithGoogleIdToken(idToken: string) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ idToken }),
-    });
+    }, AUTH_FAIL_FAST);
 
     if (!isAuthSuccess(payload)) {
       throw new Error('Google sign-in failed');
@@ -347,7 +461,7 @@ export async function loginWithAppleIdentityToken(identityToken: string) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identityToken }),
-    });
+    }, AUTH_FAIL_FAST);
 
     if (!isAuthSuccess(payload)) {
       throw new Error('Apple sign-in failed');
@@ -370,7 +484,7 @@ export async function requestMagicLink(email: string): Promise<MagicLinkRequestR
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
-    });
+    }, AUTH_FAIL_FAST);
 
     if ('ok' in payload && payload.ok === true) {
       return {
@@ -397,7 +511,7 @@ export async function consumeMagicLink(input: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
-    });
+    }, AUTH_FAIL_FAST);
 
     if (!isAuthSuccess(payload)) {
       const magicLinkError = new Error(payload.error) as MagicLinkConsumeError;
@@ -422,7 +536,7 @@ export async function requestEmailOtp(email: string): Promise<OtpRequestResult> 
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
-    });
+    }, AUTH_FAIL_FAST);
 
     if ('ok' in payload && payload.ok === true) {
       return {
@@ -449,7 +563,7 @@ export async function verifyEmailOtp(input: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
-    });
+    }, AUTH_FAIL_FAST);
 
     if (!isAuthSuccess(payload)) {
       const otpError = new Error(payload.error) as OtpVerificationError;
@@ -512,7 +626,7 @@ export async function changePassword(input: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
-    });
+    }, AUTH_FAIL_FAST);
     return payload;
   } catch (error) {
     throw new Error(toFriendlyError(error, 'Unable to change password right now.'));
@@ -551,7 +665,7 @@ export async function requestTwoFactorEnrollment(): Promise<TwoFactorEnrollmentR
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
-    });
+    }, AUTH_FAIL_FAST);
 
     return {
       issuer: payload.issuer,
@@ -570,7 +684,7 @@ export async function verifyTwoFactorEnrollment(code: string): Promise<TwoFactor
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code }),
-    });
+    }, AUTH_FAIL_FAST);
 
     if ('ok' in payload && payload.ok === true) {
       return {
@@ -595,7 +709,7 @@ export async function disableTwoFactor(input: DisableTwoFactorInput): Promise<vo
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
-    });
+    }, AUTH_FAIL_FAST);
   } catch (error) {
     throw new Error(toFriendlyError(error, 'Unable to disable two-factor authentication right now.'));
   }

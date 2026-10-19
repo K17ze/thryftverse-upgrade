@@ -73,7 +73,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       paddingVertical: Space.md,
       borderRadius: Radius.lg,
       backgroundColor: colors.brand,
-      minHeight: Control.hit + Space.sm },
+      minHeight: Control.row + Space.sm },
     dominantBtnDisabled: {
       opacity: 0.6 },
     dominantBtnText: {
@@ -107,7 +107,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       borderRadius: Radius.lg,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
-      minHeight: Control.hit + Space.lg },
+      minHeight: Control.row + Space.lg },
     qrPreviewText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -117,7 +117,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.body.fontFamily,
       color: colors.textPrimary },
     findLocationLink: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center' },
     findLocationText: {
       fontSize: TypographyV2.body.size,
@@ -135,7 +135,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.meta.lineHeight },
     // Recovery — quiet text link, not a footer panel
     recoveryLink: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       marginTop: Space.xs },
     recoveryLinkText: {
@@ -155,7 +155,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: Space.md,
-      height: Control.hit,
+      height: Control.row,
       borderRadius: Radius.lg,
       backgroundColor: colors.surface },
     carrierSelectorText: {
@@ -177,7 +177,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       justifyContent: 'space-between',
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm + 2,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     carrierOptionText: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,
@@ -187,7 +187,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       fontFamily: Typography.family.semibold },
     textInput: {
       paddingHorizontal: Space.md,
-      height: Control.hit,
+      height: Control.row,
       borderRadius: Radius.lg,
       backgroundColor: colors.surface,
       fontSize: TypographyV2.bodyStrong.size,
@@ -231,7 +231,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: Control.hit },
+      minHeight: Control.row },
     extensionToggleText: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
@@ -263,7 +263,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.meta.lineHeight },
     extensionConfirm: {
       alignSelf: 'flex-start',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center' },
     extensionConfirmDisabled: {
       opacity: 0.6 },
@@ -288,7 +288,7 @@ export function createSellerFulfilmentStyles(colors: ThemeColors) {
       backgroundColor: colors.brand,
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: Control.hit + Space.sm },
+      minHeight: Control.row + Space.sm },
     dispatchBtnDisabled: {
       opacity: 0.6 },
     dispatchBtnText: {

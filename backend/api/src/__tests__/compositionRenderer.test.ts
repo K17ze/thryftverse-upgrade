@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Buffer } from 'node:buffer';
+import sharp from 'sharp';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -72,7 +73,32 @@ vi.mock('node:fs/promises', () => ({
   rm: fsMock.rm,
 }));
 
-import { isCompositionNonTrivial, getVideoRenderPath, renderComposition, FILTER_PRESET_MATRICES, interpolateMatrix } from '../lib/media/compositionRenderer.js';
+import { isCompositionNonTrivial, getVideoRenderPath, renderComposition, buildStickerLayerSvg, FILTER_PRESET_MATRICES, interpolateMatrix } from '../lib/media/compositionRenderer.js';
+
+// ---------------------------------------------------------------------------
+// Pixel helpers
+// ---------------------------------------------------------------------------
+//
+// sharp is deliberately NOT mocked. An overlay the video path burns in is
+// rasterised for real and written through the mocked `writeFile`, so the
+// buffers below are the pixels a real export would carry. Colour assertions
+// here therefore check what the viewer sees, not what an ffmpeg argument says.
+
+const writtenPngs = () => fsMock.writeFile.mock.calls
+  .map(([, bytes]) => bytes)
+  .filter((bytes): bytes is Buffer => Buffer.isBuffer(bytes) && bytes[0] === 0x89);
+
+async function pixelCount(
+  png: Buffer,
+  match: (r: number, g: number, b: number, a: number) => boolean,
+) {
+  const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+  let count = 0;
+  for (let i = 0; i + info.channels <= data.length; i += info.channels) {
+    if (match(data[i]!, data[i + 1]!, data[i + 2]!, info.channels > 3 ? data[i + 3]! : 255)) count++;
+  }
+  return count;
+}
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -443,7 +469,7 @@ describe('renderComposition — video path', () => {
     expect(fsMock.rm).toHaveBeenCalledTimes(2);
   });
 
-  it('burns text overlays into the video via the drawtext filter', async () => {
+  it('burns a legacy text layer in as a raster of the published face, not a host font', async () => {
     const doc = videoDocWithLayers(
       [
         {
@@ -458,22 +484,30 @@ describe('renderComposition — video path', () => {
           zIndex: 1,
           hidden: false,
           opacity: 1,
-          payload: { text: 'Hello world', textColor: '#ffffff', fontSize: 48, alignment: 'center' },
+          // No fontReferenceWidth and no style id: the pre-authoring shape
+          // this renderer used to hand to FFmpeg drawtext with a host font.
+          payload: { text: 'Hello world', textColor: '#00ff00', fontSize: 48, alignment: 'center' },
         },
       ],
       { speed: 2, videoDurationMs: 10000 },
     );
 
-    await renderComposition(doc, 'https://cdn.example.com/clip.mp4');
-
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
     expect(ffmpegMock.runFfmpeg).toHaveBeenCalledTimes(1);
     const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
-    // Text-only overlays use a simple -vf chain; setpts leads, drawtext follows.
-    expect(args).toContain('-vf');
-    const vf = args[args.indexOf('-vf') + 1] as string;
-    expect(vf.startsWith('setpts=PTS/2,')).toBe(true);
-    expect(vf).toContain('drawtext');
-    expect(vf).toContain('Hello world');
+    const allArgs = args.join(' ');
+    expect(args).toContain('-filter_complex');
+    const fc = args[args.indexOf('-filter_complex') + 1] as string;
+    // Speed still leads the video stage; the text rides in as an overlay
+    // input like every other authored layer. No drawtext, and the colour is
+    // no longer expressible as a filter argument.
+    expect(fc).toContain('[0:v]setpts=PTS/2');
+    expect(fc).toContain('[v0][1:v]overlay=0:0');
+    expect(allArgs).not.toContain('drawtext');
+    expect(allArgs).not.toContain('fontcolor');
+
+    const green = await pixelCount(writtenPngs()[0]!, (r, g, b, a) => a > 200 && g > 200 && r < 40 && b < 40);
+    expect(green).toBeGreaterThan(500);
   });
 
   it.each(['#ffffff:fontsize=200', '#ffffff,negate', 'url(#paint)'])('refuses legacy text color %s before encoding', async textColor => {
@@ -486,16 +520,21 @@ describe('renderComposition — video path', () => {
     expect(ffmpegMock.runFfmpeg).not.toHaveBeenCalled();
   });
 
-  it.each([['#0f0', '0x00ff00'], ['#0f08', '0x00ff0088'], ['#00ff0080', '0x00ff0080']])(
-    'passes the authored %s color to legacy video text', async (textColor, expected) => {
+  it.each(['#0f0', '#0f08', '#00ff0080', '#00ff00'])(
+    'burns the authored %s colour into the video as pixels of the raster', async (textColor) => {
       const doc = videoDocWithLayers([{ id: 'caption', type: 'text',
         x: 0.5, y: 0.5, width: 0.8, height: 0.12, scale: 1, rotation: 0,
         zIndex: 1, hidden: false, opacity: 1,
-        payload: { text: 'Caption', textColor, fontSize: 48 },
+        payload: { text: 'Caption', textColor },
       }], { videoDurationMs: 10000 });
       expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
-      const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
-      expect(args[args.indexOf('-vf') + 1]).toContain(`fontcolor=${expected}:fontsize=`);
+      const allArgs = (ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[]).join(' ');
+      // The colour grammar (#rgb / #rgba / #rrggbb / #rrggbbaa) is resolved
+      // by the text renderer now, so it cannot appear in an ffmpeg argument.
+      expect(allArgs).not.toContain('drawtext');
+      expect(allArgs).not.toContain('fontcolor');
+      const green = await pixelCount(writtenPngs()[0]!, (r, g, b, a) => a > 40 && g > 200 && r < 40 && b < 40);
+      expect(green).toBeGreaterThan(500);
     },
   );
 
@@ -630,10 +669,15 @@ describe('renderComposition — video path', () => {
     expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
     const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
     expect(args).toContain('-filter_complex');
-    expect(args).toContain('-loop');
     expect(args[args.indexOf('-filter_complex') + 1]).toContain('overlay=');
     expect(args.join(' ')).not.toContain('drawtext');
-    expect(fsMock.writeFile.mock.calls.some(([, bytes]) => Buffer.isBuffer(bytes) && bytes[0] === 0x89)).toBe(true);
+    // An unkeyframed layer needs no per-frame input: one full-frame raster
+    // per authored time window is enough, so no -loop input is added.
+    expect(args).not.toContain('-loop');
+    const rasters = writtenPngs();
+    expect(rasters.length).toBeGreaterThan(0);
+    const white = await pixelCount(rasters[0]!, (r, g, b, a) => a > 200 && r > 240 && g > 240 && b > 240);
+    expect(white).toBeGreaterThan(500);
   });
 
   it('remuxes a trim-only video with -c copy (no re-encode)', async () => {
@@ -912,7 +956,7 @@ describe('renderComposition — timed overlays', () => {
     vi.restoreAllMocks();
   });
 
-  it('gates drawtext on the half-open authored timeRange', async () => {
+  it('gates a timed text raster on the half-open authored timeRange', async () => {
     const doc = videoDocWithLayers(
       [{
         id: 'text_1', type: 'text', x: 0.5, y: 0.2, width: 0.8, height: 0.12,
@@ -923,11 +967,12 @@ describe('renderComposition — timed overlays', () => {
       { videoDurationMs: 10000 },
     );
 
-    await renderComposition(doc, 'https://cdn.example.com/clip.mp4');
-
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
     const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
-    const vf = args[args.indexOf('-vf') + 1] as string;
-    expect(vf).toContain("enable='gte(t,1.500)*lt(t,4.500)'");
+    const fc = args[args.indexOf('-filter_complex') + 1] as string;
+    // The window belongs to the overlay input, so the text raster appears
+    // for exactly [1.5s, 4.5s) of the output and nowhere else.
+    expect(fc).toContain("overlay=0:0:enable='gte(t,1.500)*lt(t,4.500)'");
   });
 
   it('gates sticker overlays on the authored timeRange via overlay enable', async () => {
@@ -1183,7 +1228,7 @@ describe('renderComposition — keyframed layers', () => {
     vi.restoreAllMocks();
   });
 
-  it('expresses position/opacity keyframes as drawtext t-expressions', async () => {
+  it('animates keyframed text per frame on its own raster, not through a font filter', async () => {
     const doc = videoDocWithLayers(
       [{
         id: 'text_1', type: 'text', x: 0.5, y: 0.2, width: 0.8, height: 0.12,
@@ -1197,15 +1242,20 @@ describe('renderComposition — keyframed layers', () => {
       { videoDurationMs: 10000 },
     );
 
-    await renderComposition(doc, 'https://cdn.example.com/clip.mp4');
-
+    expect(await renderComposition(doc, 'https://cdn.example.com/clip.mp4')).not.toBeNull();
     const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
     const allArgs = args.join(' ');
-    // drawtext x is a per-frame staircase expression, not a static number.
-    expect(allArgs).toContain('drawtext');
-    expect(allArgs).toMatch(/x='\(?if\(between\(t,/);
-    // Opacity keyframes emit an alpha expression folding the static opacity.
-    expect(allArgs).toMatch(/alpha='\(/);
+    expect(allArgs).not.toContain('drawtext');
+    // A keyframed layer is its own looped input, one frame per output frame.
+    expect(args).toContain('-loop');
+    // Position is the same sampled staircase the preview evaluates, now
+    // applied to the centre of the text raster instead of to drawn glyphs.
+    expect(allArgs).toMatch(/overlay=x='\(\(?if\(between\(t,/);
+    // Opacity keyframes fold the static layer opacity into the alpha stage.
+    expect(allArgs).toMatch(/a='alpha\(X,Y\)\*\(0\.4000\)\*1\.000'/);
+    // The raster itself carries the authored face and colour.
+    const white = await pixelCount(writtenPngs()[0]!, (r, g, b, a) => a > 200 && r > 240 && g > 240 && b > 240);
+    expect(white).toBeGreaterThan(500);
   });
 
   it('routes scale/rotation-keyframed text through the animated PNG path', async () => {
@@ -1272,23 +1322,44 @@ describe('renderComposition — keyframed layers', () => {
     expect(fc).toMatch(/\[bgv\]\[vmed\]overlay/);
   });
 
-  it('keeps unkeyframed text on the cheap -vf drawtext path', async () => {
-    const doc = videoDocWithLayers(
-      [{
-        id: 'text_1', type: 'text', x: 0.5, y: 0.2, width: 0.8, height: 0.12,
-        scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1,
-        payload: { text: 'Static', textColor: '#ffffff', fontSize: 48 },
-      }],
+  it('paints text over a sticker it was authored above, in the same order the image path uses', async () => {
+    // A text layer authored earlier in the array but with a higher zIndex,
+    // over a mention sticker whose panel covers the middle of that text.
+    const doc = (textZIndex: number) => videoDocWithLayers(
+      [
+        { id: 'text_1', type: 'text', x: 0.5, y: 0.5, width: 0.6, height: 0.12,
+          scale: 1, rotation: 0, zIndex: textZIndex, hidden: false, opacity: 1,
+          payload: { text: 'Above', textColor: '#ff0000' } },
+        { id: 'sticker_1', type: 'mention', x: 0.5, y: 0.5, width: 0.4, height: 0.08,
+          scale: 1, rotation: 0, zIndex: 1, hidden: false, opacity: 1,
+          payload: { username: 'creator' } },
+      ],
       { videoDurationMs: 10000 },
     );
 
-    await renderComposition(doc, 'https://cdn.example.com/clip.mp4');
+    const redInsideTheStickerPanel = async (textZIndex: number) => {
+      fsMock.writeFile.mockReset();
+      fsMock.writeFile.mockResolvedValue(undefined);
+      ffmpegMock.runFfmpeg.mockReset();
+      ffmpegMock.runFfmpeg.mockResolvedValue(undefined);
+      // A Response body is single-read, so each variant needs its own copy.
+      fetchSpy.mockResolvedValue(new Response(FAKE_MP4, { status: 200 }));
+      expect(await renderComposition(doc(textZIndex), 'https://cdn.example.com/clip.mp4')).not.toBeNull();
+      // Both layers of this window share one overlay input: the burn-in order
+      // is decided inside that raster, so it must be the authored order.
+      const groupPaths = fsMock.writeFile.mock.calls
+        .map(([file]) => String(file)).filter((file) => file.includes('comp-overlay-'));
+      expect(groupPaths).toHaveLength(1);
+      const fc = (ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[])[
+        (ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[]).indexOf('-filter_complex') + 1] as string;
+      expect(fc.match(/overlay=0:0/g)).toHaveLength(1);
+      // The panel's flat middle band, away from its rounded ends.
+      const panel = await sharp(writtenPngs()[0]!).extract({ left: 760, top: 512, width: 400, height: 56 }).toBuffer();
+      return pixelCount(panel, (r, g, b, a) => a > 200 && r > 200 && g < 60 && b < 60);
+    };
 
-    const args = ffmpegMock.runFfmpeg.mock.calls[0]![0] as string[];
-    // No keyframes → simple -vf path, no -filter_complex, no loop inputs.
-    expect(args).toContain('-vf');
-    expect(args).not.toContain('-filter_complex');
-    expect(args).not.toContain('-loop');
+    expect(await redInsideTheStickerPanel(5)).toBeGreaterThan(100);
+    expect(await redInsideTheStickerPanel(-1)).toBe(0);
   });
 });
 
@@ -1471,3 +1542,217 @@ describe('static media-layer transforms', () => {
     expect(getVideoRenderPath(doc)).toBe('transcode');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Sticker layer SVG raster — canvas/export parity
+// ---------------------------------------------------------------------------
+//
+// `buildStickerLayerSvg` produces the SVG the image renderer rasterises and
+// the video path burns in. These tests assert on the SVG structure itself:
+// option pills, result bars, shape paths, chrome colours and combined
+// opacity — the same structures the React Native canvas draws.
+
+type StickerLayer = Parameters<typeof buildStickerLayerSvg>[0];
+
+function stickerLayer(
+  type: string,
+  payload: Record<string, unknown>,
+  over: Record<string, unknown> = {},
+): StickerLayer {
+  return {
+    id: `${type}_1`,
+    type,
+    x: 0.5,
+    y: 0.5,
+    width: 0.5,
+    height: 0.3,
+    scale: 1,
+    rotation: 0,
+    zIndex: 1,
+    hidden: false,
+    opacity: 1,
+    payload,
+    ...over,
+  } as StickerLayer;
+}
+
+/** Render the layer's sticker SVG to markup at a 1080×1350 canvas. */
+function stickerSvg(type: string, payload: Record<string, unknown>, over: Record<string, unknown> = {}): string {
+  const buffer = buildStickerLayerSvg(stickerLayer(type, payload, over), 1080, 1350);
+  expect(buffer).not.toBeNull();
+  return buffer!.toString('utf8');
+}
+
+describe('buildStickerLayerSvg — sticker chrome parity', () => {
+  it('paints the mention pill with the canvas surface+border chrome, not a bare scrim', () => {
+    const svg = stickerSvg('mention', { username: 'creator' });
+    expect(svg).toContain('fill="#141414"');
+    expect(svg).toContain('stroke="#262626"');
+    expect(svg).toContain('@creator');
+  });
+
+  it('paints the location pill on the 0.6 media scrim with a pin glyph', () => {
+    const svg = stickerSvg('location', { placeName: 'Soho' });
+    expect(svg).toContain('fill="rgba(0,0,0,0.6)"');
+    expect(svg).toContain('Soho');
+    expect(svg).toContain('<path'); // pin glyph, not a bare rect
+  });
+
+  it('multiplies layer.opacity by payload.opacity instead of picking one', () => {
+    const svg = stickerSvg('mention', { username: 'creator', opacity: 0.5 }, { opacity: 0.5 });
+    expect(svg).toContain('opacity="0.25"');
+  });
+});
+
+describe('buildStickerLayerSvg — vote sticker', () => {
+    it('renders the question plus one pill per authored option', () => {
+    const svg = stickerSvg('vote', {
+      question: 'Tea or coffee?',
+      options: [{ id: 'a', label: 'Tea' }, { id: 'b', label: 'Coffee' }],
+    });
+    expect(svg).toContain('Tea or coffee?');
+    expect(svg).toContain('Tea');
+    expect(svg).toContain('Coffee');
+    // Outer pill + two option pills → at least three filled rects.
+    expect((svg.match(/<rect /g) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect(svg).toContain('fill="#1C1C1C"'); // option pill surfaceAlt chrome
+  });
+
+  it('renders the timer badge when timerMs is authored', () => {
+    const svg = stickerSvg('vote', {
+      question: 'Best drop?',
+      timerMs: 3600000,
+      options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }],
+    });
+    expect(svg).toContain('1h');
+  });
+
+  it('renders result percentages and bars when the payload carries votes', () => {
+    const svg = stickerSvg('vote', {
+      question: 'Tea or coffee?',
+      options: [{ id: 'a', label: 'Tea' }, { id: 'b', label: 'Coffee' }],
+      votes: [3, 1],
+    });
+    expect(svg).toContain('75%');
+    expect(svg).toContain('25%');
+    // Result bars paint in the brand fill.
+    expect(svg).toContain('fill="#F4F0E8"');
+  });
+});
+
+describe('buildStickerLayerSvg — quiz sticker', () => {
+    it('renders option rows with the authored correct answer highlighted', () => {
+    const svg = stickerSvg('quiz', {
+      question: 'Capital of France?',
+      emoji: '🎯',
+      options: [{ id: 'a', label: 'Paris' }, { id: 'b', label: 'Rome' }],
+      correctOptionId: 'a',
+    });
+    expect(svg).toContain('Paris');
+    expect(svg).toContain('Rome');
+    // Correct answer gets the canvas's success treatment + check badge.
+    expect(svg).toContain('rgba(33,86,52,0.10)');
+    expect(svg).toContain('rgba(33,86,52,0.20)');
+    expect(svg).toContain('#4BB377');
+    expect(svg).toContain('<polyline'); // the check mark inside the badge
+    expect(svg).toContain('<circle'); // the success badge disc
+  });
+});
+
+describe('buildStickerLayerSvg — question sticker', () => {
+    it('renders the prompt and the response affordance', () => {
+    const svg = stickerSvg('question', {
+      prompt: 'Ask me anything',
+      placeholder: 'Type something...',
+      backgroundColor: '#9b0202',
+    });
+    expect(svg).toContain('#9b0202');
+    expect(svg).toContain('Ask me anything');
+    expect(svg).toContain('Type something...');
+    expect(svg).toContain('fill="#1C1C1C"'); // input affordance surfaceAlt
+  });
+});
+
+describe('buildStickerLayerSvg — decorative shapes', () => {
+  it.each(['star', 'heart', 'triangle', 'hexagon'])(
+    'renders a real %s path instead of a rectangle', (shape) => {
+      const svg = stickerSvg('decorative', { shape, color: '#E06666' });
+      expect(svg).toContain('<path');
+      expect(svg).toContain('fill="#E06666"');
+    },
+  );
+
+  it('renders a star as a 10-vertex polygon, not a rect', () => {
+    const svg = stickerSvg('decorative', { shape: 'star', color: '#E06666' });
+    const d = svg.match(/<path d="([^"]+)"/)?.[1] ?? '';
+    expect((d.match(/L /g) ?? []).length).toBe(9); // M + 9 L + Z = 10 vertices
+    expect(svg).not.toContain('fill="#E06666" stroke');
+  });
+
+  it('defaults the fill to the canvas brand colour instead of transparent', () => {
+    const svg = stickerSvg('decorative', { shape: 'star' });
+    expect(svg).toContain('fill="#F4F0E8"');
+    expect(svg).not.toContain('fill="none"');
+  });
+
+  it('prefers an authored fillColor over the picked color and the brand default', () => {
+    const svg = stickerSvg('decorative', { shape: 'circle', color: '#ffffff', fillColor: '#215634' });
+    expect(svg).toContain('fill="#215634"');
+  });
+
+  it('renders the picked icon glyph — an arrow-down sticker points down', () => {
+    const svg = stickerSvg('decorative', { shape: 'arrow', icon: 'arrow-down', color: '#ffffff' });
+    expect(svg).toContain('rotate(180)');
+  });
+
+  it('renders outline shape icons as stroked glyphs', () => {
+    const svg = stickerSvg('decorative', { shape: 'star', icon: 'star-outline', color: '#ffffff' });
+    expect(svg).toContain('stroke="#ffffff"');
+    expect(svg).toContain('stroke-linecap="round"');
+  });
+
+  it('still refuses a malformed authored colour', () => {
+    expect(() => stickerSvg('decorative', { shape: 'circle', color: '"' })).toThrow();
+  });
+});
+
+describe('buildStickerLayerSvg — remaining sticker chrome', () => {
+  it('renders the emoji slider track, fill and thumb', () => {
+    const svg = stickerSvg('emojiSlider', { question: 'Rate it', emoji: '😍', sliderColor: '#C9A46A' });
+    expect(svg).toContain('Rate it');
+    expect(svg).toContain('😍');
+    expect(svg).toContain('fill="#C9A46A"'); // slider fill + thumb ring
+    expect(svg).toContain('<circle'); // thumb
+  });
+
+  it('renders the countdown label and remaining time', () => {
+    const svg = stickerSvg('countdown', {
+      label: 'Drop ends',
+      endDateTime: new Date(Date.now() + 90000000).toISOString(),
+      color: '#C9A46A',
+      textColor: '#ffffff',
+    });
+    expect(svg).toContain('DROP ENDS');
+    expect(svg).toContain('d'); // day-count format "Nd Nh Nm"
+  });
+
+  it('renders a time sticker instead of dropping the layer', () => {
+    const svg = stickerSvg('time', { displayTime: new Date().toISOString(), format: 'time' });
+    expect(svg).toContain('<circle'); // clock glyph
+    expect(svg).toContain('fill="rgba(0,0,0,0.6)"');
+  });
+
+  it('renders a weather sticker instead of dropping the layer', () => {
+    const svg = stickerSvg('weather', { temperature: 21, condition: 'Sunny', locationName: 'London', emoji: '☀️' });
+    expect(svg).toContain('21° Sunny');
+    expect(svg).toContain('London');
+  });
+
+  it('renders a music sticker instead of dropping the layer', () => {
+    const svg = stickerSvg('music', { trackName: 'Midnight Run', artistName: 'The Sets' });
+    expect(svg).toContain('Midnight Run');
+    expect(svg).toContain('The Sets');
+    expect(svg).toContain('fill="rgba(0,0,0,0.6)"');
+  });
+});
+ 

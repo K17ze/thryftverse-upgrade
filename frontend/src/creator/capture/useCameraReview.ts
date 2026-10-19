@@ -19,7 +19,7 @@ import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { type GreenScreenSettings } from '../camera/GreenScreenSheet';
 import type { CameraEffectId } from '../camera/CameraEffectBar';
-import type { CreatorInitialMedia } from '../../navigation/types';
+import type { CreatorInitialMedia, CreatorEntryIntent } from '../../navigation/types';
 import { DEFAULT_SPEED } from './captureConstants';
 
 export type CapturedMediaMetadata = Pick<
@@ -39,7 +39,7 @@ export interface UseCameraReviewOptions {
   cameraEffect: CameraEffectId;
   greenScreenSettings: GreenScreenSettings | null;
   onCapture: (uri: string) => void;
-  onCaptureBatch?: (captures: CreatorInitialMedia[]) => void;
+  onCaptureBatch?: (captures: CreatorInitialMedia[], intent?: CreatorEntryIntent) => void;
 }
 
 export interface UseCameraReviewResult {
@@ -51,7 +51,7 @@ export interface UseCameraReviewResult {
   setCapturedMetadata: Dispatch<SetStateAction<CapturedMediaMetadata>>;
   reviewOpacityStyle: StyleProp<AnimatedStyle<ViewStyle>>;
   handleRetake: () => void;
-  handleConfirmCapture: () => void;
+  handleConfirmCapture: (intent?: CreatorEntryIntent) => void;
   multiCaptureMode: boolean;
   multiCaptures: CreatorInitialMedia[];
   setMultiCaptures: Dispatch<SetStateAction<CreatorInitialMedia[]>>;
@@ -156,7 +156,7 @@ export function useCameraReview({
     return media;
   }, [speedMode, greenScreenSettings, cameraEffect]);
 
-  const handleConfirmCapture = useCallback(() => {
+  const handleConfirmCapture = useCallback((intent: CreatorEntryIntent = 'edit') => {
     if (!capturedUri) return;
     haptic.light();
     // Single-capture path only — multi-capture mode accumulates directly
@@ -164,7 +164,7 @@ export function useCameraReview({
     // only reached by the legacy review path or visual search (which always
     // keeps a confirm step because the intent is search, not creation).
     if (onCaptureBatch && !isVisualSearch) {
-      onCaptureBatch([buildCaptureMedia(capturedUri, capturedKind, capturedMetadata)]);
+      onCaptureBatch([buildCaptureMedia(capturedUri, capturedKind, capturedMetadata)], intent);
     } else {
       onCapture(capturedUri);
     }

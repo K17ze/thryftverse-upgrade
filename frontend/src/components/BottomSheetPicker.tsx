@@ -23,9 +23,16 @@ interface Props {
   selectedValue?: string;
   onSelect: (value: string) => void;
   searchable?: boolean;
+  /**
+   * Per-option definition copy, keyed by option value — the guided-attribute
+   * pattern eBay uses in its condition picker (each grade carries its
+   * definition under the label, so the picker teaches the scale). Options
+   * without an entry render exactly as before.
+   */
+  optionDescriptions?: Record<string, string>;
 }
 
-export function BottomSheetPicker({ visible, onClose, title, options, selectedValue, onSelect, searchable }: Props) {
+export function BottomSheetPicker({ visible, onClose, title, options, selectedValue, onSelect, searchable, optionDescriptions }: Props) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('common');
   const { height, width } = useWindowDimensions();
@@ -141,20 +148,28 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
             {filteredOptions.length === 0 ? (
               <Text style={styles.noResultsText}>{t('noResults')}</Text>
             ) : (
-              filteredOptions.map((opt) => (
+              filteredOptions.map((opt) => {
+                const description = optionDescriptions?.[opt];
+                return (
                 <AnimatedPressable
                   key={opt}
                   style={styles.optionRow}
                   activeOpacity={0.7}
                   onPress={() => handleSelect(opt)}
                   accessibilityRole="button"
-                  accessibilityLabel={opt}
+                  accessibilityLabel={description ? `${opt}. ${description}` : opt}
                   accessibilityState={{ selected: selectedValue === opt }}
                 >
-                  <Text style={[styles.optionText, selectedValue === opt && styles.optionTextActive]}>{opt}</Text>
+                  <View style={styles.optionTextWrap}>
+                    <Text style={[styles.optionText, selectedValue === opt && styles.optionTextActive]}>{opt}</Text>
+                    {description ? (
+                      <Text style={styles.optionDescription}>{description}</Text>
+                    ) : null}
+                  </View>
                   {selectedValue === opt && <Ionicons name="checkmark-circle" size={24} color={colors.brand} aria-hidden={true} />}
                 </AnimatedPressable>
-              ))
+                );
+              })
             )}
           </ScrollView>
         </Reanimated.View>
@@ -173,7 +188,7 @@ const createStyles = (colors: ThemeColors, width: number, height: number) => Sty
     borderTopLeftRadius: Radius.xl,
     borderTopRightRadius: Radius.xl,
     ...Elevation.modal },
-  handleContainer: { alignItems: 'center', paddingTop: 10, paddingBottom: Space.sm },
+  handleContainer: { alignItems: 'center', paddingTop: Space.smPlus, paddingBottom: Space.sm },
   handle: {
     width: 36,
     height: 4,
@@ -195,12 +210,12 @@ const createStyles = (colors: ThemeColors, width: number, height: number) => Sty
     backgroundColor: colors.input,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    marginHorizontal: 20,
+    marginHorizontal: Space.mdLg,
     paddingHorizontal: Space.md,
     height: 50,
     borderRadius: Radius.full,
     marginBottom: Space.md },
-  searchInput: { flex: 1, marginLeft: 10, color: colors.textPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, letterSpacing: 0.08 },
+  searchInput: { flex: 1, marginLeft: Space.smPlus, color: colors.textPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, letterSpacing: 0.08 },
 
   scrollList: { flex: 1 },
   scrollContent: { paddingHorizontal: Space.lg, paddingBottom: 100 },
@@ -212,7 +227,9 @@ const createStyles = (colors: ThemeColors, width: number, height: number) => Sty
     paddingVertical: Space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSubtle },
+  optionTextWrap: { flex: 1, paddingRight: Space.sm },
   optionText: { fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary, letterSpacing: 0.08 },
+  optionDescription: { fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight, fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, letterSpacing: 0.08, marginTop: Space.xxs },
   optionTextActive: { fontFamily: TypographyV2.body.fontFamily, color: colors.brand },
 
-  noResultsText: { textAlign: 'center', color: colors.textMuted, marginTop: 40, fontFamily: TypographyV2.body.fontFamily } });
+  noResultsText: { textAlign: 'center', color: colors.textMuted, marginTop: Space.xlXxl, fontFamily: TypographyV2.body.fontFamily } });

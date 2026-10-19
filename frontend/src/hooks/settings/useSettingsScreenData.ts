@@ -100,6 +100,11 @@ export function useSettingsScreenData(): UseSettingsScreenDataResult {
     React.useCallback(() => {
       const userId = useStore.getState().currentUser?.id;
       if (!userId) return;
+      // The blocked-users count on the hub row reads the store mirror, which
+      // is only updated by local mutations — without hydration it can claim
+      // "None" while the server still holds entries. Best-effort and silent:
+      // hydrateBlockedUsers swallows failures and never blocks rendering.
+      void useStore.getState().hydrateBlockedUsers();
       if (Date.now() - lastFetchAtRef.current < FOCUS_REFETCH_DEBOUNCE_MS) return;
       void loadWalletBalance(userId);
     }, [loadWalletBalance]),

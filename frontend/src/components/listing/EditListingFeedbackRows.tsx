@@ -4,6 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import type { EditListingSaveStage } from './editListingViewModels';
+import { ListingCompletenessBar } from './ListingCompletenessBar';
 import { editListingStyles as styles, useEditListingThemedStyles } from './editListingStyles';
 
 /**
@@ -35,10 +36,13 @@ export function EditListingCompletenessRow({
   canActivate,
   completenessLabel,
   recommendedLabel,
+  score,
 }: {
   canActivate: boolean;
   completenessLabel: string;
   recommendedLabel: string | null;
+  /** Category-policy completeness fraction, 0–1 — the meter fill. */
+  score?: number;
 }) {
   const { colors } = useAppTheme();
   return (
@@ -58,6 +62,12 @@ export function EditListingCompletenessRow({
           <Text style={[styles.completenessHint, { color: colors.textMuted }]}>
             {recommendedLabel}
           </Text>
+        ) : null}
+        {/* Specifics progress — eBay's aspects indicator in our flat grammar
+            (hairline track, one fill) so guidance reads as a meter, not a
+            status line alone. */}
+        {typeof score === 'number' ? (
+          <ListingCompletenessBar score={score} complete={canActivate} />
         ) : null}
       </View>
     </View>

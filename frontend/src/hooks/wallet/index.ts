@@ -1,5 +1,5 @@
 export * from './useConvertData';
-export * from './useRateExpiry';
+export * from './useRateTimestamp';
 export * from './useConvertQuote';
 export * from './useConvertSubmission';
 export * from './useWalletData';

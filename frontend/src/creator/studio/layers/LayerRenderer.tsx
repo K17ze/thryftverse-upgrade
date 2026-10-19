@@ -12,7 +12,6 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
-  withTiming,
   withSpring,
   type SharedValue } from 'react-native-reanimated';
 import { Radius, Typography, IconGrammar, Stroke } from '../../../theme/designTokens';
@@ -21,6 +20,7 @@ import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { useHaptic } from '../../../hooks/useHaptic';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import type { CreatorLayer, CreatorDocument } from '../../core/projectStore/composition';
+import type { MultiDragCommit } from '../../shared/useMultiSelect';
 import type { ResolvedLayer } from '../../engine/evaluateScene';
 import type { PlaybackClock } from '../../core/playback/PlaybackClock';
 import type { ProjectedClip } from '../../core/playback';
@@ -29,10 +29,12 @@ import { GestureBadge } from '../../surfaces/GestureBadge';
 import type { VideoPlayerRef } from './layerContentShared';
 import { normaliseDegrees } from './layerGeometry';
 import { renderLayerContent, getLayerRadius } from './renderLayerContent';
+import { useLayerTransformSync } from './useLayerTransformSync';
 import { useLayerGestures, type MultiDragChannel, type LayerPositionRegistry } from './useLayerGestures';
 import { useLayerTemporalPlayback } from './useLayerTemporalPlayback';
 import { useSmartGuides } from './useSmartGuides';
 import { SelectionHandles } from './SelectionHandles';
+import { layerScalesContent } from './textLayerFit';
 
 export type { MultiDragChannel, LayerPositionRegistry };
 
@@ -61,7 +63,7 @@ export interface LayerRendererProps {
   onDoubleTap?: (layerId: string) => void;
   onLongPress?: (layerId: string) => void;
   onMultiDragStart?: () => void;
-  onMultiDragCommit?: (deltaXNorm: number, deltaYNorm: number) => void;
+  onMultiDragCommit?: MultiDragCommit;
   /** Canvas-level multi-drag channel — the gesture owner writes its pixel
    *  delta; selected peers follow it on the UI thread. */
   multiDrag?: MultiDragChannel;
@@ -169,23 +171,9 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   // enter haptic / callback on the rising edge (not every frame).
   const wasInTrashZoneSV = useSharedValue(0);
   const didSnap = useSharedValue(0);
-  // Multi-drag bookkeeping: whether this gesture already dispatched its
-  // commit to JS (onEnd) — lets onFinalize distinguish a cancelled drag
-  // (clear the shared delta) from a committed one (delta cleared after the
-  // peer positions land).
-  const commitDispatchedSV = useSharedValue(0);
   // Last gesture-badge value emitted to JS — dedupe so badge updates only
   // cross the bridge when the displayed number actually changes.
   const lastBadgeSV = useSharedValue(-1);
-
-  // Register this layer's position SVs while it belongs to the multi-
-  // selection so the drag owner can snap peers to committed positions.
-  useEffect(() => {
-    const registry = layerPosSVs?.current;
-    if (!registry || !isMultiSelectActive) return;
-    registry[layer.id] = { x: translateX, y: translateY };
-    return () => { delete registry[layer.id]; };
-  }, [layer.id, isMultiSelectActive, layerPosSVs, translateX, translateY]);
 
   useEffect(() => {
     if (isSelected) {
@@ -198,28 +186,9 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     }
   }, [isSelected, selectionOpacity, handleScale, reducedMotion, haptic, spring.settle, spring.tap]);
 
-  // Sync shared values when document state changes (undo/redo/draft load/page change).
-  // Per §5.14: spring is reserved for direct manipulation, not every state sync.
-  // These are programmatic position updates (undo/redo, draft load, page change),
-  // not user gestures — use a quiet timing transition instead of spring bounce.
-  useEffect(() => {
-    if (reducedMotion) {
-      // Instant snap, no animation when Reduce Motion is on
-      translateX.value = withTiming(layer.x * canvasWidth, { duration: 0 });
-      translateY.value = withTiming(layer.y * canvasHeight, { duration: 0 });
-      scaleSV.value = withTiming(layer.scale, { duration: 0 });
-      rotationSV.value = withTiming(normaliseDegrees(layer.rotation), { duration: 0 });
-    } else {
-      translateX.value = withSpring(layer.x * canvasWidth, spring.settle);
-      translateY.value = withSpring(layer.y * canvasHeight, spring.settle);
-      scaleSV.value = withSpring(layer.scale, spring.settle);
-      rotationSV.value = withSpring(normaliseDegrees(layer.rotation), spring.settle);
-    }
-  }, [layer.x, layer.y, layer.scale, layer.rotation, canvasWidth, canvasHeight, reducedMotion, rotationSV, scaleSV, translateX, translateY, spring.settle]);
-
   // All manipulation gestures (pan/pinch/rotate/tap/double-tap/long-press)
   // plus their commit handlers — extracted to useLayerGestures.
-  const { composedGesture, gestureBadge, handleTransformCommit } = useLayerGestures({
+  const { composedGesture, gestureBadge, beginManipulation, finishManipulation, session, pendingTransform } = useLayerGestures({
     layer,
     siblingLayers,
     mode,
@@ -252,11 +221,38 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     liftSV,
     wasInTrashZoneSV,
     didSnap,
-    commitDispatchedSV,
     lastBadgeSV,
     setShowGuides,
     haptic,
-    spring,
+  });
+  // Register this layer's position SVs while it belongs to the multi-
+  // selection so the drag owner can snap peers to committed positions.
+  useEffect(() => {
+    const registry = layerPosSVs?.current;
+    if (!registry || !isMultiSelectActive) return;
+    const entry = { x: translateX, y: translateY, width: layer.width, height: layer.height,
+      scale: layer.scale, rotation: normaliseDegrees(layer.rotation), pending: pendingTransform };
+    registry[layer.id] = entry;
+    if (multiDrag?.registry) multiDrag.registry.value = { ...multiDrag.registry.value, [layer.id]: entry };
+  }, [layer.id, layer.width, layer.height, layer.scale, layer.rotation, isMultiSelectActive, layerPosSVs, multiDrag, translateX, translateY, pendingTransform]);
+  useEffect(() => {
+    if (!isMultiSelectActive) return;
+    const registry = layerPosSVs?.current;
+    return () => {
+      if (registry) delete registry[layer.id];
+      if (multiDrag?.registry) {
+        const next = { ...multiDrag.registry.value };
+        delete next[layer.id];
+        multiDrag.registry.value = next;
+      }
+    };
+  }, [layer.id, isMultiSelectActive, layerPosSVs, multiDrag]);
+
+  useLayerTransformSync({
+    canonical: { x: layer.x * canvasWidth, y: layer.y * canvasHeight, scale: layer.scale, rotation: normaliseDegrees(layer.rotation) },
+    values: { x: translateX, y: translateY, scale: scaleSV, rotation: rotationSV },
+    session, pending: pendingTransform, groupActive: multiDrag?.active, isGroupMember: isMultiSelectActive,
+    reducedMotion, spring: spring.settle,
   });
 
   // Temporal visibility + keyframe evaluation — two time bases preserved:
@@ -279,7 +275,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   const animatedStyle = useAnimatedStyle(() => {
     const baseWidth = layer.width * canvasWidth;
     const baseHeight = layer.height * canvasHeight;
-    const scalesContent = layer.type === 'draw' || (layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined);
+    const scalesContent = layerScalesContent(layer);
     const w = baseWidth * (scalesContent ? 1 : scaleSV.value);
     const h = baseHeight * (scalesContent ? 1 : scaleSV.value);
     const lift = liftSV.value;
@@ -373,9 +369,9 @@ export const LayerRenderer = React.memo(function LayerRenderer({
                 rotationSV={rotationSV}
                 layerWidth={layer.width * canvasWidth}
                 layerHeight={layer.height * canvasHeight}
-                onCommit={() => {
-                  handleTransformCommit(scaleSV.value, rotationSV.value);
-                }}
+                session={session}
+                beginManipulation={beginManipulation}
+                finishManipulation={finishManipulation}
               />
             )}
             {/* Locked badge */}
@@ -405,7 +401,7 @@ export const LayerRenderer = React.memo(function LayerRenderer({
   const previewRotation = keyframeValues?.rotation ?? layer.rotation;
   const previewLeft = (keyframeValues?.position !== undefined ? keyframeValues.position : layer.x) * canvasWidth;
   const previewTop = layer.y * canvasHeight;
-  const scalesContent = layer.type === 'draw' || (layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined);
+  const scalesContent = layerScalesContent(layer);
   const width = layer.width * canvasWidth * (scalesContent ? 1 : previewScale);
   const height = layer.height * canvasHeight * (scalesContent ? 1 : previewScale);
 

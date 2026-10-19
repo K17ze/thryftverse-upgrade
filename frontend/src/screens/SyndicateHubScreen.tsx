@@ -47,7 +47,7 @@ import { useConnectivity } from '../hooks/useConnectivity';
 import { formatCoOwnIze } from '../utils/currency';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
-type SortOption = 'newest' | 'price' | 'activity';
+type SortOption = 'newest' | 'price' | 'activity' | 'movers';
 // Canonical segment union lives in CoOwnSegmentTabs — single source of truth.
 type HubSegment = CoOwnHubSegment;
 
@@ -69,6 +69,14 @@ interface HubAsset {
   volume24hGbp?: number | null;
   lastExecutionPriceGBP?: number | null;
   lastExecutionAt?: string | null;
+  /** Backend-reported 24h price move (%). Null when the market has no
+   *  settled 24h movement — tiles show nothing rather than a fabricated
+   *  "0.0%" badge. */
+  dayMovePct24h: number | null;
+  /** Backend-active buyout offer on this asset. Positions carrying one
+   *  surface an attention flag and lead the positions rail — a holder
+   *  with a live buyout needs to review it. */
+  hasActiveBuyout: boolean;
   settlementMode: 'ONEZE';
   issuerJurisdiction?: string;
   holders: number;
@@ -90,7 +98,7 @@ type HubRow =
   | { kind: 'instrumentRow'; key: string; assets: HubAsset[] }
   | { kind: 'instrumentsEmpty'; key: 'instruments-empty' };
 
-const SORT_OPTIONS: SortOption[] = ['newest', 'price', 'activity'];
+const SORT_OPTIONS: SortOption[] = ['newest', 'price', 'activity', 'movers'];
 const POSITION_CARD_WIDTH = COOWN_POSITION_CARD_WIDTH;
 const POSITION_CARD_GAP = 12;
 const POSITION_SNAP_INTERVAL = POSITION_CARD_WIDTH + POSITION_CARD_GAP;
@@ -100,6 +108,7 @@ const SORT_LABELS: Record<SortOption, string> = {
   newest: 'Newest',
   price: 'Reference price',
   activity: 'Activity',
+  movers: '24h move',
 };
 const SECTION_TITLES: Record<HubSegment, string> = {
   offerings: 'Offerings',
@@ -245,6 +254,8 @@ export default function CoOwnHubScreen() {
       volume24hGbp: item.volume24hGbp ?? null,
       lastExecutionPriceGBP: item.marketSnapshot?.lastExecutionPriceGbp ?? null,
       lastExecutionAt: item.marketSnapshot?.lastExecutionAt ?? null,
+      dayMovePct24h: item.marketMovePct24h ?? item.marketSnapshot?.marketMovePct24h ?? null,
+      hasActiveBuyout: item.activeBuyoutOffer != null,
       settlementMode: item.settlementMode as HubAsset['settlementMode'],
       issuerJurisdiction: item.issuerJurisdiction ?? undefined,
       holders: item.holders,
@@ -441,7 +452,11 @@ export default function CoOwnHubScreen() {
   );
 
   const yourPositions = React.useMemo(
-    () => marketAssets.filter((asset) => asset.yourUnits > 0),
+    // Positions that need a decision lead the rail: a live buyout offer
+    // on a held asset is the one thing the holder must review.
+    () => marketAssets
+      .filter((asset) => asset.yourUnits > 0)
+      .sort((a, b) => Number(b.hasActiveBuyout) - Number(a.hasActiveBuyout)),
     [marketAssets]
   );
 
@@ -538,6 +553,13 @@ export default function CoOwnHubScreen() {
         const bLast = b.lastExecutionAt ? new Date(b.lastExecutionAt).getTime() : 0;
         return bLast - aLast;
       }
+      if (sortBy === 'movers') {
+        // Biggest absolute 24h move first. Assets with no reported move
+        // (null — no settled 24h movement) sort last; they are not 0.0%.
+        const aMove = a.dayMovePct24h == null ? -1 : Math.abs(a.dayMovePct24h);
+        const bMove = b.dayMovePct24h == null ? -1 : Math.abs(b.dayMovePct24h);
+        return bMove - aMove;
+      }
       return 0;
     });
   }, [activeSegment, coOwnWatchlist, marketAssets, query, sortBy]);
@@ -550,6 +572,16 @@ export default function CoOwnHubScreen() {
   const formatLocal = React.useCallback((valueGbp: number) => (
     formatFromFiat(valueGbp, 'GBP', { displayMode: 'fiat', fiatFractionDigits: 2 })
   ), [formatFromFiat]);
+
+  // eBay watching-row grammar: the price and its day move are one glance.
+  const formatMove = React.useCallback(
+    (pct: number) => `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`,
+    []
+  );
+  const moveDirection = React.useCallback(
+    (pct: number): 'up' | 'down' | 'flat' => (pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat'),
+    []
+  );
 
   const highlightAssets = React.useMemo(() => {
     // Discovery carousel surfaces active offerings first — the primary
@@ -592,9 +624,11 @@ export default function CoOwnHubScreen() {
       allocatedPct,
       statusLabel: getStatusLabel(asset),
       status: getStatus(asset),
+      dayMoveLabel: asset.dayMovePct24h != null ? formatMove(asset.dayMovePct24h) : undefined,
+      dayMoveDirection: asset.dayMovePct24h != null ? moveDirection(asset.dayMovePct24h) : undefined,
       focalPoint: getCategoryFocalPoint(asset.category),
     };
-  }), [format1ze, formatLocal, highlightAssets]);
+  }), [format1ze, formatLocal, formatMove, moveDirection, highlightAssets]);
 
   const totalPositionValue = React.useMemo(
     () => yourPositions.reduce((sum, asset) => sum + asset.yourUnits * asset.unitPriceGBP, 0),
@@ -664,6 +698,7 @@ export default function CoOwnHubScreen() {
         gainLossLabel={costBasisGbp > 0 ? `${sign}${format1ze(Math.abs(gainLossGbp))}` : undefined}
         gainLossPct={gainLossPct}
         portfolioWeightPct={portfolioWeightPct}
+        attentionLabel={item.hasActiveBuyout ? 'Buyout offer — review' : undefined}
         focalPoint={getCategoryFocalPoint(item.category)}
         onPress={() => navigation.navigate('AssetDetail', { assetId: item.id })}
       />
@@ -713,7 +748,9 @@ export default function CoOwnHubScreen() {
                 <Text style={[styles.inlineRetryText, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.2}>Retry</Text>
               </AnimatedPressable>
             </View>
-          ) : yourPositions.length > 0 ? (
+          ) : (
+            // The positions row only exists when the holder has positions;
+            // a non-holder never reaches this branch (they see highlights).
             <FlashList
               data={yourPositions}
               renderItem={renderPosition}
@@ -728,16 +765,6 @@ export default function CoOwnHubScreen() {
               disableIntervalMomentum
               accessibilityLabel="Your positions"
             />
-          ) : (
-            <View style={[styles.inlineState, { borderBottomColor: colors.border }]}>
-              <View style={styles.inlineStateIcon}>
-                <Ionicons name="pie-chart-outline" size={18} color={colors.textMuted} />
-              </View>
-              <View style={styles.inlineStateBody}>
-                <Text style={[styles.inlineStateTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.25}>No positions yet</Text>
-                <Text style={[styles.inlineStateText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>Open an active instrument to review its market and ownership terms.</Text>
-              </View>
-            </View>
           )}
         </View>
       );
@@ -874,6 +901,8 @@ export default function CoOwnHubScreen() {
                 title={asset.title}
                 categoryLabel={asset.category}
                 unitPriceLabel={format1ze(asset.unitPriceGBP)}
+                dayMoveLabel={asset.dayMovePct24h != null ? formatMove(asset.dayMovePct24h) : undefined}
+                dayMoveDirection={asset.dayMovePct24h != null ? moveDirection(asset.dayMovePct24h) : undefined}
                 liquidityLabel={liquidityLabel}
                 allocatedPct={inOffering ? allocatedPct : undefined}
                 statusLabel={getStatusLabel(asset)}
@@ -942,6 +971,8 @@ export default function CoOwnHubScreen() {
     filteredAssets.length,
     format1ze,
     formatLocal,
+    formatMove,
+    moveDirection,
     handleHighlightPress,
     highlights,
     holdingsError,
@@ -1082,7 +1113,7 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: Space.xsSm,
   },
   headerAction: {
     width: Control.hit,
@@ -1134,7 +1165,7 @@ const styles = StyleSheet.create({
     letterSpacing: LetterSpacing.tight,
   },
   sectionAction: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingLeft: Space.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1184,7 +1215,7 @@ const styles = StyleSheet.create({
   },
   inlineRetry: {
     minWidth: Space.xxl + Space.xl + Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
@@ -1223,7 +1254,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   controlButton: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.smMd,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
@@ -1248,7 +1279,7 @@ const styles = StyleSheet.create({
     gap: Space.sm,
   },
   sortOption: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.smMd,
     borderRadius: Radius.full,
     borderWidth: StyleSheet.hairlineWidth,
@@ -1275,7 +1306,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Space.md,
   },
   listFooter: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingVertical: Space.md,
     alignItems: 'center',
     justifyContent: 'center',

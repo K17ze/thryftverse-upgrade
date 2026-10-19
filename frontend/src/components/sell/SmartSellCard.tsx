@@ -8,7 +8,6 @@ import {
   Switch,
   Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -30,6 +29,8 @@ import {
   disableSmartSell,
   updateSmartSellPolicy,
   fetchSmartSellDecisions } from '../../services/smartSellApi';
+import { AppIcon } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface SmartSellCardProps {
   /** Listing id the policy applies to. Omitted in preview contexts without a policy yet. */
@@ -143,12 +144,7 @@ export function SmartSellCard({
           accessibilityLabel="Smart Sell auto-negotiation"
           accessibilityHint="Opens Smart Sell settings"
         >
-          <Ionicons
-            name="cash-outline"
-            size={18}
-            color={policy.enabled ? colors.brand : colors.textSecondary}
-            aria-hidden={true}
-          />
+          <AppIcon name="cash-outline" size={IconSize.sm} color={policy.enabled ? colors.brand : colors.textSecondary} accessible={false} />
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>
               Smart Sell
@@ -431,12 +427,7 @@ function SmartSellSheet({
           <Text style={[styles.advancedToggleText, { color: colors.textSecondary }]}>
             Advanced
           </Text>
-          <Ionicons
-            name={showAdvanced ? 'chevron-up' : 'chevron-down'}
-            size={16}
-            color={colors.textMuted}
-            aria-hidden={true}
-          />
+          <AppIcon name={showAdvanced ? 'chevron-up' : 'chevron-down'} size={IconSize.sm} color="textMuted" accessible={false} />
         </Pressable>
 
         {showAdvanced && (
@@ -543,12 +534,7 @@ function SmartSellSheet({
               { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder },
             ]}
           >
-            <Ionicons
-              name="information-circle-outline"
-              size={14}
-              color={colors.warningText}
-              aria-hidden={true}
-            />
+            <AppIcon name="information-circle-outline" size={IconSize.xs} color="warningText" accessible={false} />
             <Text style={[styles.previewText, { color: colors.textSecondary }]}>
               {policy.capability.kind === 'preview'
                 ? policy.capability.reason
@@ -652,7 +638,7 @@ function createStyles() {
       paddingHorizontal: Space.sm + 2,
       borderWidth: Stroke.hairline,
       borderRadius: Radius.md,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     rowLeft: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -721,7 +707,7 @@ function createSheetStyles(colors: ThemeColors) {
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,
       paddingHorizontal: Space.sm + 2,
-      minHeight: Control.hit + Space.sm },
+      minHeight: Control.row + Space.sm },
     inputPrefix: {
       fontSize: TypographyV2.priceList.size,
       fontFamily: TypographyV2.priceList.fontFamily,
@@ -845,7 +831,7 @@ function createSheetStyles(colors: ThemeColors) {
       paddingVertical: Space.sm + 4,
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: Control.hit + Space.sm },
+      minHeight: Control.row + Space.sm },
     doneBtnText: {
       fontSize: TypographyV2.bodyStrong.size,
       fontFamily: TypographyV2.bodyStrong.fontFamily,

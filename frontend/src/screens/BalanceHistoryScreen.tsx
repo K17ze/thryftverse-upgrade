@@ -284,7 +284,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center' },
   txInfo: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   txLabel: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

@@ -8,6 +8,7 @@ import React from 'react';
 import { View, Text, Pressable, type StyleProp, type ViewStyle } from 'react-native';
 import Reanimated, { type SharedValue, type AnimatedStyle } from 'react-native-reanimated';
 import type { ThemeColors } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { CreatorSlider } from '../../controls/CreatorSlider';
 import { AppIcon } from '../../../components/common/AppIcon';
@@ -20,6 +21,10 @@ interface CutoutPreviewControlsProps {
   canRefine: boolean;
   strokesCount: number;
   invert: boolean;
+  /** True while the guided edge-refinement pass is running. */
+  refining: boolean;
+  /** Whether guided edge refinement is available in this build. */
+  canRefineEdges: boolean;
   brushMode: BrushMode | null;
   featherPx: number;
   modeButtons: ModeButton[];
@@ -34,6 +39,7 @@ interface CutoutPreviewControlsProps {
   onInvertToggle: () => void;
   onModeSelect: (mode: ModeId) => void;
   onFeatherChange: (value: number) => void;
+  onRefineEdges: () => void;
 }
 
 export function CutoutPreviewControls({
@@ -41,6 +47,8 @@ export function CutoutPreviewControls({
   canRefine,
   strokesCount,
   invert,
+  refining,
+  canRefineEdges,
   brushMode,
   featherPx,
   modeButtons,
@@ -54,7 +62,9 @@ export function CutoutPreviewControls({
   onCompareOut,
   onInvertToggle,
   onModeSelect,
-  onFeatherChange }: CutoutPreviewControlsProps) {
+  onFeatherChange,
+  onRefineEdges }: CutoutPreviewControlsProps) {
+  const { t } = useAppTranslation('cutout');
   return (
     <>
       {/* ── Compare / reset / invert controls ── */}
@@ -70,8 +80,8 @@ export function CutoutPreviewControls({
               borderColor: colors.border,
               opacity: canRefine && strokesCount > 0 ? 1 : 0.4 },
           ]}
-          accessibilityLabel="Reset mask"
-          accessibilityHint="Clears all brush strokes and starts over"
+          accessibilityLabel={t('controls.reset')}
+          accessibilityHint={t('controls.resetHint')}
           accessibilityRole="button"
         >
           <AppIcon
@@ -87,7 +97,7 @@ export function CutoutPreviewControls({
               { color: colors.textSecondary },
             ]}
           >
-            Reset
+            {t('controls.reset')}
           </Text>
         </PressScale>
 
@@ -104,13 +114,13 @@ export function CutoutPreviewControls({
               borderColor: colors.border,
               opacity: canRefine ? 1 : 0.4 },
           ]}
-          accessibilityLabel="Hold to compare original"
-          accessibilityHint="Hold to show the original image"
+          accessibilityLabel={t('controls.compare')}
+          accessibilityHint={t('controls.compareHint')}
           accessibilityRole="button"
         >
           <AppIcon name="eye" size={IconSize.sm} color="textSecondary" opticalCenter={true} accessible={false} />
           <Text style={[styles.controlBtnLabel, { color: colors.textSecondary }]}>
-            Compare
+            {t('controls.compare')}
           </Text>
         </Pressable>
 
@@ -125,8 +135,8 @@ export function CutoutPreviewControls({
               borderColor: invert ? colors.brand : colors.border,
               opacity: canRefine ? 1 : 0.4 },
           ]}
-          accessibilityLabel="Invert mask"
-          accessibilityHint="Inverts the cutout mask"
+          accessibilityLabel={t('controls.invert')}
+          accessibilityHint={t('controls.invertHint')}
           accessibilityRole="button"
           accessibilityState={{ selected: invert }}
         >
@@ -143,7 +153,42 @@ export function CutoutPreviewControls({
               { color: invert ? colors.textInverse : colors.textSecondary },
             ]}
           >
-            Invert
+            {t('controls.invert')}
+          </Text>
+        </PressScale>
+
+        {/* Refine edges — guided re-fit of the mask boundary to the
+            source image's edges. Disabled until at least one stroke
+            exists; re-runnable while refining is not in flight. */}
+        <PressScale
+          onPress={onRefineEdges}
+          disabled={!canRefine || !canRefineEdges || strokesCount === 0 || refining}
+          style={[
+            styles.controlBtn,
+            {
+              backgroundColor: 'transparent',
+              borderColor: colors.border,
+              opacity: canRefine && canRefineEdges && strokesCount > 0 && !refining ? 1 : 0.4 },
+          ]}
+          accessibilityLabel={t('controls.refine')}
+          accessibilityHint={t('controls.refineHint')}
+          accessibilityRole="button"
+          accessibilityState={{ busy: refining }}
+        >
+          <AppIcon
+            name="color-filter-outline"
+            size={IconSize.sm}
+            color="textSecondary"
+            opticalCenter={true}
+            accessible={false}
+          />
+          <Text
+            style={[
+              styles.controlBtnLabel,
+              { color: colors.textSecondary },
+            ]}
+          >
+            {refining ? t('controls.refining') : t('controls.refine')}
           </Text>
         </PressScale>
       </View>
@@ -170,7 +215,7 @@ export function CutoutPreviewControls({
               } : undefined}
               style={styles.modeTab}
               accessibilityLabel={btn.label}
-              accessibilityHint="Switches to this mode"
+              accessibilityHint={t('controls.modeHint')}
               accessibilityRole="button"
               accessibilityState={{ selected }}
             >
@@ -199,7 +244,7 @@ export function CutoutPreviewControls({
       <View style={styles.sliderRow}>
         <View style={styles.sliderHeader}>
           <Text style={[styles.sliderLabel, { color: colors.textPrimary }]}>
-            Edge Softness
+            {t('controls.edgeSoftness')}
           </Text>
           <Text style={[styles.sliderValue, { color: colors.textMuted }]}>
             {featherPx}px
@@ -212,16 +257,16 @@ export function CutoutPreviewControls({
           step={1}
           onValueChange={onFeatherChange}
           onCommit={onFeatherChange}
-          accessibilityLabel="Edge softness"
-          accessibilityHint="Adjusts the edge softness"
+          accessibilityLabel={t('controls.edgeSoftness')}
+          accessibilityHint={t('controls.edgeSoftnessHint')}
         />
       </View>
 
       {/* ── Hint ── */}
       <Text style={[styles.hint, { color: colors.textMuted }]}>
         {brushMode
-          ? `Draw to ${brushMode === 'erase' ? 'erase' : 'keep'}.`
-          : 'Select a brush mode, then draw.'}
+          ? t(brushMode === 'erase' ? 'controls.drawToErase' : 'controls.drawToKeep')
+          : t('controls.selectMode')}
       </Text>
     </>
   );

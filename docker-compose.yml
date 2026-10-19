@@ -11,7 +11,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - thryftverse_pg_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-thryftverse} -d ${POSTGRES_DB:-thryftverse}"]
       interval: 5s
@@ -297,7 +297,7 @@ services:
     ports:
       - "7700:7700"
     volumes:
-      - meili_data:/meili_data
+      - thryftverse_meili_data:/meili_data
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://127.0.0.1:7700/health"]
       interval: 5s
@@ -337,7 +337,11 @@ services:
           memory: 512M
 
 volumes:
-  postgres_data:
+  # Canonical shared dev data — also mounted by backend/docker-compose.yml
+  # so both compose paths see ONE database (no silent dataset swaps).
+  thryftverse_pg_data:
+    external: true
+  thryftverse_meili_data:
+    external: true
   redis_data:
   minio_data:
-  meili_data:

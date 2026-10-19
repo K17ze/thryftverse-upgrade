@@ -5,7 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { NavigationContainerRefContext } from '@react-navigation/native';
 import type { NavigationState } from '@react-navigation/routers';
 import { RootStackParamList, ROOT_STACK_ROUTES } from './types';
-import { Radius } from '../theme/designTokens';
+import { Radius, HitSlop } from '../theme/designTokens';
 import { useStore } from '../store/useStore';
 import { useAppTheme } from '../theme/ThemeContext';
 import { isOnboardingComplete } from '../screens/OnboardingScreen';
@@ -287,7 +287,7 @@ export default function AppNavigator() {
       <Stack.Screen name="Trade" getComponent={() => require('../screens/TradeScreen').default} options={modalScreenOptions} />
       <Stack.Screen name="Portfolio" getComponent={() => require('../screens/PortfolioScreen').default} />
       <Stack.Screen name="MyBids" getComponent={() => require('../screens/MyBidsScreen').default} />
-      <Stack.Screen name="MyListings" getComponent={() => require('../screens/MyListingsScreen').default} />
+
       <Stack.Screen name="InventoryManagement" getComponent={() => require('../screens/InventoryManagementScreen').default} />
       <Stack.Screen name="SellerAnalytics" getComponent={() => require('../screens/SellerAnalyticsScreen').default} />
       <Stack.Screen name="SellerHub" getComponent={withScreenErrorBoundary(() => require('../screens/SellerHubScreen').default, 'SellerHub')} />
@@ -319,6 +319,7 @@ export default function AppNavigator() {
 
       {/* ── Social / Profile ── */}
       <Stack.Screen name="UserProfile" getComponent={withScreenErrorBoundary(() => require('../screens/UserProfileScreen').default, 'UserProfile')} />
+      <Stack.Screen name="UserProfileResolve" getComponent={withScreenErrorBoundary(() => require('../screens/UserProfileResolveScreen').default, 'UserProfileResolve')} />
       <Stack.Screen name="ConnectionList" getComponent={() => require('../screens/ConnectionListScreen').default} />
       <Stack.Screen name="LookDetail" getComponent={withScreenErrorBoundary(() => require('../screens/LookDetailScreen').default, 'LookDetail')} />
 
@@ -533,7 +534,7 @@ function CommandPaletteTrigger() {
   return (
     <Pressable
       onPress={open}
-      hitSlop={12}
+      hitSlop={HitSlop.around(22)}
       style={[triggerStyles.fab, { backgroundColor: colors.overlay }]}
       accessibilityRole="button"
       accessibilityLabel="Open command palette"

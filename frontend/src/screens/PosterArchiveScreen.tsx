@@ -13,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import { RootStackParamList } from '../navigation/types';
-import { Space, Radius, Typography, Control, Stroke, Elevation } from '../theme/designTokens';
+import { Space, Radius, Typography, Control, Stroke, Elevation, HitSlop } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -26,6 +26,8 @@ import { fetchPosterStoryArchive, deletePosterStory, fetchPosterHighlights } fro
 import type { PosterStory, PosterHighlight } from '../services/postersApi';
 import { CachedImage } from '../components/CachedImage';
 import { isVideoUrl } from '../utils/posterPhysics';
+import { isStoryLive } from '../utils/posterPlayback';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useStore } from '../store/useStore';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 
@@ -36,19 +38,19 @@ type Props = NativeStackScreenProps<RootStackParamList, 'PosterArchive'>;
  * Falls back to an absolute date ("Mar 4") for anything older than ~4 weeks,
  * matching Instagram's archive scannability.
  */
-function formatRelativeDate(iso: string): string {
+function formatRelativeDate(iso: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
   const then = new Date(iso).getTime();
   const now = Date.now();
   const diffMs = Math.max(0, now - then);
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return t('archive.justNow');
+  if (mins < 60) return t('archive.minutesAgo', { count: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return t('archive.hoursAgo', { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return t('archive.daysAgo', { count: days });
   const weeks = Math.floor(days / 7);
-  if (weeks < 5) return `${weeks}w ago`;
+  if (weeks < 5) return t('archive.weeksAgo', { count: weeks });
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
@@ -60,6 +62,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
   const CARD_H = CARD_W * (16 / 9);
   const styles = useMemo(() => createStyles(colors, CARD_W), [colors, CARD_W]);
   const { show } = useToast();
+  const { t } = useAppTranslation('poster');
   const haptic = useHaptic();
 
   const [stories, setStories] = useState<PosterStory[]>([]);
@@ -79,9 +82,13 @@ export default function PosterArchiveScreen({ navigation }: Props) {
   }>({ visible: false, title: '', message: '', onConfirm: () => {} });
   const currentUser = useStore((state) => state.currentUser);
 
+  // A story is "live" only while active AND unexpired — the archive
+  // endpoint returns expired stories under the archived bucket while their
+  // status column can still read 'active'.
   const filteredStories = useMemo(() => {
-    if (filter === 'active') return stories.filter((s) => s.status === 'active');
-    if (filter === 'archived') return stories.filter((s) => s.status !== 'active');
+    const now = Date.now();
+    if (filter === 'active') return stories.filter((s) => isStoryLive(s, now));
+    if (filter === 'archived') return stories.filter((s) => !isStoryLive(s, now));
     return stories;
   }, [stories, filter]);
 
@@ -96,7 +103,10 @@ export default function PosterArchiveScreen({ navigation }: Props) {
     });
   }, [filteredStories, searchQuery]);
 
-  const activeCount = useMemo(() => stories.filter((s) => s.status === 'active').length, [stories]);
+  const activeCount = useMemo(() => {
+    const now = Date.now();
+    return stories.filter((s) => isStoryLive(s, now)).length;
+  }, [stories]);
   const archivedCount = stories.length - activeCount;
 
   const loadArchive = useCallback(async (isRefresh = false) => {
@@ -112,12 +122,12 @@ export default function PosterArchiveScreen({ navigation }: Props) {
       setLoadError(false);
     } catch {
       setLoadError(true);
-      if (!isRefresh) show('Could not load archive', 'error');
+      if (!isRefresh) show(t('archive.loadFailed'), 'error');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [show, currentUser]);
+  }, [show, currentUser, t]);
 
   // Refetch on focus so newly published/archived posters appear without
   // requiring a manual pull-to-refresh. The poster AsyncStorage cache is
@@ -133,31 +143,35 @@ export default function PosterArchiveScreen({ navigation }: Props) {
     haptic.medium();
     setConfirmSheet({
       visible: true,
-      title: 'Delete story?',
-      message: 'This will permanently remove your poster story.',
-      confirmLabel: 'Delete',
+      title: t('archive.deleteTitle'),
+      message: t('archive.deleteMessage'),
+      confirmLabel: t('common:buttons.delete'),
       variant: 'danger',
       onConfirm: async () => {
         try {
           await deletePosterStory(storyId);
           setStories((prev) => prev.filter((s) => s.id !== storyId));
           haptic.success();
-          AccessibilityInfo.announceForAccessibility('Story deleted');
-          show('Story deleted', 'info');
+          AccessibilityInfo.announceForAccessibility(t('archive.storyDeleted'));
+          show(t('archive.storyDeleted'), 'info');
         } catch {
           haptic.error();
-          show('Failed to delete story', 'error');
+          show(t('archive.deleteFailed'), 'error');
         }
       } });
   };
 
   const renderItem = ({ item }: { item: PosterStory }) => {
     const firstFrame = item.frames[0];
-    const isActive = item.status === 'active';
+    const now = Date.now();
+    // Live = active AND unexpired. An active story past expiresAt reads
+    // "Expired", not a dishonest "0h left".
+    const isLive = isStoryLive(item, now);
     const expiresAt = new Date(item.expiresAt).getTime();
-    const isExpired = expiresAt <= Date.now();
-    const hoursLeft = Math.max(0, Math.ceil((expiresAt - Date.now()) / (60 * 60 * 1000)));
-    const viewCount = item.uniqueViewerCount ?? 0;
+    const hoursLeft = Math.max(0, Math.ceil((expiresAt - now) / (60 * 60 * 1000)));
+    // uniqueViewerCount is owner-only — the archive endpoint is owner-only
+    // so it's present, but we still never fabricate a number.
+    const viewCount = item.uniqueViewerCount;
 
     return (
       <AnimatedPressable
@@ -166,8 +180,11 @@ export default function PosterArchiveScreen({ navigation }: Props) {
         scaleValue={0.97}
         hapticFeedback="light"
         activeOpacity={0.85}
-        accessibilityLabel={`Story with ${item.totalFrameCount} frames${isActive ? ` (${hoursLeft}h left)` : ' (archived)'}, ${viewCount} views`}
-        accessibilityHint="Opens this story in the viewer"
+        accessibilityLabel={t('archive.cardA11y', {
+          frames: item.totalFrameCount,
+          status: isLive ? t('archive.hoursLeft', { count: hoursLeft }) : t('archive.archivedPill'),
+          views: viewCount ?? 0 })}
+        accessibilityHint={t('archive.cardHint')}
         accessibilityRole="button"
       >
         <View style={styles.cardMedia}>
@@ -181,22 +198,24 @@ export default function PosterArchiveScreen({ navigation }: Props) {
           ) : (
             <View style={[styles.cardPlaceholder, { backgroundColor: firstFrame?.backgroundColor ?? colors.surfaceAlt }]}>
               <Text style={styles.cardPlaceholderText} numberOfLines={2}>
-                {firstFrame?.caption || 'Text story'}
+                {firstFrame?.caption || t('archive.textStory')}
               </Text>
             </View>
           )}
           <View style={styles.cardOverlay}>
-            {isActive ? (
+            {isLive ? (
               <View style={[styles.statusPill, styles.statusActive]}>
-                <Text style={styles.statusText}>{hoursLeft}h left</Text>
+                <Text style={styles.statusText}>{t('archive.hoursLeft', { count: hoursLeft })}</Text>
               </View>
             ) : (
               <View style={[styles.statusPill, styles.statusArchived]}>
-                <Text style={styles.statusText}>Archived</Text>
+                <Text style={styles.statusText}>
+                  {item.status === 'active' ? t('archive.expiredPill') : t('archive.archivedPill')}
+                </Text>
               </View>
             )}
             <View style={styles.cardOverlayRight}>
-              {viewCount > 0 && (
+              {viewCount != null && (
                 <View style={styles.viewCountPill}>
                   <AppIcon name="eye-outline" size={IconSize.micro} color="scrimTextPrimary" accessible={false} />
                   <Text style={styles.viewCountText}>{viewCount}</Text>
@@ -213,7 +232,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
         </View>
         <View style={styles.cardFooter}>
           <Text style={styles.cardDate}>
-            {formatRelativeDate(item.createdAt)}
+            {formatRelativeDate(item.createdAt, t)}
           </Text>
           <AnimatedPressable
             onPress={() => handleDelete(item.id)}
@@ -221,10 +240,10 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             scaleValue={0.97}
             hapticFeedback="medium"
             activeOpacity={0.7}
-            hitSlop={8}
-            accessibilityLabel="Delete story"
+            hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+            accessibilityLabel={t('archive.deleteLabel')}
             accessibilityRole="button"
-            accessibilityHint="Deletes this archived story"
+            accessibilityHint={t('archive.deleteHint')}
           >
             <AppIcon name="trash-outline" size={IconSize.sm} color="textMuted" accessible={false} />
           </AnimatedPressable>
@@ -245,8 +264,8 @@ export default function PosterArchiveScreen({ navigation }: Props) {
         scaleValue={0.97}
         hapticFeedback="light"
         activeOpacity={0.85}
-        accessibilityLabel={`Highlight: ${item.title}, ${frameCount} frames`}
-        accessibilityHint="Opens this highlight in the viewer"
+        accessibilityLabel={t('archive.highlightA11y', { title: item.title, count: frameCount })}
+        accessibilityHint={t('archive.highlightHint')}
         accessibilityRole="button"
       >
         <View style={styles.cardMedia}>
@@ -265,7 +284,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
           <View style={styles.cardOverlay}>
             <View style={[styles.statusPill, styles.statusHighlight]}>
               <AppIcon name="bookmark-outline" size={IconSize.micro} color="scrimTextPrimary" accessible={false} />
-              <Text style={styles.statusText}>Highlight</Text>
+              <Text style={styles.statusText}>{t('archive.highlightPill')}</Text>
             </View>
             {frameCount > 1 && (
               <View style={styles.frameCountPill}>
@@ -295,13 +314,13 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             activeOpacity={0.7}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel="Back"
-            accessibilityHint="Returns to the previous screen"
+            accessibilityLabel={t('archive.backLabel')}
+            accessibilityHint={t('archive.backHint')}
             accessibilityRole="button"
           >
             <AppIcon name="chevron-back" size={IconSize.lg} color="textPrimary" accessible={false} />
           </AnimatedPressable>
-          <Text style={styles.topTitle}>Archive</Text>
+          <Text style={styles.topTitle}>{t('archive.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         {/* Skeleton grid — 6 cards in a 2-column grid */}
@@ -333,33 +352,33 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             activeOpacity={0.7}
             scaleValue={0.97}
             hapticFeedback="light"
-            accessibilityLabel="Back"
-            accessibilityHint="Returns to the previous screen"
+            accessibilityLabel={t('archive.backLabel')}
+            accessibilityHint={t('archive.backHint')}
             accessibilityRole="button"
           >
             <AppIcon name="chevron-back" size={IconSize.lg} color="textPrimary" accessible={false} />
           </AnimatedPressable>
-          <Text style={styles.topTitle}>Archive</Text>
+          <Text style={styles.topTitle}>{t('archive.title')}</Text>
           <View style={styles.iconBtn} />
         </View>
         <View style={styles.errorBody}>
           <View style={styles.errorIconWrap}>
             <AppIcon name="cloud-offline-outline" size={IconSize.hero} color="textMuted" accessible={false} />
           </View>
-          <Text style={styles.errorTitle}>Could not load archive</Text>
-          <Text style={styles.errorHint}>Check your connection and try again.</Text>
+          <Text style={styles.errorTitle}>{t('archive.loadFailed')}</Text>
+          <Text style={styles.errorHint}>{t('archive.loadFailedHint')}</Text>
           <AnimatedPressable
             onPress={() => loadArchive()}
             style={styles.retryBtn}
             activeOpacity={0.8}
             scaleValue={0.97}
             hapticFeedback="medium"
-            accessibilityLabel="Retry loading"
-            accessibilityHint="Reloads the archive"
+            accessibilityLabel={t('archive.retryLabel')}
+            accessibilityHint={t('archive.retryHint')}
             accessibilityRole="button"
           >
             <AppIcon name="refresh-outline" size={18} color="textInverse" accessible={false} />
-            <Text style={styles.retryBtnText}>Try again</Text>
+            <Text style={styles.retryBtnText}>{t('common:buttons.retry')}</Text>
           </AnimatedPressable>
         </View>
       </SafeAreaView>
@@ -377,30 +396,50 @@ export default function PosterArchiveScreen({ navigation }: Props) {
           activeOpacity={0.7}
           scaleValue={0.97}
           hapticFeedback="light"
-          accessibilityLabel="Back"
-          accessibilityHint="Returns to the previous screen"
+          accessibilityLabel={t('archive.backLabel')}
+          accessibilityHint={t('archive.backHint')}
           accessibilityRole="button"
         >
           <AppIcon name="chevron-back" size={IconSize.lg} color="textPrimary" accessible={false} />
         </AnimatedPressable>
-        <Text style={styles.topTitle}>My Poster Archive</Text>
-        <View style={styles.iconBtn} />
+        <Text style={styles.topTitle}>{t('archive.title')}</Text>
+        {/* Create-highlight entry — only meaningful on the highlights tab;
+            transparent hit target, no chrome (§4 icon grammar). */}
+        {filter === 'highlights' ? (
+          <AnimatedPressable
+            onPress={() => {
+              haptic.light();
+              navigation.navigate('CreatePosterHighlight', {});
+            }}
+            style={styles.iconBtn}
+            activeOpacity={0.7}
+            scaleValue={0.97}
+            hapticFeedback="light"
+            accessibilityLabel={t('archive.newHighlightA11y')}
+            accessibilityHint={t('archive.newHighlightHint')}
+            accessibilityRole="button"
+          >
+            <AppIcon name="add" size={IconSize.lg} color="textPrimary" accessible={false} />
+          </AnimatedPressable>
+        ) : (
+          <View style={styles.iconBtn} />
+        )}
       </View>
 
       {/* Filter segmented control — All / Active / Archived / Highlights */}
       <View style={styles.filterRow}>
         {([
-          { key: 'all', label: `All (${stories.length})` },
-          { key: 'active', label: `Active (${activeCount})` },
-          { key: 'archived', label: `Archived (${archivedCount})` },
-          { key: 'highlights', label: `Highlights (${highlights.length})` },
+          { key: 'all', label: t('archive.filterAll', { count: stories.length }) },
+          { key: 'active', label: t('archive.filterActive', { count: activeCount }) },
+          { key: 'archived', label: t('archive.filterArchived', { count: archivedCount }) },
+          { key: 'highlights', label: t('archive.filterHighlights', { count: highlights.length }) },
         ] as const).map((opt) => (
           <AnimatedPressable
             key={opt.key}
             onPress={() => {
               haptic.selection();
               setFilter(opt.key);
-              AccessibilityInfo.announceForAccessibility(`Showing ${opt.label}`);
+              AccessibilityInfo.announceForAccessibility(t('archive.showing', { filter: opt.label }));
             }}
             style={[styles.filterChip, filter === opt.key && styles.filterChipActive]}
             scaleValue={0.97}
@@ -425,10 +464,10 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Search stories"
+              placeholder={t('archive.searchPlaceholder')}
               placeholderTextColor={colors.textMuted}
               style={styles.searchInput}
-              accessibilityLabel="Search stories"
+              accessibilityLabel={t('archive.searchPlaceholder')}
               accessibilityRole="search"
             />
             {searchQuery.length > 0 && (
@@ -438,7 +477,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
                 activeOpacity={0.7}
                 scaleValue={0.9}
                 hapticFeedback="light"
-                accessibilityLabel="Clear search"
+                accessibilityLabel={t('archive.clearSearch')}
                 accessibilityRole="button"
               >
                 <AppIcon name="close-circle" size={18} color="textMuted" accessible={false} />
@@ -473,25 +512,13 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             </View>
             <Text style={styles.emptyTitle}>
               {searchQuery.trim().length > 0
-                ? `No stories match '${searchQuery.trim()}'`
-                : filter === 'active'
-                  ? 'No active stories'
-                  : filter === 'archived'
-                    ? 'No archived stories'
-                    : filter === 'highlights'
-                      ? 'No highlights yet'
-                      : 'No stories yet'}
+                ? t('archive.emptySearchTitle', { query: searchQuery.trim() })
+                : t(`archive.empty.${filter}.title`)}
             </Text>
             <Text style={styles.emptySubtitle}>
               {searchQuery.trim().length > 0
-                ? 'Try a different search term or clear the search.'
-                : filter === 'active'
-                  ? 'Your active stories will appear here while they are live.'
-                  : filter === 'archived'
-                    ? 'Archived stories will appear here after 24 hours.'
-                    : filter === 'highlights'
-                      ? 'Create highlights from your archived stories to pin them to your profile.'
-                      : 'Your published and archived stories will appear here.'}
+                ? t('archive.emptySearchSubtitle')
+                : t(`archive.empty.${filter}.subtitle`)}
             </Text>
           </View>
         }
@@ -504,7 +531,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
         onDismiss={() => setConfirmSheet((prev) => ({ ...prev, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common:buttons.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
       />

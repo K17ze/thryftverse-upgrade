@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, TextInput, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppButton } from '../ui/AppButton';
@@ -87,7 +87,7 @@ export function SellerResponseComposer({
             </View>
             <Pressable
               onPress={handleClose}
-              hitSlop={12}
+              hitSlop={HitSlop.around(22)}
               disabled={isSubmitting}
               accessibilityRole="button"
               accessibilityLabel="Close response composer"
@@ -180,13 +180,13 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.brandSubtle,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2 },
+    marginTop: Space.xxs },
   title: {
     fontSize: TypographyV2.sectionTitle.size,
     fontFamily: TypographyV2.sectionTitle.fontFamily,
     color: colors.textPrimary,
     letterSpacing: -0.3,
-    marginBottom: 2 },
+    marginBottom: Space.xxs },
   subtitle: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,

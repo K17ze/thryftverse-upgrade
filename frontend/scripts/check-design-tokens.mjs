@@ -48,25 +48,25 @@ const INLINE_PATTERNS = [
   {
     name: 'hardcoded-padding',
     regex: /padding(?:Horizontal|Vertical|Top|Bottom|Left|Right)?:\s*(\d{2,})\b/g,
-    tokenMap: { 4: 'Space.xs', 8: 'Space.sm', 16: 'Space.md', 24: 'Space.lg', 32: 'Space.xl', 48: 'Space.xxl' },
+    tokenMap: { 4: 'Space.xs', 8: 'Space.sm', 10: 'Space.smPlus', 12: 'Space.smMd', 16: 'Space.md', 20: 'Space.mdLg', 24: 'Space.lg', 32: 'Space.xl', 40: 'Space.xlXxl', 48: 'Space.xxl' },
     message: (val, token) => `Hardcoded padding ${val} — use ${token} instead`,
   },
   {
     name: 'hardcoded-margin',
     regex: /margin(?:Horizontal|Vertical|Top|Bottom|Left|Right)?:\s*(\d{2,})\b/g,
-    tokenMap: { 4: 'Space.xs', 8: 'Space.sm', 16: 'Space.md', 24: 'Space.lg', 32: 'Space.xl', 48: 'Space.xxl' },
+    tokenMap: { 4: 'Space.xs', 8: 'Space.sm', 10: 'Space.smPlus', 12: 'Space.smMd', 16: 'Space.md', 20: 'Space.mdLg', 24: 'Space.lg', 32: 'Space.xl', 40: 'Space.xlXxl', 48: 'Space.xxl' },
     message: (val, token) => `Hardcoded margin ${val} — use ${token} instead`,
   },
   {
     name: 'hardcoded-border-radius',
     regex: /borderRadius:\s*(\d{2,})\b/g,
-    tokenMap: { 4: 'Radius.sm', 8: 'Radius.md', 12: 'Radius.lg', 16: 'Radius.xl', 999: 'Radius.full' },
+    tokenMap: { 4: 'Radius.sm', 8: 'Radius.md', 10: 'Radius.plate', 12: 'Radius.lg', 16: 'Radius.xl', 18: 'Radius.rail', 20: 'Radius.chat', 24: 'Radius.sheet', 999: 'Radius.full' },
     message: (val, token) => `Hardcoded borderRadius ${val} — use ${token} instead`,
   },
   {
     name: 'hardcoded-gap',
     regex: /gap:\s*(\d{2,})\b/g,
-    tokenMap: { 4: 'Space.xs', 8: 'Space.sm', 16: 'Space.md', 24: 'Space.lg', 32: 'Space.xl' },
+    tokenMap: { 4: 'Space.xs', 8: 'Space.sm', 10: 'Space.smPlus', 12: 'Space.smMd', 16: 'Space.md', 20: 'Space.mdLg', 24: 'Space.lg', 32: 'Space.xl', 40: 'Space.xlXxl', 48: 'Space.xxl' },
     message: (val, token) => `Hardcoded gap ${val} — use ${token} instead`,
   },
 ];

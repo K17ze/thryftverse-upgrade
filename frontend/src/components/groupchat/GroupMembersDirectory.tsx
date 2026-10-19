@@ -13,7 +13,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { Caption } from '../ui/Text';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens';
+import { Control, FontFamily, Radius, Space, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { GroupInfoRow } from './GroupInfoRow';
 import { GroupMemberRow, type GroupMemberRole } from './GroupMemberRow';
@@ -107,7 +107,7 @@ export function GroupMembersDirectory({
             });
           }}
           style={styles.searchToggle}
-          hitSlop={8}
+          hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
           activeOpacity={0.7}
           scaleValue={0.92}
           hapticFeedback="light"
@@ -149,7 +149,7 @@ export function GroupMembersDirectory({
           {searchQuery.length > 0 ? (
             <Pressable
               onPress={() => setSearchQuery('')}
-              hitSlop={10}
+              hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 10, right: 10 }}
               accessibilityRole="button"
               accessibilityLabel="Clear member search"
             >
@@ -200,7 +200,7 @@ export function GroupMembersDirectory({
             <AnimatedPressable
               onPress={onCopyInvite}
               style={styles.inviteBtn}
-              hitSlop={4}
+              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 4, right: 4 }}
               activeOpacity={0.7}
               scaleValue={0.9}
               hapticFeedback="light"
@@ -212,7 +212,7 @@ export function GroupMembersDirectory({
             <AnimatedPressable
               onPress={onShareInvite}
               style={styles.inviteBtn}
-              hitSlop={4}
+              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 4, right: 4 }}
               activeOpacity={0.7}
               scaleValue={0.9}
               hapticFeedback="light"
@@ -224,7 +224,7 @@ export function GroupMembersDirectory({
             <AnimatedPressable
               onPress={onRevokeInvite}
               style={styles.inviteBtn}
-              hitSlop={4}
+              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 4, right: 4 }}
               activeOpacity={0.7}
               scaleValue={0.9}
               hapticFeedback="light"
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
   inviteTextCol: {
     flex: 1,
     marginRight: Space.sm,
-    gap: 2,
+    gap: Space.xxs,
     paddingVertical: Space.sm,
   },
   inviteLink: {

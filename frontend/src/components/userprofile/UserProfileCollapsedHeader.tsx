@@ -14,6 +14,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { PublicProfileViewer } from '../../services/profileApi';
 import { COVER_HEIGHT, COLLAPSED_BAR_HEIGHT } from '../../hooks/userprofile';
 
@@ -60,6 +61,7 @@ export function UserProfileCollapsedHeader({
 }: UserProfileCollapsedHeaderProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const BG = colors.background;
   const BORDER = colors.border;
   const MUTED = colors.textMuted;
@@ -88,7 +90,7 @@ export function UserProfileCollapsedHeader({
         style={styles.collapsedBackBtn}
         activeOpacity={0.85}
         onPress={onBack}
-        accessibilityLabel="Go back"
+        accessibilityLabel={t('states.goBackA11y')}
         accessibilityRole="button"
       >
         <Ionicons name="arrow-back" size={18} color={TEXT} />
@@ -120,10 +122,10 @@ export function UserProfileCollapsedHeader({
             activeOpacity={0.85}
             disabled={followPending || isBlocked}
             accessibilityRole="button"
-            accessibilityLabel={viewer.isFollowing ? 'Unfollow' : 'Follow'}
+            accessibilityLabel={viewer.isFollowing ? t('hero.unfollowSellerA11y') : t('hero.followSellerA11y')}
           >
             <Text style={[styles.collapsedFollowText, { color: TEXT }, viewer.isFollowing ? {} : [styles.collapsedFollowActiveText, { color: TEXT_INVERSE }]]}>
-              {viewer.isFollowing ? 'Following' : 'Follow'}
+              {viewer.isFollowing ? t('hero.following') : t('hero.follow')}
             </Text>
           </AnimatedPressable>
         ) : null}
@@ -132,7 +134,7 @@ export function UserProfileCollapsedHeader({
           onPress={onShare}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Share profile"
+          accessibilityLabel={t('states.shareProfileA11y')}
         >
           <Ionicons name="share-outline" size={16} color={TEXT} />
         </AnimatedPressable>
@@ -156,7 +158,7 @@ const styles = StyleSheet.create({
   collapsedAvatarInitials: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.bold },
   collapsedTitle: { fontSize: TypographyV2.priceList.size, fontFamily: FontFamily.semibold, letterSpacing: TypographyV2.priceList.letterSpacing - 0.1, flexShrink: 1 },
   collapsedRight: { flexDirection: 'row', alignItems: 'center', gap: Space.xs + 2 },
-  collapsedFollowBtn: { height: Control.hit, paddingHorizontal: Space.md + 2, borderRadius: RadiusRoleValue.sheetDialog, alignItems: 'center', justifyContent: 'center' },
+  collapsedFollowBtn: { height: Control.row, paddingHorizontal: Space.md + 2, borderRadius: RadiusRoleValue.contentBlock, alignItems: 'center', justifyContent: 'center' },
   collapsedFollowingBtn: { borderWidth: StyleSheet.hairlineWidth },
   collapsedFollowActiveBtn: {},
   collapsedFollowText: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.semibold },

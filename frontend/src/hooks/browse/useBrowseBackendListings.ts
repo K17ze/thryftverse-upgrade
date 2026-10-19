@@ -26,7 +26,12 @@ interface UseBrowseBackendListingsOptions {
   refreshTimerRef: MutableRefObject<ReturnType<typeof setTimeout> | null>;
 }
 
-const SORT_MAP: Record<string, 'newest' | 'price_asc' | 'price_desc' | 'most_liked' | 'ending_soon'> = {
+// Filter-sheet sort labels → GET /listings sort enum (backend
+// lib/listingSort.ts). 'Recommended' maps to the real `recommended` sort
+// (like_count DESC — the same semantic the client-side fallback applies),
+// not a silent 'newest' fallback.
+const SORT_MAP: Record<string, 'newest' | 'price_asc' | 'price_desc' | 'most_liked' | 'ending_soon' | 'recommended'> = {
+  Recommended: 'recommended',
   Newest: 'newest',
   'Price: Low to High': 'price_asc',
   'Price: High to Low': 'price_desc',
@@ -59,10 +64,20 @@ export function useBrowseBackendListings({
   const [backendError, setBackendError] = useState<string | null>(null);
   const [backendNextCursor, setBackendNextCursor] = useState<string | null>(null);
   const [backendLoadingMore, setBackendLoadingMore] = useState(false);
+  // Next-page failure is a distinct state from the first-page failure: a
+  // failed append on a populated grid surfaces an inline retry strip while
+  // the loaded items stay on screen (FRESH-03 grammar, same as search).
+  const [backendPageError, setBackendPageError] = useState<string | null>(null);
+  // Retry tick — bumping re-issues the identical first-page request (the
+  // fetch effect's deps are unchanged), so a failed filtered fetch is
+  // retryable without clearing the user's filters (FRESH-03 grammar).
+  const [backendRetryTick, setBackendRetryTick] = useState(0);
 
   // The active request params for pagination — mirrors the fetch effect's
   // serialization so a next-page request reuses the identical filter set.
   const requestParamsRef = useRef<Parameters<typeof fetchFilteredListings>[0] | null>(null);
+  const requestGenerationRef = useRef(0);
+  const pageRequestPendingRef = useRef(false);
 
   useEffect(() => {
     if (!isActiveContext) return;
@@ -77,12 +92,20 @@ export function useBrowseBackendListings({
   }, [categoryId, searchQuery, browseFilters.query, updateBrowseFilters, isActiveContext]);
 
   useEffect(() => {
+    const generation = ++requestGenerationRef.current;
+    pageRequestPendingRef.current = false;
+    setBackendLoadingMore(false);
     if (!isActiveContext) return;
+    // Every backend-capable dimension must participate — a price-only or
+    // query-only filter still routes through the catalogue so the narrowed
+    // result set comes from the server, not just the in-memory page.
     const hasBackendFilters =
       browseFilters.query.trim().length > 0 ||
       browseFilters.brands.length > 0 ||
       browseFilters.sizes.length > 0 ||
       browseFilters.condition !== 'Any' ||
+      browseFilters.priceMin != null ||
+      browseFilters.priceMax != null ||
       browseFilters.sort !== 'Recommended' ||
       (categoryId && categoryId !== 'search' && categoryId !== 'all');
 
@@ -90,12 +113,15 @@ export function useBrowseBackendListings({
       setBackendListings(null);
       setBackendNextCursor(null);
       requestParamsRef.current = null;
+      setBackendLoading(false);
+      setBackendError(null);
+      setBackendPageError(null);
       return;
     }
 
-    // GET /listings accepts a CSV `brands` param (ILIKE ANY match). Sizes
-    // still only support a single value — for multi-select sizes the client
-    // predicate in useBrowseListings narrows the returned page.
+    // GET /listings accepts CSV `brands` and `sizes` params (ILIKE ANY
+    // match), so every selected facet value is applied server-side before
+    // pagination — no sent dimension is re-narrowed on the client.
     const subcategoryToken =
       categoryId !== 'search' && categoryId !== 'all'
         ? getSubcategoryToken(categoryId, subcategoryId, title)
@@ -105,7 +131,7 @@ export function useBrowseBackendListings({
       category: categoryId !== 'search' && categoryId !== 'all' ? categoryId : undefined,
       subcategory: subcategoryToken || undefined,
       brands: browseFilters.brands.length > 0 ? browseFilters.brands : undefined,
-      size: browseFilters.sizes.length === 1 ? browseFilters.sizes[0] : undefined,
+      sizes: browseFilters.sizes.length > 0 ? browseFilters.sizes : undefined,
       condition: browseFilters.condition !== 'Any' ? browseFilters.condition : undefined,
       minPrice: browseFilters.priceMin ?? undefined,
       maxPrice: browseFilters.priceMax ?? undefined,
@@ -115,6 +141,7 @@ export function useBrowseBackendListings({
     let cancelled = false;
     setBackendLoading(true);
     setBackendError(null);
+    setBackendPageError(null);
 
     fetchFilteredListings(requestParams)
       .then((result) => {
@@ -132,11 +159,20 @@ export function useBrowseBackendListings({
 
     return () => {
       cancelled = true;
+      if (requestGenerationRef.current === generation) ++requestGenerationRef.current;
       if (refreshTimerRef.current) {
         clearTimeout(refreshTimerRef.current);
       }
     };
-  }, [browseFilters, categoryId, subcategoryId, title, isActiveContext]);
+    // `backendRetryTick` re-issues the identical request — the serialized
+    // params are rebuilt from the same browseFilters so retry is truthful.
+  }, [browseFilters, categoryId, subcategoryId, title, isActiveContext, backendRetryTick]);
+
+  // Re-issue the failed first-page request with the unchanged filter set.
+  const retryBackendListings = useCallback(() => {
+    setBackendError(null);
+    setBackendRetryTick((c) => c + 1);
+  }, []);
 
   // Next-page fetch — reuses the serialized params of the in-flight filter
   // set and appends deduped rows. A page-level failure keeps the loaded
@@ -144,11 +180,18 @@ export function useBrowseBackendListings({
   // the same page.
   const loadMoreBackendListings = useCallback(() => {
     const params = requestParamsRef.current;
-    if (!params || !backendNextCursor || backendLoading || backendLoadingMore) return;
-
+    if (!isActiveContext || !params || !backendNextCursor || backendLoading || pageRequestPendingRef.current) return;
+    const generation = requestGenerationRef.current;
+    pageRequestPendingRef.current = true;
     setBackendLoadingMore(true);
+    setBackendPageError(null);
     fetchFilteredListings({ ...params, cursor: backendNextCursor })
       .then((result) => {
+        if (requestGenerationRef.current !== generation) return;
+        if (result.error) {
+          setBackendPageError(friendlyBackendError(result.error));
+          return;
+        }
         setBackendListings((prev) => {
           const existing = new Set((prev ?? []).map((l) => l.id));
           const appended = result.listings.filter((l) => !existing.has(l.id));
@@ -156,9 +199,15 @@ export function useBrowseBackendListings({
         });
         setBackendNextCursor(result.nextCursor ?? null);
       })
-      .catch(() => undefined)
-      .finally(() => setBackendLoadingMore(false));
-  }, [backendNextCursor, backendLoading, backendLoadingMore]);
+      .catch((error) => {
+        if (requestGenerationRef.current === generation) setBackendPageError(friendlyBackendError(error));
+      })
+      .finally(() => {
+        if (requestGenerationRef.current !== generation) return;
+        pageRequestPendingRef.current = false;
+        setBackendLoadingMore(false);
+      });
+  }, [backendNextCursor, backendLoading, isActiveContext]);
 
   return {
     backendListings,
@@ -167,5 +216,7 @@ export function useBrowseBackendListings({
     backendNextCursor,
     backendHasMore: backendListings !== null && Boolean(backendNextCursor),
     backendLoadingMore,
-    loadMoreBackendListings };
+    backendPageError,
+    loadMoreBackendListings,
+    retryBackendListings };
 }

@@ -14,7 +14,7 @@ import { z } from 'zod';
 
 import { PROJECT_SCHEMA_VERSION } from './projectTypes';
 import type { ProjectPackage } from './projectTypes';
-import { migrateDocument, safeValidateDocument } from './composition';
+import { migrateDocument, parseCreatorDocument } from './composition';
 
 // ── Asset index schema ──────────────────────────────────────────────
 
@@ -75,12 +75,22 @@ export function validateProject(raw: unknown): ProjectPackage | null {
     );
     return null;
   }
-  const composition = safeValidateDocument(result.data.composition);
-  if (!composition.success || !composition.data) {
+  const composition = parseCreatorDocument(result.data.composition);
+  if (!composition.document) {
     console.warn('[ProjectStore] Invalid editable composition:', composition.error);
     return null;
   }
-  return { ...result.data, composition: migrateDocument(composition.data) } as ProjectPackage;
+  if (composition.status !== 'success') {
+    // A partial or newer-version document still opens — checkpoint
+    // recovery would roll the user back further than layer-level
+    // salvage does. The stored bytes are untouched; only the next
+    // save commits the lossy interpretation.
+    console.warn(
+      `[ProjectStore] Composition recovered as ${composition.status} ` +
+        `(dropped ${composition.droppedLayerCount} layers, ${composition.droppedPageCount} pages)`,
+    );
+  }
+  return { ...result.data, composition: migrateDocument(composition.document) } as ProjectPackage;
 }
 
 /**

@@ -12,7 +12,7 @@
 
 import React from 'react';
 import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import type { IoniconsGlyphName } from '../theme/iconTokens';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { Space } from '../theme/designTokens';
@@ -27,94 +27,87 @@ import {
   updateEmailPreferences,
   type EmailPreferences,
 } from '../services/accountApi';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EmailNotifications'>;
 
 interface CategoryConfig {
   key: keyof EmailPreferences;
-  label: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  /** i18n key under email.categories — same name as `key`. */
+  icon: IoniconsGlyphName;
   defaultEnabled: boolean;
   locked?: boolean;
 }
 
 interface CategoryGroup {
-  title: string;
+  /** i18n key under email.groups. */
+  titleKey: 'essential' | 'shopping' | 'coown' | 'marketing';
   categories: CategoryConfig[];
 }
 
 const GROUPS: CategoryGroup[] = [
   {
-    title: 'Essential',
+    titleKey: 'essential',
     categories: [
       {
         key: 'securityAlerts',
-        label: 'Security alerts',
         icon: 'lock-closed-outline',
         defaultEnabled: true,
         locked: true,
       },
       {
         key: 'orderUpdates',
-        label: 'Order updates',
         icon: 'bag',
         defaultEnabled: true,
       },
       {
         key: 'messageNotifications',
-        label: 'Messages',
         icon: 'mail',
         defaultEnabled: true,
       },
     ],
   },
   {
-    title: 'Shopping',
+    titleKey: 'shopping',
     categories: [
       {
         key: 'priceDropAlerts',
-        label: 'Price drops',
         icon: 'trending-down',
         defaultEnabled: true,
       },
       {
         key: 'newListingsFromFollowing',
-        label: 'New listings',
         icon: 'person-add',
         defaultEnabled: true,
       },
       {
         key: 'auctionAlerts',
-        label: 'Auction alerts',
         icon: 'trophy-outline',
         defaultEnabled: true,
       },
     ],
   },
   {
-    title: 'Co-Own',
+    titleKey: 'coown',
     categories: [
       {
         key: 'distributionNotices',
-        label: 'Distribution notices',
         icon: 'cash',
         defaultEnabled: true,
       },
       {
         key: 'corporateActionNotices',
-        label: 'Corporate actions',
         icon: 'briefcase',
         defaultEnabled: true,
       },
     ],
   },
   {
-    title: 'Marketing',
+    titleKey: 'marketing',
     categories: [
       {
         key: 'marketing',
-        label: 'Promotions',
         icon: 'megaphone-outline',
         defaultEnabled: false,
       },
@@ -124,6 +117,7 @@ const GROUPS: CategoryGroup[] = [
 
 export default function EmailNotificationsScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const haptic = useHaptic();
   const { show } = useToast();
@@ -140,12 +134,12 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
       const data = await fetchEmailPreferences();
       setPreferences(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load email preferences');
+      setError(err instanceof Error ? err.message : t('email.loadFailed'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   React.useEffect(() => {
     void load();
@@ -162,7 +156,7 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
     } catch {
       // Revert on failure
       setPreferences({ ...preferences, [category.key]: !value });
-      show('Failed to update email preference. Try again.', 'error');
+      show(t('email.updateFailed'), 'error');
     } finally {
       setUpdatingKeys((prev) => {
         const next = new Set(prev);
@@ -175,7 +169,7 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
   if (isLoading) {
     return (
       <FlagshipScreen
-        header={<FlagshipHeader title="Email notifications" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={t('email.title')} onBack={() => navigation.goBack()} />}
       >
         <FlagshipState variant="loading" />
       </FlagshipScreen>
@@ -184,7 +178,7 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Email notifications" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={t('email.title')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
@@ -205,8 +199,8 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
         {error && !preferences ? (
           <EmptyState
             icon="cloud-offline-outline"
-            title="Couldn't load preferences"
-            ctaLabel="Retry"
+            title={t('email.loadErrorTitle')}
+            ctaLabel={t('email.retry')}
             onCtaPress={() => {
               setIsLoading(true);
               void load();
@@ -214,13 +208,13 @@ export default function EmailNotificationsScreen({ navigation }: Props) {
           />
         ) : (
           GROUPS.map((group) => (
-            <SettingsSection key={group.title} title={group.title} noCard>
+            <SettingsSection key={group.titleKey} title={t(`email.groups.${group.titleKey}`)} noCard>
               {group.categories.map((category, idx) => (
                 <SettingsRow
                   key={category.key}
                   icon={category.icon}
-                  title={category.label}
-                  value={category.locked ? 'Always on' : undefined}
+                  title={t(`email.categories.${category.key}`)}
+                  value={category.locked ? t('email.alwaysOn') : undefined}
                   toggleValue={preferences?.[category.key] ?? category.defaultEnabled}
                   onToggle={(v) => handleToggle(category, v)}
                   disabled={updatingKeys.has(category.key) || category.locked}

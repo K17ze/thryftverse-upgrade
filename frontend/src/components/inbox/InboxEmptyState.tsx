@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { EmptyState } from '../EmptyState';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { RootStackParamList } from '../../navigation/types';
 import type { InboxSegment } from '../../hooks/inbox';
 
@@ -31,6 +32,7 @@ export function InboxEmptyState({
   onViewAll,
 }: InboxEmptyStateProps) {
   const navigation = useNavigation<NavT>();
+  const { t } = useAppTranslation('messaging');
 
   // A failed load with an empty list is an error state, not
   // "no conversations" — never let the two collapse together.
@@ -38,9 +40,9 @@ export function InboxEmptyState({
     return (
       <EmptyState
         icon="cloud-offline-outline"
-        title="Couldn't load messages"
-        subtitle={isOffline ? 'You are offline. Reconnect and retry.' : 'Check your connection or retry.'}
-        ctaLabel="Retry"
+        title={t('inbox.loadError')}
+        subtitle={isOffline ? t('inbox.loadErrorOffline') : t('inbox.loadErrorSub')}
+        ctaLabel={t('common.retry')}
         onCtaPress={() => void onRetry()}
       />
     );
@@ -49,9 +51,9 @@ export function InboxEmptyState({
     return (
       <EmptyState
         icon="chatbubbles-outline"
-        title="No conversations about this listing"
-        subtitle="When buyers message you about this item, their conversations will appear here."
-        ctaLabel="Show all"
+        title={t('inbox.noListingConversations')}
+        subtitle={t('inbox.noListingConversationsSub')}
+        ctaLabel={t('inbox.showAll')}
         onCtaPress={onShowAll}
       />
     );
@@ -60,9 +62,9 @@ export function InboxEmptyState({
     return (
       <EmptyState
         icon="search-outline"
-        title="No matching conversations"
-        subtitle="Try another keyword or filter."
-        ctaLabel="Clear search"
+        title={t('inbox.noMatches')}
+        subtitle={t('inbox.noMatchesSub')}
+        ctaLabel={t('inbox.clearSearch')}
         onCtaPress={onClearSearch}
       />
     );
@@ -72,9 +74,9 @@ export function InboxEmptyState({
       return (
         <EmptyState
           icon="mail-open-outline"
-          title="No unread messages"
-          subtitle="You're all caught up."
-          ctaLabel="View all"
+          title={t('inbox.noUnread')}
+          subtitle={t('inbox.noUnreadSub')}
+          ctaLabel={t('inbox.viewAll')}
           onCtaPress={onViewAll}
         />
       );
@@ -82,9 +84,9 @@ export function InboxEmptyState({
       return (
         <EmptyState
           icon="mail-unread-outline"
-          title="No message requests"
-          subtitle="Requests from people you don't follow will appear here."
-          ctaLabel="View all"
+          title={t('requests.noRequests')}
+          subtitle={t('requests.noRequestsSubtitle')}
+          ctaLabel={t('inbox.viewAll')}
           onCtaPress={onViewAll}
         />
       );
@@ -92,9 +94,9 @@ export function InboxEmptyState({
       return (
         <EmptyState
           icon="archive-outline"
-          title="No archived conversations"
-          subtitle="Archived chats will appear here."
-          ctaLabel="View all"
+          title={t('archived.noArchived')}
+          subtitle={t('archived.noArchivedSubtitle')}
+          ctaLabel={t('inbox.viewAll')}
           onCtaPress={onViewAll}
         />
       );
@@ -102,9 +104,9 @@ export function InboxEmptyState({
       return (
         <EmptyState
           icon="people-outline"
-          title="No groups yet"
-          subtitle="Create a group to chat with multiple people."
-          ctaLabel="Create group"
+          title={t('inbox.noGroups')}
+          subtitle={t('inbox.noGroupsSub')}
+          ctaLabel={t('inbox.createGroup')}
           onCtaPress={() => navigation.navigate('CreateGroupChat')}
         />
       );
@@ -112,9 +114,9 @@ export function InboxEmptyState({
       return (
         <EmptyState
           icon="cart-outline"
-          title="No buying conversations"
-          subtitle="When you message a seller about a listing, it'll appear here."
-          ctaLabel="Browse listings"
+          title={t('inbox.noBuying')}
+          subtitle={t('inbox.noBuyingSub')}
+          ctaLabel={t('newMessage.browseListings')}
           onCtaPress={() => navigation.navigate('MainTabs')}
         />
       );
@@ -122,9 +124,9 @@ export function InboxEmptyState({
       return (
         <EmptyState
           icon="pricetag-outline"
-          title="No selling conversations"
-          subtitle="When buyers message you about your listings, they'll appear here."
-          ctaLabel="View all"
+          title={t('inbox.noSelling')}
+          subtitle={t('inbox.noSellingSub')}
+          ctaLabel={t('inbox.viewAll')}
           onCtaPress={onViewAll}
         />
       );
@@ -132,9 +134,9 @@ export function InboxEmptyState({
       return (
         <EmptyState
           icon="chatbubbles-outline"
-          title="No conversations yet"
-          subtitle="Start chatting with a seller to see your messages here."
-          ctaLabel="Browse listings"
+          title={t('inbox.noConversations')}
+          subtitle={t('inbox.noConversationsSub')}
+          ctaLabel={t('newMessage.browseListings')}
           onCtaPress={() => navigation.navigate('MainTabs')}
         />
       );

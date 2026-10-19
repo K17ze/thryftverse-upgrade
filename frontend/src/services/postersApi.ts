@@ -112,6 +112,13 @@ export interface PosterFrame {
   posterUrl?: string | null;
   /** Progressive MP4 for save/share — use instead of mediaUrl for downloads. */
   downloadUrl?: string | null;
+  /** Decodable BlurHash placeholder for the frame media, when the bound
+   *  media asset produced one. Absent/null → no placeholder (fail-closed). */
+  blurhash?: string | null;
+  /** 20px blurred-JPEG data URI — placeholder fallback when no blurhash exists. */
+  lqip?: string | null;
+  /** Authored focal point of the frame media (unit-interval), when stored. */
+  focalPoint?: { x: number; y: number } | null;
   caption: string;
   mediaType: PosterMediaType;
   sortOrder: number;
@@ -800,8 +807,9 @@ export interface PosterTag {
   createdAt: string;
 }
 
+/** Matches GET /posters/:posterId/tags — the server returns `items`. */
 export interface PosterTagListResponse {
-  tags: PosterTag[];
+  items: PosterTag[];
 }
 
 export interface PosterTagCreateBody {

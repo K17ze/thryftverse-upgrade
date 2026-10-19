@@ -20,9 +20,10 @@ import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { useAnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { Scrim } from '../../../theme/designTokens';
+import { IconGrammar, Scrim } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 import { ContextToolRail } from '../../surfaces/ContextToolRail';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { ToolContext, ToolGroup } from '../../core/toolRegistry';
@@ -91,6 +92,7 @@ export function PosterToolRailDock({
   openSheet,
   haptic,
 }: PosterToolRailDockProps) {
+  const { t } = useAppTranslation('creator');
   return (
     <Reanimated.View style={[styles.bottomRailContainer, { paddingBottom: bottomInset }, chromeFadeStyle]} pointerEvents={isManipulating ? 'none' : 'auto'}>
       <LinearGradient
@@ -123,12 +125,12 @@ export function PosterToolRailDock({
         <PressScale
           onPress={() => { haptic.medium(); openSheet('publish'); }}
           style={[styles.bottomStoryPostBtn, { backgroundColor: colors.brand }]}
-          accessibilityLabel="Share story"
-          accessibilityHint="Opens publish sheet to share your story"
+          accessibilityLabel={t('composer.shareStory')}
+          accessibilityHint={t('composer.shareStoryHint')}
           scale={0.94}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="paper-plane" size={17} color={colors.textInverse} />
+          <Ionicons name="paper-plane" size={IconGrammar.standard} color={colors.textInverse} />
         </PressScale>
       </View>
     </Reanimated.View>

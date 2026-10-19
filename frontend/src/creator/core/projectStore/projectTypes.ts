@@ -121,12 +121,30 @@ export type ProjectIndexEntry = {
 /**
  * A single crash-journal entry, written before risky operations and cleared
  * after successful completion.
+ *
+ * When the entry carries an editable snapshot (`data`) it doubles as the
+ * recovery model — the fields below mirror Snapchat's `snap_editor_recovery`
+ * persistent bookkeeping:
+ *
+ * - `recoveryAttempts` is incremented before each restore attempt and
+ *   persists across launches, so a wedged model stops being offered once
+ *   `MAX_RECOVERY_ATTEMPTS` is reached ("Max recovery attempts reached").
+ * - `lastEditTime` is the epoch ms of the last user edit captured in the
+ *   model (the document's own `updatedAt`); entries older than
+ *   `RECOVERY_EXPIRY_MS` are discarded ("Recovery data is >24 hours old").
+ * - `hasUserEdit` records whether the session being journaled contained
+ *   user edits. A pristine session still writes the operation marker —
+ *   crash detection is about the write, not the content — but it is not
+ *   eligible for recovery (there is no user work to restore).
  */
 export type JournalEntry = {
   projectId: string;
   action: string;
   timestamp: number;
   data?: unknown;
+  recoveryAttempts?: number;
+  lastEditTime?: number;
+  hasUserEdit?: boolean;
 };
 
 // ── Legacy compatibility aliases ───────────────────────────────────

@@ -13,7 +13,7 @@ import {
   convertGbpToDisplayAmount } from '../../utils/currencyAuthoringFlows';
 import { useCurrencyContext } from '../../context/CurrencyContext';
 import { useToast } from '../../context/ToastContext';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface MakeOfferListingResult {
   listing: any;
@@ -47,6 +47,7 @@ export function useMakeOfferListing(params: {
 }): MakeOfferListingResult {
   const { itemId, price, isCounterOffer, previousOffer } = params;
   const { currencyCode, fxRates } = useCurrencyContext();
+  const { t } = useAppTranslation('offers');
   const { show } = useToast();
   const [offerPrice, setOfferPriceState] = useState('');
   const [listing, setListing] = useState<any>(null);
@@ -73,10 +74,10 @@ export function useMakeOfferListing(params: {
         if (!mounted) return;
         if (res.ok && res.listing) setListing(res.listing);
       })
-      .catch(() => { if (mounted) show(t('makeOffer.toast.couldNotLoadListing'), 'error'); })
+      .catch(() => { if (mounted) show(t('offers:make.toast.couldNotLoadListing'), 'error'); })
       .finally(() => { if (mounted) setIsLoading(false); });
     return () => { mounted = false; };
-  }, [itemId, show]);
+  }, [itemId, show, t]);
 
   // Live listing price wins over the navigation payload — the param can be
   // stale by minutes (price drop between PDP tap and sheet submit).

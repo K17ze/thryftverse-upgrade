@@ -1,9 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useMemo } from 'react';
+import { StatusBar, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { RouteProp, useIsFocused, useNavigation, useRoute, useScrollToTop } from '@react-navigation/native';
+import { RouteProp, useIsFocused, useRoute, useScrollToTop } from '@react-navigation/native';
 
 import { useAppTheme } from '../theme/ThemeContext';
+// Side-effect import: initializes i18next for this screen's namespaced copy.
+import '../i18n/i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { RootStackParamList } from '../navigation/types';
@@ -36,6 +39,7 @@ type BrowseRoute = RouteProp<RootStackParamList, 'Browse'>;
 
 export default function BrowseScreen() {
   const { colors, isDark } = useAppTheme();
+  const { t: browseT } = useAppTranslation('browse');
   const { width: windowWidth } = useWindowDimensions();
   const itemWidth = (windowWidth - 40 - GRID_SPACING) / 2;
   const {
@@ -46,7 +50,6 @@ export default function BrowseScreen() {
 
   const styles = useMemo(() => createBrowseStyles(colors, itemWidth), [colors, itemWidth]);
 
-  const navigation = useNavigation<any>();
   const route = useRoute<BrowseRoute>();
   const { title, categoryId, subcategoryId, searchQuery } = route.params || { title: 'Browse All', categoryId: 'search' };
   const browseFilters = useStore((state) => state.browseFilters);
@@ -72,8 +75,6 @@ export default function BrowseScreen() {
 
   // Sort dropdown + persisted sort preference
   const { sortMenuOpen, setSortMenuOpen, handleSortSelect } = useBrowseSortMenu(categoryId, searchQuery, browseContextKey);
-  // Measured bottom edge of the signal rail — anchors the sort-menu overlay.
-  const [sortMenuTop, setSortMenuTop] = useState(0);
 
   // Pull-to-refresh: shared scroll offset, scroll-to-top ref, refresh timer
   const { refreshing, scrollY, scrollRef, refreshTimerRef, handleRefresh } = useBrowseRefresh();
@@ -82,7 +83,7 @@ export default function BrowseScreen() {
 
   // Route query ↔ browseFilters sync + backend-filtered fetch (effect order
   // preserved: query-sync runs before the fetch effect, as before).
-  const { backendListings, backendLoading, backendError, backendHasMore, backendLoadingMore, loadMoreBackendListings } = useBrowseBackendListings({
+  const { backendListings, backendLoading, backendError, backendHasMore, backendLoadingMore, backendPageError, loadMoreBackendListings, retryBackendListings } = useBrowseBackendListings({
     categoryId,
     subcategoryId,
     title,
@@ -134,87 +135,73 @@ export default function BrowseScreen() {
         onToggleGridDensity={handleGridDensityChange}
       />
 
-      {/* The features this tab exists for, reachable from its front surface. */}
-      <BrowseExploreEntries styles={styles} colors={colors} />
+      <BrowseResults
+        scrollRef={scrollRef}
+        listHeaderComponent={<>
+          {/* The features this tab exists for, reachable from its front surface. */}
+          <BrowseExploreEntries styles={styles} colors={colors} />
 
-      <BrowseFilterBar
-        styles={styles}
-        colors={colors}
-        categoryId={categoryId}
-        subcategoryId={subcategoryId}
-        title={title}
-        browseFilters={browseFilters}
-        hasActiveFilters={hasActiveFilters}
-        sortMenuOpen={sortMenuOpen}
-        onToggleSortMenu={() => setSortMenuOpen((v) => !v)}
-        saveSearchLabel={saveSearchLabel}
-        isCurrentSaved={isCurrentSaved}
-        onSaveSearch={handleSaveSearch}
-        updateBrowseFilters={updateBrowseFilters}
-      />
-
-      {/* Dynamic Algorithmic Signal Rail for Current Browse Context —
-          measured so the sort-menu overlay can anchor directly below it
-          without reflowing the grid. */}
-      <View onLayout={(e) => setSortMenuTop(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-        <BrowseSignalRail
-          styles={styles}
-          signals={browseSignals}
-          activeSignal={activeBrowseSignal}
-          onSelectSignal={selectBrowseSignal}
-        />
-      </View>
-
-      {sortMenuOpen ? (
-        <View
-          style={[styles.sortMenuOverlay, { top: sortMenuTop }]}
-          pointerEvents="box-none"
-        >
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setSortMenuOpen(false)}
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss sort menu"
-          />
-          <BrowseSortMenu
+          <BrowseFilterBar
             styles={styles}
             colors={colors}
             categoryId={categoryId}
-            searchQuery={searchQuery}
-            activeSort={browseFilters.sort}
-            onSelect={handleSortSelect}
+            subcategoryId={subcategoryId}
+            title={title}
+            browseFilters={browseFilters}
+            hasActiveFilters={hasActiveFilters}
+            sortMenuOpen={sortMenuOpen}
+            onToggleSortMenu={() => setSortMenuOpen((v) => !v)}
+            saveSearchLabel={saveSearchLabel}
+            isCurrentSaved={isCurrentSaved}
+            onSaveSearch={handleSaveSearch}
+            updateBrowseFilters={updateBrowseFilters}
           />
-        </View>
-      ) : null}
 
-      {hasActiveFilters || browseFilters.query.trim().length > 0 ? (
-        <BrowseActiveFilterBadges
-          styles={styles}
-          colors={colors}
-          browseFilters={browseFilters}
-          updateBrowseFilters={updateBrowseFilters}
-          onClearAll={handleClearFilters}
-        />
-      ) : null}
+          <BrowseSignalRail
+            styles={styles}
+            signals={browseSignals}
+            activeSignal={activeBrowseSignal}
+            onSelectSignal={selectBrowseSignal}
+          />
+          {sortMenuOpen ? (
+            <BrowseSortMenu styles={styles} colors={colors} categoryId={categoryId}
+              searchQuery={searchQuery} activeSort={browseFilters.sort} onSelect={handleSortSelect} />
+          ) : null}
 
-      {lastError ? (
-        <SyncRetryBanner
-          message="Live browse sync is unavailable. Showing cached listings."
-          onRetry={() => void refreshListings()}
-          isRetrying={isSyncing}
-          telemetryContext="browse_sync"
-          containerStyle={styles.syncRetryBanner}
-        />
-      ) : null}
+          {hasActiveFilters || browseFilters.query.trim().length > 0 ? (
+            <BrowseActiveFilterBadges
+              styles={styles}
+              colors={colors}
+              browseFilters={browseFilters}
+              updateBrowseFilters={updateBrowseFilters}
+              onClearAll={handleClearFilters}
+              // The route-seeded query is a real filter dimension — its chip
+              // removes exactly it, leaving the other applied facets in place.
+              onRemoveQuery={() => updateBrowseFilters({ query: '' })}
+            />
+          ) : null}
 
-      <OfflineBanner onRetry={() => void refreshListings()} />
+          {lastError ? (
+            <SyncRetryBanner
+              message={browseT('sync.delayed')}
+              onRetry={() => void refreshListings()}
+              isRetrying={isSyncing}
+              telemetryContext="browse_sync"
+              containerStyle={styles.syncRetryBanner}
+            />
+          ) : null}
 
-      <BrowseResults
+          <OfflineBanner onRetry={() => void refreshListings()} />
+
+        </>}
         styles={styles}
         colors={colors}
         scrollY={scrollY}
         refreshing={refreshing}
-        onRefresh={() => void handleRefresh()}
+        onRefresh={() => {
+          if (gridOnCursorPath) retryBackendListings();
+          void handleRefresh();
+        }}
         backendLoading={backendLoading}
         showSkeleton={showBrowseLoadingSkeleton}
         backendError={backendError}
@@ -225,12 +212,15 @@ export default function BrowseScreen() {
         gridDensity={gridDensity}
         onClearFilters={handleClearFilters}
         onRetryListings={() => void refreshListings()}
+        onRetryBackend={retryBackendListings}
         onItemSaveToggle={handleQuickSave}
         onItemSaveLongPress={handleSaveLongPress}
         isItemSaved={isSavedProduct}
         onEndReached={handleEndReached}
         isLoadingMore={gridIsLoadingMore}
         hasMore={gridHasMore}
+        pageError={backendPageError}
+        onRetryPage={loadMoreBackendListings}
       />
 
       {/* ── Save-to-collection picker — long-press a tile bookmark ── */}

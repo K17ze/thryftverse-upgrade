@@ -82,7 +82,7 @@ export function FlagshipNavigationRow({
   accessibilityLabel,
   accessibilityHint,
   children,
-  minHeight = Control.hit,
+  minHeight = Control.row,
   style }: FlagshipNavigationRowProps) {
   const { colors } = useAppTheme();
   const isTappable = !!onPress && !disabled;

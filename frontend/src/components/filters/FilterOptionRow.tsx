@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createFilterStyles } from './filterStyles';
@@ -21,6 +22,11 @@ interface Props {
   showLeadingDivider?: boolean;
   /** Quiet leading marker (e.g. the saved-size star). */
   marker?: React.ReactNode;
+  /** Dynamic facet count — the eBay refinement panel's right-aligned
+   *  Caption1 result count on each option (text_result_count). Rendered as
+   *  quiet trailing meta "(n)" before the selection indicator; only shown
+   *  when > 0 so unrepresented facet values stay clean. */
+  count?: number;
   accessibilityLabel?: string;
   accessibilityHint?: string;
 }
@@ -40,6 +46,7 @@ function FilterOptionRowBase({
   showDivider = true,
   showLeadingDivider = false,
   marker,
+  count,
   accessibilityLabel,
   accessibilityHint }: Props) {
   const { colors } = useAppTheme();
@@ -68,17 +75,22 @@ function FilterOptionRowBase({
       >
         {label}
       </Text>
+      {count != null && count > 0 ? (
+        <Text style={styles.optionCount} accessibilityElementsHidden>
+          ({count.toLocaleString()})
+        </Text>
+      ) : null}
       {role === 'radio' ? (
         // Fixed slot so the label never reflows when the check toggles.
         <View style={styles.optionCheckSlot}>
           {selected ? (
-            <Ionicons name="checkmark" size={18} color={colors.brand} aria-hidden={true} />
+            <AppIcon name="checkmark" size={IconSize.md} color="brand" accessible={false} />
           ) : null}
         </View>
       ) : (
         <View style={[styles.optionCheckbox, selected && styles.optionCheckboxSelected]}>
           {selected ? (
-            <Ionicons name="checkmark" size={14} color={colors.brand} aria-hidden={true} />
+            <AppIcon name="checkmark" size={IconSize.xs} color="brand" accessible={false} />
           ) : null}
         </View>
       )}

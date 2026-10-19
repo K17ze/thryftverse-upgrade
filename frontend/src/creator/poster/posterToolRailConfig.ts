@@ -25,7 +25,9 @@ import type { ToastType } from '../../context/ToastContext';
 import type {
   ToolGroup,
   ToolDefinition,
+  ToolContext,
 } from '../core/toolRegistry';
+import type { CreatorToolRailLane } from '../plugins/CreatorToolPlugin';
 import { TEXT_STYLE_PRESETS } from '../tools/text/textStylePresets';
 import type { ActiveSheet } from './useActiveSheet';
 import type { AssetPickerMode } from '../surfaces/CreatorAssetPicker';
@@ -145,6 +147,14 @@ export interface BuildPosterToolRailInput {
   handleMultiDelete: () => void;
   /** Aligns all selected layers to the selection bounding box. */
   handleMultiAlign: (alignment: 'center' | 'middle') => void;
+
+  /**
+   * D1 — resolves tool-plugin slot contributions for a context + lane.
+   * Supplied by usePosterToolRail, backed by the CreatorToolRegistry.
+   * Optional: when absent the builder produces the authored tool set
+   * with no plugin items (tests, non-poster hosts).
+   */
+  resolveSlotItems?: (context: ToolContext, lane: CreatorToolRailLane) => ToolDefinition[];
 }
 
 // ── Config builder ───────────────────────────────────────────────────
@@ -166,11 +176,9 @@ export function buildPosterToolRail({
   navigation,
   pageCount,
   cutoutSupported,
-  showSafeZone,
   bottomSurface,
   onEntryTypeChange,
   setShowPreview,
-  setShowSafeZone,
   setShowTemplates,
   setSelectedClipId,
   setUserRequestedTimeline,
@@ -196,6 +204,7 @@ export function buildPosterToolRail({
   handleMultiBack,
   handleMultiDelete,
   handleMultiAlign,
+  resolveSlotItems,
 }: BuildPosterToolRailInput): ToolGroup[] {
   const mk = (
     id: string,
@@ -219,13 +228,25 @@ export function buildPosterToolRail({
     capabilityId,
   });
 
+  // Plugin slot contributions resolved through the registry (D1). When
+  // no resolver is supplied the groups are the authored set only.
+  const pluginItems = (context: ToolContext, lane: CreatorToolRailLane): ToolDefinition[] =>
+    resolveSlotItems?.(context, lane) ?? [];
+
   // Overflow tools shared across contexts (Layers, Preview, Safe Zone,
   // Templates, Moodboard, Drafts, Settings, Add Frame)
-  const sharedOverflow: ToolDefinition[] = [
+  //
+  // D1: safe-zone is no longer an inline mk(...) — it is contributed by
+  // safeZoneToolPlugin through the registry. Plugin overflow items are
+  // spliced at safe-zone's original position (between Preview and
+  // Templates) so the "More" menu order is unchanged by the migration.
+  // The function is per-context because availability is resolved
+  // against the group's own context.
+  const sharedOverflow = (context: ToolContext): ToolDefinition[] => [
     mk('transitions', 'Transitions', 'swap-horizontal-outline', () => { haptic.light(); openSheet('transitions'); }, 'Transitions', 'Opens the transition picker for the current frame'),
     mk('layers', 'Layers', 'layers-outline', () => { openSheet('layers'); }, 'Layers', 'Opens the layers panel', 'layers'),
     mk('preview', 'Preview', 'eye-outline', () => { setShowPreview(true); }, 'Preview', 'Previews the story'),
-    mk('safe-zone', 'Safe Zone', 'scan-outline', () => { setShowSafeZone((p) => !p); }, 'Safe Zone', 'Toggles the safe zone overlay', 'safe-zone', showSafeZone),
+    ...pluginItems(context, 'overflow'),
     mk('templates', 'Templates', 'grid-outline', () => { setShowTemplates(true); }, 'Templates', 'Opens the template browser'),
     mk('moodboard', 'Moodboard', 'albums-outline', () => { onEntryTypeChange('moodboard'); }, 'Moodboard Studio', 'Switch to Moodboard Studio'),
     mk('drafts', 'Drafts', 'document-text-outline', () => { navigation.navigate('CreatorDraftList'); }, 'Drafts', 'Opens saved drafts'),
@@ -270,7 +291,7 @@ export function buildPosterToolRail({
       mk('shape', 'Shape', 'shapes-outline', () => setPickerMode('shape'), 'Add shape', 'Opens the shape picker', undefined, undefined, 'layerDecorative'),
       mk('timeline', 'Timeline', 'film-outline', handleTimelineToggle, 'Timeline', 'Expands the timeline for editing clip timing and overlays', undefined, bottomSurface === 'timeline'),
       ...addFrameOverflow,
-      ...sharedOverflow,
+      ...sharedOverflow('poster-photo-default'),
     ],
   };
 
@@ -292,7 +313,7 @@ export function buildPosterToolRail({
       mk('music', 'Music', 'musical-notes-outline', () => setPickerMode('music'), 'Add music', 'Opens the music picker', undefined, undefined, 'stickerMusic'),
       mk('shape', 'Shape', 'shapes-outline', () => setPickerMode('shape'), 'Add shape', 'Opens the shape picker', undefined, undefined, 'layerDecorative'),
       ...addFrameOverflow,
-      ...sharedOverflow,
+      ...sharedOverflow('poster-video-default'),
     ],
   };
 
@@ -364,7 +385,7 @@ export function buildPosterToolRail({
         mk('duplicate', 'Duplicate', 'copy-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, 'Duplicate', 'Duplicates the layer'),
         mk('delete', 'Delete', 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, 'Delete', 'Deletes the layer'),
       ] : []),
-      ...sharedOverflow,
+      ...sharedOverflow('poster-media-selected'),
     ],
   };
 
@@ -415,7 +436,7 @@ export function buildPosterToolRail({
       mk('back', 'Back', 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, 'Send backward', 'Sends the layer backward'),
       mk('duplicate', 'Duplicate', 'copy-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, 'Duplicate', 'Duplicates the layer'),
       mk('delete', 'Delete', 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, 'Delete', 'Deletes the layer'),
-      ...sharedOverflow,
+      ...sharedOverflow('poster-text-selected'),
     ],
   };
 
@@ -435,7 +456,7 @@ export function buildPosterToolRail({
       mk('back', 'Back', 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, 'Send backward', 'Sends the layer backward'),
       mk('duplicate', 'Duplicate', 'copy-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, 'Duplicate', 'Duplicates the layer'),
       mk('delete', 'Delete', 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, 'Delete', 'Deletes the layer'),
-      ...sharedOverflow,
+      ...sharedOverflow('poster-sticker-selected'),
     ],
   };
 
@@ -460,7 +481,7 @@ export function buildPosterToolRail({
       mk('back', 'Back', 'arrow-down', () => { if (selectedLayer) handleReorderLayer(selectedLayer.id, 'backward'); }, 'Send backward', 'Sends the layer backward'),
       mk('duplicate', 'Duplicate', 'copy-outline', () => { if (selectedLayer) handleDuplicateLayer(selectedLayer.id); }, 'Duplicate', 'Duplicates the layer'),
       mk('delete', 'Delete', 'trash-outline', () => { if (selectedLayer) handleDeleteLayer(selectedLayer.id); }, 'Delete', 'Deletes the layer'),
-      ...sharedOverflow,
+      ...sharedOverflow('poster-product-selected'),
     ],
   };
 

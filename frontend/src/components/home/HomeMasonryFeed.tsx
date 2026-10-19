@@ -1,41 +1,23 @@
 import React from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, Pressable, StyleSheet, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import Reanimated, {
   useAnimatedStyle,
   type SharedValue } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Space, Control, GlyphShadow } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { HomeDiscoveryCard } from '../discover/HomeDiscoveryCard';
 import type { HomeDiscoveryItemVM } from '../../presentation/homeDiscoveryViewModel';
 import { HomeLookBreak } from './HomeLookBreak';
 
-/**
- * Look feed marker — an authored interruption rail of Looks interspersed
- * into the product grid based on real content semantics (not a flat list).
- * Carries the resolved Look thumbnails so the FlashList can render the rail
- * inline without re-fetching.
- */
-export interface LookFeedMarker {
-  id: string;
-  type: 'looks';
-  looks: Array<{
-    id: string;
-    mediaUri: string;
-    title?: string;
-    sellerUsername?: string;
-    sellerAvatar?: string;
-    taggedCount?: number;
-  }>;
-}
-
-export type FeedDataItem = HomeDiscoveryItemVM | LookFeedMarker;
-
-export function isLookMarker(item: FeedDataItem): item is LookFeedMarker {
-  return (item as LookFeedMarker).type === 'looks';
-}
+import { isLookMarker, isSupportMarker, type FeedDataItem } from '../../presentation/homeFeedComposition';
+export { isLookMarker, isSupportMarker } from '../../presentation/homeFeedComposition';
+export type { FeedDataItem, LookFeedMarker } from '../../presentation/homeFeedComposition';
 
 export function extractFeedImageUri(item: FeedDataItem): string | null {
+  if (isSupportMarker(item)) return null;
   if (isLookMarker(item)) {
     return item.looks[0]?.mediaUri ?? null;
   }
@@ -65,6 +47,7 @@ export interface HomeMasonryFeedProps {
   onEndReachedThreshold?: number;
   ListHeaderComponent?: React.ReactNode;
   ListFooterComponent?: React.ReactNode;
+  supportingContent?: React.ReactNode;
   refreshControl?: React.ReactNode;
   gridTileWidth: number;
   windowWidth: number;
@@ -72,6 +55,8 @@ export interface HomeMasonryFeedProps {
   formatPrice: (...args: any[]) => string;
   onTilePress: (routeId: string | undefined) => void;
   onTileLongPress: (item: HomeDiscoveryItemVM) => void;
+  /** In-cell hide affordance — opens the hide-reason sheet for this tile. */
+  onHideTile: (item: HomeDiscoveryItemVM) => void;
   activePlaybackIndex: number;
 }
 
@@ -87,22 +72,25 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   onEndReachedThreshold = 0.5,
   ListHeaderComponent,
   ListFooterComponent,
+  supportingContent,
   refreshControl,
   gridTileWidth,
   windowWidth,
   formatPrice,
   onTilePress,
   onTileLongPress,
+  onHideTile,
   activePlaybackIndex }, ref) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('feed');
 
   const feedOpacityStyle = useAnimatedStyle(() => ({
     opacity: feedOpacity.value }));
 
   // FlashList v2 performance: getItemType for heterogeneous row recycling.
   const getItemType = React.useCallback(
-    (item: FeedDataItem) => (isLookMarker(item) ? 'looks' : 'listing'),
+    (item: FeedDataItem) => (isLookMarker(item) ? 'looks' : isSupportMarker(item) ? 'support' : 'listing'),
     [],
   );
 
@@ -110,6 +98,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
   // all visible items on every parent state change.
   const renderFeedItem = React.useCallback(
     ({ item, index }: { item: FeedDataItem; index: number }) => {
+      if (isSupportMarker(item)) return <View style={{ width: windowWidth - Space.sm * 2 }}>{supportingContent}</View>;
       if (isLookMarker(item)) {
         return <HomeLookBreak looks={item.looks} windowWidth={windowWidth} />;
       }
@@ -128,10 +117,27 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
             onLongPress={onTileLongPress}
             shouldPlay={activePlaybackIndex === index}
           />
+          {/* In-cell hide affordance — 44pt transparent target (the same
+              idiom as the card's save glyph), 20pt glyph mirrored to the
+              top-left corner so it never collides with it. */}
+          <Pressable
+            style={styles.hideButton}
+            onPress={() => onHideTile(item)}
+            accessibilityRole="button"
+            accessibilityLabel={t('hide.affordance')}
+            accessibilityHint={t('hide.affordanceHint')}
+          >
+            <AppIcon
+              name="more"
+              size="md"
+              color="scrimTextPrimary"
+              glyphStyle={styles.hideGlyph}
+            />
+          </Pressable>
         </View>
       );
     },
-    [gridTileWidth, windowWidth, formatPrice, onTilePress, onTileLongPress, activePlaybackIndex, styles.flashListItem],
+    [supportingContent, gridTileWidth, windowWidth, formatPrice, onTilePress, onTileLongPress, onHideTile, activePlaybackIndex, styles, t],
   );
 
   return (
@@ -154,7 +160,7 @@ export const HomeMasonryFeed = React.forwardRef<any, HomeMasonryFeedProps>(funct
         renderItem={renderFeedItem}
         overrideItemLayout={(layout: { span?: number }, item: FeedDataItem) => {
           // Featured tiles and looks rail span both columns
-          if (isLookMarker(item)) {
+          if (isLookMarker(item) || isSupportMarker(item)) {
             layout.span = 2;
           } else {
             layout.span = item.featured ? 2 : 1;
@@ -174,4 +180,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   flashListItem: {
     paddingHorizontal: Space.xs,
     paddingBottom: GRID_GAP },
+  // Mirrors HomeDiscoveryCard.saveButton — transparent 44pt target, no
+  // visible chrome; the glyph's legibility over media comes from the
+  // shared GlyphShadow treatment.
+  hideButton: {
+    position: 'absolute',
+    top: Space.xs,
+    left: Space.xs,
+    width: Control.hit,
+    height: Control.hit,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+    zIndex: 5 },
+  hideGlyph: {
+    ...GlyphShadow.glyph,
+    textShadowColor: colors.shadow },
 });

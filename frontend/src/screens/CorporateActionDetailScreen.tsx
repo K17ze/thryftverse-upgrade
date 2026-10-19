@@ -18,7 +18,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
 import { RouteProp, useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -274,6 +274,13 @@ export default function CorporateActionDetailScreen() {
   const deadlineMs = votingDeadline ? Date.parse(votingDeadline) : null;
   const deadlinePassed = deadlineMs != null && Number.isFinite(deadlineMs) && deadlineMs <= Date.now();
   const voteOpen = displayStatus === 'open' && !deadlinePassed;
+  // Deadline honesty: the server leaves status 'open' after the ballot
+  // deadline passes (nothing auto-transitions it). Showing an "Open" chip
+  // next to a "Voting closed" note contradicts itself on one surface —
+  // derive the chip from the effective state, not the raw field.
+  const chipStatus = isGovernanceAction && displayStatus === 'open' && deadlinePassed
+    ? 'closed'
+    : displayStatus;
   const eligibility = votes?.eligibility ?? null;
   const myVote = votes?.myVote ?? null;
   const totalVotingPower = votes?.totalVotingPower ?? 0;
@@ -303,15 +310,15 @@ export default function CorporateActionDetailScreen() {
     <View
       style={[
         styles.statusChip,
-        { backgroundColor: displayStatus === 'open' ? colors.successSubtle : colors.surfaceAlt },
+        { backgroundColor: chipStatus === 'open' ? colors.successSubtle : colors.surfaceAlt },
       ]}
-      accessibilityLabel={`Status: ${statusLabel(displayStatus)}`}
+      accessibilityLabel={`Status: ${statusLabel(chipStatus)}`}
     >
       <Text
         maxFontSizeMultiplier={1.4}
-        style={[styles.statusChipText, { color: displayStatus === 'open' ? colors.successText : colors.textSecondary }]}
+        style={[styles.statusChipText, { color: chipStatus === 'open' ? colors.successText : colors.textSecondary }]}
       >
-        {statusLabel(displayStatus)}
+        {statusLabel(chipStatus)}
       </Text>
     </View>
   );
@@ -472,11 +479,11 @@ export default function CorporateActionDetailScreen() {
                 accessibilityRole="link"
                 accessibilityLabel={`Open document: ${doc.title}`}
               >
-                <Ionicons name="document-text-outline" size={20} color={colors.textSecondary} />
+                <AppIcon name="document-text-outline" size="md" color="textSecondary" />
                 <Text maxFontSizeMultiplier={1.5} style={[styles.docTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                   {doc.title}
                 </Text>
-                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                <AppIcon name="chevron-forward" size="sm" color="textMuted" />
               </Pressable>
             ))}
           </View>
@@ -542,7 +549,7 @@ export default function CorporateActionDetailScreen() {
             {/* My vote / eligibility / closed notes — honest states. */}
             {myVote && (
               <View style={[styles.note, { backgroundColor: colors.successSubtle }]} accessibilityLiveRegion="polite">
-                <Ionicons name="checkmark-circle" size={16} color={colors.successText} aria-hidden={true} />
+                <AppIcon name="checkmark-circle" size="sm" color="successText" accessible={false} />
                 <Text maxFontSizeMultiplier={1.5} style={[styles.noteText, { color: colors.textPrimary }]}>
                   {`You voted ${voteLabel(myVote)}${eligibility ? ` · ${eligibility.votingPowerUnits.toLocaleString()} units voting power` : ''}`}
                 </Text>
@@ -550,7 +557,7 @@ export default function CorporateActionDetailScreen() {
             )}
             {!voteOpen && (
               <View style={[styles.note, { backgroundColor: colors.surfaceAlt }]}>
-                <Ionicons name="lock-closed-outline" size={16} color={colors.textMuted} aria-hidden={true} />
+                <AppIcon name="lock-closed-outline" size="sm" color="textMuted" accessible={false} />
                 <Text maxFontSizeMultiplier={1.5} style={[styles.noteText, { color: colors.textPrimary }]}>
                   Voting closed
                 </Text>
@@ -558,7 +565,7 @@ export default function CorporateActionDetailScreen() {
             )}
             {voteOpen && eligibility && !eligibility.eligible && (
               <View style={[styles.note, { backgroundColor: colors.warningSubtle }]}>
-                <Ionicons name="lock-closed-outline" size={16} color={colors.warningText} aria-hidden={true} />
+                <AppIcon name="lock-closed-outline" size="sm" color="warningText" accessible={false} />
                 <Text maxFontSizeMultiplier={1.5} style={[styles.noteText, { color: colors.textPrimary }]}>
                   {eligibility.reason || 'You are not eligible to vote on this action'}
                 </Text>
@@ -602,7 +609,7 @@ export default function CorporateActionDetailScreen() {
               }}
               variant="primary"
               size="lg"
-              icon={<Ionicons name="podium-outline" size={16} color={colors.textInverse} />}
+              icon={<AppIcon name="podium-outline" size="sm" color="textInverse" />}
               accessibilityLabel={myVote ? 'Change your vote' : 'Vote on this action'}
               accessibilityHint="Opens the ballot"
               style={{ flex: 2 }}
@@ -614,7 +621,7 @@ export default function CorporateActionDetailScreen() {
             onPress={() => { haptics.tap(); handleBack(); }}
             variant="secondary"
             size="lg"
-            icon={<Ionicons name="arrow-back" size={16} color={colors.textPrimary} />}
+            icon={<AppIcon name="arrow-back" size="sm" color="textPrimary" />}
             accessibilityLabel="Go back to asset detail"
             style={{ flex: 1 }}
           />
@@ -657,7 +664,7 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.bodyCopy.size,
     fontFamily: TypographyV2.bodyCopy.fontFamily,
     letterSpacing: TypographyV2.bodyCopy.letterSpacing,
-    lineHeight: TypographyV2.bodyCopy.lineHeight + 2 },
+    lineHeight: TypographyV2.bodyCopy.lineHeight },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -759,7 +766,7 @@ function createStyles(colors: ThemeColors) {
     gap: Space.sm,
     paddingVertical: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   docTitle: {
     flex: 1,
     fontSize: TypographyV2.body.size,

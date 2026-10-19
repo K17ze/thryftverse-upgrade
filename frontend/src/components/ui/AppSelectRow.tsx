@@ -111,7 +111,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   rowDisabled: {
     opacity: 0.5 },
   icon: {
-    marginRight: 2 },
+    marginRight: Space.xxs },
   valueText: {
     flex: 1,
     fontSize: TypographyV2.bodyStrong.size,

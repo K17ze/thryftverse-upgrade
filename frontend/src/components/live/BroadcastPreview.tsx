@@ -37,6 +37,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { LiveKitVideoTrack } from '../../platform/streaming/useLiveKitRoom';
 
 type VideoViewComponent = React.ComponentType<{
@@ -117,10 +118,12 @@ export function BroadcastPreview({
   active,
   facing = 'back',
   height,
-  accessibilityLabel = 'Camera preview',
+  accessibilityLabel,
   liveTrack,
 }: BroadcastPreviewProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('liveSeller');
+  const resolvedLabel = accessibilityLabel ?? t('broadcast.defaultPreviewA11y');
   const device = useCameraDevice(facing);
   const photoOutput = usePhotoOutput({ qualityPrioritization: 'speed' });
   const { hasPermission, requestPermission } = useCameraPermission();
@@ -147,7 +150,7 @@ export function BroadcastPreview({
         style={stageStyle}
         objectFit="cover"
         mirror={facing === 'front'}
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={resolvedLabel}
       />
     );
   }
@@ -155,14 +158,14 @@ export function BroadcastPreview({
   const stage = (
     <View
       style={stageStyle}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={resolvedLabel}
       accessibilityRole="image"
     >
       <AppIcon name="videocam" size={IconSize.xl} color="textMuted" accessible={false} />
       {hasPermission === false ? (
         <>
           <Text style={[styles.hint, { color: colors.textMuted }]}>
-            Camera access needed for preview
+            {t('broadcast.cameraNeeded')}
           </Text>
           <AnimatedPressable
             onPress={handleRequest}
@@ -171,14 +174,14 @@ export function BroadcastPreview({
             scaleValue={0.97}
             style={styles.allowBtn}
             accessibilityRole="button"
-            accessibilityLabel="Allow camera access"
+            accessibilityLabel={t('broadcast.allowCameraA11y')}
             accessibilityState={{ busy: requesting }}
           >
-            <Text style={[styles.allowText, { color: colors.textPrimary }]}>Allow camera</Text>
+            <Text style={[styles.allowText, { color: colors.textPrimary }]}>{t('broadcast.allowCamera')}</Text>
           </AnimatedPressable>
         </>
       ) : (
-        <Text style={[styles.hint, { color: colors.textMuted }]}>No camera on this device</Text>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>{t('broadcast.noCamera')}</Text>
       )}
     </View>
   );
@@ -190,7 +193,7 @@ export function BroadcastPreview({
   return (
     <View
       style={stageStyle}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={resolvedLabel}
       accessibilityRole="image"
     >
       <Camera
@@ -221,7 +224,7 @@ const styles = StyleSheet.create({
   },
   allowBtn: {
     marginTop: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center',
     paddingHorizontal: Space.lg,
     paddingVertical: Space.sm,

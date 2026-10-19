@@ -41,6 +41,7 @@ import { OfflineBanner } from '../components/OfflineBanner';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { OfferRow, effectiveOfferStatus, type OfferRowAction } from '../components/offers/OfferRow';
+import { chainHistorySummary, offerAuthorId } from '../components/offers/offerChains';
 import {
   acceptListingOfferOnApi,
   cancelListingOfferOnApi,
@@ -58,7 +59,9 @@ import { useNotifications } from '../hooks/useNotifications';
 import { useHaptic } from '../hooks/useHaptic';
 import { useVisuallyComplete } from '../performance/visuallyComplete';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../platform/server/queryKeys';
 import type { RootStackParamList } from '../navigation/types';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -77,6 +80,8 @@ interface ListingMeta {
 
 export default function OffersScreen() {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('offers');
+  const queryClient = useQueryClient();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const navigation = useNavigation<NavT>();
   const route = useRoute<RouteT>();
@@ -118,20 +123,20 @@ export default function OffersScreen() {
       const result = await fetchMyOffersFromApi({ limit: 50 });
       setOffers(result);
     } catch (error) {
-      const message = error instanceof Error ? error.message : t('offers.error.subtitle');
+      const message = error instanceof Error ? error.message : t('offers:error.subtitle');
       setLoadError(message);
       // With rows already on screen the empty-state error never renders —
       // surface a failed refresh honestly instead of leaving stale data.
       setOffers((prev) => {
         if (prev && prev.length > 0) {
-          showError(t('offers.error.title'), message);
+          showError(t('offers:error.title'), message);
         }
         return prev;
       });
     } finally {
       setIsLoading(false);
     }
-  }, [showError]);
+  }, [showError, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -305,9 +310,37 @@ export default function OffersScreen() {
       if (name) return name;
       // Honest role fallback when no profile has resolved yet — never a
       // fabricated name.
-      return offer.sellerId === currentUserId ? t('offers.role.buyer') : t('offers.role.seller');
+      return offer.sellerId === currentUserId ? t('offers:role.buyer') : t('offers:role.seller');
     },
-    [currentUserId, counterpartyNames],
+    [currentUserId, counterpartyNames, t],
+  );
+
+  // Round/actor labels for the counter chain. The author of a round is
+  // `offeredByUserId` — rendered as "you" when it's the viewer, else the
+  // resolved counterparty name, else an honest role word. Never a
+  // fabricated name.
+  const authorLabelFor = useCallback(
+    (authorId: string, offer: ListingOffer): string => {
+      if (authorId === currentUserId) return t('offers:role.you');
+      const name = counterpartyNames.get(authorId);
+      if (name) return name;
+      return authorId === offer.sellerId ? t('offers:role.seller') : t('offers:role.buyer');
+    },
+    [currentUserId, counterpartyNames, t],
+  );
+
+  // The server returns every counter round as its own row. A row deep in a
+  // negotiation shows the prior rounds as a compact history line — the
+  // round/actor history the contract actually carries.
+  const chainSummaryFor = useCallback(
+    (offer: ListingOffer) =>
+      chainHistorySummary(
+        offer,
+        offers ?? [],
+        (gbp) => formatFromFiat(gbp, 'GBP', { displayMode: 'fiat' }),
+        (authorId) => authorLabelFor(authorId, offer),
+      ),
+    [offers, formatFromFiat, authorLabelFor],
   );
 
   const visibleOffers = segment === 'received' ? receivedOffers : sentOffers;
@@ -319,7 +352,7 @@ export default function OffersScreen() {
       navigation.navigate('MakeOffer', {
         itemId: offer.listingId,
         price: offer.originalPriceGbp,
-        title: listingMeta.get(offer.listingId)?.title ?? t('offers.row.listingFallback'),
+        title: listingMeta.get(offer.listingId)?.title ?? t('offers:row.listingFallback'),
         counterOffer: true,
         previousOffer: offer.offerPriceGbp,
         counterRound: offer.counterRound + 1,
@@ -327,7 +360,7 @@ export default function OffersScreen() {
         conversationId: offer.conversationId ?? undefined,
       });
     },
-    [navigation, listingMeta],
+    [navigation, listingMeta, t],
   );
 
   const runConfirmedAction = useCallback(
@@ -337,7 +370,7 @@ export default function OffersScreen() {
       try {
         if (action === 'accept') {
           const result = await acceptListingOfferOnApi(offer.id);
-          showSuccess(t('offers.toast.acceptedTitle'), t('offers.toast.acceptedBody'));
+          showSuccess(t('offers:toast.acceptedTitle'), t('offers:toast.acceptedBody'));
           // First-accept-wins declines sibling pending offers — refetch so
           // every row's status stays truthful before navigating away.
           await loadOffers();
@@ -354,7 +387,7 @@ export default function OffersScreen() {
                 : o,
             ) ?? prev,
           );
-          showInfo(t('offers.toast.declinedTitle'));
+          showInfo(t('offers:toast.declinedTitle'));
         } else {
           await cancelListingOfferOnApi(offer.id);
           setOffers((prev) =>
@@ -364,12 +397,15 @@ export default function OffersScreen() {
                 : o,
             ) ?? prev,
           );
-          showInfo(t('offers.toast.cancelledTitle'));
+          showInfo(t('offers:toast.cancelledTitle'));
         }
+        // The offer count/active-offer badge on the listing detail cache is
+        // stale after any lifecycle mutation — mark it for refetch.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(offer.listingId) });
       } catch (error) {
         showError(
-          t('offers.toast.actionFailedTitle'),
-          error instanceof Error ? error.message : t('offers.toast.actionFailedBody'),
+          t('offers:toast.actionFailedTitle'),
+          error instanceof Error ? error.message : t('offers:toast.actionFailedBody'),
         );
         // Restore server truth — a 409/410 means another actor moved first.
         await loadOffers();
@@ -377,13 +413,13 @@ export default function OffersScreen() {
         setActingOfferId(null);
       }
     },
-    [actingOfferId, loadOffers, navigation, showSuccess, showError, showInfo],
+    [actingOfferId, loadOffers, navigation, queryClient, showSuccess, showError, showInfo, t],
   );
 
   const handleAction = useCallback(
     (offer: ListingOffer, action: OfferRowAction) => {
       if (isOffline) {
-        showError(t('offers.error.offlineTitle'), t('offers.error.offlineBody'));
+        showError(t('offers:error.offlineTitle'), t('offers:error.offlineBody'));
         return;
       }
       haptic.light();
@@ -393,7 +429,7 @@ export default function OffersScreen() {
       }
       setConfirm({ visible: true, offer, action });
     },
-    [isOffline, showError, haptic, openCounterFlow],
+    [isOffline, showError, haptic, openCounterFlow, t],
   );
 
   const handleRowPress = useCallback(
@@ -424,31 +460,41 @@ export default function OffersScreen() {
     switch (confirm.action) {
       case 'accept':
         return {
-          title: t('offers.confirm.acceptTitle', { amount }),
-          message: t('offers.confirm.acceptBody'),
-          confirmLabel: t('offers.action.accept'),
+          title: t('offers:confirm.acceptTitle', { amount }),
+          message: t('offers:confirm.acceptBody'),
+          confirmLabel: t('offers:action.accept'),
         };
       case 'decline': {
-        const ownCounter = confirm.offer.offeredByUserId === currentUserId;
+        const ownCounter = offerAuthorId(confirm.offer) === currentUserId;
         return {
           title: ownCounter
-            ? t('offers.confirm.withdrawTitle', { amount })
-            : t('offers.confirm.declineTitle', { amount }),
+            ? t('offers:confirm.withdrawTitle', { amount })
+            : t('offers:confirm.declineTitle', { amount }),
           message: ownCounter
-            ? t('offers.confirm.withdrawBody')
-            : t('offers.confirm.declineBody'),
-          confirmLabel: ownCounter ? t('offers.action.withdraw') : t('offers.action.decline'),
+            ? t('offers:confirm.withdrawBody')
+            : t('offers:confirm.declineBody'),
+          confirmLabel: ownCounter ? t('offers:action.withdraw') : t('offers:action.decline'),
         };
       }
       case 'cancel':
-      default:
+      default: {
+        // 'cancel' on a pending offer the buyer did NOT author is the
+        // buyer-side decline — POST /offers/:id/cancel is buyer-only and
+        // closes the seller's counter. The copy must say so; reusing the
+        // withdraw wording would claim this was the buyer's own offer.
+        const ownOffer = offerAuthorId(confirm.offer) === currentUserId;
         return {
-          title: t('offers.confirm.cancelTitle', { amount }),
-          message: t('offers.confirm.cancelBody'),
-          confirmLabel: t('offers.action.cancel'),
+          title: ownOffer
+            ? t('offers:confirm.cancelTitle', { amount })
+            : t('offers:confirm.declineTitle', { amount }),
+          message: ownOffer
+            ? t('offers:confirm.cancelBody')
+            : t('offers:confirm.declineSentBody'),
+          confirmLabel: ownOffer ? t('offers:action.cancel') : t('offers:action.decline'),
         };
+      }
     }
-  }, [confirm.offer, confirm.action, formatFromFiat, currentUserId]);
+  }, [confirm.offer, confirm.action, formatFromFiat, currentUserId, t]);
 
   const renderRow = useCallback(
     ({ item }: { item: ListingOffer }) => (
@@ -459,13 +505,14 @@ export default function OffersScreen() {
         listingTitle={listingMeta.get(item.listingId)?.title}
         listingImageUri={listingMeta.get(item.listingId)?.image ?? null}
         counterpartyLabel={counterpartyLabel(item)}
+        chainSummary={chainSummaryFor(item)}
         nowMs={nowMs}
         isActing={actingOfferId !== null}
         onPress={handleRowPress}
         onAction={handleAction}
       />
     ),
-    [segment, currentUserId, listingMeta, counterpartyLabel, nowMs, actingOfferId, handleRowPress, handleAction],
+    [segment, currentUserId, listingMeta, counterpartyLabel, chainSummaryFor, nowMs, actingOfferId, handleRowPress, handleAction],
   );
 
   const emptyState = (() => {
@@ -473,9 +520,9 @@ export default function OffersScreen() {
       return (
         <EmptyState
           icon="cloud-offline-outline"
-          title={t('offers.error.title')}
-          subtitle={isOffline ? t('offers.error.offlineBody') : t('offers.error.subtitle')}
-          ctaLabel={t('offers.error.retry')}
+          title={t('offers:error.title')}
+          subtitle={isOffline ? t('offers:error.offlineBody') : t('offers:error.subtitle')}
+          ctaLabel={t('offers:error.retry')}
           onCtaPress={() => {
             setIsLoading(true);
             void loadOffers();
@@ -487,16 +534,16 @@ export default function OffersScreen() {
       return (
         <EmptyState
           icon="pricetag-outline"
-          title={t('offers.empty.receivedTitle')}
-          subtitle={t('offers.empty.receivedBody')}
+          title={t('offers:empty.receivedTitle')}
+          subtitle={t('offers:empty.receivedBody')}
         />
       );
     }
     return (
       <EmptyState
         icon="paper-plane-outline"
-        title={t('offers.empty.sentTitle')}
-        subtitle={t('offers.empty.sentBody')}
+        title={t('offers:empty.sentTitle')}
+        subtitle={t('offers:empty.sentBody')}
       />
     );
   })();
@@ -504,8 +551,8 @@ export default function OffersScreen() {
   return (
     <SafeAreaView testID="offers-screen" edges={['top']} style={styles.root}>
       <ScreenHeader
-        title={t('offers.header.title')}
-        subtitle={scopeListingId ? scopedListingTitle ?? t('offers.header.scopedSub') : undefined}
+        title={t('offers:header.title')}
+        subtitle={scopeListingId ? scopedListingTitle ?? t('offers:header.scopedSub') : undefined}
         onBack={() => navigation.goBack()}
       />
 
@@ -528,12 +575,12 @@ export default function OffersScreen() {
               hapticFeedback="none"
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
-              accessibilityLabel={key === 'received' ? t('offers.segment.receivedA11y') : t('offers.segment.sentA11y')}
+              accessibilityLabel={key === 'received' ? t('offers:segment.receivedA11y') : t('offers:segment.sentA11y')}
             >
               <Text
                 style={[styles.segmentLabel, isActive ? styles.segmentLabelActive : styles.segmentLabelIdle]}
               >
-                {key === 'received' ? t('offers.segment.received') : t('offers.segment.sent')}
+                {key === 'received' ? t('offers:segment.received') : t('offers:segment.sent')}
               </Text>
               <View style={[styles.segmentIndicator, isActive && styles.segmentIndicatorActive]} />
             </AnimatedPressable>
@@ -541,7 +588,7 @@ export default function OffersScreen() {
         })}
       </View>
 
-      {isOffline ? <OfflineBanner message={t('offers.error.offlineBanner')} /> : null}
+      {isOffline ? <OfflineBanner message={t('offers:error.offlineBanner')} /> : null}
 
       {isLoading && offers === null ? (
         <View style={styles.skeletonList} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -579,7 +626,7 @@ export default function OffersScreen() {
         onDismiss={() => setConfirm((s) => ({ ...s, visible: false }))}
         title={confirmCopy.title}
         message={confirmCopy.message}
-        confirmLabel={confirmCopy.confirmLabel || t('offers.confirm.fallback')}
+        confirmLabel={confirmCopy.confirmLabel || t('offers:confirm.fallback')}
         variant={confirm.action === 'decline' || confirm.action === 'cancel' ? 'danger' : 'default'}
         onConfirm={() => {
           const offer = confirm.offer;
@@ -607,7 +654,7 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       gap: Space.xxs,
     },
     segmentLabel: {
@@ -643,7 +690,7 @@ const createStyles = (colors: ThemeColors) =>
       gap: Space.smMd,
       paddingHorizontal: Space.md,
       paddingVertical: Space.smMd,
-      minHeight: Control.hit + Space.md,
+      minHeight: Control.row + Space.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },

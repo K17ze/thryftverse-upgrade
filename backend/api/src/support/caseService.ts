@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { logger } from '../lib/logger.js';
 import type {
   CaseEventActorRole,
@@ -128,7 +128,7 @@ function clampLimit(limit: number | undefined): number {
  * the initial `case_created` event. Returns the created case record.
  */
 export async function createCase(
-  db: Pool,
+  db: Pool | PoolClient,
   userId: string,
   issueType: string,
   requestedOutcome?: string,
@@ -284,7 +284,7 @@ export async function listCasesForUser(
  * Appends an event to a case's event-sourced timeline.
  */
 export async function appendCaseEvent(
-  db: Pool,
+  db: Pool | PoolClient,
   caseId: string,
   eventType: string,
   actorId: string | null,

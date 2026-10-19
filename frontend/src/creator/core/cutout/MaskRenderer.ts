@@ -27,12 +27,24 @@ import {
   StrokeJoin,
   TileMode,
   ImageFormat,
+  AlphaType,
+  ColorType,
   type SkPath,
   type SkImage,
   type SkSurface,
   type SkPaint,
 } from '@shopify/react-native-skia';
 import * as FileSystem from 'expo-file-system';
+import {
+  alphaFromRGBA,
+  alphaToRGBA,
+  alphaEdgeWeights,
+  blendRefinedAlpha,
+  guidedFilterAlpha,
+  lumaFromRGBA,
+  opaqueBounds,
+  type AlphaBounds,
+} from './maskRefinement';
 
 // ── Skia availability guard ─────────────────────────────────────────
 // A runtime guard prevents a hard crash if the native Skia module is not
@@ -324,6 +336,132 @@ export async function exportMaskAsPng(
     encoding: FileSystem.EncodingType.Base64,
   });
   return path;
+}
+
+// ── Guided edge refinement (W46-03) ─────────────────────────────────
+//
+// A brush stroke edge follows where the finger went, not where the
+// subject ends. `refineMaskWithGuide` re-fits the alpha inside the
+// boundary band against the source image's own luminance edges — the
+// guided-filter family of edge-aware refinement — while leaving
+// interior and background plateaus byte-identical. The pixel math lives
+// in maskRefinement.ts (pure, unit-tested); this section is only the
+// Skia pixel round-trip.
+
+const MASK_PIXEL_INFO = (w: number, h: number) => ({
+  width: w,
+  height: h,
+  colorType: ColorType.RGBA_8888,
+  alphaType: AlphaType.Unpremul,
+});
+
+function readSurfaceRGBA(mask: MaskSurface): Uint8Array | null {
+  if (!mask.surface) return null;
+  mask.surface.flush();
+  const snapshot = mask.surface.makeImageSnapshot();
+  if (!snapshot) return null;
+  const pixels = snapshot.readPixels(0, 0, MASK_PIXEL_INFO(mask.width, mask.height));
+  return pixels instanceof Uint8Array && pixels.length > 0 ? pixels : null;
+}
+
+function writeSurfaceRGBA(mask: MaskSurface, rgba: Uint8ClampedArray): boolean {
+  const data = Skia.Data.fromBytes(new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength));
+  const image = Skia.Image.MakeImage(
+    MASK_PIXEL_INFO(mask.width, mask.height),
+    data,
+    mask.width * 4,
+  );
+  if (!image) return false;
+  const next = Skia.Surface.MakeOffscreen(mask.width, mask.height);
+  if (!next) return false;
+  const paint = Skia.Paint();
+  paint.setBlendMode(BlendMode.Src);
+  next.getCanvas().drawImage(image, 0, 0, paint);
+  next.flush();
+  mask.surface = next;
+  return true;
+}
+
+/**
+ * Draw a guide image into a mask-sized surface and return its RGBA
+ * bytes. The source photo and the mask rarely share dimensions — the
+ * guide is scaled to mask space, which is the space the alpha plane
+ * lives in.
+ */
+function readGuideRGBA(guide: SkImage, w: number, h: number): Uint8Array | null {
+  const scratch = Skia.Surface.MakeOffscreen(w, h);
+  if (!scratch) return null;
+  const canvas = scratch.getCanvas();
+  const paint = Skia.Paint();
+  canvas.drawImageRect(
+    guide,
+    Skia.XYWHRect(0, 0, guide.width(), guide.height()),
+    Skia.XYWHRect(0, 0, w, h),
+    paint,
+  );
+  scratch.flush();
+  const snapshot = scratch.makeImageSnapshot();
+  if (!snapshot) return null;
+  const pixels = snapshot.readPixels(0, 0, MASK_PIXEL_INFO(w, h));
+  return pixels instanceof Uint8Array && pixels.length > 0 ? pixels : null;
+}
+
+/**
+ * Re-fit the mask boundary to the source image's edges.
+ *
+ * Guided filter (guide = source luminance) → edge-band blend: only
+ * pixels near the mask boundary take the refined value, so deliberate
+ * brush work inside the subject or deep in the background is preserved
+ * exactly. `radiusPx` is the filter window radius; `eps` controls how
+ * strongly edges snap (smaller = tighter snapping).
+ *
+ * Returns false when the pixel round-trip cannot run — the mask is left
+ * unchanged; refinement is an enhancement, never a gate.
+ */
+export function refineMaskWithGuide(
+  mask: MaskSurface,
+  guide: SkImage,
+  radiusPx = 6,
+  eps = 2e-3,
+): boolean {
+  if (!mask.surface) return false;
+  const { width, height } = mask;
+  const maskPx = readSurfaceRGBA(mask);
+  const guidePx = readGuideRGBA(guide, width, height);
+  if (!maskPx || !guidePx) return false;
+
+  const alpha = alphaFromRGBA(maskPx);
+  const luma = lumaFromRGBA(guidePx);
+  const refined = guidedFilterAlpha(luma, alpha, width, height, radiusPx, eps);
+  const band = alphaEdgeWeights(alpha, width, height, Math.max(2, radiusPx));
+  const out = blendRefinedAlpha(alpha, refined, band);
+  return writeSurfaceRGBA(mask, alphaToRGBA(out));
+}
+
+/**
+ * Replace the mask contents with the alpha channel of an external image
+ * — e.g. a provider-delivered subject cutout (transparent PNG). The
+ * image is scaled into mask space and its alpha becomes the mask alpha,
+ * so a server candidate seeds the SAME surface brush strokes then refine
+ * (one pipeline, one export path — candidates are seeds, not a fork).
+ *
+ * Returns false when the pixel round-trip cannot run; the mask is left
+ * unchanged and the caller keeps the fully-opaque brush baseline.
+ */
+export function applyAlphaImageToMask(mask: MaskSurface, image: SkImage): boolean {
+  const px = readGuideRGBA(image, mask.width, mask.height);
+  if (!px) return false;
+  return writeSurfaceRGBA(mask, alphaToRGBA(alphaFromRGBA(px)));
+}
+
+/**
+ * Bounding box of the kept region — the "seeded crop" extent of the
+ * cutout. Null when the mask is fully erased.
+ */
+export function maskOpaqueBounds(mask: MaskSurface): AlphaBounds | null {
+  const px = readSurfaceRGBA(mask);
+  if (!px) return null;
+  return opaqueBounds(alphaFromRGBA(px), mask.width, mask.height);
 }
 
 // ── Snapshot to SkImage (for in-app preview without file I/O) ───────

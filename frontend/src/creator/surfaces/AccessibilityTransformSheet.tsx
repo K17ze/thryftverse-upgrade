@@ -27,7 +27,7 @@ import {
   Keyboard,
   AccessibilityInfo } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Space, Radius, Typography, FontFamily, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -154,7 +154,7 @@ export function AccessibilityTransformSheet({
             accessibilityLabel="Close resize and rotate sheet"
             accessibilityHint="Closes the accessibility transform sheet"
             accessibilityRole="button"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
           </PressScale>
@@ -260,7 +260,7 @@ export function AccessibilityTransformSheet({
                   accessibilityLabel="Shrink"
                   accessibilityHint={`Decreases scale by ${coarse ? 25 : 5} percent`}
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="remove" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
                 </PressScale>
@@ -270,7 +270,7 @@ export function AccessibilityTransformSheet({
                   accessibilityLabel="Grow"
                   accessibilityHint={`Increases scale by ${coarse ? 25 : 5} percent`}
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="add" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
                 </PressScale>
@@ -289,7 +289,7 @@ export function AccessibilityTransformSheet({
                   accessibilityLabel="Rotate counterclockwise"
                   accessibilityHint={`Rotates left by ${coarse ? 45 : 5} degrees`}
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="arrow-undo-outline" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
                 </PressScale>
@@ -299,7 +299,7 @@ export function AccessibilityTransformSheet({
                   accessibilityLabel="Rotate clockwise"
                   accessibilityHint={`Rotates right by ${coarse ? 45 : 5} degrees`}
                   accessibilityRole="button"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: HitSlop.around(IconSize.hero), bottom: HitSlop.around(IconSize.hero), left: 8, right: 8 }}
                 >
                   <AppIcon name="arrow-redo-outline" size={IconSize.hero} color="textPrimary" opticalCenter={true} accessible={false} />
                 </PressScale>
@@ -362,7 +362,7 @@ export function AccessibilityTransformSheet({
               accessibilityLabel="Reset transform"
               accessibilityHint="Restores scale to 100 percent and rotation to 0 degrees"
               accessibilityRole="button"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 8, right: 8 }}
             >
               <AppIcon name="refresh" size={IconSize.md} color="textInverse" opticalCenter={true} accessible={false} />
               <Text style={[styles.resetBtnText, { color: colors.textInverse }]}>

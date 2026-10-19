@@ -11,7 +11,7 @@ import { manipulateAsync, SaveFormat, FlipType, type Action } from 'expo-image-m
 import type { SharedValue } from 'react-native-reanimated';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import type { ToastType, ToastOptions } from '../../../context/ToastContext';
-import { largestInscribedRect, mapFocalToOutput } from './cropSheetShared';
+import { largestInscribedRect, mapFocalToOutput, type CropResult } from './cropSheetShared';
 
 interface UseCropConfirmParams {
   imageUri: string;
@@ -23,8 +23,8 @@ interface UseCropConfirmParams {
   straighten: number;
   focalPoint?: { x: number; y: number };
   draftFocal: { x: number; y: number } | null;
-  onFocalPointChange?: (point: { x: number; y: number }) => void;
-  onCropComplete: (newUri: string, width: number, height: number) => void;
+  preserveAlpha?: boolean;
+  onCropComplete: (result: CropResult) => void;
   onClose: () => void;
   show: (message: string, type?: ToastType, options?: ToastOptions) => void;
   haptic: ReturnType<typeof useHaptic>;
@@ -32,6 +32,7 @@ interface UseCropConfirmParams {
   imagePanXSV: SharedValue<number>;
   imagePanYSV: SharedValue<number>;
   displayW: number;
+  displayH: number;
 }
 
 export function useCropConfirm({
@@ -44,7 +45,7 @@ export function useCropConfirm({
   straighten,
   focalPoint,
   draftFocal,
-  onFocalPointChange,
+  preserveAlpha = false,
   onCropComplete,
   onClose,
   show,
@@ -52,7 +53,8 @@ export function useCropConfirm({
   imageZoomSV,
   imagePanXSV,
   imagePanYSV,
-  displayW }: UseCropConfirmParams) {
+  displayW,
+  displayH }: UseCropConfirmParams) {
   const [isProcessing, setIsProcessing] = useState(false);
 
   // Synchronous guard against double-tap on confirm. React state
@@ -80,9 +82,8 @@ export function useCropConfirm({
         effectiveCropW = cropRect.width / zoom;
         effectiveCropH = cropRect.height / zoom;
         // Pan offset shifts the visible region center
-        const panScale = imageSize.width / displayW;
-        const panOffsetX = (imagePanXSV.value * panScale) / zoom;
-        const panOffsetY = (imagePanYSV.value * panScale) / zoom;
+        const panOffsetX = (imagePanXSV.value * (imageSize.width / displayW)) / zoom;
+        const panOffsetY = (imagePanYSV.value * (imageSize.height / displayH)) / zoom;
         effectiveCropX = cropRect.x + (cropRect.width - effectiveCropW) / 2 - panOffsetX;
         effectiveCropY = cropRect.y + (cropRect.height - effectiveCropH) / 2 - panOffsetY;
         // Clamp to image bounds
@@ -149,10 +150,9 @@ export function useCropConfirm({
       const result = await manipulateAsync(
         imageUri,
         actions,
-        { compress: 0.92, format: SaveFormat.JPEG },
+        preserveAlpha ? { format: SaveFormat.PNG } : { compress: 0.92, format: SaveFormat.JPEG },
       );
-      onFocalPointChange?.(finalFocal);
-      onCropComplete(result.uri, result.width, result.height);
+      onCropComplete({ uri: result.uri, width: result.width, height: result.height, focalPoint: finalFocal });
       onClose();
     } catch {
       show('Crop failed. Try again.', 'error');
@@ -160,7 +160,7 @@ export function useCropConfirm({
       confirmGuardRef.current = false;
       setIsProcessing(false);
     }
-  }, [imageUri, cropRect, imageSize, rotation, flippedH, flippedV, straighten, focalPoint, draftFocal, onFocalPointChange, onCropComplete, onClose, show, haptic, imageZoomSV, imagePanXSV, imagePanYSV, displayW]);
+  }, [imageUri, cropRect, imageSize, rotation, flippedH, flippedV, straighten, focalPoint, draftFocal, preserveAlpha, onCropComplete, onClose, show, haptic, imageZoomSV, imagePanXSV, imagePanYSV, displayW, displayH]);
 
   return { handleCrop, isProcessing };
 }

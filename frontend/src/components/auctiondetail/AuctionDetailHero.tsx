@@ -56,6 +56,7 @@ export function AuctionDetailHero({
   onOverflow,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const eyebrow = auction.brand ?? auction.category ?? 'Auction lot';
 
   return (
     <>
@@ -82,7 +83,14 @@ export function AuctionDetailHero({
               family="auction"
               tone="media"
               density={isCompact ? 'compact' : 'standard'}
-              eyebrow={auction.brand ?? auction.category ?? 'Auction lot'}
+              eyebrow={
+                // Suppress the eyebrow when the title already leads with
+                // it — "Yves Saint Laurent" over "Yves Saint Laurent
+                // Sweater" is restated, not signal.
+                eyebrow && !auction.title.trim().toLowerCase().startsWith(eyebrow.toLowerCase())
+                  ? eyebrow
+                  : undefined
+              }
               title={auction.title}
               secondaryLine={auction.conditionLabel ?? undefined}
             />

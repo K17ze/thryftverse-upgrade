@@ -2,9 +2,9 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   View, Text, TextInput, FlatList, StyleSheet, ActivityIndicator,
   type ListRenderItem } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from './common/AppIcon';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Space, Radius, FontFamily, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, FontFamily, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { FormSheet } from './sheets/FormSheet';
 import { AnimatedPressable } from './AnimatedPressable';
@@ -136,12 +136,13 @@ export function MoodboardCommentsSheet({
               onPress={() => handleToggleResolve(item)}
               accessibilityLabel={item.resolved ? 'Unresolve comment' : 'Resolve comment'}
               accessibilityRole="button"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 8, right: 8 }}
             >
-              <Ionicons
+              <AppIcon
                 name={item.resolved ? 'checkmark-circle' : 'checkmark-circle-outline'}
                 size={Control.icon}
                 color={item.resolved ? colors.successText : colors.textMuted}
+                accessible={false}
               />
             </AnimatedPressable>
             {!isAuthor && currentUserId && (
@@ -158,9 +159,9 @@ export function MoodboardCommentsSheet({
                 accessibilityLabel="Report comment"
                 accessibilityHint="Reports this comment for review"
                 accessibilityRole="button"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 8, right: 8 }}
               >
-                <Ionicons name="flag-outline" size={Control.icon} color={colors.textMuted} />
+                <AppIcon name="flag-outline" size={Control.icon} color={colors.textMuted} accessible={false} />
               </AnimatedPressable>
             )}
             {isAuthor && (
@@ -169,9 +170,9 @@ export function MoodboardCommentsSheet({
                 onPress={() => handleDelete(item)}
                 accessibilityLabel="Delete comment"
                 accessibilityRole="button"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={{ top: HitSlop.around(Control.icon), bottom: HitSlop.around(Control.icon), left: 8, right: 8 }}
               >
-                <Ionicons name="trash-outline" size={Control.icon} color={colors.dangerText} />
+                <AppIcon name="trash-outline" size={Control.icon} color={colors.dangerText} accessible={false} />
               </AnimatedPressable>
             )}
           </View>

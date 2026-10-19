@@ -3,7 +3,7 @@ import { StyleSheet, View, Text } from 'react-native';
 import { Controller, Control, FieldError, RegisterOptions } from 'react-hook-form';
 import { Switch } from '@expo/ui';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import {} from '../../theme/designTokens';
+import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface ControlledToggleProps {
@@ -43,7 +43,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12 },
+    paddingVertical: Space.smMd },
   label: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,

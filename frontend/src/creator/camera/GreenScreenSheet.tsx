@@ -473,7 +473,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%' },
   bgRemoveBtn: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingHorizontal: Space.xs,
     alignItems: 'center',
     justifyContent: 'center' },

@@ -6,10 +6,11 @@
  *   const styles = useMemo(() => createStyles(colors), [colors]);
  */
 import { StyleSheet } from 'react-native';
-import { Space, FontFamily, FontSize, Radius, Stroke, Control } from '../../theme/designTokens';
+import { Space, FontFamily, FontSize, Radius, Stroke, Control, EditorCanvas } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import type { ThemeColors } from '../../theme/ThemeContext';
+import { ScrimChrome } from '../shared/scrimChrome';
 
 export function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
@@ -31,7 +32,9 @@ function createRecoveryStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: colors.background,
+      // Dark-canvas grammar: the composer is a dark room in both app themes
+      // so letterboxing, scrims and white chrome read predictably (EditorCanvas).
+      backgroundColor: EditorCanvas,
     },
     // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Crash recovery banner (inline utility notification, not a card) ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
     // Calm utility: surfaceAlt background + brand left accent. Reads as a
@@ -125,14 +128,15 @@ function createTopBarStyles(colors: ThemeColors) {
     topCenter: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
+      gap: Space.xsSm,
       flex: 1,
       justifyContent: 'center',
     },
     doneText: {
       fontFamily: FontFamily.semibold,
       fontSize: TypographyV2.bodyStrong.size,
-      color: colors.textPrimary,
+      // The bar floats over media on a scrim — scrim text, not theme text.
+      color: colors.scrimTextPrimary,
     },
     selectionCountBadge: {
       paddingHorizontal: Space.md,
@@ -213,7 +217,9 @@ function createPageSegmentStyles(colors: ThemeColors) {
     pageSegmentTrack: {
       height: 2,
       borderRadius: RadiusRoleValue.pillAvatar,
-      backgroundColor: colors.border,
+      // On-media track — a quiet white slot; the active fill is solid scrim
+      // white so progress reads over any media in both app themes.
+      backgroundColor: ScrimChrome.inactiveTrack,
       overflow: 'hidden',
       flexDirection: 'row',
     },
@@ -225,7 +231,7 @@ function createPageSegmentStyles(colors: ThemeColors) {
       width: 22,
       height: 22,
       borderRadius: RadiusRoleValue.pillAvatar,
-      backgroundColor: colors.border,
+      backgroundColor: ScrimChrome.hairline,
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -248,6 +254,8 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       paddingHorizontal: Space.lg,
       paddingVertical: Space.md,
       borderRadius: Radius.md,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: ScrimChrome.hairline,
       overflow: 'hidden',
     },
     canvasLoadingText: {
@@ -266,13 +274,13 @@ function createCanvasOverlayStyles(colors: ThemeColors) {
       fontFamily: FontFamily.semibold,
       fontSize: TypographyV2.sectionTitle.size,
       lineHeight: TypographyV2.sectionTitle.lineHeight,
-      color: colors.textSecondary,
+      color: colors.scrimTextSecondary,
     },
     canvasEmptyHintSubtitle: {
       fontFamily: FontFamily.regular,
       fontSize: TypographyV2.body.size,
       lineHeight: TypographyV2.body.lineHeight,
-      color: colors.textMuted,
+      color: colors.scrimTextTertiary,
     },
     // ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ Draft load error overlay ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬
     canvasErrorOverlay: {
@@ -383,7 +391,9 @@ function createBottomRailStyles(colors: ThemeColors) {
       backgroundColor: colors.mediaOverlayScrim,
       borderRadius: Radius.xxl,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
+      // Scrim hairline — a themed border flips light/dark and breaks the
+      // dark-canvas dock grammar on light app themes.
+      borderColor: ScrimChrome.hairline,
       paddingHorizontal: Space.xxs,
       overflow: 'hidden',
     },
@@ -393,7 +403,7 @@ function createBottomRailStyles(colors: ThemeColors) {
       borderRadius: Radius.lg,
       backgroundColor: colors.mediaOverlayScrim,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
+      borderColor: ScrimChrome.hairline,
     },
     frameCountText: {
       fontFamily: FontFamily.semibold,
@@ -406,11 +416,8 @@ function createBottomRailStyles(colors: ThemeColors) {
       borderRadius: Radius.full,
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: colors.shadow,
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.25,
-      shadowRadius: 4,
-      elevation: 3,
+      // No shadow — the brand fill is the primary-action affordance; the
+      // scrim behind it supplies separation (anti-AI: chrome, not decoration).
     },
   });
 }
@@ -436,7 +443,9 @@ function createOverflowStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'flex-end',
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.scrimTextTertiary,
+      // Themed hairline — the overflow sheet is a themed surfaceElevated
+      // modal, not on-media scrim chrome.
+      borderBottomColor: colors.border,
     },
     overflowClose: {
       width: 48,
@@ -486,6 +495,11 @@ function createTimelineStyles(colors: ThemeColors) {
       right: Space.md,
       zIndex: 96,
       borderRadius: Radius.lg,
+      // Floating scrim dock: hairline edge separates it from media without
+      // a solid panel (the fill is mediaOverlayScrim, set on the dock's
+      // absoluteFill layer in PosterTimelineDock).
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: ScrimChrome.hairline,
       paddingHorizontal: Space.sm,
       paddingVertical: Space.xs,
       gap: Space.xs,
@@ -501,7 +515,10 @@ function createTimelineStyles(colors: ThemeColors) {
       width: 36,
       height: 36,
       borderRadius: RadiusRoleValue.pillAvatar,
-      backgroundColor: colors.scrimTextTertiary,
+      // Solid scrim-white transport plate with a dark glyph — the single
+      // filled affordance in the dock (CapCut/Snap grammar). The glyph is
+      // EditorCanvas; scrimText on a white plate would wash out.
+      backgroundColor: colors.scrimTextPrimary,
       justifyContent: 'center',
       alignItems: 'center',
     },
@@ -570,7 +587,7 @@ function createTimelineStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       fontSize: TypographyV2.body.size,
       lineHeight: TypographyV2.body.lineHeight,
-      color: colors.textSecondary,
+      color: colors.scrimTextSecondary,
       flexShrink: 1,
     },
     timelineEmptyCta: {
@@ -608,7 +625,9 @@ function createEffectsStyles(colors: ThemeColors) {
     effectsAdjustWrap: {
       marginTop: Space.md,
       borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.scrimTextTertiary,
+      // Themed sheet hairline — the effects sheet is a themed modal
+      // surface, not on-media scrim chrome.
+      borderTopColor: colors.border,
       paddingTop: Space.xs,
     },
     aiEffectsBtn: {
@@ -618,7 +637,7 @@ function createEffectsStyles(colors: ThemeColors) {
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
       marginTop: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderWidth: Stroke.standard,
       borderRadius: Radius.md,
     },

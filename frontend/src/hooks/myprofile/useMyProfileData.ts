@@ -4,7 +4,6 @@ import { useStore } from '../../store/useStore';
 import { listCoOwnAssets, fetchCoOwnHoldings } from '../../services/marketApi';
 import { fetchFollowCounts } from '../../services/profileApi';
 import { fetchLooksFromApi, type LookApiItem } from '../../services/looksApi';
-import { fetchPosterHighlights, type PosterHighlight } from '../../services/postersApi';
 import { fetchMyStorefront, type StorefrontResponse } from '../../services/storefrontApi';
 import { parseApiError } from '../../lib/apiClient';
 import { useSellerTrust } from '../../platform/product';
@@ -16,8 +15,8 @@ import type { FollowCounts, FollowCountsStatus, MyProfileCoOwnHolding } from './
 
 /**
  * Owns the owner-profile data lifecycle: profile refresh on mount, seller
- * trust + reviews, follow counts, co-own holdings, published looks (with
- * focus refetch), and story highlights. Extracted from MyProfileScreen —
+ * trust + reviews, follow counts, co-own holdings, and published looks (with
+ * focus refetch). Extracted from MyProfileScreen —
  * all cancellation flags, statuses and error paths are verbatim.
  */
 export function useMyProfileData(userId: string | undefined) {
@@ -139,18 +138,6 @@ export function useMyProfileData(userId: string | undefined) {
     }, [loadMyLooks, userId]),
   );
 
-  // Story highlights — fetched for the highlights rail between identity hero
-  // and the utility rail. Renders nothing when empty (no fabricated content).
-  const [highlights, setHighlights] = useState<PosterHighlight[]>([]);
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-    fetchPosterHighlights(userId)
-      .then((res) => { if (!cancelled) setHighlights(res.items ?? []); })
-      .catch(() => { if (!cancelled) setHighlights([]); });
-    return () => { cancelled = true; };
-  }, [userId]);
-
   useEffect(() => {
     fetchMyProfile().catch(() => {});
   }, [fetchMyProfile]);
@@ -172,7 +159,6 @@ export function useMyProfileData(userId: string | undefined) {
     looksLoading,
     looksError,
     loadMyLooks,
-    highlights,
     myStorefront,
   };
 }

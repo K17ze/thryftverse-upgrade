@@ -88,6 +88,18 @@ export type SingleClipRequestResult =
   | { ok: true; request: VideoExportRequest }
   | { ok: false; cause: OnDeviceVideoSaveCause };
 
+/**
+ * Cooperative yield — the `SNAP_EDITOR_EXPORT_SPLIT_YIELD_ENABLED` analog.
+ * The request build's one heavy step (rasterising the overlay stack to a
+ * PNG) runs on the JS thread inside `jsExportImage`; yielding at the stage
+ * boundary lets a frame of pending UI work — the paused preview, the
+ * save sheet's preparing state — paint before the rasterise starts rather
+ * than after it finishes.
+ */
+export function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /** Overlay rasterise intent — transparent PNG at the output resolution. */
 function overlayIntent(width: number, height: number): ExportIntentRequest {
   return {
@@ -349,6 +361,11 @@ export async function buildSingleClipVideoRequest(
         overlayIntent(output.width, output.height),
         `overlay-${sessionId}`,
       );
+      // Cooperative yield at the stage boundary: the rasterise above is
+      // the request build's heavy JS-thread step. Splitting here gives a
+      // cancelled session and the caller's UI a frame before the request
+      // is assembled and the encode stage begins.
+      await yieldToUi();
       if (!result?.uri) return { ok: false, cause: 'overlay_render_failed' };
       overlays.push({
         id: `${mediaLayer.id}-overlays`,

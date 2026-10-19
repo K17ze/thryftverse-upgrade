@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { Text, StyleSheet, AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import type { IoniconsGlyphName } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import {
   NotificationRowBase,
@@ -35,21 +36,32 @@ export interface FinancialNotificationRowProps {
 }
 
 interface FinancialVisual {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: IoniconsGlyphName;
   accentKey: 'successText' | 'warningText';
   typeLabel: string;
 }
 
-function resolveFinancialVisual(eventType: NotificationEventV2['eventType']): FinancialVisual {
+/** The app's namespaced t — keys resolve against the notifications
+ *  namespace (plus common), not the legacy flat translation namespace. */
+type AppTFunction = ReturnType<typeof useAppTranslation>['t'];
+
+function resolveFinancialVisual(eventType: NotificationEventV2['eventType'], t: AppTFunction): FinancialVisual {
+  const label = (key: string) => String(t(`rows.financial.${key}`));
   switch (eventType) {
     case 'payout_processed':
-      return { icon: 'cash-outline', accentKey: 'successText', typeLabel: 'Payout' };
+      return { icon: 'cash-outline', accentKey: 'successText', typeLabel: label('payout') };
     case 'refund_completed':
-      return { icon: 'return-down-back-outline', accentKey: 'warningText', typeLabel: 'Refund' };
+      return { icon: 'return-down-back-outline', accentKey: 'warningText', typeLabel: label('refund') };
     case 'order_refunded':
-      return { icon: 'return-down-back-outline', accentKey: 'warningText', typeLabel: 'Refund' };
+      return { icon: 'return-down-back-outline', accentKey: 'warningText', typeLabel: label('refund') };
+    case 'order_verification_refund_initiated':
+      return { icon: 'return-down-back-outline', accentKey: 'warningText', typeLabel: label('refundInitiated') };
+    case 'payment_failed':
+      return { icon: 'card-outline', accentKey: 'warningText', typeLabel: label('paymentFailed') };
+    case 'coown_verification_demanded':
+      return { icon: 'shield-half-outline', accentKey: 'warningText', typeLabel: label('verification') };
     default:
-      return { icon: 'wallet-outline', accentKey: 'successText', typeLabel: 'Transaction' };
+      return { icon: 'wallet-outline', accentKey: 'successText', typeLabel: label('transaction') };
   }
 }
 
@@ -64,30 +76,30 @@ export function FinancialNotificationRow({
   accessibilityActions,
   onAccessibilityAction }: FinancialNotificationRowProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const { currencySymbol } = useFormattedPrice();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const visual = useMemo(() => resolveFinancialVisual(event.eventType), [event.eventType]);
+  const visual = useMemo(() => resolveFinancialVisual(event.eventType, t), [event.eventType, t]);
   const accentColor = colors[visual.accentKey] ?? colors.brand;
   const isUnread = !event.readAt;
 
   // Structured amount from the payload — never from prose text.
   const amount = readPayloadNumber(event.payload, 'amountGbp') ?? readPayloadNumber(event.payload, 'amount');
   const currency = readPayloadString(event.payload, 'currency') ?? currencySymbol;
-  const status = readPayloadString(event.payload, 'status') ?? 'processed';
+  const status = readPayloadString(event.payload, 'status') ?? t('rows.financial.statusProcessed');
 
   const amountText = amount != null ? `${currency}${amount.toFixed(2)}` : null;
   // The amount is the visual anchor of a financial notification — render it
   // as a dedicated tabular-figures element rather than burying it in prose.
   const description = `${visual.typeLabel} · ${status}`;
 
-  const accessibilityLabel = `${isUnread ? 'Unread. ' : ''}${visual.typeLabel}${amountText ? ` of ${amountText}` : ''}. ${status}. ${time}`;
+  const accessibilityLabel = `${isUnread ? t('a11y.unread') : ''}${event.actorRef?.displayName ? `${event.actorRef.displayName}. ` : ''}${visual.typeLabel}${amountText ? ` of ${amountText}` : ''}. ${status}. ${time}`;
 
   const leading = (
     <NotificationStatusIcon
       icon={visual.icon}
       accentColor={accentColor}
-      size={24}
     />
   );
 

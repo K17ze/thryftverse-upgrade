@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { Space, Control, IconGrammar } from '../../theme/designTokens';
+import { Space, Control, IconGrammar, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { t } from '../../i18n';
@@ -41,7 +41,7 @@ export function CompletedOrderSummary({
       <Pressable
         style={({ pressed }) => [styles.completedActionRow, themed.actionRow, pressed && styles.completedActionPressed]}
         onPress={() => { haptics.tap(); onViewReceipt(); }}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        hitSlop={HitSlop.around(IconSize.sm)}
         accessibilityRole="button"
         accessibilityLabel={t('orderDetail.completed.viewReceiptA11y')}
       >
@@ -54,7 +54,7 @@ export function CompletedOrderSummary({
         <Pressable
           style={({ pressed }) => [styles.completedActionRow, themed.actionRow, pressed && styles.completedActionPressed]}
           onPress={() => { haptics.tap(); onLeaveReview(); }}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          hitSlop={HitSlop.around(IconSize.sm)}
           accessibilityRole="button"
           accessibilityLabel={t('orderDetail.completed.leaveReviewA11y')}
         >
@@ -67,7 +67,7 @@ export function CompletedOrderSummary({
       <Pressable
         style={({ pressed }) => [styles.completedActionRow, themed.actionRow, pressed && styles.completedActionPressed]}
         onPress={() => { haptics.tap(); onBuyAgain(); }}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        hitSlop={HitSlop.around(IconSize.sm)}
         accessibilityRole="button"
         accessibilityLabel={t('orderDetail.completed.buyAgainA11y')}
       >
@@ -79,7 +79,7 @@ export function CompletedOrderSummary({
       <Pressable
         style={({ pressed }) => [styles.completedActionRow, pressed && styles.completedActionPressed]}
         onPress={() => { haptics.tap(); onViewSupportHistory(); }}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        hitSlop={HitSlop.around(IconSize.sm)}
         accessibilityRole="button"
         accessibilityLabel={t('orderDetail.completed.supportHistoryA11y')}
       >
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     paddingVertical: Space.sm + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   completedActionPressed: {
     opacity: 0.6 },
   completedActionText: {

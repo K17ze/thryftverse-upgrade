@@ -14,6 +14,8 @@ import { CreatorCanvas, type CreatorCanvasProps } from '../../studio/CreatorCanv
 import { LayerFloatingMenu, type LayerFloatingMenuAction } from '../../surfaces/LayerFloatingMenu';
 import { TrashZone } from '../../surfaces/TrashZone';
 import { InlineTextEditor } from '../../tools/text/InlineTextEditor';
+import { buildPosterTextLayer } from '../../poster/composer/buildPosterTextLayer';
+import { commitTextEdit, type TextLayer } from '../../studio/layers/textLayerFit';
 import { safeZoneInsets } from '../../shared/safeZone';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { EdgeInsets } from 'react-native-safe-area-context';
@@ -30,6 +32,7 @@ export function LookCanvasStage({
   handleCanvasLayout,
   document,
   page,
+  layoutPreviewPage,
   canvasWidth,
   canvasHeight,
   selectedLayerId,
@@ -38,6 +41,7 @@ export function LookCanvasStage({
   handleCanvasPress,
   commitLayerTransform,
   multiSelectMode,
+  videoPlayerRef,
   handleOverlapCycle,
   setEditingTextLayerId,
   haptic,
@@ -57,6 +61,7 @@ export function LookCanvasStage({
   floatingMenuPos,
   editingTextLayerId,
   updateLayer,
+  addLayer,
   screenWidth,
   screenHeight,
   isLoadingSourceLook,
@@ -71,6 +76,7 @@ export function LookCanvasStage({
   handleCanvasLayout: (e: LayoutChangeEvent) => void;
   document: CreatorDocument;
   page: CreatorPage;
+  layoutPreviewPage?: CreatorPage | null;
   canvasWidth: number;
   canvasHeight: number;
   selectedLayerId: string | null;
@@ -79,6 +85,7 @@ export function LookCanvasStage({
   handleCanvasPress: () => void;
   commitLayerTransform: CreatorContextValue['commitLayerTransform'];
   multiSelectMode: boolean;
+  videoPlayerRef?: CreatorCanvasProps['videoPlayerRef'];
   handleOverlapCycle: (layerId: string) => void;
   setEditingTextLayerId: React.Dispatch<React.SetStateAction<string | null>>;
   haptic: ReturnType<typeof useHaptic>;
@@ -98,6 +105,8 @@ export function LookCanvasStage({
   floatingMenuPos: { x: number; y: number };
   editingTextLayerId: string | null;
   updateLayer: CreatorContextValue['updateLayer'];
+  /** Commits a confirmed draft caption as a new layer. */
+  addLayer: CreatorContextValue['addLayer'];
   screenWidth: number;
   screenHeight: number;
   isLoadingSourceLook: boolean;
@@ -108,6 +117,14 @@ export function LookCanvasStage({
   handleRetrySourceLook: () => void;
   colors: ReturnType<typeof useAppTheme>['colors'];
 }) {
+  // An editingTextLayerId with no committed layer is a caption DRAFT —
+  // the editor renders from this template and nothing enters the document
+  // (or history) until the user types and confirms.
+  const draftTextLayer = React.useMemo<TextLayer | null>(() => (
+    editingTextLayerId && !page?.layers.some((l) => l.id === editingTextLayerId)
+      ? ({ ...buildPosterTextLayer(), id: editingTextLayerId } as TextLayer)
+      : null
+  ), [editingTextLayerId, page]);
   return (
     <>
       {/* ── Neutral workspace canvas ───────────────────────────────── */}
@@ -117,10 +134,11 @@ export function LookCanvasStage({
         <View style={[{ position: 'absolute', top: canvasVerticalOffset, left: canvasHorizontalOffset, width: canvasWidth }, Elevation.subtle]} onLayout={handleCanvasLayout}>
           <CreatorCanvas
             document={document}
-            page={page}
+            page={layoutPreviewPage ?? page}
             canvasWidth={canvasWidth}
             canvasHeight={canvasHeight}
-            mode="edit"
+            mode={layoutPreviewPage ? 'preview' : 'edit'}
+            videoPlayerRef={videoPlayerRef}
             selectedLayerId={selectedLayerId}
             selectedLayerIds={selectedLayerIds}
             onLayerPress={handleLayerPress}
@@ -173,7 +191,7 @@ export function LookCanvasStage({
               z-order, duplicate, lock, and delete without opening the
               Layers sheet (§3.3 gap: "z-order hidden in a sheet"). */}
           <LayerFloatingMenu
-            visible={floatingMenuVisible && !isManipulating}
+            visible={floatingMenuVisible && !isManipulating && !layoutPreviewPage}
             actions={floatingMenuActions}
             x={floatingMenuPos.x}
             y={floatingMenuPos.y}
@@ -184,10 +202,13 @@ export function LookCanvasStage({
               type in place while the canvas stays visible. The modal
               TextEditorSheet is reserved for advanced styling (More button). */}
           {editingTextLayerId && (() => {
-            const editingTextLayer = page?.layers.find((l) => l.id === editingTextLayerId);
-            if (!editingTextLayer || editingTextLayer.type !== 'text') return null;
+            const found = page?.layers.find((l) => l.id === editingTextLayerId);
+            if (found && found.type !== 'text') return null;
+            const editingTextLayer = found ?? draftTextLayer;
+            if (!editingTextLayer) return null;
             return (
               <InlineTextEditor
+                key={JSON.stringify([document.id, page.id, editingTextLayer.id])}
                 layer={editingTextLayer}
                 canvasWidth={canvasWidth}
                 canvasHeight={canvasHeight}
@@ -195,12 +216,19 @@ export function LookCanvasStage({
                 canvasLeftOffset={canvasHorizontalOffset}
                 screenWidth={screenWidth}
                 screenHeight={screenHeight}
-                onCommit={(text, styleUpdates) => {
-                  updateLayer(editingTextLayer.id, {
-                    type: 'text',
-                    payload: { ...editingTextLayer.payload, text, ...(styleUpdates ?? {}) } }, 'Edit text content');
+                onCommit={(text, styleUpdates, fit) => {
+                  commitTextEdit({
+                    isDraft: !found,
+                    layer: editingTextLayer,
+                    text,
+                    styleUpdates,
+                    fit,
+                    addLayer,
+                    updateLayer,
+                    removeLayer,
+                  });
                 }}
-                onDismiss={() => setEditingTextLayerId(null)}
+                onDismiss={() => setEditingTextLayerId(current => current === editingTextLayer.id ? null : current)}
               />
             );
           })()}
@@ -249,7 +277,7 @@ export function LookCanvasStage({
         )}
 
         {/* Canvas dim overlay — emphasises selected layers in multi-select */}
-        {multiSelectMode && (
+        {multiSelectMode && !layoutPreviewPage && (
           <View style={styles.canvasDimOverlay} pointerEvents="none" />
         )}
       </View>

@@ -5,6 +5,7 @@ import { useConnectivity } from '../useConnectivity';
 import { useAnalyticsEvent } from '../useAnalyticsEvent';
 import { useVisuallyComplete } from '../../performance/visuallyComplete';
 import { track } from '../../analytics';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export type LookLoadError = {
   kind: 'not-found' | 'connection' | 'offline' | 'missing';
@@ -31,6 +32,7 @@ export interface UseLookDetailDataResult {
  */
 export function useLookDetailData(lookId: string): UseLookDetailDataResult {
   const { isOffline } = useConnectivity();
+  const { t } = useAppTranslation('looks');
   const analyticsEvent = useAnalyticsEvent();
   const reportReady = useVisuallyComplete('LookDetail');
   const reportFirstMedia = useCallback(() => reportReady('first-media'), [reportReady]);
@@ -64,26 +66,26 @@ export function useLookDetailData(lookId: string): UseLookDetailDataResult {
       } else {
         setLoadError({
           kind: 'not-found',
-          message: res.error ?? 'This look may have been removed or is unavailable.' });
+          message: res.error ?? t('hooks.loadUnavailable') });
       }
     } catch (error) {
       if (error instanceof ApiRequestError && (error.status === 404 || error.status === 410)) {
         setLoadError({
           kind: 'missing',
-          message: 'This content is no longer available.' });
+          message: t('hooks.loadRemoved') });
       } else if (isOfflineRef.current) {
         setLoadError({
           kind: 'offline',
-          message: "You're offline. Check your connection and try again." });
+          message: t('hooks.loadOffline') });
       } else {
         setLoadError({
           kind: 'connection',
-          message: 'Check your connection and try again.' });
+          message: t('hooks.loadConnection') });
       }
     } finally {
       setIsLoading(false);
     }
-  }, [lookId]);
+  }, [lookId, t]);
 
   useEffect(() => {
     loadLook();

@@ -21,7 +21,7 @@ import { PinterestMasonryGrid } from '../components/discover/PinterestMasonryGri
 import { DISCOVERY_GRID_PADDING } from '../components/discovery/unifiedDiscoveryStyles';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { openProductDetail } from '../platform/product/openProductDetail';
-import { Space, Typography, Control, Stroke, Radius } from '../theme/designTokens';
+import { Space, Typography, Control, Stroke, Radius, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useStore, type BrowseSortOption } from '../store/useStore';
 import { useHaptic } from '../hooks/useHaptic';
@@ -297,7 +297,7 @@ export default function CategoryDetailScreen() {
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel="Search listings"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={HitSlop.around(20)}
             >
               <Ionicons name="search" size={20} color={colors.textPrimary} />
             </AnimatedPressable>

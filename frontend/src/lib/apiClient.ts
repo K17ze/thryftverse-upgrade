@@ -728,6 +728,19 @@ function shouldSkipTokenRefresh(path: string) {
   );
 }
 
+/**
+ * Auth endpoints must never enter the offline write queue. Their bodies
+ * carry credentials (passwords, OTP codes, reset/magic-link tokens) that
+ * would otherwise be persisted to AsyncStorage in cleartext and replayed
+ * later without user intent — a queued login replayed on reconnect would
+ * mint a session nobody asked for. Offline auth attempts fail closed with
+ * an honest "not sent" error instead of a fabricated "will be submitted".
+ */
+function isOfflineQueueExcludedPath(path: string): boolean {
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return normalized.startsWith('/auth/');
+}
+
 async function hydrateAuthSession() {
   if (authSessionLoaded) {
     return;
@@ -951,11 +964,14 @@ export async function fetchJson<T>(
     mergedInit.method !== undefined &&
     ['POST', 'PUT', 'DELETE', 'PATCH'].includes(mergedInit.method.toUpperCase());
 
-  // Orchestrated publish/schedule commands carry their own idempotency-key
-  // and persisted attempt-store recovery. They must NOT enter the generic
-  // FIFO offline queue — a blind replay would double-publish or resurrect a
-  // superseded schedule after the UI already resolved the attempt.
-  const isOrchestratedMutation = /\/creator\/documents\/[^/]+\/(publications|schedule)\/?$/.test(path);
+  // Orchestrated publish/schedule commands and live bids carry their own
+  // idempotency-key and persisted attempt-store recovery. They must NOT
+  // enter the generic FIFO offline queue — a blind replay would
+  // double-publish, resurrect a superseded schedule, or silently commit a
+  // bid the user already dismissed after the UI resolved the attempt.
+  const isOrchestratedMutation =
+    /\/creator\/documents\/[^/]+\/(publications|schedule)\/?$/.test(path)
+    || /\/streaming\/sessions\/[^/]+\/bids\/?$/.test(path);
 
   if (isWriteMethod) {
     const networkState = await Network.getNetworkStateAsync();
@@ -965,6 +981,15 @@ export async function fetchJson<T>(
         // reconcile via its idempotency key), NOT queued-for-replay.
         throw new ApiRequestError(
           'You are offline. The publication was not sent — check the result when you reconnect.',
+          undefined,
+          { code: 'OFFLINE_UNREACHABLE', status: 'unknown' }
+        );
+      }
+      // Auth writes are excluded from the queue — persisting credentials or
+      // replaying them on reconnect is neither safe nor honest.
+      if (isOfflineQueueExcludedPath(path)) {
+        throw new ApiRequestError(
+          'You are offline. This request was not sent — try again when you reconnect.',
           undefined,
           { code: 'OFFLINE_UNREACHABLE', status: 'unknown' }
         );
@@ -1036,6 +1061,15 @@ export async function fetchJson<T>(
           // blind FIFO replay must never fire a second publish/schedule.
           throw new ApiRequestError(
             'The connection dropped before the server confirmed the result — the outcome will be reconciled on reconnect.',
+            undefined,
+            { code: 'OFFLINE_UNREACHABLE', status: 'unknown' }
+          );
+        }
+        // Auth writes are never queued — a credential replayed on reconnect
+        // would mint a session without user intent.
+        if (isOfflineQueueExcludedPath(path)) {
+          throw new ApiRequestError(
+            'The connection dropped before the server confirmed the request — try again when you reconnect.',
             undefined,
             { code: 'OFFLINE_UNREACHABLE', status: 'unknown' }
           );

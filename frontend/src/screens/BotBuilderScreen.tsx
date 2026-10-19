@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -12,6 +12,9 @@ import { IdentityStep } from '../components/botbuilder/IdentityStep';
 import { BehaviorStep } from '../components/botbuilder/BehaviorStep';
 import { ModelPermissionsStep } from '../components/botbuilder/ModelPermissionsStep';
 import { PublishStep } from '../components/botbuilder/PublishStep';
+import { useAppTranslation } from '../i18n/useAppTranslation';
+import { TypographyV2 } from '../theme/typography.v2';
+import { Space } from '../theme/designTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BotBuilder'>;
 
@@ -19,6 +22,7 @@ export default function BotBuilderScreen({ navigation, route }: Props) {
   const { botId } = route.params ?? {};
   const { colors } = useAppTheme();
   const styles = useMemo(() => createBotBuilderStyles(colors), [colors]);
+  const { t } = useAppTranslation('agents');
   const form = useBotBuilderForm({ botId, goBack: () => navigation.goBack() });
 
   // Edit-mode hydration: the form can't render truthfully until the bot's
@@ -39,7 +43,7 @@ export default function BotBuilderScreen({ navigation, route }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title={form.existingBot || botId ? 'Edit agent' : 'Create agent'}
+          title={form.existingBot || botId ? t('builder.titleEdit') : t('builder.titleCreate')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -51,6 +55,19 @@ export default function BotBuilderScreen({ navigation, route }: Props) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
       >
+        {form.isOffline ? (
+          <Text
+            style={{
+              color: colors.warningText,
+              fontSize: TypographyV2.meta.size,
+              fontFamily: TypographyV2.meta.fontFamily,
+              paddingBottom: Space.xs,
+            }}
+          >
+            {t('builder.offlineBanner')}
+          </Text>
+        ) : null}
+
         {/* ── Step 1: Purpose (always visible) ── */}
         <PurposeStep
           instructions={form.instructions}
@@ -137,7 +154,7 @@ export default function BotBuilderScreen({ navigation, route }: Props) {
             validationResult={form.validationResult}
             onValidate={() => void form.runValidation()}
             isSaving={form.isSaving}
-            publishTitle={form.existingBot?.isDraft === false ? 'Save & publish' : 'Publish agent'}
+            publishTitle={form.existingBot?.isDraft === false ? t('builder.publishAgain') : t('builder.publish')}
             onSaveDraft={() => void form.handleSave(true)}
             onPublish={() => void form.handleSave(false)}
             colors={colors}

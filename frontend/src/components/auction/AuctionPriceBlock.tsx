@@ -34,6 +34,9 @@ export function AuctionPriceBlock({ primary, secondary, label, size = 'card', do
       accessibilityLabel={`${label}: ${primary}${secondary ? `, ${secondary}` : ''}`}
     >
       <Text style={[styles.label, { fontSize: s.label }]}>{label}</Text>
+      {/* Monetary figures never clamp — exact values wrap at 200% text
+          scale; the accessibility label above always carries the exact
+          figures regardless of layout. */}
       <View style={styles.priceRow}>
         <Text
           style={[
@@ -41,12 +44,11 @@ export function AuctionPriceBlock({ primary, secondary, label, size = 'card', do
             { fontSize: s.primary },
             dominant && styles.dominant,
           ]}
-          numberOfLines={1}
         >
           {primary}
         </Text>
         {secondary ? (
-          <Text style={[styles.secondary, { fontSize: s.secondary }]} numberOfLines={1}>
+          <Text style={[styles.secondary, { fontSize: s.secondary }]}>
             {secondary}
           </Text>
         ) : null}
@@ -57,7 +59,7 @@ export function AuctionPriceBlock({ primary, secondary, label, size = 'card', do
 
 const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
   block: {
-    gap: 2,
+    gap: Space.xxs,
   },
   label: {
     fontFamily: Typography.family.regular,
@@ -74,6 +76,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     color: colors.textPrimary,
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.4,
+    flexShrink: 1,
   },
   dominant: {
     fontFamily: Typography.family.extrabold,

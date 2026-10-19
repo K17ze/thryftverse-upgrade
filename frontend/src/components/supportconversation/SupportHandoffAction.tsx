@@ -4,6 +4,7 @@ import {
   StyleSheet,
   ActivityIndicator } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, Control, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -16,6 +17,7 @@ export interface SupportHandoffActionProps {
 // Header right action: "Talk to a person"
 export function SupportHandoffAction({ isHandingOff, onPress }: SupportHandoffActionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('support');
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -24,14 +26,14 @@ export function SupportHandoffAction({ isHandingOff, onPress }: SupportHandoffAc
       style={styles.handoffBtn}
       hapticFeedback="light"
       accessibilityRole="button"
-      accessibilityLabel="Talk to a person"
-      accessibilityHint="Request to speak with a human support specialist"
+      accessibilityLabel={t('conversation.handoff')}
+      accessibilityHint={t('conversation.handoffHint')}
       disabled={isHandingOff}
     >
       {isHandingOff ? (
         <ActivityIndicator size="small" color={colors.textSecondary} />
       ) : (
-        <Text style={styles.handoffText}>Talk to a person</Text>
+        <Text style={styles.handoffText}>{t('conversation.handoff')}</Text>
       )}
     </AnimatedPressable>
   );
@@ -40,7 +42,7 @@ export function SupportHandoffAction({ isHandingOff, onPress }: SupportHandoffAc
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     handoffBtn: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: Space.xs },

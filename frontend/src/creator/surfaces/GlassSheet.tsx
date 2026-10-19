@@ -1,4 +1,5 @@
 /**
+import { Space } from '../../theme/designTokens';
  * GlassSheet — shared bottom sheet shell with title + Done header.
  *
  * Extracted from the 6 inline sheet implementations in PosterComposerScreen

@@ -424,33 +424,6 @@ describe('Visual regression test plan', () => {
     });
   });
 
-  describe('SearchScreen (Explore)', () => {
-    it('should match screenshot - loading state (discover tab) — journey owned', () => {
-      expectScreen('SearchScreen.tsx');
-      expectBaseline('SearchScreen', 'loading');
-    });
-
-    it('should match screenshot - populated state (discover + pulse + looks) — journey owned', () => {
-      expectScreen('SearchScreen.tsx');
-      expectBaseline('SearchScreen', 'populated');
-    });
-
-    it('should match screenshot - empty state (no listings) — journey owned', () => {
-      expectScreen('SearchScreen.tsx');
-      expectBaseline('SearchScreen', 'empty');
-    });
-
-    it('should match screenshot - error state (sync error banner) — journey owned', () => {
-      expectScreen('SearchScreen.tsx');
-      expectBaseline('SearchScreen', 'error');
-    });
-
-    it('should match screenshot - offline state (offline banner) — journey owned', () => {
-      expectScreen('SearchScreen.tsx');
-      expectBaseline('SearchScreen', 'offline');
-    });
-  });
-
   describe('UnifiedDiscoveryScreen', () => {
     it('should match screenshot - loading state (searching) — journey owned', () => {
       expectScreen('UnifiedDiscoveryScreen.tsx');

@@ -13,6 +13,7 @@ import { searchUsers, type UserSearchResult } from '../../services/profileApi';
 import { parseApiError } from '../../lib/apiClient';
 import { useHaptic } from '../useHaptic';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface GroupMembersAddFlowResult {
   showAddMembers: boolean;
@@ -37,6 +38,7 @@ export function useGroupMembersAddFlow(
 ): GroupMembersAddFlowResult {
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('groups');
   const upsertConversation = useStore((state) => state.upsertConversation);
 
   const [showAddMembers, setShowAddMembers] = useState(false);
@@ -73,11 +75,11 @@ export function useGroupMembersAddFlow(
       if (seq !== searchSeqRef.current) return;
       setSearchResults([]);
       setHasSearched(true);
-      setSearchError(parseApiError(err, 'Search failed. Check your connection.').message);
+      setSearchError(parseApiError(err, t('members.searchFailed')).message);
     } finally {
       if (seq === searchSeqRef.current) setIsSearching(false);
     }
-  }, [conversation?.participantIds, currentUserId]);
+  }, [conversation?.participantIds, currentUserId, t]);
 
   useEffect(() => {
     if (!showAddMembers) return;
@@ -150,7 +152,7 @@ export function useGroupMembersAddFlow(
         ...conversation!,
         participantIds: result.participantIds,
         participantProfiles: mergedProfiles });
-      show(`${selectedToAdd.size} member${selectedToAdd.size === 1 ? '' : 's'} added`, 'success');
+      show(t('members.addedCount', { count: selectedToAdd.size }), 'success');
       setSelectedToAdd(new Set());
       setAddQuery('');
       setSearchResults([]);
@@ -163,7 +165,7 @@ export function useGroupMembersAddFlow(
         participantProfiles: prevParticipantProfiles,
         memberRoles: prevMemberRoles,
         ownerId: prevOwnerId });
-      show(parseApiError(err, 'Could not add members. Try again.').message, 'error');
+      show(parseApiError(err, t('members.addFailed')).message, 'error');
     } finally {
       setIsAdding(false);
     }

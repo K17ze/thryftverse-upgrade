@@ -41,12 +41,14 @@ export function AuctionValueLockup({
       accessibilityRole="text"
       accessibilityLabel={`${prefix}${izeText}${localText ? `, ${localText}` : ''}`}
     >
-      <Text style={[styles.izeValue, { fontSize: sizes.ize, lineHeight: sizes.izeLineHeight }]} numberOfLines={1}>
+      {/* Monetary figures never clamp — at 200% text scale an exact value
+          wraps to a second line rather than silently truncating. */}
+      <Text style={[styles.izeValue, { fontSize: sizes.ize, lineHeight: sizes.izeLineHeight }]}>
         {prefix && <Text style={[styles.prefix, { fontSize: sizes.prefix }]}>{prefix}</Text>}
         {izeText}
       </Text>
       {localText && (
-        <Text style={[styles.localValue, { fontSize: sizes.local }]} numberOfLines={1}>
+        <Text style={[styles.localValue, { fontSize: sizes.local }]}>
           {localText}
         </Text>
       )}
@@ -62,7 +64,7 @@ const SCALE_SIZES: Record<ValueScale, { ize: number; izeLineHeight: number; loca
 
 const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
   container: {
-    gap: 2,
+    gap: Space.xxs,
   },
   izeValue: {
     fontFamily: Typography.family.bold,

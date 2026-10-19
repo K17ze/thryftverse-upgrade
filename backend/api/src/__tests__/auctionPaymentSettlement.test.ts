@@ -179,6 +179,10 @@ test('winner pay mints a provider intent and returns pending — no settle witho
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async (input) => {
       capturedInput = input as unknown as Record<string, unknown>;
       return {
@@ -292,6 +296,10 @@ test('duplicate winner-pay after settlement replays the stored result (FIN-09)',
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => {
       createCalled = true;
       return { statusCode: 200, body: { ok: true, intent: { id: 'pi_x', status: 'requires_confirmation' } } };
@@ -334,6 +342,10 @@ test('in-flight intent is replayed to the winner — no second provider payment'
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => {
       createCalled = true;
       return { statusCode: 200, body: { ok: true, intent: { id: 'pi_new', status: 'requires_confirmation' } } };
@@ -362,6 +374,10 @@ test('non-winner cannot initiate auction payment', async () => {
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({ statusCode: 200, body: { ok: true } }),
     onAuctionSettled: async () => {},
   });
@@ -634,6 +650,10 @@ test('settled replay is winner-gated — a non-winner gets 403, not the order de
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({ statusCode: 200, body: { ok: true } }),
     onAuctionSettled: async () => {},
   });
@@ -661,6 +681,10 @@ test('the phase-A lookup is winner-scoped and prefers a verified capture over te
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({
       statusCode: 200,
       body: { ok: true, intent: { id: 'pi_1', status: 'requires_confirmation' } },
@@ -689,6 +713,10 @@ test('winner pay writes the auction binding server-side after minting', async ()
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({
       statusCode: 200,
       body: { ok: true, intent: { id: 'pi_1', status: 'requires_confirmation' } },
@@ -729,6 +757,10 @@ test('concurrent-mint conflict retires the duplicate and replays the stored atte
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({
       statusCode: 200,
       body: {
@@ -778,6 +810,10 @@ test('payment-status never leaks client_secret to the seller', async () => {
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({ statusCode: 200, body: { ok: true } }),
     onAuctionSettled: async () => {},
   });
@@ -819,6 +855,10 @@ test('payment-status reports reconciliation state, not paid, when settlement is 
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({ statusCode: 200, body: { ok: true } }),
     onAuctionSettled: async () => {},
   });
@@ -857,6 +897,10 @@ test('payment-status returns the winner their own client_secret', async () => {
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({ statusCode: 200, body: { ok: true } }),
     onAuctionSettled: async () => {},
   });
@@ -889,6 +933,10 @@ test('second-chance accept reprices current_bid_gbp to the accepting bid', async
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({ statusCode: 200, body: { ok: true } }),
     onAuctionSettled: async () => {},
   });
@@ -1059,6 +1107,10 @@ test('retry after a terminal attempt reuses the pending order and re-arms its re
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({
       statusCode: 200,
       body: { ok: true, intent: { id: 'pi_new', status: 'requires_confirmation' } },
@@ -1109,6 +1161,10 @@ test('a second order does not claim orders.auction_id when a prior order holds i
     app,
     db,
     queueUserNotification: async () => 'notif_1',
+    // Keep the post-commit auction_outbox drain hermetic — the default
+    // hits the real pool (T2/R3). Staged-row assertions live in
+    // auctionOutbox.test.ts; here the drain is a no-op stub.
+    drainAuctionOutbox: async () => {},
     createAuctionPaymentIntent: async () => ({
       statusCode: 200,
       body: { ok: true, intent: { id: 'pi_new', status: 'requires_confirmation' } },

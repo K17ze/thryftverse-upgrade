@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BottomSheet } from '../BottomSheet';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { CommercePaymentMethod } from '../../services/commerceApi';
@@ -143,7 +143,7 @@ const createStyles = (colors: any) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 44,
+    minHeight: Control.row,
     paddingVertical: Space.md,
     paddingHorizontal: Space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -196,7 +196,7 @@ const createStyles = (colors: any) => StyleSheet.create({
   addCardRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: Control.row,
     gap: Space.sm + 2,
     paddingVertical: Space.md,
     paddingHorizontal: Space.md,

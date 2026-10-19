@@ -260,7 +260,7 @@ function createStyles() {
       borderRadius: Radius.md,
       backgroundColor: 'transparent',
       alignItems: 'center',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     cancelText: {
@@ -272,7 +272,7 @@ function createStyles() {
       paddingVertical: Space.sm + 2,
       borderRadius: Radius.md,
       alignItems: 'center',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     applyText: {

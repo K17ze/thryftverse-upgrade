@@ -1,0 +1,19 @@
+--- docs/flagship-elevation/oct16-upgrade/baseline/t10/liveH6Contracts.test.tsx	2026-10-16 16:24:07.464406200 +0100
++++ frontend/src/__tests__/liveH6Contracts.test.tsx	2026-10-16 16:27:21.337476200 +0100
+@@ -123,7 +123,15 @@
+ vi.mock('../i18n/useAppTranslation', () => ({
+   useAppTranslation: (ns: string) => ({ t: stableT(ns) }),
+ }));
+-vi.mock('../i18n', () => ({ t: (key: string) => key }));
++// The real module (index.ts) is partially mocked, not replaced: i18n.ts is
++// NOT mocked and reaches './index' for EN_TRANSLATIONS and the locale patches
++// when it builds its resource table at module scope (readerLocale → i18n/i18n).
++// A bare `{ t }` mock swallows those exports and the suite dies at import.
++// Only `t` stays stubbed to identity — no assertion reads legacy copy.
++vi.mock('../i18n', async (importOriginal) => {
++  const actual = await importOriginal<typeof import('../i18n')>();
++  return { ...actual, t: (key: string) => key };
++});
+ let authed = true;
+ vi.mock('../store/useStore', () => ({
+   useStore: (selector: (s: unknown) => unknown) =>

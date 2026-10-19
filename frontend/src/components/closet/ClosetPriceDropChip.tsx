@@ -1,8 +1,10 @@
 import React from 'react';
-import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Text } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { closetStyles, useClosetThemedStyles } from './closetStyles';
 
 interface ClosetPriceDropChipProps {
@@ -11,42 +13,46 @@ interface ClosetPriceDropChipProps {
   onToggle: () => void;
 }
 
-/** "Price drops (n)" filter chip — Wishlist tab only. */
+/**
+ * "Price drops (n)" filter chip — Wishlist tab only. Renders just the chip;
+ * the parent owns the filterChipRow wrapper so sibling signal chips (e.g.
+ * "Ending soon") share one row instead of stacking.
+ */
 export function ClosetPriceDropChip({ count, active, onToggle }: ClosetPriceDropChipProps) {
   const { colors } = useAppTheme();
   const t = useClosetThemedStyles();
+  const { t: translate } = useAppTranslation('closet');
+  const label = translate('filters.priceDrops', { count });
   return (
-    <View style={closetStyles.filterChipRow}>
-      <AnimatedPressable
+    <AnimatedPressable
+      style={[
+        closetStyles.filterChip,
+        t.filterChip,
+        active && closetStyles.filterChipActive,
+        active && t.filterChipActive,
+      ]}
+      onPress={onToggle}
+      activeOpacity={0.85}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={translate('filters.priceDropsA11y', { count })}
+    >
+      <AppIcon
+        name="cash-outline"
+        size={IconSize.xs}
+        color={active ? colors.background : colors.brand}
+      />
+      <Text
         style={[
-          closetStyles.filterChip,
-          t.filterChip,
-          active && closetStyles.filterChipActive,
-          active && t.filterChipActive,
+          closetStyles.filterChipText,
+          t.filterChipText,
+          active && closetStyles.filterChipTextActive,
+          active && t.filterChipTextActive,
         ]}
-        onPress={onToggle}
-        activeOpacity={0.85}
-        accessibilityRole="button"
-        accessibilityState={{ selected: active }}
-        accessibilityLabel={`Filter price drops: ${count} items on sale`}
+        maxFontSizeMultiplier={2}
       >
-        <Ionicons
-          name="cash-outline"
-          size={13}
-          color={active ? colors.background : colors.brand}
-        />
-        <Text
-          style={[
-            closetStyles.filterChipText,
-            t.filterChipText,
-            active && closetStyles.filterChipTextActive,
-            active && t.filterChipTextActive,
-          ]}
-          maxFontSizeMultiplier={2}
-        >
-          Price drops ({count})
-        </Text>
-      </AnimatedPressable>
-    </View>
+        {label}
+      </Text>
+    </AnimatedPressable>
   );
 }

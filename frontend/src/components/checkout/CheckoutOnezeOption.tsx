@@ -61,7 +61,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   textCol: {
     flex: 1,
     flexDirection: 'column',
-    gap: 2,
+    gap: Space.xxs,
   },
   title: {
     fontSize: TypographyV2.body.size,

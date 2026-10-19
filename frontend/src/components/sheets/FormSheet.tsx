@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, Pressable, Text } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { FontFamily, Space } from '../../theme/designTokens';
+import { Control, FontFamily, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /**
@@ -116,13 +116,15 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 44,
+      // The bar carries controls, so it declares the row box (48) - the
+      // action buttons inside already do; a title-only bar takes the same.
+      minHeight: Control.row,
       marginBottom: Space.sm },
     actionSlot: {
       minWidth: 64,
       alignItems: 'flex-start' },
     actionButton: {
-      minHeight: 44,
+      minHeight: Control.row,
       justifyContent: 'center',
       paddingHorizontal: Space.xs },
     actionText: {

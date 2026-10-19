@@ -75,7 +75,7 @@ const localStyles = StyleSheet.create({
   // Quiet text action — transparent 44pt target, no button chrome (§4:
   // separate hit area from visible shape).
   retry: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     alignSelf: 'flex-start',
     justifyContent: 'center',
     paddingHorizontal: Space.xs,

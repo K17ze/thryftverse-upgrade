@@ -1,9 +1,14 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when this row mounts outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import type { BrowseFilterState } from '../../store/useStore';
 import type { BrowseStyles } from './browseStyles';
@@ -15,6 +20,12 @@ interface BrowseActiveFilterBadgesProps {
   browseFilters: BrowseFilterState;
   updateBrowseFilters: (updates: Partial<BrowseFilterState>) => void;
   onClearAll: () => void;
+  /**
+   * Optional remover for the query chip. The query is seeded from the route
+   * (search context) rather than the filter sheet, so the caller owns what
+   * removing it means — omit to keep the chip non-removable.
+   */
+  onRemoveQuery?: () => void;
 }
 
 export function BrowseActiveFilterBadges({
@@ -22,23 +33,28 @@ export function BrowseActiveFilterBadges({
   colors,
   browseFilters,
   updateBrowseFilters,
-  onClearAll }: BrowseActiveFilterBadgesProps) {
+  onClearAll,
+  onRemoveQuery }: BrowseActiveFilterBadgesProps) {
   const haptic = useHaptic();
+  const { t } = useAppTranslation('browse');
   const { formatFromFiat } = useFormattedPrice();
 
   // Badges are collected then joined with hairline dividers — every active
-  // filter dimension (query, price, brand, size, condition, sustainable)
-  // gets a removable badge, so a price-only or query-only filter never
-  // produces an empty badge row.
-  const badges: { key: string; label: string; accessibilityLabel: string; onRemove: () => void }[] = [];
+  // filter dimension (query, price, brand, size, condition) gets a badge, so
+  // a price-only or query-only filter never produces an empty badge row.
+  const badges: {
+    key: string;
+    label: string;
+    accessibilityLabel: string;
+    onRemove: (() => void) | null }[] = [];
 
   const query = browseFilters.query.trim();
   if (query.length > 0) {
     badges.push({
       key: 'query',
-      label: `"${query}"`,
-      accessibilityLabel: `Remove search filter ${query}`,
-      onRemove: () => updateBrowseFilters({ query: '' }) });
+      label: t('badges.queryLabel', { query }),
+      accessibilityLabel: t('common:filters.removeQuery', { value: query }),
+      onRemove: onRemoveQuery ?? null });
   }
 
   const hasPrice = browseFilters.priceMin != null || browseFilters.priceMax != null;
@@ -48,14 +64,16 @@ export function BrowseActiveFilterBadges({
     const fiat = { displayMode: 'fiat' as const };
     const priceLabel =
       browseFilters.priceMin != null && browseFilters.priceMax != null
-        ? `${formatFromFiat(browseFilters.priceMin, 'GBP', fiat)} – ${formatFromFiat(browseFilters.priceMax, 'GBP', fiat)}`
+        ? t('common:filters.priceRange', {
+            min: formatFromFiat(browseFilters.priceMin, 'GBP', fiat),
+            max: formatFromFiat(browseFilters.priceMax, 'GBP', fiat) })
         : browseFilters.priceMin != null
-          ? `Over ${formatFromFiat(browseFilters.priceMin, 'GBP', fiat)}`
-          : `Under ${formatFromFiat(browseFilters.priceMax ?? 0, 'GBP', fiat)}`;
+          ? t('common:filters.priceOver', { price: formatFromFiat(browseFilters.priceMin, 'GBP', fiat) })
+          : t('common:filters.priceUnder', { price: formatFromFiat(browseFilters.priceMax ?? 0, 'GBP', fiat) });
     badges.push({
       key: 'price',
       label: priceLabel,
-      accessibilityLabel: 'Remove price filter',
+      accessibilityLabel: t('common:filters.removePrice'),
       onRemove: () => updateBrowseFilters({ priceMin: null, priceMax: null }) });
   }
 
@@ -63,7 +81,7 @@ export function BrowseActiveFilterBadges({
     badges.push({
       key: `brand-${brand}`,
       label: brand,
-      accessibilityLabel: `Remove brand filter ${brand}`,
+      accessibilityLabel: t('common:filters.removeBrand', { value: brand }),
       onRemove: () => updateBrowseFilters({ brands: browseFilters.brands.filter((b) => b !== brand) }) });
   }
 
@@ -71,7 +89,7 @@ export function BrowseActiveFilterBadges({
     badges.push({
       key: `size-${size}`,
       label: size,
-      accessibilityLabel: `Remove size filter ${size}`,
+      accessibilityLabel: t('common:filters.removeSize', { value: size }),
       onRemove: () => updateBrowseFilters({ sizes: browseFilters.sizes.filter((s) => s !== size) }) });
   }
 
@@ -79,7 +97,7 @@ export function BrowseActiveFilterBadges({
     badges.push({
       key: 'condition',
       label: browseFilters.condition,
-      accessibilityLabel: 'Remove condition filter',
+      accessibilityLabel: t('common:filters.removeCondition'),
       onRemove: () => updateBrowseFilters({ condition: 'Any' }) });
   }
 
@@ -90,18 +108,19 @@ export function BrowseActiveFilterBadges({
           {idx > 0 ? <View style={styles.activeBadgeDivider} /> : null}
           <View style={styles.activeBadge}>
             <Text style={styles.activeBadgeText}>{badge.label}</Text>
-            <Pressable
-              style={styles.activeBadgeClose}
-              onPress={() => {
-                haptic.light();
-                badge.onRemove();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={badge.accessibilityLabel}
-            
-              hitSlop={Control.glyphHitSlop}>
-              <Ionicons name="close" size={12} color={colors.textPrimary} aria-hidden={true} />
-            </Pressable>
+            {badge.onRemove ? (
+              <Pressable
+                style={styles.activeBadgeClose}
+                onPress={() => {
+                  haptic.light();
+                  badge.onRemove?.();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={badge.accessibilityLabel}
+                hitSlop={Control.glyphHitSlop}>
+                <AppIcon name="close" size={IconSize.micro} color="textPrimary" accessible={false} />
+              </Pressable>
+            ) : null}
           </View>
         </React.Fragment>
       ))}
@@ -109,9 +128,9 @@ export function BrowseActiveFilterBadges({
         style={styles.clearAllBtn}
         onPress={onClearAll}
         accessibilityRole="button"
-        accessibilityLabel="Clear all filters"
+        accessibilityLabel={t('common:filters.clearAllA11y')}
       >
-        <Text style={styles.clearAllText}>Clear all</Text>
+        <Text style={styles.clearAllText}>{t('common:buttons.clearAll')}</Text>
       </Pressable>
     </View>
   );

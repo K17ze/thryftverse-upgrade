@@ -17,7 +17,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, PressScale, Radius } from '../../theme/designTokens';
+import { Control, HitSlop, PressScale, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { formatCoOwnIze } from '../../utils/currency';
 import type { MarketCoOwnAsset } from '../../services/marketApi';
@@ -246,7 +246,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
           {onOpenRiskDisclosure ? (
             <Pressable
               onPress={onOpenRiskDisclosure}
-              hitSlop={8}
+              hitSlop={HitSlop.around(14)}
               style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7, transform: [{ scale: PressScale.gentle }] }]}
               accessibilityRole="button"
               accessibilityLabel="Open full risk disclosure"
@@ -274,7 +274,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
               <Pressable
                 key={doc.url}
                 onPress={() => void Linking.openURL(doc.url)}
-                hitSlop={8}
+                hitSlop={{ top: HitSlop.around(12), bottom: HitSlop.around(12), left: 8, right: 8 }}
                 style={({ pressed }) => [styles.docChip, pressed && { opacity: 0.7 }]}
                 accessibilityRole="link"
                 accessibilityLabel={doc.accessibilityLabel}
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: Space.md,
-    minHeight: 20,
+    paddingVertical: Space.xxs,
   },
   rowLabel: {
     fontSize: TypographyV2.body.size,
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    minHeight: 44,
+    minHeight: Control.row,
   },
   linkText: {
     fontSize: TypographyV2.body.size,
@@ -380,13 +380,14 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: Space.xs,
   },
+  // Compact visible chip; the Pressable's hitSlop (~12pt top/bottom)
+  // carries the 44pt touch target — separate hit area from visible shape.
   docChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    minHeight: 32,
+    paddingVertical: Space.xsSm,
+    paddingHorizontal: Space.smPlus,
     borderRadius: Radius.full,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'transparent',

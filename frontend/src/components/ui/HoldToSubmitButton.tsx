@@ -19,13 +19,12 @@ import Reanimated, {
   Easing,
   cancelAnimation } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Radius } from '../../theme/designTokens';
+import { Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { Ionicons } from '@expo/vector-icons';
-import { Space } from '../../../../../theme/designTokens';
 
 const HOLD_DURATION_MS = 600;
 
@@ -154,7 +153,7 @@ const styles = StyleSheet.create({
   button: {
     borderRadius: Radius.md,
     paddingVertical: 14,
-    paddingHorizontal: 20,
+    paddingHorizontal: Space.mdLg,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,

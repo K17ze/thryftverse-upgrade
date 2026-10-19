@@ -5,6 +5,7 @@ import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useHaptic } from '../hooks/useHaptic';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
@@ -29,6 +30,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'VisualSearch'>;
 
 export default function VisualSearchScreen({ navigation, route }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('visualSearch');
   const { currencySymbol } = useFormattedPrice();
   const reducedMotionEnabled = useReducedMotion();
   const haptic = useHaptic();
@@ -195,7 +197,7 @@ export default function VisualSearchScreen({ navigation, route }: Props) {
   return (
     <FlagshipScreen
       header={
-        <FlagshipHeader title="Visual Search" onBack={() => navigation.goBack()} />
+        <FlagshipHeader title={t('title')} onBack={() => navigation.goBack()} />
       }
       scrollEnabled={false}
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
@@ -237,29 +239,30 @@ export default function VisualSearchScreen({ navigation, route }: Props) {
             onClear={handleClearFilters}
           />
         </Reanimated.View>
-        <View style={styles.resultsSection}>
-          <VisualSearchResults
-            status={status}
-            results={results}
-            honestNoteText={honestNoteText}
-            matchCount={matchCount}
-            coverageText={coverageText}
-            provenanceText={provenanceText}
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            onPressItem={handlePressItem}
-            isCurrentSaved={isCurrentSaved}
-            onSaveSearch={handleSaveSearch}
-            hasActiveFilters={hasActiveFilters}
-            onClearFilters={handleClearFilters}
-            availableCategories={availableCategories}
-            onBrowseCategory={handleBrowseCategory}
-            onRetry={runSearch}
-            onItemSaveToggle={handleQuickSave}
-            onItemSaveLongPress={handleSaveLongPress}
-            isItemSaved={isSavedProduct}
-          />
-        </View>
+        {/* VisualSearchResults owns the results section's flex + top
+            margin itself — a second wrapper doubled the gap between the
+            refinement bar and the grid rail. */}
+        <VisualSearchResults
+          status={status}
+          results={results}
+          honestNoteText={honestNoteText}
+          matchCount={matchCount}
+          coverageText={coverageText}
+          provenanceText={provenanceText}
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          onPressItem={handlePressItem}
+          isCurrentSaved={isCurrentSaved}
+          onSaveSearch={handleSaveSearch}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={handleClearFilters}
+          availableCategories={availableCategories}
+          onBrowseCategory={handleBrowseCategory}
+          onRetry={runSearch}
+          onItemSaveToggle={handleQuickSave}
+          onItemSaveLongPress={handleSaveLongPress}
+          isItemSaved={isSavedProduct}
+        />
       </View>
 
       {/* ── Save-to-collection picker — long-press a tile bookmark ── */}

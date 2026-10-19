@@ -10,7 +10,7 @@ import Reanimated, {
   useSharedValue,
   useAnimatedStyle } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -84,7 +84,7 @@ export function DocumentReviewSheet({
           </Text>
           <Pressable
             onPress={onClose}
-            hitSlop={12}
+            hitSlop={{ top: HitSlop.around(24), bottom: HitSlop.around(24), left: 12, right: 12 }}
             accessibilityLabel={t('attachments.cancelAttachment')}
             accessibilityRole="button"
           >
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center' },
   fileInfo: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   fileName: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,

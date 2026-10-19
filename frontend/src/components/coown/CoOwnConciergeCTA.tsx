@@ -17,7 +17,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke} from '../../theme/designTokens';
+import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   title: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   contextItem: {
-    gap: 2,
+    gap: Space.xxs,
   },
   contextLabel: {
     fontSize: TypographyV2.meta.size,
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Space.xs,
-    minHeight: 44,
+    minHeight: Control.row,
     paddingVertical: Space.sm + 2,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Space.xs,
     paddingVertical: Space.sm,
-    minHeight: 44,
+    minHeight: Control.row,
   },
   conciergeText: {
     fontSize: TypographyV2.body.size,

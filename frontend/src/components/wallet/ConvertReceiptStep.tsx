@@ -57,13 +57,15 @@ export function ConvertReceiptStep({ result }: Props) {
             label="Currency"
             value={result.fiatCurrency}
           />
-          <ConvertSummaryRow
-            label="Timestamp"
-            value={new Date(result.timestamp).toLocaleString('en-GB', {
-              dateStyle: 'medium',
-              timeStyle: 'short' })}
-            total
-          />
+          {result.timestamp ? (
+            <ConvertSummaryRow
+              label="Timestamp"
+              value={new Date(result.timestamp).toLocaleString('en-GB', {
+                dateStyle: 'medium',
+                timeStyle: 'short' })}
+              total
+            />
+          ) : null}
         </View>
       </View>
     </View>

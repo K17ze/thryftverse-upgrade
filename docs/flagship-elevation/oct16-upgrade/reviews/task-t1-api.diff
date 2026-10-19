@@ -1,0 +1,485 @@
+--- docs/flagship-elevation/oct16-upgrade/baseline/t1/liveShoppingApi.ts	2026-10-16 16:24:06.534756900 +0100
++++ frontend/src/services/liveShoppingApi.ts	2026-10-16 18:01:52.071879400 +0100
+@@ -2,7 +2,7 @@
+  * Live Shopping API — discovery & session layer
+  *
+  * This service provides the data contract and mock implementation for the
+- * ThryftVerse live-stream auction discovery surface (Whatnot/Tilt-style live
++ * Thryftverse live-stream auction discovery surface (Whatnot/Tilt-style live
+  * commerce). The full interface mirrors what a real RTMP/WebRTC backend would
+  * expose; the functions currently return clearly-labelled mock data so the UI
+  * can be built and validated before streaming infrastructure is wired.
+@@ -15,7 +15,7 @@
+ 
+ import { formatFiatAmount } from '../utils/currency';
+ import { DEFAULT_CURRENCY_CODE } from '../constants/currencies';
+-import { fetchJson, ApiRequestError, parseApiError } from '../lib/apiClient';
++import { fetchJson, fetchWithAuth, ApiRequestError, parseApiError } from '../lib/apiClient';
+ import { getRealtimeClient, type RealtimeEnvelope } from '../platform/realtime';
+ import { createStableId } from '../utils/createStableId';
+ // liveBroadcastApi lives under components/live but is a pure API module —
+@@ -389,11 +389,17 @@
+   /** Aggregate like counter (live_shopping_sessions.like_count). Absent on
+    *  provider-only rows that carry no DB row — honest absence, not a fake 0. */
+   likeCount?: number | null;
++  /** Category of the session's pinned/current lot (lot snapshot or listing).
++   *  Null when the session has no lot context — the card honestly omits it. */
++  category?: string | null;
+ }
+ 
+ interface BackendStreamSessionsResponse {
+   ok: boolean;
+   sessions: BackendStreamRoom[];
++  /** Opaque keyset cursor for the next page — null when the list is
++   *  exhausted. Present only on the paginated discovery endpoint. */
++  nextCursor?: string | null;
+ }
+ 
+ interface BackendStreamTokenResponse {
+@@ -417,7 +423,7 @@
+     sellerVerified: room.hostVerified ?? false,
+     title: room.title,
+     thumbnail: room.thumbnailUrl ?? '',
+-    category: 'All',
++    category: room.category ?? 'All',
+     viewerCount: room.viewerCount,
+     likeCount: room.likeCount ?? 0,
+     // 'created' sessions (incl. scheduled shows) surface as upcoming;
+@@ -444,18 +450,30 @@
+ 
+ /**
+  * Fetch live sessions from the real backend streaming API.
+- * The list now carries live rows, scheduled shows (coming up) and ended
+- * replays — the same ordering the demo data applies is enforced client-side
+- * so the rail sections stay deterministic regardless of backend ordering.
++ * The list carries live rows, scheduled shows (coming up) and ended
++ * replays in the server's keyset order. `cursor` and `category` are part
++ * of the contract — pagination walks the merged ordering and the server
++ * filters on session category across the full set, not just page one.
+  */
+ async function fetchLiveSessionsFromBackend(
+-  opts: { cursor?: string | null; category?: string } = {},
++  opts: {
++    cursor?: string | null;
++    category?: string;
++    limit?: number;
++    status?: 'live' | 'upcoming' | 'ended';
++  } = {},
+ ): Promise<LiveSessionSummary> {
+-  void opts.cursor;
+-  void opts.category;
+   // Errors propagate — swallowing them renders a fake "No live sessions"
+   // empty state on a real outage instead of the error/retry state.
+-  const response = await fetchJson<BackendStreamSessionsResponse>('/streaming/sessions');
++  const params = new URLSearchParams();
++  if (opts.cursor) params.set('cursor', opts.cursor);
++  if (opts.category && opts.category !== 'All') params.set('category', opts.category);
++  if (opts.status) params.set('status', opts.status);
++  if (opts.limit != null) params.set('limit', String(opts.limit));
++  const query = params.toString();
++  const response = await fetchJson<BackendStreamSessionsResponse>(
++    `/streaming/sessions${query ? `?${query}` : ''}`,
++  );
+   const sessions = (response.sessions ?? []).map(mapBackendSessionToLiveSession);
+ 
+   // When the backend does not echo a per-viewer `reminded` flag, merge the
+@@ -487,7 +505,7 @@
+   });
+ 
+   const featured = sessions.find((s) => s.status === 'live') ?? null;
+-  return { sessions, featured, cursor: null };
++  return { sessions, featured, cursor: response.nextCursor ?? null };
+ }
+ 
+ /**
+@@ -637,6 +655,7 @@
+   };
+   lot?: BackendCurrentLot;
+   error?: string;
++  code?: string | null;
+   success?: boolean;
+   idempotent?: boolean;
+   currentBid?: number;
+@@ -843,9 +862,15 @@
+   }
+ }
+ 
+-/** Place a bid on the current lot via the backend. */
++/**
++ * Place a bid via the backend. `lotId` pins the attempt to the lot it was
++ * created for — the server rejects the POST with LOT_MISMATCH when the
++ * pinned lot has since rolled over, so a retry can never land on a
++ * different item than the one the user bid on.
++ */
+ async function placeBidOnBackend(
+   sessionId: string,
++  lotId: string,
+   amount: number,
+   clientBidId?: string,
+ ): Promise<BidResult> {
+@@ -856,7 +881,7 @@
+       {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+-        body: JSON.stringify({ amount, clientBidId: bidId }),
++        body: JSON.stringify({ amount, lotId, clientBidId: bidId }),
+       },
+     );
+ 
+@@ -866,7 +891,14 @@
+     }
+ 
+     if (!response.ok || !response.bid) {
+-      return { success: false, lot: null, bid: null, error: response.error ?? 'Bid failed', clientBidId: bidId };
++      return {
++        success: false,
++        lot: null,
++        bid: null,
++        error: response.error ?? 'Bid failed',
++        code: response.code ?? null,
++        clientBidId: bidId,
++      };
+     }
+     const bid: LiveBid = {
+       id: response.bid.id,
+@@ -881,7 +913,14 @@
+   } catch (error) {
+     if (error instanceof ApiRequestError && error.status !== undefined) {
+       const parsed = parseApiError(error, 'Bid failed');
+-      return { success: false, lot: null, bid: null, error: parsed.message, clientBidId: bidId };
++      return {
++        success: false,
++        lot: null,
++        bid: null,
++        error: parsed.message,
++        code: parsed.code ?? null,
++        clientBidId: bidId,
++      };
+     }
+     throw error;
+   }
+@@ -1067,10 +1106,16 @@
+ 
+ /**
+  * Fetch live + upcoming sessions for the discovery surface.
+- * Supports optional cursor pagination and category filtering.
++ * Supports cursor pagination (`opts.cursor` + `LiveSessionSummary.cursor`)
++ * and server-side category/status filtering over the full session set.
+  */
+ export async function fetchLiveSessions(
+-  opts: { cursor?: string | null; category?: string } = {},
++  opts: {
++    cursor?: string | null;
++    category?: string;
++    limit?: number;
++    status?: 'live' | 'upcoming' | 'ended';
++  } = {},
+ ): Promise<LiveSessionSummary> {
+   if (!LIVE_SHOPPING_DEMO_MODE) {
+     return fetchLiveSessionsFromBackend(opts);
+@@ -1078,6 +1123,9 @@
+   await delay(420); // simulate network latency for honest loading states
+ 
+   let sessions = [...MOCK_SESSIONS];
++  if (opts.status) {
++    sessions = sessions.filter((s) => s.status === opts.status);
++  }
+   sessions = filterByCategory(sessions, opts.category);
+ 
+   // Sort: live first (by viewer count desc), then upcoming (by scheduled time),
+@@ -1096,8 +1144,8 @@
+     return new Date(b.endedAt ?? 0).getTime() - new Date(a.endedAt ?? 0).getTime();
+   });
+ 
+-  // Cursor pagination — mock: first page returns everything, cursor is null.
+-  const cursor = opts.cursor ? null : null;
++  // Cursor pagination — mock returns the whole fixture in one page.
++  const cursor: string | null = null;
+   const featured = sessions.find((s) => s.status === 'live') ?? null;
+ 
+   return { sessions, featured, cursor };
+@@ -1107,12 +1155,12 @@
+ // Replays (VOD) — ended-session recordings (R101)
+ // ---------------------------------------------------------------------------
+ // Real backend contract (backend/api/src/routes/streaming.ts, read-only):
+-//   GET /streaming/sessions?limit=N
+-//     → { ok, sessions: StreamRoom[] }. The list merges provider-live rooms,
+-//       scheduled shows, and the most recent `status='ended'` rows
+-//       (ended_at DESC, LIMIT N). Ended rows carry `recordingUrl`
+-//       (recording_url), `recordingEnabled` and the discovery enrichment.
+-//       There is no `?status=` filter — this client filters honestly.
++//   GET /streaming/sessions?limit=N&status=ended&cursor=…&category=…
++//     → { ok, sessions: StreamRoom[], nextCursor }. The list merges
++//       provider-live rooms, scheduled shows, and ended rows in a stable
++//       keyset order (live → upcoming → ended). Ended rows carry
++//       `recordingUrl` (recording_url), `recordingEnabled` and the
++//       discovery enrichment. `status` restricts the merge to one bucket.
+ //   GET /streaming/sessions/:roomId
+ //     → { ok, session: StreamRoom | null } (200 even when absent).
+ // There is no dedicated /replays route — do not fabricate one.
+@@ -1176,8 +1224,11 @@
+ ): Promise<LiveSession[]> {
+   if (!LIVE_SHOPPING_DEMO_MODE) {
+     const limit = Math.min(Math.max(opts.limit ?? 20, 1), 100);
++    // `status=ended` is part of the discovery contract — a replay page is
++    // all replays rather than whatever live/upcoming rows happen to be
++    // ahead of them in the merged ordering.
+     const response = await fetchJson<BackendStreamSessionsResponse>(
+-      `/streaming/sessions?limit=${limit}`,
++      `/streaming/sessions?limit=${limit}&status=ended`,
+     );
+     return (response.sessions ?? [])
+       .map(mapBackendSessionToLiveSession)
+@@ -1464,6 +1515,8 @@
+   lot: LiveLot | null;
+   bid: LiveBid | null;
+   error?: string;
++  /** Machine failure code from the server (e.g. LOT_MISMATCH, BID_TOO_LOW). */
++  code?: string | null;
+   clientBidId: string;
+   idempotent?: boolean;
+ }
+@@ -1474,6 +1527,21 @@
+   status: BidCheckStatus;
+   lot: LiveLot | null;
+   error?: string;
++  /** Machine failure code when the check resolved to 'rejected'. */
++  code?: string | null;
++}
++
++/**
++ * Immutable identity of a bid attempt — the only key recovery may use.
++ * Mirrors the durable record persisted by liveBidAttemptStore BEFORE the
++ * POST is issued: the attempt is pinned to the lot it was created for,
++ * never to whatever lot happens to be displayed when recovery runs.
++ */
++export interface LiveBidAttemptRef {
++  sessionId: string;
++  lotId: string;
++  amount: number;
++  clientBidId: string;
+ }
+ 
+ export interface LiveStreamChatMessage {
+@@ -1890,7 +1958,7 @@
+           const sysMsg = makeStreamChatMessage({
+             streamId,
+             userId: 'system',
+-            userName: 'ThryftVerse',
++            userName: 'Thryftverse',
+             message: `Sold! ${lot.title} — ${winnerName} at ${formatFiatAmount(lot.currentPrice, DEFAULT_CURRENCY_CODE, 0)}`,
+             type: 'system',
+           });
+@@ -2084,8 +2152,10 @@
+   clientBidId?: string,
+ ): Promise<BidResult> {
+   if (!LIVE_SHOPPING_DEMO_MODE) {
+-    void lotId;
+-    return placeBidOnBackend(streamId, amount, clientBidId);
++    // lotId pins the attempt: the server applies the bid only while that
++    // lot is still the session's pinned lot, and rejects LOT_MISMATCH
++    // after a rollover instead of silently retargeting the new lot.
++    return placeBidOnBackend(streamId, lotId, amount, clientBidId);
+   }
+   const bidId = clientBidId ?? createStableId();
+   await delay(400);
+@@ -2129,32 +2199,160 @@
+   return { success: true, lot, bid, clientBidId: bidId };
+ }
+ 
++// ── Bid attempt recovery (R2) ──
++
++interface BackendBidLookupBid {
++  id: string;
++  sessionId: string;
++  listingId: string;
++  lotNumber: number;
++  lotId: string | null;
++  bidderId: string;
++  bidderHandleMasked: string;
++  amount: number;
++  maxBid: number | null;
++  isProxy: boolean;
++  status: string;
++  rejectionCode: string | null;
++  createdAt: string;
++}
++
++interface BackendBidLookupResponse {
++  ok: boolean;
++  status?: 'acknowledged';
++  bid?: BackendBidLookupBid;
++  lot?: BackendCurrentLot | null;
++}
++
++type ReadOutcome =
++  | { kind: 'acknowledged'; bid: BackendBidLookupBid; lot: BackendCurrentLot | null }
++  | { kind: 'safe_to_retry' }
++  | { kind: 'unavailable' };
++
++/**
++ * Read-only outcome lookup — GETs the bid row bound to this attempt's
++ * `clientBidId`. Never mutates state, so it is safe to run on mount,
++ * after relaunch, or repeatedly while the outcome is unknown.
++ *
++ * Returns 'safe_to_retry' when the server holds no row for the key (the
++ * original POST never committed) and 'unavailable' when the endpoint is
++ * absent (older deploy) so the caller can fall back to the same-key POST.
++ */
++async function readBidOutcome(attempt: LiveBidAttemptRef): Promise<ReadOutcome> {
++  const response = await fetchWithAuth(
++    `/streaming/sessions/${encodeURIComponent(attempt.sessionId)}/bids/lookup-by-key/${encodeURIComponent(attempt.clientBidId)}`,
++  );
++  let body: Omit<BackendBidLookupResponse, 'status'> & { status?: string };
++  try {
++    body = (await response.json()) as Omit<BackendBidLookupResponse, 'status'> & { status?: string };
++  } catch {
++    body = { ok: false };
++  }
++  if (response.ok && body.status === 'acknowledged' && body.bid) {
++    return { kind: 'acknowledged', bid: body.bid, lot: body.lot ?? null };
++  }
++  if (response.status === 404 && body.status === 'safe_to_retry') {
++    return { kind: 'safe_to_retry' };
++  }
++  // Non-2xx without the contract marker (or an unexpected 200 shape) — the
++  // lookup did not resolve anything; treat the endpoint as unavailable so
++  // the caller can fall through to the same-key POST path.
++  return { kind: 'unavailable' };
++}
++
+ /**
+- * Check the outcome of a bid whose response was lost (unknown outcome).
++ * Resolve an attempt's outcome WITHOUT mutating anything — used on
++ * remount/relaunch to restore the banner state. 'unknown' is returned
++ * whenever the server cannot be reached or holds no committed row: a bid
++ * that never landed stays recoverable via `checkBidStatus`.
++ */
++export async function lookupBidOutcome(
++  attempt: LiveBidAttemptRef,
++): Promise<BidCheckResult> {
++  if (LIVE_SHOPPING_DEMO_MODE) {
++    return { status: 'unknown', lot: null };
++  }
++  try {
++    const outcome = await readBidOutcome(attempt);
++    if (outcome.kind === 'acknowledged') {
++      const lot = outcome.lot ? mapBackendCurrentLot(outcome.lot) : null;
++      if (outcome.bid.status === 'rejected') {
++        return {
++          status: 'rejected',
++          lot,
++          error: outcome.bid.rejectionCode ?? 'Bid was rejected',
++          code: outcome.bid.rejectionCode,
++        };
++      }
++      return { status: 'accepted', lot };
++    }
++    // No committed row (or the lookup endpoint is unavailable): the
++    // outcome is still unknown — never fabricate success or failure.
++    return { status: 'unknown', lot: null };
++  } catch {
++    return { status: 'unknown', lot: null };
++  }
++}
++
++/**
++ * Check the outcome of a bid attempt whose response was lost.
+  *
+  * Per the live-signs-convergence-loop workflow: "Unknown outcome means the
+  * request may have committed but the response was lost. It is neither success
+  * nor failure. Preserve the operation key, provide 'Check result,' and retry
+  * only through the same idempotent contract. Never fabricate confirmation."
+  *
+- * This re-POSTs the bid with the same `clientBidId`. The backend deduplicates
+- * via the idempotency key — if the bid was already committed, it returns the
+- * existing state; if it was not, it places the bid now. A network error during
+- * the check returns `status: 'unknown'` so the UI can honestly tell the user
+- * the result is still unknown rather than fabricating success or failure.
++ * The attempt — not the currently displayed lot — is the recovery identity:
++ * `attempt.lotId` is the lot the bid was created for, persisted before the
++ * original POST.
++ *
++ * Resolution order:
++ *   1. Read-only outcome lookup. If the bid committed, its row answers
++ *      'accepted' (or a durable 'rejected') without any further writes.
++ *   2. When no row exists (safe_to_retry) or the lookup is unavailable
++ *      (older deploy), re-POST the attempt with the SAME clientBidId and
++ *      the SAME lotId. The backend deduplicates on the key and rejects a
++ *      mismatched lot with LOT_MISMATCH — an old attempt can never be
++ *      applied to a newly pinned lot.
++ *   3. A transport failure anywhere returns 'unknown' so the UI can keep
++ *      offering "Check result" rather than fabricating an outcome.
+  */
+ export async function checkBidStatus(
+-  streamId: string,
+-  lotId: string,
+-  amount: number,
+-  clientBidId: string,
++  attempt: LiveBidAttemptRef,
+ ): Promise<BidCheckResult> {
++  if (!LIVE_SHOPPING_DEMO_MODE) {
++    try {
++      const outcome = await readBidOutcome(attempt);
++      if (outcome.kind === 'acknowledged') {
++        const lot = outcome.lot ? mapBackendCurrentLot(outcome.lot) : null;
++        if (outcome.bid.status === 'rejected') {
++          return {
++            status: 'rejected',
++            lot,
++            error: outcome.bid.rejectionCode ?? 'Bid was rejected',
++            code: outcome.bid.rejectionCode,
++          };
++        }
++        return { status: 'accepted', lot };
++      }
++      // safe_to_retry / unavailable → the same-key, same-lot retry below.
++    } catch {
++      // The lookup itself failed to reach the server — a re-POST would hit
++      // the same transport failure. Stay honestly unknown.
++      return { status: 'unknown', lot: null };
++    }
++  }
+   try {
+-    const result = await placeStreamBid(streamId, lotId, amount, clientBidId);
++    const result = await placeStreamBid(
++      attempt.sessionId,
++      attempt.lotId,
++      attempt.amount,
++      attempt.clientBidId,
++    );
+     if (result.success) {
+       return { status: 'accepted', lot: result.lot };
+     }
+-    return { status: 'rejected', lot: result.lot, error: result.error };
++    return { status: 'rejected', lot: result.lot, error: result.error, code: result.code };
+   } catch {
+     return { status: 'unknown', lot: null };
+   }
+@@ -2380,7 +2578,7 @@
+   const sysMsg = makeStreamChatMessage({
+     streamId,
+     userId: 'system',
+-    userName: 'ThryftVerse',
++    userName: 'Thryftverse',
+     message: `Sold! ${lot.title} — You bought it now at ${formatFiatAmount(finalPrice, DEFAULT_CURRENCY_CODE, 0)}`,
+     type: 'purchase',
+   });
+@@ -2473,7 +2671,7 @@
+   const sysMsg = makeStreamChatMessage({
+     streamId,
+     userId: 'system',
+-    userName: 'ThryftVerse',
++    userName: 'Thryftverse',
+     message: `Now showing: ${nextLot.title} — Starting at ${formatFiatAmount(nextLot.startingPrice, DEFAULT_CURRENCY_CODE, 0)}`,
+     type: 'system',
+   });
+@@ -2526,7 +2724,7 @@
+   const sysMsg = makeStreamChatMessage({
+     streamId,
+     userId: 'system',
+-    userName: 'ThryftVerse',
++    userName: 'Thryftverse',
+     message: `Sold! ${lot.title} — ${winnerName} at ${formatFiatAmount(lot.currentPrice, DEFAULT_CURRENCY_CODE, 0)}`,
+     type: 'system',
+   });

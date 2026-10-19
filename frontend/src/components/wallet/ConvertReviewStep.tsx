@@ -3,9 +3,10 @@ import { View, Text } from 'react-native';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatIzeAmount, formatUsd } from '../../utils/currency';
 import type { ConvertQuotePayload } from '../../services/walletApi';
-import type { SupportedCurrencyCode } from '../../constants/currencies';
+import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
 import { createConvertStyles } from './convertStyles';
 import { ConvertSummaryRow } from './ConvertSummaryRow';
 import { ConvertRateTimestamp } from './ConvertRateTimestamp';
@@ -16,10 +17,10 @@ interface Props {
   usdEquivalent: number;
   currencyCode: SupportedCurrencyCode;
   rateTimestampLabel: string | null;
-  rateExpiryMs: number | null;
-  isRateExpired: boolean;
-  rateExpiryLabel: string;
-  onRefreshRates: () => void;
+  /** Server quote-validity countdown — null when the quote carries no
+   *  expiresAt or it has lapsed. */
+  quoteCountdownLabel?: string | null;
+  isQuoteExpired?: boolean;
 }
 
 // STEP 2: REVIEW — full transparent principal/fee/net breakdown for the
@@ -30,14 +31,20 @@ export function ConvertReviewStep({
   usdEquivalent,
   currencyCode,
   rateTimestampLabel,
-  rateExpiryMs,
-  isRateExpired,
-  rateExpiryLabel,
-  onRefreshRates,
+  quoteCountdownLabel,
+  isQuoteExpired,
 }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createConvertStyles(colors), [colors]);
+  const { t } = useAppTranslation('commerce');
   const { formatFromFiat } = useFormattedPrice();
+
+  // Format in the currency the quote actually settled in — never a
+  // hardcoded 'GBP', which would mislabel non-GBP quotes.
+  const quoteCurrency: SupportedCurrencyCode =
+    quote.fiatCurrency in CURRENCIES
+      ? (quote.fiatCurrency as SupportedCurrencyCode)
+      : currencyCode;
 
   return (
     <View style={styles.reviewBlock}>
@@ -52,29 +59,37 @@ export function ConvertReviewStep({
       />
       <ConvertSummaryRow
         label="Principal"
-        value={formatFromFiat(quote.principalAmount, 'GBP', { displayMode: 'fiat' })}
+        value={formatFromFiat(quote.principalAmount, quoteCurrency, { displayMode: 'fiat' })}
       />
       <ConvertSummaryRow
         label={`Platform fee (${quote.feeBps} bps)`}
-        value={`−${formatFromFiat(quote.feeAmount, 'GBP', { displayMode: 'fiat' })}`}
+        value={`−${formatFromFiat(quote.feeAmount, quoteCurrency, { displayMode: 'fiat' })}`}
       />
       <ConvertSummaryRow
         label="You receive"
-        value={formatFromFiat(quote.netFiatAmount, 'GBP', { displayMode: 'fiat' })}
+        value={formatFromFiat(quote.netFiatAmount, quoteCurrency, { displayMode: 'fiat' })}
         total
       />
 
       <Text style={[styles.reviewHint, { color: colors.textMuted }]}>
-        1ZE is burned at par (1 1ZE = $1.00 USD) and converted to {currencyCode} at the
+        1ZE is burned at par (1 1ZE = $1.00 USD) and converted to {quoteCurrency} at the
         prevailing rate. The fee is a transparent line item — you see exactly what you pay.
+        {isQuoteExpired
+          ? ` ${t('wallet.convertExpiredHint')}`
+          : quoteCountdownLabel
+            ? ` ${t('wallet.convertHeldHint', { countdown: quoteCountdownLabel })}`
+            : ` ${t('wallet.convertIndicativeHint')}`}
       </Text>
       <ConvertRateTimestamp
         label="Reference rate as of"
         rateTimestampLabel={rateTimestampLabel}
-        rateExpiryMs={rateExpiryMs}
-        isRateExpired={isRateExpired}
-        rateExpiryLabel={rateExpiryLabel}
-        onRefreshRates={onRefreshRates}
+        expiryLabel={
+          quoteCountdownLabel
+            ? t('wallet.convertQuoteHeldFor', { countdown: quoteCountdownLabel })
+            : null
+        }
+        expiredLabel={t('wallet.convertQuoteExpired')}
+        isQuoteExpired={isQuoteExpired}
       />
     </View>
   );

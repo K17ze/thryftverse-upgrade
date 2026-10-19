@@ -1,12 +1,12 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
 import { MakeOfferErrorBlock } from './MakeOfferErrorBlock';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
 
 export interface MakeOfferReviewSheetProps {
@@ -46,6 +46,7 @@ export function MakeOfferReviewSheet({
   onConfirm,
 }: MakeOfferReviewSheetProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
 
   return (
@@ -53,7 +54,7 @@ export function MakeOfferReviewSheet({
       <Pressable
         style={[styles.reviewBackdrop, { backgroundColor: colors.overlay }]}
         onPress={onDismiss}
-        accessibilityLabel="Cancel review"
+        accessibilityLabel={t('offers:make.a11y.cancelReview')}
         accessibilityRole="button"
       />
       <View
@@ -61,7 +62,7 @@ export function MakeOfferReviewSheet({
       >
         <View style={[styles.reviewHandle, { backgroundColor: colors.border }]} />
         <Text style={[styles.reviewTitle, { color: colors.textPrimary }]}>
-          {isCounterOffer ? 'Review counter-offer' : 'Review your offer'}
+          {isCounterOffer ? t('offers:make.review.counterTitle') : t('offers:make.review.title')}
         </Text>
 
         {/* Listing context */}
@@ -74,7 +75,7 @@ export function MakeOfferReviewSheet({
                 contentFit="cover"
               />
             ) : (
-              <Ionicons name="shirt-outline" size={20} color={colors.textMuted} />
+              <AppIcon name="shirt-outline" size="md" color="textMuted" accessible={false} />
             )}
           </View>
           <View style={styles.reviewItemInfo}>
@@ -82,7 +83,7 @@ export function MakeOfferReviewSheet({
               {title}
             </Text>
             <Text style={[styles.reviewItemPrice, { color: colors.textSecondary }]}>
-              Listed at {formatFromFiat(price, 'GBP')}
+              {t('offers:make.item.listedAt', { amount: formatFromFiat(price, 'GBP') })}
             </Text>
           </View>
         </View>
@@ -90,7 +91,7 @@ export function MakeOfferReviewSheet({
         {/* Offer amount — dominant */}
         <View style={[styles.reviewAmountBox, { backgroundColor: colors.surfaceAlt }]}>
           <Text style={[styles.reviewAmountLabel, { color: colors.textMuted }]}>
-            {isCounterOffer ? 'Counter-offer amount' : 'Offer amount'}
+            {isCounterOffer ? t('offers:make.review.counterAmount') : t('offers:make.review.offerAmount')}
           </Text>
           <Text style={[styles.reviewAmountValue, { color: colors.brand }]}>
             {formatFromFiat(numericOfferGbp, 'GBP')}
@@ -99,16 +100,16 @@ export function MakeOfferReviewSheet({
             <View style={[styles.reviewCompareRow, { borderTopColor: colors.borderSubtle }]}>
               <View style={styles.reviewCompareItem}>
                 <Text style={[styles.reviewCompareLabel, { color: colors.textMuted }]}>
-                  Previous
+                  {t('offers:make.review.previous')}
                 </Text>
                 <Text style={[styles.reviewCompareValue, { color: colors.textSecondary }]}>
                   {formatFromFiat(previousOffer, 'GBP')}
                 </Text>
               </View>
-              <Ionicons name="arrow-forward" size={16} color={colors.textMuted} />
+              <AppIcon name="arrow-forward" size="sm" color="textMuted" accessible={false} />
               <View style={styles.reviewCompareItem}>
                 <Text style={[styles.reviewCompareLabel, { color: colors.textMuted }]}>
-                  New offer
+                  {t('offers:make.review.newOffer')}
                 </Text>
                 <Text style={[styles.reviewCompareValue, { color: colors.brand }]}>
                   {formatFromFiat(numericOfferGbp, 'GBP')}
@@ -117,14 +118,14 @@ export function MakeOfferReviewSheet({
             </View>
           )}
           <Text style={[styles.reviewExpiry, { color: colors.textMuted }]}>
-            Valid for {expiryHours} hours · seller must respond before expiry
+            {t('offers:make.review.validFor', { hours: expiryHours })}
           </Text>
         </View>
 
         {/* Summary rows */}
         <View style={[styles.reviewSummaryRow, { borderBottomColor: colors.borderSubtle }]}>
           <Text style={[styles.reviewSummaryLabel, { color: colors.textSecondary }]}>
-            Platform charge
+            {t('offers:make.summary.platformCharge')}
           </Text>
           <Text style={[styles.reviewSummaryValue, { color: colors.textPrimary }]}>
             {formatFromFiat(platformChargeGbp, 'GBP')}
@@ -132,7 +133,7 @@ export function MakeOfferReviewSheet({
         </View>
         <View style={styles.reviewTotalRow}>
           <Text style={[styles.reviewTotalLabel, { color: colors.textPrimary }]}>
-            Total
+            {t('offers:make.summary.total')}
           </Text>
           <Text style={[styles.reviewTotalValue, { color: colors.brand }]}>
             {formatFromFiat(total, 'GBP')}
@@ -151,7 +152,7 @@ export function MakeOfferReviewSheet({
             backend/api/src/routes/listingOffers.ts). Single muted meta
             line, matching the field-helper convention. */}
         <Text style={[styles.reviewCommitment, { color: colors.textMuted }]}>
-          {t('makeOffer.review.commitment')}
+          {t('offers:make.review.commitment')}
         </Text>
 
         {/* Actions */}
@@ -165,23 +166,27 @@ export function MakeOfferReviewSheet({
             onPress={onDismiss}
             disabled={isSubmitting}
             accessibilityRole="button"
-            accessibilityLabel="Go back to edit offer"
+            accessibilityLabel={t('offers:make.a11y.backToEdit')}
           >
             <Text style={[styles.reviewCancelText, { color: colors.textSecondary }]}>
-              Back
+              {t('offers:make.action.back')}
             </Text>
           </Pressable>
           <AppButton
             style={styles.reviewConfirmBtn}
-            title={isSubmitting ? 'Sending…' : 'Confirm & send'}
+            title={isSubmitting ? t('offers:make.action.sending') : t('offers:make.action.confirmAndSend')}
             subtitle={formatFromFiat(total, 'GBP')}
-            icon={isSubmitting ? undefined : <Ionicons name="paper-plane-outline" size={16} color={colors.textInverse} />}
+            icon={isSubmitting ? undefined : <AppIcon name="paper-plane-outline" size="sm" color="textInverse" accessible={false} />}
             variant="primary"
             size="lg"
             onPress={onConfirm}
             disabled={isSubmitting}
             loading={isSubmitting}
-            accessibilityLabel={`Confirm ${isCounterOffer ? 'counter-offer' : 'offer'} of ${formatFromFiat(numericOfferGbp, 'GBP')} on ${title}`}
+            accessibilityLabel={t('offers:make.a11y.confirmOffer', {
+              type: isCounterOffer ? t('offers:make.a11y.counterType') : t('offers:make.a11y.offerType'),
+              amount: formatFromFiat(numericOfferGbp, 'GBP'),
+              title,
+            })}
           />
         </View>
       </View>

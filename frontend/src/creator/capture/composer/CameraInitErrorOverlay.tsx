@@ -24,7 +24,7 @@ export function CameraInitErrorOverlay({ isPoster, onRetry, onGallery }: CameraI
         <Text style={{ fontFamily: Typography.family.semibold, fontSize: TypographyV2.sectionTitle.size, color: colors.textPrimary, marginTop: Space.xs }}>
           Camera couldn't start
         </Text>
-        <Text style={{ fontFamily: Typography.family.regular, fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight, color: colors.textSecondary, textAlign: 'center', paddingHorizontal: 40 }}>
+        <Text style={{ fontFamily: Typography.family.regular, fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight, color: colors.textSecondary, textAlign: 'center', paddingHorizontal: Space.xlXxl }}>
           {`Something went wrong initializing the camera. Try again or use your gallery to create your ${isPoster ? 'story' : 'look'}.`}
         </Text>
         <Pressable

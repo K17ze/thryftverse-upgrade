@@ -4,6 +4,11 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { validateCompositionDocument } from '../lib/compositionValidation.js';
+import {
+  mediaAssetPlaceholderByIdSql,
+  projectMediaPlaceholder,
+  type MediaPlaceholderSource,
+} from '../lib/media/mediaPlaceholder.js';
 
 type LookRouteDependencies = {
   app: FastifyInstance;
@@ -272,6 +277,8 @@ type LookRow = {
   creator_avatar: string | null;
   creator_verified: boolean | null;
   source_look_id: string | null;
+  /** JSONB placeholder projection of the cover media asset, or NULL. */
+  cover_media: MediaPlaceholderSource | null;
 };
 
 const LOOK_SELECT_COLUMNS = `
@@ -279,6 +286,7 @@ const LOOK_SELECT_COLUMNS = `
   l.poster_url, l.download_media_url,
   l.composition_document, l.status, l.visibility,
   l.created_at, l.updated_at, l.source_look_id,
+  ${mediaAssetPlaceholderByIdSql('l.media_asset_id')} AS cover_media,
   u.username AS creator_username,
   u.avatar AS creator_avatar,
   EXISTS (
@@ -384,18 +392,21 @@ async function enrichLooks(
         media_type: 'image' | 'video';
         poster_url: string | null;
         download_media_url: string | null;
+        slide_media: MediaPlaceholderSource | null;
       }>(
-        `SELECT look_id, media_url, media_type, poster_url, download_media_url
+        `SELECT look_id, media_url, media_type, poster_url, download_media_url,
+                ${mediaAssetPlaceholderByIdSql('look_media.media_asset_id')} AS slide_media
          FROM look_media
          WHERE look_id = ANY($1)
          ORDER BY look_id, position ASC`,
         [lookIds]
       )
     : { rows: [] };
-  const carouselMediaByLook = new Map<string, Array<{ url: string; mediaType: 'image' | 'video'; posterUrl: string | null; downloadUrl: string | null }>>();
+  const carouselMediaByLook = new Map<string, Array<{ url: string; mediaType: 'image' | 'video'; posterUrl: string | null; downloadUrl: string | null } & ReturnType<typeof projectMediaPlaceholder>>>();
   for (const m of carouselMediaResult.rows) {
     const arr = carouselMediaByLook.get(m.look_id) ?? [];
-    arr.push({ url: m.media_url, mediaType: m.media_type, posterUrl: m.poster_url, downloadUrl: m.download_media_url });
+    const slidePlaceholder = projectMediaPlaceholder(m.slide_media);
+    arr.push({ url: m.media_url, mediaType: m.media_type, posterUrl: m.poster_url, downloadUrl: m.download_media_url, ...slidePlaceholder });
     carouselMediaByLook.set(m.look_id, arr);
   }
 
@@ -428,7 +439,9 @@ async function enrichLooks(
     }
   }
 
-  return lookRows.map((row) => ({
+  return lookRows.map((row) => {
+    const coverPlaceholder = projectMediaPlaceholder(row.cover_media);
+    return {
     id: row.id,
     creatorId: row.creator_id,
     creator: {
@@ -443,6 +456,11 @@ async function enrichLooks(
     mediaType: row.media_type,
     posterUrl: row.poster_url,
     downloadUrl: row.download_media_url,
+    // LQIP contract for cover tiles — decodable blurhash / LQIP data URI /
+    // authored focal point, all null when the pipeline hasn't produced them.
+    blurhash: coverPlaceholder.blurhash,
+    lqip: coverPlaceholder.lqip,
+    focalPoint: coverPlaceholder.focalPoint,
     mediaUrls: carouselMediaByLook.get(row.id) ?? [],
     compositionDocument: row.composition_document,
     visibility: row.visibility,
@@ -459,7 +477,8 @@ async function enrichLooks(
     saveCount: saveCountMap.get(row.id) ?? 0,
     likedByViewer: viewerLikesSet.has(row.id),
     savedByViewer: viewerSavesSet.has(row.id),
-  }));
+    };
+  });
 }
 
 // ── Look access control ────────────────────────────────────────────

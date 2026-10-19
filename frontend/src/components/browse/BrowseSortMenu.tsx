@@ -1,8 +1,14 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when this menu mounts outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ThemeColors } from '../../theme/ThemeContext';
+import { HitSlop } from '../../theme/designTokens';
 import { getSortOptions } from './sortOptions';
 import type { BrowseStyles } from './browseStyles';
 
@@ -22,6 +28,7 @@ export function BrowseSortMenu({
   searchQuery,
   activeSort,
   onSelect }: BrowseSortMenuProps) {
+  const { t } = useAppTranslation('browse');
   const sortOptions = getSortOptions(categoryId, searchQuery);
   return (
     <View style={styles.sortMenu}>
@@ -32,15 +39,15 @@ export function BrowseSortMenu({
             key={opt.value}
             onPress={() => onSelect(opt.value)}
             style={[styles.sortMenuItem, idx === sortOptions.length - 1 && { borderBottomWidth: 0 }]}
-            hitSlop={8}
+            hitSlop={HitSlop.around(IconSize.sm)}
             accessibilityRole="radio"
-            accessibilityLabel={`Sort by ${opt.label}`}
+            accessibilityLabel={t('sortMenu.sortByA11y', { label: opt.label })}
             accessibilityState={{ selected: isActive }}
           >
             <Text style={[styles.sortMenuItemText, isActive && styles.sortMenuItemTextActive]} maxFontSizeMultiplier={2}>
               {opt.label}
             </Text>
-            {isActive ? <Ionicons name="checkmark" size={16} color={colors.brand} aria-hidden={true} /> : null}
+            {isActive ? <AppIcon name="checkmark" size={IconSize.sm} color="brand" accessible={false} /> : null}
           </Pressable>
         );
       })}

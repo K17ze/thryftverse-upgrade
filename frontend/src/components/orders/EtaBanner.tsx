@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center' },
   etaContent: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   etaLabel: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

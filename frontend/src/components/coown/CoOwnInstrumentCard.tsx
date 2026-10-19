@@ -16,6 +16,11 @@ export interface CoOwnInstrumentCardProps {
   title: string;
   categoryLabel: string;
   unitPriceLabel: string;
+  /** Backend-reported 24h move, preformatted (e.g. "+2.4%"). Rendered
+   * beside the unit price in movement colour — the eBay watching-row
+   * glance. Absent when the market reports no 24h move; never fabricated. */
+  dayMoveLabel?: string;
+  dayMoveDirection?: 'up' | 'down' | 'flat';
   /** ONE lifecycle/liquidity fact — e.g. "65% funded", "Last £85.00",
    * "Bid £85 · Ask £90". This is the only metadata line on the card;
    * less urgent data lives on the detail screen. */
@@ -37,6 +42,8 @@ export const CoOwnInstrumentCard = React.memo(function CoOwnInstrumentCard({
   title,
   categoryLabel,
   unitPriceLabel,
+  dayMoveLabel,
+  dayMoveDirection,
   liquidityLabel,
   allocatedPct,
   statusLabel,
@@ -56,6 +63,12 @@ export const CoOwnInstrumentCard = React.memo(function CoOwnInstrumentCard({
       : colors.textMuted;
 
   // Watch icon visual state — pending dims the icon, failed tints it warning.
+  const moveColor = dayMoveDirection === 'up'
+    ? colors.coownUp
+    : dayMoveDirection === 'down'
+      ? colors.coownDown
+      : colors.textMuted;
+
   const isPending = watchStatus === 'pending';
   const isFailed = watchStatus === 'failed';
   const watchIconColor = isPending
@@ -74,7 +87,7 @@ export const CoOwnInstrumentCard = React.memo(function CoOwnInstrumentCard({
         scaleValue={0.985}
         activeOpacity={0.94}
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${unitPriceLabel} per unit, ${liquidityLabel ?? 'Liquidity unavailable'}, ${statusLabel}`}
+        accessibilityLabel={`${title}, ${unitPriceLabel} per unit${dayMoveLabel ? `, ${dayMoveLabel} in 24 hours` : ''}, ${liquidityLabel ?? 'Liquidity unavailable'}, ${statusLabel}`}
         accessibilityHint="Opens this market"
       >
         <CachedImage
@@ -122,7 +135,19 @@ export const CoOwnInstrumentCard = React.memo(function CoOwnInstrumentCard({
       >
         <Text style={[styles.category, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{categoryLabel}</Text>
         <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2} maxFontSizeMultiplier={1.25}>{title}</Text>
-        <Text style={[styles.price, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.25}>{unitPriceLabel}</Text>
+        <View style={styles.priceRow}>
+          <Text style={[styles.price, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.25}>{unitPriceLabel}</Text>
+          {dayMoveLabel ? (
+            <View style={styles.moveGroup}>
+              <Ionicons
+                name={dayMoveDirection === 'up' ? 'arrow-up' : dayMoveDirection === 'down' ? 'arrow-down' : 'remove'}
+                size={10}
+                color={moveColor}
+              />
+              <Text style={[styles.moveText, { color: moveColor }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{dayMoveLabel}</Text>
+            </View>
+          ) : null}
+        </View>
         {allocatedPct != null && allocatedPct > 0 && status === 'open' ? (
           <View style={[styles.progressTrack, { backgroundColor: colors.surfaceAlt }]}>
             <View
@@ -165,7 +190,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     position: 'absolute',
     left: Space.xs,
     bottom: Space.xs,
-    minHeight: 24,
+    height: 24,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -227,10 +252,29 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily,
     letterSpacing: -0.2,
   },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Space.xs,
+    minWidth: 0,
+  },
   price: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
+    fontVariant: ['tabular-nums'],
+    flexShrink: 1,
+  },
+  moveGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    flexShrink: 0,
+  },
+  moveText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
     fontVariant: ['tabular-nums'],
   },
   liquidity: {

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,14 +6,13 @@ import {
   Modal,
   FlatList,
   Keyboard,
-  Pressable } from 'react-native';
+  Pressable, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Control, Space, Radius } from '../../theme/designTokens';
+import { Control, Space, Radius, HitSlop } from '../../theme/designTokens';
 import { IconSize } from '../../theme/iconTokens';
 import { AppIcon } from '../common/AppIcon';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { AnimatedPressable } from '../AnimatedPressable';
 import { AppInput } from '../ui/AppInput';
 import { AppButton } from '../ui/AppButton';
 import { useHaptic } from '../../hooks/useHaptic';
@@ -22,44 +21,66 @@ import { useToast } from '../../context/ToastContext';
 import { CachedImage } from '../CachedImage';
 import { useBackendData } from '../../context/BackendDataContext';
 import { KeyboardStickyView } from '../../platform/keyboard/KeyboardProvider';
+import { CollectionSaveTile } from './CollectionSaveTile';
+import { useProductSave } from '../../hooks/useProductSave';
 
 interface Props {
   visible: boolean;
   itemId: string;
   onClose: () => void;
+  itemPreview?: { title: string; imageUri?: string; brand?: string };
 }
 
-export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
+export function SaveToCollectionModal({ visible, itemId, onClose, itemPreview }: Props) {
   const { colors } = useAppTheme();
   const [newCollectionName, setNewCollectionName] = useState('');
   const [showCreateInput, setShowCreateInput] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingCollection, setPendingCollection] = useState<string | null>(null);
+  const collectionLock = useRef(false);
+  const [collectionLoad, setCollectionLoad] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const { width } = useWindowDimensions();
+  const tileWidth = (width - Space.md * 3) / 2;
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
 
   const { listings } = useBackendData();
   const collections = useStore((state) => state.collections);
+  const loadCollections = useStore((state) => state.loadCollectionsFromApi);
   const addToCollectionOnApi = useStore((state) => state.addToCollectionOnApi);
   const removeFromCollectionOnApi = useStore((state) => state.removeFromCollectionOnApi);
   const addToCollection = useStore((state) => state.addToCollection);
   const removeFromCollection = useStore((state) => state.removeFromCollection);
   const isInCollection = useStore((state) => state.isInCollection);
   const createCollectionOnApi = useStore((state) => state.createCollectionOnApi);
-  const isSavedProduct = useStore((state) => state.isSavedProduct);
-  const toggleSavedProduct = useStore((state) => state.toggleSavedProduct);
+  const { saved, pending: saving, toggle: toggleSaved } = useProductSave(itemId);
+  const listingCovers = useMemo(() => new Map(listings.map((listing) => [listing.id, listing.images?.[0]])), [listings]);
 
   const item = useMemo(() => listings.find((l) => l.id === itemId), [listings, itemId]);
+  const preview = item ? { title: item.title, imageUri: item.images?.[0], brand: item.brand } : itemPreview;
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    setCollectionLoad('loading');
+    void loadCollections().then(
+      () => { if (active) setCollectionLoad('ready'); },
+      () => { if (active) setCollectionLoad('error'); },
+    );
+    return () => { active = false; };
+  }, [visible, loadAttempt, loadCollections]);
 
   // Always read fresh state when toggling to avoid stale closure
   const handleToggleSaved = useCallback(() => {
-    haptic.light();
-    const currentlySaved = isSavedProduct(itemId);
-    toggleSavedProduct(itemId);
-    show(currentlySaved ? 'Removed from Saved' : 'Saved', 'success');
-  }, [haptic, isSavedProduct, itemId, show, toggleSavedProduct]);
+    void toggleSaved();
+  }, [toggleSaved]);
 
   const handleToggleCollection = useCallback(async (collection: Collection) => {
+    if (collectionLock.current || collectionLoad === 'loading') return;
+    collectionLock.current = true;
+    setPendingCollection(collection.id);
     haptic.light();
     const currentlyIn = isInCollection(collection.id, itemId);
 
@@ -86,14 +107,18 @@ export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
       } else {
         removeFromCollection(collection.id, itemId);
       }
-      show('Failed — try again.', 'error');
+      show("Couldn't confirm the change. Try again.", 'error');
+    } finally {
+      collectionLock.current = false;
+      setPendingCollection(null);
     }
-  }, [addToCollection, addToCollectionOnApi, haptic, isInCollection, itemId, removeFromCollection, removeFromCollectionOnApi, show]);
+  }, [addToCollection, addToCollectionOnApi, collectionLoad, haptic, isInCollection, itemId, removeFromCollection, removeFromCollectionOnApi, show]);
 
   const handleCreateCollection = useCallback(async () => {
     const trimmed = newCollectionName.trim();
-    if (!trimmed || isSubmitting) return;
-    haptic.success();
+    if (!trimmed || collectionLock.current || collectionLoad === 'loading') return;
+    collectionLock.current = true;
+    haptic.light();
     setIsSubmitting(true);
 
     try {
@@ -105,17 +130,23 @@ export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
       } catch {
         // Collection created but item add failed; user can retry manually
         show('Collection created. Couldn\'t add item.', 'info');
+        setNewCollectionName('');
+        setShowCreateInput(false);
+        Keyboard.dismiss();
+        return;
       }
       setNewCollectionName('');
       setShowCreateInput(false);
       Keyboard.dismiss();
+      haptic.success();
       show('Added to new collection', 'success');
     } catch {
       show('Couldn\'t create collection.', 'error');
     } finally {
+      collectionLock.current = false;
       setIsSubmitting(false);
     }
-  }, [addToCollection, addToCollectionOnApi, createCollectionOnApi, haptic, isSubmitting, itemId, newCollectionName, show]);
+  }, [addToCollection, addToCollectionOnApi, collectionLoad, createCollectionOnApi, haptic, itemId, newCollectionName, show]);
 
   const handleClose = useCallback(() => {
     setNewCollectionName('');
@@ -123,52 +154,6 @@ export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
     Keyboard.dismiss();
     onClose();
   }, [onClose]);
-
-  const getCollectionCover = useCallback((collection: Collection) => {
-    const coverItem = collection.itemIds
-      .map((id) => listings.find((l) => l.id === id))
-      .filter((l): l is NonNullable<typeof l> => !!l && Array.isArray(l.images) && l.images.length > 0)[0];
-    return coverItem?.images?.[0] ?? null;
-  }, [listings]);
-
-  const renderCollectionItem = ({ item: collection }: { item: Collection }) => {
-    const selected = isInCollection(collection.id, itemId);
-    const count = collection.itemIds?.length ?? 0;
-    const cover = getCollectionCover(collection);
-    return (
-      <Pressable
-        style={({ pressed }) => [styles.collectionRow, pressed && { opacity: 0.6 }]}
-        onPress={() => handleToggleCollection(collection)}
-        accessibilityRole="button"
-        accessibilityState={{ selected }}
-        accessibilityLabel={`${selected ? 'Remove from' : 'Add to'} ${collection.name} collection`}
-        accessibilityHint={selected ? 'Tap to remove from this collection' : 'Tap to add to this collection'}
-      >
-        <View style={styles.collectionLeft}>
-          {cover ? (
-            <CachedImage uri={cover} style={styles.collectionThumb} contentFit="cover" />
-          ) : (
-            <View style={[styles.collectionThumbEmpty, { backgroundColor: colors.surfaceAlt }]}>
-              <AppIcon name="folder-open-outline" size={18} color="textMuted" accessible={false} />
-            </View>
-          )}
-          <View style={styles.collectionInfo}>
-            <Text style={[styles.collectionName, { color: colors.textPrimary }]}>{collection.name}</Text>
-            <Text style={[styles.collectionCount, { color: colors.textMuted }]}>
-              {count} {count === 1 ? 'item' : 'items'}
-            </Text>
-          </View>
-        </View>
-        {selected ? (
-          <AppIcon name="checkmark-circle" size={IconSize.lg} color="brand" accessible={false} />
-        ) : (
-          <AppIcon name="ellipse-outline" size={IconSize.lg} color="border" accessible={false} />
-        )}
-      </Pressable>
-    );
-  };
-
-  const saved = isSavedProduct(itemId);
 
   return (
     <Modal
@@ -183,10 +168,10 @@ export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
         <View style={[styles.card, { backgroundColor: colors.background, paddingBottom: Space.md + insets.bottom }]}>
           {/* Header — flat, no border. Title + close. */}
           <View style={styles.header}>
-            <Text style={[styles.title, { color: colors.textPrimary }]}>Save</Text>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>Save to</Text>
             <Pressable
               onPress={handleClose}
-              hitSlop={12}
+              hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
               accessibilityLabel="Close save modal"
               accessibilityRole="button"
               style={({ pressed }) => pressed && { opacity: 0.5 }}
@@ -196,18 +181,18 @@ export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
           </View>
 
           {/* Item context — flat, no card border. Per AGENTS.md surface budget. */}
-          {item && (
+          {preview && (
             <View style={styles.itemContext}>
-              {item.images?.[0] ? (
-                <CachedImage uri={item.images[0]} style={styles.itemThumb} contentFit="cover" />
+              {preview.imageUri ? (
+                <CachedImage uri={preview.imageUri} style={styles.itemThumb} contentFit="contain" />
               ) : (
                 <View style={[styles.itemThumbEmpty, { backgroundColor: colors.surfaceAlt }]}>
                   <AppIcon name="image-outline" size={IconSize.md} color="textMuted" accessible={false} />
                 </View>
               )}
               <View style={styles.itemInfo}>
-                <Text style={[styles.itemTitle, { color: colors.textPrimary }]} numberOfLines={2}>{item.title}</Text>
-                <Text style={[styles.itemBrand, { color: colors.textSecondary }]}>{item.brand}</Text>
+                <Text style={[styles.itemTitle, { color: colors.textPrimary }]} numberOfLines={2}>{preview.title}</Text>
+                {preview.brand ? <Text style={[styles.itemBrand, { color: colors.textSecondary }]}>{preview.brand}</Text> : null}
               </View>
             </View>
           )}
@@ -217,8 +202,9 @@ export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
           <Pressable
             style={({ pressed }) => [styles.savedRow, { borderBottomColor: colors.borderSubtle }, pressed && { opacity: 0.6 }]}
             onPress={handleToggleSaved}
+            disabled={saving}
             accessibilityRole="button"
-            accessibilityState={{ selected: saved }}
+            accessibilityState={{ selected: saved, busy: saving, disabled: saving }}
             accessibilityLabel={saved ? 'Remove from saved items' : 'Save for later'}
           
             hitSlop={Control.glyphHitSlop}>
@@ -239,35 +225,51 @@ export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
                 </Text>
               </View>
             </View>
-            <AppIcon
+            {saving ? <ActivityIndicator size="small" color={colors.textPrimary} /> : <AppIcon
               name={saved ? 'checkmark-circle' : 'ellipse-outline'}
               size={IconSize.lg}
               color={saved ? 'successText' : 'border'}
               accessible={false}
-            />
+            />}
           </Pressable>
 
-          {/* Collections section label */}
-          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-            Collections
-          </Text>
-
-          {/* Collections List — flat rows, no bordered cards.
-              Per AGENTS.md: flat canvas, spacing and hairlines are the
-              default utility structure. */}
+          {/* Media covers identify collections; selection is the only added chrome. */}
           <FlatList
             data={collections}
+            numColumns={2}
+            columnWrapperStyle={{ gap: Space.md }}
             keyExtractor={(col) => col.id}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={(
+            ListHeaderComponent={collectionLoad === 'error' ? (
+              <View style={styles.loadStatus}>
+                <Text accessibilityRole="alert" style={[styles.emptyText, { color: colors.textSecondary }]}>
+                  {collections.length ? "Couldn't refresh collections." : "Couldn't load collections."}
+                </Text>
+                <Pressable onPress={() => setLoadAttempt((attempt) => attempt + 1)}
+                  accessibilityRole="button" accessibilityLabel="Retry loading collections" style={styles.retry}>
+                  <Text style={[styles.savedRowTitle, { color: colors.brand }]}>Retry</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            ListEmptyComponent={collectionLoad === 'loading' ? (
+              <View style={styles.emptyWrap} accessibilityLabel="Loading collections" accessibilityState={{ busy: true }}>
+                <ActivityIndicator color={colors.textPrimary} />
+              </View>
+            ) : collectionLoad === 'ready' ? (
               <View style={styles.emptyWrap}>
                 <Text style={[styles.emptyText, { color: colors.textMuted }]}>
                   No collections yet.
                 </Text>
               </View>
-            )}
-            renderItem={renderCollectionItem}
+            ) : null}
+            renderItem={({ item: collection }) => <CollectionSaveTile
+              name={collection.name} count={collection.itemIds.length}
+              images={[...new Set([...(collection.coverImages ?? []), collection.coverImage, ...collection.itemIds.map((id) => listingCovers.get(id))].filter((uri): uri is string => !!uri))].slice(0, 3)}
+              selected={isInCollection(collection.id, itemId)}
+              busy={pendingCollection === collection.id} disabled={!!pendingCollection || isSubmitting || collectionLoad === 'loading'}
+              width={tileWidth} onPress={() => { void handleToggleCollection(collection); }}
+            />}
             contentContainerStyle={styles.listContent}
           />
 
@@ -287,7 +289,7 @@ export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
                 title="Create"
                 size="sm"
                 onPress={handleCreateCollection}
-                disabled={!newCollectionName.trim() || isSubmitting}
+                disabled={!newCollectionName.trim() || isSubmitting || collectionLoad === 'loading'}
                 loading={isSubmitting}
                 style={{ marginLeft: Space.sm }}
               />
@@ -296,12 +298,14 @@ export function SaveToCollectionModal({ visible, itemId, onClose }: Props) {
             <Pressable
               style={({ pressed }) => [styles.createTrigger, { borderTopColor: colors.borderSubtle }, pressed && { opacity: 0.6 }]}
               onPress={() => setShowCreateInput(true)}
+              disabled={collectionLoad === 'loading'}
+              accessibilityState={{ disabled: collectionLoad === 'loading' }}
               accessibilityRole="button"
               accessibilityLabel="Create new collection"
             >
               <AppIcon name="add-circle-outline" size={IconSize.md} color="brand" accessible={false} />
               <Text style={[styles.createTriggerText, { color: colors.brand }]}>
-                Create New Collection
+                New collection
               </Text>
             </Pressable>
           )}
@@ -320,7 +324,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: Radius.xl,
     borderTopRightRadius: Radius.xl,
     padding: Space.md,
-    maxHeight: '80%',
+    maxHeight: '88%',
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0 },
   // ── Header ──
@@ -355,7 +359,7 @@ const styles = StyleSheet.create({
     alignItems: 'center' },
   itemInfo: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   itemTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -371,7 +375,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: Space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: 44 },
+    minHeight: Control.row },
   savedRowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -385,52 +389,12 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: 2 },
-  // ── Section label ──
-  sectionLabel: {
-    fontSize: TypographyV2.label.size,
-    lineHeight: TypographyV2.label.lineHeight,
-    fontFamily: TypographyV2.label.fontFamily,
-    letterSpacing: TypographyV2.label.letterSpacing,
-    textTransform: 'uppercase',
-    marginTop: Space.lg,
-    marginBottom: Space.sm },
+    marginTop: Space.xxs },
+  loadStatus: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Space.sm },
+  retry: { minHeight: Control.row, justifyContent: 'center', paddingHorizontal: Space.sm },
   // ── Collections list ──
   listContent: {
     paddingBottom: Space.sm },
-  collectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Space.sm + 2,
-    minHeight: 44 },
-  collectionLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.md,
-    flex: 1 },
-  collectionThumb: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.md,
-    overflow: 'hidden' },
-  collectionThumbEmpty: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.md,
-    justifyContent: 'center',
-    alignItems: 'center' },
-  collectionInfo: {
-    flex: 1,
-    gap: 2 },
-  collectionName: {
-    fontSize: TypographyV2.bodyStrong.size,
-    lineHeight: TypographyV2.bodyStrong.lineHeight,
-    fontFamily: TypographyV2.bodyStrong.fontFamily },
-  collectionCount: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily },
   // ── Empty state ──
   emptyWrap: {
     alignItems: 'center',
@@ -454,7 +418,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.md,
     marginTop: Space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    minHeight: 44 },
+    minHeight: Control.row },
   createTriggerText: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,

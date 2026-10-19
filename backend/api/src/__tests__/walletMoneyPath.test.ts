@@ -384,6 +384,14 @@ test('conversion quote shares execution math and performs no writes', async () =
   assert.equal(quote.netRedemption, 9.85);
   assert.equal(quote.fxRate, 1);
 
+  // Quote-lock honesty: the rate provenance and observation time travel
+  // with the quote so the route can emit observedAt/expiresAt like the
+  // fx_quotes exchange flow does.
+  assert.equal(quote.fxRateSource, 'test_par');
+  const observedMs = Date.parse(quote.observedAt);
+  assert.ok(Number.isFinite(observedMs), 'observedAt must be ISO-8601');
+  assert.ok(Math.abs(Date.now() - observedMs) < 60_000, 'observedAt must be fresh');
+
   // A preview executes exactly this path — it must never write.
   assert.equal(writes.length, 0, `quote path wrote: ${writes.join(' | ')}`);
   assert.ok(queries.length > 0, 'quote should read pricing state');

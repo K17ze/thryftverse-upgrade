@@ -966,6 +966,10 @@ export const EN_TRANSLATIONS = {
   'listing.create.editingLimited': 'Editing is limited for this listing status.',
   'listing.create.pricing': 'Pricing',
   'listing.create.originalPrice': 'Original price',
+  // Depop `enhance_your_listing` + `enhance_tip` — one collapsed section
+  // holds the optional extras so the default form stays field-light.
+  'listing.create.enhanceTitle': 'Enhance your listing',
+  'listing.create.enhanceHint': 'Optional details that help buyers find your item and sell faster',
   'listing.create.statusActive': 'Active listing',
   'listing.create.statusDraft': 'Draft listing',
   'listing.create.statusSold': 'Sold listing',
@@ -1024,6 +1028,8 @@ export const EN_TRANSLATIONS = {
   'listing.success.statusSold': 'Sold',
   'listing.success.yourListing': 'your listing',
   'manage.title': 'Manage listing',
+  'manage.titleAuction': 'Manage auction',
+  'manage.titleCoOwn': 'Manage Co-Own listing',
   'manage.listingNotFound': 'Listing not found',
   'manage.listingRemoved': 'This listing may have been removed.',
   'manage.goBack': 'Go back',

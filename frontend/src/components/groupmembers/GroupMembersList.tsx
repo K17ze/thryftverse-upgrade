@@ -10,6 +10,7 @@ import { Caption } from '../ui/Text';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createGroupMembersStyles } from './createGroupMembersStyles';
 import { GroupMembersRow } from './GroupMembersRow';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { GroupMemberView } from './groupMembersViewModels';
 
 export interface GroupMembersListProps {
@@ -35,12 +36,13 @@ export function GroupMembersList({
 }: GroupMembersListProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createGroupMembersStyles(colors), [colors]);
+  const { t } = useAppTranslation('groups');
 
   if (members.length === 0) {
     return (
       <View style={styles.emptyWrapV2}>
         <AppIcon name="people" size="hero" color="textMuted" accessible={false} />
-        <Caption color={colors.textMuted} style={styles.emptyTextV2}>No members match your search.</Caption>
+        <Caption color={colors.textMuted} style={styles.emptyTextV2}>{t('members.emptySearch')}</Caption>
       </View>
     );
   }

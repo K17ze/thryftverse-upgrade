@@ -16,6 +16,7 @@ import {
 import { fetchBotByIdFromApi, fetchConnectionsFromApi, validateBotFromApi } from '../../services/botsApi';
 import type { ProviderConnectionInfo } from '../../services/botsApi';
 import { useConnectivity } from '../useConnectivity';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   ACTIVE_CAPABILITIES,
   RISK_GROUPS,
@@ -36,6 +37,7 @@ export function useBotBuilderForm({
   goBack: () => void;
 }) {
   const { show } = useToast();
+  const { t } = useAppTranslation('agents');
   const { isOffline } = useConnectivity();
   const existingBot = useStore((state) =>
     state.customBots.find((bot) => bot.id === botId && bot.type === 'custom')
@@ -212,10 +214,10 @@ export function useBotBuilderForm({
       grants: planned.filter((g) => CAPABILITY_RISK_LABELS[g.capability].risk === group.risk) })).filter((group) => group.grants.length > 0);
   }, [capabilityGrants]);
 
-  const nameError = name.length > 0 && name.trim().length < 2 ? 'Use at least 2 characters.' : undefined;
+  const nameError = name.length > 0 && name.trim().length < 2 ? t('builder.nameError') : undefined;
   const instructionError =
     instructions.length > 0 && instructions.trim().length < 20
-      ? 'Add enough direction for consistent answers (20 characters minimum).'
+      ? t('builder.instructionError')
       : undefined;
   const canSaveDraft =
     name.trim().length >= 2 &&
@@ -343,18 +345,18 @@ export function useBotBuilderForm({
       }
 
       if (isDraft) {
-        show('Draft saved', 'success');
+        show(t('builder.draftSaved'), 'success');
       } else {
         // Publishing: create an immutable version on the backend.
         const { versionNumber } = await publishBot(savedBotId ?? '', undefined);
-        show(`${name.trim()} published as version ${versionNumber}`, 'success');
+        show(t('builder.published', { name: name.trim(), version: versionNumber }), 'success');
       }
       goBack();
     } catch (error) {
       show(
         isOffline
-          ? "You're offline. Reconnect to save this agent."
-          : error instanceof Error ? error.message : 'Could not save this agent.',
+          ? t('builder.saveOffline')
+          : error instanceof Error ? error.message : t('builder.saveFailed'),
         'error'
       );
     } finally {

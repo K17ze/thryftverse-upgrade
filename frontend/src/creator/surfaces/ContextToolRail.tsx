@@ -10,6 +10,7 @@ import { ScrollView, StyleSheet, View, Text, type ViewStyle } from 'react-native
 
 import { Space } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { ScrimChrome } from '../shared/scrimChrome';
 import {
   CreatorToolButton,
   type SelectedStyle,
@@ -259,7 +260,7 @@ export function ContextToolRail({
           onToolUsed={handleToolUsed}
         />
       ))}
-      {hasSeparator && <View style={[styles.separator, { backgroundColor: colors.border }]} />}
+      {hasSeparator && <View style={[styles.separator, { backgroundColor: ScrimChrome.hairline }]} />}
       {weightedSecondary.map((tool) => (
         <RailToolButton
           key={tool.id}

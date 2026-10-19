@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, Pressable, Image, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { HitSlop } from '../../../theme/designTokens';
 import type { CreatorInitialMedia } from '../../../navigation/types';
 import { styles } from '../CreatorCameraStyles';
 
@@ -38,7 +39,7 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
             key={cap.id}
             style={styles.stagingThumbWrap}
             onPress={() => onRemoveCapture(cap.id)}
-            hitSlop={4}
+            hitSlop={HitSlop.around(12)}
             accessibilityLabel={`Frame ${i + 1} of ${captures.length}, tap to remove`}
             accessibilityHint="Removes this capture from the batch"
             accessibilityRole="button"
@@ -68,7 +69,7 @@ export function CaptureStagingTray({ captures, top, onRemoveCapture, onDone }: C
         <Pressable
           style={({ pressed }) => [styles.stagingDoneBtn, { backgroundColor: colors.scrimTextTertiary }, pressed && styles.btnPressed]}
           onPress={onDone}
-          hitSlop={4}
+          hitSlop={HitSlop.around(12)}
           accessibilityLabel={`Done, ${captures.length} captures selected`}
           accessibilityHint="Finishes multi-capture and opens the editor with all captures"
           accessibilityRole="button"

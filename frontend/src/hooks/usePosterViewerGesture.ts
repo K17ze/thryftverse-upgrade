@@ -55,6 +55,8 @@ export interface PosterViewerGestureConfig {
   navigation: NavT;
   haptic: ReturnType<typeof useHaptic>;
   currentUserId: string | undefined;
+  /** Localized strings announced on hold-pause/resume. */
+  announceStrings?: { paused: string; resumed: string };
 }
 
 export interface PosterViewerGesture {
@@ -89,6 +91,7 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
     navigation,
     haptic,
     currentUserId,
+    announceStrings,
   } = config;
 
   const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = useWindowDimensions();
@@ -438,15 +441,15 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
     didLongPressRef.current = true;
     setIsPaused(true);
     haptic.medium();
-    AccessibilityInfo.announceForAccessibility('Paused');
-  }, [haptic]);
+    AccessibilityInfo.announceForAccessibility(announceStrings?.paused ?? 'Paused');
+  }, [haptic, setIsPaused, announceStrings]);
 
   const handleLongPressEnd = React.useCallback(() => {
     if (didLongPressRef.current) {
       setIsPaused(false);
-      AccessibilityInfo.announceForAccessibility('Resumed');
+      AccessibilityInfo.announceForAccessibility(announceStrings?.resumed ?? 'Resumed');
     }
-  }, []);
+  }, [setIsPaused, announceStrings]);
 
   // Left zone: single-tap → prev frame, double-tap → heart, long-press → pause
   const tapLeftGesture = React.useMemo(

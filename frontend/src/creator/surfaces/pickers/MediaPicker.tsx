@@ -14,7 +14,9 @@ import { AppIcon } from '../../../components/common/AppIcon';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import {
-  IconGrammar } from '../../../theme/designTokens';
+  IconGrammar,
+  HitSlop
+} from '../../../theme/designTokens';
 import {
   useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
@@ -354,7 +356,7 @@ export const MediaPicker = React.memo(function MediaPicker({ onClose, onAddLayer
     >
       <SheetContainer visible={true} onClose={selectedCount > 0 ? () => { setSelectedIds([]); } : onClose} maxHeight={0.9}>
         <View style={styles.header}>
-          <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+          <PressScale onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close picker" accessibilityHint="Closes the picker sheet" hitSlop={HitSlop.around(22)}>
             <Ionicons name="close" size={22} color={colors.textSecondary} aria-hidden={true} />
           </PressScale>
           <Text style={[styles.title, { color: colors.textPrimary }]}>

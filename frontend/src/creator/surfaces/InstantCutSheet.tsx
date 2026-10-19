@@ -30,7 +30,7 @@ import Reanimated, {
   Easing,
 } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, Elevation } from '../../theme/designTokens';
+import { Space, Radius, Control, Elevation, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -146,7 +146,7 @@ export function InstantCutSheet({
               </Text>
             </View>
             <Pressable
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={HitSlop.around(22)}
               onPress={onClose}
               accessibilityRole="button"
               accessibilityLabel="Close instant cut"
@@ -251,7 +251,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.background,
       borderTopLeftRadius: Radius.xl,
       borderTopRightRadius: Radius.xl,
-      paddingBottom: 40,
+      paddingBottom: Space.xlXxl,
       ...Elevation.modal,
     },
     grabHandle: {
@@ -332,7 +332,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.full,
       borderWidth: 1,
       borderColor: colors.border,
-      minHeight: Control.hit,
+      minHeight: Control.row,
     },
     secondaryBtnText: {
       fontSize: TypographyV2.body.size,
@@ -347,7 +347,7 @@ function createStyles(colors: ThemeColors) {
       gap: Space.xs,
       paddingVertical: Space.sm + 2,
       borderRadius: Radius.full,
-      minHeight: Control.hit,
+      minHeight: Control.row,
     },
     primaryBtnText: {
       fontSize: TypographyV2.bodyStrong.size,

@@ -2,8 +2,9 @@
  * BuyerProtectionScreen — shows buyer protection status for an order.
  *
  * Displays coverage amount, eligibility window, and claim history.
- * Allows initiating a new protection claim with reason, description,
- * and evidence photos.
+ * Allows initiating a new protection claim with reason + description.
+ * (The API accepts optional evidenceUrls; the claim form does not collect
+ * evidence yet — the ticket detail screen is the follow-up surface.)
  */
 
 import React from 'react';
@@ -14,9 +15,6 @@ import {
   RefreshControl,
   TextInput } from 'react-native';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
-import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -31,6 +29,8 @@ import { SettingsRow } from '../components/settings/SettingsRow';
 import { SettingsInfoBanner } from '../components/settings/SettingsInfoBanner';
 import { BuyerProtectionSkeleton } from '../components/skeletons/BuyerProtectionSkeleton';
 import { AppButton } from '../components/ui/AppButton';
+import { AppIcon } from '../components/common/AppIcon';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import {
   fetchBuyerProtection,
@@ -47,8 +47,16 @@ function formatDate(iso: string): string {
     year: 'numeric' });
 }
 
+// Claim rows are support tickets — the only statuses the backend emits.
+// Anything unknown renders as the raw status token, never a wrong label.
+const CLAIM_STATE_KEYS: Record<string, string> = {
+  open: 'state.open',
+  resolved: 'state.resolved',
+  closed: 'state.closed' };
+
 export default function BuyerProtectionScreen({ navigation, route }: Props) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('support');
   const { show } = useToast();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { currencyCode, formatFromFiat } = useFormattedPrice();
@@ -77,7 +85,7 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
     cancelLabel: string;
     onConfirm: () => void;
     variant: 'default' | 'danger';
-  }>({ visible: false, title: '', message: '', confirmLabel: 'Confirm', cancelLabel: 'Cancel', onConfirm: () => {}, variant: 'default' });
+  }>({ visible: false, title: '', message: '', confirmLabel: t('buyerProtection.submitConfirm'), cancelLabel: t('buyerProtection.cancel'), onConfirm: () => {}, variant: 'default' });
 
   const loadProtection = React.useCallback(async () => {
     try {
@@ -85,12 +93,12 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
       const data = await fetchBuyerProtection(orderId);
       setProtection(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load protection info');
+      setError(err instanceof Error ? err.message : t('buyerProtection.loadError'));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [orderId]);
+  }, [orderId, t]);
 
   React.useEffect(() => {
     void loadProtection();
@@ -104,34 +112,37 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
 
   const handleSubmitClaim = async () => {
     if (reason.trim().length < 2) {
-      show('Enter a reason', 'error');
+      show(t('buyerProtection.reasonError'), 'error');
       return;
     }
     if (description.trim().length < 10) {
-      show('Describe the issue (at least 10 characters)', 'error');
+      show(t('buyerProtection.descError'), 'error');
       return;
     }
 
     setConfirmSheet({
       visible: true,
-      title: 'Submit claim?',
-      message: 'This will create a support ticket with our team. We respond as quickly as we can.',
-      confirmLabel: 'Submit',
-      cancelLabel: 'Cancel',
+      title: t('buyerProtection.submitTitle'),
+      message: t('buyerProtection.submitBody'),
+      confirmLabel: t('buyerProtection.submitConfirm'),
+      cancelLabel: t('buyerProtection.cancel'),
       onConfirm: async () => {
         setSubmitting(true);
         try {
-          await createBuyerProtectionClaim(orderId, {
+          const claim = await createBuyerProtectionClaim(orderId, {
             reason: reason.trim(),
             description: description.trim() });
           haptics.success();
-          show('Claim submitted. We respond as quickly as we can.', 'success');
+          show(t('buyerProtection.submittedToast'), 'success');
           setShowClaimForm(false);
           setReason('');
           setDescription('');
-          await loadProtection();
+          // The server assigned a ticket — land the user on its detail
+          // receipt so the claim isn't a dead-end toast.
+          void loadProtection();
+          navigation.navigate('SupportTicketDetail', { ticketId: claim.ticketId });
         } catch (err) {
-          show(err instanceof Error ? err.message : 'Failed to submit claim', 'error');
+          show(err instanceof Error ? err.message : t('buyerProtection.submitError'), 'error');
         } finally {
           setSubmitting(false);
         }
@@ -141,7 +152,7 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
 
   if (loading) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Buyer Protection" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('header.buyerProtection')} onBack={() => navigation.goBack()} />}>
         <BuyerProtectionSkeleton />
       </FlagshipScreen>
     );
@@ -149,13 +160,13 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
 
   if (error && !protection) {
     return (
-      <FlagshipScreen header={<FlagshipHeader title="Buyer Protection" onBack={() => navigation.goBack()} />}>
+      <FlagshipScreen header={<FlagshipHeader title={t('header.buyerProtection')} onBack={() => navigation.goBack()} />}>
         <View style={styles.errorContainer}>
-          <Ionicons name="alert-circle-outline" size={40} color={colors.dangerText} />
-          <Text style={styles.errorTitle}>Couldn't load protection info</Text>
+          <AppIcon name="alert-circle-outline" size="hero" color="dangerText" />
+          <Text style={styles.errorTitle}>{t('buyerProtection.errorTitle')}</Text>
           <Text style={styles.errorBody}>{error}</Text>
           <AppButton
-            title="Retry"
+            title={t('buyerProtection.retry')}
             onPress={() => { haptics.tap(); setLoading(true); void loadProtection(); }}
             variant="primary"
             size="md"
@@ -169,7 +180,7 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
   const isCovered = protection?.status === 'covered';
 
   return (
-    <FlagshipScreen header={<FlagshipHeader title="Buyer Protection" onBack={() => navigation.goBack()} />}>
+    <FlagshipScreen header={<FlagshipHeader title={t('header.buyerProtection')} onBack={() => navigation.goBack()} />}>
       <KeyboardAwareScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.textSecondary} />}
@@ -179,41 +190,50 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
           <SettingsInfoBanner
             tone={isCovered ? 'success' : 'info'}
             icon="checkmark-circle-outline"
-            title={isCovered ? 'You\'re protected' : 'Protection pending'}
-            description={isCovered ? `Coverage up to ${formatGbp(protection!.coverageAmountGbpMinor)}` : 'No buyer protection fee was paid'}
+            title={isCovered ? t('buyerProtection.protected') : t('buyerProtection.pending')}
+            description={isCovered
+              ? t('buyerProtection.coverageUpTo', { amount: formatGbp(protection!.coverageAmountGbpMinor) })
+              : t('buyerProtection.noFeePaid')}
           />
 
           {isCovered && (
-            <SettingsSection title="Coverage details">
-              <SettingsRow title="Protection fee paid" value={formatGbp(protection!.feeGbpMinor)} isFirst />
-              <SettingsRow title="Coverage amount" value={formatGbp(protection!.coverageAmountGbpMinor)} />
-              <SettingsRow title="Eligible until" value={formatDate(protection!.eligibleUntil)} isLast />
+            <SettingsSection title={t('buyerProtection.coverageDetails')}>
+              <SettingsRow title={t('buyerProtection.feePaid')} value={formatGbp(protection!.feeGbpMinor)} isFirst />
+              <SettingsRow title={t('buyerProtection.coverageAmount')} value={formatGbp(protection!.coverageAmountGbpMinor)} />
+              <SettingsRow title={t('buyerProtection.eligibleUntil')} value={formatDate(protection!.eligibleUntil)} isLast />
             </SettingsSection>
           )}
 
         {/* What's covered */}
-          <SettingsSection title="What's covered">
-            <SettingsRow title="Item not as described" icon="checkmark-circle-outline" iconColor={colors.successText} isFirst />
-            <SettingsRow title="Item not received" icon="checkmark-circle-outline" iconColor={colors.successText} />
-            <SettingsRow title="Counterfeit or fake items" icon="checkmark-circle-outline" iconColor={colors.successText} />
-            <SettingsRow title="Damaged in transit" icon="checkmark-circle-outline" iconColor={colors.successText} isLast />
+          <SettingsSection title={t('buyerProtection.whatsCovered')}>
+            <SettingsRow title={t('buyerProtection.coveredNotAsDescribed')} icon="checkmark-circle-outline" iconColor={colors.successText} isFirst />
+            <SettingsRow title={t('buyerProtection.coveredNotReceived')} icon="checkmark-circle-outline" iconColor={colors.successText} />
+            <SettingsRow title={t('buyerProtection.coveredCounterfeit')} icon="checkmark-circle-outline" iconColor={colors.successText} />
+            <SettingsRow title={t('buyerProtection.coveredDamaged')} icon="checkmark-circle-outline" iconColor={colors.successText} isLast />
           </SettingsSection>
 
         {/* Claims history */}
         {protection && protection.claims.length > 0 && (
-            <SettingsSection title="Claims history">
-              {protection.claims.map((claim, idx) => (
+            <SettingsSection title={t('buyerProtection.claimsHistory')}>
+              {protection.claims.map((claim, idx) => {
+                const claimStatusKey = CLAIM_STATE_KEYS[claim.status];
+                const claimStatusLabel = claimStatusKey ? t(claimStatusKey) : claim.status.replace(/_/g, ' ');
+                return (
                 <SettingsRow
                   key={claim.ticketId}
                   title={claim.topicLabel}
-                  subtitle={`Updated ${formatDate(claim.createdAt)}`}
-                  value={claim.status.charAt(0).toUpperCase() + claim.status.slice(1)}
+                  subtitle={t('buyerProtection.updatedOn', { date: formatDate(claim.createdAt) })}
+                  value={claimStatusLabel}
                   icon={claim.status === 'open' ? 'hourglass-outline' : claim.status === 'resolved' ? 'checkmark-circle-outline' : 'alert-circle-outline'}
                   iconColor={claim.status === 'open' ? colors.warningText : claim.status === 'resolved' ? colors.successText : colors.textMuted}
                   isFirst={idx === 0}
                   isLast={idx === protection.claims.length - 1}
+                  // Each row is a real ticket — deep-link to its detail.
+                  onPress={() => navigation.navigate('SupportTicketDetail', { ticketId: claim.ticketId })}
+                  accessibilityLabel={t('buyerProtection.claimA11y', { topic: claim.topicLabel, status: claimStatusLabel })}
                 />
-              ))}
+                );
+              })}
             </SettingsSection>
         )}
 
@@ -222,54 +242,54 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
           <>
             {!showClaimForm ? (
               <AppButton
-                title="File a claim"
+                title={t('buyerProtection.fileClaim')}
                 onPress={() => { haptics.tap(); setShowClaimForm(true); }}
                 variant="primary"
                 size="lg"
-                icon={<Ionicons name="checkmark-circle-outline" size={18} color={colors.textInverse} />}
+                icon={<AppIcon name="checkmark-circle-outline" size="sm" color="textInverse" />}
                 style={{ marginHorizontal: Space.md, marginTop: Space.md }}
               />
             ) : (
               <View style={styles.claimForm}>
-                <Text style={styles.sectionTitle}>File a protection claim</Text>
+                <Text style={styles.sectionTitle}>{t('buyerProtection.formTitle')}</Text>
 
-                <Text style={styles.inputLabel}>Reason</Text>
+                <Text style={styles.inputLabel}>{t('buyerProtection.reasonLabel')}</Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.textPrimary }]}
                   value={reason}
                   onChangeText={setReason}
-                  placeholder="e.g. Item not as described"
+                  placeholder={t('buyerProtection.reasonPlaceholder')}
                   placeholderTextColor={colors.textMuted}
                   maxLength={120}
-                  accessibilityLabel="Claim reason"
-                  accessibilityHint="Briefly describe the reason for your claim"
+                  accessibilityLabel={t('buyerProtection.reasonA11y')}
+                  accessibilityHint={t('buyerProtection.reasonHint')}
                 />
 
-                <Text style={styles.inputLabel}>Description</Text>
+                <Text style={styles.inputLabel}>{t('buyerProtection.descLabel')}</Text>
                 <TextInput
                   style={[styles.input, styles.textArea, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.textPrimary }]}
                   value={description}
                   onChangeText={setDescription}
-                  placeholder="Describe the issue in detail…"
+                  placeholder={t('buyerProtection.descPlaceholder')}
                   placeholderTextColor={colors.textMuted}
                   multiline
                   numberOfLines={4}
                   maxLength={2000}
                   textAlignVertical="top"
-                  accessibilityLabel="Claim description"
-                  accessibilityHint="Describe the issue in detail, up to 2000 characters"
+                  accessibilityLabel={t('buyerProtection.descA11y')}
+                  accessibilityHint={t('buyerProtection.descHint')}
                 />
 
                 <View style={styles.claimFormActions}>
                   <AppButton
-                    title="Cancel"
+                    title={t('buyerProtection.cancel')}
                     onPress={() => { haptics.tap(); setShowClaimForm(false); }}
                     variant="secondary"
                     size="md"
                     style={{ flex: 1, marginRight: Space.sm }}
                   />
                   <AppButton
-                    title={submitting ? 'Submitting…' : 'Submit claim'}
+                    title={submitting ? t('buyerProtection.submitting') : t('buyerProtection.submitClaim')}
                     onPress={handleSubmitClaim}
                     variant="primary"
                     size="md"

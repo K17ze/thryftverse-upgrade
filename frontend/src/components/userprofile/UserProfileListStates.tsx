@@ -5,6 +5,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { PublicProfileUser, PublicProfileStorefrontSummary } from '../../services/profileApi';
 import type { SellerTrustSummary } from '../../platform/product';
 import { UserProfileAboutTab } from './UserProfileAboutTab';
@@ -40,6 +41,7 @@ export function UserProfileListStates({
   sellerTrust,
 }: UserProfileListStatesProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('profile');
   const MUTED = colors.textMuted;
   const TEXT = colors.textPrimary;
 
@@ -59,21 +61,42 @@ export function UserProfileListStates({
         style={styles.listState}
         onPress={onRetry}
         accessibilityRole="button"
-        accessibilityLabel="Retry loading content"
+        accessibilityLabel={t('states.retryContentA11y')}
       >
         <Ionicons name="cloud-offline-outline" size={32} color={MUTED} />
-        <Text style={[styles.listStateTitle, { color: TEXT }]}>Couldn't load {activeTab === 'Listings' ? 'listings' : activeTab === 'Looks' ? 'Looks' : 'reviews'}</Text>
-        <Text style={[styles.listStateSub, { color: MUTED }]}>Tap to retry</Text>
+        <Text style={[styles.listStateTitle, { color: TEXT }]}>
+          {activeTab === 'Listings'
+            ? t('states.loadErrorListings')
+            : activeTab === 'Looks'
+              ? t('states.loadErrorLooks')
+              : t('states.loadErrorReviews')}
+        </Text>
+        <Text style={[styles.listStateSub, { color: MUTED }]}>{t('states.tapToRetry')}</Text>
       </AnimatedPressable>
     );
   }
   if (isEmpty) {
+    // Depop empty-state grammar — the handle does the work:
+    // "@name hasn't listed any items… yet" (strings: profile_other_shop_
+    // empty_state_text / f_empty_state_*). One line, no body copy.
+    const handle = targetProfile?.username ? `@${targetProfile.username}` : '';
+    const emptyParams = { username: handle };
+    const emptyBody = (key: string) => {
+      const value = t(key, emptyParams);
+      return value && value !== key ? (
+        <Text style={[styles.listStateSub, { color: MUTED }]}>{value}</Text>
+      ) : null;
+    };
     if (activeTab === 'Listings') {
       return (
         <View style={styles.listState}>
           <Ionicons name="shirt-outline" size={32} color={MUTED} />
-          <Text style={[styles.listStateTitle, { color: TEXT }]}>{shopSegment === 'forsale' ? 'No active listings' : 'No sold items yet'}</Text>
-          <Text style={[styles.listStateSub, { color: MUTED }]}>{shopSegment === 'forsale' ? 'This seller has nothing for sale right now.' : 'Sold items will appear here.'}</Text>
+          <Text style={[styles.listStateTitle, { color: TEXT }]}>
+            {shopSegment === 'forsale'
+              ? t('states.emptyForSaleTitle', emptyParams)
+              : t('states.emptySoldTitle', emptyParams)}
+          </Text>
+          {emptyBody(shopSegment === 'forsale' ? 'states.emptyForSaleBody' : 'states.emptySoldBody')}
         </View>
       );
     }
@@ -81,16 +104,16 @@ export function UserProfileListStates({
       return (
         <View style={styles.listState}>
           <Ionicons name="images-outline" size={32} color={MUTED} />
-          <Text style={[styles.listStateTitle, { color: TEXT }]}>No published Looks</Text>
-          <Text style={[styles.listStateSub, { color: MUTED }]}>This creator hasn't published any Looks yet.</Text>
+          <Text style={[styles.listStateTitle, { color: TEXT }]}>{t('states.emptyLooksTitle', emptyParams)}</Text>
+          {emptyBody('states.emptyLooksBody')}
         </View>
       );
     }
     return (
       <View style={styles.listState}>
         <Ionicons name="chatbubble-ellipses-outline" size={32} color={MUTED} />
-        <Text style={[styles.listStateTitle, { color: TEXT }]}>No reviews yet</Text>
-        <Text style={[styles.listStateSub, { color: MUTED }]}>Reviews from completed orders will appear here.</Text>
+        <Text style={[styles.listStateTitle, { color: TEXT }]}>{t('states.emptyReviewsTitle', emptyParams)}</Text>
+        {emptyBody('states.emptyReviewsBody')}
       </View>
     );
   }

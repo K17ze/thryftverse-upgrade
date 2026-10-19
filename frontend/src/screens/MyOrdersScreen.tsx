@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Control } from '../theme/designTokens';
+import { Space, Radius, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { haptics } from '../utils/haptics';
@@ -150,13 +150,16 @@ export default function MyOrdersScreen() {
       //  'all'       → role=all (both buyer + seller orders)
       //  'buying'    → role=buyer
       //  'selling'   → role=seller
-      //  'completed' → role=buyer, classification=completed
+      //  'completed' → role=all, classification=completed — a completed
+      //                 sale is as much the seller's history as a completed
+      //                 purchase is the buyer's; scoping to buyer hid every
+      //                 delivered sale from the ledger.
       if (activeTab === 'buying') {
         params.role = 'buyer';
       } else if (activeTab === 'selling') {
         params.role = 'seller';
       } else if (activeTab === 'completed') {
-        params.role = 'buyer';
+        params.role = 'all';
         params.classification = 'completed';
       } else {
         params.role = 'all';
@@ -340,6 +343,10 @@ export default function MyOrdersScreen() {
         role,
         counterpartyUsername,
         shipByDate: order.shipByDate ?? null,
+        // List-payload reservation contract — the "Pay by" line on unpaid
+        // orders resolves entirely from these two fields (no detail fetch).
+        checkoutExpiresAt: order.checkoutExpiresAt ?? null,
+        reservationStatus: order.reservationStatus ?? null,
         serviceName: order.fulfilmentSnapshot?.serviceName ?? order.fulfilmentSnapshot?.carrierId ?? null,
         deliveredAt: order.deliveredAt,
         etaWindow: capabilities.etaWindow,
@@ -605,7 +612,7 @@ export default function MyOrdersScreen() {
         rightAction={
           <Pressable
             onPress={() => setFilterSheetVisible(true)}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={HitSlop.around(22)}
             accessibilityRole="button"
             accessibilityLabel={`Filter orders${filterSummary ? `, current filter: ${filterSummary}` : ''}`}
           >
@@ -657,7 +664,7 @@ export default function MyOrdersScreen() {
           {searchQuery.length > 0 && (
             <Pressable
               onPress={handleClearSearch}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
             >

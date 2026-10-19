@@ -3,8 +3,9 @@ import {
   View,
   StyleSheet,
   Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -41,12 +42,12 @@ export function SellerAuctionLoadMore({
           <Text style={styles.loadMoreText}>Loading…</Text>
         ) : loadMoreError ? (
           <>
-            <Ionicons name="refresh" size={14} color={colors.brand} />
+            <AppIcon name="refresh" size={IconSize.xs} color="brand" />
             <Text style={styles.loadMoreText}>Retry</Text>
           </>
         ) : (
           <>
-            <Ionicons name="chevron-down" size={14} color={colors.brand} />
+            <AppIcon name="chevron-down" size={IconSize.xs} color="brand" />
             <Text style={styles.loadMoreText}>Load more</Text>
           </>
         )}

@@ -16,7 +16,6 @@ import {
   ScrollView,
   ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -38,6 +37,7 @@ import {
   CatalogImportError } from '../services/catalogImportApi';
 import type { CatalogImportStackParamList } from './CatalogImportStartScreen';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { AppIcon } from '../components/common/AppIcon';
 
 type Nav = NativeStackNavigationProp<CatalogImportStackParamList, 'CatalogImportConsent'>;
 type ConsentRoute = RouteProp<CatalogImportStackParamList, 'CatalogImportConsent'>;
@@ -217,7 +217,7 @@ export default function CatalogImportConsentScreen() {
           accessibilityLabel="Go back"
           style={styles.backHit}
         >
-          <Ionicons name="chevron-back" size={Control.icon} color={colors.textPrimary} />
+          <AppIcon name="chevron-back" size={Control.icon} color="textPrimary" accessible={false} />
         </AnimatedPressable>
       </View>
 
@@ -381,7 +381,7 @@ function AttestationRow({
         ]}
       >
         {checked && (
-          <Ionicons name="checkmark" size={Control.icon} color={colors.textInverse} />
+          <AppIcon name="checkmark" size={Control.icon} color="textInverse" accessible={false} />
         )}
       </View>
       <Text style={styles.label}>{label}</Text>
@@ -395,7 +395,7 @@ const createAttestStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.smMd,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingVertical: Space.sm },
     checkbox: {
       width: 22,
@@ -424,7 +424,7 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: Space.xs,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     backHit: {
       width: Control.hit,
       height: Control.hit,

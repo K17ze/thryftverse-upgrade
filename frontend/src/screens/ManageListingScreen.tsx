@@ -7,8 +7,7 @@ import {
   ScrollView,
   StatusBar,
   useWindowDimensions,
-  Share,
-  Pressable } from 'react-native';
+  Share } from 'react-native';
 import { useNavigation, useRoute, useFocusEffect, RouteProp } from '@react-navigation/native';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { EmptyState } from '../components/EmptyState';
@@ -27,7 +26,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Space,
   Radius,
-  Stroke,
   Control,
   LetterSpacing,
   Numeric,
@@ -37,13 +35,16 @@ import { fetchListingByIdFromApi, patchListingOnApi, deleteListingOnApi, type Li
 import { sendOfferToLikersOnApi } from '../services/listingOffersApi';
 import { OfferToLikersSheet } from '../components/product/OfferToLikersSheet';
 import { createStableId } from '../utils/createStableId';
+import { haptics } from '../utils/haptics';
 import { useStore } from '../store/useStore';
 import { useBackendData } from '../context/BackendDataContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../platform/server/queryKeys';
 import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { ActionSheet } from '../components/sheets';
 import { AppIcon } from '../components/common/AppIcon';
 import { AppIconButton } from '../components/common/AppIconButton';
 import { IconSize } from '../theme/iconTokens';
@@ -61,7 +62,8 @@ export default function ManageListingScreen() {
   const { currencyCode, formatFromFiat } = useFormattedPrice();
   const reducedMotion = useReducedMotion();
   const { show } = useToast();
-  const { itemId } = route.params;
+  const { t: tl } = useAppTranslation('listing');
+  const { itemId, listingKind } = route.params;
   const { refreshListings } = useBackendData();
   const queryClient = useQueryClient();
 
@@ -87,6 +89,9 @@ export default function ManageListingScreen() {
   const [offerSheetVisible, setOfferSheetVisible] = React.useState(false);
   const [offerSending, setOfferSending] = React.useState(false);
   const offerBatchKeyRef = React.useRef<string | null>(null);
+  // Overflow action sheet — eBay row-overflow grammar (Edit / Pause /
+  // Sell similar / Share / Mark sold / End listing), status-gated.
+  const [overflowOpen, setOverflowOpen] = React.useState(false);
 
   useFocusEffect(React.useCallback(() => {
     let mounted = true;
@@ -277,7 +282,7 @@ export default function ManageListingScreen() {
           if (currentUser?.id) {
             void queryClient.invalidateQueries({ queryKey: queryKeys.user.listingsAll(currentUser.id) });
           }
-          navigation.navigate('MyListings');
+          navigation.navigate('MainTabs', { screen: 'Profile' });
         } catch {
           show(t('manage.deleteFailed'), 'error');
         }
@@ -299,9 +304,12 @@ export default function ManageListingScreen() {
       variant: 'default',
       onConfirm: async () => {
         try {
-          await patchListingOnApi(itemId, { status: 'sold' });
-          setItem((prev) => prev ? ({ ...prev, status: 'sold' }) : null);
-          show(t('manage.markedSold'), 'success');
+          // Use the server-returned landing status — a transition held by
+          // risk/moderation lands 'risk_pending', never the requested one.
+          const res = await patchListingOnApi(itemId, { status: 'sold' });
+          const landed = res.status ?? 'sold';
+          setItem((prev) => prev ? ({ ...prev, status: landed }) : null);
+          show(landed === 'sold' ? t('manage.markedSold') : t('manage.stateChanged'), landed === 'sold' ? 'success' : 'info');
           void refreshListings();
           void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
           if (currentUser?.id) {
@@ -315,9 +323,10 @@ export default function ManageListingScreen() {
 
   const handlePause = async () => {
     try {
-      await patchListingOnApi(itemId, { status: 'paused' });
-      setItem((prev) => prev ? ({ ...prev, status: 'paused' }) : null);
-      show(t('manage.paused'), 'info');
+      const res = await patchListingOnApi(itemId, { status: 'paused' });
+      const landed = res.status ?? 'paused';
+      setItem((prev) => prev ? ({ ...prev, status: landed }) : null);
+      show(landed === 'paused' ? t('manage.paused') : t('manage.stateChanged'), 'info');
       void refreshListings();
       void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
       if (currentUser?.id) {
@@ -330,9 +339,13 @@ export default function ManageListingScreen() {
 
   const handleReactivate = async () => {
     try {
-      await patchListingOnApi(itemId, { status: 'active' });
-      setItem((prev) => prev ? ({ ...prev, status: 'active' }) : null);
-      show(t('manage.reactivated'), 'success');
+      const res = await patchListingOnApi(itemId, { status: 'active' });
+      const landed = res.status ?? 'active';
+      setItem((prev) => prev ? ({ ...prev, status: landed }) : null);
+      show(
+        landed === 'active' ? t('manage.reactivated') : t('manage.stateChanged'),
+        landed === 'active' ? 'success' : 'info',
+      );
       void refreshListings();
       void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
       if (currentUser?.id) {
@@ -344,29 +357,93 @@ export default function ManageListingScreen() {
   };
 
   const handleOverflowMenu = () => {
-    const firstAction =
-      status === 'active'
-        ? { label: t('manage.pauseListing'), action: handlePause }
-        : status === 'paused'
-          ? { label: t('manage.reactivateListing'), action: handleReactivate }
-          : status === 'sold'
-            ? { label: t('manage.reactivateListing'), action: handleReactivate }
-            : null;
-    if (!firstAction) return;
-    setConfirmSheet({
-      visible: true,
-      title: t('manage.moreActions'),
-      message: '',
-      confirmLabel: firstAction.label,
-      cancelLabel: t('manage.cancel'),
-      variant: 'default',
-      onConfirm: firstAction.action });
+    haptics.tap();
+    setOverflowOpen(true);
   };
 
-  // Status metadata for the flat identity block.
-  const statusLabel = isSold ? t('manage.statusSold') : isPaused ? t('manage.statusPaused') : t('manage.statusActive');
+  const handleSellSimilar = () => {
+    // eBay `action_sell_similar` — opens the composer for a new listing.
+    // The Sell route takes no prefill params, so this honestly starts a
+    // fresh listing flow rather than pretending to clone this one.
+    navigation.navigate('Sell');
+  };
+
+  // Overflow verb list — mirrors LISTING_STATUS_TRANSITIONS so no offered
+  // action can dead-end in a rejected lifecycle change. `risk_pending`
+  // exposes only non-lifecycle verbs; `sold` is terminal.
+  const overflowActions = (() => {
+    const acts: { key: string; label: string; icon: string; danger?: boolean; onPress: () => void }[] = [];
+    const close = (fn: () => void) => () => { setOverflowOpen(false); fn(); };
+    acts.push({
+      key: 'edit',
+      label: t('manage.editListing'),
+      icon: 'create-outline',
+      onPress: close(() => navigation.navigate('EditListing', { itemId })) });
+    if (status === 'active') {
+      acts.push({
+        key: 'pause',
+        label: t('manage.pauseListing'),
+        icon: 'pause-outline',
+        onPress: close(handlePause) });
+    }
+    if (status === 'paused') {
+      acts.push({
+        key: 'reactivate',
+        label: t('manage.reactivateListing'),
+        icon: 'play-outline',
+        onPress: close(handleReactivate) });
+    }
+    acts.push({
+      key: 'share',
+      label: t('manage.share'),
+      icon: 'share-social-outline',
+      onPress: close(() => { void handleShare(); }) });
+    acts.push({
+      key: 'sellSimilar',
+      label: tl('manage.sellSimilar'),
+      icon: 'pricetag-outline',
+      onPress: close(handleSellSimilar) });
+    if (status === 'active' || status === 'paused') {
+      acts.push({
+        key: 'markSold',
+        label: t('manage.markAsSold'),
+        icon: 'checkmark-circle-outline',
+        onPress: close(handleMarkSold) });
+    }
+    if (status !== 'sold' && status !== 'risk_pending' && status !== 'deleted') {
+      acts.push({
+        key: 'delete',
+        label: status === 'draft' ? t('manage.deleteListing') : tl('manage.endListing'),
+        icon: 'trash-outline',
+        danger: true,
+        onPress: close(handleDeleteListing) });
+    }
+    return acts;
+  })();
+
+  // Status metadata for the flat identity block. 'risk_pending' is a real
+  // seller-visible hold — render it honestly, never as "Active".
+  const isRiskPending = status === 'risk_pending';
+  const isDraft = status === 'draft';
+  const statusLabel = isSold
+    ? t('manage.statusSold')
+    : isPaused
+      ? t('manage.statusPaused')
+      : isRiskPending
+        ? t('manage.statusUnderReview')
+        : isDraft
+          ? t('manage.statusDraft')
+          : status === 'active'
+            ? t('manage.statusActive')
+            : status;
   // Per 2026 best practices: Active (success), Paused (warning), Sold (brand).
-  const statusColor = isSold ? colors.brand : isPaused ? colors.warningText : colors.successText;
+  const statusColor = isSold
+    ? colors.brand
+    : isPaused || isRiskPending
+      ? colors.warningText
+      : isDraft
+        ? colors.textMuted
+        : colors.successText;
 
   // ── Real engagement data (from backend engagement summary) ──
   // GET /listings/:id emits exactly: likes (wishlist adds), wishlistCount,
@@ -386,17 +463,19 @@ export default function ManageListingScreen() {
           size={IconSize.lg}
           color="textPrimary"
           onPress={() => navigation.goBack()}
-          accessibilityLabel="Go back"
+          accessibilityLabel={t('manage.goBack')}
         />
         <View>
-          <Text style={styles.hdrTitle} numberOfLines={1}>{t('manage.title')}</Text>
+          <Text style={styles.hdrTitle} numberOfLines={1}>
+            {listingKind === 'auction' ? t('manage.titleAuction') : listingKind === 'coown' ? t('manage.titleCoOwn') : t('manage.title')}
+          </Text>
         </View>
         <AppIconButton
           name="overflow"
           size={IconSize.md}
           color="textPrimary"
           onPress={handleOverflowMenu}
-          accessibilityLabel="More actions"
+          accessibilityLabel={t('manage.moreActions')}
           accessibilityHint={t('manage.a11y.overflowHint')}
         />
       </View>
@@ -519,7 +598,7 @@ export default function ManageListingScreen() {
           title={t('manage.buyerActivity')}
           style={styles.metricsSection}
         >
-          <FlagshipMetricLine label={t('manage.timeOnMarket')} value={daysOnMarket != null ? `${daysOnMarket} days` : '—'} />
+          <FlagshipMetricLine label={t('manage.timeOnMarket')} value={daysOnMarket != null ? t('manage.daysCount', { count: daysOnMarket, plural: daysOnMarket === 1 ? '' : 's' }) : '—'} />
           <FlagshipMetricLine label={t('manage.wishlists')} value={String(wishlistCount)} separated />
           <FlagshipMetricLine label={t('manage.saves')} value={String(savesCount)} separated />
           <FlagshipMetricLine
@@ -650,29 +729,82 @@ export default function ManageListingScreen() {
               />
             </>
           )}
+          {/* Sold is terminal (listingCommandService: sold → []). Show a
+              retained-record note rather than a reactivate control that can
+              only fail with LISTING_INVALID_TRANSITION. */}
           {status === 'sold' && (
             <FlagshipNavigationRow
-              title={t('manage.reactivateListing')}
-              subtitle={t('manage.reactivateSoldSubtitle')}
-              icon="play"
-              onPress={handleReactivate}
-              accessibilityLabel={t('manage.reactivateListing')}
-              accessibilityHint={t('manage.a11y.reactivateListingHint')}
+              title={t('manage.soldRecord')}
+              subtitle={t('manage.soldRecordSubtitle')}
+              icon="verified"
+              onPress={() => show(t('manage.soldRecordSubtitle'), 'info')}
+              accessibilityLabel={t('manage.soldRecord')}
             />
           )}
-          {/* Delete — clearly separated as the terminal action */}
-          <FlagshipNavigationRow
-            title={t('manage.deleteListing')}
-            subtitle={t('manage.deleteSubtitle')}
-            icon="trash"
-            danger
-            separator={false}
-            onPress={handleDeleteListing}
-            accessibilityLabel={t('manage.deleteListing')}
-            accessibilityHint={t('manage.deleteHint')}
-          />
+          {/* risk_pending has no owner transitions — the hold is released by
+              risk review, not by the seller. Show the hold note; hide every
+              status/destructive control that would dead-end in a 409. */}
+          {isRiskPending ? (
+            <FlagshipNavigationRow
+              title={t('manage.statusUnderReview')}
+              subtitle={t('manage.statusHeldNote')}
+              icon="warning"
+              onPress={() => show(t('manage.statusHeldNote'), 'info')}
+              accessibilityLabel={t('manage.statusUnderReview')}
+            />
+          ) : (
+            /* Delete — clearly separated as the terminal action */
+            <FlagshipNavigationRow
+              title={t('manage.deleteListing')}
+              subtitle={t('manage.deleteSubtitle')}
+              icon="trash"
+              danger
+              separator={false}
+              onPress={handleDeleteListing}
+              accessibilityLabel={t('manage.deleteListing')}
+              accessibilityHint={t('manage.deleteHint')}
+            />
+          )}
         </View>
       </ScrollView>
+
+      {/* ── Overflow menu — real verb sheet, not a one-action confirm ── */}
+      <ActionSheet
+        visible={overflowOpen}
+        onDismiss={() => setOverflowOpen(false)}
+        snapPoint={0.46}
+      >
+        <View style={{ paddingBottom: Space.md }}>
+          <View style={{ paddingBottom: Space.sm, marginBottom: Space.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
+            <Text style={{ fontSize: TypographyV2.bodyStrong.size, fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.textPrimary }} numberOfLines={1}>
+              {item.title}
+            </Text>
+          </View>
+          {overflowActions.map((action, i) => (
+            <View key={action.key}>
+              {i > 0 ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }} /> : null}
+              <AnimatedPressable
+                onPress={action.onPress}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: Space.sm, paddingVertical: Space.sm + 2, minHeight: Control.row }}
+                activeOpacity={0.7}
+                scaleValue={0.98}
+                hapticFeedback={action.danger ? 'medium' : 'light'}
+                accessibilityRole="button"
+                accessibilityLabel={action.label}
+              >
+                <AppIcon
+                  name={action.icon}
+                  size={Control.icon}
+                  color={action.danger ? colors.dangerText : colors.textPrimary}
+                />
+                <Text style={{ fontSize: TypographyV2.body.size, fontFamily: TypographyV2.body.fontFamily, color: action.danger ? colors.dangerText : colors.textPrimary }}>
+                  {action.label}
+                </Text>
+              </AnimatedPressable>
+            </View>
+          ))}
+        </View>
+      </ActionSheet>
 
       <ConfirmationSheet
         visible={confirmSheet.visible}
@@ -713,12 +845,6 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       justifyContent: 'space-between',
       paddingHorizontal: Space.md,
       paddingBottom: Space.sm },
-    hdrBtn: {
-      width: Control.hit,
-      height: Control.hit,
-      borderRadius: Radius.full,
-      alignItems: 'center',
-      justifyContent: 'center' },
     hdrTitle: {
       fontSize: TypographyV2.sectionTitle.size,
       fontFamily: TypographyV2.sectionTitle.fontFamily,
@@ -734,9 +860,6 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
     heroImage: {
       width: 96,
       height: 120 },
-    heroOverlay: {
-      ...StyleSheet.absoluteFill,
-      backgroundColor: colors.overlay },
     dotRow: {
       position: 'absolute',
       bottom: Space.md,
@@ -751,7 +874,9 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       borderRadius: Radius.full,
       backgroundColor: colors.scrimTextTertiary },
     dotActive: {
-      backgroundColor: colors.textInverse,
+      // scrimTextPrimary pairs with the scrimTextTertiary inactive dots —
+      // textInverse flips to black in dark mode and vanishes over media.
+      backgroundColor: colors.scrimTextPrimary,
       width: Control.iconCompact },
 
     // ── Flat identity block ──

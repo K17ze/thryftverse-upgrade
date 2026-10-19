@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center' },
   copy: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   label: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,

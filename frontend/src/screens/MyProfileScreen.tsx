@@ -17,11 +17,11 @@ import { RootStackParamList } from '../navigation/types';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useBackendData } from '../context/BackendDataContext';
 import { useHaptic } from '../hooks/useHaptic';
+import { useToast } from '../context/ToastContext';
 import { MyProfileIdentityHero } from '../components/profile/MyProfileIdentityHero';
 import { SharePassportModal } from '../components/profile/SharePassportModal';
 import { ProfileUtilityRail } from '../components/profile/ProfileUtilityRail';
 import { ShopRail } from '../components/profile/ShopRail';
-import { PosterHighlightsRail } from '../components/poster/PosterHighlightsRail';
 import { OfflineBanner } from '../components/OfflineBanner';
 import { openProfile } from '../navigation/openProfile';
 import { openProductDetail } from '../platform/product/openProductDetail';
@@ -32,7 +32,9 @@ import {
   CompletionGrowthPanel,
   StorefrontTabs,
   ClosetGridItem,
-  AwayModeBanner } from '../components/myprofile';
+  AwayModeBanner,
+  AwayModeSheet,
+  isSellerAwayNow } from '../components/myprofile';
 import { formatMemberSince } from '../components/myprofile/myProfileViewModels';
 import {
   useMyProfileData,
@@ -64,17 +66,36 @@ export default function MyProfileScreen() {
   const tabContentYRef = React.useRef(0);
 
   const haptic = useHaptic();
+  const { show: showToast } = useToast();
   const { formatFromFiat } = useFormattedPrice();
   const { listings } = useBackendData();
 
   const currentUser = useStore((state) => state.currentUser);
   const holidayMode = useStore((state) => state.accountPreferences?.holidayMode === true);
   const holidayModeUntil = useStore((state) => state.accountPreferences?.holidayModeUntil ?? null);
+  const awayMessage = useStore((state) => state.accountPreferences?.awayMessage ?? null);
+  const updateAccountPreferences = useStore((state) => state.updateAccountPreferences);
+  // Effective-away mirrors backend lib/sellerAway.ts (isEffectivelyAway): a
+  // past return date already expired the pause buyers see — the owner
+  // banner follows the same truth instead of claiming a stale pause.
+  const awayActive = isSellerAwayNow(holidayMode, holidayModeUntil);
+  // Account-preference writes are optimistic — when the server write fails
+  // the store rolls back and resolves false; surface that instead of
+  // leaving the seller staring at a toggle that quietly flipped back.
+  const persistAccountPreferences = useCallback(
+    (updates: Parameters<typeof updateAccountPreferences>[0]) => {
+      void updateAccountPreferences(updates).then((persisted) => {
+        if (!persisted) showToast(tt('holiday.saveFailed'), 'error');
+      });
+    },
+    [updateAccountPreferences, showToast, tt],
+  );
+  const [awaySheetVisible, setAwaySheetVisible] = React.useState(false);
   const user = currentUser;
   const profileUserId = user?.id ?? null;
 
   // Data lifecycle — profile refresh on mount, seller trust, reviews,
-  // follow counts, co-own holdings, looks (focus refetch) and highlights.
+  // follow counts, co-own holdings and looks (focus refetch).
   const {
     sellerTrust,
     reviews: myReviews,
@@ -90,7 +111,6 @@ export default function MyProfileScreen() {
     looksLoading,
     looksError,
     loadMyLooks,
-    highlights,
     myStorefront } = useMyProfileData(currentUser?.id);
 
   // Profile media — display priority chain and upload state passthrough.
@@ -188,12 +208,20 @@ export default function MyProfileScreen() {
         value: coOwnHoldings.length > 0 ? tt('utility.assetsCount', { count: coOwnHoldings.length }) : undefined,
         onPress: () => { haptic.light(); navigation.navigate('CoOwnHub'); },
         accessibilityLabel: tt('accessibility.browseCoOwnMarket') },
+      {
+        icon: 'albums-outline' as const,
+        label: tt('utility.storyArchive'),
+        onPress: () => { haptic.light(); navigation.navigate('PosterArchive'); },
+        accessibilityLabel: tt('accessibility.storyArchive'),
+        accessibilityHint: tt('accessibility.storyArchiveHint') },
     ],
     [coOwnHoldings.length, haptic, navigation, tt]
   );
 
-  const CARD_WIDTH = (SCREEN_WIDTH - Space.md * 2 - GRID_GAP * (GRID_COLS - 1)) / GRID_COLS;
-  const CARD_HEIGHT = CARD_WIDTH * CARD_ASPECT; // 3:4 portrait grid
+  // Depop shop mosaic — edge-to-edge square cells with 2pt gutters
+  // (grid_spacing / item_grid_square_product evidence).
+  const CARD_WIDTH = (SCREEN_WIDTH - GRID_GAP * (GRID_COLS - 1)) / GRID_COLS;
+  const CARD_HEIGHT = CARD_WIDTH * CARD_ASPECT; // 1:1 square grid
 
   const renderListingItem = useCallback(
     ({ item, index }: { item: Listing; index: number }) => {
@@ -212,7 +240,10 @@ export default function MyProfileScreen() {
             if (isReorderMode) {
               handleTogglePin(item.id);
             } else {
-              navigation.navigate('ManageListing', { itemId: item.id });
+              navigation.navigate('ManageListing', {
+                itemId: item.id,
+                listingKind: item.auctionEndsAt ? 'auction' : 'standard',
+              });
             }
           }}
           onTogglePin={() => handleTogglePin(item.id)}
@@ -294,56 +325,26 @@ export default function MyProfileScreen() {
             listingCount={allOwnedListings.length}
             followCountsStatus={followCountsStatus}
             onEditProfile={() => navigation.navigate('EditProfile', {})}
-            onPressSold={() => { haptic.light(); navigation.navigate('MyOrders'); }}
             onPressFollowers={() => { haptic.light(); navigation.navigate('ConnectionList', { userId: currentUser!.id, mode: 'followers' }); }}
             onPressFollowing={() => { haptic.light(); navigation.navigate('ConnectionList', { userId: currentUser!.id, mode: 'following' }); }}
             onPressListings={handlePressListings}
             onPressRating={myReviewCount > 0 ? handlePressReviews : undefined}
           />
 
-          {/* Away-mode indicator — shown when holiday mode is enabled */}
+          {/* Away-mode indicator — shown while the holiday-mode flag is on;
+              opens the management sheet (quick resume / return date / away
+              message). `ended` covers the expired-flag case so the owner
+              sees the same truth buyers do. */}
           {holidayMode ? (
             <AwayModeBanner
-              returnDate={holidayModeUntil}
-              onPress={() => navigation.navigate('PrivacySettings')}
-            />
-          ) : null}
-
-          {/* ── STORY HIGHLIGHTS RAIL ──
-              Highlights sit between the identity hero and
-              the utility rail. Renders only when highlights exist (truthful UI —
-              no fabricated placeholder content). Owner sees a "New" tile. */}
-          {highlights.length > 0 ? (
-            <PosterHighlightsRail
-              highlights={highlights}
-              isOwner
-              onOpenHighlight={(highlightId) => {
-                haptic.light();
-                navigation.navigate('PosterHighlightViewer', { highlightId });
-              }}
-              onCreateHighlight={() => {
-                haptic.light();
-                navigation.navigate('CreatePosterHighlight', {});
-              }}
-              onHighlightLongPress={(highlightId) => {
-                haptic.light();
-                navigation.navigate('PosterHighlightViewer', { highlightId });
-              }}
+              returnDate={awayActive ? holidayModeUntil : null}
+              ended={!awayActive}
+              onPress={() => { haptic.light(); setAwaySheetVisible(true); }}
             />
           ) : null}
 
           {/* ── 8. COMPACT MARKETPLACE UTILITY RAIL ── */}
           <ProfileUtilityRail items={utilityItems} />
-
-          {/* ── 8b. CURATED SHOP WINDOW ──
-              Horizontal rail of featured listings — the shop's front window.
-              Renders only when featured items exist (ShopRail returns null
-              when empty). Sits between the utility rail and the tab rail so
-              the curated selection leads into the full shop grid. */}
-          <ShopRail
-            items={shopRailItems}
-            onPressItem={(id) => { haptic.light(); navigation.navigate('ManageListing', { itemId: id }); }}
-          />
 
         </View>
 
@@ -354,6 +355,15 @@ export default function MyProfileScreen() {
           onTabContentLayout={(y) => { tabContentYRef.current = y; }}
           reducedMotion={reducedMotion}
           listings={allOwnedListings}
+          shopRail={
+            /* Curated shop window — featured listings lead the shop grid
+               inside the Shop tab (ShopRail returns null when empty), so
+               the tab rail stays pinned under the identity block. */
+            <ShopRail
+              items={shopRailItems}
+              onPressItem={(id, listingKind) => { haptic.light(); navigation.navigate('ManageListing', { itemId: id, listingKind }); }}
+            />
+          }
           reorderMode={isReorderMode}
           isSaving={isSavingReorder}
           onToggleReorder={() => {
@@ -363,7 +373,6 @@ export default function MyProfileScreen() {
               handleToggleReorderMode();
             }
           }}
-          onViewAll={() => navigation.navigate('MyListings')}
           onStartSelling={() => navigation.navigate('Sell')}
           onImport={() => navigation.navigate('CatalogImportStart')}
           renderItem={renderListingItem}
@@ -407,6 +416,29 @@ export default function MyProfileScreen() {
           onGrowAudience={() => { haptic.light(); navigation.navigate('CreatorAnalyticsDashboard'); }}
         />
       </Reanimated.ScrollView>
+
+      {user ? (
+        <AwayModeSheet
+          visible={awaySheetVisible}
+          onDismiss={() => setAwaySheetVisible(false)}
+          holidayMode={holidayMode}
+          holidayModeUntil={holidayModeUntil}
+          awayMessage={awayMessage}
+          onToggle={(on) =>
+            // Turning holiday mode off always clears the stored return
+            // date + away message — the backend does the same, and a stale
+            // "until" can never resurrect an away state later.
+            persistAccountPreferences(on
+              ? { holidayMode: true }
+              : { holidayMode: false, holidayModeUntil: null, awayMessage: null })}
+          onChangeReturnDate={(iso) => persistAccountPreferences({ holidayModeUntil: iso })}
+          onSaveAwayMessage={(message) => persistAccountPreferences({ awayMessage: message })}
+          onOpenSettings={() => {
+            setAwaySheetVisible(false);
+            navigation.navigate('PrivacySettings');
+          }}
+        />
+      ) : null}
 
       {user ? (
         <SharePassportModal

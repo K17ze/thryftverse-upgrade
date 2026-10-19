@@ -5,6 +5,7 @@ import {
   View,
   Text,
   StyleSheet,
+  Linking,
   Share
 } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
@@ -16,7 +17,7 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { useStore } from '../store/useStore';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
-import { Space, Radius, LetterSpacing, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, LetterSpacing, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { fetchReferralCode, fetchReferralHistory, fetchReferralStats } from '../services/referralsApi';
@@ -156,13 +157,44 @@ export default function InviteFriendsScreen({ navigation }: Props) {
     referralStats.rewarded > 0 ||
     referralStats.creditsBalance > 0;
 
+  const shareMessage = referralCode && inviteLink
+    ? `Join me on Thryftverse — the marketplace for second-hand fashion. Use my code ${referralCode} and we both earn credit when you make your first sale. ${inviteLink}`
+    : null;
+
   const handleShare = async () => {
-    if (!referralCode || !inviteLink) return;
+    if (!shareMessage) return;
     try {
       await Share.share({
-        message: `Join me on Thryftverse — the marketplace for second-hand fashion. Use my code ${referralCode} and we both earn credit when you make your first sale. ${inviteLink}`,
+        message: shareMessage,
         title: 'Invite to Thryftverse' });
     } catch {}
+  };
+
+  // Channel-specific shares must do what their label claims: WhatsApp gets
+  // its real deep link, Email a mailto draft. Instagram is dropped — it has
+  // no text-share scheme, so an icon that silently opened the system sheet
+  // would be a dead affordance. Each falls back to the system share sheet
+  // when the app is not installed.
+  const handleWhatsAppShare = async () => {
+    if (!shareMessage) return;
+    try {
+      const url = `whatsapp://send?text=${encodeURIComponent(shareMessage)}`;
+      if (await Linking.canOpenURL(url)) {
+        await Linking.openURL(url);
+        return;
+      }
+    } catch {}
+    await handleShare();
+  };
+
+  const handleEmailShare = async () => {
+    if (!shareMessage) return;
+    try {
+      const url = `mailto:?subject=${encodeURIComponent('Join me on Thryftverse')}&body=${encodeURIComponent(shareMessage)}`;
+      await Linking.openURL(url);
+      return;
+    } catch {}
+    await handleShare();
   };
 
   const handleCopyLink = React.useCallback(async () => {
@@ -268,17 +300,19 @@ export default function InviteFriendsScreen({ navigation }: Props) {
         </View>
       ) : null}
 
-      {/* Share Options — only useful once a real code exists */}
+      {/* Share Options — only useful once a real code exists. Every
+          affordance does what its label claims (deep link / mailto /
+          clipboard / system sheet). */}
       {referralCode ? (
       <View>
         <View style={styles.shareRow}>
           {([
-            { icon: 'logo-whatsapp', label: 'WhatsApp', color: '#25D366' },
-            { icon: 'logo-instagram', label: 'Instagram', color: '#E1306C' },
-            { icon: 'mail-outline', label: 'Email', color: ACCENT },
-            { icon: 'share-social-outline', label: 'More', color: MUTED },
-          ] as Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; label: string; color: string }>).map(s => (
-            <AnimatedPressable key={s.label} style={styles.shareIconBtn} onPress={handleShare} accessibilityLabel={`Share via ${s.label}`} accessibilityRole="button">
+            { icon: 'logo-whatsapp', label: 'WhatsApp', color: '#25D366', onPress: handleWhatsAppShare, a11y: 'Share via WhatsApp' },
+            { icon: 'mail-outline', label: 'Email', color: ACCENT, onPress: handleEmailShare, a11y: 'Share via email' },
+            { icon: 'link-outline', label: 'Copy link', color: MUTED, onPress: () => void handleCopyLink(), a11y: 'Copy invite link' },
+            { icon: 'share-social-outline', label: 'More', color: MUTED, onPress: handleShare, a11y: 'Share invite link' },
+          ] as Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; label: string; color: string; onPress: () => void; a11y: string }>).map(s => (
+            <AnimatedPressable key={s.label} style={styles.shareIconBtn} onPress={s.onPress} accessibilityLabel={s.a11y} accessibilityRole="button" hitSlop={{ top: HitSlop.around(24), bottom: HitSlop.around(24), left: 8, right: 8 }}>
               <Ionicons name={s.icon} size={24} color={s.color} />
               <Text style={styles.shareIconLabel}>{s.label}</Text>
             </AnimatedPressable>
@@ -520,7 +554,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.border },
     rewardsFootnote: {
       fontSize: TypographyV2.metaCopy.size,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       fontFamily: TypographyV2.metaCopy.fontFamily,
       color: colors.textMuted },
     loyaltyHeader: {
@@ -558,7 +592,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.sm },
     loyaltyFootnote: {
       fontSize: TypographyV2.metaCopy.size,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       fontFamily: TypographyV2.metaCopy.fontFamily,
       color: colors.textMuted },
     statsUnavailableRow: {
@@ -569,7 +603,7 @@ function createStyles(colors: ThemeColors) {
     statsUnavailableText: {
       flex: 1,
       fontSize: TypographyV2.metaCopy.size,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       fontFamily: TypographyV2.metaCopy.fontFamily,
       color: colors.textMuted },
     stepRow: {

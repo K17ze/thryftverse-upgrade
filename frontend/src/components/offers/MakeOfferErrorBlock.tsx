@@ -1,7 +1,9 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { HitSlop } from '../../theme/designTokens';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
 
 export interface MakeOfferErrorBlockProps {
@@ -13,6 +15,7 @@ export interface MakeOfferErrorBlockProps {
  *  compose phase and the review sheet. */
 export function MakeOfferErrorBlock({ message, onRetry }: MakeOfferErrorBlockProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('offers');
 
   return (
     <View style={styles.errorBlock}>
@@ -26,11 +29,14 @@ export function MakeOfferErrorBlock({ message, onRetry }: MakeOfferErrorBlockPro
           pressed && { opacity: 0.7 },
         ]}
         onPress={onRetry}
+        hitSlop={HitSlop.around(16)}
         accessibilityRole="button"
-        accessibilityLabel="Retry submitting offer"
+        accessibilityLabel={t('offers:make.a11y.retrySubmitting')}
       >
-        <Ionicons name="refresh-outline" size={15} color={colors.dangerText} />
-        <Text style={[styles.retryBtnText, { color: colors.dangerText }]}>Retry</Text>
+        <AppIcon name="refresh-outline" size="sm" color="dangerText" accessible={false} />
+        <Text style={[styles.retryBtnText, { color: colors.dangerText }]}>
+          {t('offers:make.action.retry')}
+        </Text>
       </Pressable>
     </View>
   );

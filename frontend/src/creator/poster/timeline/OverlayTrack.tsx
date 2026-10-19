@@ -11,8 +11,10 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
-import { withAlpha } from '../../../components/poster/shared/colorUtils';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { ScrimChrome } from '../../shared/scrimChrome';
 import type { OverlayLayer, TimeRange } from './TimelineTypes';
+import { beginTimelineGesture, endTimelineGesture } from './TimelineGestureRegistry';
 
 // ───────────────────────────────────────────────────────────────────────────
 // OverlayTrack — a track for timed overlays (text, stickers, products,
@@ -24,6 +26,8 @@ import type { OverlayLayer, TimeRange } from './TimelineTypes';
 // selected overlay gets a 3pt brand accent on its left edge.
 // ───────────────────────────────────────────────────────────────────────────
 
+// Overlays live one track per layer group — a compact 28pt lane keeps the
+// dock's density target while preserving a legible bar label.
 const TRACK_HEIGHT = 28;
 
 export interface OverlayTrackProps {
@@ -43,7 +47,7 @@ export const OverlayTrack = React.memo(function OverlayTrack({
   onSelect,
   onMove,
 }: OverlayTrackProps) {
-  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const widthSV = useSharedValue(trackWidth);
 
@@ -64,11 +68,12 @@ export const OverlayTrack = React.memo(function OverlayTrack({
         overlayTrackStyles.track,
         {
           height: TRACK_HEIGHT,
-          backgroundColor: colors.surfaceAlt,
+          // Recessed scrim well — matches the clip track's slot grammar.
+          backgroundColor: ScrimChrome.trackWell,
         },
       ]}
-      accessibilityLabel="Overlay track"
-      accessibilityHint="Timeline row for overlay items"
+      accessibilityLabel={t('composer.overlayTrack')}
+      accessibilityHint={t('composer.overlayTrackHint')}
     >
       {overlays.map((ov) => {
         const left = Math.max(0, ov.timeRange.startMs) * pxPerMs;
@@ -115,12 +120,19 @@ const OverlayBar = React.memo(function OverlayBar({
   onMove,
 }: OverlayBarProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const startMsSV = useSharedValue(overlay.timeRange.startMs);
   // Pixel offset accumulated during the drag — drives the animated style
   // on the UI thread so the bar tracks the finger 1:1 without crossing
   // the JS bridge.
   const dragOffsetSV = useSharedValue(0);
+  // Cancel-restore bookkeeping: `startMsSV` accumulates the dragged
+  // position during the gesture, so a cancelled drag must restore the
+  // committed start captured at gesture begin (Snap's cancelTrimGesture —
+  // the visual returns to committed bounds, nothing is persisted).
+  const restoreStartSV = useSharedValue(overlay.timeRange.startMs);
+  const dragCommittedSV = useSharedValue(0);
   const durationMs = overlay.timeRange.endMs - overlay.timeRange.startMs;
 
   React.useEffect(() => {
@@ -156,6 +168,12 @@ const OverlayBar = React.memo(function OverlayBar({
       .onBegin(() => {
         'worklet';
         dragOffsetSV.value = 0;
+        restoreStartSV.value = startMsSV.value;
+        dragCommittedSV.value = 0;
+      })
+      .onStart(() => {
+        'worklet';
+        runOnJS(beginTimelineGesture)(`overlay-drag:${overlay.id}`);
       })
       .onChange((e) => {
         'worklet';
@@ -173,10 +191,22 @@ const OverlayBar = React.memo(function OverlayBar({
         const finalStart = startMsSV.value;
         runOnJS(onMove)(overlay.id, { startMs: finalStart, endMs: finalStart + durationMs });
         runOnJS(haptic.light)();
+        dragCommittedSV.value = 1;
         dragOffsetSV.value = 0;
+      })
+      .onFinalize(() => {
+        'worklet';
+        // Cancel-restore: when the drag ends without a commit (failed or
+        // cancelled), return the accumulated position to the committed
+        // start so the bar never floats at an unpersisted offset.
+        if (!dragCommittedSV.value) {
+          startMsSV.value = restoreStartSV.value;
+        }
+        dragOffsetSV.value = 0;
+        runOnJS(endTimelineGesture)(`overlay-drag:${overlay.id}`);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pxPerMs, totalDurationMs, durationMs, overlay.id, onMove, haptic, startMsSV, dragOffsetSV]
+    [pxPerMs, totalDurationMs, durationMs, overlay.id, onMove, haptic, startMsSV, dragOffsetSV, restoreStartSV, dragCommittedSV]
   );
 
   const moveGesture = React.useMemo(() =>
@@ -187,8 +217,8 @@ const OverlayBar = React.memo(function OverlayBar({
   return (
     <GestureDetector gesture={moveGesture}>
       <Reanimated.View
-        accessibilityLabel={`${overlay.type} overlay: ${overlay.label}`}
-        accessibilityHint="Tap to select; drag to reposition"
+        accessibilityLabel={t('composer.overlayBarLabel', { type: overlay.type, label: overlay.label })}
+        accessibilityHint={t('composer.overlayBarHint')}
         accessibilityRole="button"
         style={[
           overlayTrackStyles.bar,
@@ -196,9 +226,11 @@ const OverlayBar = React.memo(function OverlayBar({
           {
             left,
             width,
-            backgroundColor: withAlpha(colors.textMuted, 0.16),
-            borderColor: colors.textMuted,
-            borderWidth: isSelected ? 2 : 1,
+            // Scrim bar: quiet white fill over the dark well; selection =
+            // 2pt brand stroke + left accent (shape, not color alone).
+            backgroundColor: ScrimChrome.hairline,
+            borderColor: isSelected ? colors.brand : ScrimChrome.thumbnailEdge,
+            borderWidth: isSelected ? 2 : StyleSheet.hairlineWidth,
           },
         ]}
       >

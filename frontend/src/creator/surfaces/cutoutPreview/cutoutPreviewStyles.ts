@@ -43,7 +43,7 @@ export const styles = StyleSheet.create({
     paddingVertical: Space.sm,
     borderRadius: Radius.lg,
     marginTop: Space.sm,
-    minHeight: 44,
+    minHeight: Control.row,
     justifyContent: 'center',
     alignItems: 'center' },
   retryBtnText: {
@@ -91,7 +91,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: Space.sm,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 44 },
+    minHeight: Control.row },
   controlBtnLabel: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size },
@@ -106,7 +106,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: Space.sm,
-    minHeight: 44 },
+    minHeight: Control.row },
   modeTabText: {
     fontFamily: Typography.family.medium,
     fontSize: TypographyV2.meta.size },
@@ -153,4 +153,69 @@ export const styles = StyleSheet.create({
   },
   footerConfirmText: {
     fontFamily: FontFamily.semibold,
-    fontSize: TypographyV2.bodyStrong.size } });
+    fontSize: TypographyV2.bodyStrong.size },
+  // ── First-use onboarding (ScissorToolOnboardingView parity) ──
+  // Static explainer — flat surface, three terse rows, one CTA.
+  onboarding: {
+    paddingHorizontal: Space.lg,
+    paddingVertical: Space.xl },
+  onboardingTitle: {
+    fontFamily: Typography.family.semibold,
+    fontSize: TypographyV2.itemTitle.size,
+    marginTop: Space.md },
+  onboardingRows: {
+    marginTop: Space.lg,
+    gap: Space.md },
+  onboardingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm },
+  onboardingRowText: {
+    flex: 1,
+    fontFamily: Typography.family.regular,
+    fontSize: TypographyV2.body.size,
+    lineHeight: TypographyV2.body.lineHeight },
+  onboardingCta: {
+    height: 50,
+    borderRadius: Radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  onboardingCtaText: {
+    fontFamily: FontFamily.semibold,
+    fontSize: TypographyV2.bodyStrong.size },
+  // ── Auto-candidate rail ──
+  // One honest candidate tile (the server provider yields a single
+  // subject cutout per job) with per-candidate load state.
+  candidateRail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    paddingHorizontal: Space.md,
+    paddingVertical: Space.xs },
+  candidateTile: {
+    width: 56,
+    height: 56,
+    borderRadius: Radius.md,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth },
+  candidateThumb: {
+    width: '100%',
+    height: '100%' },
+  candidateBadge: {
+    position: 'absolute',
+    right: 2,
+    bottom: 2,
+    width: 20,
+    height: 20,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center' },
+  candidateTextCol: {
+    flex: 1,
+    gap: Space.xxs },
+  candidateLabel: {
+    fontFamily: Typography.family.medium,
+    fontSize: TypographyV2.meta.size },
+  candidateStatus: {
+    fontFamily: Typography.family.regular,
+    fontSize: TypographyV2.meta.size } });

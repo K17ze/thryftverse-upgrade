@@ -9,7 +9,7 @@ import Reanimated, {
   useSharedValue,
   withTiming } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, IconGrammar, Control, Stroke, AvatarSize, ProfileLayout } from '../../theme/designTokens';
+import { Space, Radius, IconGrammar, Control, Stroke, AvatarSize, ProfileLayout, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
@@ -17,6 +17,7 @@ import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
 import { FACE_FOCAL_POINT } from '../../utils/media';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Video, ResizeMode } from '../compat/Video';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface FlagshipProfileMediaProps {
   coverUri?: string | null;
@@ -59,6 +60,7 @@ export function FlagshipProfileMedia({
   onRetryCover,
   onRevertCover }: FlagshipProfileMediaProps) {
   const { colors, isDark } = useAppTheme();
+  const { t } = useAppTranslation('myProfile');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { width: screenWidth } = useWindowDimensions();
   // Rings stay mounted briefly after the upload finishes so the completion
@@ -87,7 +89,7 @@ export function FlagshipProfileMedia({
             isLooping
             isMuted
             accessibilityRole="image"
-            accessibilityLabel="Profile cover video"
+            accessibilityLabel={t('accessibility.profileCoverVideo')}
           />
         ) : hasCover ? (
           <CachedImage
@@ -97,7 +99,7 @@ export function FlagshipProfileMedia({
             transition={Motion.transitions.mediaLoad.duration}
             cacheBuster={cacheBuster}
             accessibilityRole="image"
-            accessibilityLabel="Profile cover photo"
+            accessibilityLabel={t('accessibility.profileCoverPhoto')}
           />
         ) : (
           <ImageEmptyGraphic
@@ -124,9 +126,9 @@ export function FlagshipProfileMedia({
             activeOpacity={0.85}
             hapticFeedback="light"
             disabled={isUploadingCover}
-            accessibilityLabel="Change profile cover"
+            accessibilityLabel={t('accessibility.changeCover')}
             accessibilityRole="button"
-            accessibilityHint="Opens your photo library to choose a new cover image"
+            accessibilityHint={t('accessibility.changeCoverHint')}
           >
             <View style={styles.editCoverVisible}>
               {showCoverRing ? (
@@ -134,6 +136,7 @@ export function FlagshipProfileMedia({
                   progress={coverUploadProgress}
                   active={isUploadingCover}
                   size={28}
+                  accessibilityLabel={t('accessibility.uploadingCover')}
                 />
               ) : (
                 <Ionicons name="image-outline" size={IconGrammar.metadata} color={colors.scrimTextPrimary} />
@@ -145,17 +148,17 @@ export function FlagshipProfileMedia({
         {/* Cover upload failure controls */}
         {isSelf && showCoverError && (
           <View style={styles.coverErrorRow}>
-            <Text style={styles.coverErrorText} numberOfLines={1}>Cover upload failed</Text>
+            <Text style={styles.coverErrorText} numberOfLines={1}>{t('cover.uploadFailed')}</Text>
             <View style={styles.coverErrorActions}>
               {onRetryCover && (
                 <Pressable
                   style={styles.coverErrorBtn}
                   onPress={onRetryCover}
                   hitSlop={8}
-                  accessibilityLabel="Retry cover upload"
+                  accessibilityLabel={t('accessibility.retryCoverUpload')}
                   accessibilityRole="button"
                 >
-                  <Text style={styles.coverErrorBtnText}>Retry</Text>
+                  <Text style={styles.coverErrorBtnText}>{t('cover.retry')}</Text>
                 </Pressable>
               )}
               {onRevertCover && (
@@ -163,10 +166,10 @@ export function FlagshipProfileMedia({
                   style={styles.coverErrorBtn}
                   onPress={onRevertCover}
                   hitSlop={8}
-                  accessibilityLabel="Revert cover"
+                  accessibilityLabel={t('accessibility.revertCover')}
                   accessibilityRole="button"
                 >
-                  <Text style={styles.coverErrorBtnText}>Revert</Text>
+                  <Text style={styles.coverErrorBtnText}>{t('cover.revert')}</Text>
                 </Pressable>
               )}
             </View>
@@ -187,7 +190,7 @@ export function FlagshipProfileMedia({
                 focalPoint={FACE_FOCAL_POINT}
                 cacheBuster={cacheBuster}
                 accessibilityRole="image"
-                accessibilityLabel="Profile avatar"
+                accessibilityLabel={t('accessibility.profileAvatar')}
               />
             ) : (
               <View style={[styles.avatarImage, styles.avatarFallback]} accessibilityElementsHidden>
@@ -214,16 +217,17 @@ export function FlagshipProfileMedia({
                 activeOpacity={0.85}
                 hapticFeedback="light"
                 disabled={isUploadingAvatar}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                accessibilityLabel="Change profile avatar"
+                hitSlop={HitSlop.around(20)}
+                accessibilityLabel={t('accessibility.changeAvatar')}
                 accessibilityRole="button"
-                accessibilityHint="Opens your camera or photo library to choose a new avatar"
+                accessibilityHint={t('accessibility.changeAvatarHint')}
               >
                 {showAvatarRing ? (
                   <UploadProgressRing
                     progress={avatarUploadProgress}
                     active={isUploadingAvatar}
                     size={20}
+                    accessibilityLabel={t('accessibility.uploadingAvatar')}
                   />
                 ) : (
                   <Ionicons name="camera" size={IconGrammar.badge} color={colors.scrimTextPrimary} />
@@ -273,8 +277,10 @@ export function UploadProgressRing({
   size = 28,
   color = '#FFFFFF',
   trackColor = 'rgba(0,0,0,0.35)',
-  accessibilityLabel = 'Uploading',
+  accessibilityLabel,
   style }: UploadProgressRingProps) {
+  const { t } = useAppTranslation('common');
+  const label = accessibilityLabel ?? t('mediaUpload.uploading');
   const stroke = size >= 24 ? 2.5 : 2;
   const radius = size / 2 - stroke / 2;
   const circumference = 2 * Math.PI * radius;
@@ -301,7 +307,7 @@ export function UploadProgressRing({
       pointerEvents="none"
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 1, now: Math.round(progress * 100) }}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={label}
     >
       <Svg width={size} height={size}>
         <SvgCircle cx={size / 2} cy={size / 2} r={radius} fill={trackColor} />
@@ -399,7 +405,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
     backgroundColor: 'rgba(255,255,255,0.15)',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center' },
   coverErrorBtnText: {
     fontSize: TypographyV2.meta.size,

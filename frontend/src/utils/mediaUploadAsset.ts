@@ -155,9 +155,14 @@ export interface MediaValidationOptions {
   maxVideoDurationMs?: number;
   minImageWidth?: number;
   minImageHeight?: number;
+  /** Spec-driven accepted MIME set (docs 121 §C.2 / D14). When provided it
+   *  replaces the built-in SUPPORTED_TYPES list — the server-driven spec is
+   *  the source of truth for what the picker may admit. */
+  acceptedTypes?: ReadonlySet<string>;
 }
 
 const DEFAULT_OPTIONS: Required<MediaValidationOptions> = {
+  acceptedTypes: SUPPORTED_TYPES,
   maxTotalCount: 10,
   maxImageSizeBytes: 20 * 1024 * 1024, // 20 MB
   maxVideoSizeBytes: 100 * 1024 * 1024, // 100 MB
@@ -190,8 +195,9 @@ export function validateMediaAssets(
     }
     seenUris.add(asset.uri);
 
-    // MIME type
-    if (!SUPPORTED_TYPES.has(asset.mimeType)) {
+    // MIME type — the spec's accepted formats win when supplied.
+    const acceptedTypes = opts.acceptedTypes ?? SUPPORTED_TYPES;
+    if (!acceptedTypes.has(asset.mimeType)) {
       errors.push({ field: 'mimeType', message: `Unsupported format: ${asset.mimeType}`, assetId: asset.id });
       continue;
     }
@@ -235,6 +241,47 @@ export function validateMediaAssets(
   return { valid: errors.length === 0, errors, assets: validAssets };
 }
 
+/* ── per-slot edit/crop result (docs 121 §C.2 / D14) ── */
+
+/**
+ * Crop window in the coordinate space the editor applied it — source-image
+ * pixels for the current crop sheet.
+ */
+export interface MediaCropRect {
+  originX: number;
+  originY: number;
+  width: number;
+  height: number;
+}
+
+/** Geometric transforms the editor applied before/at crop. */
+export interface MediaEditTransform {
+  /** Right-angle rotation applied after crop, in degrees. */
+  rotationDeg?: number;
+  /** Free-angle straighten applied before crop, in degrees. */
+  straightenDeg?: number;
+  flippedHorizontal?: boolean;
+  flippedVertical?: boolean;
+}
+
+/**
+ * Typed picker/editor result — the `CroppingInfoWrapper` analog: per-slot
+ * crop geometry and transforms are first-class fields of the result model,
+ * not a side-channel URI. `cropRect`/`transform` are populated only when the
+ * editing surface reports its applied geometry — they are never fabricated.
+ */
+export interface MediaEditResult {
+  /** URI of the transformed asset — replaces the item's uri when changed. */
+  uri: string;
+  /** Output pixel geometry after the edit. */
+  width?: number;
+  height?: number;
+  /** Normalized focal point in OUTPUT space (0–1), persisted for FocalImage. */
+  focalPoint?: { x: number; y: number };
+  cropRect?: MediaCropRect;
+  transform?: MediaEditTransform;
+}
+
 export interface ListingMediaDraftItem {
   id: string;
   uri: string;
@@ -252,6 +299,9 @@ export interface ListingMediaDraftItem {
   publicUrl?: string;
   /** Normalized (0-1) cover-fit anchor set via the crop sheet's focal mode. */
   focalPoint?: { x: number; y: number };
+  /** The last applied edit/crop result for this slot — the typed
+   *  CroppingInfo carried with the item, not a side-channel string. */
+  editResult?: MediaEditResult;
   /** Decodable BlurHash placeholder — populated for remote items loaded
    *  from `media[]`, or from the finalized media asset after upload. */
   blurhash?: string | null;
@@ -262,6 +312,8 @@ export interface ListingMediaDraftItem {
     | 'pending'
     | 'preparing'
     | 'uploading'
+    /** Upload finalized; server-side pipeline still processing the asset. */
+    | 'processing'
     | 'uploaded'
     | 'failed'
     | 'cancelled';

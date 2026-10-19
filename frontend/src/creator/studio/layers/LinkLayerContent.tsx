@@ -1,10 +1,9 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Radius, IconGrammar } from '../../../theme/designTokens';
+import { Radius, IconGrammar, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { Space } from '../../../../../../theme/designTokens';
 
 // ── Link layer content ─────────────────────────────────────────────
 export function LinkLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'link' }> }) {

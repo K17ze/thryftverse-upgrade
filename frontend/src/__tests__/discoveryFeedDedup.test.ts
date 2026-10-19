@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Listing } from '../domain';
-import { assembleDiscoveryFeed } from '../utils/discoveryFeedAssembly';
+import { assembleDiscoveryFeed, mergeRankedWithBackfill } from '../utils/discoveryFeedAssembly';
 
 const listing = (id: string, extra: Partial<Listing> = {}): Listing =>
   ({
@@ -40,5 +40,30 @@ describe('assembleDiscoveryFeed — listing dedup', () => {
     );
     const ids = units.map((u) => u.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('mergeRankedWithBackfill — personalised feed never dead-ends', () => {
+  const ids = (items: Listing[]) => items.map((item) => item.id);
+
+  it('keeps the ranked slate first and continues with unseen cursor listings', () => {
+    const merged = mergeRankedWithBackfill(
+      [listing('r1'), listing('r2')],
+      [listing('c1'), listing('r2'), listing('c2')],
+    );
+    expect(ids(merged)).toEqual(['r1', 'r2', 'c1', 'c2']);
+  });
+
+  it('falls back to the cursor alone when no slate was served', () => {
+    const cursor = [listing('c1'), listing('c2')];
+    expect(mergeRankedWithBackfill([], cursor)).toBe(cursor);
+  });
+
+  it('grows as the cursor pages in, without reordering what is already placed', () => {
+    const ranked = [listing('r1'), listing('r2')];
+    const page1 = mergeRankedWithBackfill(ranked, [listing('c1')]);
+    const page2 = mergeRankedWithBackfill(ranked, [listing('c1'), listing('c2'), listing('c3')]);
+    expect(ids(page2).slice(0, page1.length)).toEqual(ids(page1));
+    expect(ids(page2)).toEqual(['r1', 'r2', 'c1', 'c2', 'c3']);
   });
 });

@@ -119,7 +119,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   textWrap: {
     padding: Space.smMd,
-    gap: 2,
+    gap: Space.xxs,
   },
   domainRow: {
     flexDirection: 'row',

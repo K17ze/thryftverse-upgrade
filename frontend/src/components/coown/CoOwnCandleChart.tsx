@@ -17,7 +17,7 @@
 
 import React, { useState, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, ViewStyle, useWindowDimensions, PanResponder, Pressable } from 'react-native';
-import { Canvas, Rect, Line, Path, Skia, LinearGradient, vec } from '@shopify/react-native-skia';
+import { Canvas, Rect, Line, Path, Skia, LinearGradient, DashPathEffect, vec } from '@shopify/react-native-skia';
 import Svg, { Path as SvgPath, Line as SvgLine, Rect as SvgRect, Circle as SvgCircle } from 'react-native-svg';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
@@ -192,6 +192,17 @@ export function CoOwnCandleChart({
     return CHART_PADDING + usableH * (1 - (price - minPrice) / priceRange);
   };
 
+  // ── Last-price reference ray (broker convention) ──
+  // TradingView/Robinhood draw a dashed horizontal ray at the current
+  // mark plus an axis-aligned tag, so the eye can compare the whole
+  // range against the last print without reading the footer. Only drawn
+  // when the last trade falls inside the visible range — a ray pinned
+  // to the edge would look like a data artifact.
+  const lastPriceY =
+    lastPrice != null && lastPrice >= minPrice && lastPrice <= maxPrice
+      ? yForPrice(lastPrice)
+      : null;
+
   // ── Line / Area chart paths (built from CLOSE prices) ──
   // Line and area modes use candle closes connected over event-time x
   // positions. Direction color follows the overall move (last vs first
@@ -324,6 +335,22 @@ export function CoOwnCandleChart({
           <View style={[styles.priceAxis, { height: chartH }]} pointerEvents="none">            <Text style={[styles.priceAxisLabel, { color: colors.textMuted }]}>{priceAxisLabels.top}</Text>
             <Text style={[styles.priceAxisLabel, { color: colors.textMuted }]}>{priceAxisLabels.mid}</Text>
             <Text style={[styles.priceAxisLabel, { color: colors.textMuted }]}>{priceAxisLabels.bottom}</Text>
+            {/* Last-price axis tag — sits at the ray's Y so the mark is
+                anchored on the scale (TradingView convention). */}
+            {lastPrice != null && lastPriceY != null && (
+              <Text
+                style={[
+                  styles.lastPriceAxisTag,
+                  {
+                    color: colors.textPrimary,
+                    backgroundColor: colors.surfaceAlt,
+                    top: Math.max(0, Math.min(chartH - 14, lastPriceY - 7)),
+                  },
+                ]}
+              >
+                {lastPrice.toFixed(2)}
+              </Text>
+            )}
           </View>
         )}
 
@@ -406,6 +433,20 @@ export function CoOwnCandleChart({
                 />
               );
             })}
+
+            {/* Last-price ray — dashed reference line at the current
+                mark across the whole plot. Drawn before the crosshair so
+                interaction takes visual priority. */}
+            {lastPriceY != null && (
+              <Line
+                p1={{ x: 0, y: lastPriceY }}
+                p2={{ x: CHART_WIDTH - PRICE_AXIS_WIDTH, y: lastPriceY }}
+                color={colors.textMuted}
+                strokeWidth={1}
+              >
+                <DashPathEffect intervals={[4, 4]} />
+              </Line>
+            )}
 
             {/* Crosshair — vertical line at selected candle */}
             {crosshairIndex != null && candles[crosshairIndex] && (
@@ -689,7 +730,7 @@ const styles = StyleSheet.create({
   },
   rangeRow: {
     flexDirection: 'row',
-    gap: 4,
+    gap: Space.xs,
     flexWrap: 'wrap',
     flex: 1,
   },
@@ -719,13 +760,15 @@ const styles = StyleSheet.create({
   typeSegmentDivider: {
     borderLeftWidth: StyleSheet.hairlineWidth,
   },
+  // Range chips keep a compact visible box (~30pt); the 44pt touch
+  // target comes from AnimatedPressable's default 12pt hitSlop —
+  // separate hit area from visible shape (AGENTS.md §4).
   rangeChip: {
     paddingVertical: Space.sm,
     paddingHorizontal: Space.sm,
     borderRadius: Radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     minWidth: 44,
-    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -752,6 +795,20 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     letterSpacing: 0.1,
   },
+  // Last-price axis tag — sits on the scale at the ray's Y. Subtle fill
+  // so it reads over the mid label when they coincide.
+  lastPriceAxisTag: {
+    position: 'absolute',
+    right: Space.xs,
+    fontSize: TypographyV2.meta.size - 1,
+    lineHeight: TypographyV2.meta.lineHeight - 2,
+    fontFamily: TypographyV2.meta.fontFamily,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'right',
+    paddingHorizontal: Space.xxs,
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+  },
   canvasContainer: {
     position: 'relative',
   },
@@ -759,7 +816,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingLeft: PRICE_AXIS_WIDTH,
-    paddingTop: 2,
+    paddingTop: Space.xxs,
   },
   dateAxisLabel: {
     fontSize: TypographyV2.meta.size - 1,

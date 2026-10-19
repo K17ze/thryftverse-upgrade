@@ -19,6 +19,7 @@ import {
 import { parseApiError } from '../../lib/apiClient';
 import { useHaptic } from '../useHaptic';
 import { useToast } from '../../context/ToastContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   deriveMemberActionDescriptors,
   sanitizeMemberRoles,
@@ -61,6 +62,7 @@ export function useGroupMembersActions({
 }: UseGroupMembersActionsParams): GroupMembersActionsResult {
   const haptic = useHaptic();
   const { show } = useToast();
+  const { t } = useAppTranslation('groups');
   const upsertConversation = useStore((state) => state.upsertConversation);
   const deleteConversation = useStore((state) => state.deleteConversation);
 
@@ -79,9 +81,9 @@ export function useGroupMembersActions({
   const handleRemoveMember = (memberId: string, memberName: string) => {
     setConfirmSheet({
       visible: true,
-      title: 'Remove member?',
-      message: `Remove ${memberName} from this group?`,
-      confirmLabel: 'Remove',
+      title: t('members.removeTitle'),
+      message: t('members.removeMessage', { name: memberName }),
+      confirmLabel: t('members.removeConfirm'),
       variant: 'danger',
       onConfirm: async () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
@@ -101,7 +103,7 @@ export function useGroupMembersActions({
             ...conversation!,
             participantIds: result.participantIds,
             participantProfiles: (conversation?.participantProfiles ?? []).filter((p) => p.id !== memberId) });
-          show('Member removed', 'info');
+          show(t('members.removed'), 'info');
         } catch (err) {
           upsertConversation({
             ...conversation!,
@@ -109,7 +111,7 @@ export function useGroupMembersActions({
             participantProfiles: prevParticipantProfiles,
             memberRoles: prevMemberRoles,
             ownerId: prevOwnerId });
-          show(parseApiError(err, 'Could not remove member. Try again.').message, 'error');
+          show(parseApiError(err, t('members.removeFailed')).message, 'error');
         } finally {
           setRemovingId(null);
         }
@@ -119,9 +121,9 @@ export function useGroupMembersActions({
   const handlePromoteMember = (memberId: string, memberName: string) => {
     setConfirmSheet({
       visible: true,
-      title: 'Promote to admin?',
-      message: `${memberName} will be able to manage members, edit group info, and remove others.`,
-      confirmLabel: 'Promote',
+      title: t('members.promoteTitle'),
+      message: t('members.promoteMessage', { name: memberName }),
+      confirmLabel: t('members.promoteConfirm'),
       variant: 'default',
       onConfirm: async () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
@@ -137,13 +139,13 @@ export function useGroupMembersActions({
           upsertConversation({
             ...conversation!,
             memberRoles: sanitizeMemberRoles(result.memberRoles) });
-          show(`${memberName} is now an admin.`, 'success');
+          show(t('members.promoted', { name: memberName }), 'success');
         } catch (err) {
           upsertConversation({
             ...conversation!,
             memberRoles: prevMemberRoles,
             ownerId: prevOwnerId });
-          show(parseApiError(err, 'Could not promote member.').message, 'error');
+          show(parseApiError(err, t('members.promoteFailed')).message, 'error');
         } finally {
           setRemovingId(null);
         }
@@ -153,9 +155,9 @@ export function useGroupMembersActions({
   const handleDemoteMember = (memberId: string, memberName: string) => {
     setConfirmSheet({
       visible: true,
-      title: 'Demote admin?',
-      message: `${memberName} will no longer have admin privileges.`,
-      confirmLabel: 'Demote',
+      title: t('members.demoteTitle'),
+      message: t('members.demoteMessage', { name: memberName }),
+      confirmLabel: t('members.demoteConfirm'),
       variant: 'danger',
       onConfirm: async () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
@@ -171,13 +173,13 @@ export function useGroupMembersActions({
           upsertConversation({
             ...conversation!,
             memberRoles: sanitizeMemberRoles(result.memberRoles) });
-          show(`${memberName} is now a member.`, 'info');
+          show(t('members.demoted', { name: memberName }), 'info');
         } catch (err) {
           upsertConversation({
             ...conversation!,
             memberRoles: prevMemberRoles,
             ownerId: prevOwnerId });
-          show(parseApiError(err, 'Could not demote member.').message, 'error');
+          show(parseApiError(err, t('members.demoteFailed')).message, 'error');
         } finally {
           setRemovingId(null);
         }
@@ -187,9 +189,9 @@ export function useGroupMembersActions({
   const handleTransferOwnership = (memberId: string, memberName: string) => {
     setConfirmSheet({
       visible: true,
-      title: 'Transfer ownership?',
-      message: `You will no longer be the owner. ${memberName} will become the new group owner and have full control.`,
-      confirmLabel: 'Transfer',
+      title: t('members.transferTitle'),
+      message: t('members.transferMessage', { name: memberName }),
+      confirmLabel: t('members.transferConfirm'),
       variant: 'danger',
       onConfirm: async () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
@@ -211,13 +213,13 @@ export function useGroupMembersActions({
             ...conversation!,
             ownerId: result.ownerId,
             memberRoles: sanitizeMemberRoles(result.memberRoles) });
-          show(`Ownership transferred to ${memberName}.`, 'success');
+          show(t('members.transferred', { name: memberName }), 'success');
         } catch (err) {
           upsertConversation({
             ...conversation!,
             memberRoles: prevMemberRoles,
             ownerId: prevOwnerId });
-          show(parseApiError(err, 'Could not transfer ownership.').message, 'error');
+          show(parseApiError(err, t('members.transferFailed')).message, 'error');
         } finally {
           setRemovingId(null);
         }
@@ -235,9 +237,14 @@ export function useGroupMembersActions({
 
     // Only owner can transfer ownership
     const canTransferOwnership = isOwner && member.id !== currentUserId;
+    const actionLabels: Record<GroupMemberActionKind, string> = {
+      promote: t('members.actions.promote'),
+      demote: t('members.actions.demote'),
+      remove: t('members.actions.remove'),
+      transfer: t('members.actions.transfer') };
     const actions = deriveMemberActionDescriptors(member.role, canTransferOwnership)
       .map((descriptor) => ({
-        label: descriptor.label,
+        label: actionLabels[descriptor.kind],
         destructive: descriptor.destructive,
         onPress: handlers[descriptor.kind] }));
     setMemberActionMenu({ member, actions });
@@ -246,9 +253,9 @@ export function useGroupMembersActions({
   const handleLeaveGroup = () => {
     setConfirmSheet({
       visible: true,
-      title: 'Leave group?',
-      message: 'You will be removed from this group on all devices. Other members will keep their copy.',
-      confirmLabel: 'Leave group',
+      title: t('members.leaveTitle'),
+      message: t('members.leaveMessage'),
+      confirmLabel: t('members.leaveConfirm'),
       variant: 'danger',
       onConfirm: async () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
@@ -256,15 +263,15 @@ export function useGroupMembersActions({
         setIsLeaving(true);
         try {
           if (!currentUserId) {
-            show('Authentication required', 'error');
+            show(t('members.authRequired'), 'error');
             return;
           }
           await leaveGroupOnApi(conversationId, currentUserId);
           deleteConversation(conversationId);
-          show('You left the group', 'info');
+          show(t('members.left'), 'info');
           onLeftGroup();
         } catch (err) {
-          show(parseApiError(err, 'Could not leave group. Try again.').message, 'error');
+          show(parseApiError(err, t('members.leaveFailed')).message, 'error');
         } finally {
           setIsLeaving(false);
         }

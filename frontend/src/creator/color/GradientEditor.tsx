@@ -600,7 +600,7 @@ function useGradientEditorStyles(colors: ThemeColors) {
         stopControls: {
           flexDirection: 'row',
           gap: Space.sm,
-          minHeight: Control.hit,
+          minHeight: Control.row,
           alignItems: 'center' },
         controlBtn: {
           width: Control.hit,

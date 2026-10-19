@@ -32,7 +32,7 @@ import {
   useSellerBroadcast,
   useSellerLotControls } from '../hooks/livestream';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
-import { t } from '../i18n';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { LiveSellerSetupPhase } from '../components/livestream/LiveSellerSetupPhase';
 import { LiveSellerLivePhase } from '../components/livestream/LiveSellerLivePhase';
 import { LiveSellerLotPanel } from '../components/livestream/LiveSellerLotPanel';
@@ -45,6 +45,7 @@ export function LiveStreamSellerScreen() {
   const navigation = useNavigation<NavT>();
   const route = useRoute<LiveStreamSellerRoute>();
   const currentUser = useStore((s) => s.currentUser);
+  const { t } = useAppTranslation('liveSeller');
 
   const resumeSessionId = route.params?.sessionId;
 
@@ -140,6 +141,7 @@ export function LiveStreamSellerScreen() {
         messages={broadcast.messages}
         pinnedMessage={broadcast.pinnedMessage}
         likeCount={broadcast.likeCount}
+        sessionReconnecting={broadcast.reconnecting}
         lotPanel={
           lotControls.currentLot ? (
             <LiveSellerLotPanel
@@ -169,10 +171,10 @@ export function LiveStreamSellerScreen() {
       <ConfirmationSheet
         visible={endConfirmVisible}
         onDismiss={dismissEndConfirm}
-        title={t('liveEnd.confirmTitle')}
-        message={t('liveEnd.confirmBody')}
-        confirmLabel={t('liveEnd.confirmAction')}
-        cancelLabel={t('liveEnd.cancelAction')}
+        title={t('endStream.confirmTitle')}
+        message={t('endStream.confirmBody')}
+        confirmLabel={t('endStream.confirmAction')}
+        cancelLabel={t('endStream.cancelAction')}
         variant="danger"
         busy={broadcast.endingStream}
         onConfirm={confirmEndStream}

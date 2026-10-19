@@ -23,15 +23,7 @@ import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { CreatorIconButton } from '../../controls';
 import type { BrushType } from './DrawingTypes';
-
-const BRUSH_PILLS: { label: string; value: BrushType }[] = [
-  { label: 'Pen', value: 'pen' },
-  { label: 'Marker', value: 'marker' },
-  { label: 'Highlighter', value: 'highlighter' },
-  { label: 'Neon', value: 'neon' },
-  { label: 'Eraser', value: 'eraser' },
-  { label: 'Emoji', value: 'emoji' },
-];
+import { SELECTABLE_BRUSHES } from './DrawingBrushes';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tool bar — primary tools, 44pt targets, no labels
@@ -148,13 +140,13 @@ export function DrawingBrushPills({ brushType, onSelectBrush }: DrawingBrushPill
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.brushPillsContent}
     >
-      {BRUSH_PILLS.map((pill) => {
-        const selected = pill.value === brushType;
+      {SELECTABLE_BRUSHES.map((spec) => {
+        const selected = spec.type === brushType;
         return (
           <Pressable
-            key={pill.value}
-            onPress={() => onSelectBrush(pill.value)}
-            accessibilityLabel={`${pill.label} brush`}
+            key={spec.type}
+            onPress={() => onSelectBrush(spec.type)}
+            accessibilityLabel={`${spec.label} brush`}
             accessibilityHint="Selects this brush style"
             accessibilityRole="button"
             accessibilityState={{ selected }}
@@ -171,7 +163,7 @@ export function DrawingBrushPills({ brushType, onSelectBrush }: DrawingBrushPill
               ]}
               numberOfLines={1}
             >
-              {pill.label}
+              {spec.label}
             </Text>
           </Pressable>
         );

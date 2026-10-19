@@ -2,11 +2,15 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Space, Radius, Control, HitSlop } from '../../theme/designTokens';
+import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { CreatorCanvas } from '../../creator/studio/CreatorCanvas';
 import type { CreatorDocument, CreatorPage } from '../../creator/core/projectStore/composition';
 import { LookMediaCarousel, type LookMediaCarouselPage } from '../look/LookMediaCarousel';
 import { LookHotspots, type HydratedLookTag } from '../look/LookHotspots';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface LookDetailHeroProps {
   /** Hero height = screenWidth / resolved aspect ratio. */
@@ -31,6 +35,14 @@ export interface LookDetailHeroProps {
   onTagTap: (tag: HydratedLookTag) => void;
   formatPrice: (price: number, currencyCode?: string) => string;
   currencyCode: string;
+  /** Pinterest closeup "visual search" affordance — present only when the
+   *  media on screen resolves to a still image the search endpoint can
+   *  read (image page → its uri; video page → its poster). Absent for
+   *  pages with no still. */
+  visualSearchUri?: string | null;
+  onVisualSearch?: () => void;
+  visualSearchA11yLabel?: string;
+  visualSearchA11yHint?: string;
 }
 
 /**
@@ -57,16 +69,21 @@ function LookDetailHeroImpl({
   onTagTap,
   formatPrice,
   currencyCode,
+  visualSearchUri,
+  onVisualSearch,
+  visualSearchA11yLabel,
+  visualSearchA11yHint,
 }: LookDetailHeroProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors, width), [colors, width]);
+  const { t } = useAppTranslation('looks');
 
   return (
     <View style={[styles.heroWrap, { height }]}>
       {compositionDocument ? (
         <View
           style={styles.heroPage}
-          accessibilityLabel={captionText || 'Authored Look composition'}
+          accessibilityLabel={captionText || t('detail.composition')}
         >
           <CreatorCanvas
             document={compositionDocument}
@@ -80,7 +97,7 @@ function LookDetailHeroImpl({
         <LookMediaCarousel
           pages={mediaPages}
           aspectRatio={aspectRatio}
-          accessibilityLabel={`Look media, ${mediaPages.length} image${mediaPages.length === 1 ? '' : 's'}`}
+          accessibilityLabel={t('detail.mediaA11y', { count: mediaPages.length })}
           onFirstMediaLoad={onFirstMediaLoad}
           onFullscreenRequest={onFullscreenRequest}
           onActiveIndexChange={onMediaIndexChange}
@@ -103,6 +120,24 @@ function LookDetailHeroImpl({
         locations={[0, 0.4, 1]}
         style={styles.heroGradient}
       />
+
+      {/* Lens affordance — Pinterest's pin closeup carries a visual-search
+          button at the image's bottom-right (visual_search_button_margin
+          8dp). A small scrim pill keeps the glyph legible over any media;
+          the 44pt target stays transparent per the hit-area grammar. */}
+      {visualSearchUri && onVisualSearch ? (
+        <AnimatedPressable
+          style={styles.lensButton}
+          onPress={onVisualSearch}
+          hapticFeedback="light"
+          hitSlop={HitSlop.around((Control.hit - 36) / 2)}
+          accessibilityRole="button"
+          accessibilityLabel={visualSearchA11yLabel}
+          accessibilityHint={visualSearchA11yHint}
+        >
+          <AppIcon name="scan-outline" size={IconSize.md} color={colors.scrimTextPrimary} accessible={false} />
+        </AnimatedPressable>
+      ) : null}
     </View>
   );
 }
@@ -123,5 +158,16 @@ function createStyles(colors: ThemeColors, screenWidth: number) {
       bottom: 0,
       left: 0,
       right: 0,
-      height: Space.xxl * 3 + Space.xl + Space.xs } });
+      height: Space.xxl * 3 + Space.xl + Space.xs },
+    // ── Lens affordance (Pinterest visual_search_pill) ──
+    lensButton: {
+      position: 'absolute',
+      right: Space.xs,
+      bottom: Space.xs,
+      width: 36,
+      height: 36,
+      borderRadius: Radius.full,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.mediaOverlayScrim } });
 }

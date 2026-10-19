@@ -198,6 +198,10 @@ export interface Conversation {
   unread: boolean;
   /** Server-derived count of unread messages (0 when fully read). */
   unreadCount?: number;
+  /** Server-derived count of shared media — same visibility predicates as
+   *  GET /conversations/:id/media. Absent on payloads that don't emit it;
+   *  consumers fall back to counting locally hydrated messages. */
+  mediaCount?: number;
   messages: Message[];
   isPinned?: boolean;
   draftText?: string;

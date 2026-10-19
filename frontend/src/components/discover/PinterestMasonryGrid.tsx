@@ -13,10 +13,12 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import { IconSize } from '../../theme/iconTokens';
+import { AppIcon } from '../common/AppIcon';
 import Reanimated from 'react-native-reanimated';
 import type { Listing } from '../../domain';
 import type {
+  CollectionRailFeedUnit,
   DiscoveryFeedUnit,
   EditorialFeedUnit,
   ListingFeedUnit,
@@ -28,10 +30,11 @@ import type { DiscoveryListingSummary } from '../../contracts/DiscoveryListingSu
 import { mapListingToDiscoverySummary } from '../../contracts/DiscoveryListingSummary';
 import { ProductDiscoveryTile } from '../ProductCard';
 import { Space, Typography, Radius } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { MAX_FONT_SCALE, TypographyV2 } from '../../theme/typography.v2';
 import { typographyV2Style } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useStore } from '../../store/useStore';
 import { resolveServerListingMediaAspectRatio } from '../../utils/listingMediaGeometry';
 import { recordMeasuredMediaRatio, useMeasuredMediaRatio } from '../../utils/measuredMediaRatio';
 import { getListingCoverUri } from '../../utils/media';
@@ -39,9 +42,15 @@ import { resolveCachedImageSourceUri } from '../CachedImage';
 import type { ListingMediaRecord } from '../../contracts/listingMedia';
 import { preloadCriticalImages } from '../../utils/imagePreloader';
 import { MasonrySkeleton } from '../skeletons/MasonrySkeleton';
-import { DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
+import { DISCOVERY_GRID_GAP, DISCOVERY_GRID_PADDING } from '../discovery/unifiedDiscoveryStyles';
 import { PremiumSkeletonTile } from './PremiumSkeletonTile';
 import { EmptyState } from '../EmptyState';
+import { HorizontalRail } from '../HorizontalRail';
+import { DiscoveryCollectionRailCard } from '../discovery/DiscoveryCollectionRailCard';
+// Side-effect import: initializes i18next so namespaced copy resolves even
+// when the grid mounts outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ============================================================================
 // ANIMATED FLASHLIST
@@ -65,6 +74,7 @@ const FEED_UNIT_TYPES = new Set<string>([
   'poster',
   'moodboard',
   'editorial',
+  'collection_rail',
   'recommendation_break',
 ]);
 
@@ -86,6 +96,8 @@ function extractFeedUnitImageUri(item: Listing | DiscoveryFeedUnit): string | nu
         return (item as MoodboardFeedUnit).coverUri || null;
       case 'editorial':
         return (item as EditorialFeedUnit).mediaUri || null;
+      case 'collection_rail':
+        return (item as CollectionRailFeedUnit).collections[0]?.coverImage || null;
       default:
         return null;
     }
@@ -182,6 +194,12 @@ interface Props {
   onPosterPress?: (storyId: string) => void;
   /** Fired when a moodboard tile is tapped. */
   onMoodboardPress?: (moodboardId: string) => void;
+  /** Fired when a curated-collection card inside a `collection_rail` unit
+   *  is tapped. */
+  onCollectionPress?: (collectionId: string) => void;
+  /** Retries a failed feed module from inside a unit (e.g. a stale
+   *  collections rail). Wires to the surface's refresh. */
+  onModuleRetry?: () => void;
   /** Kept for interface compatibility; the discovery tile has no seller row. */
   onPressSeller?: (item: Listing) => void;
   onMessageSeller?: (item: Listing) => void;
@@ -231,6 +249,8 @@ interface Props {
    * Used by DiscoverScene to mount the category pill bar.
    */
   listHeaderComponent?: React.ReactElement;
+  /** Surface-owned loading, error or empty state; keeps one scroll owner. */
+  listEmptyComponent?: React.ReactElement;
   /** When true, prefetches image URIs for the ~10 items ahead of the
    *  current viewport into the disk cache as the user scrolls. */
   enableImagePrefetch?: boolean;
@@ -272,18 +292,22 @@ export function PinterestMasonryGrid({
   onLookPress,
   onPosterPress,
   onMoodboardPress,
+  onCollectionPress,
+  onModuleRetry,
   onEndReached,
   isLoading = false,
   isLoadingMore = false,
   hasMore = true,
   numColumns = 2,
-  // Pinterest/Depop gutter: ~6pt between columns. Tight enough that the
-  // media reads as a continuous canvas; wide enough that tiles stay
-  // separable at a glance.
-  gap = Space.xs + 2,
+  // Pinterest gutter: 9pt between tiles — the packaged home-feed value
+  // (`dimen/pin_grid_cell_margin` = 9dp default in base.apk). Tight enough
+  // that the media reads as a continuous canvas; wide enough that tiles
+  // stay separable at a glance.
+  gap = DISCOVERY_GRID_GAP,
   // Pinterest/Depop edge margin: ~8pt from screen edge to tile visual edge
-  // (container inset 5 + cell padding 3) — the media nearly touches the
-  // screen edge. DISCOVERY_GRID_PADDING is the single source of truth so
+  // (container inset 3.5 + cell padding 4.5) — the media nearly touches
+  // the screen edge. Packaged `pin_grid_cell_outer_margin` is 7dp; the 8pt
+  // rail is its on-grid neighbour and stays the single source of truth so
   // consumers' rails land on the same line.
   horizontalPadding = DISCOVERY_GRID_PADDING,
   testIDPrefix,
@@ -292,10 +316,13 @@ export function PinterestMasonryGrid({
   onScroll,
   scrollRef,
   listHeaderComponent,
+  listEmptyComponent,
   enableImagePrefetch = false }: Props) {
   const { width: windowWidth } = useWindowDimensions();
   const reducedMotionEnabled = useReducedMotion();
+  const savedProducts = useStore((state) => state.savedProducts);
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('feed');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   // Column width for CDN downscaling. FlashList v2 masonry gives each column
@@ -385,6 +412,9 @@ export function PinterestMasonryGrid({
           onLookPress,
           onPosterPress,
           onMoodboardPress,
+          onCollectionPress,
+          onModuleRetry,
+          horizontalPadding,
           reducedMotion: reducedMotionEnabled });
       }
       // Legacy listing path — single-column tile with optional save button.
@@ -408,7 +438,7 @@ export function PinterestMasonryGrid({
         </View>
       );
     },
-    [gap, colWidth, testIDPrefix, firstItemTestID, handleListingPress, handleUnitPress, numColumns, onItemSaveToggle, onItemSaveLongPress, onListingLongPress, isItemSaved, onLookPress, onPosterPress, onMoodboardPress, reducedMotionEnabled],
+    [gap, colWidth, testIDPrefix, firstItemTestID, handleListingPress, handleUnitPress, numColumns, onItemSaveToggle, onItemSaveLongPress, onListingLongPress, isItemSaved, onLookPress, onPosterPress, onMoodboardPress, onCollectionPress, onModuleRetry, horizontalPadding, reducedMotionEnabled],
   );
 
   // overrideItemLayout — span is decided here from the unit's declared span
@@ -435,27 +465,27 @@ export function PinterestMasonryGrid({
             <PremiumSkeletonTile
               width={footerTileWidth}
               height={Math.round(footerTileWidth / 0.75)}
-              borderRadius={Radius.lg}
+              borderRadius={Radius.xl}
             />
             <PremiumSkeletonTile
               width={footerTileWidth}
               height={Math.round(footerTileWidth / 1.0)}
-              borderRadius={Radius.lg}
+              borderRadius={Radius.xl}
             />
           </View>
         </View>
       ) : !hasMore && items.length > 0 ? (
         <View style={styles.endOfList}>
           <View style={styles.endOfListHairline} />
-          <Text style={styles.endOfListText}>You've reached the end</Text>
+          <Text style={styles.endOfListText}>{t('grid.endOfList')}</Text>
         </View>
       ) : null,
-    [isLoadingMore, hasMore, items.length, footerTileWidth],
+    [isLoadingMore, hasMore, items.length, footerTileWidth, styles, t],
   );
 
   // Keep the same scroll owner in every state: callers' category header,
   // refresh gesture and scroll ref must survive an empty response or reload.
-  const emptyContent = items.length > 0 ? null : isLoading ? (
+  const emptyContent = items.length > 0 ? null : listEmptyComponent ?? (isLoading ? (
     <MasonrySkeleton
       numColumns={numColumns}
       availableWidth={windowWidth - 2 * Math.max(horizontalPadding - gap / 2, 0)}
@@ -466,12 +496,12 @@ export function PinterestMasonryGrid({
     <View style={styles.empty}>
       <EmptyState
         icon="search-outline"
-        title="Nothing here yet"
-        subtitle="Check back soon for new finds."
+        title={t('grid.emptyTitle')}
+        subtitle={t('grid.emptySubtitle')}
         density="compact"
       />
     </View>
-  );
+  ));
 
   // `reducedMotionEnabled` flows into the unit render context — non-listing
   // media (look/poster/moodboard covers) swap instantly instead of
@@ -484,6 +514,10 @@ export function PinterestMasonryGrid({
       masonry
       numColumns={numColumns}
       renderItem={renderItem}
+      // isItemSaved is a stable store function, so renderItem's identity
+      // never changes on a save toggle — the saved set re-renders the
+      // visible cells instead of leaving a stale bookmark until recycle.
+      extraData={savedProducts}
       keyExtractor={keyExtractor}
       getItemType={getItemType}
       onEndReached={onEndReached}
@@ -523,11 +557,21 @@ function DiscoveryMediaImage({
   style,
   recyclingKey,
   reducedMotion,
+  blurhash,
+  lqip,
+  focalPoint,
   onLoad }: {
   uri: string | null | undefined;
   style?: StyleProp<ImageStyle>;
   recyclingKey: string;
   reducedMotion: boolean;
+  /** Decodable BlurHash LQIP — server-truth placeholder, omitted entirely
+   *  when the source media has none (fail-closed, never fabricated). */
+  blurhash?: string;
+  /** 20px blurred-JPEG data-URI placeholder — used when no blurhash exists. */
+  lqip?: string;
+  /** Authored focal point → contentPosition (same mapping as CachedImage). */
+  focalPoint?: { x: number; y: number };
   onLoad?: (event: { source?: { width?: number; height?: number } }) => void;
 }) {
   const { colors } = useAppTheme();
@@ -539,6 +583,10 @@ function DiscoveryMediaImage({
       setFailedUri(uri);
     }
   }, [hasSource, uri]);
+  const contentPosition = focalPoint
+    ? { top: `${Math.round(focalPoint.y * 100)}%`, left: `${Math.round(focalPoint.x * 100)}%` }
+    : undefined;
+  const placeholder = blurhash ? { blurhash } : lqip ? { uri: lqip } : undefined;
   if (failed) {
     return (
       <View
@@ -547,7 +595,7 @@ function DiscoveryMediaImage({
         importantForAccessibility="no-hide-descendants"
         style={[style as StyleProp<ViewStyle>, { alignItems: 'center', justifyContent: 'center' }]}
       >
-        <Ionicons name="image-outline" size={18} color={colors.textMuted} />
+        <AppIcon name="image-outline" size={18} color={colors.textMuted} accessible={false} />
       </View>
     );
   }
@@ -556,6 +604,9 @@ function DiscoveryMediaImage({
       source={{ uri }}
       style={style}
       contentFit="cover"
+      contentPosition={contentPosition}
+      placeholder={placeholder}
+      placeholderContentFit="cover"
       cachePolicy="memory-disk"
       recyclingKey={recyclingKey}
       transition={reducedMotion ? 0 : 160}
@@ -583,6 +634,11 @@ interface UnitRenderContext {
   onLookPress?: (lookId: string) => void;
   onPosterPress?: (storyId: string) => void;
   onMoodboardPress?: (moodboardId: string) => void;
+  onCollectionPress?: (collectionId: string) => void;
+  onModuleRetry?: () => void;
+  /** Grid edge inset — full-width rails counter it to bleed to the screen
+   *  edge while their first card lands on the same tile rail. */
+  horizontalPadding: number;
   /** OS/in-app reduced-motion preference — media swaps render instantly. */
   reducedMotion: boolean;
 }
@@ -653,6 +709,18 @@ function renderUnit(
         </View>
       );
     }
+    case 'collection_rail': {
+      const u = unit as CollectionRailFeedUnit;
+      return (
+        <CollectionRailUnit
+          unit={u}
+          gap={ctx.gap}
+          horizontalPadding={ctx.horizontalPadding}
+          onCollectionPress={ctx.onCollectionPress}
+          onModuleRetry={ctx.onModuleRetry}
+        />
+      );
+    }
     case 'editorial':
       // Editorial remains fail-closed until a valid server-owned module and
       // destination are present. Looks, Posters and Moodboards have concrete
@@ -672,8 +740,12 @@ function LookDiscoveryTile({
   reducedMotion: boolean;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('discovery');
   const creator = unit.look.creator.username ?? 'creator';
   const creatorVerified = unit.look.creator.verified === true;
+  const a11yLabel = creatorVerified
+    ? t('grid.lookA11yVerified', { title: unit.title, creator })
+    : t('grid.lookA11y', { title: unit.title, creator });
   // Assembly reserves a flat 4:5 for look covers; the session-measured
   // ratio refines the frame to the cover's real decoded geometry on first
   // load, so creator media staggers under the same truth rules as listings.
@@ -686,12 +758,19 @@ function LookDiscoveryTile({
     [unit.id],
   );
   const tile = (
-    <View style={{ aspectRatio: ratio, borderRadius: Radius.lg, overflow: 'hidden', backgroundColor: colors.surfaceAlt }}>
+    // Media radius: 16pt — Pinterest's shipped LEGO media corner
+    // (`dimen/corner_radius_gs_lego` = 16dp in base.apk), the same radius
+    // ProductDiscoveryTile uses, so every media object in the stagger
+    // shares one corner grammar.
+    <View style={{ aspectRatio: ratio, borderRadius: Radius.xl, overflow: 'hidden', backgroundColor: colors.surfaceAlt }}>
         <DiscoveryMediaImage
           uri={unit.coverImageUri}
           style={StyleSheet.absoluteFill}
           recyclingKey={unit.id}
           reducedMotion={reducedMotion}
+          blurhash={unit.blurhash}
+          lqip={unit.lqip}
+          focalPoint={unit.focalPoint}
           onLoad={handleCoverLoad}
         />
         <LinearGradient
@@ -704,32 +783,33 @@ function LookDiscoveryTile({
           <Text style={{ color: colors.scrimTextPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight }} numberOfLines={2}>
             {unit.title}
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xxs, marginTop: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.xxs, marginTop: Space.xxs }}>
             <Text style={{ color: colors.scrimTextPrimary, fontFamily: TypographyV2.body.fontFamily, fontSize: TypographyV2.caption.size, lineHeight: 16 }} numberOfLines={1}>
               @{creator}
             </Text>
             {creatorVerified && (
-              <Ionicons
+              <AppIcon
                 name="checkmark-circle"
-                size={14}
+                size={IconSize.xs}
                 // Media-overlay foreground: the glyph sits on a dark scrim
                 // over arbitrary photography, so it uses the always-light
                 // on-media role — never `colors.brand` (near-black in the
                 // light theme). The soft shadow is its controlled backing.
                 color={colors.mediaOverlayText}
-                style={{ textShadowColor: colors.mediaOverlayScrim, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }}
-                accessibilityLabel="Verified creator"
+                glyphStyle={{ textShadowColor: colors.mediaOverlayScrim, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }}
+                accessibilityLabel={t('grid.verifiedCreator')}
               />
             )}
           </View>
         </View>
         {unit.itemIds.length > 0 ? (
           <View style={{ position: 'absolute', top: Space.sm, right: Space.sm }}>
-            <Ionicons
+            <AppIcon
               name="bag-handle-outline"
               size={15}
               color={colors.scrimTextPrimary}
-              style={{ textShadowColor: colors.mediaOverlayScrim, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }}
+              glyphStyle={{ textShadowColor: colors.mediaOverlayScrim, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }}
+              accessible={false}
             />
           </View>
         ) : null}
@@ -737,7 +817,7 @@ function LookDiscoveryTile({
   );
   if (!onPress) {
     return (
-      <View accessible accessibilityRole="image" accessibilityLabel={`${unit.title}, look by ${creator}${creatorVerified ? ', verified creator' : ''}`}>
+      <View accessible accessibilityRole="image" accessibilityLabel={a11yLabel}>
         {tile}
       </View>
     );
@@ -746,8 +826,8 @@ function LookDiscoveryTile({
     <Pressable
       onPress={() => onPress(unit.look.id)}
       accessibilityRole="button"
-      accessibilityLabel={`${unit.title}, look by ${creator}${creatorVerified ? ', verified creator' : ''}`}
-      accessibilityHint="Opens the look"
+      accessibilityLabel={a11yLabel}
+      accessibilityHint={t('grid.openLook')}
       style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}
     >
       {tile}
@@ -764,8 +844,12 @@ function PosterDiscoveryTile({
   reducedMotion: boolean;
 }) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('discovery');
   const creator = unit.story.creator.username ?? 'creator';
   const creatorVerified = unit.story.creator.isVerified === true;
+  const a11yLabel = creatorVerified
+    ? t('grid.posterA11yVerified', { creator })
+    : t('grid.posterA11y', { creator });
   // Same measured-geometry feedback as look/listing covers: 9:16 is the
   // authored reservation; the decoded cover ratio refines it honestly.
   const measuredRatio = useMeasuredMediaRatio(unit.id);
@@ -777,12 +861,15 @@ function PosterDiscoveryTile({
     [unit.id],
   );
   const tile = (
-    <View style={{ aspectRatio: ratio, borderRadius: Radius.lg, overflow: 'hidden', backgroundColor: colors.surfaceAlt }}>
+    <View style={{ aspectRatio: ratio, borderRadius: Radius.xl, overflow: 'hidden', backgroundColor: colors.surfaceAlt }}>
         <DiscoveryMediaImage
           uri={unit.coverUri}
           style={StyleSheet.absoluteFill}
           recyclingKey={unit.id}
           reducedMotion={reducedMotion}
+          blurhash={unit.blurhash}
+          lqip={unit.lqip}
+          focalPoint={unit.focalPoint}
           onLoad={handleCoverLoad}
         />
         <LinearGradient
@@ -791,7 +878,7 @@ function PosterDiscoveryTile({
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
-        <Ionicons name="play" size={16} color={colors.scrimTextPrimary} style={{ position: 'absolute', top: Space.sm, right: Space.sm }} />
+        <AppIcon name="play" size={IconSize.sm} color={colors.scrimTextPrimary} style={{ position: 'absolute', top: Space.sm, right: Space.sm }} accessible={false} />
         <View style={{ position: 'absolute', left: Space.smMd, right: Space.smMd, bottom: Space.smMd, flexDirection: 'row', alignItems: 'center', gap: Space.xxs }}>
           <Text
             style={{ color: colors.scrimTextPrimary, fontFamily: Typography.family.semibold, fontSize: TypographyV2.caption.size, lineHeight: 16 }}
@@ -800,15 +887,15 @@ function PosterDiscoveryTile({
             @{creator}
           </Text>
           {creatorVerified && (
-            <Ionicons
+            <AppIcon
               name="checkmark-circle"
-              size={14}
+              size={IconSize.xs}
               // Same media-overlay foreground as the look tile — always
               // light over the dark scrim; `colors.brand` is near-black in
               // the light theme and would disappear over photography.
               color={colors.mediaOverlayText}
-              style={{ textShadowColor: colors.mediaOverlayScrim, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }}
-              accessibilityLabel="Verified creator"
+              glyphStyle={{ textShadowColor: colors.mediaOverlayScrim, textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } }}
+              accessibilityLabel={t('grid.verifiedCreator')}
             />
           )}
         </View>
@@ -816,7 +903,7 @@ function PosterDiscoveryTile({
   );
   if (!onPress) {
     return (
-      <View accessible accessibilityRole="image" accessibilityLabel={`Poster by ${creator}${creatorVerified ? ', verified creator' : ''}`}>
+      <View accessible accessibilityRole="image" accessibilityLabel={a11yLabel}>
         {tile}
       </View>
     );
@@ -825,8 +912,8 @@ function PosterDiscoveryTile({
     <Pressable
       onPress={() => onPress(unit.story.id)}
       accessibilityRole="button"
-      accessibilityLabel={`Poster by ${creator}${creatorVerified ? ', verified creator' : ''}`}
-      accessibilityHint="Opens the poster"
+      accessibilityLabel={a11yLabel}
+      accessibilityHint={t('grid.openPoster')}
       style={({ pressed }) => ({ opacity: pressed ? 0.86 : 1 })}
     >
       {tile}
@@ -843,29 +930,49 @@ function MoodboardDiscoveryTile({
   reducedMotion: boolean;
 }) {
   const { colors } = useAppTheme();
-  const imageUris = [unit.coverUri, ...unit.moodboard.items.map((item) => item.imageUri)]
-    .filter((uri, index, all) => uri.trim().length > 0 && all.indexOf(uri) === index)
+  const { t } = useAppTranslation('discovery');
+  const a11yLabel = t('grid.moodboardA11y', { title: unit.moodboard.title, curator: unit.moodboard.curator });
+  // Collage cells carry per-source placeholder truth: the cover reads the
+  // unit-level fields (resolved server-side against cover_image_url), item
+  // cells read `MoodboardItem.blurhash`/`focalPoint`. Cells without media
+  // provenance get none — no borrowed placeholders.
+  const cells = [
+    { uri: unit.coverUri, blurhash: unit.blurhash, lqip: unit.lqip, focalPoint: unit.focalPoint },
+    ...unit.moodboard.items.map((item) => ({
+      uri: item.imageUri,
+      blurhash: item.blurhash ?? undefined,
+      lqip: item.lqip ?? undefined,
+      focalPoint: item.focalPoint ?? undefined,
+    })),
+  ]
+    .filter((cell, index, all) => cell.uri.trim().length > 0 && all.findIndex((c) => c.uri === cell.uri) === index)
     .slice(0, 3);
   // No measured-geometry feedback here: the frame is an authored 16:10
   // full-width collage of up to three images — no single decoded asset
   // describes its shape, so the authored reservation stays the truth.
   const tile = (
-    <View style={{ aspectRatio: unit.aspectRatio, borderRadius: Radius.lg, overflow: 'hidden', backgroundColor: colors.surfaceAlt, flexDirection: 'row', gap: 2 }}>
+    <View style={{ aspectRatio: unit.aspectRatio, borderRadius: Radius.xl, overflow: 'hidden', backgroundColor: colors.surfaceAlt, flexDirection: 'row', gap: Space.xxs }}>
         <DiscoveryMediaImage
-          uri={imageUris[0]}
-          style={{ flex: imageUris.length > 1 ? 1.35 : 1 }}
+          uri={cells[0]?.uri}
+          style={{ flex: cells.length > 1 ? 1.35 : 1 }}
           recyclingKey={`${unit.id}:0`}
           reducedMotion={reducedMotion}
+          blurhash={cells[0]?.blurhash}
+          lqip={cells[0]?.lqip}
+          focalPoint={cells[0]?.focalPoint}
         />
-        {imageUris.length > 1 ? (
-          <View style={{ flex: 0.9, gap: 2 }}>
-            {imageUris.slice(1).map((uri, index) => (
+        {cells.length > 1 ? (
+          <View style={{ flex: 0.9, gap: Space.xxs }}>
+            {cells.slice(1).map((cell, index) => (
               <DiscoveryMediaImage
-                key={uri}
-                uri={uri}
+                key={cell.uri}
+                uri={cell.uri}
                 style={{ flex: 1 }}
                 recyclingKey={`${unit.id}:${index + 1}`}
                 reducedMotion={reducedMotion}
+                blurhash={cell.blurhash}
+                lqip={cell.lqip}
+                focalPoint={cell.focalPoint}
               />
             ))}
           </View>
@@ -888,7 +995,7 @@ function MoodboardDiscoveryTile({
   );
   if (!onPress) {
     return (
-      <View accessible accessibilityRole="image" accessibilityLabel={`${unit.moodboard.title}, moodboard by ${unit.moodboard.curator}`}>
+      <View accessible accessibilityRole="image" accessibilityLabel={a11yLabel}>
         {tile}
       </View>
     );
@@ -897,12 +1004,90 @@ function MoodboardDiscoveryTile({
     <Pressable
       onPress={() => onPress(unit.moodboard.id)}
       accessibilityRole="button"
-      accessibilityLabel={`${unit.moodboard.title}, moodboard by ${unit.moodboard.curator}`}
-      accessibilityHint="Opens the moodboard"
+      accessibilityLabel={a11yLabel}
+      accessibilityHint={t('grid.openMoodboard')}
       style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })}
     >
       {tile}
     </Pressable>
+  );
+}
+
+// ============================================================================
+// COLLECTION RAIL UNIT — curated collections woven into the stagger
+// ============================================================================
+// The rail is a feed unit, not a header module: it interrupts the masonry at
+// an authored depth so the first viewport stays media-dominant (chips → hero
+// → tiles). The scroll strip bleeds to the screen edge while its label and
+// first card land on the tile rail — the same bleed grammar the hero uses.
+// `refreshFailed` carries the module's staleness attribution (FRESH-10): a
+// restrained inline retry under the cards, never silent absence.
+function CollectionRailUnit({
+  unit,
+  gap,
+  horizontalPadding,
+  onCollectionPress,
+  onModuleRetry }: {
+  unit: CollectionRailFeedUnit;
+  gap: number;
+  horizontalPadding: number;
+  onCollectionPress?: (collectionId: string) => void;
+  onModuleRetry?: () => void;
+}) {
+  const { colors } = useAppTheme();
+  const { t } = useAppTranslation('discovery');
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  // Unit content sits inside the grid's container inset
+  // (horizontalPadding − gap/2); the rail counters it so card media scrolls
+  // edge-to-edge, then re-pads its content so the first card aligns to the
+  // tile rail.
+  const edgeBleed = Math.max(horizontalPadding - gap / 2, 0);
+  const moduleLabel = t('feed.moduleCollections');
+  return (
+    <View style={{ paddingBottom: gap }}>
+      <Text
+        style={[styles.railUnitTitle, { paddingHorizontal: gap / 2 }]}
+        maxFontSizeMultiplier={MAX_FONT_SCALE.heading}
+      >
+        {t('feed.curatedCollections')}
+      </Text>
+      <HorizontalRail
+        style={{ marginHorizontal: -edgeBleed }}
+        contentContainerStyle={{ paddingHorizontal: horizontalPadding }}
+        showsHorizontalScrollIndicator={false}
+        accessibilityLabel={t('feed.curatedCollections')}
+      >
+        {unit.collections.map((collection) => (
+          <DiscoveryCollectionRailCard
+            key={collection.id}
+            collection={collection}
+            onPress={() => onCollectionPress?.(collection.id)}
+          />
+        ))}
+      </HorizontalRail>
+      {unit.refreshFailed && onModuleRetry ? (
+        <Pressable
+          onPress={onModuleRetry}
+          accessibilityRole="button"
+          accessibilityLabel={t('feed.moduleFailedA11y', { label: moduleLabel })}
+          style={({ pressed }) => [
+            styles.railRetryRow,
+            { marginHorizontal: gap / 2, opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
+          <Text
+            style={styles.railRetryText}
+            numberOfLines={1}
+            maxFontSizeMultiplier={MAX_FONT_SCALE.utility}
+          >
+            {t('feed.moduleFailed', { label: moduleLabel })}
+          </Text>
+          <Text style={styles.railRetryAction} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
+            {t('common:buttons.retry')}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -983,6 +1168,33 @@ function createStyles(colors: ThemeColors) {
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textMuted,
     letterSpacing: TypographyV2.meta.letterSpacing },
+  // Collection-rail unit — the label rides the tile rail; the retry row
+  // reuses the module-failure grammar (hairline edge, meta copy, text
+  // action) so a stale refresh reads identically wherever it lands.
+  railUnitTitle: {
+    fontSize: TypographyV2.sectionTitle.size,
+    lineHeight: TypographyV2.sectionTitle.lineHeight,
+    letterSpacing: TypographyV2.sectionTitle.letterSpacing,
+    fontFamily: Typography.family.semibold,
+    color: colors.textPrimary,
+    marginBottom: Space.sm },
+  railRetryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: Space.xs,
+    paddingVertical: Space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border },
+  railRetryText: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textSecondary },
+  railRetryAction: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: Typography.family.semibold,
+    color: colors.brand },
   empty: {
     flex: 1,
     paddingHorizontal: Space.md } });

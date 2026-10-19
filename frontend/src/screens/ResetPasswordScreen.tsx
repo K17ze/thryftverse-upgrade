@@ -3,7 +3,8 @@ import {
   View,
   Text,
   StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 import type { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AppInput } from '../components/ui/AppInput';
@@ -13,7 +14,7 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-import { confirmPasswordReset } from '../services/authApi';
+import { confirmPasswordReset, type PasswordResetError } from '../services/authApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ResetPassword'>;
 
@@ -85,9 +86,32 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
       setPasskeysEnrolled(result.passkeysEnrolled);
       setIsComplete(true);
     } catch (error) {
-      const message = (error as Error).message || '';
+      // Distinguish the failure classes the endpoint can produce:
+      //  - 400 → the token was rejected (invalid, used, or expired) — offer
+      //    the request-a-new-link recovery, not a retry.
+      //  - 429 → rate-limited — tell the user to wait, not to retry now.
+      //  - no status → the request never reached the server — connectivity,
+      //    not a token problem.
+      const resetError = error as PasswordResetError;
+      const message = resetError.message || '';
       const lower = message.toLowerCase();
-      if (lower.includes('invalid') || lower.includes('expired') || lower.includes('token')) {
+      if (
+        resetError.code === 'RATE_LIMITED' ||
+        resetError.status === 429
+      ) {
+        setSubmitError('Too many attempts. Wait a moment and try again.');
+      } else if (
+        resetError.code === 'NETWORK_UNREACHABLE' ||
+        resetError.code === 'OFFLINE_UNREACHABLE' ||
+        resetError.code === 'OFFLINE_WRITE_QUEUED'
+      ) {
+        setSubmitError("You're offline. Connect to the internet and try again.");
+      } else if (
+        resetError.status === 400 ||
+        lower.includes('invalid') ||
+        lower.includes('expired') ||
+        lower.includes('token')
+      ) {
         setSubmitError('This link is invalid or has expired. Request a new reset link.');
       } else {
         setSubmitError(message || 'Unable to reset your password right now.');
@@ -107,7 +131,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
         }
       >
         <View style={styles.stateContainer}>
-          <Ionicons name="link-outline" size={48} color={colors.textMuted} />
+          <AppIcon name="link" size={IconSize.display} color="textMuted" accessible={false} />
           <Text style={styles.stateTitle}>Incomplete link</Text>
           <Text style={styles.stateBody} maxFontSizeMultiplier={1.3}>
             This reset link is incomplete. Request a new reset link.
@@ -136,7 +160,7 @@ export default function ResetPasswordScreen({ navigation, route }: Props) {
         }
       >
         <View style={styles.stateContainer}>
-          <Ionicons name="checkmark-circle-outline" size={48} color={colors.successText} />
+          <AppIcon name="shieldCheck" size={IconSize.display} color="successText" accessible={false} />
           <Text style={styles.stateTitle}>Password reset</Text>
           <Text style={styles.stateBody} maxFontSizeMultiplier={1.3}>
             {passkeysEnrolled
@@ -264,11 +288,11 @@ function createStyles(colors: ThemeColors) {
     content: { flex: 1, paddingHorizontal: Space.lg },
     contentContainer: { justifyContent: 'center', flexGrow: 1, paddingBottom: Space.xl },
     title: {
-      fontSize: TypographyV2.display.size + Space.sm + Space.xs,
+      fontSize: TypographyV2.display.size,
       fontFamily: TypographyV2.display.fontFamily,
       color: colors.textPrimary,
-      lineHeight: TypographyV2.display.lineHeight + 10,
-      letterSpacing: TypographyV2.display.letterSpacing * 2,
+      lineHeight: TypographyV2.display.lineHeight,
+      letterSpacing: TypographyV2.display.letterSpacing,
       marginBottom: Space.lg },
     subtitle: {
       fontSize: TypographyV2.body.size,
@@ -295,11 +319,11 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       paddingHorizontal: Space.lg },
     stateTitle: {
-      fontSize: TypographyV2.display.size + Space.sm + Space.xs,
-      fontFamily: TypographyV2.display.fontFamily,
+      fontSize: TypographyV2.screenTitle.size,
+      fontFamily: TypographyV2.screenTitle.fontFamily,
       color: colors.textPrimary,
-      lineHeight: TypographyV2.display.lineHeight + 10,
-      letterSpacing: TypographyV2.display.letterSpacing * 2,
+      lineHeight: TypographyV2.screenTitle.lineHeight,
+      letterSpacing: TypographyV2.screenTitle.letterSpacing,
       marginTop: Space.lg,
       marginBottom: Space.md,
       textAlign: 'center' },

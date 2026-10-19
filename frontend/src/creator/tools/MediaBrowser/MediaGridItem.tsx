@@ -14,7 +14,7 @@ import Reanimated, {
   withSpring,
   interpolate,
   Extrapolation } from 'react-native-reanimated';
-import { Stroke } from '../../../theme/designTokens';
+import { Stroke, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
@@ -76,7 +76,7 @@ export function MediaGridItem({
       accessibilityHint="Selects this item; long-press to preview"
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
-      hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
+      hitSlop={HitSlop.around(IconSize.xs)}
     >
       <Reanimated.View
         style={[
@@ -131,7 +131,7 @@ export function CameraTile({ onPress, colors, styles }: CameraTileProps) {
       style={[styles.mediaGridCell, styles.cameraTile, { backgroundColor: colors.brandSubtle }]}
       accessibilityLabel="Take photo with camera"
       accessibilityHint="Opens the camera to capture a new photo"
-      hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
+      hitSlop={HitSlop.around(IconSize.hero)}
     >
       <AppIcon name="camera-outline" size={IconSize.hero} color="brand" opticalCenter={true} accessible={false} />
     </PressScale>

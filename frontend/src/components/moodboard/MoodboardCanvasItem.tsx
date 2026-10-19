@@ -9,7 +9,6 @@
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, View, StyleSheet, ImageStyle } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
@@ -19,10 +18,13 @@ import Reanimated, {
   runOnJS } from 'react-native-reanimated';
 
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Control, PressScale, Radius, Stroke } from '../../theme/designTokens';
+import { Control, PressScale, Radius, Stroke, Space } from '../../theme/designTokens';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
+import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import type { MoodboardItem, MoodboardItemPosition } from '../../services/moodboardApi';
 
 // ── Layout constants ──
@@ -85,6 +87,7 @@ export const CanvasItem = React.memo(function CanvasItem({
   onLongPress }: CanvasItemProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { formatFromFiat } = useFormattedPrice();
 
   // Aspect-aware footprint — √ keeps the media box's area ≈ ITEM_BASE_SIZE²
   // so a tall 9:16 look or a wide clip doesn't dominate the canvas.
@@ -311,9 +314,12 @@ export const CanvasItem = React.memo(function CanvasItem({
       ] };
   });
 
+  // GBP at add-time per the MoodboardItem contract — formatted via the
+  // shared fiat path so the announced price matches the visible one.
+  const a11yPrice = formatFromFiat(item.price, 'GBP');
   const a11yLabel = multiSelectMode
-    ? `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${item.price.toFixed(0)} pounds. ${isSelected ? 'Selected.' : 'Tap to select.'} Multi-select mode.`
-    : `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${item.price.toFixed(0)} pounds. ${isSelected ? 'Selected.' : 'Tap to select.'} Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.`;
+    ? `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${a11yPrice}. ${isSelected ? 'Selected.' : 'Tap to select.'} Multi-select mode.`
+    : `Canvas ${isVideo ? 'video item' : 'item'}: ${item.title}, ${a11yPrice}. ${isSelected ? 'Selected.' : 'Tap to select.'} Drag to move, pinch to resize, rotate with two fingers. Long-press for layer order.`;
 
   // Glyph legibility on arbitrary media — semantic media-overlay tokens, no chrome.
   const glyphShadow = {
@@ -349,6 +355,10 @@ export const CanvasItem = React.memo(function CanvasItem({
                 uri={item.imageUri}
                 style={mediaBoxStyle as ImageStyle}
                 contentFit="cover"
+                blurhash={item.blurhash ?? undefined}
+                previewUri={item.lqip ?? undefined}
+                focalPoint={item.focalPoint ?? undefined}
+                downscaleWidth={Math.round(ITEM_BASE_SIZE * MAX_SCALE)}
                 accessible={false}
               />
               {player ? (
@@ -372,11 +382,12 @@ export const CanvasItem = React.memo(function CanvasItem({
                   accessibilityHint={isPlaying ? 'Pauses playback and returns to the poster frame' : 'Plays the video muted on a loop'}
                 
                   hitSlop={Control.glyphHitSlop}>
-                  <Ionicons
+                  <AppIcon
                     name={isPlaying ? 'pause' : 'play'}
-                    size={20}
+                    size={IconSize.md}
                     color={colors.mediaOverlayText}
-                    style={glyphShadow}
+                    glyphStyle={glyphShadow}
+                    accessible={false}
                   />
                 </Pressable>
               ) : (
@@ -386,11 +397,12 @@ export const CanvasItem = React.memo(function CanvasItem({
                   style={styles.videoIndicator}
                   accessible={false}
                 >
-                  <Ionicons
+                  <AppIcon
                     name="play"
-                    size={17}
+                    size={IconSize.sm}
                     color={colors.mediaOverlayText}
-                    style={glyphShadow}
+                    glyphStyle={glyphShadow}
+                    accessible={false}
                   />
                 </View>
               )}
@@ -400,6 +412,10 @@ export const CanvasItem = React.memo(function CanvasItem({
               uri={item.imageUri}
               style={mediaBoxStyle as ImageStyle}
               contentFit="cover"
+              blurhash={item.blurhash ?? undefined}
+              previewUri={item.lqip ?? undefined}
+              focalPoint={item.focalPoint ?? undefined}
+              downscaleWidth={Math.round(ITEM_BASE_SIZE * MAX_SCALE)}
               accessible={false}
             />
           )}
@@ -438,8 +454,8 @@ const styles = StyleSheet.create({
     height: PLAY_HIT_TARGET,
     alignItems: 'flex-end',
     justifyContent: 'flex-end',
-    paddingRight: 8,
-    paddingBottom: 8 },
+    paddingRight: Space.sm,
+    paddingBottom: Space.sm },
   videoIndicator: {
     position: 'absolute',
     right: 9,

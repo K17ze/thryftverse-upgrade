@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { REPORT_REASONS } from '../../utils/reportLogic';
@@ -44,10 +44,10 @@ export function ReportReasonList({ selectedReason, onSelect, styles }: ReportRea
             accessibilityState={{ selected }}
           >
             <View style={[styles.reasonIcon, selected && styles.reasonIconSelected]}>
-              <Ionicons
+              <AppIcon
                 name={reason.icon}
-                size={18}
-                color={selected ? colors.textPrimary : colors.textMuted}
+                size="md"
+                color={selected ? 'textPrimary' : 'textMuted'}
               />
             </View>
             <View style={styles.reasonCopy}>

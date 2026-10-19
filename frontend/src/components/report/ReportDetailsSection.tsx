@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { MAX_REPORT_EVIDENCE } from '../../utils/reportLogic';
@@ -73,7 +73,7 @@ export function ReportDetailsSection({
             accessibilityRole="button"
             accessibilityLabel={t('accessibility.takeEvidenceCamera')}
           >
-            <Ionicons name="camera-outline" size={18} color={colors.textPrimary} />
+            <AppIcon name="camera-outline" size="md" color="textPrimary" />
             <Text style={styles.evidenceUploadText}>{t('evidence.camera')}</Text>
           </AnimatedPressable>
           <AnimatedPressable
@@ -87,7 +87,7 @@ export function ReportDetailsSection({
             {isUploading ? (
               <ActivityIndicator size="small" color={colors.textPrimary} />
             ) : (
-              <Ionicons name="images-outline" size={18} color={colors.textPrimary} />
+              <AppIcon name="images-outline" size="md" color="textPrimary" />
             )}
             <Text style={styles.evidenceUploadText}>{t('evidence.gallery')}</Text>
           </AnimatedPressable>

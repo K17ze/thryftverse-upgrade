@@ -5,8 +5,10 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
 import { Typography, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   PRIMARY_FILTERS,
+  primaryFilterLabelForKey,
   type NotificationFilter } from './notificationViewModels';
 
 export interface NotificationFilterTabsProps {
@@ -26,16 +28,18 @@ export function NotificationFilterTabs({
   onSelect,
 }: NotificationFilterTabsProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('notifications');
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View
       style={styles.filterTabRow}
       accessibilityRole="tablist"
-      accessibilityLabel="Notification filters"
+      accessibilityLabel={t('filters.tabListA11y')}
     >
       {PRIMARY_FILTERS.map((filter) => {
         const isActive = activeFilter === filter.key;
         const count = filterCounts[filter.key] ?? 0;
+        const label = primaryFilterLabelForKey(filter.key);
         return (
           <AnimatedPressable
             key={filter.key}
@@ -49,7 +53,11 @@ export function NotificationFilterTabs({
             hapticFeedback="light"
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
-            accessibilityLabel={`${filter.label} filter${count > 0 ? `, ${count} items` : ''}`}
+            accessibilityLabel={
+              count > 0
+                ? t('filters.tabA11yWithCount', { label, count })
+                : t('filters.tabA11y', { label })
+            }
           >
             <Text
               style={[
@@ -58,7 +66,7 @@ export function NotificationFilterTabs({
               ]}
               numberOfLines={1}
             >
-              {filter.label}
+              {label}
             </Text>
             {count > 0 ? (
               <Text style={[styles.filterTabCount, isActive && styles.filterTabCountActive]}>

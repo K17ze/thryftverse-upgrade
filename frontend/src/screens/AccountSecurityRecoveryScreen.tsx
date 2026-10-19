@@ -475,13 +475,13 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: Stroke.standard,
-      marginTop: 2 },
+      marginTop: Space.xxs },
     stepNumberText: {
       fontSize: TypographyV2.captionElevated.size,
       fontFamily: Typography.family.semibold },
     stepContent: {
       flex: 1,
-      gap: 2 },
+      gap: Space.xxs },
     stepTitle: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,

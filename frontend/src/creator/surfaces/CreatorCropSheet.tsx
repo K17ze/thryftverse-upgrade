@@ -20,7 +20,8 @@ import Reanimated, {
 import {
   largestInscribedRect,
   type CropDestination,
-  type CropEditSnapshot } from './cropSheet/cropSheetShared';
+  type CropEditSnapshot,
+  type CropResult } from './cropSheet/cropSheetShared';
 import { cropSheetStyles as styles } from './cropSheet/cropSheetStyles';
 import { CropTopBar } from './cropSheet/CropTopBar';
 import { CropStage } from './cropSheet/CropStage';
@@ -32,9 +33,10 @@ interface CreatorCropSheetProps {
   visible: boolean;
   imageUri: string;
   onClose: () => void;
-  onCropComplete: (newUri: string, width: number, height: number) => void;
+  onCropComplete: (result: CropResult) => void;
   focalPoint?: { x: number; y: number };
-  onFocalPointChange?: (point: { x: number; y: number }) => void;
+  /** Bake to PNG so a cutout's transparency survives the crop. */
+  preserveAlpha?: boolean;
   /**
    * Destination surface for safe-zone preview. When provided and the user
    * toggles safe zones on, the crop frame overlays the platform UI regions
@@ -50,7 +52,7 @@ export function CreatorCropSheet({
   onClose,
   onCropComplete,
   focalPoint,
-  onFocalPointChange,
+  preserveAlpha,
   destination }: CreatorCropSheetProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
@@ -97,7 +99,7 @@ export function CreatorCropSheet({
   // ── Undo history ─────────────────────────────────────────────────
   // Snapshots cover everything the sheet owns that lands in the crop:
   // crop frame, image zoom/pan, rotation, flips, straighten, ratio.
-  // (focalPoint is parent-owned via onFocalPointChange — excluded.)
+  // (focalPoint is committed with the crop result — excluded.)
   // Discrete actions push at press; gestures/sliders capture at start
   // and push at commit only when something actually changed.
   const undoStackRef = useRef<CropEditSnapshot[]>([]);
@@ -188,9 +190,17 @@ export function CreatorCropSheet({
       preEditSnapshotRef.current = null;
       setCanUndo(false);
       setDraftFocal(null);
+      // The transform state is per-session as well: a cancelled rotate or
+      // flip must not resurface on reopen and get baked a second time.
+      setRotation(0);
+      setFlippedH(false);
+      setFlippedV(false);
+      setStraighten(0);
+      setSelectedRatio(null);
+      rotateSV.value = 0;
       loadImageSize(imageUri);
     }
-  }, [visible, imageUri, loadImageSize]);
+  }, [visible, imageUri, loadImageSize, rotateSV]);
 
   // ── Stage entrance/exit ──────────────────────────────────────────
   useEffect(() => {
@@ -385,7 +395,7 @@ export function CreatorCropSheet({
     straighten,
     focalPoint,
     draftFocal,
-    onFocalPointChange,
+    preserveAlpha,
     onCropComplete,
     onClose,
     show,
@@ -393,7 +403,8 @@ export function CreatorCropSheet({
     imageZoomSV,
     imagePanXSV,
     imagePanYSV,
-    displayW });
+    displayW,
+    displayH });
 
   // Focal taps are stored in SOURCE-image space (the canonical internal
   // space): the tap surface lives inside the transformed preview wrapper, so

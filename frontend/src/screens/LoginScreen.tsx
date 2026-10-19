@@ -1,15 +1,15 @@
-import React, { useMemo, useCallback, useRef } from 'react';
-import { View, Text, StatusBar, Keyboard, type TextInput } from 'react-native';
+import React, { useMemo, useCallback, useRef, useState } from 'react';
+import { View, Text, StatusBar, Keyboard, Pressable, type TextInput } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
 import { useAppTheme } from '../theme/ThemeContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useStore } from '../store/useStore';
 import { AppButton } from '../components/ui/AppButton';
 import { AppInput } from '../components/ui/AppInput';
+import { AppIcon } from '../components/common/AppIcon';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { markInteractive } from '../platform/monitoring';
 import { track } from '../analytics';
@@ -38,6 +38,9 @@ export default function LoginScreen() {
   const canGoBack = navigation.canGoBack();
   const styles = useMemo(() => createLoginScreenStyles(colors), [colors]);
   const passwordInputRef = useRef<TextInput>(null);
+  // Depop field grammar: a "Show password" affordance sits inside the
+  // password row (password_toggle_content_description → "Show password").
+  const [showPassword, setShowPassword] = useState(false);
   const login = useStore(state => state.login);
   const setTwoFactorEnabled = useStore(state => state.setTwoFactorEnabled);
 
@@ -85,7 +88,7 @@ export default function LoginScreen() {
             accessibilityLabel={t('common:accessibility.goBack')}
             accessibilityHint={t('common:accessibility.backHint')}
           >
-            <Ionicons name="arrow-back" size={Control.icon} color={colors.textPrimary} />
+            <AppIcon name="arrow-back" size={Control.icon} color="textPrimary" accessible={false} />
           </AnimatedPressable>
         ) : (
           <View style={styles.backBtnSpacer} />
@@ -100,7 +103,7 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
           <View>
-            <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">{t('login.title')}</Text>
+            <Text style={styles.title} maxFontSizeMultiplier={1.3} accessibilityRole="header">{t('login.welcomeTitle')}</Text>
 
             <View style={styles.form}>
               <AppInput
@@ -131,7 +134,22 @@ export default function LoginScreen() {
                 ref={passwordInputRef}
                 label={t('login.passwordLabel')}
                 placeholder={t('login.passwordPlaceholder')}
-                secureTextEntry
+                secureTextEntry={!showPassword}
+                rightAction={
+                  <Pressable
+                    onPress={() => setShowPassword((v) => !v)}
+                    hitSlop={Control.hit / 4}
+                    accessibilityRole="button"
+                    accessibilityLabel={showPassword ? t('login.hidePassword') : t('login.showPassword')}
+                  >
+                    <AppIcon
+                      name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                      size={20}
+                      color="textMuted"
+                      accessible={false}
+                    />
+                  </Pressable>
+                }
                 returnKeyType="done"
                 value={form.password}
                 errorText={form.passwordError || undefined}

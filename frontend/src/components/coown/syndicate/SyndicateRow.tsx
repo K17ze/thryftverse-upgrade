@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { Space } from '../../../theme/designTokens';
+import { Control, Space } from '../../../theme/designTokens';
 import { CachedImage } from '../../CachedImage';
 import { getCategoryFocalPoint } from '../../../utils/media';
 import type { MarketCoOwnAsset, Syndicate } from '../../../services/marketApi';
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm + 2,
     paddingVertical: Space.sm + 2,
-    minHeight: 44,
+    minHeight: Control.row,
   },
   thumb: {
     width: 56,

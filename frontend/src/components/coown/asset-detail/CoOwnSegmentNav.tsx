@@ -7,7 +7,7 @@ import Reanimated, {
   Easing,
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Radius, Stroke } from '../../../theme/designTokens';
+import { Control, Space, Radius, Stroke } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { haptics } from '../../../utils/haptics';
@@ -58,7 +58,7 @@ const TABS: TabOption[] = [
   { key: 'ownership', label: 'Ownership' },
 ];
 
-const TAB_HEIGHT = 44;
+const TAB_HEIGHT = Control.row;
 const TIMING_CONFIG = { duration: 220, easing: Easing.out(Easing.cubic) };
 
 /**

@@ -1,7 +1,12 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
+// Side-effect import: initializes i18next for this component's namespaced
+// copy even when mounted outside the app shell (tests, previews).
+import '../../i18n/i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { createFilterStyles } from './filterStyles';
 
 interface Props {
@@ -28,6 +33,7 @@ interface Props {
 // while expanded, matching the original conditional render exactly.
 function FilterSectionBase({ sectionKey, title, expanded, onToggle, count, summary, children }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('filters');
   const styles = React.useMemo(() => createFilterStyles(colors), [colors]);
 
   return (
@@ -36,7 +42,7 @@ function FilterSectionBase({ sectionKey, title, expanded, onToggle, count, summa
         style={styles.collapsibleHeader}
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityLabel={expanded ? `Collapse ${sectionKey} section` : `Expand ${sectionKey} section`}
+        accessibilityLabel={expanded ? t('sections.collapse', { section: sectionKey }) : t('sections.expand', { section: sectionKey })}
         accessibilityState={{ expanded }}
       >
         {count !== undefined ? (
@@ -57,7 +63,7 @@ function FilterSectionBase({ sectionKey, title, expanded, onToggle, count, summa
               {summary}
             </Text>
           ) : null}
-          <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon name={expanded ? 'chevron-up' : 'chevron-down'} size={IconSize.sm} color="textMuted" accessible={false} />
         </View>
       </Pressable>
       {expanded && children}

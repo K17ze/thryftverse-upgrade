@@ -2,7 +2,6 @@ import React from 'react';
 import { View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
-import { t } from '../i18n';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { LanguagePickerSheet } from '../components/LanguagePickerSheet';
@@ -209,7 +208,7 @@ export default function SettingsScreen({ navigation }: Props) {
       <BottomSheetPicker
         visible={currencyPickerVisible}
         onClose={() => setCurrencyPickerVisible(false)}
-        title={t('settings.picker.currencyTitle')}
+        title={ts('picker.currencyTitle')}
         options={currencyOptions}
         selectedValue={selectedCurrencyOption}
         onSelect={handleCurrencySelect}
@@ -226,7 +225,7 @@ export default function SettingsScreen({ navigation }: Props) {
       <BottomSheetPicker
         visible={themePickerVisible}
         onClose={() => setThemePickerVisible(false)}
-        title={t('settings.picker.themeTitle')}
+        title={ts('picker.themeTitle')}
         options={themeOptions}
         selectedValue={selectedThemeOption}
         onSelect={handleThemeSelect}
@@ -235,7 +234,7 @@ export default function SettingsScreen({ navigation }: Props) {
       <BottomSheetPicker
         visible={accentPickerVisible}
         onClose={() => setAccentPickerVisible(false)}
-        title="Accent colour"
+        title={ts('picker.accentTitle')}
         options={accentOptions}
         selectedValue={selectedAccentOption}
         onSelect={handleAccentSelect}

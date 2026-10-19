@@ -143,6 +143,7 @@ function CommerceDetailSkeleton({
 }) {
   const { colors } = useAppTheme();
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isCompact = width < 390;
   // Defaults mirror the heightFraction values the shipped detail screens
   // pass to CommerceMediaStage so the skeleton matches the final hero.
@@ -177,6 +178,30 @@ function CommerceDetailSkeleton({
         </View>
       </View>
 
+      {/* Trust-facts silhouette — icon + line rows mirror the
+          populated dossier's icon-led facts (rating / delivery /
+          returns / protection), one 16pt glyph + one line each. */}
+      <View style={styles.skeletonTrustRows}>
+        {[0, 1].map((i) => (
+          <View key={i} style={styles.skeletonTrustRow}>
+            <View style={[styles.skeletonTrustIcon, { backgroundColor: colors.surfaceAlt }]} />
+            <View style={[styles.skeletonLine, { width: i === 0 ? '52%' : '38%', height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+          </View>
+        ))}
+      </View>
+
+      {/* Seller strip silhouette — circle + two lines mirrors the
+          one-row avatar/identity/follow strip of the populated page. */}
+      <View style={styles.skeletonSellerRow}>
+        <View style={[styles.skeletonAvatar, { backgroundColor: colors.surfaceAlt }]} />
+        <View style={styles.skeletonSellerLines}>
+          <View style={[styles.skeletonLine, { width: '38%', height: TypographyV2.bodyStrong.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+          <View style={{ height: Space.xs }} />
+          <View style={[styles.skeletonLine, { width: '26%', height: TypographyV2.meta.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        </View>
+        <View style={[styles.skeletonLine, styles.skeletonFollowPill, { backgroundColor: colors.surfaceAlt }]} />
+      </View>
+
       {/* Section placeholder */}
       <View style={styles.skeletonSection}>
         <View style={[styles.skeletonLine, { width: '40%', height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
@@ -199,6 +224,25 @@ function CommerceDetailSkeleton({
           <View style={[styles.skeletonLine, { flex: 1, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
           <View style={[styles.skeletonLine, { width: 60, height: TypographyV2.body.lineHeight, backgroundColor: colors.surfaceAlt }]} />
         </View>
+      </View>
+
+      {/* Dock silhouette — the populated screen always carries the
+          sticky action dock; the skeleton draws its outline (hairline
+          top, value line + CTA block) so the loading → populated swap
+          does not pop a new chrome band into existence. */}
+      <View
+        style={[
+          styles.skeletonDock,
+          {
+            borderTopColor: colors.borderSubtle,
+            backgroundColor: colors.background,
+            paddingBottom: Math.max(insets.bottom + Space.xs, Space.sm) + Space.sm,
+          },
+        ]}
+        pointerEvents="none"
+      >
+        <View style={[styles.skeletonLine, { width: 72, height: TypographyV2.priceList.lineHeight, backgroundColor: colors.surfaceAlt }]} />
+        <View style={[styles.skeletonCta, { backgroundColor: colors.surfaceAlt }]} />
       </View>
     </View>
   );
@@ -228,14 +272,14 @@ const styles = StyleSheet.create({
     paddingVertical: Space.sm,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     alignItems: 'center',
     justifyContent: 'center' },
   retryText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily },
   secondaryBtn: {
-    minHeight: Control.hit,
+    minHeight: Control.row,
     marginTop: Space.sm,
     paddingHorizontal: Space.md,
     alignItems: 'center',
@@ -266,4 +310,57 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     alignItems: 'center' },
   skeletonLine: {
-    borderRadius: Radius.sm } });
+    borderRadius: Radius.sm },
+  // ── Trust-facts silhouette ──
+  // Icon + line rows match the dossier's trustFactRow rhythm (icon-led
+  // fact, 48pt row box) so the loading→populated swap keeps geometry.
+  skeletonTrustRows: {
+    paddingHorizontal: Space.md,
+    paddingTop: Space.sm },
+  skeletonTrustRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    paddingVertical: Space.sm + 2 },
+  skeletonTrustIcon: {
+    width: 16,
+    height: 16,
+    borderRadius: Radius.sm },
+  // ── Seller strip silhouette ──
+  // Circle + two text lines + a small pill block mirrors the one-row
+  // seller strip (avatar / name+rating / follow) of the populated page.
+  skeletonSellerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+    paddingHorizontal: Space.md,
+    paddingTop: Space.lg },
+  skeletonAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.full },
+  skeletonSellerLines: {
+    flex: 1 },
+  skeletonFollowPill: {
+    width: 64,
+    height: 30 },
+  // ── Dock silhouette ──
+  // Absolute bottom bar echoing the sticky action dock — hairline top
+  // border, value line left, CTA block right. Drawn on the canvas so no
+  // extra surface appears when the real dock fades in.
+  skeletonDock: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Space.md,
+    paddingHorizontal: Space.md,
+    paddingTop: Space.sm + Space.xs,
+    borderTopWidth: StyleSheet.hairlineWidth },
+  skeletonCta: {
+    width: 112,
+    height: 40,
+    borderRadius: Radius.md } });

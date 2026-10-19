@@ -58,6 +58,7 @@ import type {
   TimelineState,
   TimelineOperation,
 } from './timeline';
+import { isTimelineGestureActive } from './timeline';
 import type { SpeedCurve } from './speedcurves/SpeedCurveTypes';
 import type { ActiveSheet } from './useActiveSheet';
 import { projectTimeline } from '../core/playback';
@@ -480,13 +481,20 @@ export function usePosterTimeline({
       }
       switch (op.type) {
         case 'seek':
+          // Mid-gesture veto (Snap's "no-op due to mid-dragging"): a
+          // play/seek arriving while a trim, slip, reorder, scrub or
+          // overlay drag is active would fight the gesture's own state —
+          // drop it, matching TimelineToolbar's veto at the press site.
+          if (isTimelineGestureActive()) break;
           playbackClock.seek(op.ms);
           break;
         case 'play':
+          if (isTimelineGestureActive()) break;
           playbackClock.play();
           haptic.light();
           break;
         case 'pause':
+          if (isTimelineGestureActive()) break;
           playbackClock.pause();
           haptic.light();
           break;

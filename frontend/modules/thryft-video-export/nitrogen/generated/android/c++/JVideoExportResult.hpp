@@ -10,6 +10,7 @@
 #include <fbjni/fbjni.h>
 #include "VideoExportResult.hpp"
 
+#include <optional>
 #include <string>
 
 namespace margelo::nitro::videoexport {
@@ -43,13 +44,19 @@ namespace margelo::nitro::videoexport {
       double sizeBytes = this->getFieldValue(fieldSizeBytes);
       static const auto fieldMimeType = clazz->getField<jni::JString>("mimeType");
       jni::local_ref<jni::JString> mimeType = this->getFieldValue(fieldMimeType);
+      static const auto fieldRequestedBitrateKbps = clazz->getField<jni::JDouble>("requestedBitrateKbps");
+      jni::local_ref<jni::JDouble> requestedBitrateKbps = this->getFieldValue(fieldRequestedBitrateKbps);
+      static const auto fieldMeasuredBitrateKbps = clazz->getField<jni::JDouble>("measuredBitrateKbps");
+      jni::local_ref<jni::JDouble> measuredBitrateKbps = this->getFieldValue(fieldMeasuredBitrateKbps);
       return VideoExportResult(
         uri->toStdString(),
         width,
         height,
         durationMs,
         sizeBytes,
-        mimeType->toStdString()
+        mimeType->toStdString(),
+        requestedBitrateKbps != nullptr ? std::make_optional(requestedBitrateKbps->value()) : std::nullopt,
+        measuredBitrateKbps != nullptr ? std::make_optional(measuredBitrateKbps->value()) : std::nullopt
       );
     }
 
@@ -59,7 +66,7 @@ namespace margelo::nitro::videoexport {
      */
     [[maybe_unused]]
     static jni::local_ref<JVideoExportResult::javaobject> fromCpp(const VideoExportResult& value) {
-      using JSignature = JVideoExportResult(jni::alias_ref<jni::JString>, double, double, double, double, jni::alias_ref<jni::JString>);
+      using JSignature = JVideoExportResult(jni::alias_ref<jni::JString>, double, double, double, double, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -69,7 +76,9 @@ namespace margelo::nitro::videoexport {
         value.height,
         value.durationMs,
         value.sizeBytes,
-        jni::make_jstring(value.mimeType)
+        jni::make_jstring(value.mimeType),
+        value.requestedBitrateKbps.has_value() ? jni::JDouble::valueOf(value.requestedBitrateKbps.value()) : nullptr,
+        value.measuredBitrateKbps.has_value() ? jni::JDouble::valueOf(value.measuredBitrateKbps.value()) : nullptr
       );
     }
   };

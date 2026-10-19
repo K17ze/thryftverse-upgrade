@@ -146,7 +146,7 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xxs,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingLeft: Space.sm,
     },
     transferText: {

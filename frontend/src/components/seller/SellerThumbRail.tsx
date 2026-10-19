@@ -93,7 +93,7 @@ function createStyles(colors: ThemeColors) {
     },
     item: {
       width: ITEM_WIDTH,
-      minHeight: Control.hit,
+      minHeight: Control.row,
     },
     thumb: {
       width: THUMB_SIZE,

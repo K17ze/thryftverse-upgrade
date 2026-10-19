@@ -73,6 +73,11 @@ export interface BackendListingRow {
   /** Structured per-category specifics (listings.attributes JSONB) —
    *  schema per services/categoryAttributes.ts. Absent on pre-326 rows. */
   attributes?: ListingAttributes | null;
+  /** Seller-declared offer floor as % of list price — null = no floor. */
+  minOfferPct?: number | null;
+  /** Server-computed floor in GBP (minOfferPct × current price). Emitted
+   *  by the detail endpoint so clients never recompute the boundary. */
+  offerFloorGbp?: number | null;
 }
 
 /**
@@ -284,6 +289,14 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
     materialComposition: row.materialComposition ?? null,
     weightKg: row.weightKg ?? null,
     attributes: normalizeAttributes(row.attributes),
+    minOfferPct:
+      typeof row.minOfferPct === 'number' && Number.isFinite(row.minOfferPct)
+        ? row.minOfferPct
+        : null,
+    offerFloorGbp:
+      typeof row.offerFloorGbp === 'number' && Number.isFinite(row.offerFloorGbp)
+        ? row.offerFloorGbp
+        : null,
   };
 }
 

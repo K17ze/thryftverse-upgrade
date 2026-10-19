@@ -1,9 +1,10 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 interface Props {
   isTerminal: boolean;
@@ -84,12 +85,13 @@ export function AuctionTerminalResult({
           <Pressable
             style={styles.discoverLinkInline}
             onPress={onDiscoverSimilar}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityRole="button"
             accessibilityLabel="Discover similar auctions"
           >
-            <Ionicons name="search-outline" size={14} color={colors.brand} />
+            <AppIcon name="search-outline" size={IconSize.xs} color="brand" />
             <Text style={[styles.discoverLinkInlineText, { color: colors.brand }]}>Discover similar</Text>
-            <Ionicons name="chevron-forward" size={12} color={colors.brand} />
+            <AppIcon name="chevron-forward" size={IconSize.micro} color="brand" />
           </Pressable>
         </>
       )}

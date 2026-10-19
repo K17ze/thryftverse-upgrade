@@ -970,7 +970,7 @@ const createStyles = (themed: {
   itemSeller: {
     fontSize: TypographyV2.meta.size,
     color: themed.textSecondary,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: themed.border,
@@ -1047,7 +1047,7 @@ const createStyles = (themed: {
   ownPreBidMeta: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
-    marginTop: 2 },
+    marginTop: Space.xxs },
   withdrawText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily },
@@ -1121,7 +1121,7 @@ const createStyles = (themed: {
   incrementChip: {
     flex: 1,
     paddingVertical: Space.sm,
-    paddingHorizontal: 12,
+    paddingHorizontal: Space.smMd,
     borderRadius: Radius.md,
     backgroundColor: themed.surfaceAlt,
     borderWidth: StyleSheet.hairlineWidth,

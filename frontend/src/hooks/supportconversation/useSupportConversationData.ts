@@ -4,6 +4,7 @@ import type { SupportConversation } from '../../contracts/support';
 import {
   getSupportConversation,
   listSupportMessages } from '../../services/supportConversationApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { DisplayMessage } from '../../components/supportconversation/supportConversationViewModels';
 
 interface UseSupportConversationDataOptions {
@@ -21,6 +22,7 @@ interface UseSupportConversationDataOptions {
 export function useSupportConversationData({
   conversationId,
   show }: UseSupportConversationDataOptions) {
+  const { t } = useAppTranslation('support');
   const [conversation, setConversation] = useState<SupportConversation | null>(null);
   const [messages, setMessages] = useState<DisplayMessage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,7 +50,7 @@ export function useSupportConversationData({
         setHasMore(!!msgsResult.nextCursor);
       } catch {
         if (!cancelled) {
-          setLoadError('We could not load this conversation.');
+          setLoadError(t('conversation.loadError'));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -56,23 +58,26 @@ export function useSupportConversationData({
     }
     void load();
     return () => { cancelled = true; };
-  }, [conversationId, reloadKey]);
+  }, [conversationId, reloadKey, t]);
 
-  // ── Load more (older messages) ──
+  // ── Load more (newer messages) ──
+  // The route pages forward (created_at > cursor, ASC): the first page is
+  // the oldest slice, so additional pages continue the thread and must be
+  // appended — there is no "load earlier" direction in this contract.
   const handleLoadMore = useCallback(async () => {
     if (!hasMore || isLoadingMore || !cursor) return;
     setIsLoadingMore(true);
     try {
       const result = await listSupportMessages(conversationId, 50, cursor);
-      setMessages(prev => [...result.items, ...prev]);
+      setMessages(prev => [...prev, ...result.items]);
       setCursor(result.nextCursor);
       setHasMore(!!result.nextCursor);
     } catch {
-      show('Could not load earlier messages', 'error');
+      show(t('conversation.loadMoreError'), 'error');
     } finally {
       setIsLoadingMore(false);
     }
-  }, [conversationId, cursor, hasMore, isLoadingMore, show]);
+  }, [conversationId, cursor, hasMore, isLoadingMore, show, t]);
 
   // ── Retry initial load ──
   const handleRetryLoad = useCallback(() => {

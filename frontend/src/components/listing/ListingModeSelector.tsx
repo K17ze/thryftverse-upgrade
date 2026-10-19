@@ -123,7 +123,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingVertical: Space.sm,
-      minHeight: Control.hit + Space.sm },
+      minHeight: Control.row + Space.sm },
     formatRowLeft: {
       flexDirection: 'row',
       alignItems: 'center',

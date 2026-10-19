@@ -1,0 +1,360 @@
+/**
+ * Counterparty commerce context — Depop "You've sold to this buyer
+ * before" parity. The conversation context payload gains
+ * `context.counterparty.priorCompletedOrders`: the count of
+ * delivered/completed orders where the VIEWER was the seller and the DM
+ * counterparty the buyer.
+ *
+ * Contract under test:
+ *   GET /chat/conversations/:conversationId → conversation.context
+ *   GET /chat/conversations                 → items[].context
+ *
+ * Privacy scoping: the count is always seller-scoped to the requesting
+ * user — a viewer only ever sees commerce history they were party to as
+ * the seller. Buyers see nothing (their seller-direction count is 0) and
+ * group conversations never emit the field. In-flight orders
+ * ('paid'/'shipped') don't count — they already read as "in flight" via
+ * context.order.
+ *
+ * Registers the real `registerChatRoutes` against a fake `pg.Pool` that
+ * faithfully emulates the batched counterparty query
+ * (seller_id = $1, buyer_id = other DM member, status delivered/completed).
+ */
+
+import assert from "node:assert/strict";
+import test, { after } from "node:test";
+import Fastify from "fastify";
+import type { Pool, QueryResult, QueryResultRow } from "pg";
+import type { Redis } from "ioredis";
+import { registerChatRoutes } from "./chat.js";
+import { getRedisClient } from "../lib/redisClient.js";
+
+const SELLER = "user-seller";
+const REPEAT_BUYER = "user-repeat-buyer";
+const STRANGER = "user-stranger";
+const REVERSE_SELLER = "user-reverse-seller";
+
+const DM_REPEAT = "conv-dm-repeat"; // seller ↔ repeat buyer (2 completed + 1 in-flight)
+const DM_NEVER = "conv-dm-never"; // seller ↔ stranger, no shared orders
+const DM_REVERSE = "conv-dm-reverse"; // seller bought FROM reverse-seller once
+const GROUP = "conv-group";
+
+interface FakeConversation {
+  id: string;
+  type: "dm" | "group";
+  owner_id: string;
+  item_id: string | null;
+}
+
+interface FakeOrder {
+  id: string;
+  buyer_id: string;
+  seller_id: string;
+  listing_id: string;
+  status: string;
+}
+
+function fakeDb() {
+  const calls: Array<{ text: string; params?: unknown[] }> = [];
+
+  const conversations = new Map<string, FakeConversation>([
+    [DM_REPEAT, { id: DM_REPEAT, type: "dm", owner_id: SELLER, item_id: null }],
+    [DM_NEVER, { id: DM_NEVER, type: "dm", owner_id: SELLER, item_id: null }],
+    [DM_REVERSE, { id: DM_REVERSE, type: "dm", owner_id: REVERSE_SELLER, item_id: null }],
+    [GROUP, { id: GROUP, type: "group", owner_id: SELLER, item_id: null }],
+  ]);
+
+  const members = new Map<string, string[]>([
+    [DM_REPEAT, [SELLER, REPEAT_BUYER]],
+    [DM_NEVER, [SELLER, STRANGER]],
+    [DM_REVERSE, [SELLER, REVERSE_SELLER]],
+    [GROUP, [SELLER, REPEAT_BUYER, STRANGER]],
+  ]);
+
+  const orders: FakeOrder[] = [
+    // The repeat-buyer dyad: two terminal successes + one in-flight.
+    { id: "o-1", buyer_id: REPEAT_BUYER, seller_id: SELLER, listing_id: "l-1", status: "completed" },
+    { id: "o-2", buyer_id: REPEAT_BUYER, seller_id: SELLER, listing_id: "l-2", status: "delivered" },
+    { id: "o-3", buyer_id: REPEAT_BUYER, seller_id: SELLER, listing_id: "l-3", status: "paid" },
+    // Reverse dyad: the seller here was the BUYER — viewing user-reverse-seller
+    // must surface the seller's perspective only to that seller.
+    { id: "o-4", buyer_id: SELLER, seller_id: REVERSE_SELLER, listing_id: "l-4", status: "completed" },
+  ];
+
+  const db = {
+    calls,
+    async query<T extends QueryResultRow = QueryResultRow>(
+      text: string,
+      params?: unknown[],
+    ): Promise<QueryResult<T>> {
+      calls.push({ text, params });
+
+      // ── Counterparty aggregate (the query under test). Emulates the
+      //    INNER JOIN semantics: only DM conversations with ≥1 matching
+      //    order produce a row. ──
+      if (/prior_completed_orders/.test(text)) {
+        const [actor, convIds] = params as [string, string[]];
+        const rows = (convIds ?? [])
+          .filter((cid) => conversations.get(cid)?.type === "dm")
+          .map((cid) => {
+            const others = (members.get(cid) ?? []).filter((u) => u !== actor);
+            const count = orders.filter(
+              (o) =>
+                o.seller_id === actor &&
+                others.includes(o.buyer_id) &&
+                (o.status === "delivered" || o.status === "completed"),
+            ).length;
+            return { conversation_id: cid, prior_completed_orders: String(count) };
+          })
+          .filter((r) => Number(r.prior_completed_orders) > 0);
+        return { rows: rows as unknown as T[], rowCount: rows.length } as QueryResult<T>;
+      }
+
+      // ── ensureChatConversationAccess — singled out by its WHERE clause;
+      //    the inbox list query shares the same FROM/JOIN prefix. ──
+      if (/FROM chat_conversations c\s+INNER JOIN chat_members cm[\s\S]*?WHERE c\.id = \$1/.test(text)) {
+        const [conversationId, userId] = params as [string, string];
+        const conv = conversations.get(conversationId);
+        const ok = conv !== undefined && (members.get(conversationId) ?? []).includes(userId);
+        return {
+          rows: (ok
+            ? [{ id: conv!.id, type: conv!.type, title: null, owner_id: conv!.owner_id, item_id: conv!.item_id }]
+            : []) as unknown as T[],
+          rowCount: ok ? 1 : 0,
+        } as QueryResult<T>;
+      }
+
+      // ── GET /chat/conversations — inbox list main query (LATERAL last
+      //    message join is the distinguishing marker). ──
+      if (/LEFT JOIN LATERAL/.test(text)) {
+        const [actor] = params as [string, number];
+        const rows = [...conversations.values()]
+          .filter((c) => (members.get(c.id) ?? []).includes(actor))
+          .map((c) => ({
+            id: c.id,
+            type: c.type,
+            title: null,
+            owner_id: c.owner_id,
+            item_id: c.item_id,
+            metadata: null,
+            updated_at: "2026-01-03T00:00:00.000Z",
+            last_message: null,
+            last_message_created_at: null,
+            last_message_id: null,
+            last_message_ciphertext: null,
+            last_message_key_version: null,
+          }));
+        return { rows: rows as unknown as T[], rowCount: rows.length } as QueryResult<T>;
+      }
+
+      // ── Inbox member-profile join ──
+      if (/FROM chat_members cm\s+INNER JOIN users u/.test(text)) {
+        const [convIds] = params as [string[]];
+        const rows = (convIds ?? []).flatMap((cid) =>
+          (members.get(cid) ?? []).map((userId) => ({
+            conversation_id: cid,
+            user_id: userId,
+            role: userId === conversations.get(cid)?.owner_id ? "owner" : "member",
+            username: userId,
+            display_name: null,
+            avatar: null,
+            email_verified_at: null,
+          })),
+        );
+        return { rows: rows as unknown as T[], rowCount: rows.length } as QueryResult<T>;
+      }
+
+      // ── GET /chat/conversations/:id — conversation row fetch ──
+      if (/FROM chat_conversations\s+WHERE id = \$1/.test(text)) {
+        const conv = conversations.get(String(params?.[0]));
+        return {
+          rows: (conv
+            ? [{
+                id: conv.id,
+                type: conv.type,
+                title: null,
+                owner_id: conv.owner_id,
+                item_id: conv.item_id,
+                metadata: null,
+                created_at: "2026-01-01T00:00:00.000Z",
+                updated_at: "2026-01-03T00:00:00.000Z",
+              }]
+            : []) as unknown as T[],
+          rowCount: conv ? 1 : 0,
+        } as QueryResult<T>;
+      }
+
+      // ── Member list for the detail payload ──
+      if (/FROM chat_members\s+WHERE conversation_id = \$1/.test(text)) {
+        const cid = String(params?.[0]);
+        const rows = (members.get(cid) ?? []).map((userId) => ({
+          user_id: userId,
+          role: userId === conversations.get(cid)?.owner_id ? "owner" : "member",
+          joined_at: "2026-01-01T00:00:00.000Z",
+        }));
+        return { rows: rows as unknown as T[], rowCount: rows.length } as QueryResult<T>;
+      }
+
+      // ── Context batch side-queries: offers/listings/orders-by-listing,
+      //    bot installs, per-user state, blocks, relationship states,
+      //    unread counts — none of them feed the counterparty field. ──
+      return { rows: [] as T[], rowCount: 0 } as QueryResult<T>;
+    },
+  };
+  return db;
+}
+
+async function buildApp() {
+  const db = fakeDb();
+  const app = Fastify();
+
+  // Minimal auth stub — mirrors the production preHandler contract. The
+  // `x-test-user` header lets a test act as the conversation counterparty.
+  app.addHook("preHandler", async (request, reply) => {
+    if (!request.headers.authorization) {
+      reply.code(401).send({ ok: false, error: "Unauthorized" });
+      return reply;
+    }
+    const userId = (request.headers["x-test-user"] as string | undefined) ?? SELLER;
+    request.authUser = { userId, role: "user", sessionId: "s1" } as never;
+  });
+
+  registerChatRoutes({
+    app,
+    db: db as unknown as Pool,
+    redis: {} as unknown as Redis,
+    resolveAuthenticatedUserId: (request) => request.authUser?.userId ?? SELLER,
+    createApiError: (code: string, message: string, details?: Record<string, unknown>) =>
+      Object.assign(new Error(message), {
+        code,
+        details,
+        statusCode: code.endsWith("_NOT_FOUND") ? 404 : code === "FORBIDDEN_USER_CONTEXT" ? 403 : 409,
+      }),
+    ensureUserExists: async () => {},
+    createRuntimeId: (prefix: string) => `${prefix}_test`,
+    toJsonString: (value: unknown) => JSON.stringify(value),
+    resolveHeaderString: (value: string | string[] | undefined) =>
+      Array.isArray(value) ? value[0] ?? null : value ?? null,
+    asObject: (value: unknown) =>
+      value && typeof value === "object" && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : {},
+    queueUserNotification: async () => null,
+  });
+
+  await app.ready();
+  return { app, db };
+}
+
+const auth = { authorization: "Bearer test" };
+
+// The realtime sequence helper lazily creates a shared Redis client when
+// publishRealtimeEvent runs — disconnect so the test process can exit.
+after(() => {
+  try {
+    getRedisClient().disconnect();
+  } catch {
+    // No client was ever created — nothing to close.
+  }
+});
+
+test("seller viewing a repeat buyer sees priorCompletedOrders on the detail payload", async () => {
+  const { app } = await buildApp();
+  const res = await app.inject({
+    method: "GET",
+    url: `/chat/conversations/${DM_REPEAT}`,
+    headers: auth,
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json() as {
+    conversation: { context?: { counterparty?: { priorCompletedOrders: number } } | null };
+  };
+  assert.equal(body.conversation.context?.counterparty?.priorCompletedOrders, 2);
+});
+
+test("in-flight orders never inflate the count (paid/shipped excluded)", async () => {
+  const { app } = await buildApp();
+  const res = await app.inject({
+    method: "GET",
+    url: `/chat/conversations/${DM_REPEAT}`,
+    headers: auth,
+  });
+  const body = res.json() as {
+    conversation: { context?: { counterparty?: { priorCompletedOrders: number } } | null };
+  };
+  // o-3 is 'paid' — the count stays 2, not 3.
+  assert.equal(body.conversation.context?.counterparty?.priorCompletedOrders, 2);
+});
+
+test("the counterparty sees only THEIR seller-direction history (privacy scoping)", async () => {
+  const { app } = await buildApp();
+  // REPEAT_BUYER viewing the same thread: they never sold to SELLER,
+  // so the field must be absent — never the seller's count.
+  const res = await app.inject({
+    method: "GET",
+    url: `/chat/conversations/${DM_REPEAT}`,
+    headers: { ...auth, "x-test-user": REPEAT_BUYER },
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json() as {
+    conversation: { context?: { counterparty?: unknown } | null };
+  };
+  assert.equal(body.conversation.context?.counterparty, undefined);
+});
+
+test("reverse dyad: the buyer-side viewer sees nothing, the seller sees 1", async () => {
+  const { app } = await buildApp();
+
+  // SELLER bought from REVERSE_SELLER — viewing that thread surfaces nothing.
+  const buyerSide = await app.inject({
+    method: "GET",
+    url: `/chat/conversations/${DM_REVERSE}`,
+    headers: auth,
+  });
+  const buyerBody = buyerSide.json() as {
+    conversation: { context?: { counterparty?: unknown } | null };
+  };
+  assert.equal(buyerBody.conversation.context?.counterparty, undefined);
+
+  // REVERSE_SELLER viewing it sees their own completed sale to SELLER.
+  const sellerSide = await app.inject({
+    method: "GET",
+    url: `/chat/conversations/${DM_REVERSE}`,
+    headers: { ...auth, "x-test-user": REVERSE_SELLER },
+  });
+  const sellerBody = sellerSide.json() as {
+    conversation: { context?: { counterparty?: { priorCompletedOrders: number } } | null };
+  };
+  assert.equal(sellerBody.conversation.context?.counterparty?.priorCompletedOrders, 1);
+});
+
+test("group conversations never emit counterparty commerce context", async () => {
+  const { app } = await buildApp();
+  const res = await app.inject({
+    method: "GET",
+    url: `/chat/conversations/${GROUP}`,
+    headers: auth,
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json() as {
+    conversation: { context?: { counterparty?: unknown } | null };
+  };
+  assert.equal(body.conversation.context?.counterparty, undefined);
+});
+
+test("inbox list payload carries the same counterparty field per item", async () => {
+  const { app } = await buildApp();
+  const res = await app.inject({
+    method: "GET",
+    url: "/chat/conversations",
+    headers: auth,
+  });
+  assert.equal(res.statusCode, 200);
+  const body = res.json() as {
+    items: Array<{ id: string; context?: { counterparty?: { priorCompletedOrders: number } } | null }>;
+  };
+  const byId = new Map(body.items.map((i) => [i.id, i]));
+  assert.equal(byId.get(DM_REPEAT)?.context?.counterparty?.priorCompletedOrders, 2);
+  assert.equal(byId.get(DM_NEVER)?.context?.counterparty, undefined);
+  assert.equal(byId.get(GROUP)?.context?.counterparty, undefined);
+});

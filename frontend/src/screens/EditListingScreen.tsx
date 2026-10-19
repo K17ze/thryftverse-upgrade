@@ -10,6 +10,7 @@ import { haptics } from '../utils/haptics';
 import { sanitizeDecimalInput } from '../utils/currencyAuthoringFlows';
 import { useTaxonomy } from '../context/TaxonomyContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { CONDITION_DESCRIPTION_I18N_KEYS } from '../contracts/taxonomy';
 
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
@@ -102,6 +103,16 @@ export default function EditListingScreen() {
     [categories],
   );
   const conditionOptions = useMemo(() => conditions.map((n) => n.name), [conditions]);
+  // Guided condition copy (eBay listing_form_condition_definitions): each
+  // grade carries its definition inside the picker so it teaches the scale.
+  const conditionDescriptions = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const name of conditionOptions) {
+      const key = CONDITION_DESCRIPTION_I18N_KEYS[name];
+      if (key) map[name] = t(key);
+    }
+    return map;
+  }, [conditionOptions, t]);
   const sizeOptions = useMemo(() => sizes.map((n) => n.name), [sizes]);
   const brandOptions = useMemo(() => brands.map((n) => n.name), [brands]);
 
@@ -250,7 +261,7 @@ export default function EditListingScreen() {
             <ListingMediaStudio
               items={media.mediaItems}
               queueItems={media.queueState.items}
-              maxCount={10}
+              maxCount={media.mediaSpec.maxCount}
               onPickFromLibrary={media.handlePickFromLibrary}
               onPickFromCamera={media.handlePickFromCamera}
               onReorder={media.handleReorder}
@@ -267,7 +278,7 @@ export default function EditListingScreen() {
             <ListingMediaStudio
               items={media.mediaItems}
               queueItems={media.queueState.items}
-              maxCount={10}
+              maxCount={media.mediaSpec.maxCount}
               onReorder={media.handleReorder}
               onRemoveItem={media.handleRemoveItem}
               onRetryItem={media.handleRetryItem}
@@ -308,6 +319,8 @@ export default function EditListingScreen() {
             onChangePrice={(v) => form.setPrice(sanitizeDecimalInput(v))}
             originalPrice={form.originalPrice}
             onChangeOriginalPrice={(v) => form.setOriginalPrice(sanitizeDecimalInput(v))}
+            minOfferPct={form.minOfferPct}
+            onChangeMinOfferPct={(v) => form.setMinOfferPct(v.replace(/[^0-9]/g, ''))}
             hasValidPrice={hasValidPrice}
             hasDiscount={hasDiscount}
             discountPercent={discountPercent}
@@ -340,6 +353,7 @@ export default function EditListingScreen() {
             canActivate={completeness.canActivate}
             completenessLabel={completenessLabel}
             recommendedLabel={recommendedLabel}
+            score={completeness.completenessScore}
           />
 
           <View style={{ height: DockConstants.singleActionHeight }} />
@@ -361,11 +375,12 @@ export default function EditListingScreen() {
       <BottomSheetPicker
         visible={pickerMode !== null}
         onClose={() => setPickerMode(null)}
-        title={pickerMode ?? t('listing:edit.select')}
+        title={pickerMode === 'Condition' ? t('condition.pickerTitle') : pickerMode ?? t('listing:edit.select')}
         options={getPickerOptions()}
         selectedValue={getPickerSelected()}
         onSelect={handlePickerSelect}
         searchable={pickerMode === 'Brand'}
+        optionDescriptions={pickerMode === 'Condition' ? conditionDescriptions : undefined}
       />
 
       <ConfirmationSheet
@@ -379,12 +394,13 @@ export default function EditListingScreen() {
         variant={confirmSheet.variant}
       />
 
-      {/* Flagship camera sheet — replaces system camera for listing photos */}
+      {/* Flagship camera sheet — replaces system camera for listing photos.
+          The capture cap comes from the media spec, not a hardcoded count. */}
       <ListingCameraSheet
         visible={media.cameraSheetVisible}
         onClose={() => media.setCameraSheetVisible(false)}
         onCapture={media.handleCameraCapture}
-        maxPhotos={10 - media.mediaItems.length}
+        maxPhotos={Math.max(0, media.mediaSpec.maxCount - media.mediaItems.length)}
       />
     </FlagshipScreen>
   );

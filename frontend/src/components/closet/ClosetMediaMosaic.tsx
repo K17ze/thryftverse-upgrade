@@ -17,24 +17,33 @@
  *  - haptic feedback + reduced-motion fallback
  */
 import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, useWindowDimensions, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, StyleSheet, useWindowDimensions, Text, ActivityIndicator, type GestureResponderEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useStore } from '../../store/useStore';
+import { useProductSave } from '../../hooks/useProductSave';
 import { useToast } from '../../context/ToastContext';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { Listing } from '../../domain';
 import { filterImageUris } from '../../utils/media';
+import {
+  liveAuctionMsRemaining,
+  formatEndsInDuration,
+  resolveSavedSignalKind,
+} from '../saved/savedItemSignals';
 import {
   Space,
   Radius,
   AspectRatio,
   PressScale,
+  Control,
   Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
@@ -126,11 +135,11 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
   const haptic = useHaptic();
   const { show } = useToast();
   const { formatFromFiat } = useFormattedPrice();
+  const { t: translate } = useAppTranslation('closet');
 
   const isFav = useStore((state) => state.isWishlisted(item.id));
   const toggleFav = useStore((state) => state.toggleWishlist);
-  const isSaved = useStore((state) => state.isSavedProduct(item.id));
-  const toggleSaved = useStore((state) => state.toggleSavedProduct);
+  const { saved: isSaved, pending: savePending, toggle: toggleSaved } = useProductSave(item.id);
 
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -143,14 +152,26 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
     typeof item.originalPrice === 'number' && item.originalPrice > item.price;
   const isSold = item.isSold === true;
 
+  // One honest signal line — derived only from fields the listing actually
+  // carries (live auctionEndsAt, lifecycle status). Never fabricated.
+  const signalKind = resolveSavedSignalKind(item, Date.now());
+  const auctionMsLeft =
+    signalKind === 'endingSoon' ? liveAuctionMsRemaining(item, Date.now()) : null;
+  const signalText =
+    signalKind === 'endingSoon' && auctionMsLeft !== null
+      ? translate('signals.endsIn', { time: formatEndsInDuration(auctionMsLeft) })
+      : signalKind === 'reserved'
+        ? translate('signals.reserved')
+        : signalKind === 'paused'
+          ? translate('signals.paused')
+          : null;
+
   const handleToggleSave = useCallback(
-    (e: any) => {
+    (e: GestureResponderEvent) => {
       e?.stopPropagation?.();
-      haptic.light();
-      toggleSaved(item.id);
-      show(isSaved ? 'Removed from saved' : 'Added to saved', 'info');
+      void toggleSaved();
     },
-    [haptic, toggleSaved, item.id, isSaved, show],
+    [toggleSaved],
   );
 
   const handleToggleFav = useCallback(
@@ -160,10 +181,10 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
       toggleFav(item.id);
       if (!isFav) {
         haptic.success();
-        show('Added to wishlist', 'success');
+        show(translate('toasts.addedWishlist'), 'success');
       }
     },
-    [haptic, toggleFav, item.id, isFav, show],
+    [haptic, toggleFav, item.id, isFav, show, translate],
   );
 
   return (
@@ -176,8 +197,8 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
         scaleValue={PressScale.gentle}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel={`${item.title}, ${formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}${item.brand ? `, ${item.brand}` : ''}${isSold ? ', Sold' : ''}`}
-        accessibilityHint={onLongPress ? 'Opens item details. Hold to add to a list.' : 'Opens item details'}
+        accessibilityLabel={`${item.title}, ${formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}${item.brand ? `, ${item.brand}` : ''}${isSold ? `, ${translate('signals.sold')}` : ''}${signalText ? `, ${signalText}` : ''}`}
+        accessibilityHint={onLongPress ? translate('a11y.tileHintLongPress') : translate('a11y.tileHint')}
       >
         {/* Media — 3:4 portrait, full bleed */}
         {showPlaceholder ? (
@@ -200,14 +221,16 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
         {isSold ? (
           <>
             <View style={styles.soldScrim} />
-            <Text style={styles.soldLabel}>Sold</Text>
+            <Text style={styles.soldLabel}>{translate('signals.sold')}</Text>
           </>
         ) : null}
 
-        {/* Price-drop badge — compact, top-left, only when on sale & not sold */}
+        {/* Price-drop badge — compact, top-left, only when on sale & not sold.
+            `originalPrice > price` is the only real price-drop signal the
+            contract carries; nothing else is claimed. */}
         {!isSold && hasPriceDrop ? (
           <View style={styles.priceDropBadge}>
-            <Ionicons name="bag-handle-outline" size={9} color={colors.scrimTextPrimary} />
+            <AppIcon name="pricetag-outline" size={IconSize.micro} color={colors.scrimTextPrimary} accessible={false} />
             <Text style={styles.priceDropText}>
               -{Math.round(((item.originalPrice! - item.price) / item.originalPrice!) * 100)}%
             </Text>
@@ -225,14 +248,16 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
                 activeOpacity={0.7}
                 scaleValue={PressScale.icon}
                 accessibilityRole="button"
-                accessibilityLabel={isFav ? 'Remove from wishlist' : 'Add to wishlist'}
+                accessibilityLabel={isFav ? translate('a11y.removeWishlist') : translate('a11y.addWishlist')}
                 accessibilityState={{ selected: isFav }}
               >
-                <Ionicons
-                  name={isFav ? 'heart' : 'heart-outline'}
-                  size={18}
+                <AppIcon
+                  name="heart"
+                  variant={isFav ? 'filled' : 'outline'}
+                  size={IconSize.md - 2}
                   color={isFav ? colors.dangerText : colors.scrimTextPrimary}
-                  style={styles.toggleGlyph}
+                  glyphStyle={styles.toggleGlyph}
+                  accessible={false}
                 />
               </AnimatedPressable>
             ) : null}
@@ -243,15 +268,18 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
                 activeOpacity={0.7}
                 scaleValue={PressScale.icon}
                 accessibilityRole="button"
-                accessibilityLabel={isSaved ? 'Remove from saved' : 'Add to saved'}
-                accessibilityState={{ selected: isSaved }}
+                accessibilityLabel={isSaved ? translate('a11y.removeSaved') : translate('a11y.addSaved')}
+                disabled={savePending}
+                accessibilityState={{ selected: isSaved, busy: savePending, disabled: savePending }}
               >
-                <Ionicons
-                  name={isSaved ? 'bookmark' : 'bookmark-outline'}
-                  size={18}
+                {savePending ? <ActivityIndicator size="small" color={colors.scrimTextPrimary} /> : <AppIcon
+                  name="bookmark"
+                  variant={isSaved ? 'filled' : 'outline'}
+                  size={IconSize.md - 2}
                   color={isSaved ? colors.brand : colors.scrimTextPrimary}
-                  style={styles.toggleGlyph}
-                />
+                  glyphStyle={styles.toggleGlyph}
+                  accessible={false}
+                />}
               </AnimatedPressable>
             ) : null}
           </View>
@@ -274,6 +302,11 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
               <Text style={styles.priceText} numberOfLines={1}>
                 {formatFromFiat(item.price, 'GBP', { displayMode: 'fiat' })}
               </Text>
+              {signalText ? (
+                <Text style={styles.signalText} numberOfLines={1}>
+                  {signalText}
+                </Text>
+              ) : null}
             </View>
           </>
         ) : null}
@@ -344,9 +377,10 @@ const createStyles = (colors: ThemeColors) =>
       right: 0,
       flexDirection: 'row',
       gap: 0 },
+    // 44pt hit area — the glyph stays 18pt; only the target grows.
     toggleHit: {
-      width: 36,
-      height: 36,
+      width: Control.hit,
+      height: Control.hit,
       alignItems: 'center',
       justifyContent: 'center' },
     toggleGlyph: {
@@ -383,6 +417,18 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.scrimTextPrimary,
       letterSpacing: 0.1,
+      textShadowColor: colors.overlay,
+      textShadowOffset: { width: 0, height: 1 },
+      textShadowRadius: 3 },
+    // One-line honest signal metadata ("Ends in 2h", "Reserved") — same
+    // scrim treatment as price so it reads as data, not chrome.
+    signalText: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.scrimTextPrimary,
+      letterSpacing: 0.1,
+      marginTop: 1,
       textShadowColor: colors.overlay,
       textShadowOffset: { width: 0, height: 1 },
       textShadowRadius: 3 } });

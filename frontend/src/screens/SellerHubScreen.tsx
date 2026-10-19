@@ -11,21 +11,7 @@ import { SyncRetryBanner } from '../components/SyncRetryBanner';
 import { createSellerHubScreenStyles } from '../components/seller/sellerHubScreenStyles';
 import { useStore } from '../store/useStore';
 import { useBackendData } from '../context/BackendDataContext';
-import {
-  listUserOrders,
-  fetchDailyBreakdown,
-  type CommerceUserOrder,
-  type DailyBreakdownPoint,
-} from '../services/commerceApi';
-import { fetchUserListingsFromApi, type ListingApiItem } from '../services/listingsApi';
-import { fetchSellerHubOverview, type SellerHubOverview } from '../services/sellerHubApi';
-import {
-  fetchSellerStandards,
-  submitStandardsAppeal,
-  type SellerStandards,
-  type SubmitStandardsAppealInput,
-} from '../services/sellerStandardsApi';
-import { fetchImportBatches, type BatchSummaryDTO } from '../services/catalogImportApi';
+import { useSellerHubResources } from '../hooks/useSellerHubResources';
 import { track } from '../analytics';
 
 // Domain modules, one per pillar.
@@ -52,29 +38,6 @@ import {
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
-/** Per-resource fetch lifecycle — replaces the overloaded `data === null` signal. */
-type ResourceStatus = 'loading' | 'ready' | 'failed';
-
-/** Runs one hub resource fetch and drives its status. Never rejects — a
- *  rejected promise becomes 'failed' + null data, rendered as an inline
- *  retry row instead of an indefinite skeleton. */
-async function fetchHubResource<T>(
-  label: string,
-  fetcher: () => Promise<T>,
-  setData: (value: T | null) => void,
-  setStatus: (status: ResourceStatus) => void,
-): Promise<void> {
-  setStatus('loading');
-  try {
-    setData(await fetcher());
-    setStatus('ready');
-  } catch (err: unknown) {
-    console.warn(`[SellerHub] ${label} fetch failed:`, err instanceof Error ? err.message : err);
-    setData(null);
-    setStatus('failed');
-  }
-}
-
 export default function SellerHubScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createSellerHubScreenStyles(colors), [colors]);
@@ -85,91 +48,52 @@ export default function SellerHubScreen() {
   const savedItemsCount = (savedProducts?.length ?? 0) + (wishlist?.length ?? 0);
   const { listings } = useBackendData();
 
-  const [overview, setOverview] = useState<SellerHubOverview | null>(null);
-  const [importBatches, setImportBatches] = useState<BatchSummaryDTO[]>([]);
-  const [sellingOrders, setSellingOrders] = useState<CommerceUserOrder[] | null>(null);
-  const [ownListings, setOwnListings] = useState<ListingApiItem[] | null>(null);
-  const [dailyPoints, setDailyPoints] = useState<DailyBreakdownPoint[] | null>(null);
-  const [standards, setStandards] = useState<SellerStandards | null>(null);
-  const [sellingOrdersStatus, setSellingOrdersStatus] = useState<ResourceStatus>('loading');
-  const [ownListingsStatus, setOwnListingsStatus] = useState<ResourceStatus>('loading');
-  const [dailyPointsStatus, setDailyPointsStatus] = useState<ResourceStatus>('loading');
-  const [standardsStatus, setStandardsStatus] = useState<ResourceStatus>('loading');
+  // Every resource load is epoch/sequence-guarded per account identity in
+  // useSellerHubResources: overlapping mount/focus/refresh/retry loads can
+  // never commit out of order, account-A responses never land in account-B
+  // state, and a failed refresh keeps its last-good data behind an inline
+  // retry instead of blanking the rail.
+  const {
+    overview,
+    importBatches,
+    importError,
+    loadError,
+    sellingOrders,
+    sellingOrdersStatus,
+    ownListings,
+    ownListingsStatus,
+    dailyPoints,
+    dailyPointsStatus,
+    standards,
+    standardsStatus,
+    loadAll,
+    loadOrders,
+    loadOwnListings,
+    loadDailyPoints,
+    loadStandards,
+    submitAppeal: handleSubmitAppeal,
+  } = useSellerHubResources();
+
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [importError, setImportError] = useState(false);
-
-  // Single-resource loaders — reused by load(), pull-to-refresh, and each
-  // module's inline retry. Each resets its status to 'loading' on entry.
-  const loadOrders = useCallback(() => {
-    const userId = currentUser?.id;
-    if (!userId) return Promise.resolve();
-    return fetchHubResource('orders', async () => (await listUserOrders(userId, { role: 'seller', limit: 6 })).items, setSellingOrders, setSellingOrdersStatus);
-  }, [currentUser?.id]);
-  const loadOwnListings = useCallback(() => {
-    const userId = currentUser?.id;
-    if (!userId) return Promise.resolve();
-    return fetchHubResource('own listings', async () => (await fetchUserListingsFromApi(userId, { limit: 6 })).items, setOwnListings, setOwnListingsStatus);
-  }, [currentUser?.id]);
-  const loadDailyPoints = useCallback(() => {
-    const userId = currentUser?.id;
-    if (!userId) return Promise.resolve();
-    return fetchHubResource('daily breakdown', () => fetchDailyBreakdown(userId, '30d'), setDailyPoints, setDailyPointsStatus);
-  }, [currentUser?.id]);
-  const loadStandards = useCallback(() => {
-    const userId = currentUser?.id;
-    if (!userId) return Promise.resolve();
-    return fetchHubResource('standards', () => fetchSellerStandards(userId), setStandards, setStandardsStatus);
-  }, [currentUser?.id]);
-  const handleSubmitAppeal = useCallback((input: SubmitStandardsAppealInput) => {
-    const userId = currentUser?.id;
-    if (!userId) return Promise.reject(new Error('Not signed in'));
-    return submitStandardsAppeal(userId, input);
-  }, [currentUser?.id]);
-
-  const load = useCallback(async () => {
-    if (!currentUser?.id) return;
-    try {
-      const [hubOverview, importResult] = await Promise.all([
-        fetchSellerHubOverview(),
-        fetchImportBatches()
-          .then((batches) => ({ batches, error: false }))
-          .catch(() => ({ batches: [] as BatchSummaryDTO[], error: true })),
-        // Never reject — a failed rail gets an inline retry, not a screen error.
-        loadOrders(),
-        loadOwnListings(),
-        loadDailyPoints(),
-        loadStandards(),
-      ]);
-      setOverview(hubOverview);
-      // P1 fix: propagate import batch data and error flag into state —
-      // dropping it left the catalog import task unreachable and failures invisible.
-      setImportBatches(importResult.batches);
-      setImportError(importResult.error);
-      setLoadError(false);
-    } catch {
-      setLoadError(true);
-    }
-  }, [currentUser?.id, loadOrders, loadOwnListings, loadDailyPoints, loadStandards]);
 
   useEffect(() => {
     let mounted = true;
     setIsLoading(true);
-    load().finally(() => {
+    loadAll().finally(() => {
       if (mounted) setIsLoading(false);
     });
     return () => {
       mounted = false;
     };
-  }, [load]);
+  }, [loadAll]);
 
   // Refetch on focus so hub state mutated elsewhere (new orders, shipped
   // parcels, listing status changes, import progress) is fresh on return.
   // The initial focus is skipped — the mount effect above already loaded —
-  // and load() itself never toggles `isLoading`, so refocus is silent.
-  const loadRef = useRef(load);
-  loadRef.current = load;
+  // and loadAll() itself never toggles `isLoading`, so refocus is silent.
+  const loadRef = useRef(loadAll);
+  loadRef.current = loadAll;
   const didInitialFocusRef = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -187,14 +111,13 @@ export default function SellerHubScreen() {
 
   const onRefresh = async () => {
     setIsRefreshing(true);
-    await load();
+    await loadAll();
     setIsRefreshing(false);
   };
 
   const retryInitialLoad = () => {
-    setLoadError(false);
     setIsLoading(true);
-    void load().finally(() => setIsLoading(false));
+    void loadAll().finally(() => setIsLoading(false));
   };
 
   // Task-route dispatch lives in its own hook — it only needs the batch
@@ -212,9 +135,12 @@ export default function SellerHubScreen() {
   const handleOpenItem = useCallback((itemId: string) => {
     navigation.navigate('ItemDetail', { itemId });
   }, [navigation]);
-  const handleNavigateToListings = () => { navigation.navigate('MyListings'); };
   const handleNavigateToCloset = () => { navigation.navigate('Closet'); };
   const handleNavigateToAnalytics = () => { navigation.navigate('SellerAnalytics'); };
+  const handleManageInventory = () => { navigation.navigate('InventoryManagement'); };
+  // Seller auction operations — the hub is the canonical entry; the
+  // auction market itself (everyone's lots) lives on AuctionHome.
+  const handleOpenAuctions = () => { navigation.navigate('SellerAuctionCentre'); };
 
   // Full-surface fallback before the overview exists: skeleton → error →
   // empty. Once data is in, failures degrade per-rail, never the screen.
@@ -266,6 +192,17 @@ export default function SellerHubScreen() {
           pendingOrdersCount={pendingOrdersCount}
         />
 
+        {/* A failed refresh with a retained overview degrades to an inline
+            retry — the last-good hub stays on screen, never a blank. */}
+        {loadError && (
+          <SyncRetryBanner
+            message="Couldn't refresh seller hub."
+            onRetry={() => void loadAll()}
+            telemetryContext="seller_hub_overview"
+            containerStyle={styles.resourceErrorBanner}
+          />
+        )}
+
         {/* The money — the one dominant element: payout hero number, a
             hairline row of sub-metrics (escrow / next payout / listed
             value), then the net-sales + traffic sparkline beat. One
@@ -277,37 +214,11 @@ export default function SellerHubScreen() {
           onOpenWallet={handleOpenWallet}
         />
 
-        {/* Launchpad — the four deep destinations directly under the money
-            block, where a seller reaches them without scrolling. Wallet +
-            Orders lead (daily operational); Analytics + Closet trail. */}
-        <SellerPillarTiles
-          pendingOrdersCount={pendingOrdersCount}
-          walletBalanceLabel={money ? formatGbp(money.availableGbp) : undefined}
-          onOpenWallet={handleOpenWallet}
-          onOpenOrders={handleViewAllOrders}
-          onOpenAnalytics={handleNavigateToAnalytics}
-          onOpenCloset={handleNavigateToCloset}
-        />
-
-        {dailyPointsStatus === 'failed' && (
-          <SyncRetryBanner message="Couldn't load store views." onRetry={() => void loadDailyPoints()}
-            telemetryContext="seller_hub_views" containerStyle={styles.resourceErrorBanner} />
-        )}
-        <SellerAnalyticsModule
-          netSalesGbp={businessPulse?.netSalesGbp ?? null}
-          trendPct={businessPulse?.netSalesPrevPeriodPct ?? null}
-          orders30d={businessPulse?.orders ?? null}
-          completeness={businessPulse?.completeness ?? null}
-          sparkline={sparkline}
-          isSparklineLoading={dailyPointsStatus === 'loading' && dailyPoints === null}
-          isSparklineFailed={dailyPointsStatus === 'failed'}
-          formatMoney={formatGbp}
-          onPress={handleNavigateToAnalytics}
-        />
-
-        {/* The work — orders to dispatch (media rail with SLA chips),
-            then the flat task queue (offers, listing issues, payout
-            holds, imports). Failed fetch → inline retry. */}
+        {/* The work — the to-do engine leads, eBay-style: orders to
+            dispatch (media rail with ship-by chips) then the flat task
+            queue (offers, listing issues, payout holds, imports). The
+            first viewport answers "what needs me today". Failed fetch →
+            inline retry. */}
         {sellingOrdersStatus === 'failed' && (
           <SyncRetryBanner message="Couldn't load orders." onRetry={() => void loadOrders()}
             telemetryContext="seller_hub_orders" containerStyle={styles.resourceErrorBanner} />
@@ -315,7 +226,7 @@ export default function SellerHubScreen() {
         <SellerOrdersModule
           orders={orderPreviews}
           isOrdersLoading={sellingOrdersStatus === 'loading' && sellingOrders === null}
-          ordersFailed={sellingOrdersStatus === 'failed'}
+          ordersFailed={sellingOrdersStatus === 'failed' && sellingOrders === null}
           tasks={pillarTasks}
           topTask={pillarTopTask}
           pendingOrdersCount={pendingOrdersCount}
@@ -328,18 +239,22 @@ export default function SellerHubScreen() {
           onViewAllOrders={handleViewAllOrders}
         />
 
-        {/* Catalog: the seller's live listings rail. */}
-        {ownListingsStatus === 'failed' && (
-          <SyncRetryBanner message="Couldn't load your listings." onRetry={() => void loadOwnListings()}
-            telemetryContext="seller_hub_listings" containerStyle={styles.resourceErrorBanner} />
+        {/* Sales summary + traffic — the "how business is moving" beat
+            sits under the work, as on eBay's hub. */}
+        {dailyPointsStatus === 'failed' && (
+          <SyncRetryBanner message="Couldn't load store views." onRetry={() => void loadDailyPoints()}
+            telemetryContext="seller_hub_views" containerStyle={styles.resourceErrorBanner} />
         )}
-        <SellerListingsModule
-          activeCount={inventory.active}
-          items={listingRailItems}
-          onViewAll={handleNavigateToListings}
-          onItemPress={handleOpenItem}
-          isLoading={ownListingsStatus === 'loading' && ownListings === null}
-          isFailed={ownListingsStatus === 'failed'}
+        <SellerAnalyticsModule
+          netSalesGbp={businessPulse?.netSalesGbp ?? null}
+          trendPct={businessPulse?.netSalesPrevPeriodPct ?? null}
+          orders30d={businessPulse?.orders ?? null}
+          completeness={businessPulse?.completeness ?? null}
+          sparkline={sparkline}
+          isSparklineLoading={dailyPointsStatus === 'loading' && dailyPoints === null}
+          isSparklineFailed={dailyPointsStatus === 'failed' && dailyPoints === null}
+          formatMoney={formatGbp}
+          onPress={handleNavigateToAnalytics}
         />
 
         {/* Standards — the seller's program tier and real defects, with an
@@ -351,9 +266,40 @@ export default function SellerHubScreen() {
         <SellerStandardsModule
           standards={standards}
           isLoading={standardsStatus === 'loading' && standards === null}
-          isFailed={standardsStatus === 'failed'}
+          isFailed={standardsStatus === 'failed' && standards === null}
           formatMoney={formatGbp}
           onSubmitAppeal={handleSubmitAppeal}
+        />
+
+        {/* Catalog: live listings rail + the non-active lifecycle row
+            (drafts / paused / sold) into inventory management. */}
+        {ownListingsStatus === 'failed' && (
+          <SyncRetryBanner message="Couldn't load your listings." onRetry={() => void loadOwnListings()}
+            telemetryContext="seller_hub_listings" containerStyle={styles.resourceErrorBanner} />
+        )}
+        <SellerListingsModule
+          activeCount={inventory.active}
+          draftsCount={inventory.drafts}
+          pausedCount={inventory.paused}
+          soldCount={inventory.sold}
+          items={listingRailItems}
+          onViewAll={handleManageInventory}
+          onManage={handleManageInventory}
+          onItemPress={handleOpenItem}
+          isLoading={ownListingsStatus === 'loading' && ownListings === null}
+          isFailed={ownListingsStatus === 'failed' && ownListings === null}
+        />
+
+        {/* Manage — the hub's flat destination list (eBay's management
+            links): Orders, Wallet, Analytics, Auctions, Closet. */}
+        <SellerPillarTiles
+          pendingOrdersCount={pendingOrdersCount}
+          walletBalanceLabel={money ? formatGbp(money.availableGbp) : undefined}
+          onOpenWallet={handleOpenWallet}
+          onOpenOrders={handleViewAllOrders}
+          onOpenAnalytics={handleNavigateToAnalytics}
+          onOpenCloset={handleNavigateToCloset}
+          onOpenAuctions={handleOpenAuctions}
         />
 
         {/* Closet: saved pieces rail — the least operational destination. */}
@@ -371,7 +317,6 @@ export default function SellerHubScreen() {
           opportunities={opportunities ?? null}
           formatMoney={formatGbp}
           onItemPress={handleOpenItem}
-          onViewAll={handleNavigateToListings}
         />
 
       </ScrollView>

@@ -30,6 +30,8 @@ import {
   SkeletonTextLine } from '../flagship';
 import { BroadcastPreview } from '../live/BroadcastPreview';
 import type { ListingApiItem } from '../../services/listingsApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import type { SellerTranslate } from './liveSellerUtils';
 import { useSellerStyles } from './liveSellerStyles';
 
 // ── Schedule presets ────────────────────────────────────────────────────────
@@ -53,11 +55,11 @@ function formatPresetMeta(at: Date): string {
   return `${day} · ${time}`;
 }
 
-function buildSchedulePresets(): SchedulePreset[] {
+function buildSchedulePresets(t: SellerTranslate): SchedulePreset[] {
   const now = Date.now();
   const presets: { key: string; label: string; at: Date }[] = [
-    { key: 'in1h', label: 'In 1 hour', at: new Date(now + 60 * 60_000) },
-    { key: 'in3h', label: 'In 3 hours', at: new Date(now + 3 * 60 * 60_000) },
+    { key: 'in1h', label: t('setup.presetIn1h'), at: new Date(now + 60 * 60_000) },
+    { key: 'in3h', label: t('setup.presetIn3h'), at: new Date(now + 3 * 60 * 60_000) },
   ];
   // "Tonight" = today 20:00 local — once that's less than ~30 min away it
   // stops being a useful preset and rolls to tomorrow evening.
@@ -67,10 +69,10 @@ function buildSchedulePresets(): SchedulePreset[] {
   tomorrowEve.setDate(tomorrowEve.getDate() + 1);
   tomorrowEve.setHours(19, 0, 0, 0);
   if (tonight.getTime() - now > 30 * 60_000) {
-    presets.push({ key: 'tonight', label: 'Tonight', at: tonight });
-    presets.push({ key: 'tomorrow', label: 'Tomorrow evening', at: tomorrowEve });
+    presets.push({ key: 'tonight', label: t('setup.presetTonight'), at: tonight });
+    presets.push({ key: 'tomorrow', label: t('setup.presetTomorrowEvening'), at: tomorrowEve });
   } else {
-    presets.push({ key: 'tomorrow', label: 'Tomorrow evening', at: tomorrowEve });
+    presets.push({ key: 'tomorrow', label: t('setup.presetTomorrowEvening'), at: tomorrowEve });
   }
   return presets.map((p) => ({ key: p.key, label: p.label, meta: formatPresetMeta(p.at), iso: p.at.toISOString() }));
 }
@@ -167,13 +169,14 @@ export function LiveSellerSetupPhase({
   const insets = useSafeAreaInsets();
   const { height: SCREEN_HEIGHT } = useWindowDimensions();
   const styles = useSellerStyles();
+  const { t } = useAppTranslation('liveSeller');
 
   // null = "Now" (go live immediately); an ISO string = a scheduled show.
   const [scheduledIso, setScheduledIso] = useState<string | null>(null);
   // Set once the schedule request succeeded — swaps the surface to the
   // confirmation state until the seller dismisses it.
   const [confirmedIso, setConfirmedIso] = useState<string | null>(null);
-  const schedulePresets = useMemo(buildSchedulePresets, []);
+  const schedulePresets = useMemo(() => buildSchedulePresets(t), [t]);
 
   const showListingsLoading = listingsLoading && listings == null;
   const showListingsError = !listingsLoading && listingsError != null;
@@ -202,16 +205,16 @@ export function LiveSellerSetupPhase({
     return (
       <FlagshipScreen
         testID="live-seller-scheduled"
-        header={<FlagshipHeader title="Go live" onBack={onBack} />}
+        header={<FlagshipHeader title={t('setup.title')} onBack={onBack} />}
         scrollEnabled={false}
         contentStyle={styles.flushContent}
       >
         <FlagshipState
           variant="empty"
           icon="checkmark-circle-outline"
-          title="Show scheduled"
-          subtitle={`${formatConfirmedLabel(confirmedIso)} — your show will appear in Coming up.`}
-          actionLabel="Done"
+          title={t('setup.scheduledTitle')}
+          subtitle={t('setup.scheduledSubtitle', { time: formatConfirmedLabel(confirmedIso) })}
+          actionLabel={t('setup.done')}
           onAction={onBack}
         />
       </FlagshipScreen>
@@ -223,7 +226,7 @@ export function LiveSellerSetupPhase({
       testID="live-seller-setup"
       header={
         <FlagshipHeader
-          title="Go live"
+          title={t('setup.title')}
           onBack={onBack}
         />
       }
@@ -244,14 +247,14 @@ export function LiveSellerSetupPhase({
             ]}
             hapticFeedback="medium"
             accessibilityRole="button"
-            accessibilityLabel={isScheduleMode ? 'Schedule show' : 'Go live'}
+            accessibilityLabel={isScheduleMode ? t('setup.scheduleShow') : t('setup.goLive')}
             accessibilityState={{ disabled: actionDisabled, busy: actionPending }}
           >
             {actionPending ? (
               <ActivityIndicator size="small" color={colors.textInverse} />
             ) : (
               <Text style={[styles.goLiveBtnText, { color: colors.textInverse }]}>
-                {isScheduleMode ? 'Schedule show' : 'Go live'}
+                {isScheduleMode ? t('setup.scheduleShow') : t('setup.goLive')}
               </Text>
             )}
           </AnimatedPressable>
@@ -268,34 +271,34 @@ export function LiveSellerSetupPhase({
           active
           facing="back"
           height={Math.round(SCREEN_HEIGHT * 0.32)}
-          accessibilityLabel="Local camera preview"
+          accessibilityLabel={t('setup.cameraPreviewA11y')}
         />
         <Text style={[styles.previewCaption, { color: colors.textMuted }]}>
-          Camera preview — check framing before you go live
+          {t('setup.cameraCaption')}
         </Text>
 
         {/* Stream title */}
         <View style={styles.fieldGroup}>
-          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Stream title</Text>
+          <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('setup.titleFieldLabel')}</Text>
           <TextInput
             style={[styles.titleInput, { color: colors.textPrimary, borderBottomColor: colors.border }]}
-            placeholder="e.g. Vintage finds live auction"
+            placeholder={t('setup.titlePlaceholder')}
             placeholderTextColor={colors.textMuted}
             value={title}
             onChangeText={onTitleChange}
             maxLength={60}
-            accessibilityLabel="Stream title"
+            accessibilityLabel={t('setup.titleFieldA11y')}
           />
         </View>
 
         {/* Start time — only when the host screen wires the schedule path */}
         {onScheduleShow ? (
           <View style={styles.fieldGroup}>
-            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Start time</Text>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>{t('setup.startTimeLabel')}</Text>
             <View>
               <ScheduleChoiceRow
-                label="Now"
-                meta="Go live immediately"
+                label={t('setup.nowLabel')}
+                meta={t('setup.nowMeta')}
                 selected={scheduledIso == null}
                 onPress={() => setScheduledIso(null)}
               />
@@ -311,7 +314,7 @@ export function LiveSellerSetupPhase({
             </View>
             {scheduledIso ? (
               <Text style={[styles.previewCaption, { color: colors.textMuted, textAlign: 'left' }]}>
-                Scheduled shows appear in Coming up and followers get notified when you go live.
+                {t('setup.scheduledNote')}
               </Text>
             ) : null}
           </View>
@@ -321,7 +324,8 @@ export function LiveSellerSetupPhase({
         <View style={styles.fieldGroup}>
           <View style={styles.lotHeaderRow}>
             <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-              Lots{selectedIds.length > 0 ? ` · ${selectedIds.length} selected` : ''}
+              {t('setup.lotsLabel')}
+              {selectedIds.length > 0 ? t('setup.lotsSelectedSuffix', { count: selectedIds.length }) : ''}
             </Text>
           </View>
 
@@ -342,9 +346,9 @@ export function LiveSellerSetupPhase({
           {showListingsError && (
             <FlagshipState
               variant={isOffline ? 'offline' : 'error'}
-              title="Listings unavailable"
+              title={t('setup.listingsErrorTitle')}
               subtitle={listingsError ?? undefined}
-              actionLabel="Try again"
+              actionLabel={t('setup.retry')}
               onAction={onRetryListings}
             />
           )}
@@ -353,9 +357,9 @@ export function LiveSellerSetupPhase({
             <FlagshipState
               variant="empty"
               icon="pricetag-outline"
-              title="No active listings"
-              subtitle="List an item first — only your active listings can be sold live."
-              actionLabel="Create a listing"
+              title={t('setup.noListingsTitle')}
+              subtitle={t('setup.noListingsSubtitle')}
+              actionLabel={t('setup.createListing')}
               onAction={onCreateListing}
             />
           )}
@@ -374,7 +378,7 @@ export function LiveSellerSetupPhase({
                     scaleValue={0.99}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: selected }}
-                    accessibilityLabel={`${listing.title}, ${currencySymbol}${listing.priceGbp}`}
+                    accessibilityLabel={t('setup.listingA11y', { title: listing.title, price: `${currencySymbol}${listing.priceGbp}` })}
                   >
                     {listing.imageUrl || listing.images?.[0] ? (
                       <CachedImage

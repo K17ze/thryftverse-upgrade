@@ -10,7 +10,7 @@ import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, LetterSpacing } from '../../theme/designTokens';
+import { Space, Radius, LetterSpacing, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { AnimatedPressable } from '../AnimatedPressable';
@@ -91,7 +91,7 @@ export function SearchOverlay({
       <View style={styles.searchOverlayHeader}>
         <AnimatedPressable
           onPress={() => { haptics.tap(); onClose(); }}
-          hitSlop={12}
+          hitSlop={{ top: HitSlop.around(24), bottom: HitSlop.around(24), left: 12, right: 12 }}
           accessibilityRole="button"
           accessibilityLabel="Close search"
           scaleValue={0.95}
@@ -110,7 +110,7 @@ export function SearchOverlay({
         {query.length > 0 && (
           <AnimatedPressable
             onPress={onClearQuery}
-            hitSlop={12}
+            hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 12, right: 12 }}
             accessibilityRole="button"
             accessibilityLabel="Clear search"
             scaleValue={0.95}

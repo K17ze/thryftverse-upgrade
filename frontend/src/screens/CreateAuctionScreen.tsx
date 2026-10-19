@@ -26,7 +26,7 @@ import { getListingCoverUri } from '../utils/media';
 import { AppButton } from '../components/ui/AppButton';
 import { AppInput } from '../components/ui/AppInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
-import { Space, Radius, Typography, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, Typography, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -36,7 +36,7 @@ import { useAppTranslation } from '../i18n/useAppTranslation';
 import { EmptyState } from '../components/EmptyState';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { queryKeys } from '../platform/server/queryKeys';
-import { AuctionBidLadderPreview } from '../components/auction/AuctionBidLadderPreview';
+import { AuctionBidLadderPreview, suggestedBidIncrement } from '../components/auction/AuctionBidLadderPreview';
 import { haptics } from '../utils/haptics';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
@@ -83,6 +83,10 @@ export default function CreateAuctionScreen() {
   const [startInMinutes, setStartInMinutes] = useState(0);
   const [durationHours, setDurationHours] = useState(6);
   const [startingBidInput, setStartingBidInput] = useState('');
+  // Seller-configurable minimum bid step (display-currency units). The
+  // ladder preview and the create payload always agree: when the field is
+  // blank the suggested increment for the floor is what gets enforced.
+  const [minIncrementInput, setMinIncrementInput] = useState('');
   const [reservePriceInput, setReservePriceInput] = useState('');
   const [buyNowEnabled, setBuyNowEnabled] = useState(true);
   const [buyNowInput, setBuyNowInput] = useState('');
@@ -94,6 +98,9 @@ export default function CreateAuctionScreen() {
     auctionId: string;
     title: string;
     imageUrl: string;
+    /** True when the auction was scheduled for later, not live — the
+     *  result moment must announce what actually happened. */
+    scheduled: boolean;
     startLabel: string;
     durationLabel: string;
     startingBid: string;
@@ -199,6 +206,26 @@ export default function CreateAuctionScreen() {
         show(t('auction.create.buyNowBelowBid'), 'error');
         return;
       }
+      // eBay grammar: a reserve above the instant-buyout ceiling is a
+      // contradiction — Buy Now must satisfy every condition to sell.
+      if (reservePriceGbp && reservePriceGbp > buyNowPriceGbp) {
+        show(t('auction.create.reserveAboveBuyNow'), 'error');
+        return;
+      }
+    }
+
+    // The step the auction will enforce — seller override or the suggested
+    // default shown in the preview. Never send a figure the UI didn't show.
+    let minIncrementGbp: number | undefined;
+    if (minIncrementInput.trim()) {
+      const parsed = fromDisplayToGbp(Number(minIncrementInput));
+      if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 1000) {
+        show('Enter a valid bid step', 'error');
+        return;
+      }
+      minIncrementGbp = Math.round(parsed * 100) / 100;
+    } else {
+      minIncrementGbp = Math.round(fromDisplayToGbp(suggestedBidIncrement(startingBidDisplay)) * 100) / 100;
     }
 
     const now = Date.now();
@@ -215,14 +242,15 @@ export default function CreateAuctionScreen() {
         endsAt: new Date(endsAtMs).toISOString(),
         startingBidGbp: startingBid,
         idempotencyKey,
+        ...(minIncrementGbp ? { minIncrementGbp } : {}),
         ...(reservePriceGbp ? { reservePriceGbp } : {}),
         ...(buyNowPriceGbp ? { buyNowPriceGbp } : {}),
       });
 
       const startLabel =
         startInMinutes === 0
-          ? 'Live Immediately'
-          : `Starts in ${START_WINDOWS.find((w) => w.minutes === startInMinutes)?.label ?? startInMinutes + 'm'}`;
+          ? 'Live immediately'
+          : scheduledStartLabel ?? `Starts in ${startInMinutes}m`;
       const durationLabel =
         DURATION_OPTIONS.find((d) => d.hours === durationHours)?.label ?? `${durationHours}h`;
 
@@ -230,6 +258,7 @@ export default function CreateAuctionScreen() {
         auctionId: result.id,
         title: selectedListing.title,
         imageUrl: getListingCoverUri(selectedListing.images, ''),
+        scheduled: startInMinutes > 0,
         startLabel,
         durationLabel,
         startingBid: `${currencyCode} ${Number(startingBidInput).toFixed(2)}`,
@@ -252,6 +281,27 @@ export default function CreateAuctionScreen() {
   const startingBidNum = Number(startingBidInput) || 0;
   const reservePriceNum = reservePriceInput ? Number(reservePriceInput) : undefined;
   const buyNowPriceNum = buyNowEnabled && buyNowInput ? Number(buyNowInput) : undefined;
+  // Displayed/enforced bid step: the seller's entry when valid, else the
+  // suggested increment for this floor — the same value submitted at launch.
+  const minIncrementNum = useMemo(() => {
+    const parsed = Number(minIncrementInput);
+    return minIncrementInput.trim() && Number.isFinite(parsed) && parsed > 0
+      ? parsed
+      : undefined;
+  }, [minIncrementInput]);
+  const effectiveIncrement = minIncrementNum ?? suggestedBidIncrement(startingBidNum);
+
+  // Absolute scheduled start (eBay: "Scheduled start %1$s at %2$s") — a
+  // relative "In 180m" forces the seller to do clock arithmetic; print the
+  // actual wall-clock moment the auction goes live.
+  const scheduledStartLabel = useMemo(() => {
+    if (startInMinutes === 0) return null;
+    const start = new Date(Date.now() + startInMinutes * 60 * 1000);
+    return t('auction.create.scheduledStart', {
+      date: start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }),
+      time: start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
+    });
+  }, [startInMinutes, t]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -266,7 +316,7 @@ export default function CreateAuctionScreen() {
             if (stage > 0) setStage(0);
             else navigation.goBack();
           }}
-          hitSlop={12}
+          hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 12, right: 12 }}
           accessibilityRole="button"
           accessibilityLabel="Go back"
         >
@@ -462,13 +512,14 @@ export default function CreateAuctionScreen() {
                   })}
                 </View>
 
-                {/* Traffic Insight Banner */}
+                {/* Timing consequence line — states what the choice does,
+                    no decorative emoji (icon grammar is the symbol layer) */}
                 <View style={styles.trafficInsightBar}>
                   <AppIcon concept="analytics" size={IconSize.sm} color="brand" />
                   <Text style={styles.trafficInsightText}>
                     {startInMinutes === 0
-                      ? '⚡ Instant Live Drop: Your piece will immediately appear on the live auction runway.'
-                      : '🌙 Primetime Surge: Scheduled drops notify watching collectors before the auction countdown begins.'}
+                      ? t('auction.create.instantDropInsight')
+                      : t('auction.create.scheduledDropInsight')}
                   </Text>
                 </View>
 
@@ -520,7 +571,7 @@ export default function CreateAuctionScreen() {
                       {selectedListing?.title}
                     </Text>
                     <Text style={styles.recapSchedule}>
-                      {startInMinutes === 0 ? 'Live Now' : `In ${startInMinutes}m`} · {durationHours}h Duration
+                      {startInMinutes === 0 ? 'Live now' : scheduledStartLabel} · {durationHours}h
                     </Text>
                   </View>
                   <Pressable
@@ -585,6 +636,26 @@ export default function CreateAuctionScreen() {
                       accessibilityRole="button">
                       <Text style={styles.presetChipText}>90% Near Retail</Text>
                     </Pressable>
+                  </View>
+
+                  {/* Minimum bid step — optional override; the ladder below
+                      previews the exact step that will be enforced. */}
+                  <View style={styles.bidStepRow}>
+                    <View style={styles.bidStepMeta}>
+                      <Text style={styles.bidStepLabel}>Minimum bid step</Text>
+                      <Text style={styles.bidStepHint}>
+                        Each new bid must beat the last by at least this amount.
+                      </Text>
+                    </View>
+                    <AppInput
+                      value={minIncrementInput}
+                      onChangeText={setMinIncrementInput}
+                      keyboardType="decimal-pad"
+                      placeholder={effectiveIncrement.toFixed(2)}
+                      prefix={currencyCode}
+                      accessibilityLabel="Minimum bid step"
+                      containerStyle={styles.bidStepInput}
+                    />
                   </View>
                 </View>
 
@@ -702,9 +773,11 @@ export default function CreateAuctionScreen() {
                   )}
                 </View>
 
-                {/* 4. Interactive Bid Progression Ladder */}
+                {/* 4. Interactive Bid Progression Ladder — previews the
+                    enforced step, never a simulated one */}
                 <AuctionBidLadderPreview
                   startingBid={startingBidNum}
+                  minIncrement={effectiveIncrement}
                   reservePrice={reservePriceNum}
                   buyNowPrice={buyNowPriceNum}
                   currencyCode={currencyCode}
@@ -770,7 +843,11 @@ export default function CreateAuctionScreen() {
               </Pressable>
 
               <AppButton
-                title={isSubmitting ? 'Launching Drop...' : 'Launch Live Auction 🔥'}
+                title={
+                  isSubmitting
+                    ? (startInMinutes > 0 ? t('auction.create.schedulingCta') : t('auction.create.launchingCta'))
+                    : (startInMinutes > 0 ? t('auction.create.scheduleCta') : t('auction.create.launchCta'))
+                }
                 onPress={launchAuction}
                 variant="primary"
                 size="lg"
@@ -792,10 +869,12 @@ export default function CreateAuctionScreen() {
         <View style={styles.resultOverlay}>
           <View style={styles.resultCard}>
             <View style={styles.resultBadgeWrap}>
-              <AppIcon name="flame" size={IconSize.hero} color="warningText" />
+              <AppIcon name={resultData.scheduled ? 'time-outline' : 'flame'} size={IconSize.hero} color="warningText" />
             </View>
 
-            <Text style={styles.resultTitle}>AUCTION DROP IS LIVE</Text>
+            <Text style={styles.resultTitle}>
+              {resultData.scheduled ? t('auction.create.resultScheduledTitle') : t('auction.create.resultLiveTitle')}
+            </Text>
             <Text style={styles.resultSubtitle}>
               {resultData.startLabel} · {resultData.durationLabel}
             </Text>
@@ -833,7 +912,7 @@ export default function CreateAuctionScreen() {
 
             <View style={styles.resultActions}>
               <AppButton
-                title="Enter Live Auction Room"
+                title={resultData.scheduled ? t('auction.create.viewAuction') : t('auction.create.enterLiveRoom')}
                 onPress={() => {
                   navigation.replace('AuctionDetail', { auctionId: resultData.auctionId });
                 }}
@@ -1300,6 +1379,35 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     },
     numericInput: {
       backgroundColor: colors.surface,
+    },
+    // Minimum bid step — compact inline row inside the starting-floor card.
+    bidStepRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.sm,
+      marginTop: Space.sm,
+      paddingTop: Space.sm,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    bidStepMeta: {
+      flex: 1,
+      gap: Space.xxs,
+    },
+    bidStepLabel: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: Typography.family.semibold,
+      color: colors.textPrimary,
+    },
+    bidStepHint: {
+      fontSize: TypographyV2.meta.size - 1,
+      fontFamily: Typography.family.regular,
+      color: colors.textMuted,
+    },
+    bidStepInput: {
+      backgroundColor: colors.surface,
+      width: Space.xxl * 3,
+      flexShrink: 0,
     },
     izeConversionPill: {
       flexDirection: 'row',

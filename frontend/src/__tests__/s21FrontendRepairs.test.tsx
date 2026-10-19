@@ -35,6 +35,12 @@ const h = vi.hoisted(() => {
     focusCallback: { current: null as null | (() => void) },
     storeState: {
       currentUser: { id: 'user-a' } as { id: string } | null,
+      // The settings screen refetches on focus and hydrates the blocked-users
+      // mirror in the same callback (hooks/settings/useSettingsScreenData.ts).
+      // The real store declares that action (store/useStore.ts); a fake store
+      // that omits it makes the focus callback throw, and the refetch the test
+      // exists to prove never runs.
+      hydrateBlockedUsers: async () => {},
     },
     walletFetch: vi.fn(async (..._args: unknown[]) => ({
       snapshot: { availableGbp: 0, pendingGbp: 0, currency: 'GBP' },

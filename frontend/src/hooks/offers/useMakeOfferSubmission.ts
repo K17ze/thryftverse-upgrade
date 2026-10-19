@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type Dispatch,
@@ -19,13 +20,15 @@ import {
 import {
   counterListingOfferOnApi,
   createListingOfferOnApi,
+  fetchOfferQuote,
   lookupOfferByIdempotencyKey,
+  offerBelowFloorFromError,
   type ListingOffer } from '../../services/listingOffersApi';
 import { haptics } from '../../utils/haptics';
 import { createStableId } from '../../utils/createStableId';
 import { useUnknownOutcomeReconciliation } from '../useUnknownOutcomeReconciliation';
 import { track } from '../../analytics';
-import { t } from '../../i18n';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { useStore } from '../../store/useStore';
 import { createDmConversationOnApi } from '../../services/chatApi';
 
@@ -60,6 +63,11 @@ export interface MakeOfferSubmissionResult {
   handleReviewOffer: () => void;
   handleSendOffer: () => Promise<void>;
   handleMessageSeller: () => Promise<void>;
+  /** Seller-declared offer floor in GBP — null when the listing has none. */
+  offerFloorGbp: number | null;
+  /** True when the entered amount is under the floor — the composer shows
+   *  the floor + Message seller path instead of a doomed submit. */
+  isOfferBelowFloor: boolean;
 }
 
 /**
@@ -84,6 +92,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     numericOffer,
     numericOfferGbp,
     setOfferPrice } = params;
+  const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
   const { currencyCode, fxRates } = useCurrencyContext();
   const { show } = useToast();
@@ -99,6 +108,42 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   // button can be double-tapped inside a single frame.
   const submittingRef = useRef(false);
   const { reconcile } = useUnknownOutcomeReconciliation();
+  // Latest server-quoted offer floor (GBP). Refreshed by the debounced
+  // offer-quote read while the buyer types; the listing payload's
+  // offerFloorGbp is the seed. The floor itself is server-owned.
+  const [quotedFloorGbp, setQuotedFloorGbp] = useState<number | null>(null);
+
+  // Advisory price-quote check — debounced on the entered GBP amount.
+  // The floor governs OPENING offers only: counter rounds negotiate
+  // against the live thread, not the seller's initial-listing floor, so
+  // the quote is skipped for counters. Failures are silent — the submit
+  // path enforces the floor authoritatively (OFFER_BELOW_FLOOR).
+  useEffect(() => {
+    if (isCounterOffer || !itemId) return;
+    if (!Number.isFinite(numericOfferGbp) || numericOfferGbp <= 0) return;
+    const timer = setTimeout(() => {
+      fetchOfferQuote(itemId, numericOfferGbp)
+        .then((quote) => {
+          if (!isMountedRef.current) return;
+          setQuotedFloorGbp(
+            typeof quote.floorPriceGbp === 'number' ? quote.floorPriceGbp : null,
+          );
+        })
+        .catch(() => {});
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [itemId, numericOfferGbp, isCounterOffer, isMountedRef]);
+
+  // Quote wins when present (fresher than the listing snapshot); the
+  // detail payload's offerFloorGbp covers the pre-quote window.
+  const offerFloorGbp = quotedFloorGbp
+    ?? (typeof listing?.offerFloorGbp === 'number'
+      && Number.isFinite(listing.offerFloorGbp)
+      && listing.offerFloorGbp > 0
+      ? listing.offerFloorGbp
+      : null);
+  const isOfferBelowFloor =
+    !isCounterOffer && offerFloorGbp != null && numericOfferGbp > 0 && numericOfferGbp < offerFloorGbp;
 
   const handleOfferChange = (value: string) => {
     setOfferPrice(sanitizeDecimalInput(value));
@@ -109,23 +154,27 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   // the confirmation step without submitting.
   const validateOffer = useCallback((): string | null => {
     if (!numericOffer || !Number.isFinite(numericOfferGbp) || numericOfferGbp <= 0) {
-      return t('makeOffer.error.invalidAmount');
+      return t('offers:make.error.invalidAmount');
     }
     if (numericOfferGbp > price * 2) {
-      return t('makeOffer.error.tooHigh');
+      return t('offers:make.error.tooHigh');
     }
     // Server counter cap is round 10 (POST /offers/:id/counter → 409 past
     // it) — fail here with an honest message instead of a dead submission.
     if (isCounterOffer && counterRound + 1 > 10) {
-      return t('makeOffer.error.counterDepthExceeded');
+      return t('offers:make.error.counterDepthExceeded');
     }
     if (!listing?.sellerId) {
-      return t('makeOffer.error.couldNotLoadSeller');
+      return t('offers:make.error.couldNotLoadSeller');
     }
     return null;
-  }, [numericOffer, numericOfferGbp, price, listing, formatFromFiat, isCounterOffer, counterRound]);
+  }, [numericOffer, numericOfferGbp, price, listing, formatFromFiat, isCounterOffer, counterRound, t]);
 
   const handleReviewOffer = useCallback(() => {
+    // Below the seller's floor the submit would be a 422 — the composer
+    // shows the honest floor + Message seller CTA instead of advancing to
+    // a doomed review step.
+    if (isOfferBelowFloor) return;
     const validationError = validateOffer();
     if (validationError) {
       setErrorMsg(validationError);
@@ -134,7 +183,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     haptics.tap();
     setErrorMsg('');
     setShowReview(true);
-  }, [validateOffer, haptics]);
+  }, [isOfferBelowFloor, validateOffer, haptics]);
 
   // Resolve a real DM conversation via the backend before navigating to Chat.
   // Replaces fabricated IDs like `offer_${sellerId}_${itemId}`.
@@ -168,14 +217,21 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
         offerPayload,
       });
     } catch {
-      show('Could not open chat. Try again.', 'error');
+      show(t('offers:make.error.couldNotOpenChat'), 'error');
     }
-  }, [itemId, routeConversationId, navigation, upsertConversation, show]);
+  }, [itemId, routeConversationId, navigation, upsertConversation, show, t]);
 
   const handleSendOffer = async () => {
     // Re-entrancy: a double-tap inside one frame or a retry while the
     // reconciliation poll is still running must not submit twice.
     if (submittingRef.current) return;
+    // Below-floor offers are routed to messaging, never submitted —
+    // the catch-path OFFER_BELOW_FLOOR handler below stays as the
+    // authoritative backstop for a floor that moved mid-compose.
+    if (isOfferBelowFloor) {
+      setShowReview(false);
+      return;
+    }
     // The review step already validated, but re-check defensively.
     const validationError = validateOffer();
     if (validationError) {
@@ -194,7 +250,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
         idempotencyKeyRef.current = createStableId(isCounterOffer ? 'counter' : 'offer');
       }
       if (isCounterOffer && !parentOfferId) {
-        throw new Error(t('makeOffer.error.originalOfferUnavailable'));
+        throw new Error(t('offers:make.error.originalOfferUnavailable'));
       }
       const offer = isCounterOffer
         ? await counterListingOfferOnApi(parentOfferId!, {
@@ -220,8 +276,8 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
       track('offer_submitted', { item_id: itemId, offer_amount: numericOfferGbp });
 
       const offerText = isCounterOffer
-        ? t('makeOffer.chat.counterOfferText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), previousAmount: formatFromFiat(previousOffer ?? 0, 'GBP'), hours: expiryHours })
-        : t('makeOffer.chat.offerText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title, hours: expiryHours });
+        ? t('offers:make.chat.counterOfferText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), previousAmount: formatFromFiat(previousOffer ?? 0, 'GBP'), hours: expiryHours })
+        : t('offers:make.chat.offerText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title, hours: expiryHours });
 
       await resolveAndOpenOfferConversation(
         listing.sellerId,
@@ -234,15 +290,36 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
           counterRound: offer.counterRound,
         },
       );
-      show(t('makeOffer.toast.openingChat'), 'info');
+      show(t('offers:make.toast.openingChat'), 'info');
     } catch (err) {
+      // Seller's floor moved between the last quote and this submit (or
+      // the quote never ran). Adopt the server's floor so the composer
+      // shows the real minimum + Message seller path — this is a routing
+      // signal, not an error with a retry. Deterministic rejection:
+      // regenerate the idempotency key so an edited retry does not hit
+      // IDEMPOTENCY_PAYLOAD_MISMATCH.
+      const belowFloor = offerBelowFloorFromError(err);
+      if (belowFloor) {
+        if (belowFloor.floorPriceGbp != null) {
+          setQuotedFloorGbp(belowFloor.floorPriceGbp);
+        }
+        idempotencyKeyRef.current = null;
+        setShowReview(false);
+        // The floor notice in the price section carries the real minimum
+        // when the server sent it; a bare OFFER_BELOW_FLOOR falls back to
+        // honest copy rather than a dead "Retry" block.
+        setErrorMsg(
+          belowFloor.floorPriceGbp != null ? '' : t('offers:make.error.belowFloor'),
+        );
+        return;
+      }
       const isNetworkError = isOffline || (err instanceof Error && /network|fetch|timeout/i.test(err.message));
 
       if (isNetworkError && idempotencyKeyRef.current) {
         // Lost response during offer submission — the server may have
         // committed. Poll for the authoritative status instead of telling
         // the user the offer failed (which invites an unsafe retry).
-        setErrorMsg(t('makeOffer.error.checking'));
+        setErrorMsg(t('offers:make.error.checking'));
         const idempotencyKey = idempotencyKeyRef.current;
         const result = await reconcile<ListingOffer>({
           lookup: () => lookupOfferByIdempotencyKey(idempotencyKey),
@@ -250,8 +327,8 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
             idempotencyKeyRef.current = null;
             void queryClient.invalidateQueries({ queryKey: queryKeys.listing.detail(itemId) });
             const offerText = isCounterOffer
-              ? t('makeOffer.chat.counterOfferText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), previousAmount: formatFromFiat(previousOffer ?? 0, 'GBP'), hours: expiryHours })
-              : t('makeOffer.chat.offerText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title, hours: expiryHours });
+              ? t('offers:make.chat.counterOfferText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), previousAmount: formatFromFiat(previousOffer ?? 0, 'GBP'), hours: expiryHours })
+              : t('offers:make.chat.offerText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title, hours: expiryHours });
             await resolveAndOpenOfferConversation(
               listing.sellerId,
               offerText,
@@ -263,15 +340,15 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
                 counterRound: offer.counterRound,
               },
             );
-            show(t('makeOffer.toast.openingChat') as string, 'info');
+            show(t('offers:make.toast.openingChat') as string, 'info');
           },
           onSafeToRetry: () => {
             idempotencyKeyRef.current = null;
             setErrorMsg('');
-            show(t('makeOffer.error.noOfferCreated'), 'info');
+            show(t('offers:make.error.noOfferCreated'), 'info');
           },
           onUnresolved: () => {
-            setErrorMsg(t('makeOffer.error.checkHistory'));
+            setErrorMsg(t('offers:make.error.checkHistory'));
           },
           shouldContinue: () => isMountedRef.current });
         if (result.outcome === 'acknowledged' || result.outcome === 'safe_to_retry' || result.outcome === 'unresolved') {
@@ -280,8 +357,8 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
       }
 
       const message = isNetworkError
-        ? t('makeOffer.error.offline')
-        : err instanceof Error ? err.message : t('makeOffer.error.couldNotSubmit');
+        ? t('offers:make.error.offline')
+        : err instanceof Error ? err.message : t('offers:make.error.couldNotSubmit');
       setErrorMsg(message);
       // Deterministic failure (4xx, validation, conflict): the key's hash
       // no longer represents intent — regenerate so a retry after editing
@@ -308,8 +385,8 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   const handleMessageSeller = useCallback(async () => {
     if (!listing?.sellerId) return;
     await resolveAndOpenOfferConversation(listing.sellerId, title);
-    show(t('makeOffer.toast.openingSellerChat'), 'info');
-  }, [itemId, navigation, listing?.sellerId, show, title, resolveAndOpenOfferConversation]);
+    show(t('offers:make.toast.openingSellerChat'), 'info');
+  }, [itemId, navigation, listing?.sellerId, show, title, resolveAndOpenOfferConversation, t]);
 
   return {
     errorMsg,
@@ -323,5 +400,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     applyQuickOffer,
     handleReviewOffer,
     handleSendOffer,
-    handleMessageSeller };
+    handleMessageSeller,
+    offerFloorGbp,
+    isOfferBelowFloor };
 }

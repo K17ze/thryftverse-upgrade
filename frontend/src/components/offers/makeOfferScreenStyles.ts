@@ -44,7 +44,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.sm,
     paddingVertical: Space.sm + Space.xs,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   messageActionText: {
     flex: 1,
     fontSize: TypographyV2.bodyStrong.size,
@@ -92,6 +92,8 @@ export const makeOfferScreenStyles = StyleSheet.create({
   quickOfferChip: {
     flex: 1,
     paddingVertical: Space.sm + 2,
+    minHeight: Control.hit,
+    justifyContent: 'center',
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     alignItems: 'center',
@@ -146,6 +148,8 @@ export const makeOfferScreenStyles = StyleSheet.create({
   expiryChip: {
     flex: 1,
     paddingVertical: Space.sm + 2,
+    minHeight: Control.hit,
+    justifyContent: 'center',
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
     alignItems: 'center' },
@@ -155,7 +159,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   expiryHint: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     marginTop: Space.sm },
   // ── Summary section ──
@@ -167,7 +171,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: Space.sm + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   summaryLabelCluster: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -186,7 +190,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: Space.md,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   totalLabel: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -206,7 +210,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
   trustText: {
     flex: 1,
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily },
   // ── Error ──
   errorText: {
@@ -227,7 +231,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     paddingHorizontal: Space.sm + 2,
     borderRadius: Radius.md,
     borderWidth: Stroke.standard,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   retryBtnText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily },
@@ -338,7 +342,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: Space.sm + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   reviewSummaryLabel: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily },
@@ -352,7 +356,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingTop: Space.md,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   reviewTotalLabel: {
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
@@ -363,7 +367,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     fontVariant: ['tabular-nums'] },
   reviewCommitment: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     marginTop: Space.md,
     textAlign: 'center' },
@@ -378,7 +382,7 @@ export const makeOfferScreenStyles = StyleSheet.create({
     paddingHorizontal: Space.lg,
     borderRadius: Radius.lg,
     borderWidth: Stroke.standard,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   reviewCancelText: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },

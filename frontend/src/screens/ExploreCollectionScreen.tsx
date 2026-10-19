@@ -15,7 +15,7 @@ import { Space, Radius } from '../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
-import { useSignupWall } from '../hooks/useSignupWall';
+import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
 import { SaveToCollectionModal } from '../components/closet/SaveToCollectionModal';
 import { EmptyState } from '../components/EmptyState';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
@@ -26,6 +26,7 @@ import { mapListingToDiscoverySummary } from '../contracts/DiscoveryListingSumma
 import type { Listing } from '../domain';
 import { ProductAnalytics } from '../platform/product/productAnalytics';
 import { openProductDetail } from '../platform/product/openProductDetail';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 type RouteT = RouteProp<RootStackParamList, 'ExploreCollection'>;
@@ -33,14 +34,14 @@ type RouteT = RouteProp<RootStackParamList, 'ExploreCollection'>;
 export default function ExploreCollectionScreen() {
   const route = useRoute<RouteT>();
   const navigation = useNavigation<NavT>();
+  const { t } = useAppTranslation('exploreCollection');
   const haptic = useHaptic();
-  const { requireAuth } = useSignupWall();
   const { colors } = useAppTheme();
   const { width: SCREEN_W } = useWindowDimensions();
   const styles = useMemo(() => createStyles(colors, SCREEN_W), [colors, SCREEN_W]);
   const { listings, isSyncing, refreshListings } = useBackendData();
   const savedProducts = useStore((state) => state.savedProducts);
-  const toggleSavedProduct = useStore((state) => state.toggleSavedProduct);
+  const { handleQuickSave, handleSaveLongPress, savePickerItemId, closeSavePicker } = useSaveToCollectionPicker();
 
   const { title, subtitle, source } = route.params ?? {};
 
@@ -48,7 +49,6 @@ export default function ExploreCollectionScreen() {
   const [isFetching, setIsFetching] = useState(false);
   // Long-press on a tile bookmark opens the save-to-collection picker
   // (the "file to board" tier; tap stays instant quick-save).
-  const [savePickerItemId, setSavePickerItemId] = useState<string | null>(null);
 
   useEffect(() => {
     if (source.type === 'category' && source.categoryId && source.categoryId !== 'all') {
@@ -57,6 +57,12 @@ export default function ExploreCollectionScreen() {
       fetchFilteredListings({ category: source.categoryId, sort: 'newest', limit: 100 })
         .then((result) => {
           if (!cancelled) setBackendListings(result.listings);
+        })
+        .catch(() => {
+          // Fetch failed — keep the shared cached listings path below rather
+          // than leaving an unhandled rejection; the collection still shows
+          // what the device knows, never a fabricated set.
+          if (!cancelled) setBackendListings(null);
         })
         .finally(() => { if (!cancelled) setIsFetching(false); });
       return () => { cancelled = true; };
@@ -67,6 +73,9 @@ export default function ExploreCollectionScreen() {
       fetchFilteredListings({ brand: source.brand, sort: 'newest', limit: 100 })
         .then((result) => {
           if (!cancelled) setBackendListings(result.listings);
+        })
+        .catch(() => {
+          if (!cancelled) setBackendListings(null);
         })
         .finally(() => { if (!cancelled) setIsFetching(false); });
       return () => { cancelled = true; };
@@ -137,19 +146,11 @@ export default function ExploreCollectionScreen() {
 
   const handleSaveToggle = useCallback(
     (listing: ReturnType<typeof mapListingToDiscoverySummary>) => {
-      toggleSavedProduct(listing.id);
+      void handleQuickSave(listing);
     },
-    [toggleSavedProduct],
+    [handleQuickSave],
   );
 
-  const handleSaveLongPress = useCallback(
-    (listing: ReturnType<typeof mapListingToDiscoverySummary>) => {
-      if (!requireAuth('save_item')) return;
-      haptic.selection();
-      setSavePickerItemId(listing.id);
-    },
-    [requireAuth, haptic],
-  );
 
   const isItemSaved = useCallback(
     (listingId: string) => savedProducts.includes(listingId),
@@ -164,11 +165,11 @@ export default function ExploreCollectionScreen() {
       <View style={styles.headerInfo}>
         <Text style={styles.headerMeta} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
           {subtitle ? `${subtitle} · ` : ''}
-          {filteredListings.length} items
+          {t('items', { count: filteredListings.length })}
         </Text>
       </View>
     ),
-    [subtitle, filteredListings.length, styles],
+    [subtitle, filteredListings.length, styles, t],
   );
 
   if ((isSyncing || isFetching) && filteredListings.length === 0) {
@@ -208,10 +209,10 @@ export default function ExploreCollectionScreen() {
       >
         <EmptyState
           icon="albums-outline"
-          title="No items yet"
-          subtitle="This collection doesn't have any matching items right now."
-          ctaLabel="Browse All"
-          onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: 'Browse' })}
+          title={t('empty.title')}
+          subtitle={t('empty.subtitle')}
+          ctaLabel={t('empty.browseAll')}
+          onCtaPress={() => navigation.navigate('Browse', { categoryId: 'all', title: t('empty.browseAll') })}
         />
       </FlagshipScreen>
     );
@@ -241,7 +242,7 @@ export default function ExploreCollectionScreen() {
       <SaveToCollectionModal
         visible={savePickerItemId !== null}
         itemId={savePickerItemId ?? ''}
-        onClose={() => setSavePickerItemId(null)}
+        onClose={closeSavePicker}
       />
     </FlagshipScreen>
   );

@@ -9,10 +9,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHaptic } from '../useHaptic';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { fetchUserListingsFromApi, type ListingApiItem } from '../../services/listingsApi';
 
 export function useSellerListings(userId: string | undefined) {
   const haptic = useHaptic();
+  const { t } = useAppTranslation('liveSeller');
 
   const [listings, setListings] = useState<ListingApiItem[] | null>(null);
   const [listingsLoading, setListingsLoading] = useState(true);
@@ -32,11 +34,11 @@ export function useSellerListings(userId: string | undefined) {
       const res = await fetchUserListingsFromApi(userId, { status: 'active', limit: 50 });
       setListings(res.items ?? []);
     } catch (e) {
-      setListingsError(e instanceof Error ? e.message : 'Could not load your listings');
+      setListingsError(e instanceof Error ? e.message : t('setup.listingsLoadFailed'));
     } finally {
       setListingsLoading(false);
     }
-  }, [userId]);
+  }, [userId, t]);
 
   useEffect(() => {
     void loadListings();

@@ -20,7 +20,6 @@
 
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
@@ -33,6 +32,8 @@ import {
   Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
+import { AppIcon } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 export interface ListingPreviewCardProps {
   /** Primary (cover) photo URI for the listing draft. */
@@ -77,11 +78,7 @@ export function ListingPreviewCard({
     >
       {/* Context label */}
       <View style={styles.labelRow}>
-        <Ionicons
-          name="eye-outline"
-          size={Control.iconCompact}
-          color={colors.textMuted}
-        />
+        <AppIcon name="eye-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
         <Text style={styles.labelText}>
           This is how buyers will see your listing
         </Text>
@@ -129,7 +126,7 @@ export function ListingPreviewCard({
                 />
               ) : (
                 <View style={styles.sellerAvatarPlaceholder}>
-                  <Ionicons name="person" size={10} color={colors.textMuted} />
+                  <AppIcon name="person" size={IconSize.micro} color="textMuted" accessible={false} />
                 </View>
               )}
               <Text style={styles.sellerName} numberOfLines={1}>

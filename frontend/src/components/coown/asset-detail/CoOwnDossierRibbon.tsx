@@ -3,6 +3,8 @@
  * Navigation uses a neutral document icon; verification is never implied.
  */
 import React from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
@@ -65,12 +67,11 @@ export function CoOwnDossierRibbon({ asset, onOpenDossier }: CoOwnDossierRibbonP
       }
       accessibilityHint="Opens the asset dossier with provenance, condition, custody, appraisal, fees, documents, and risk disclosure."
     >
-      <Ionicons
+      <AppIcon
         name="document-text-outline"
-        size={20}
+        size={IconSize.md}
         color={colors.textMuted}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
+        decorative
       />
       <View style={styles.copy}>
         <Text style={[styles.title, { color: colors.textPrimary }]} maxFontSizeMultiplier={2}>Asset dossier</Text>
@@ -78,12 +79,11 @@ export function CoOwnDossierRibbon({ asset, onOpenDossier }: CoOwnDossierRibbonP
           {preview || 'Condition, custody, fees & documents'}
         </Text>
       </View>
-      <Ionicons
+      <AppIcon
         name="chevron-forward"
-        size={20}
+        size={IconSize.md}
         color={colors.textMuted}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
+        decorative
       />
     </Pressable>
   );

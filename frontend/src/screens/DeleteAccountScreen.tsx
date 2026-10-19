@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Google from 'expo-auth-session/providers/google';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +34,8 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { useBiometricGate } from '../hooks/useBiometricGate';
 import { BiometricGatePrompt } from '../components/security/BiometricGate';
+import { AppIcon } from '../components/common/AppIcon';
+import { IconSize } from '../theme/iconTokens';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DeleteAccount'>;
 
@@ -69,6 +70,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const currentUser = useStore((state) => state.currentUser);
   const twoFactorEnabled = useStore((state) => state.twoFactorEnabled);
+  const fetchMyProfile = useStore((state) => state.fetchMyProfile);
   const logout = useStore((state) => state.logout);
   const { show } = useToast();
   const haptic = useHaptic();
@@ -149,6 +151,13 @@ export default function DeleteAccountScreen({ navigation }: Props) {
     identityVerified &&
     (!twoFactorEnabled || (totpCodeValue?.replace(/\s+/g, '').length ?? 0) >= 6) &&
     !isDeleting;
+
+  // Refresh the profile payload on mount so the TOTP gate below reflects
+  // the current server-side 2FA state — a flag captured at login can be
+  // stale when 2FA was toggled on another device or the web.
+  React.useEffect(() => {
+    void fetchMyProfile();
+  }, [fetchMyProfile]);
 
   // Load the account's credential type so OAuth-only accounts get provider
   // re-auth instead of a password field. On failure `hasPassword` stays null
@@ -277,7 +286,9 @@ export default function DeleteAccountScreen({ navigation }: Props) {
         clearUserScopedQueryCache();
         logout();
         haptic.heavy();
-        show(`Account deletion submitted. Request ID: ${result.requestId}`, 'success');
+        // The backend erases synchronously inside one transaction — report
+        // the completed outcome, not a "submitted" queue position.
+        show(`Account deleted. Request ID: ${result.requestId}`, 'success');
         navigation.reset({ index: 0, routes: [{ name: 'AuthLanding' }] });
       } catch (error) {
         const parsed = parseApiError(error, 'Unable to delete account right now.');
@@ -375,7 +386,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
           <View style={[styles.warningHero, { backgroundColor: colors.dangerSubtle, borderColor: colors.dangerBorder }]}>
             <View style={styles.warningHeader}>
               <View style={[styles.warningIcon, { backgroundColor: colors.danger }]}>
-                <Ionicons name="warning" size={20} color={colors.surface} />
+                <AppIcon name="warning" size={IconSize.md} color={colors.surface} opticalCenter accessible={false} />
               </View>
               <View style={styles.warningHeaderText}>
                 <Text style={[styles.warningTitle, { color: colors.dangerText }]}>Permanent action</Text>
@@ -407,7 +418,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                 ]}
               >
                 <View style={styles.consequenceIcon}>
-                  <Ionicons name={item.icon} size={18} color={colors.textMuted} />
+                  <AppIcon name={item.icon} size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
                 </View>
                 <Text style={[styles.consequenceText, { color: colors.textSecondary }]}>
                   {item.text}
@@ -483,7 +494,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                     { backgroundColor: colors.surface, borderColor: colors.border },
                   ]}
                 >
-                  <Ionicons name="information-circle-outline" size={18} color={colors.textMuted} />
+                  <AppIcon name="information-circle-outline" size={IconSize.sm} color="textMuted" opticalCenter accessible={false} />
                   <Text style={[styles.oauthNoticeText, { color: colors.textSecondary }]}>
                     Contact support to delete this account.
                   </Text>
@@ -495,7 +506,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                     { backgroundColor: colors.successSubtle, borderColor: colors.successBorder },
                   ]}
                 >
-                  <Ionicons name="checkmark-circle" size={18} color={colors.successText} />
+                  <AppIcon name="checkmark-circle" size={IconSize.sm} color={colors.successText} opticalCenter accessible={false} />
                   <Text style={[styles.oauthNoticeText, { color: colors.textPrimary }]}>
                     Verified with {oauthProof.provider === 'google' ? 'Google' : 'Apple'}
                   </Text>
@@ -518,7 +529,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                       title="Verify with Google"
                       variant="secondary"
                       size="md"
-                      icon={<Ionicons name="logo-google" size={18} color={colors.textPrimary} />}
+                      icon={<AppIcon name="logo-google" size={IconSize.sm} color="textPrimary" opticalCenter accessible={false} />}
                       onPress={() => void handleGoogleVerify()}
                       loading={oauthLoading === 'google'}
                       disabled={oauthLoading !== null || isDeleting}
@@ -532,7 +543,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                       title="Verify with Apple"
                       variant="secondary"
                       size="md"
-                      icon={<Ionicons name="logo-apple" size={18} color={colors.textPrimary} />}
+                      icon={<AppIcon name="logo-apple" size={IconSize.sm} color="textPrimary" opticalCenter accessible={false} />}
                       onPress={() => void handleAppleVerify()}
                       loading={oauthLoading === 'apple'}
                       disabled={oauthLoading !== null || isDeleting}
@@ -550,7 +561,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                     { backgroundColor: colors.dangerSubtle, borderColor: colors.dangerBorder },
                   ]}
                 >
-                  <Ionicons name="alert-circle" size={16} color={colors.dangerText} />
+                  <AppIcon name="alert-circle" size={IconSize.sm} color="dangerText" opticalCenter accessible={false} />
                   <Text style={[styles.errorText, { color: colors.dangerText }]}>{oauthError}</Text>
                 </View>
               ) : null}
@@ -632,7 +643,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
           {/* Error state */}
           {deleteError ? (
             <View style={[styles.errorRow, { backgroundColor: colors.dangerSubtle, borderColor: colors.dangerBorder }]}>
-              <Ionicons name="alert-circle" size={16} color={colors.dangerText} />
+              <AppIcon name="alert-circle" size={IconSize.sm} color="dangerText" opticalCenter accessible={false} />
               <Text style={[styles.errorText, { color: colors.dangerText }]}>{deleteError}</Text>
             </View>
           ) : null}
@@ -710,7 +721,7 @@ function createStyles(colors: ThemeColors) {
     warningBody: {
       fontSize: TypographyV2.bodyCopy.size,
       fontFamily: TypographyV2.bodyCopy.fontFamily,
-      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      lineHeight: TypographyV2.bodyCopy.lineHeight,
       letterSpacing: TypographyV2.bodyCopy.letterSpacing },
     sectionLabel: {
       fontSize: TypographyV2.sectionTitle.size,
@@ -739,7 +750,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       fontSize: TypographyV2.bodyCopy.size,
       fontFamily: TypographyV2.bodyCopy.fontFamily,
-      lineHeight: TypographyV2.bodyCopy.lineHeight + 2,
+      lineHeight: TypographyV2.bodyCopy.lineHeight,
       letterSpacing: TypographyV2.bodyCopy.letterSpacing },
     fieldWrap: {
       marginBottom: Space.md },
@@ -817,7 +828,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: TypographyV2.metaCopy.size,
       fontFamily: TypographyV2.metaCopy.fontFamily,
       letterSpacing: TypographyV2.metaCopy.letterSpacing,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+      lineHeight: TypographyV2.metaCopy.lineHeight },
     actionSection: {
       marginTop: Space.lg,
       gap: Space.sm },

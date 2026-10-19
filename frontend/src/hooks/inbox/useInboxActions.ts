@@ -3,6 +3,7 @@ import { useStore } from '../../store/useStore';
 import { deleteConversationOnApi } from '../../services/chatApi';
 import { useHaptic } from '../useHaptic';
 import { useNotifications } from '../useNotifications';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface InboxConfirmSheetState {
   visible: boolean;
@@ -27,6 +28,7 @@ export interface InboxActionSheetState {
  */
 export function useInboxActions() {
   const { showSuccess, showInfo, showError } = useNotifications();
+  const { t } = useAppTranslation('messaging');
   const haptic = useHaptic();
   const conversations = useStore((state) => state.conversations);
   const upsertConversation = useStore((state) => state.upsertConversation);
@@ -57,84 +59,84 @@ export function useInboxActions() {
     haptic.medium();
     setConfirmSheet({
       visible: true,
-      title: 'Remove from inbox?',
-      message: 'This conversation will be hidden from your inbox. The other participant keeps their copy.',
-      confirmLabel: 'Remove',
+      title: t('inbox.removeTitle'),
+      message: t('inbox.removeMessage'),
+      confirmLabel: t('common.remove'),
       variant: 'danger',
       onConfirm: async () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
         const previous = conversations.find((c) => c.id === id);
         deleteConversation(id);
-        showError('Conversation removed', 'This conversation was removed from your inbox.');
+        showError(t('inbox.removed'), t('inbox.removedSub'));
         try {
           await deleteConversationOnApi(id, 'me');
         } catch {
-          showError('Delete failed', 'Failed to delete on server. Restoring conversation.');
+          showError(t('inbox.removeError'), t('inbox.removeErrorSub'));
           if (previous) {
             upsertConversation(previous);
           }
         }
       },
     });
-  }, [conversations, deleteConversation, upsertConversation, showError, haptic]);
+  }, [conversations, deleteConversation, upsertConversation, showError, haptic, t]);
 
   const handleMute = useCallback((id: string) => {
     haptic.light();
     const nowMuted = !mutedIds.includes(id);
     toggleMutedConversation(id)
       .then(() => {
-        showInfo(nowMuted ? 'Conversation muted' : 'Conversation unmuted');
+        showInfo(nowMuted ? t('inbox.muted') : t('inbox.unmuted'));
       })
       .catch(() => {
-        showError('Action failed', 'Could not update mute status. Check your connection and try again.');
+        showError(t('inbox.actionFailed'), t('inbox.muteError'));
       });
-  }, [toggleMutedConversation, mutedIds, showInfo, showError, haptic]);
+  }, [toggleMutedConversation, mutedIds, showInfo, showError, haptic, t]);
 
   const handleArchive = useCallback((id: string) => {
     haptic.light();
     const nowArchived = !archivedIds.includes(id);
     toggleArchivedConversation(id)
       .then(() => {
-        showInfo(nowArchived ? 'Conversation archived' : 'Conversation unarchived');
+        showInfo(nowArchived ? t('inbox.archivedDone') : t('inbox.unarchived'));
       })
       .catch(() => {
-        showError('Action failed', 'Could not update archive status. Check your connection and try again.');
+        showError(t('inbox.actionFailed'), t('inbox.archiveError'));
       });
-  }, [toggleArchivedConversation, archivedIds, showInfo, showError, haptic]);
+  }, [toggleArchivedConversation, archivedIds, showInfo, showError, haptic, t]);
 
   const handleAcceptRequest = useCallback((id: string) => {
     haptic.medium();
     acceptMessageRequest(id)
       .then(() => {
-        showSuccess('Request accepted', 'Message request accepted.');
+        showSuccess(t('requests.accepted'), t('requests.acceptedSub'));
       })
       .catch(() => {
-        showError('Action failed', 'Could not accept this request. Check your connection and try again.');
+        showError(t('inbox.actionFailed'), t('requests.acceptError'));
       });
-  }, [acceptMessageRequest, showSuccess, showError, haptic]);
+  }, [acceptMessageRequest, showSuccess, showError, haptic, t]);
 
   const handleDeclineRequest = useCallback((id: string) => {
     haptic.medium();
     declineMessageRequest(id)
       .then(() => {
-        showInfo('Request declined', 'Message request declined.');
+        showInfo(t('requests.declined'), t('requests.declinedSub'));
       })
       .catch(() => {
-        showError('Action failed', 'Could not decline this request. Check your connection and try again.');
+        showError(t('inbox.actionFailed'), t('requests.declineError'));
       });
-  }, [declineMessageRequest, showInfo, showError, haptic]);
+  }, [declineMessageRequest, showInfo, showError, haptic, t]);
 
   const handlePin = useCallback((id: string) => {
     haptic.medium();
     const nowPinned = !conversations.find((c) => c.id === id)?.isPinned;
     toggleConversationPinned(id)
       .then(() => {
-        showSuccess(nowPinned ? 'Pinned' : 'Unpinned', nowPinned ? 'Conversation pinned.' : 'Conversation unpinned.');
+        showSuccess(nowPinned ? t('inbox.pinned') : t('inbox.unpinned'), nowPinned ? t('inbox.pinnedSub') : t('inbox.unpinnedSub'));
       })
       .catch(() => {
-        showError('Action failed', 'Could not update pin status. Check your connection and try again.');
+        showError(t('inbox.actionFailed'), t('inbox.pinError'));
       });
-  }, [conversations, toggleConversationPinned, showSuccess, showError, haptic]);
+  }, [conversations, toggleConversationPinned, showSuccess, showError, haptic, t]);
 
   const handleToggleRead = useCallback((id: string) => {
     const convo = conversations.find((c) => c.id === id);
@@ -142,12 +144,12 @@ export function useInboxActions() {
     haptic.light();
     toggleConversationUnread(id)
       .then(() => {
-        showInfo(willMarkUnread ? 'Marked unread' : 'Marked read', willMarkUnread ? 'Conversation marked as unread' : 'Conversation marked as read');
+        showInfo(willMarkUnread ? t('inbox.markedUnread') : t('inbox.markedRead'), willMarkUnread ? t('inbox.markedUnreadSub') : t('inbox.markedReadSub'));
       })
       .catch(() => {
-        showError('Action failed', 'Could not update read status. Check your connection and try again.');
+        showError(t('inbox.actionFailed'), t('inbox.readError'));
       });
-  }, [conversations, toggleConversationUnread, showInfo, showError, haptic]);
+  }, [conversations, toggleConversationUnread, showInfo, showError, haptic, t]);
 
   // Long-press quick actions: an ActionSheet exposing mute, pin, and
   // delete. Preserves the capabilities previously surfaced via the old

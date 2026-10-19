@@ -7,17 +7,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  *
  * Per P4-02: Create is an action, not a navigation destination. The mode
  * persisted here is the creation mode (Look / Poster) selected from the bottom
- * bar Create action. `visual-search` is a transient search entry point invoked
- * from other surfaces and is intentionally NOT persisted as a creation default —
- * only Look and Poster represent the user's preferred creation flow.
+ * bar Create action. `visual-search` and `moodboard` are transient entry
+ * points invoked from other surfaces and are intentionally NOT persisted as a
+ * creation default — only Look and Poster represent the user's preferred
+ * camera-first creation flow. A persisted 'moodboard' would route Create
+ * straight into the moodboard editor and permanently hide the camera.
  */
 
 export const CREATE_MODE_PREF_STORAGE_KEY = 'thryftverse:create-mode-pref:v1';
 
 /** Creation modes that are persisted as the user's preferred default. */
-export type PersistedCreateMode = 'look' | 'poster' | 'moodboard';
+export type PersistedCreateMode = 'look' | 'poster';
 
-const VALID_PERSISTED_MODES: PersistedCreateMode[] = ['look', 'poster', 'moodboard'];
+const VALID_PERSISTED_MODES: PersistedCreateMode[] = ['look', 'poster'];
 
 const DEFAULT_CREATE_MODE: PersistedCreateMode = 'look';
 

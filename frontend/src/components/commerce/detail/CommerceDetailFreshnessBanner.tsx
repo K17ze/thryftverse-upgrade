@@ -16,8 +16,9 @@
  */
 
 import React from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space, Radius } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
@@ -54,7 +55,12 @@ export function CommerceDetailFreshnessBanner({
         accessibilityRole="button"
         accessibilityLabel="Couldn't refresh. Tap to retry."
       >
-        <Ionicons name="refresh-circle-outline" size={14} color={colors.dangerText} />
+        <AppIcon
+          name="refresh-circle-outline"
+          size={IconSize.xs}
+          color={colors.dangerText}
+          decorative
+        />
         <View style={styles.textWrap}>
           <Text style={[styles.title, { color: colors.dangerText }]} numberOfLines={1}>
             Couldn't refresh
@@ -80,7 +86,12 @@ export function CommerceDetailFreshnessBanner({
             borderColor: colors.border },
         ]}
       >
-        <Ionicons name="sync-outline" size={14} color={colors.textSecondary} />
+        <AppIcon
+          name="sync-outline"
+          size={IconSize.xs}
+          color={colors.textSecondary}
+          decorative
+        />
         <View style={styles.textWrap}>
           <Text style={[styles.title, { color: colors.textSecondary }]} numberOfLines={1}>
             Updating
@@ -106,7 +117,12 @@ export function CommerceDetailFreshnessBanner({
             borderColor: colors.warningBorder },
         ]}
       >
-        <Ionicons name="time-outline" size={14} color={colors.warningText} />
+        <AppIcon
+          name="time-outline"
+          size={IconSize.xs}
+          color={colors.warningText}
+          decorative
+        />
         <View style={styles.textWrap}>
           <Text style={[styles.title, { color: colors.warningText }]} numberOfLines={1}>
             Reconnecting

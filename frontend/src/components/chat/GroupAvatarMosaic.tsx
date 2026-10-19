@@ -161,7 +161,7 @@ export function GroupAvatarMosaic({
             backgroundColor: colors.overlay,
             justifyContent: 'center',
             alignItems: 'center',
-            paddingHorizontal: 4,
+            paddingHorizontal: Space.xs,
           }}
         >
           <Text

@@ -65,7 +65,9 @@ Discriminated by `kind`:
 ### `VideoExportResult`
 
 `uri` (local file:// URI), `width`, `height`, `durationMs`, `sizeBytes`,
-`mimeType` (`'video/mp4'`).
+`mimeType` (`'video/mp4'`), plus optional `requestedBitrateKbps` /
+`measuredBitrateKbps` reporting the requested target and the produced rate
+(see **Bitrate** under *Honest limits*).
 
 ### `VideoExportError`
 
@@ -156,9 +158,24 @@ Transformer) both ship under `ios/` and `android/`:
   completion would need a foreground service (Android) / background task
   assertion (iOS) — deliberately out of scope; the caller's UI should treat
   exports as foreground-lifetime jobs.
-- **Bitrate**: `outputBitrateKbps` maps to preset tiers on iOS
-  (`AVAssetExportSession` has no per-bitrate control); Android honours it
-  through the Transformer pipeline where the encoder supports it.
+- **Bitrate**: `outputBitrateKbps` is a *target*, enforced with different
+  fidelity per platform. **Android** routes it into the encoder via
+  `DefaultEncoderFactory` → `VideoEncoderSettings.bitrate` on transcode and
+  compose — Media3 treats requested settings as best-effort (the hardware
+  encoder clamps to its supported range) and reports the produced rate back
+  through `ExportResult.averageVideoBitrate`. **iOS** runs on
+  `AVAssetExportSession`, which has no per-bitrate control (real
+  `kVTCompressionPropertyKey_AverageBitRate` would need an
+  AVAssetReader/Writer pipeline); the request selects the closest quality
+  tier — Low below ~1.2 Mbps, Medium below ~5 Mbps, Highest above — and
+  Apple's tiers may also constrain output dimensions when
+  `outputWidth`/`outputHeight` are unset. Both platforms report
+  `requestedBitrateKbps` + `measuredBitrateKbps` on the result (video-track
+  rate where the platform reports one, else the container average from the
+  verified file size and duration) so the caller sees what it actually got.
+  Non-positive/non-finite values are rejected as `invalid_input`; a set
+  bitrate always forces a re-encode path since remux cannot change a
+  stream's rate.
 - **Partial volume**: the contract carries `muteAudio` (bool). Partial
   volume/fades remain a backend-render concern.
 - **Reverse + audio**: audio is dropped on reversed exports on both

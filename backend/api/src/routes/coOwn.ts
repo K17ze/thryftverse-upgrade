@@ -29,6 +29,13 @@ import {
   resolveCoOwnSettlementRateContext,
   type CoOwnSettlementRateContext,
 } from '../lib/pricingEngine.js';
+import {
+  COOWN_CLAIM_PROVENANCE,
+  appraisalAgeDays,
+  isAppraisalValuedAtUsable,
+  resolveAuthenticityProjection,
+  resolveClaimProvenance,
+} from '../lib/coOwnClaimProvenance.js';
 
 // ── Local types ──
 
@@ -1389,8 +1396,9 @@ app.get('/co-own/corporate-actions/:actionId/votes', async (request) => {
     action_type: string;
     asset_id: string;
     record_date: string | null;
+    voting_deadline: string | null;
   }>(
-    `SELECT status, action_type, asset_id, record_date
+    `SELECT status, action_type, asset_id, record_date, voting_deadline
      FROM coown_corporate_actions
      WHERE id = $1`,
     [actionId]
@@ -1407,6 +1415,20 @@ app.get('/co-own/corporate-actions/:actionId/votes', async (request) => {
       reason = action.status === 'completed'
         ? 'This vote has closed'
         : `Voting is ${action.status}`;
+    } else if (action.voting_deadline != null) {
+      // Deadline honesty: an 'open' action whose voting_deadline has passed
+      // is closed for new votes. The client hides the ballot, but the server
+      // must be the authority — a client-side check cannot stop a stale or
+      // manipulated client from casting a late vote.
+      const deadlineMs = new Date(action.voting_deadline).getTime();
+      if (Number.isFinite(deadlineMs) && deadlineMs <= Date.now()) {
+        reason = 'The voting deadline has passed';
+      } else if (action.record_date != null) {
+        const recordDateMs = new Date(action.record_date).getTime();
+        if (Number.isFinite(recordDateMs) && recordDateMs > Date.now()) {
+          reason = 'Voting opens at the record date';
+        }
+      }
     } else if (action.record_date != null) {
       const recordDateMs = new Date(action.record_date).getTime();
       if (Number.isFinite(recordDateMs) && recordDateMs > Date.now()) {
@@ -1497,15 +1519,17 @@ app.post('/co-own/corporate-actions/:actionId/vote', async (request, reply) => {
   const { assetId, vote, rationale } = bodySchema.parse(request.body ?? {});
 
   // Verify the corporate action exists, belongs to the submitted asset, is a
-  // governance action, and is still open. record_date is fetched here so we
-  // can enforce record-date eligibility before reading holdings.
+  // governance action, and is still open. record_date and voting_deadline are
+  // fetched here so we can enforce record-date eligibility and the ballot
+  // deadline before reading holdings.
   const actionResult = await db.query<{
     status: string;
     action_type: string;
     asset_id: string;
     record_date: string | null;
+    voting_deadline: string | null;
   }>(
-    `SELECT status, action_type, asset_id, record_date
+    `SELECT status, action_type, asset_id, record_date, voting_deadline
      FROM coown_corporate_actions
      WHERE id = $1`,
     [actionId]
@@ -1534,6 +1558,19 @@ app.post('/co-own/corporate-actions/:actionId/vote', async (request, reply) => {
   if (action.status !== 'open') {
     reply.code(400);
     return { ok: false, error: 'Voting has closed for this action' };
+  }
+
+  // Deadline honesty: an 'open' action whose voting_deadline has passed is
+  // closed for new votes. Nothing auto-transitions the action's status at
+  // the deadline, so without this check a vote could be cast indefinitely
+  // after the ballot closed — the client's deadlinePassed gate is only a
+  // visual affordance, never the enforcement point.
+  if (action.voting_deadline != null) {
+    const deadlineMs = new Date(action.voting_deadline).getTime();
+    if (Number.isFinite(deadlineMs) && deadlineMs <= Date.now()) {
+      reply.code(400);
+      return { ok: false, error: 'Voting deadline has passed for this action' };
+    }
   }
 
   // B10: Apply the unified capability policy for vote. Vote is available in
@@ -2433,6 +2470,10 @@ app.post('/co-own/assets', async (request, reply) => {
     appraisalValueGbp: z.number().nonnegative().optional(),
     appraisalValuedAt: z.string().datetime().optional(),
     appraisalValuer: z.string().min(2).max(180).optional(),
+    // Document identity of the valuation the figure was filed against.
+    // Optional at issuance (the declaration is stamped issuer_reported
+    // regardless); required on the refresh path.
+    appraisalEvidenceRef: z.string().min(2).max(500).optional(),
     buyerProtection: z.boolean().optional(),
     buyerProtectionTermsUrl: z.string().url().optional(),
   });
@@ -2448,6 +2489,14 @@ app.post('/co-own/assets', async (request, reply) => {
       ok: false,
       error: 'Authenticity must be reviewed before it can be marked verified',
       code: 'AUTHENTICITY_REVIEW_REQUIRED',
+    };
+  }
+  if (payload.appraisalValuedAt !== undefined && !isAppraisalValuedAtUsable(payload.appraisalValuedAt)) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: 'appraisalValuedAt must be a parseable valuation date and cannot be in the future',
+      code: 'APPRAISAL_DATE_INVALID',
     };
   }
 
@@ -2562,12 +2611,15 @@ app.post('/co-own/assets', async (request, reply) => {
           appraisal_valuer,
           buyer_protection,
           buyer_protection_terms_url,
-          listing_tier
+          listing_tier,
+          appraisal_evidence_ref,
+          appraisal_provenance,
+          custody_insurance_provenance
         )
         VALUES (
           $1, $2, $3, $4, $5, $6, $6, $7, $8, $9, $10, 0, 0, 0, TRUE,
           $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28,
-          'preview'
+          'preview', $29, $30, $31
         )
         RETURNING
           id,
@@ -2617,6 +2669,12 @@ app.post('/co-own/assets', async (request, reply) => {
         payload.appraisalValuer ?? null,
         payload.buyerProtection ?? false,
         payload.buyerProtectionTermsUrl ?? null,
+        payload.appraisalEvidenceRef ?? null,
+        // Issuance-time claims are issuer declarations. They are persisted
+        // with an honest provenance class and can only be upgraded to
+        // independently_verified through the reviewer path — never here.
+        payload.appraisalValueGbp != null ? COOWN_CLAIM_PROVENANCE.issuerReported : null,
+        payload.custodyInsured === true ? COOWN_CLAIM_PROVENANCE.issuerReported : null,
       ]
     );
 
@@ -3066,6 +3124,10 @@ app.get('/co-own/assets/:assetId/orderbook', async (request, reply) => {
 
   const { assetId } = paramsSchema.parse(request.params);
   const { limit, bidLimit, askLimit } = querySchema.parse(request.query);
+  // Public route with optional auth — when the viewer is authenticated,
+  // their resting orders are marked per price level (ownUnits/ownOrderCount)
+  // so the ticket can highlight "mine" in the book.
+  const viewerUserId = request.authUser?.userId ?? null;
 
   const assetExists = await db.query('SELECT id FROM coOwn_assets WHERE id = $1 LIMIT 1', [assetId]);
   if (!assetExists.rowCount) {
@@ -3075,6 +3137,7 @@ app.get('/co-own/assets/:assetId/orderbook', async (request, reply) => {
 
   const client = await db.connect();
   let result: { rows: { side: 'buy' | 'sell'; unit_price_gbp: string; units: string; order_count: string }[] };
+  let ownLevels = new Map<string, { units: number; orderCount: number }>();
   let sequencing: { snapshot_sequence: string; event_sequence: string; last_execution_timestamp: string | null } | undefined;
   try {
     await client.query('BEGIN');
@@ -3128,6 +3191,40 @@ app.get('/co-own/assets/:assetId/orderbook', async (request, reply) => {
       [assetId, askLimit ?? limit]
     );
 
+    // Viewer's own resting liquidity per price level — same live-order
+    // predicate as the book itself, scoped to user_id. Runs inside the
+    // snapshot transaction so the marks match the aggregated levels.
+    if (viewerUserId) {
+      const ownRows = await client.query<{
+        side: 'buy' | 'sell';
+        unit_price_gbp: string;
+        units: string;
+        order_count: string;
+      }>(
+        `
+          SELECT
+            side,
+            unit_price_gbp::text,
+            SUM(remaining_units)::text AS units,
+            COUNT(*)::text AS order_count
+          FROM coOwn_orders
+          WHERE asset_id = $1
+            AND user_id = $2
+            AND status IN ('open', 'partially_filled')
+            AND remaining_units > 0
+            AND (expires_at IS NULL OR expires_at > NOW())
+          GROUP BY side, unit_price_gbp
+        `,
+        [assetId, viewerUserId]
+      );
+      ownLevels = new Map(
+        ownRows.rows.map((row) => [
+          `${row.side}|${Number(row.unit_price_gbp)}`,
+          { units: Number(row.units), orderCount: Number(row.order_count) },
+        ])
+      );
+    }
+
     const sequencingResult = await client.query<{
       snapshot_sequence: string;
       event_sequence: string;
@@ -3159,6 +3256,40 @@ app.get('/co-own/assets/:assetId/orderbook', async (request, reply) => {
   }
   const haltState = await getOnezeMintBurnHaltState();
 
+  const mapLevel = (row: { side: 'buy' | 'sell'; unit_price_gbp: string; units: string; order_count: string }) => {
+    const own = ownLevels.get(`${row.side}|${Number(row.unit_price_gbp)}`);
+    return {
+      side: row.side,
+      unitPriceGbp: Number(row.unit_price_gbp),
+      unitPriceGbpStr: formatGbp(row.unit_price_gbp),
+      units: Number(row.units),
+      orderCount: Number(row.order_count),
+      // The viewer's own resting liquidity at this level (0 for guests
+      // and for levels where they hold no orders — never absent).
+      ownUnits: own?.units ?? 0,
+      ownOrderCount: own?.orderCount ?? 0,
+    };
+  };
+
+  const bids = result.rows.filter((row) => row.side === 'buy').map(mapLevel);
+  const asks = result.rows.filter((row) => row.side === 'sell').map(mapLevel);
+
+  // Top-of-book spread — the same derivation /depth serves, so the two
+  // market-data surfaces never disagree on the quote. Null sides when a
+  // side of the book is empty (crossed books are impossible: the matching
+  // engine settles any overlap immediately).
+  const bestBidGbp = bids.length > 0 ? bids[0].unitPriceGbp : null;
+  const bestAskGbp = asks.length > 0 ? asks[0].unitPriceGbp : null;
+  const spread =
+    bestBidGbp !== null && bestAskGbp !== null
+      ? {
+          bestBidGbp,
+          bestAskGbp,
+          spreadGbp: Number((bestAskGbp - bestBidGbp).toFixed(4)),
+          midPriceGbp: Number(((bestBidGbp + bestAskGbp) / 2).toFixed(4)),
+        }
+      : { bestBidGbp, bestAskGbp, spreadGbp: null, midPriceGbp: null };
+
   return {
     ok: true,
     snapshotSequence: Number(sequencing?.snapshot_sequence ?? 0),
@@ -3169,24 +3300,9 @@ app.get('/co-own/assets/:assetId/orderbook', async (request, reply) => {
     lastExecutionTimestamp: sequencing?.last_execution_timestamp ?? null,
     stalenessThresholdSeconds: 15,
     reconciliationState: haltState.halted ? 'reconciling' : 'reconciled',
-    bids: result.rows
-      .filter((row) => row.side === 'buy')
-      .map((row) => ({
-        side: row.side,
-        unitPriceGbp: Number(row.unit_price_gbp),
-        unitPriceGbpStr: formatGbp(row.unit_price_gbp),
-        units: Number(row.units),
-        orderCount: Number(row.order_count),
-      })),
-    asks: result.rows
-      .filter((row) => row.side === 'sell')
-      .map((row) => ({
-        side: row.side,
-        unitPriceGbp: Number(row.unit_price_gbp),
-        unitPriceGbpStr: formatGbp(row.unit_price_gbp),
-        units: Number(row.units),
-        orderCount: Number(row.order_count),
-      })),
+    spread,
+    bids,
+    asks,
     depthLimits: {
       bid: bidLimit ?? limit,
       ask: askLimit ?? limit,
@@ -6048,7 +6164,16 @@ app.post('/co-own/buyout-offers/:offerId/accept', async (request, reply) => {
         ON CONFLICT (offer_id, holder_user_id)
         DO UPDATE
           SET
-            units = EXCLUDED.units,
+            -- Ledger honesty: each accept call transfers acceptedUnits
+            -- via applyCoOwnTransfer and accumulates offer.accepted_units.
+            -- The acceptance row must therefore accumulate too — overwriting
+            -- units would understate the holder's total committed units on
+            -- a second acceptance (transferred 3+2 but row says 2).
+            units = CASE
+              WHEN coOwn_buyout_acceptances.status = 'accepted'
+                THEN coOwn_buyout_acceptances.units + EXCLUDED.units
+              ELSE EXCLUDED.units
+            END,
             status = EXCLUDED.status,
             responded_at = NOW(),
             metadata = coOwn_buyout_acceptances.metadata || EXCLUDED.metadata
@@ -6336,6 +6461,13 @@ app.get('/co-own/assets/:assetId', async (request, reply) => {
     appraisal_value_gbp: string | number | null;
     appraisal_valued_at: string | null;
     appraisal_valuer: string | null;
+    appraisal_evidence_ref: string | null;
+    appraisal_provenance: string | null;
+    appraisal_reviewed_by: string | null;
+    appraisal_reviewed_at: string | null;
+    custody_insurance_provenance: string | null;
+    custody_insurance_reviewed_by: string | null;
+    custody_insurance_reviewed_at: string | null;
     buyer_protection: boolean;
     buyer_protection_terms_url: string | null;
     listing_tier: 'preview' | 'listed' | 'badged' | 'delisted';
@@ -6397,13 +6529,9 @@ app.get('/co-own/assets/:assetId', async (request, reply) => {
     [assetId]
   );
 
-  let appraisalStaleDays: number | null = null;
-  if (row.appraisal_valued_at) {
-    const valuedAt = new Date(row.appraisal_valued_at).getTime();
-    if (Number.isFinite(valuedAt)) {
-      appraisalStaleDays = Math.max(0, Math.floor((Date.now() - valuedAt) / (24 * 60 * 60 * 1000)));
-    }
-  }
+  // Freshness derives from the *actual* valuation date, never from when the
+  // issuer filed it — that distinction is the entire point of the R8 fix.
+  const appraisalStaleDays = appraisalAgeDays(row.appraisal_valued_at);
 
   const marketAuditResult = await db.query<{
     id: number;
@@ -6757,7 +6885,19 @@ app.get('/co-own/assets/:assetId', async (request, reply) => {
       custodyInsurer: row.custody_insurer,
       custodyPolicyRef: row.custody_policy_ref,
       custodyCoverageGbp: row.custody_coverage_gbp == null ? null : Number(row.custody_coverage_gbp),
-      authenticityStatus: row.authenticity_status,
+      // Provenance honesty: an insured declaration is issuer-reported until a
+      // platform reviewer verifies it — it must never project as a verified
+      // badge on the strength of the issuer's word alone.
+      custodyInsuranceProvenance: resolveClaimProvenance(
+        row.custody_insurance_provenance,
+        row.custody_insured === true
+      ),
+      custodyInsuranceReviewedBy: row.custody_insurance_reviewed_by,
+      custodyInsuranceReviewedAt: row.custody_insurance_reviewed_at,
+      authenticityStatus: resolveAuthenticityProjection(
+        row.authenticity_status,
+        row.authenticity_verified_at
+      ),
       authenticityMethod: row.authenticity_method,
       authenticityVerifiedAt: row.authenticity_verified_at,
       provenance: row.provenance,
@@ -6765,6 +6905,13 @@ app.get('/co-own/assets/:assetId', async (request, reply) => {
       appraisalValueGbp: row.appraisal_value_gbp == null ? null : Number(row.appraisal_value_gbp),
       appraisalValuedAt: row.appraisal_valued_at,
       appraisalValuer: row.appraisal_valuer,
+      appraisalEvidenceRef: row.appraisal_evidence_ref,
+      appraisalProvenance: resolveClaimProvenance(
+        row.appraisal_provenance,
+        row.appraisal_value_gbp != null
+      ),
+      appraisalReviewedBy: row.appraisal_reviewed_by,
+      appraisalReviewedAt: row.appraisal_reviewed_at,
       appraisalStaleDays,
       buyerProtection: row.buyer_protection,
       buyerProtectionTermsUrl: row.buyer_protection_terms_url,
@@ -7308,9 +7455,19 @@ app.post('/co-own/assets/:assetId/promote', async (request, reply) => {
   return { ok: true, listingTier: 'listed' };
 });
 
-// POST /co-own/assets/:assetId/trust/refresh-appraisal — the issuer records
-// a fresh third-party appraisal. The new valuation replaces the dossier
-// figures; the change is trust-audited verbatim.
+// POST /co-own/assets/:assetId/trust/refresh-appraisal — the issuer files a
+// third-party appraisal. The valuation the issuer *declares* replaces the
+// dossier figures; the change is trust-audited verbatim.
+//
+// R8 provenance contract: the issuer must supply the actual valuation date
+// (appraisalValuedAt) and the evidence document identity
+// (appraisalEvidenceRef) — this endpoint used to stamp appraisal_valued_at =
+// NOW(), which let an issuer refresh the *age* of a historical third-party
+// valuation without touching the valuation itself. updated_at still records
+// when the filing reached us; appraisal_valued_at records when the valuer
+// dated the work. Every issuer filing lands as issuer_reported; only the
+// reviewer path (trust/review-claim) can mark it independently_verified, so
+// a re-filed appraisal also resets any prior verification.
 app.post('/co-own/assets/:assetId/trust/refresh-appraisal', async (request, reply) => {
   if (!request.authUser) {
     reply.code(401);
@@ -7321,9 +7478,39 @@ app.post('/co-own/assets/:assetId/trust/refresh-appraisal', async (request, repl
     .object({
       appraisalValueGbp: z.number().nonnegative().max(100_000_000),
       appraisalValuer: z.string().min(2).max(180),
+      appraisalValuedAt: z.string().datetime().optional(),
+      appraisalEvidenceRef: z.string().min(2).max(500).optional(),
       appraisalNotes: z.string().max(4000).optional(),
     })
     .parse(request.body);
+
+  // The filing must carry the valuation's real date and the evidence it was
+  // filed against — a figure without a dated, identified document is exactly
+  // the staleness laundering this route used to permit.
+  if (!body.appraisalValuedAt) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: 'appraisalValuedAt — the actual valuation date — is required',
+      code: 'APPRAISAL_DATE_REQUIRED',
+    };
+  }
+  if (!isAppraisalValuedAtUsable(body.appraisalValuedAt)) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: 'appraisalValuedAt must be a real valuation date, not a future one',
+      code: 'APPRAISAL_DATE_INVALID',
+    };
+  }
+  if (!body.appraisalEvidenceRef) {
+    reply.code(400);
+    return {
+      ok: false,
+      error: 'appraisalEvidenceRef — the valuation document reference — is required',
+      code: 'APPRAISAL_EVIDENCE_REQUIRED',
+    };
+  }
 
   const assetResult = await db.query<{ issuer_id: string }>(
     `SELECT issuer_id FROM coOwn_assets WHERE id = $1 LIMIT 1`,
@@ -7340,6 +7527,7 @@ app.post('/co-own/assets/:assetId/trust/refresh-appraisal', async (request, repl
   }
 
   const refreshedAt = new Date().toISOString();
+  const filedValuedAt = new Date(body.appraisalValuedAt).toISOString();
   const client = await db.connect();
   try {
     await client.query('BEGIN');
@@ -7347,12 +7535,23 @@ app.post('/co-own/assets/:assetId/trust/refresh-appraisal', async (request, repl
       `
         UPDATE coOwn_assets
         SET appraisal_value_gbp = $2,
-            appraisal_valued_at = NOW(),
-            appraisal_valuer = $3,
+            appraisal_valued_at = $3,
+            appraisal_valuer = $4,
+            appraisal_evidence_ref = $5,
+            appraisal_provenance = $6,
+            appraisal_reviewed_by = NULL,
+            appraisal_reviewed_at = NULL,
             updated_at = NOW()
         WHERE id = $1
       `,
-      [assetId, roundTo(body.appraisalValueGbp, 2), body.appraisalValuer]
+      [
+        assetId,
+        roundTo(body.appraisalValueGbp, 2),
+        filedValuedAt,
+        body.appraisalValuer,
+        body.appraisalEvidenceRef,
+        COOWN_CLAIM_PROVENANCE.issuerReported,
+      ]
     );
     await client.query(
       `
@@ -7365,6 +7564,9 @@ app.post('/co-own/assets/:assetId/trust/refresh-appraisal', async (request, repl
         toJsonString({
           appraisalValueGbp: roundTo(body.appraisalValueGbp, 2),
           appraisalValuer: body.appraisalValuer,
+          appraisalValuedAt: filedValuedAt,
+          appraisalEvidenceRef: body.appraisalEvidenceRef,
+          provenance: COOWN_CLAIM_PROVENANCE.issuerReported,
           appraisalNotes: body.appraisalNotes ?? null,
         }),
       ]
@@ -7377,7 +7579,11 @@ app.post('/co-own/assets/:assetId/trust/refresh-appraisal', async (request, repl
       `,
       [
         assetId,
-        toJsonString({ appraisalValueGbp: roundTo(body.appraisalValueGbp, 2) }),
+        toJsonString({
+          appraisalValueGbp: roundTo(body.appraisalValueGbp, 2),
+          appraisalValuedAt: filedValuedAt,
+          provenance: COOWN_CLAIM_PROVENANCE.issuerReported,
+        }),
         request.authUser.userId,
       ]
     );
@@ -7391,7 +7597,168 @@ app.post('/co-own/assets/:assetId/trust/refresh-appraisal', async (request, repl
     client.release();
   }
 
-  return { ok: true, refreshedAt };
+  return {
+    ok: true,
+    refreshedAt,
+    appraisalValuedAt: filedValuedAt,
+    provenance: COOWN_CLAIM_PROVENANCE.issuerReported,
+  };
+});
+
+// POST /co-own/assets/:assetId/trust/review-claim — a platform reviewer
+// marks an issuer-filed claim (appraisal or custody insurance) as
+// independently verified, or rejects it back to issuer_reported. This is the
+// ONLY write path to 'independently_verified': issuers cannot self-verify,
+// and a reviewer who is also the asset's issuer is not independent — the
+// independence guard is the point of the class.
+app.post('/co-own/assets/:assetId/trust/review-claim', async (request, reply) => {
+  if (!request.authUser) {
+    reply.code(401);
+    return { ok: false, error: 'Authentication required' };
+  }
+  if (request.authUser.role !== 'admin') {
+    reply.code(403);
+    return {
+      ok: false,
+      error: 'Only platform reviewers can verify a trust claim',
+      code: 'REVIEWER_ONLY',
+    };
+  }
+  const { assetId } = z.object({ assetId: z.string().min(2).max(128) }).parse(request.params);
+  const body = z
+    .object({
+      claim: z.enum(['appraisal', 'custody_insurance']),
+      verdict: z.enum(['verified', 'rejected']),
+      notes: z.string().max(4000).optional(),
+    })
+    .parse(request.body);
+
+  const assetResult = await db.query<{
+    issuer_id: string;
+    appraisal_value_gbp: string | number | null;
+    custody_insured: boolean;
+  }>(
+    `SELECT issuer_id, appraisal_value_gbp, custody_insured
+     FROM coOwn_assets WHERE id = $1 LIMIT 1`,
+    [assetId]
+  );
+  const asset = assetResult.rows[0];
+  if (!asset) {
+    reply.code(404);
+    return { ok: false, error: 'Asset not found' };
+  }
+  // Independence: the reviewer must not be the issuer whose claim is under
+  // review — an issuer wearing an admin hat still cannot self-verify.
+  if (asset.issuer_id === request.authUser.userId) {
+    reply.code(403);
+    return {
+      ok: false,
+      error: 'The reviewer must be independent of the issuer',
+      code: 'REVIEWER_NOT_INDEPENDENT',
+    };
+  }
+  const claimPresent =
+    body.claim === 'appraisal'
+      ? asset.appraisal_value_gbp != null
+      : asset.custody_insured === true;
+  if (!claimPresent) {
+    reply.code(409);
+    return {
+      ok: false,
+      error: 'There is no issuer-filed claim to review',
+      code: 'CLAIM_ABSENT',
+    };
+  }
+
+  const verified = body.verdict === 'verified';
+  const provenance = verified
+    ? COOWN_CLAIM_PROVENANCE.independentlyVerified
+    : COOWN_CLAIM_PROVENANCE.issuerReported;
+
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    // Claim-presence guard on the UPDATE itself: a concurrent re-file/removal
+    // landing between the presence check and this statement must not inherit
+    // the verdict. rowCount 0 → 409, never a silent stamp.
+    const claimGuard =
+      body.claim === 'appraisal'
+        ? 'AND appraisal_value_gbp IS NOT NULL'
+        : 'AND custody_insured = TRUE';
+    const reviewUpdate =
+      body.claim === 'appraisal'
+        ? await client.query(
+            `
+              UPDATE coOwn_assets
+              SET appraisal_provenance = $2,
+                  appraisal_reviewed_by = $3,
+                  appraisal_reviewed_at = NOW(),
+                  updated_at = NOW()
+              WHERE id = $1 ${claimGuard}
+            `,
+            [assetId, provenance, request.authUser.userId]
+          )
+        : await client.query(
+            `
+              UPDATE coOwn_assets
+              SET custody_insurance_provenance = $2,
+                  custody_insurance_reviewed_by = $3,
+                  custody_insurance_reviewed_at = NOW(),
+                  updated_at = NOW()
+              WHERE id = $1 ${claimGuard}
+            `,
+            [assetId, provenance, request.authUser.userId]
+          );
+    if (reviewUpdate.rowCount === 0) {
+      await client.query('ROLLBACK');
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'The claim under review changed during review — re-read and retry',
+        code: 'CLAIM_CHANGED',
+      };
+    }
+    await client.query(
+      `
+        INSERT INTO coown_asset_trust_events (asset_id, event_type, changed_by, new_payload)
+        VALUES ($1, 'claim_reviewed', $2, $3::jsonb)
+      `,
+      [
+        assetId,
+        request.authUser.userId,
+        toJsonString({
+          claim: body.claim,
+          verdict: body.verdict,
+          provenance,
+          notes: body.notes ?? null,
+        }),
+      ]
+    );
+    // A verification verdict is public-interest disclosure: buyers must be
+    // able to see when a claim gained — or lost — its verified tier.
+    await client.query(
+      `
+        INSERT INTO coown_market_audit_events (
+          asset_id, event_type, event_payload, visibility, created_by
+        ) VALUES ($1, 'claim_reviewed', $2::jsonb, 'public', $3)
+      `,
+      [
+        assetId,
+        toJsonString({ claim: body.claim, verdict: body.verdict, provenance }),
+        request.authUser.userId,
+      ]
+    );
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    app.log.error({ err, assetId }, 'POST /co-own review-claim failed');
+    reply.code(500);
+    return { ok: false, error: 'Failed to review claim' };
+  } finally {
+    client.release();
+  }
+
+  return { ok: true, claim: body.claim, verdict: body.verdict, provenance };
 });
 
 // POST /co-own/assets/:assetId/verification-demand — a unit holder demands
@@ -7507,7 +7874,10 @@ app.post('/co-own/assets/:assetId/verification-demand', async (request, reply) =
       body: `A unit holder requested ${body.demandType} verification for ${asset.title}. Respond by the deadline to avoid recourse.`,
       eventType: 'coown_verification_demanded',
       payload: { assetId, demandId: demand.id, demandType: body.demandType },
-      route: { screen: 'AssetDetail', params: { assetId } },
+      // The seller's response form — the action surface for the demand, not
+      // the asset shell. demand.id is int8 (node-pg surfaces it as a string);
+      // the client route contract requires a numeric demandId.
+      route: { screen: 'VerificationResponse', params: { assetId, demandId: Number(demand.id) } },
       metadata: { source: 'verification_demand_create_route' },
     });
   } catch (error) {

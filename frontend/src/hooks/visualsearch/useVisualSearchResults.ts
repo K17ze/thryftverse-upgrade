@@ -10,6 +10,7 @@ import type {
   VisualSearchFacetCounts,
   VisualSearchFilterPayload,
   VisualSearchRegion } from '../../components/visualsearch/visualSearchTypes';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Params {
   imageUri: string | null;
@@ -31,6 +32,7 @@ interface Params {
 // crop/filter/refresh can never be overwritten by a stale response, and falls
 // back to client-side filtering of cached listings on failure.
 export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCachedListings, onRetrievalGuides }: Params) {
+  const { t } = useAppTranslation('visualSearch');
   const [status, setStatus] = useState<ResultStatus>('idle');
   const [results, setResults] = useState<Listing[]>([]);
   const [facetCounts, setFacetCounts] = useState<VisualSearchFacetCounts>(null);
@@ -157,7 +159,7 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
         setResults(cached);
         setVisualMatching(false);
         setSimilarityMethod('filter_only');
-        setResultNote('Showing matches from your filters (offline).');
+        setResultNote(t('results.noteOfflineCache'));
         setStatus('offline');
       } else {
         setStatus('error');
@@ -225,14 +227,14 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     setQueryScope(itemsFromCache ? undefined : apiResult.retrievalMeta?.queryScope);
     setResultNote(
       itemsFromCache
-        ? 'Showing matches from your category, brand, and description filters.'
+        ? t('results.noteFilterCache')
         : apiResult.note
     );
     // Any cache substitution means the visible results are saved-data
     // matches, not the retrieval the API reported — the 'partial' banner
     // ("Some results from your saved data") is the honest state for them.
     setStatus(items.length > 0 ? (itemsFromCache ? 'partial' : 'populated') : 'empty');
-  }, [imageUri, buildFilterPayload, filterCachedListings, readImageAsBase64, onRetrievalGuides]);
+  }, [imageUri, buildFilterPayload, filterCachedListings, readImageAsBase64, onRetrievalGuides, t]);
 
   const handleRefresh = useCallback(async () => {
     if (!imageUri) return;
@@ -337,8 +339,8 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     const total = embeddingRanking.candidateCount;
     if (typeof total !== 'number' || total <= 0) return undefined;
     const scored = Math.max(0, embeddingRanking.scoredCandidates);
-    return `${scored} of ${total} items scored by visual match`;
-  }, [embeddingRanking]);
+    return t('results.coverage', { scored, total, count: total });
+  }, [embeddingRanking, t]);
 
   // ── Quiet provenance line (O27) ───────────────────────────────────────
   // The pool-level similarityMethod claims the strongest leg that scored
@@ -352,12 +354,10 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
     if (!poolIsVisual) return undefined;
     const parts: string[] = [];
     if (similarityMethod === 'media_embedding' && matchMethodBreakdown.heuristic > 0) {
-      const n = matchMethodBreakdown.heuristic;
-      parts.push(`${n} item${n === 1 ? '' : 's'} by colour-match estimate`);
+      parts.push(t('results.provenanceHeuristic', { count: matchMethodBreakdown.heuristic }));
     }
     if (matchMethodBreakdown.filterOnly > 0) {
-      const n = matchMethodBreakdown.filterOnly;
-      parts.push(`${n} item${n === 1 ? '' : 's'} matched on filters only`);
+      parts.push(t('results.provenanceFilterOnly', { count: matchMethodBreakdown.filterOnly }));
     }
     // W26-G: on a multi-object request an item's best score can come from
     // a non-primary framed object — that attribution is per-item truth
@@ -370,11 +370,11 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
         0,
       );
       if (secondary > 0) {
-        parts.push(`${secondary} item${secondary === 1 ? '' : 's'} matched a secondary framed object`);
+        parts.push(t('results.provenanceSecondary', { count: secondary }));
       }
     }
     return parts.length > 0 ? parts.join(' · ') : undefined;
-  }, [similarityMethod, matchMethodBreakdown, objectIndexById, results]);
+  }, [similarityMethod, matchMethodBreakdown, objectIndexById, results, t]);
 
   // ── Honest integrated note ────────────────────────────────────────────
   // Labels the matching method truthfully. Never claims AI/ML when the
@@ -384,8 +384,8 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
       // R24: only claim region scoping when the backend confirmed the crop
       // ran — a degenerate region falls back to whole-image scoring.
       return queryScope === 'region'
-        ? 'Results matched by colour similarity within the framed area (heuristic, not AI).'
-        : 'Results matched by colour similarity (heuristic, not AI).';
+        ? t('results.noteHeuristicRegion')
+        : t('results.noteHeuristic');
     }
     if (similarityMethod === 'media_embedding') {
       // O27: 'media_embedding' is a ≥1-item pool claim. When the coverage
@@ -395,16 +395,16 @@ export function useVisualSearchResults({ imageUri, buildFilterPayload, filterCac
       // heuristic score — otherwise the safe wording stands.
       if (coverageText) {
         return matchMethodBreakdown.heuristic > 0
-          ? 'Results matched by image embeddings blended with colour similarity.'
-          : 'Results matched by image embeddings.';
+          ? t('results.noteEmbeddingBlend')
+          : t('results.noteEmbedding');
       }
       return resultNote;
     }
     if (similarityMethod === 'filter_only') {
-      return resultNote ?? 'Results matched by category, brand & description.';
+      return resultNote ?? t('results.noteFilterOnly');
     }
     return resultNote;
-  }, [similarityMethod, resultNote, queryScope, coverageText, matchMethodBreakdown]);
+  }, [similarityMethod, resultNote, queryScope, coverageText, matchMethodBreakdown, t]);
 
   return {
     status,

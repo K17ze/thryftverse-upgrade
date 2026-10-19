@@ -10,16 +10,18 @@ import {
   GestureResponderEvent } from 'react-native';
 import { Camera, type CameraRef, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as MediaLibrary from 'expo-media-library/legacy';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Typography, Radius, Space, Stroke} from '../theme/designTokens';
+import { IconSize } from '../theme/iconTokens';
+import { AppIcon } from './common/AppIcon';
+import { Typography, Radius, Space, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useToast } from '../context/ToastContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Motion } from '../theme/motionTokens';
 import { Linking } from 'react-native';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 const SHUTTER_SIZE = 80;
 const SHUTTER_INNER = 64;
@@ -37,6 +39,7 @@ export default function VisualSearchCamera({
   onClose,
   onSavedSearches }: VisualSearchCameraProps) {
   const { show } = useToast();
+  const { t } = useAppTranslation('visualSearch');
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
   const haptic = useHaptic();
@@ -76,11 +79,11 @@ export default function VisualSearchCamera({
       .catch(() => {
         if (!cancelled) {
           setPermissionStatus('denied');
-          show('Camera permission is required for visual search', 'error');
+          show(t('camera.permissionToast'), 'error');
         }
       });
     return () => { cancelled = true; };
-  }, [hasPermission, requestPermission, show]);
+  }, [hasPermission, requestPermission, show, t]);
 
   // Load the most recent gallery thumbnail for the bottom-left shortcut (Google Lens pattern).
   React.useEffect(() => {
@@ -129,7 +132,7 @@ export default function VisualSearchCamera({
       haptic.medium();
       onPhotoCapture(`file://${filePath}`);
     } catch {
-      show('Failed to capture photo', 'error');
+      show(t('camera.captureFailed'), 'error');
     } finally {
       setIsCapturing(false);
     }
@@ -177,10 +180,16 @@ export default function VisualSearchCamera({
 
   const handleOpenSettings = () => Linking.openSettings();
 
+  // Bottom-bar chrome geometry: the bar's paddingBottom doubles as its
+  // clearance over the system gesture inset. The mode pill parks one gap
+  // above the shutter's top edge (paddingBottom + shutter height).
+  const bottomBarPad = Math.max(insets.bottom, 16) + 16;
+  const modePillBottom = bottomBarPad + SHUTTER_SIZE + Space.sm;
+
   if (permissionStatus === 'loading') {
     return (
       <View style={styles.permissionOverlay}>
-        <ActivityIndicator size="large" color={colors.scrimTextPrimary} />
+        <ActivityIndicator size="large" color={colors.textPrimary} />
       </View>
     );
   }
@@ -189,28 +198,28 @@ export default function VisualSearchCamera({
     return (
       <View style={styles.permissionOverlay}>
         <View style={styles.permissionContent}>
-          <Ionicons name="camera-outline" size={48} color={colors.scrimTextPrimary} />
-          <Text style={styles.permissionTitle} accessibilityRole="header">Camera access needed</Text>
+          <AppIcon name="camera-outline" size={IconSize.display} color={colors.textSecondary} accessible={false} />
+          <Text style={styles.permissionTitle} accessibilityRole="header">{t('camera.permissionTitle')}</Text>
           <Text style={styles.permissionText}>
-            Enable camera permission in Settings to search with a photo.
+            {t('camera.permissionBody')}
           </Text>
           <Pressable
             style={styles.permissionBtn}
             onPress={handleOpenSettings}
             accessibilityRole="button"
-            accessibilityLabel="Open device settings"
-            accessibilityHint="Opens settings so you can allow camera access"
+            accessibilityLabel={t('camera.openSettingsA11y')}
+            accessibilityHint={t('camera.openSettingsHint')}
           >
-            <Text style={styles.permissionBtnText}>Open Settings</Text>
+            <Text style={styles.permissionBtnText}>{t('camera.openSettings')}</Text>
           </Pressable>
           <Pressable
             style={styles.permissionSecondaryBtn}
             onPress={onGallery}
             accessibilityRole="button"
-            accessibilityLabel="Use gallery instead"
-            accessibilityHint="Choose a photo from your gallery to search with"
+            accessibilityLabel={t('camera.useGalleryA11y')}
+            accessibilityHint={t('camera.galleryHint')}
           >
-            <Text style={styles.permissionSecondaryBtnText}>Use Gallery</Text>
+            <Text style={styles.permissionSecondaryBtnText}>{t('camera.useGallery')}</Text>
           </Pressable>
         </View>
       </View>
@@ -221,19 +230,19 @@ export default function VisualSearchCamera({
     return (
       <View style={styles.permissionOverlay}>
         <View style={styles.permissionContent}>
-          <Ionicons name="camera-outline" size={48} color={colors.scrimTextPrimary} />
-          <Text style={styles.permissionTitle} accessibilityRole="header">No camera available</Text>
+          <AppIcon name="camera-outline" size={IconSize.display} color={colors.textSecondary} accessible={false} />
+          <Text style={styles.permissionTitle} accessibilityRole="header">{t('camera.noCameraTitle')}</Text>
           <Text style={styles.permissionText}>
-            A camera could not be found on this device.
+            {t('camera.noCameraBody')}
           </Text>
           <Pressable
             style={styles.permissionBtn}
             onPress={onGallery}
             accessibilityRole="button"
-            accessibilityLabel="Choose from gallery"
-            accessibilityHint="Choose a photo from your gallery to search with"
+            accessibilityLabel={t('camera.chooseGalleryA11y')}
+            accessibilityHint={t('camera.galleryHint')}
           >
-            <Text style={styles.permissionBtnText}>Choose from Gallery</Text>
+            <Text style={styles.permissionBtnText}>{t('camera.chooseGallery')}</Text>
           </Pressable>
         </View>
       </View>
@@ -243,7 +252,7 @@ export default function VisualSearchCamera({
   return (
     <View style={StyleSheet.absoluteFill}>
       {/* Full-screen camera feed with tap-to-focus */}
-      <Pressable style={StyleSheet.absoluteFill} onPress={handleTapFocus} accessibilityRole="button" accessibilityLabel="Tap Focus">
+      <Pressable style={StyleSheet.absoluteFill} onPress={handleTapFocus} accessibilityRole="button" accessibilityLabel={t('camera.tapFocus')}>
         <Camera
           ref={cameraRef}
           style={StyleSheet.absoluteFill}
@@ -275,62 +284,62 @@ export default function VisualSearchCamera({
         <Pressable
           style={styles.topIconBtn}
           onPress={onClose}
-          hitSlop={12}
-          accessibilityLabel="Close visual search"
-          accessibilityHint="Closes the camera and returns to the previous screen"
+          hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
+          accessibilityLabel={t('camera.close')}
+          accessibilityHint={t('camera.closeHint')}
           accessibilityRole="button"
         >
-          <Ionicons name="close" size={26} color={colors.scrimTextPrimary} style={styles.topIcon} />
+          <AppIcon name="close" size={IconSize.lg} color={colors.scrimTextPrimary} glyphStyle={styles.topIcon} accessible={false} />
         </Pressable>
 
         <View style={styles.topRightControls}>
           <Pressable
             style={styles.topIconBtn}
             onPress={onSavedSearches}
-            hitSlop={12}
-            accessibilityLabel="Saved visual searches"
-            accessibilityHint="View your saved visual searches"
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
+            accessibilityLabel={t('camera.savedSearches')}
+            accessibilityHint={t('camera.savedSearchesHint')}
             accessibilityRole="button"
           >
-            <Ionicons name="time-outline" size={24} color={colors.scrimTextPrimary} style={styles.topIcon} />
+            <AppIcon name="time-outline" size={IconSize.lg} color={colors.scrimTextPrimary} glyphStyle={styles.topIcon} accessible={false} />
           </Pressable>
           <Pressable
             style={styles.topIconBtn}
             onPress={toggleFlash}
-            hitSlop={12}
-            accessibilityLabel={flash === 'on' ? 'Flash on' : 'Flash off'}
-            accessibilityHint="Toggles the camera flash on or off"
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
+            accessibilityLabel={flash === 'on' ? t('camera.flashOn') : t('camera.flashOff')}
+            accessibilityHint={t('camera.flashHint')}
             accessibilityRole="switch"
             accessibilityState={{ checked: flash === 'on' }}
           >
-            <Ionicons name={flash === 'on' ? 'flash' : 'flash-off'} size={24} color={colors.scrimTextPrimary} style={styles.topIcon} />
+            <AppIcon name={flash === 'on' ? 'flash' : 'flash-off'} size={IconSize.lg} color={colors.scrimTextPrimary} glyphStyle={styles.topIcon} accessible={false} />
           </Pressable>
         </View>
       </View>
 
       {/* Bottom controls */}
-      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]} pointerEvents="box-none">
+      <View style={[styles.bottomBar, { paddingBottom: bottomBarPad }]} pointerEvents="box-none">
         <Pressable
           style={styles.galleryBtn}
           onPress={onGallery}
-          hitSlop={16}
-          accessibilityLabel="Choose a photo from gallery"
+          hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 16, right: 16 }}
+          accessibilityLabel={t('camera.choosePhoto')}
         accessibilityRole="image"
         >
           {lastImageUri ? (
             <Image source={{ uri: lastImageUri }} style={styles.galleryThumb} />
           ) : (
-            <Ionicons name="images-outline" size={24} color={colors.scrimTextPrimary} />
+            <AppIcon name="images-outline" size={IconSize.lg} color={colors.scrimTextPrimary} accessible={false} />
           )}
-          <Text style={styles.bottomLabel}>Gallery</Text>
+          <Text style={styles.bottomLabel}>{t('camera.gallery')}</Text>
         </Pressable>
 
         <Pressable
           onPress={handleShutterPress}
           hitSlop={24}
           disabled={isCapturing}
-          accessibilityLabel="Take photo"
-          accessibilityHint="Captures a photo to search with"
+          accessibilityLabel={t('camera.takePhoto')}
+          accessibilityHint={t('camera.takePhotoHint')}
           accessibilityRole="button"
           accessibilityState={{ busy: isCapturing }}
         >
@@ -342,18 +351,22 @@ export default function VisualSearchCamera({
         <Pressable
           style={styles.facingBtn}
           onPress={toggleFacing}
-          hitSlop={16}
-          accessibilityLabel="Switch camera"
+          hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 16, right: 16 }}
+          accessibilityLabel={t('camera.switchCamera')}
           accessibilityRole="button"
         >
-          <Ionicons name="camera-reverse-outline" size={24} color={colors.scrimTextPrimary} />
-          <Text style={styles.bottomLabel}>Flip</Text>
+          <AppIcon name="camera-reverse-outline" size={IconSize.lg} color={colors.scrimTextPrimary} accessible={false} />
+          <Text style={styles.bottomLabel}>{t('camera.flip')}</Text>
         </Pressable>
       </View>
 
-      {/* Mode indicator */}
-      <View style={styles.modePill} pointerEvents="none">
-        <Text style={styles.modeText}>Image</Text>
+      {/* Mode indicator — anchored just above the shutter's top edge
+          instead of a fixed bottom:120. The bar's height grows with the
+          bottom safe-area inset, so the fixed offset sat flush against
+          the ring at insets.bottom=24 and overlapped it by ~10pt at
+          insets.bottom=34 (the pill rendered on the capture button). */}
+      <View style={[styles.modePill, { bottom: modePillBottom }]} pointerEvents="none">
+        <Text style={styles.modeText}>{t('camera.modeImage')}</Text>
       </View>
     </View>
   );
@@ -368,16 +381,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   permissionContent: {
     alignItems: 'center',
     gap: Space.smMd,
-    paddingHorizontal: 40 },
+    paddingHorizontal: Space.xlXxl },
+  // Permission/init surfaces are standalone (the camera never mounts
+  // behind them), so they read from the surface text ramp — not the
+  // scrim tokens, which are white in both themes and disappear on
+  // colors.background in light mode (same grammar as PermissionState).
   permissionTitle: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.sectionTitle.size,
-    color: colors.scrimTextPrimary,
+    color: colors.textPrimary,
     marginTop: Space.sm },
   permissionText: {
     fontFamily: TypographyV2.sectionTitle.fontFamily,
     fontSize: TypographyV2.body.size,
-    color: colors.scrimTextSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: TypographyV2.body.lineHeight },
   permissionBtn: {
@@ -396,12 +413,12 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingVertical: Space.smMd,
     borderRadius: Radius.xxl,
     borderWidth: Stroke.standard,
-    borderColor: colors.scrimTextTertiary,
+    borderColor: colors.border,
     backgroundColor: 'transparent' },
   permissionSecondaryBtnText: {
     fontFamily: TypographyV2.body.fontFamily,
     fontSize: TypographyV2.body.size,
-    color: colors.scrimTextSecondary },
+    color: colors.textSecondary },
   focusReticle: {
     position: 'absolute',
     width: 60,
@@ -446,7 +463,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingTop: Space.md },
   galleryBtn: {
     alignItems: 'center',
-    gap: 6,
+    gap: Space.xsSm,
     width: 64 },
   galleryThumb: {
     width: 44,
@@ -457,7 +474,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.glassBorder },
   facingBtn: {
     alignItems: 'center',
-    gap: 6,
+    gap: Space.xsSm,
     width: 64 },
   bottomLabel: {
     fontFamily: TypographyV2.body.fontFamily,
@@ -481,7 +498,8 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     opacity: 0.5 },
   modePill: {
     position: 'absolute',
-    bottom: 120,
+    // bottom set inline — derived from the bar's paddingBottom + the
+    // shutter so the pill clears the ring at any safe-area inset.
     alignSelf: 'center',
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm,

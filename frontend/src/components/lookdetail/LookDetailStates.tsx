@@ -7,6 +7,7 @@ import { EmptyState } from '../EmptyState';
 import { LookDetailSkeleton } from '../skeletons/LookDetailSkeleton';
 import { LookDetailNavBar } from './LookDetailNavBar';
 import type { LookLoadError } from '../../hooks/lookdetail/useLookDetailData';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface LookDetailLoadingStateProps {
   onBack: () => void;
@@ -42,6 +43,7 @@ export interface LookDetailErrorStateProps {
 function LookDetailErrorStateImpl({ loadError, onRetry, onBack }: LookDetailErrorStateProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('looks');
 
   const canRetry = loadError?.kind === 'connection' || loadError?.kind === 'offline';
   const isMissing = loadError?.kind === 'missing' || loadError?.kind === 'not-found';
@@ -51,10 +53,10 @@ function LookDetailErrorStateImpl({ loadError, onRetry, onBack }: LookDetailErro
       ? 'trash' as const
       : 'offline' as const;
   const errorTitle = loadError?.kind === 'offline'
-    ? "You're offline"
+    ? t('detail.offlineTitle')
     : isMissing
-      ? 'This content is no longer available'
-      : "Couldn't load this look";
+      ? t('detail.unavailableTitle')
+      : t('detail.loadFailedTitle');
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -62,8 +64,8 @@ function LookDetailErrorStateImpl({ loadError, onRetry, onBack }: LookDetailErro
       <EmptyState
         icon={errorIcon}
         title={errorTitle}
-        subtitle={loadError?.message ?? 'This look may have been removed or is unavailable.'}
-        ctaLabel={canRetry ? 'Try again' : 'Back to Explore'}
+        subtitle={loadError?.message ?? t('detail.unavailableSubtitle')}
+        ctaLabel={canRetry ? t('detail.tryAgain') : t('detail.backToExplore')}
         onCtaPress={canRetry ? onRetry : onBack}
       />
     </SafeAreaView>

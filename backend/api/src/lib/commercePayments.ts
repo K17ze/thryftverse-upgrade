@@ -173,10 +173,58 @@ const RETRIABLE_STRIPE_PI_STATUSES = new Set([
 
 // ─── provider_submission_pending reconciler decision (P1) ───────────────────
 
+/**
+ * Why a provider lookup produced no authoritative outcome. Persisted on the
+ * intent's reconciliation audit trail so operators can see WHICH uncertainty
+ * the escalated intent is stuck on.
+ */
+export type StaleSubmissionHoldReason =
+  /** The provider lookup call errored/timed out — the submission may still
+   *  exist provider-side; nothing was learned. */
+  | 'provider_lookup_unavailable'
+  /** No deterministic client-side reference exists to query with. */
+  | 'no_provider_reference'
+  /** The provider answered but reported a status we do not map. */
+  | 'unmapped_provider_status';
+
 export type StaleSubmissionDecision =
   | { action: 'settle'; finalStatus: 'succeeded' | 'failed' | 'cancelled' }
   | { action: 'recover'; status: 'requires_confirmation' | 'processing' | 'requires_payment_method' }
-  | { action: 'fail' };
+  | {
+      action: 'retry';
+      reason: StaleSubmissionHoldReason;
+      /** 1-based number of the lookup attempt this decision consumes. */
+      attempt: number;
+      /** Delay before the reconciler should look the submission up again. */
+      retryDelayMs: number;
+    }
+  | {
+      action: 'escalate';
+      reason: StaleSubmissionHoldReason;
+      /** Total lookup attempts performed, including the one just consumed. */
+      attempts: number;
+    };
+
+/**
+ * Bounded provider-lookup retries for a stale submission. An inconclusive
+ * lookup is NOT evidence of failure — remote acceptance + response loss
+ * means the provider may have captured money we cannot see yet — so after
+ * the bound the intent escalates to the operator-visible 'unknown' state
+ * rather than collapsing to 'failed'.
+ */
+export const STALE_SUBMISSION_MAX_LOOKUP_ATTEMPTS = 5;
+export const STALE_SUBMISSION_RETRY_BASE_DELAY_MS = 15 * 60 * 1000;
+export const STALE_SUBMISSION_RETRY_MAX_DELAY_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Exponential backoff between provider lookups: 15m → 30m → 60m → 120m
+ * (capped). `attempt` is the 1-based number of the lookup just consumed.
+ */
+export function staleSubmissionRetryDelayMs(attempt: number): number {
+  const boundedAttempt = Math.max(1, Math.floor(attempt));
+  const delay = STALE_SUBMISSION_RETRY_BASE_DELAY_MS * 2 ** (boundedAttempt - 1);
+  return Math.min(delay, STALE_SUBMISSION_RETRY_MAX_DELAY_MS);
+}
 
 /**
  * Decide what to do with a payment intent stuck in
@@ -186,9 +234,18 @@ export type StaleSubmissionDecision =
  * persisted provider_intent_ref for Stripe), 'query_failed' when the
  * provider call errored, and null when no client-side reference exists to
  * query with.
+ *
+ * Only AUTHORITATIVE provider evidence settles or recovers the intent.
+ * `query_failed`, null and unmapped statuses are uncertainty, not failure:
+ * they produce a non-terminal 'retry' (bounded by `attemptCount` against
+ * `maxAttempts`) and finally 'escalate' — the reconciler parks the intent in
+ * 'unknown' and raises an operator work item. A terminal local 'failed' is
+ * never fabricated from an unavailable lookup: a late provider 'succeeded'
+ * must still be able to settle the intent exactly once.
  */
 export function classifyStaleSubmission(
   queriedStatus: string | 'query_failed' | null,
+  options: { attemptCount?: number; maxAttempts?: number } = {},
 ): StaleSubmissionDecision {
   if (queriedStatus === 'succeeded') {
     return { action: 'settle', finalStatus: 'succeeded' };
@@ -208,7 +265,32 @@ export function classifyStaleSubmission(
     // status instead of failing a payment the buyer can still complete.
     return { action: 'recover', status: queriedStatus };
   }
+
   // No queryable reference, the query failed, or the provider reported an
-  // unknown state — fail the intent so the bound order is compensated.
-  return { action: 'fail' };
+  // unknown state — hold the submission non-terminally. The bound order and
+  // its listing reservation stay shielded by the in-flight guards while we
+  // re-check on a bounded backoff; exhausting retries escalates to an
+  // operator-visible unresolved state, never a silent fail.
+  const reason: StaleSubmissionHoldReason =
+    queriedStatus === 'query_failed'
+      ? 'provider_lookup_unavailable'
+      : queriedStatus === null
+        ? 'no_provider_reference'
+        : 'unmapped_provider_status';
+
+  const attemptCount = Math.max(0, Math.floor(options.attemptCount ?? 0));
+  const maxAttempts = Math.max(
+    1,
+    Math.floor(options.maxAttempts ?? STALE_SUBMISSION_MAX_LOOKUP_ATTEMPTS),
+  );
+  const attempt = attemptCount + 1;
+  if (attempt >= maxAttempts) {
+    return { action: 'escalate', reason, attempts: attempt };
+  }
+  return {
+    action: 'retry',
+    reason,
+    attempt,
+    retryDelayMs: staleSubmissionRetryDelayMs(attempt),
+  };
 }

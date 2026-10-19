@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { Space, Radius, Typography, LetterSpacing } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 // Wallet balance — large numeric display, not a typographic token.
@@ -76,7 +76,7 @@ export const walletScreenStyles = StyleSheet.create({
     marginTop: Space.md },
   actionBtn: {
     flex: 1,
-    minHeight: 44,
+    minHeight: Control.row,
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -190,7 +190,7 @@ export const walletScreenStyles = StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing },
   infoBody: {
     fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+    lineHeight: TypographyV2.metaCopy.lineHeight,
     fontFamily: TypographyV2.metaCopy.fontFamily,
     letterSpacing: TypographyV2.metaCopy.letterSpacing },
   safeguardingLinksRow: {

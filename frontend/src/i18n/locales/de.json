@@ -73,6 +73,11 @@
     }
   },
   "home": {
+    "context": {
+      "priceDrop": "Preis gesunken",
+      "sizeMatch": "Größe {{size}}",
+      "following": "Folgt"
+    },
     "brandTitle": "Thryftverse",
     "tabs": {
       "foryou": "Für dich",
@@ -1351,6 +1356,13 @@
     }
   },
   "conversationalSearch": {
+    "assistant": {
+      "noMatch": "Ich konnte daraus keine passenden Stichwörter erkennen. Beschreibe Artikel, Marke, Größe oder Preisspanne – zum Beispiel „Vintage-Levi's-Jeans unter 50 £“.",
+      "matched": "Ich habe diese Stichwörter gefunden:\n{{summary}}\n\nTippe auf „{{action}}“, um die Treffer zu sehen, oder grenze unten weiter ein."
+    },
+    "summary": {
+      "none": "Keine passenden Stichwörter gefunden"
+    },
     "header": {
       "title": "Frag Thryftverse"
     },
@@ -1932,28 +1944,28 @@
   },
   "creator": {
     "effects": {
-      "title": "Effekte",
-      "closeHint": "Schließt das Effekte-Panel",
-      "done": "Fertig",
-      "doneHint": "Schließt das Effekte-Panel",
-      "styleEntry": "Stil-Effekte",
-      "styleEntryHint": "Fotoeffekte durchsuchen",
-      "rail": "Filter-Vorgaben",
-      "railHint": "Wische horizontal, um Filter durchzusuchen. Halte gedrückt, um mit dem Original zu vergleichen.",
-      "intensity": "Filterintensität",
-      "intensityHint": "Passt die Filterintensität an",
-      "none": "Kein Filter",
-      "noneHint": "Entfernt jeden angewendeten Filter",
-      "thumbLabel": "Filtervorschau {{name}}",
-      "thumbHint": "Wendet den Filter {{name}} auf dein Foto an",
-      "auto": "Auto",
-      "applied": "Angewendet",
-      "autoLabel": "Automatische Farbkorrektur",
-      "autoRemoveHint": "Automatische Farbkorrektur entfernen",
-      "autoApplyHint": "Farbkorrektur mit einem Tipp anwenden",
-      "empty": "Foto auswählen"
-    },
-    "adjust": {
+     "title": "Effekte",
+     "closeHint": "Schließt das Effekte-Panel",
+     "done": "Fertig",
+     "doneHint": "Schließt das Effekte-Panel",
+     "styleEntry": "Stil-Effekte",
+     "styleEntryHint": "Fotoeffekte durchsuchen",
+     "rail": "Filter-Vorgaben",
+     "railHint": "Wische horizontal, um Filter durchzusuchen. Halte gedrückt, um mit dem Original zu vergleichen.",
+     "intensity": "Filterintensität",
+     "intensityHint": "Passt die Filterintensität an",
+     "none": "Kein Filter",
+     "noneHint": "Entfernt jeden angewendeten Filter",
+     "thumbLabel": "Filtervorschau {{name}}",
+     "thumbHint": "Wendet den Filter {{name}} auf dein Foto an",
+     "auto": "Auto",
+     "applied": "Angewendet",
+     "autoLabel": "Automatische Farbkorrektur",
+     "autoRemoveHint": "Automatische Farbkorrektur entfernen",
+     "autoApplyHint": "Farbkorrektur mit einem Tipp anwenden",
+     "empty": "Foto auswählen"
+  },
+   "adjust": {
       "exposure": "Belichtung",
       "contrast": "Kontrast",
       "saturation": "Sättigung",
@@ -1984,6 +1996,12 @@
       "wineWash": "Weinrotverlauf"
     },
     "publish": {
+      "veto": {
+        "uploadsInFlight": "Ein Upload läuft noch. Warte, bis er abgeschlossen ist, und versuche es erneut.",
+        "uploadsUnresolved": "Ein früherer Upload erfordert Aufmerksamkeit. Setze ihn fort oder entferne ihn und versuche es erneut.",
+        "toolBusy": "Schließe die aktuelle Bearbeitung ab und versuche es erneut.",
+        "invalidDuration": "Ein Clip liegt außerhalb der zulässigen Länge. Passe die Timeline an und versuche es erneut."
+      },
       "review": {
         "captionErrorRequired": "Füge eine Beschreibung hinzu, bevor du diesen Look veröffentlichst.",
         "captionOptional": "Beschreibung",
@@ -2093,6 +2111,12 @@
       "sessionExpired": "Sie wurden abgemeldet — Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.",
       "dismissError": "Fehler schließen",
       "dismissErrorHint": "Entfernt den Anmeldefehler, damit Sie es erneut versuchen können."
+    },
+    "landing": {
+      "headline": "Resale trifft Investment.",
+      "support": "Unabhängige Verkäufer, Live-Auktionen, geteiltes Eigentum.",
+      "devBypass": "Entwickler-Anmeldung (seed_u1)",
+      "devBypassHint": "Meldet sich mit dem vorbereiteten Entwicklerkonto für UI-Tests an"
     },
     "legal": {
       "terms": "Nutzungsbedingungen",

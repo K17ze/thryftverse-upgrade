@@ -1,15 +1,19 @@
 import { useState, useCallback, useRef } from 'react';
 import type { CreatorDocument } from './composition';
-import { HistoryStack } from './history';
+import { HistoryStack, type HistoryCoalescing, type HistoryContext, type HistoryPushOptions, type HistoryRestore } from './history';
 
 export interface UseHistoryStack {
   canUndo: boolean;
   canRedo: boolean;
   undoLabel: string | null;
   redoLabel: string | null;
-  undo: () => CreatorDocument | null;
-  redo: () => CreatorDocument | null;
-  push: (doc: CreatorDocument, label: string, coalesce?: boolean) => void;
+  undo: () => HistoryRestore | null;
+  redo: () => HistoryRestore | null;
+  push: (doc: CreatorDocument, label: string, coalesce?: HistoryCoalescing, options?: HistoryPushOptions) => void;
+  /** Records an uncommitted live preview so undo discards it instead of
+      popping the last committed entry. `previewKey` identifies the commit
+      that finalizes the preview (e.g. the slider's property key). */
+  notePreview: (doc: CreatorDocument, previewKey: string) => void;
   current: () => CreatorDocument;
   reset: (doc: CreatorDocument) => void;
 }
@@ -22,9 +26,15 @@ export interface UseHistoryStack {
  * the UI can react to history changes. The `syncHistoryButtons` logic that
  * previously lived in `CreatorContext` is internal to this hook — callers
  * only need to invoke `push`/`undo`/`redo`/`reset` and read the state flags.
+ *
+ * `getContext` is invoked at push time to stamp each entry with where the
+ * edit happened (active page + selection); undo/redo hand it back so the
+ * caller can restore that context.
  */
-export function useHistoryStack(initialDoc: CreatorDocument): UseHistoryStack {
+export function useHistoryStack(initialDoc: CreatorDocument, getContext?: () => HistoryContext): UseHistoryStack {
   const historyRef = useRef(new HistoryStack(initialDoc));
+  const getContextRef = useRef(getContext);
+  getContextRef.current = getContext;
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [undoLabel, setUndoLabel] = useState<string | null>(null);
@@ -38,8 +48,16 @@ export function useHistoryStack(initialDoc: CreatorDocument): UseHistoryStack {
     setRedoLabel(h.getRedoLabel());
   }, []);
 
-  const push = useCallback((doc: CreatorDocument, label: string, coalesce = true) => {
-    historyRef.current.push(doc, label, coalesce);
+  const push = useCallback((doc: CreatorDocument, label: string, coalesce: HistoryCoalescing = true, options?: HistoryPushOptions) => {
+    historyRef.current.push(doc, label, coalesce, {
+      context: options?.context ?? getContextRef.current?.(),
+      previewKey: options?.previewKey,
+    });
+    syncHistoryButtons();
+  }, [syncHistoryButtons]);
+
+  const notePreview = useCallback((doc: CreatorDocument, previewKey: string) => {
+    historyRef.current.notePreview(doc, previewKey);
     syncHistoryButtons();
   }, [syncHistoryButtons]);
 
@@ -48,25 +66,25 @@ export function useHistoryStack(initialDoc: CreatorDocument): UseHistoryStack {
     syncHistoryButtons();
   }, [syncHistoryButtons]);
 
-  const undo = useCallback((): CreatorDocument | null => {
-    const doc = historyRef.current.undo();
-    if (doc) {
+  const undo = useCallback((): HistoryRestore | null => {
+    const restore = historyRef.current.undo();
+    if (restore) {
       syncHistoryButtons();
     }
-    return doc;
+    return restore;
   }, [syncHistoryButtons]);
 
-  const redo = useCallback((): CreatorDocument | null => {
-    const doc = historyRef.current.redo();
-    if (doc) {
+  const redo = useCallback((): HistoryRestore | null => {
+    const restore = historyRef.current.redo();
+    if (restore) {
       syncHistoryButtons();
     }
-    return doc;
+    return restore;
   }, [syncHistoryButtons]);
 
   const current = useCallback((): CreatorDocument => {
     return historyRef.current.current();
   }, []);
 
-  return { canUndo, canRedo, undoLabel, redoLabel, undo, redo, push, current, reset };
+  return { canUndo, canRedo, undoLabel, redoLabel, undo, redo, push, notePreview, current, reset };
 }

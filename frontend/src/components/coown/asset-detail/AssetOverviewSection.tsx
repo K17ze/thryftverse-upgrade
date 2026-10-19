@@ -1,12 +1,14 @@
 import React from 'react';
+import { AppIcon } from '../../common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Space, FontFamily, PressScale } from '../../../theme/designTokens';
+import { Control, FontFamily, HitSlop, PressScale, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { formatCoOwnIze } from '../../../utils/currency';
 import { fetchCoOwnPriceHistory, type MarketCoOwnAsset, type PriceCandle } from '../../../services/marketApi';
 import { CoOwnCandleChart, type CoOwnCandleRange, type CoOwnChartType } from '../';
+import { CommerceDetailFactRow } from '../../commerce/detail/CommerceDetailFactRow';
 import { CoOwnDossierRibbon } from './CoOwnDossierRibbon';
 import type { AssetLifecycleState, CandleDataPoint } from './types';
 import { readerLocale } from '../../../utils/readerLocale';
@@ -245,7 +247,7 @@ export function AssetOverviewSection({
         {onOpenProspectus ? (
           <Pressable
             onPress={onOpenProspectus}
-            hitSlop={8}
+            hitSlop={HitSlop.around(14)}
             style={({ pressed }) => [styles.ownLink, pressed && { opacity: 0.7 }]}
             accessibilityRole="button"
             accessibilityLabel="Ownership rights and prospectus"
@@ -254,53 +256,27 @@ export function AssetOverviewSection({
             <Text style={[styles.ownLinkText, { color: colors.brand }]} maxFontSizeMultiplier={1.3}>
               Ownership rights & prospectus
             </Text>
-            <Ionicons
+            <AppIcon
               name="chevron-forward"
-              size={14}
+              size={IconSize.xs}
               color={colors.brand}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
+              decorative
             />
           </Pressable>
         ) : null}
       </View>
 
-      {/* ── 1c. Risk summary — one honest line, typographically quiet.
-          Not a banner card: muted text, hairline top border, small
-          warning glyph. Taps through to the full risk disclosure. */}
-      {onOpenRiskDisclosure ? (
-        <Pressable
-          onPress={onOpenRiskDisclosure}
-          hitSlop={8}
-          style={({ pressed }) => [styles.riskLine, { borderTopColor: colors.borderSubtle }, pressed && { opacity: 0.7 }]}
-          accessibilityRole="button"
-          accessibilityLabel="Risk warning: you could lose all the money you invest. Open the full risk disclosure."
-        >
-          <Ionicons
-            name="warning-outline"
-            size={14}
-            color={colors.textMuted}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-          <Text style={[styles.riskLineText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>
-            You could lose all the money you invest. Units are illiquid and not protected by deposit-guarantee schemes.
-          </Text>
-        </Pressable>
-      ) : (
-        <View style={[styles.riskLine, { borderTopColor: colors.borderSubtle }]}>
-          <Ionicons
-            name="warning-outline"
-            size={14}
-            color={colors.textMuted}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-          <Text style={[styles.riskLineText, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>
-            You could lose all the money you invest. Units are illiquid and not protected by deposit-guarantee schemes.
-          </Text>
-        </View>
-      )}
+      {/* ── 1c. Risk summary — one honest line, stated once.
+          This was two drawings of the same sentence inside one component: a
+          Pressable when the sheet was reachable and a View when it was not,
+          each with its own 14pt warning glyph and its own copy of the text.
+          The shared fact row is that drawing with the press optional. */}
+      <CommerceDetailFactRow
+        concept="warning"
+        text="You could lose all the money you invest. Units are illiquid and not protected by deposit-guarantee schemes."
+        onPress={onOpenRiskDisclosure}
+        accessibilityLabel="Risk warning: you could lose all the money you invest. Open the full risk disclosure."
+      />
 
       {/* ── 2. Valuation & Price Chart — flat on canvas, no card wrapper ──
           Stock-broker pattern: chart sits directly on the surface with
@@ -379,12 +355,12 @@ export function AssetOverviewSection({
             </Text>
             <Pressable
               onPress={retryHistory}
-              hitSlop={8}
+              hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 8, right: 8 }}
               style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]}
               accessibilityRole="button"
               accessibilityLabel="Retry price history"
             >
-              <Ionicons name="refresh" size={14} color={colors.brand} />
+              <AppIcon name="refresh" size={IconSize.xs} color={colors.brand} decorative />
               <Text style={[styles.retryBtnText, { color: colors.brand }]}>Retry</Text>
             </Pressable>
           </View>
@@ -393,12 +369,12 @@ export function AssetOverviewSection({
           <View style={[styles.savedHistoryRow, { borderTopColor: colors.borderSubtle }]}>
             <Pressable
               onPress={retryHistory}
-              hitSlop={8}
+              hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 8, right: 8 }}
               style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]}
               accessibilityRole="button"
               accessibilityLabel="Retry price history"
             >
-              <Ionicons name="refresh" size={14} color={colors.brand} />
+              <AppIcon name="refresh" size={IconSize.xs} color={colors.brand} decorative />
               <Text style={[styles.retryBtnText, { color: colors.brand }]}>Retry price history</Text>
             </Pressable>
           </View>
@@ -586,7 +562,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: Space.md,
-    minHeight: 20,
   },
   ownRowLabel: {
     fontSize: TypographyV2.metaCopy.size,
@@ -607,28 +582,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.xs,
-    minHeight: 44,
+    minHeight: Control.row,
     marginTop: Space.xxs,
   },
   ownLinkText: {
     fontSize: TypographyV2.body.size,
     fontFamily: FontFamily.semibold,
-  },
-  riskLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Space.xs,
-    paddingHorizontal: Space.md,
-    paddingTop: Space.sm,
-    paddingBottom: Space.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    minHeight: 44,
-  },
-  riskLineText: {
-    flex: 1,
-    fontSize: TypographyV2.metaCopy.size,
-    lineHeight: TypographyV2.metaCopy.lineHeight,
-    fontFamily: TypographyV2.metaCopy.fontFamily,
-    letterSpacing: TypographyV2.metaCopy.letterSpacing,
   },
 });

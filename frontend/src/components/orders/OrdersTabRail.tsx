@@ -120,7 +120,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: Space.md,
     paddingTop: Space.sm,
-    paddingBottom: 2,
+    paddingBottom: Space.xxs,
     gap: Space.md + Space.xs },
   tab: {
     paddingVertical: Space.sm,

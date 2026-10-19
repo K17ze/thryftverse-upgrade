@@ -49,7 +49,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       alignItems: 'center',
       backgroundColor: colors.background,
-      paddingHorizontal: 40 },
+      paddingHorizontal: Space.xlXxl },
     iconBox: {
       width: 120,
       height: 120,
@@ -68,11 +68,11 @@ function createStyles(colors: ThemeColors) {
       fontFamily: TypographyV2.bodyCopy.fontFamily,
       color: colors.textSecondary,
       textAlign: 'center',
-      marginBottom: 40,
+      marginBottom: Space.xlXxl,
       lineHeight: TypographyV2.bodyCopy.lineHeight },
     retryBtn: {
       backgroundColor: colors.textPrimary,
-      paddingHorizontal: 40,
+      paddingHorizontal: Space.xlXxl,
       paddingVertical: Space.md,
       borderRadius: Radius.xxl },
     retryBtnText: {

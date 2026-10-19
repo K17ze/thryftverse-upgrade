@@ -39,7 +39,9 @@ import {
   Radius,
   Elevation,
   Control,
-  ZIndex } from '../theme/designTokens';
+  ZIndex,
+  HitSlop
+} from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useCommandPaletteStore, useCommandPalette } from '../hooks/useCommandPalette';
 import type { RootStackParamList } from '../navigation/types';
@@ -308,7 +310,7 @@ export function CommandPalette() {
               {query.length > 0 ? (
                 <Pressable
                   onPress={handleClear}
-                  hitSlop={8}
+                  hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 8, right: 8 }}
                   accessibilityLabel="Clear search"
                   accessibilityRole="button"
                   accessibilityHint="Removes the current search text"
@@ -318,7 +320,7 @@ export function CommandPalette() {
               ) : null}
               <Pressable
                 onPress={handleClose}
-                hitSlop={8}
+                hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 8, right: 8 }}
                 accessibilityLabel="Close command palette"
                 accessibilityRole="button"
                 accessibilityHint="Closes the command palette"
@@ -555,7 +557,7 @@ function createRowStyles(colors: ThemeColors) {
       height: ROW_HEIGHT,
       paddingHorizontal: Space.md,
       gap: Space.sm,
-      minHeight: 44, // AGENTS.md §13 — minimum practical touch target
+      minHeight: Control.row, // AGENTS.md §13 — minimum practical touch target
     },
     rowHighlighted: {
       backgroundColor: colors.surfaceAlt },

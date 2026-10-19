@@ -1,6 +1,5 @@
 import React from 'react';
 import { Linking } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
@@ -9,6 +8,7 @@ import { useToast } from '../../context/ToastContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { t } from '../../i18n';
 import { logoutFromSession } from '../../services/authApi';
+import { clearRecentSearches } from '../../services/searchHistory';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -38,10 +38,17 @@ export function useSettingsActions(): UseSettingsActionsResult {
   }, [logout, navigation]);
 
   const handleClearSearchHistory = React.useCallback(async () => {
-    try {
-      await AsyncStorage.removeItem('@thryftverse_recent_searches');
+    // Canonical scoped clear (R5): resolve the active identity exactly how
+    // searchHistory's readers do — current user id, 'guest' when signed
+    // out — so the cleared key is the one recents surfaces actually read.
+    // getState() at call time (not a captured render value) so the identity
+    // that owns the tap is the identity that gets cleared. The observable
+    // result gates the toast: a rejected storage delete never reports
+    // success for history that survived.
+    const cleared = await clearRecentSearches(useStore.getState().currentUser?.id);
+    if (cleared) {
       show(ts('toast.searchHistoryCleared'), 'success');
-    } catch {
+    } else {
       show(ts('toast.searchHistoryClearFailed'), 'error');
     }
   }, [show, ts]);

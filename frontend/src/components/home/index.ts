@@ -3,6 +3,8 @@ export { HomeLookBreak } from './HomeLookBreak';
 export type { HomeLookBreakLook, HomeLookBreakProps } from './HomeLookBreak';
 export { HomeStoryRail } from './HomeStoryRail';
 export type { HomeStoryRailProps } from './HomeStoryRail';
+export { HomeSupportingRails, NO_RECENT_ENTRIES } from './HomeSupportingRails';
+export type { HomeSupportingRailsProps } from './HomeSupportingRails';
 export { HomeHeader } from './HomeHeader';
 export type { HomeHeaderProps } from './HomeHeader';
 export { HomeFeedHeader } from './HomeFeedHeader';

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { t } from '../../i18n';
 
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center' },
   inspectionHeaderText: {
     flex: 1,
-    gap: 2 },
+    gap: Space.xxs },
   inspectionTitle: {
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     paddingVertical: Space.sm + 2,
     borderRadius: Radius.lg,
-    minHeight: 44 },
+    minHeight: Control.row },
   inspectionPrimaryBtnText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily },
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     paddingVertical: Space.sm + 2,
     borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 44 },
+    minHeight: Control.row },
   inspectionSecondaryBtnText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily },

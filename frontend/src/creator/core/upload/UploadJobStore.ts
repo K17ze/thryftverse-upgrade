@@ -133,10 +133,16 @@ export class UploadJobStore {
     return jobs.filter((j) => j.projectId === projectId);
   }
 
-  /** Return all jobs that are not yet completed. */
+  /**
+   * Return all jobs that may still need work. `completed` and `cancelled`
+   * are terminal — a cancelled row that survived a failed removal is dead
+   * history, never pending work.
+   */
   async getPendingJobs(): Promise<UploadJob[]> {
     const jobs = await this.loadJobs();
-    return jobs.filter((j) => j.status !== 'completed');
+    return jobs.filter(
+      (j) => j.status !== 'completed' && j.status !== 'cancelled',
+    );
   }
 
   private async writeJobs(jobs: UploadJob[]): Promise<void> {

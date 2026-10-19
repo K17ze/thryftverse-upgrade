@@ -1,9 +1,9 @@
 /**
  * The published spacing grid is a contract, not a suggestion.
  *
- * frontend/src/theme/designTokens.ts publishes Space with eight steps - 2, 4, 8, 12, 16, 24, 32,
- * 48 - and describes each one's purpose in its own comment. A component that writes `gap: 6` or
- * `paddingHorizontal: 10` invents a step the system does not have, and screens assembled from
+ * frontend/src/theme/designTokens.ts publishes Space with twelve steps - 2, 4, 6, 8, 10, 12,
+ * 16, 20, 24, 32, 40, 48 - and describes each one's purpose in its own comment. A component that
+ * writes `gap: 7` or `paddingHorizontal: 14` invents a step the system does not have, and screens assembled from
  * invented steps have no visible rhythm: adjacent gaps one or two pixels apart read as noise, which
  * is one of the clearest tells of a generated interface rather than a designed one.
  *
@@ -77,18 +77,46 @@ const nearestStep = (value: number) => {
   }, steps[0]);
 };
 
+/**
+ * Steps that are not multiples of the four-unit base, each with the reason the
+ * scale publishes them anyway — the same mechanism the shape contract keeps
+ * for Radius.plate/rail/chat. An off-grid step without a reason is exactly the
+ * kind of number this gate exists to catch, so adding one here is a decision,
+ * not a fix to a failing test.
+ */
+const OFF_GRID_REGISTER = {
+  // The midpoint of xs(4) and sm(8). Every reference application ships 6dp as a
+  // named step — Depop space_6dp x35, eBay x34, Pinterest x144, Snapchat x90 in
+  // the decoded arsc histograms (.flagship/w89/reference-dimension-tables.txt) —
+  // and ~49 call sites wrote gap/padding 6 with nothing to name it by.
+  xsSm: 6,
+  // Between sm(8) and smMd(12), not a midpoint of two rungs. Depop names
+  // space_10dp outright; 10dp is Snapchat's second most common dimension (x155).
+  smPlus: 10,
+} as const;
+
 describe('the published spacing grid', () => {
-  it('publishes a 4px-based scale with eight distinct steps', () => {
+  it('publishes a 4px-based scale with distinct steps', () => {
     expect(SPACING_STEPS.length).toBeGreaterThanOrEqual(8);
     const values = SPACING_STEPS.map((step) => step.value);
     expect(new Set(values).size).toBe(values.length);
     expect(values).toContain(4);
     expect(values).toContain(8);
     expect(values).toContain(16);
-    // Every step except the hairline is on the 4px grid the header comment claims.
+    // Every step except the hairline and the registered reference stops is on
+    // the 4px grid the header comment claims.
     for (const step of SPACING_STEPS) {
       if (step.value === 2) continue;
+      if (Object.keys(OFF_GRID_REGISTER).includes(step.token)) continue;
       expect(step.value % 4, `${step.token} = ${step.value} is claimed to sit on a 4px grid`).toBe(0);
+    }
+    // Every registered exception must be a real step in the table, so the
+    // register cannot keep a step a later edit has moved away from.
+    for (const [token, value] of Object.entries(OFF_GRID_REGISTER)) {
+      expect(
+        SPACING_STEPS.find((step) => step.token === token)?.value,
+        `Space.${token} is registered at ${value}`,
+      ).toBe(value);
     }
   });
 

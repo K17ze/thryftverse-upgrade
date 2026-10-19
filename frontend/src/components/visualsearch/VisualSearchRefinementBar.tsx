@@ -1,13 +1,15 @@
 import React from 'react';
 import { View, Text, ScrollView, TextInput } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppButton } from '../ui/AppButton';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { HitSlop } from '../../theme/designTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { createVisualSearchStyles } from './visualSearchStyles';
 import { FacetChipRail } from './FacetChipRail';
 import { COLOR_FACETS, STYLE_FACETS } from './visualSearchTypes';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 interface Props {
   description: string;
@@ -65,26 +67,27 @@ function VisualSearchRefinementBarBase({
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createVisualSearchStyles(colors), [colors]);
   const haptic = useHaptic();
+  const { t } = useAppTranslation('visualSearch');
 
   return (
     <View style={styles.refinementWrap}>
-      <Text style={styles.refinementLabel}>Describe your photo</Text>
+      <Text style={styles.refinementLabel}>{t('refine.describeLabel')}</Text>
       <View style={styles.textInputWrap}>
-        <Ionicons name="search-outline" size={18} color={colors.textMuted} style={styles.textInputIcon} />
+        <AppIcon name="search-outline" size={18} color={colors.textMuted} style={styles.textInputIcon} accessible={false} />
         <TextInput
           style={styles.textInput}
           value={description}
           onChangeText={onChangeDescription}
-          placeholder="e.g. black leather jacket"
+          placeholder={t('refine.describePlaceholder')}
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.brand}
           returnKeyType="search"
           onSubmitEditing={onApply}
-          accessibilityLabel="Describe the item in your photo"
+          accessibilityLabel={t('refine.describeA11y')}
         />
         {description.length > 0 && (
-          <AnimatedPressable onPress={() => { haptic.light(); onChangeDescription(''); }} hitSlop={12} accessibilityLabel="Clear description" accessibilityRole="button" accessibilityHint="Clears the description text">
-            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+          <AnimatedPressable onPress={() => { haptic.light(); onChangeDescription(''); }} hitSlop={HitSlop.around(18)} accessibilityLabel={t('refine.clearDescription')} accessibilityRole="button" accessibilityHint={t('refine.clearDescriptionHint')}>
+            <AppIcon name="close-circle" size={18} color={colors.textMuted} accessible={false} />
           </AnimatedPressable>
         )}
       </View>
@@ -102,11 +105,11 @@ function VisualSearchRefinementBarBase({
             activeOpacity={0.85}
             hitSlop={12}
             accessibilityRole="button"
-            accessibilityLabel="All categories"
-            accessibilityHint="Clears the category filter to show all categories"
+            accessibilityLabel={t('refine.allCategories')}
+            accessibilityHint={t('refine.allCategoriesHint')}
             accessibilityState={{ selected: !selectedCategory }}
           >
-            <Text style={[styles.categoryPillText, !selectedCategory && styles.categoryPillTextActive]}>All</Text>
+            <Text style={[styles.categoryPillText, !selectedCategory && styles.categoryPillTextActive]}>{t('refine.all')}</Text>
           </AnimatedPressable>
           {availableCategories.map(({ category, count }, idx) => {
             const active = selectedCategory === category;
@@ -118,8 +121,8 @@ function VisualSearchRefinementBarBase({
                 activeOpacity={0.85}
                 hitSlop={12}
                 accessibilityRole="button"
-                accessibilityLabel={`Filter by ${category}, ${count} items`}
-                accessibilityHint={`Filters results to ${category} category`}
+                accessibilityLabel={t('refine.categoryA11y', { category, count })}
+                accessibilityHint={t('refine.categoryHint', { category })}
                 accessibilityState={{ selected: active }}
               >
                 <Text style={[styles.categoryPillText, active && styles.categoryPillTextActive]}>{category}</Text>
@@ -136,8 +139,8 @@ function VisualSearchRefinementBarBase({
         selectedValue={selectedColor}
         counts={colorCounts}
         onSelect={onSelectColor}
-        allText="All colours"
-        allAccessibilityLabel="All colors"
+        allText={t('refine.allColoursText')}
+        allAccessibilityLabel={t('refine.allColoursA11y')}
         labelSuffix=""
         keyPrefix="vscol"
       />
@@ -149,59 +152,59 @@ function VisualSearchRefinementBarBase({
         selectedValue={selectedStyle}
         counts={styleCounts}
         onSelect={onSelectStyle}
-        allText="All styles"
-        allAccessibilityLabel="All styles"
-        labelSuffix=" style"
+        allText={t('refine.allStylesText')}
+        allAccessibilityLabel={t('refine.allStylesText')}
+        labelSuffix={t('refine.styleSuffix')}
         keyPrefix="vsstyle"
       />
 
       <View style={styles.filterRow}>
         <View style={styles.filterInputWrap}>
-          <Text style={styles.filterInputLabel}>Brand</Text>
+          <Text style={styles.filterInputLabel}>{t('refine.brandLabel')}</Text>
           <TextInput
             style={styles.filterInput}
             value={brand}
             onChangeText={onChangeBrand}
-            placeholder="Any brand"
+            placeholder={t('refine.brandPlaceholder')}
             placeholderTextColor={colors.textMuted}
             selectionColor={colors.brand}
             returnKeyType="done"
-            accessibilityLabel="Filter by brand"
+            accessibilityLabel={t('refine.brandA11y')}
           />
         </View>
         <View style={styles.filterInputWrap}>
-          <Text style={styles.filterInputLabel}>Min {currencySymbol}</Text>
+          <Text style={styles.filterInputLabel}>{t('refine.minLabel', { symbol: currencySymbol })}</Text>
           <TextInput
             style={styles.filterInput}
             value={minPrice}
             onChangeText={onChangeMinPrice}
-            placeholder="0"
+            placeholder={t('refine.minPlaceholder')}
             placeholderTextColor={colors.textMuted}
             keyboardType="numeric"
             selectionColor={colors.brand}
             returnKeyType="done"
-            accessibilityLabel="Minimum price in pounds"
+            accessibilityLabel={t('refine.minPriceA11y')}
           />
         </View>
         <View style={styles.filterInputWrap}>
-          <Text style={styles.filterInputLabel}>Max {currencySymbol}</Text>
+          <Text style={styles.filterInputLabel}>{t('refine.maxLabel', { symbol: currencySymbol })}</Text>
           <TextInput
             style={styles.filterInput}
             value={maxPrice}
             onChangeText={onChangeMaxPrice}
-            placeholder="Any"
+            placeholder={t('refine.maxPlaceholder')}
             placeholderTextColor={colors.textMuted}
             keyboardType="numeric"
             selectionColor={colors.brand}
             returnKeyType="done"
-            accessibilityLabel="Maximum price in pounds"
+            accessibilityLabel={t('refine.maxPriceA11y')}
           />
         </View>
       </View>
 
       {brandSuggestions.length > 0 && brand.trim().length === 0 && (
         <View style={styles.suggestionRow}>
-          <Text style={styles.suggestionLabel}>Popular:</Text>
+          <Text style={styles.suggestionLabel}>{t('refine.popularLabel')}</Text>
           {brandSuggestions.slice(0, 4).map((b) => (
             <AnimatedPressable
               key={b}
@@ -210,8 +213,8 @@ function VisualSearchRefinementBarBase({
               activeOpacity={0.85}
               hitSlop={12}
               accessibilityRole="button"
-              accessibilityLabel={`Set brand to ${b}`}
-              accessibilityHint={`Filters results to ${b} brand`}
+              accessibilityLabel={t('refine.brandSetA11y', { brand: b })}
+              accessibilityHint={t('refine.brandSetHint', { brand: b })}
             >
               <Text style={styles.suggestionText}>{b}</Text>
             </AnimatedPressable>
@@ -221,7 +224,7 @@ function VisualSearchRefinementBarBase({
 
       <View style={styles.refinementActions}>
         <AppButton
-          title="Apply filters"
+          title={t('refine.apply')}
           variant="primary"
           size="md"
           onPress={onApply}
@@ -234,10 +237,10 @@ function VisualSearchRefinementBarBase({
             activeOpacity={0.85}
             hitSlop={12}
             accessibilityRole="button"
-            accessibilityLabel="Clear all filters"
-            accessibilityHint="Resets all filter fields and re-runs the search"
+            accessibilityLabel={t('refine.clearAll')}
+            accessibilityHint={t('refine.clearAllHint')}
           >
-            <Text style={styles.clearBtnText}>Clear</Text>
+            <Text style={styles.clearBtnText}>{t('refine.clear')}</Text>
           </AnimatedPressable>
         )}
       </View>

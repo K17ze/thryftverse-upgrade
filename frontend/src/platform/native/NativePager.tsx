@@ -93,7 +93,7 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: Space.sm },
   tab: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: Space.smMd,
     alignItems: 'center',
     justifyContent: 'center' },
   tabActive: {},

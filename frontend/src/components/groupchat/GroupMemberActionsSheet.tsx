@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   },
   headerCopy: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   title: {
     fontSize: TypographyV2.sectionTitle.size,

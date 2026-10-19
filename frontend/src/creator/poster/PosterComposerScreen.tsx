@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,6 +36,8 @@ import { usePosterTimelineZoom } from './composer/usePosterTimelineZoom';
 import { usePosterToolActions } from './composer/usePosterToolActions';
 import { usePosterLayerSheetOps } from './composer/usePosterLayerSheetOps';
 import { usePosterToolRail } from './composer/usePosterToolRail';
+import { invalidDurationAlertIfNeeded } from './timeline';
+import { registerPublishVeto } from '../publish/publishGuards';
 
 // ────────────────────────────────────────────────────────────────────
 // Poster Composer V3 — Frame-Native Composer (spec 09)
@@ -266,6 +268,22 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
     navigation,
   });
 
+  // ── Review-surface landing action ─────────────────────────────────
+  // Snap's preview preselects the plugin the verb implies (tap-to-caption
+  // opens CAPTION; Send To preloads SEND). The review overlay forwards the
+  // verb through entry, and the composer lands on the matching surface:
+  // 'caption' opens the text tool, 'send' opens the publish sheet.
+  const { pendingEntryAction, clearEntryAction } = entry;
+  useEffect(() => {
+    if (!entry.entryComplete || !pendingEntryAction) return;
+    clearEntryAction();
+    if (pendingEntryAction === 'caption') {
+      edit.setPickerMode('text');
+    } else if (pendingEntryAction === 'send') {
+      openSheet('publish');
+    }
+  }, [entry.entryComplete, pendingEntryAction, clearEntryAction, edit.setPickerMode, openSheet]);
+
   // ── Chrome fade during manipulation ────────────────────────────────
   // Top bar and tool dock fade to a dimmed but visible opacity when the
   // user is actively dragging/pinching/rotating a layer, then spring back
@@ -292,6 +310,13 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
     haptic,
     onPlayheadChange: (ms: number) => updateMetadataLive({ playheadMs: ms }),
   });
+
+  // Deterministic pause handed to the draft-export seam — the clock
+  // instance is stable for the screen's lifetime, so this closure is too.
+  const pausePlaybackForExport = useMemo(
+    () => () => playback.playbackClock.pause(),
+    [playback.playbackClock],
+  );
 
   // -- Timeline editing state & handlers (extracted to usePosterTimeline) --
   // The hook owns: timelineClips, clipPageIndices, clipTransitionIds,
@@ -323,6 +348,27 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
     setEditingLayer: edit.setEditingLayer,
     setPickerMode: edit.setPickerMode,
   });
+
+  // ── Send-veto: timeline duration validity ──────────────────────────
+  // Snap's isDurationValidForSend / showInvalidDurationAlertIfNeeded
+  // wired as a send guard (SnapEditorSendGuardPlugin analog, §B.3):
+  // while this composer is mounted the timeline registers a veto check
+  // that fires inside the publish sheet's send — a clip outside the
+  // persisted CreatorPageSchema window (500ms–60s per page) stops the
+  // send with the gate's own copy instead of surfacing as a document
+  // sync rejection after bytes have left the device.
+  const timelineClipsRef = useRef(timeline.timelineClips);
+  timelineClipsRef.current = timeline.timelineClips;
+  useEffect(
+    () =>
+      registerPublishVeto('poster-timeline', () => {
+        const message = invalidDurationAlertIfNeeded(timelineClipsRef.current);
+        return message
+          ? { sourceId: 'poster-timeline', reason: 'invalid_duration', message }
+          : null;
+      }),
+    [],
+  );
 
   // -- Frame navigation (extracted to usePosterFrameNavigation) ------
   // The hook owns page-count derivation, multi-frame detection, page
@@ -499,6 +545,11 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
     setShowFrameTray: ui.setShowFrameTray,
     document,
     page,
+    // Deterministic pause at export start — a draft export must not
+    // render a frame that is still moving (playbackController.pause
+    // before prepareExportData). The clock instance is stable, so the
+    // closure is memoised rather than recreated per render.
+    pausePlayback: pausePlaybackForExport,
   });
 
   // ── Camera → Editor crossfade ──────────────────────────────────────

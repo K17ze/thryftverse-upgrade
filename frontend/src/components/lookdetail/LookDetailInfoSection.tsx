@@ -1,13 +1,15 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Image as ExpoImage } from 'expo-image';
+import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { ExpandableCaption } from '../look/ExpandableCaption';
 import type { LookApiItem } from '../../services/looksApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface LookDetailInfoSectionProps {
   look: LookApiItem;
@@ -42,6 +44,12 @@ function LookDetailInfoSectionImpl({
 }: LookDetailInfoSectionProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { t } = useAppTranslation('looks');
+
+  const sourceCreatorHandle = look.sourceLook?.creatorUsername ?? t('detail.unknownCreator');
+  const creatorMeta = `${t('detail.piecesTagged', { count: look.tags.length })}${
+    typeof followerCount === 'number' ? ` · ${t('detail.followers', { count: followerCount })}` : ''
+  }`;
 
   return (
     <View style={styles.infoSection}>
@@ -57,11 +65,11 @@ function LookDetailInfoSectionImpl({
           style={styles.repostAttribution}
           onPress={() => look.sourceLook && onSourceCreatorPress(look.sourceLook.creatorId)}
           accessibilityRole="link"
-          accessibilityLabel={`Reposted from @${look.sourceLook.creatorUsername ?? 'creator'}`}
+          accessibilityLabel={t('detail.repostedFrom', { handle: sourceCreatorHandle })}
         >
-          <Ionicons name="repeat-outline" size={14} color={colors.textMuted} aria-hidden={true} />
+          <AppIcon name="repeat-outline" size={IconSize.xs} color="textMuted" accessible={false} />
           <Text style={styles.repostAttributionText}>
-            Reposted from @{look.sourceLook.creatorUsername ?? 'creator'}
+            {t('detail.repostedFrom', { handle: sourceCreatorHandle })}
           </Text>
         </Pressable>
       )}
@@ -70,26 +78,25 @@ function LookDetailInfoSectionImpl({
         style={styles.creatorRow}
         onPress={onCreatorPress}
         accessibilityRole="button"
-        accessibilityLabel={`View ${creatorHandle}'s profile`}
+        accessibilityLabel={t('detail.profileA11y', { name: `@${creatorHandle}` })}
       >
         <View style={styles.creatorAvatar}>
           {look.creator.avatar ? (
-            <ExpoImage
-              source={{ uri: look.creator.avatar }}
+            <CachedImage
+              uri={look.creator.avatar}
               style={styles.creatorAvatarImg}
               contentFit="cover"
-              cachePolicy="memory-disk"
-              recyclingKey={look.creator.avatar}
+              downscaleWidth={Space.xl + Space.sm}
+              accessible={false}
             />
           ) : (
-            <Ionicons name="person-circle" size={28} color={colors.textMuted} aria-hidden={true} />
+            <AppIcon name="person-circle" size={IconSize.xl} color="textMuted" accessible={false} />
           )}
         </View>
         <View style={styles.creatorInfo}>
           <Text style={styles.creatorName}>@{creatorHandle}</Text>
           <Text style={styles.creatorMeta}>
-            {look.tags.length} piece{look.tags.length === 1 ? '' : 's'} tagged
-            {typeof followerCount === 'number' ? ` · ${followerCount} followers` : ''}
+            {creatorMeta}
           </Text>
         </View>
         {!isOwner && (
@@ -99,14 +106,14 @@ function LookDetailInfoSectionImpl({
             activeOpacity={0.85}
             disabled={followBusy}
             accessibilityRole="button"
-            accessibilityLabel={isFollowing ? 'Unfollow creator' : 'Follow creator'}
+            accessibilityLabel={isFollowing ? t('detail.unfollowCreator') : t('detail.followCreator')}
             accessibilityState={{ selected: isFollowing }}
           >
             {followBusy ? (
               <ActivityIndicator size="small" color={isFollowing ? colors.textPrimary : colors.textInverse} />
             ) : (
               <Text style={[styles.followBtnText, isFollowing && styles.followBtnTextActive]}>
-                {isFollowing ? 'Following' : 'Follow'}
+                {isFollowing ? t('detail.following') : t('detail.follow')}
               </Text>
             )}
           </AnimatedPressable>

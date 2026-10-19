@@ -37,6 +37,7 @@ import {
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { HitSlop } from '../../../theme/designTokens';
 import { SheetContainer, PressScale } from '../../shared/CreatorAnimations';
 import { KeyboardAwareScrollView } from '../../../platform/keyboard/KeyboardProvider';
 import { FontChooserRail } from './FontChooserRail';
@@ -146,7 +147,7 @@ export function TextEditorSheet({
             style={styles.closeBtn}
             accessibilityLabel="Close text editor"
             accessibilityHint="Closes the text editor sheet"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={HitSlop.around(IconSize.lg)}
           >
             <AppIcon name="close" size={IconSize.lg} color="textPrimary" opticalCenter={true} accessible={false} />
           </PressScale>

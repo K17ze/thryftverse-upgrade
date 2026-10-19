@@ -28,9 +28,16 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 
 import {
   describeOnDeviceVideoSave,
+  prepareOnDeviceVideoSave,
   startOnDeviceVideoSave,
+  startPreparedVideoSave,
+  type PrepareVideoSaveResult,
+  type StartedVideoSave,
   type VideoSaveError,
 } from '../../export/mediaExportService';
+import {
+  exportabilityBlockCopy,
+} from '../../export/exportability';
 import type { OnDeviceVideoSaveCause } from '../../export/videoExportAdapter';
 import type { VideoExportUnsupportedReason } from '../../../../modules/thryft-video-export/src';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
@@ -58,6 +65,14 @@ export interface LookVideoSaveResult {
   state: VideoSaveState;
   start: () => Promise<void>;
   stop: () => void;
+  /**
+   * `exportSnapForPreupload` at the seam this flow actually has: run the
+   * export's prepare stage (gate → plan → overlay rasterise → frozen
+   * request) while the surface carrying the save action is open, so a
+   * later `start()` is only the encode. Idempotent per document revision;
+   * a no-op while a save is running or the frame is not saveable.
+   */
+  warmUp: () => void;
 }
 
 /**
@@ -74,6 +89,11 @@ export function videoSaveFailureCopy(
   }
   if (error.type === 'not_supported') {
     return { message: compositionRefusalCopy(error.cause), tone: 'info' };
+  }
+  if (error.type === 'not_exportable') {
+    // The exportability gate's own vocabulary — the composition itself is
+    // not in a renderable state, so the copy names the block exactly.
+    return { message: exportabilityBlockCopy(error.block), tone: 'info' };
   }
   if (error.type === 'unsupported') {
     return { message: deviceRefusalCopy(error.reason), tone: 'info' };
@@ -126,6 +146,7 @@ export function useLookVideoSave({
   haptic,
   show,
   onSettled,
+  pausePlayback,
 }: {
   document: CreatorDocument;
   page: CreatorPage | undefined;
@@ -137,6 +158,13 @@ export function useLookVideoSave({
    *  Modal presents above it, so an outcome announced behind the sheet is an
    *  outcome nobody reads. */
   onSettled?: () => void;
+  /**
+   * Deterministic pause at export start (`playbackController.pause`
+   * before `prepareExportData`). The Look canvas has no playback clock —
+   * its video layer autoplays — so the composer passes the live player's
+   * pause. Omitted in tests/headless contexts.
+   */
+  pausePlayback?: () => void;
 }): LookVideoSaveResult {
   const [state, setState] = useState<VideoSaveState>({ status: 'idle', progress: 0 });
 
@@ -146,18 +174,82 @@ export function useLookVideoSave({
 
   const cancelRef = useRef<(() => void) | null>(null);
   const runningRef = useRef(false);
+  const stoppedRef = useRef(false);
+  // The warmed prepare, keyed by the exact document object it was built
+  // from. A document is immutable once committed, so identity is the
+  // freshness check — a prepared request for a previous revision is a
+  // stale artifact, never a valid commit.
+  const preparedRef = useRef<{
+    document: CreatorDocument;
+    pageId: string;
+    result: PrepareVideoSaveResult;
+  } | null>(null);
+  const preparingRef = useRef<{
+    document: CreatorDocument;
+    pageId: string;
+    promise: Promise<PrepareVideoSaveResult>;
+  } | null>(null);
 
   const stop = useCallback(() => {
     // The session's own promise then rejects with `cancelled`, which is where
     // the state goes back to idle — the stop button never declares the outcome.
+    stoppedRef.current = true;
     cancelRef.current?.();
   }, []);
+
+  /**
+   * Prepare the export while the surface carrying the save action is
+   * open — the `exportSnapForPreupload` semantic at the seam this flow
+   * actually has. Only ever runs for a frame the offer already accepted:
+   * warming a frame the plan declined would be speculative work for an
+   * action that cannot be taken. A refusal isn't shown here — `start`
+   * surfaces the prepared result's typed error when the tap commits.
+   */
+  const warmUp = useCallback(() => {
+    if (!page || runningRef.current) return;
+    if (!describeOnDeviceVideoSave(document, page.id).supported) return;
+    if (preparedRef.current?.document === document) return;
+    if (preparingRef.current?.document === document) return;
+
+    const entry = {
+      document,
+      pageId: page.id,
+      promise: prepareOnDeviceVideoSave(document, page.id, {
+        quality: 'feed',
+        jobId: `look-save-${document.id}-${page.id}`,
+      }),
+    };
+    preparingRef.current = entry;
+    void entry.promise
+      .then((result) => {
+        if (preparingRef.current === entry) {
+          preparingRef.current = null;
+          preparedRef.current = {
+            document: entry.document,
+            pageId: entry.pageId,
+            result,
+          };
+        }
+      })
+      .catch(() => {
+        // A warm-up that threw is dropped silently — it is speculative
+        // work, not a user action. `start` re-runs the same prepare and
+        // surfaces whatever it says.
+        if (preparingRef.current === entry) preparingRef.current = null;
+      });
+  }, [document, page]);
 
   const start = useCallback(async () => {
     if (!page || runningRef.current) return;
     if (!describeOnDeviceVideoSave(document, page.id).supported) return;
 
     runningRef.current = true;
+    stoppedRef.current = false;
+    // Pause before export — the preview settles before the pipeline is
+    // asked to do anything (`playbackController.pause` before
+    // `prepareExportData`). For a warmed save the preparation already ran
+    // while the sheet was open; the pause still lands before the encode.
+    pausePlayback?.();
     haptic.light();
     setState({ status: 'saving', progress: 0 });
 
@@ -171,16 +263,47 @@ export function useLookVideoSave({
       return;
     }
 
-    const started = startOnDeviceVideoSave(document, page.id, {
-      quality: 'feed',
-      jobId: `look-save-${document.id}-${page.id}`,
-      onProgress: (progress) => {
-        setState((prev) => (prev.status === 'saving' ? { ...prev, progress } : prev));
-      },
-    });
-    cancelRef.current = started.cancel;
+    const jobId = `look-save-${document.id}-${page.id}`;
+    const onProgress = (progress: number) => {
+      setState((prev) => (prev.status === 'saving' ? { ...prev, progress } : prev));
+    };
 
     try {
+      // Consume the warm-up when it is still fresh for this document —
+      // the tap is then only the encode stage. Anything stale or absent
+      // falls back to the composed prepare+start, so the save is honest
+      // about what it rendered either way.
+      let warmed = preparedRef.current?.document === document && preparedRef.current.pageId === page.id
+        ? preparedRef.current.result
+        : null;
+      if (!warmed && preparingRef.current?.document === document && preparingRef.current.pageId === page.id) {
+        warmed = await preparingRef.current.promise;
+      }
+      preparedRef.current = null;
+      preparingRef.current = null;
+
+      // Stopped while a warm-up was being awaited — never reach the
+      // encode stage.
+      if (stoppedRef.current) throw { type: 'cancelled' } satisfies VideoSaveError;
+
+      let started: StartedVideoSave;
+      if (warmed !== null) {
+        // A warmed refusal is the gate's answer — surface its typed error
+        // through the same path as a fresh one.
+        if (!warmed.ok) throw warmed.error;
+        started = startPreparedVideoSave(warmed.prepared, { onProgress });
+      } else {
+        started = startOnDeviceVideoSave(document, page.id, {
+          quality: 'feed',
+          jobId,
+          onProgress,
+        });
+      }
+      cancelRef.current = started.cancel;
+      // Stopped between the warm-up resolve and the commit: hand the
+      // encode a session that is already cancelled.
+      if (stoppedRef.current) started.cancel();
+
       const result = await started.promise;
       await MediaLibrary.saveToLibraryAsync(result.uri);
       haptic.medium();
@@ -198,11 +321,11 @@ export function useLookVideoSave({
       // Every path that ends a save ends the surface that was showing it.
       onSettled?.();
     }
-  }, [document, page, haptic, show, onSettled]);
+  }, [document, page, haptic, show, onSettled, pausePlayback]);
 
   // Leaving the composer leaves the save with it. An encode that outlives the
   // screen would finish into a file no one asked for any more.
   useEffect(() => () => { cancelRef.current?.(); }, []);
 
-  return { canSaveVideo, state, start, stop };
+  return { canSaveVideo, state, start, stop, warmUp };
 }

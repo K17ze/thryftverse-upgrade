@@ -14,7 +14,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Switch } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Control, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface CoOwnDripToggleProps {
@@ -99,11 +99,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Space.md,
-    minHeight: 44,
+    minHeight: Control.row,
   },
   labelCol: {
     flex: 1,
-    gap: 2,
+    gap: Space.xxs,
   },
   label: {
     fontSize: TypographyV2.bodyStrong.size,
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   errorRow: {
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   errorText: {
     fontSize: TypographyV2.caption.size,

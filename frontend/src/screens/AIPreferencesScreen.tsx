@@ -39,6 +39,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { SettingsSection } from '../components/settings/SettingsSection';
 import { SettingsRow } from '../components/settings/SettingsRow';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { Control, Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
@@ -68,6 +69,7 @@ const DEFAULT_PREFS: AIPrefs = {
 export default function AIPreferencesScreen({ navigation }: Props) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  const { t: ts } = useAppTranslation('settings');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   // Preference state — persisted to AsyncStorage so it survives app restarts.
@@ -154,7 +156,7 @@ export default function AIPreferencesScreen({ navigation }: Props) {
     <FlagshipScreen
       header={
         <FlagshipHeader
-          title="Recommendations"
+          title={ts('aiPreferences.title')}
           onBack={() => navigation.goBack()}
         />
       }
@@ -166,21 +168,21 @@ export default function AIPreferencesScreen({ navigation }: Props) {
       <View
         style={[styles.demoBanner, { backgroundColor: colors.surfaceAlt }]}
         accessibilityRole="header"
-        accessibilityLabel="Preferences saved on this device"
+        accessibilityLabel={ts('aiPreferences.deviceNoticeA11y')}
       >
         <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
         <Text style={styles.demoBannerText}>
-          Preferences are saved on this device. Some features are in preview and may not respond to these settings yet.
+          {ts('aiPreferences.deviceNotice')}
         </Text>
       </View>
 
       {/* ── Summary — flat intro block with active count ── */}
         <View style={styles.summaryBlock}>
           <Text style={[styles.summaryTitle, { color: colors.textPrimary }]}>
-            {masterEnabled ? `${activeCount} of 6 features on` : 'All features off'}
+            {masterEnabled ? ts('aiPreferences.summaryOn', { count: activeCount }) : ts('aiPreferences.summaryAllOff')}
           </Text>
           <Text style={[styles.summarySubtitle, { color: colors.textSecondary }]}>
-            {activeCount === 6 ? 'All features enabled' : activeCount === 0 ? 'No features active' : 'Some features paused'}
+            {activeCount === 6 ? ts('aiPreferences.summaryAll') : activeCount === 0 ? ts('aiPreferences.summaryNone') : ts('aiPreferences.summarySome')}
           </Text>
           <View style={styles.progressRow}>
             <View style={[styles.progressTrack, { backgroundColor: colors.surfaceAlt }]}>
@@ -198,11 +200,11 @@ export default function AIPreferencesScreen({ navigation }: Props) {
         </View>
 
       {/* ── Master toggle ── */}
-        <SettingsSection title="Master control" noCard>
+        <SettingsSection title={ts('aiPreferences.masterSection')} noCard>
           <SettingsRow
             icon="power-outline"
-            title="Enable suggestions"
-            subtitle="Turn all assisted features on or off"
+            title={ts('aiPreferences.masterTitle')}
+            subtitle={ts('aiPreferences.masterSubtitle')}
             toggleValue={masterEnabled}
             onToggle={handleMasterToggle}
             isFirst
@@ -211,11 +213,11 @@ export default function AIPreferencesScreen({ navigation }: Props) {
         </SettingsSection>
 
       {/* ── Feature toggles ── */}
-        <SettingsSection title="Features" noCard>
+        <SettingsSection title={ts('aiPreferences.featuresSection')} noCard>
           <SettingsRow
             icon="bulb-outline"
-            title="Listing suggestions"
-            subtitle="Get suggested titles, descriptions and price estimates"
+            title={ts('aiPreferences.listingSuggestions')}
+            subtitle={ts('aiPreferences.listingSuggestionsSub')}
             toggleValue={listingSuggestions}
             onToggle={toggleWithHaptic(setListingSuggestions)}
             disabled={!masterEnabled}
@@ -223,40 +225,40 @@ export default function AIPreferencesScreen({ navigation }: Props) {
           />
           <SettingsRow
             icon="image-outline"
-            title="Photo enhancement"
-            subtitle="Receive photo editing suggestions for your listings"
+            title={ts('aiPreferences.photoEnhancement')}
+            subtitle={ts('aiPreferences.photoEnhancementSub')}
             toggleValue={photoEnhancement}
             onToggle={toggleWithHaptic(setPhotoEnhancement)}
             disabled={!masterEnabled}
           />
           <SettingsRow
             icon="search-outline"
-            title="Search autocomplete"
-            subtitle="Show autocomplete suggestions while you search"
+            title={ts('aiPreferences.searchAutocomplete')}
+            subtitle={ts('aiPreferences.searchAutocompleteSub')}
             toggleValue={searchAutocomplete}
             onToggle={toggleWithHaptic(setSearchAutocomplete)}
             disabled={!masterEnabled}
           />
           <SettingsRow
             icon="chatbubble-ellipses-outline"
-            title="Chat agents"
-            subtitle="Enable agents to assist in your conversations"
+            title={ts('aiPreferences.chatAgents')}
+            subtitle={ts('aiPreferences.chatAgentsSub')}
             toggleValue={chatAgents}
             onToggle={toggleWithHaptic(setChatAgents)}
             disabled={!masterEnabled}
           />
           <SettingsRow
             icon="trending-up-outline"
-            title="Offer auto-accept rules"
-            subtitle="Preview — saved on this device only; offer rules are not applied to live offers"
+            title={ts('aiPreferences.smartSell')}
+            subtitle={ts('aiPreferences.smartSellSub')}
             toggleValue={smartSell}
             onToggle={toggleWithHaptic(setSmartSell)}
             disabled={!masterEnabled}
           />
           <SettingsRow
             icon="stats-chart-outline"
-            title="Confidence indicators"
-            subtitle="Show confidence indicators on suggestions"
+            title={ts('aiPreferences.confidenceDisplay')}
+            subtitle={ts('aiPreferences.confidenceDisplaySub')}
             toggleValue={confidenceDisplay}
             onToggle={toggleWithHaptic(setConfidenceDisplay)}
             disabled={!masterEnabled}
@@ -265,18 +267,18 @@ export default function AIPreferencesScreen({ navigation }: Props) {
         </SettingsSection>
 
       {/* ── Transparency ── */}
-        <SettingsSection title="Transparency" noCard>
+        <SettingsSection title={ts('aiPreferences.transparencySection')} noCard>
           <SettingsRow
             icon="git-network-outline"
-            title="Algorithm Transparency"
-            subtitle="See the signals that shape your feed"
+            title={ts('aiPreferences.algorithmTransparency')}
+            subtitle={ts('aiPreferences.algorithmTransparencySub')}
             onPress={() => navigation.navigate('YourAlgorithm')}
             isFirst
           />
           <SettingsRow
             icon="bookmark-outline"
-            title="Agent memory"
-            subtitle="See and forget what agents remember about you"
+            title={ts('aiPreferences.agentMemory')}
+            subtitle={ts('aiPreferences.agentMemorySub')}
             onPress={() => navigation.navigate('AgentMemory')}
             isLast
           />
@@ -286,10 +288,10 @@ export default function AIPreferencesScreen({ navigation }: Props) {
         <View style={styles.dataUsageBlock}>
           <View style={styles.dataUsageHeader}>
             <Ionicons name="server-outline" size={18} color={colors.textSecondary} />
-            <Text style={[styles.dataUsageTitle, { color: colors.textPrimary }]}>Data usage</Text>
+            <Text style={[styles.dataUsageTitle, { color: colors.textPrimary }]}>{ts('aiPreferences.dataUsageTitle')}</Text>
           </View>
           <Text style={[styles.dataUsageBody, { color: colors.textSecondary }]}>
-            Assisted features can use your listing content, search queries and chat messages to generate suggestions. Where a server assistant is configured, the relevant content is sent to that provider to produce a response; otherwise suggestions are produced on-device from local signals such as photo file names. Turning a feature off records your preference on this device.
+            {ts('aiPreferences.dataUsageBody')}
           </Text>
         </View>
     </FlagshipScreen>

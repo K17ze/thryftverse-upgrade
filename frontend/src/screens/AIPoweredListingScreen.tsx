@@ -16,7 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke, Control, LetterSpacing, FontFamily } from '../theme/designTokens';
+import { Space, Radius, Stroke, Control, LetterSpacing, FontFamily, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { AppButton } from '../components/ui/AppButton';
@@ -29,6 +29,7 @@ import { useStore } from '../store/useStore';
 import { useNotifications } from '../hooks/useNotifications';
 import { haptics } from '../utils/haptics';
 import { sanitizeDecimalInput } from '../utils/currencyAuthoringFlows';
+import { composeDescriptionWithTags } from '../utils/sellScreenLogic';
 import { MediaUploadQueue } from '../services/mediaUploadQueue';
 import { executePublication } from '../services/listingPublication';
 import type { ListingMediaDraftItem } from '../utils/mediaUploadAsset';
@@ -75,6 +76,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
   const [category, setCategory] = useState('');
   const [brand, setBrand] = useState('');
   const [condition, setCondition] = useState('');
+  const [size, setSize] = useState('');
   const [price, setPrice] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
@@ -362,13 +364,22 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
           mode: 'sell_now',
           mediaDraftItems,
           title: trimmedTitle,
-          description: description.trim(),
+          // Sustainability chips are seller-asserted labels with no
+          // dedicated listings column — persist them as hashtags in the
+          // description body so the collected field is durable and
+          // searchable rather than silently dropped.
+          description: composeDescriptionWithTags(description.trim(), sustainabilityTags),
           priceGbp: numericPrice,
           category: category || undefined,
           brand: brand || undefined,
           condition: condition || undefined,
-          shippingMethod: 'standard',
-          shippingPayer: 'buyer',
+          size: size.trim() || undefined,
+          // Shipping method/payer are intentionally NOT asserted here — the
+          // seller never chose them on this flow, so hardcoding values would
+          // fabricate a delivery commitment. Omitted fields stay unset and
+          // the seller configures delivery on Manage/Edit after publish.
+          materialComposition: materialComposition.trim() || undefined,
+          weightKg: Number(sanitizeDecimalInput(weightKg)) || undefined,
           sellerId: currentUser.id,
         },
         queue,
@@ -379,7 +390,9 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
       }
 
       const listingId = result.listingId;
-      const coverImage = result.context.coverImageUrl!;
+      // May be undefined while media is still finalizing server-side —
+      // ListingSuccess tolerates a missing cover rather than a fake one.
+      const coverImage = result.context.coverImageUrl;
 
       queue.reset();
       haptics.success();
@@ -396,6 +409,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
         price: numericPrice,
         categoryId: category,
         photoUri: coverImage,
+        status: result.status,
         smartSellEnabled: smartSellPolicy.enabled });
     } catch (e: unknown) {
       const isNetwork =
@@ -410,7 +424,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
     } finally {
       setIsSubmitting(false);
     }
-  }, [currentUser, isOffline, photos, title, price, description, category, brand, condition, navigation, smartSellPolicy, showInfo, t]);
+  }, [currentUser, isOffline, photos, title, price, description, category, brand, condition, size, materialComposition, weightKg, sustainabilityTags, navigation, smartSellPolicy, showInfo, t]);
 
   const numericPriceForPreview = Number(sanitizeDecimalInput(price)) || 0;
   const previewCoverUri = photoUris[0] ?? null;
@@ -667,6 +681,18 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
                 </View>
               </View>
 
+              {/* Size — required for activation on size-bound categories
+                  (e.g. shoes); optional elsewhere. */}
+              <FieldLabel label={t('fields.size')} colors={colors} styles={styles} />
+              <TextInput
+                style={[styles.fieldInput, { color: colors.textPrimary, borderColor: colors.border }]}
+                value={size}
+                onChangeText={setSize}
+                placeholder={t('placeholders.size')}
+                placeholderTextColor={colors.textMuted}
+                returnKeyType="next"
+              />
+
               {/* Dynamic pricing intelligence card */}
               <View style={{ marginTop: Space.sm }}>
                 <SmartSellCard
@@ -683,7 +709,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
                   <View key={tag} style={[styles.tagChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <Text style={[styles.tagText, { color: colors.brand }]}>{tag}</Text>
                     <Pressable
-                      hitSlop={8}
+                      hitSlop={{ top: HitSlop.around(IconSize.xs), bottom: HitSlop.around(IconSize.xs), left: 8, right: 8 }}
                       onPress={() => handleRemoveTag(tag)}
                       style={({ pressed }) => pressed && { opacity: 0.5 }}
                       accessibilityRole="button"
@@ -706,7 +732,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
                   />
                   {tagInput.trim().length > 0 && (
                     <Pressable
-                      hitSlop={8}
+                      hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
                       onPress={handleAddTag}
                       style={({ pressed }) => pressed && { opacity: 0.5 }}
                       accessibilityRole="button"
@@ -863,7 +889,7 @@ function SuggestionRow({ suggestion, onAccept, onDismiss, colors, styles, compac
           </Text>
         </Pressable>
         <Pressable
-          hitSlop={8}
+          hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
           onPress={onDismiss}
           style={({ pressed }) => pressed && { opacity: 0.5 }}
           accessibilityRole="button"
@@ -1105,7 +1131,7 @@ function ErrorBanner({ message, onRetry, onDismiss, colors, styles }: ErrorBanne
           {message}
         </Text>
         <Pressable
-          hitSlop={8}
+          hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
           onPress={onDismiss}
           style={({ pressed }) => pressed && { opacity: 0.5 }}
           accessibilityRole="button"
@@ -1265,7 +1291,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.sm + 2,
       borderRadius: Radius.md,
       borderWidth: Stroke.standard,
-      minHeight: Control.hit },
+      minHeight: Control.row },
     captureBtnText: {
       fontSize: TypographyV2.body.size,
       fontFamily: FontFamily.semibold },
@@ -1282,7 +1308,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: Space.sm + 2,
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
-      minHeight: Control.hit + Space.sm },
+      minHeight: Control.row + Space.sm },
     fieldTextarea: {
       borderWidth: Stroke.standard,
       borderRadius: Radius.md,
@@ -1301,7 +1327,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: Radius.md,
       paddingHorizontal: Space.sm + 2,
       paddingVertical: Space.sm + 2,
-      minHeight: Control.hit + Space.sm },
+      minHeight: Control.row + Space.sm },
     pickerValue: {
       fontSize: TypographyV2.body.size,
       fontFamily: TypographyV2.body.fontFamily,
@@ -1485,7 +1511,7 @@ const pickerStyles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: Space.sm + 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   rowText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily } });

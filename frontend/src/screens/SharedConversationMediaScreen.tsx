@@ -17,11 +17,18 @@ import { TypographyV2 } from '../theme/typography.v2';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
-import { isVideoUri } from '../utils/media';
 import { useHaptic } from '../hooks/useHaptic';
 import { EmptyState } from '../components/EmptyState';
+import { ConfirmationSheet } from '../components/ConfirmationSheet';
+import { useToast } from '../context/ToastContext';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import { fetchConversationMediaFromApi } from '../services/chatApi';
+import { deleteConversationMessageOnApi, fetchConversationMediaFromApi } from '../services/chatApi';
+import {
+  mergeMediaItems,
+  toLocalMediaItem,
+  toRemoteMediaItem,
+  type SharedMediaItem,
+} from '../utils/conversationMedia';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SharedConversationMedia'>;
 
@@ -32,21 +39,7 @@ const CHECK_SIZE = 22;
 const VIDEO_PLAY_BADGE = 40;
 const VIDEO_PLAY_ICON = 22;
 
-type MediaItem = {
-  id: string;
-  mediaUri: string;
-  isVideo: boolean;
-  senderLabel: string;
-  timestamp?: string;
-  /**
-   * Optional poster/thumbnail URL for video items. The current Message
-   * contract (domain/conversation.ts) only carries `mediaUri`/`mediaType`,
-   * so this is undefined today — mapped here so the tile renders a real
-   * thumbnail the moment a poster field is added upstream, instead of
-   * regressing to a placeholder play-icon tile (AGENTS.md §4).
-   */
-  thumbnailUri?: string;
-};
+type MediaItem = SharedMediaItem;
 
 type Filter = 'all' | 'photos' | 'videos';
 
@@ -60,7 +53,9 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
 
   const styles = useMemo(() => createStyles(colors), [colors]);
 
+  const { show } = useToast();
   const conversations = useStore((state) => state.conversations);
+  const currentUser = useStore((state) => state.currentUser);
   const replaceConversationMessages = useStore((state) => state.replaceConversationMessages);
   const conversation = useMemo(
     () => conversations.find((c) => c.id === conversationId),
@@ -70,19 +65,22 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
   const [filter, setFilter] = useState<Filter>('all');
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
+
+  // Sender attribution labels — resolved through participantProfiles so the
+  // preview sheet names the real sender, never a guessed one.
+  const senderLabels = useMemo(
+    () => ({ you: t('sharedMedia.you'), unknown: t('common.thryftUser') }),
+    [t],
+  );
 
   const allMedia = useMemo<MediaItem[]>(() => {
     if (!conversation?.messages?.length) return [];
     return conversation.messages
-      .filter((m) => m.mediaUri)
-      .map((m) => ({
-        id: m.id,
-        mediaUri: m.mediaUri!,
-        isVideo: m.mediaType === 'video' || isVideoUri(m.mediaUri!),
-        senderLabel: m.senderId === 'me' ? 'You' : 'Thryft user',
-        timestamp: m.timestamp,
-        thumbnailUri: m.posterUri ?? undefined }));
-  }, [conversation]);
+      .map((m) => toLocalMediaItem(m, currentUser?.id, conversation.participantProfiles, senderLabels))
+      .filter((m): m is MediaItem => m !== null);
+  }, [conversation, currentUser?.id, senderLabels]);
 
   // ── Remote media fetch ──
   // The local store only retains recently scrolled messages. Fetching from
@@ -90,56 +88,60 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
   const [remoteMedia, setRemoteMedia] = useState<MediaItem[]>([]);
   const [remoteLoading, setRemoteLoading] = useState(false);
   const [remoteError, setRemoteError] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const cursorRef = useRef<string | undefined>(undefined);
-  const PAGE_SIZE = 60;
+  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  // In-flight guard lives in a ref so the mount effect can't double-fire.
+  const loadingRef = useRef(false);
+  // The media endpoint is newest-first, keyset-paginated (`before` cursor
+  // echoed as nextCursor) — the grid pages honestly instead of pretending
+  // the first server window is the whole library.
+  const PAGE_SIZE = 90;
 
-  const fetchRemotePage = useCallback(async (reset = false) => {
-    if (!conversationId || remoteLoading) return;
+  const fetchRemotePage = useCallback(async (before?: string) => {
+    if (!conversationId || loadingRef.current) return;
+    loadingRef.current = true;
     setRemoteLoading(true);
     setRemoteError(false);
     try {
-      const items = await fetchConversationMediaFromApi(conversationId, {
+      const page = await fetchConversationMediaFromApi(conversationId, {
         limit: PAGE_SIZE,
-        before: reset ? undefined : cursorRef.current,
+        before,
       });
-      const mapped: MediaItem[] = items
-        .filter((it) => it.mediaType !== 'document')
-        .map((it) => ({
-          id: it.id,
-          mediaUri: it.mediaUri,
-          isVideo: it.mediaType === 'video' || isVideoUri(it.mediaUri),
-          senderLabel: 'Thryft user',
-          timestamp: it.createdAt,
-          thumbnailUri: it.posterUri,
-        }));
+      const mapped: MediaItem[] = page.items
+        .map((it) => toRemoteMediaItem(it, currentUser?.id, conversation?.participantProfiles, senderLabels))
+        .filter((m): m is MediaItem => m !== null);
       setRemoteMedia((prev) => {
+        if (!before) return mapped;
+        // Appending a page — dedupe on id so a message deleted between
+        // pages or a boundary overlap never renders twice.
         const seen = new Set(prev.map((m) => m.id));
-        const deduped = mapped.filter((m) => !seen.has(m.id));
-        return reset ? mapped : [...prev, ...deduped];
+        return [...prev, ...mapped.filter((m) => !seen.has(m.id))];
       });
-      if (items.length < PAGE_SIZE) {
-        setHasMore(false);
-      } else if (items.length > 0) {
-        cursorRef.current = items[items.length - 1].createdAt;
-      }
+      setHasMore(page.hasMore);
+      setNextCursor(page.nextCursor);
     } catch {
       setRemoteError(true);
     } finally {
+      loadingRef.current = false;
       setRemoteLoading(false);
     }
-  }, [conversationId, remoteLoading]);
+  }, [conversationId, currentUser?.id, conversation?.participantProfiles, senderLabels]);
 
   useEffect(() => {
-    void fetchRemotePage(true);
+    void fetchRemotePage();
   }, [fetchRemotePage]);
 
+  const handleLoadMore = useCallback(() => {
+    if (hasMore && nextCursor && !loadingRef.current) {
+      void fetchRemotePage(nextCursor);
+    }
+  }, [hasMore, nextCursor, fetchRemotePage]);
+
   // Merge local + remote, deduplicating by id (local takes priority).
-  const mergedMedia = useMemo<MediaItem[]>(() => {
-    const seen = new Set(allMedia.map((m) => m.id));
-    const remoteOnly = remoteMedia.filter((m) => !seen.has(m.id));
-    return [...allMedia, ...remoteOnly];
-  }, [allMedia, remoteMedia]);
+  const mergedMedia = useMemo<MediaItem[]>(
+    () => mergeMediaItems(allMedia, remoteMedia),
+    [allMedia, remoteMedia],
+  );
 
   const photos = useMemo(() => mergedMedia.filter((m) => !m.isVideo), [mergedMedia]);
   const videos = useMemo(() => mergedMedia.filter((m) => m.isVideo), [mergedMedia]);
@@ -186,15 +188,44 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
     setSelectedIds(new Set());
   }, []);
 
+  // Delete-for-me hits the real per-message endpoint for every selected
+  // item — local store and the remote page state only drop the ids the
+  // server confirmed. A silent local-only delete would let the media
+  // reappear on the next fetch.
   const handleDelete = () => {
     if (selectedIds.size === 0 || !conversation) return;
     haptic.heavy();
-    const remaining = conversation.messages.filter(
-      (m) => !selectedIds.has(m.id)
-    );
-    replaceConversationMessages(conversationId, remaining);
-    exitSelectionMode();
+    setDeleteConfirmVisible(true);
   };
+
+  const confirmDelete = useCallback(async () => {
+    setDeleteConfirmVisible(false);
+    if (selectedIds.size === 0 || !conversation) return;
+    const ids = [...selectedIds];
+    setIsDeleting(true);
+    const results = await Promise.allSettled(
+      ids.map((id) => deleteConversationMessageOnApi(conversationId, id, 'me')),
+    );
+    const removedIds = new Set(ids.filter((_, i) => results[i].status === 'fulfilled'));
+    const failedCount = ids.length - removedIds.size;
+    if (removedIds.size > 0) {
+      replaceConversationMessages(
+        conversationId,
+        conversation.messages.filter((m) => !removedIds.has(m.id)),
+      );
+      setRemoteMedia((prev) => prev.filter((m) => !removedIds.has(m.id)));
+    }
+    setIsDeleting(false);
+    if (failedCount === 0) {
+      exitSelectionMode();
+      show(t('sharedMedia.deleteSuccess'), 'success');
+    } else {
+      // Keep the still-selected failed items in selection mode so the user
+      // can see exactly what did not delete and retry.
+      setSelectedIds(new Set(ids.filter((id) => !removedIds.has(id))));
+      show(t('sharedMedia.deleteError', { count: failedCount, plural: failedCount === 1 ? '' : 's' }), 'error');
+    }
+  }, [selectedIds, conversation, conversationId, replaceConversationMessages, exitSelectionMode, show, t]);
 
   // Exit selection mode on back when active
   useEffect(() => {
@@ -303,20 +334,25 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
       rightAction={
         <AnimatedPressable
           onPress={handleDelete}
-          disabled={selectedIds.size === 0}
+          disabled={selectedIds.size === 0 || isDeleting}
           style={styles.deleteBtn}
           accessibilityRole="button"
           accessibilityLabel={t('sharedMedia.deleteSelected')}
           accessibilityHint={t('sharedMedia.removeSelectedHint', { count: selectedIds.size, plural: selectedIds.size === 1 ? '' : 's' })}
+          accessibilityState={{ busy: isDeleting, disabled: selectedIds.size === 0 || isDeleting }}
           scaleValue={0.96}
           hapticFeedback="medium"
           activeOpacity={0.7}
         >
-          <Ionicons
-            name="trash-outline"
-            size={Control.icon}
-            color={selectedIds.size === 0 ? colors.textMuted : colors.dangerText}
-          />
+          {isDeleting ? (
+            <ActivityIndicator size="small" color={colors.dangerText} />
+          ) : (
+            <Ionicons
+              name="trash-outline"
+              size={Control.icon}
+              color={selectedIds.size === 0 ? colors.textMuted : colors.dangerText}
+            />
+          )}
         </AnimatedPressable>
       }
     />
@@ -342,7 +378,11 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
           {(['all', 'photos', 'videos'] as Filter[]).map((f) => {
             const active = filter === f;
             const label =
-              f === 'all' ? 'All' : f === 'photos' ? 'Photos' : 'Videos';
+              f === 'all'
+                ? t('sharedMedia.filterAll')
+                : f === 'photos'
+                  ? t('sharedMedia.filterPhotos')
+                  : t('sharedMedia.filterVideos');
             return (
               <AnimatedPressable
                 key={f}
@@ -368,13 +408,24 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
       )}
 
       {filteredMedia.length === 0 && !remoteLoading ? (
-        <EmptyState
-          icon="images-outline"
-          title={t('sharedMedia.noMedia')}
-          subtitle={t('sharedMedia.noMediaSubtitle')}
-          ctaLabel="Back"
-          onCtaPress={() => navigation.goBack()}
-        />
+        remoteError ? (
+          // A failed fetch is an error state, never "no media yet".
+          <EmptyState
+            icon="cloud-offline-outline"
+            title={t('sharedMedia.loadError')}
+            subtitle={t('sharedMedia.loadErrorSubtitle')}
+            ctaLabel={t('common.retry')}
+            onCtaPress={() => { void fetchRemotePage(); }}
+          />
+        ) : (
+          <EmptyState
+            icon="images-outline"
+            title={t('sharedMedia.noMedia')}
+            subtitle={t('sharedMedia.noMediaSubtitle')}
+            ctaLabel={t('common.goBack')}
+            onCtaPress={() => navigation.goBack()}
+          />
+        )
       ) : (
         <FlashList
           data={filteredMedia}
@@ -384,17 +435,43 @@ export default function SharedConversationMediaScreen({ navigation, route }: Pro
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={() => <View style={{ height: GAP }} />}
           showsVerticalScrollIndicator={false}
-          onEndReached={() => { if (hasMore && !remoteLoading) void fetchRemotePage(); }}
+          onEndReached={handleLoadMore}
           onEndReachedThreshold={0.5}
           ListFooterComponent={
             remoteLoading ? (
               <View style={styles.footerLoading}>
                 <ActivityIndicator size="small" color={colors.textMuted} />
               </View>
+            ) : remoteError ? (
+              // Fetch failure with content still on screen — a quiet retry
+              // row instead of a swallowed error. Retries resume the keyset
+              // page that failed (nextCursor), not page one.
+              <AnimatedPressable
+                style={styles.footerRetry}
+                onPress={() => { void fetchRemotePage(nextCursor ?? undefined); }}
+                activeOpacity={0.7}
+                scaleValue={0.98}
+                hapticFeedback="light"
+                accessibilityRole="button"
+                accessibilityLabel={t('sharedMedia.loadError')}
+              >
+                <Text style={[styles.footerRetryText, { color: colors.brand }]}>
+                  {t('sharedMedia.loadError')}
+                </Text>
+              </AnimatedPressable>
             ) : null
           }
         />
       )}
+      <ConfirmationSheet
+        visible={deleteConfirmVisible}
+        onDismiss={() => setDeleteConfirmVisible(false)}
+        title={t('sharedMedia.deleteConfirmTitle')}
+        message={t('sharedMedia.deleteConfirmMessage', { count: selectedIds.size, plural: selectedIds.size === 1 ? '' : 's' })}
+        confirmLabel={t('common.delete')}
+        variant="danger"
+        onConfirm={() => { void confirmDelete(); }}
+      />
     </FlagshipScreen>
   );
 }
@@ -408,6 +485,12 @@ function createStyles(colors: ThemeColors) {
     footerLoading: {
       paddingVertical: Space.lg,
       alignItems: 'center' },
+    footerRetry: {
+      paddingVertical: Space.lg,
+      alignItems: 'center' },
+    footerRetryText: {
+      fontSize: TypographyV2.body.size,
+      fontFamily: TypographyV2.bodyStrong.fontFamily },
     filterRow: {
       flexDirection: 'row',
       gap: Space.sm,

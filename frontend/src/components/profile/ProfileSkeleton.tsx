@@ -1,11 +1,14 @@
 import React from 'react';
 import { View, StyleSheet, StatusBar } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, ProfileLayout } from '../../theme/designTokens';
+import {  Space, Radius, ProfileLayout, Stroke } from '../../theme/designTokens';
 import { SkeletonLoader } from '../SkeletonLoader';
 
-const GRID_GAP = Space.sm;
-const CARD_ASPECT = 1.25;
+// Mirrors the real shop mosaic: 3 columns, square tiles, 2pt gutters,
+// edge-to-edge (Depop grid_spacing / item_grid_square_product grammar).
+const SHOP_COLS = 3;
+const GRID_GAP = 2;
+const CARD_ASPECT = 1;
 const LOOK_COLS = 2;
 const LOOK_GAP = Space.xxs;
 
@@ -24,7 +27,7 @@ interface ProfileSkeletonProps {
  *   trust line → actions → primary rail → destination-specific content.
  *
  * Destination-specific content skeletons:
- *   Shop: four 4:5 tiles
+ *   Shop: six square tiles — the edge-to-edge 3-column mosaic
  *   Looks: six two-column portrait tiles
  *   Reviews: reputation summary + three review rows
  *
@@ -38,7 +41,7 @@ export function ProfileSkeleton({
 }: ProfileSkeletonProps) {
   const { colors, isDark } = useAppTheme();
   const avatarOverlap = avatarSize / 2;
-  const cardW = screenWidth ? (screenWidth - Space.md * 2 - GRID_GAP) / 2 : 160;
+  const cardW = screenWidth ? (screenWidth - GRID_GAP * (SHOP_COLS - 1)) / SHOP_COLS : 130;
   const cardH = cardW * CARD_ASPECT;
   const lookW = screenWidth ? (screenWidth - Space.md * 2 - LOOK_GAP * (LOOK_COLS - 1)) / LOOK_COLS : 110;
   const lookH = lookW * (4 / 3);
@@ -102,10 +105,9 @@ export function ProfileSkeleton({
           {/* Destination-specific content skeletons */}
           {destination === 'Listings' ? (
             <View style={styles.skeletonGrid}>
-              <SkeletonLoader width={cardW} height={cardH} borderRadius={Radius.sm} />
-              <SkeletonLoader width={cardW} height={cardH} borderRadius={Radius.sm} />
-              <SkeletonLoader width={cardW} height={cardH} borderRadius={Radius.sm} />
-              <SkeletonLoader width={cardW} height={cardH} borderRadius={Radius.sm} />
+              {Array.from({ length: 6 }).map((_, i) => (
+                <SkeletonLoader key={i} width={cardW} height={cardH} borderRadius={Radius.none} />
+              ))}
             </View>
           ) : destination === 'Looks' ? (
             <View style={styles.skeletonLookGrid}>
@@ -147,7 +149,7 @@ const styles = StyleSheet.create({
   heroRoot: { position: 'relative' },
   skeletonAvatar: {
     position: 'absolute',
-    borderWidth: 3,
+    borderWidth: Stroke.mediaRing,
     zIndex: 10,
     overflow: 'hidden',
     borderRadius: Radius.full,
@@ -162,8 +164,9 @@ const styles = StyleSheet.create({
   skeletonActionSecondary: { width: 44, height: 44, borderRadius: Radius.lg, overflow: 'hidden' },
   // Tab rail
   skeletonTabRail: { height: 44, marginBottom: Space.md, overflow: 'hidden' },
-  // Shop grid — 4:5 tiles
-  skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
+  // Shop grid — square tiles, edge-to-edge (negative margin escapes the
+  // skeleton body's page inset so the mosaic reaches the screen edge).
+  skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, marginHorizontal: -Space.md },
   // Looks grid — 2-column portrait
   skeletonLookGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: LOOK_GAP },
   // Reviews

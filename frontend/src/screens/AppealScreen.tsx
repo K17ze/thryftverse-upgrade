@@ -1,19 +1,17 @@
-import React, { useMemo, useState, useCallback, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
   Text,
   TextInput,
   View,
-  Image as RNImage,
-  Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
+  Image as RNImage } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { Space, Typography, Radius, Control, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
+import { AppIcon } from '../components/common/AppIcon';
 import {
   FlagshipHeader,
   FlagshipScreen,
@@ -24,17 +22,10 @@ import {
   type DecisionSummary } from '../services/profileApi';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { uploadMedia } from '../services/mediaUpload';
+import { useSupportEvidenceFiles } from '../hooks/support/useSupportEvidenceFiles';
+import { SupportEvidenceFileList } from '../components/support/SupportEvidenceFileList';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-
-type EvidenceState = 'uploading' | 'attached' | 'submitted';
-
-interface EvidenceItem {
-  id: string;
-  uri: string;
-  state: EvidenceState;
-}
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Appeal'>;
 
@@ -68,14 +59,17 @@ export default function AppealScreen({ navigation, route }: Props) {
   const [loadError, setLoadError] = useState(false);
 
   const [grounds, setGrounds] = useState('');
-  const [evidenceItems, setEvidenceItems] = useState<EvidenceItem[]>([]);
-  const [isUploading, setIsUploading] = useState(false);
+  // Typed evidence file list — per-file uploading/uploaded/failed state +
+  // server file ids; failed rows retry in place instead of being silently
+  // dropped (eBay AfterSalesFileListUploader parity, docs 121 D15).
+  const evidence = useSupportEvidenceFiles({ maxFiles: 3, show });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [appealId, setAppealId] = useState<string | null>(null);
   const [submittedAt, setSubmittedAt] = useState<string | null>(null);
 
-  // ── Fetch decision summary on mount ──────────────────────────────────
+  // ── Fetch decision summary on mount / retry ──────────────────────────
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -95,140 +89,57 @@ export default function AppealScreen({ navigation, route }: Props) {
     return () => {
       mounted = false;
     };
-  }, [decisionId]);
+  }, [decisionId, reloadKey]);
 
+  // In-flight and failed uploads gate the appeal submit — verified URLs
+  // only, never a silently dropped file.
   const canSubmit =
     Boolean(decision) &&
     grounds.trim().length >= 10 &&
     !isSubmitting &&
-    !isUploading;
+    !evidence.isUploading &&
+    !evidence.hasFailedFiles;
 
-  // ── Evidence handlers (reuse ReportScreen filmstrip pattern) ──────────
-  const handlePickEvidence = useCallback(async () => {
-    if (evidenceItems.length >= 3) {
-      show(t('toast.attachUpTo3'), 'info');
-      return;
-    }
+  // Offline guard for the pick buttons — the hook owns uploads; the screen
+  // owns the connectivity gate the pickers need.
+  const handleAddPhotos = () => {
     if (isOffline) {
       show(t('toast.offline'), 'error');
       return;
     }
-    try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        show(t('toast.allowPhotoAccess'), 'error');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: false,
-        quality: 0.85,
-        selectionLimit: 3 - evidenceItems.length });
-      if (result.canceled || !result.assets?.length) return;
-      const placeholders: EvidenceItem[] = result.assets.map((_, idx) => ({
-        id: `pick_${Date.now()}_${idx}`,
-        uri: '',
-        state: 'uploading' }));
-      setEvidenceItems((prev) => [...prev, ...placeholders]);
-      setIsUploading(true);
-      let successCount = 0;
-      for (let i = 0; i < result.assets.length; i++) {
-        try {
-          const media = await uploadMedia(result.assets[i].uri, 'evidence');
-          setEvidenceItems((prev) =>
-            prev.map((it) =>
-              it.id === placeholders[i].id
-                ? { ...it, uri: media.publicUrl, state: 'attached' }
-                : it,
-            ),
-          );
-          successCount++;
-        } catch {
-          setEvidenceItems((prev) => prev.filter((it) => it.id !== placeholders[i].id));
-        }
-      }
-      if (successCount > 0) {
-        show(t('toast.photosAttached', { count: successCount }), 'success');
-      } else {
-        show(t('toast.uploadFailed'), 'error');
-      }
-    } catch {
-      show(t('toast.uploadFailed'), 'error');
-    } finally {
-      setIsUploading(false);
-    }
-  }, [evidenceItems.length, isOffline, show, t]);
+    void evidence.pickPhotos();
+  };
 
-  const handleTakeEvidence = useCallback(async () => {
-    if (evidenceItems.length >= 3) {
-      show(t('toast.attachUpTo3'), 'info');
-      return;
-    }
+  const handleTakePhoto = () => {
     if (isOffline) {
       show(t('toast.offline'), 'error');
       return;
     }
-    try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        show(t('toast.allowCameraAccess'), 'error');
-        return;
-      }
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 0.85 });
-      if (result.canceled || !result.assets?.length) return;
-      const placeholder: EvidenceItem = {
-        id: `cam_${Date.now()}`,
-        uri: '',
-        state: 'uploading' };
-      setEvidenceItems((prev) => [...prev, placeholder]);
-      setIsUploading(true);
-      try {
-        const media = await uploadMedia(result.assets[0].uri, 'evidence');
-        setEvidenceItems((prev) =>
-          prev.map((it) =>
-            it.id === placeholder.id
-              ? { ...it, uri: media.publicUrl, state: 'attached' }
-              : it,
-          ),
-        );
-        show(t('toast.photoAttached'), 'success');
-      } catch {
-        setEvidenceItems((prev) => prev.filter((it) => it.id !== placeholder.id));
-        show(t('toast.singleUploadFailed'), 'error');
-      }
-    } catch {
-      show(t('toast.singleUploadFailed'), 'error');
-    } finally {
-      setIsUploading(false);
-    }
-  }, [evidenceItems.length, isOffline, show, t]);
+    void evidence.takePhoto();
+  };
 
-  const handleRemoveEvidence = useCallback((id: string) => {
-    setEvidenceItems((prev) => prev.filter((it) => it.id !== id));
-  }, []);
+  const handleAddDocument = () => {
+    if (isOffline) {
+      show(t('toast.offline'), 'error');
+      return;
+    }
+    void evidence.pickDocument();
+  };
 
   // ── Submit ────────────────────────────────────────────────────────────
   const handleSubmit = async () => {
     if (!canSubmit || !decision) return;
     setIsSubmitting(true);
     try {
-      const evidenceUris = evidenceItems
-        .filter((e) => e.state === 'attached')
-        .map((e) => e.uri);
-      const evidenceParam = evidenceUris.length ? evidenceUris : undefined;
+      const evidenceParam = evidence.uploadedUrls.length
+        ? evidence.uploadedUrls
+        : undefined;
       const result = await appealDecisionOnApi(
         decisionId,
         grounds.trim(),
         evidenceParam,
       );
       setAppealId(result.appealId);
-      setEvidenceItems((prev) =>
-        prev.map((it) => ({ ...it, state: 'submitted' as const })),
-      );
       setSubmittedAt(
         new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
       );
@@ -252,10 +163,10 @@ export default function AppealScreen({ navigation, route }: Props) {
         }
       >
         <View style={styles.complete}>
-          <Ionicons
+          <AppIcon
             name="checkmark-circle-outline"
-            size={28}
-            color={colors.textPrimary}
+            size="xl"
+            color="textPrimary"
           />
           <Text style={styles.completeTitle}>{t('submitted.title')}</Text>
           {appealId ? (
@@ -269,17 +180,26 @@ export default function AppealScreen({ navigation, route }: Props) {
               {t('submitted.submittedAt', { time: submittedAt })}
             </Text>
           ) : null}
-          {evidenceItems.length > 0 ? (
+          {evidence.files.length > 0 ? (
             <View style={styles.submittedEvidence}>
-              {evidenceItems.map((item) => (
-                <View key={item.id} style={styles.evidenceTileWrap}>
-                  <RNImage
-                    source={{ uri: item.uri }}
-                    style={styles.evidenceTile}
-                    resizeMode="cover"
-                  />
+              {evidence.files.map((file) => (
+                <View key={file.id} style={styles.evidenceTileWrap}>
+                  {file.kind === 'document' ? (
+                    <View style={styles.submittedDocTile}>
+                      <AppIcon name="document-text-outline" size="md" color="textSecondary" />
+                      <Text style={styles.submittedDocName} numberOfLines={1}>
+                        {file.fileName}
+                      </Text>
+                    </View>
+                  ) : (
+                    <RNImage
+                      source={{ uri: file.publicUrl ?? file.localUri }}
+                      style={styles.evidenceTile}
+                      resizeMode="cover"
+                    />
+                  )}
                   <View style={styles.evidenceStateBadge}>
-                    <Ionicons name="checkmark" size={12} color={colors.textInverse} />
+                    <AppIcon name="checkmark" size="micro" color="textInverse" />
                   </View>
                 </View>
               ))}
@@ -342,8 +262,11 @@ export default function AppealScreen({ navigation, route }: Props) {
           subtitle={t('error.subtitle')}
           actionLabel={t('error.tryAgain')}
           onAction={() => {
+            // Actually re-fetch — resetting the flags alone would leave the
+            // screen spinning forever (the load effect keys on reloadKey).
             setLoadError(false);
             setIsLoading(true);
+            setReloadKey((k) => k + 1);
           }}
           secondaryActionLabel={t('error.goBack')}
           onSecondaryAction={() => navigation.goBack()}
@@ -364,10 +287,10 @@ export default function AppealScreen({ navigation, route }: Props) {
         }
       >
         <View style={styles.complete}>
-          <Ionicons
+          <AppIcon
             name="time-outline"
-            size={28}
-            color={colors.textMuted}
+            size="xl"
+            color="textMuted"
           />
           <Text style={styles.completeTitle}>{t('windowClosed.title')}</Text>
           <Text style={styles.completeBody}>
@@ -452,10 +375,10 @@ export default function AppealScreen({ navigation, route }: Props) {
       <View style={styles.decisionSummary}>
         <View style={styles.decisionSummaryHeader}>
           <View style={styles.decisionIcon}>
-            <Ionicons
+            <AppIcon
               name="lock-closed-outline"
-              size={18}
-              color={colors.textPrimary}
+              size="md"
+              color="textPrimary"
             />
           </View>
           <View style={styles.decisionSummaryCopy}>
@@ -498,81 +421,19 @@ export default function AppealScreen({ navigation, route }: Props) {
         <Text style={styles.characterCount}>{t('grounds.characterCount', { current: grounds.length, max: 2000 })}</Text>
       </View>
 
-      {/* ── Evidence filmstrip (reuses ReportScreen visual language) ── */}
+      {/* ── Evidence — typed file list (photos + PDF), per-file retry ── */}
       <View style={styles.evidence}>
         <Text style={styles.evidenceLabel}>{t('evidence.label')}</Text>
-        {evidenceItems.length > 0 ? (
-          <View style={styles.evidenceGrid}>
-            {evidenceItems.map((item, i) => (
-              <View key={item.id} style={styles.evidenceTileWrap}>
-                {item.uri ? (
-                  <RNImage
-                    source={{ uri: item.uri }}
-                    style={styles.evidenceTile}
-                    resizeMode="cover"
-                    accessibilityLabel={t('accessibility.evidencePhoto', { index: i + 1 })}
-                  />
-                ) : (
-                  <View style={[styles.evidenceTile, styles.evidenceTilePlaceholder]} />
-                )}
-                {item.state === 'uploading' ? (
-                  <View style={styles.evidenceStateOverlay}>
-                    <ActivityIndicator size="small" color={colors.textPrimary} />
-                  </View>
-                ) : null}
-                {item.state === 'attached' ? (
-                  <View style={styles.evidenceStateBadge}>
-                    <Ionicons name="checkmark" size={12} color={colors.textInverse} />
-                  </View>
-                ) : null}
-                {item.state === 'attached' ? (
-                  <Pressable
-                    style={styles.evidenceRemoveBtn}
-                    onPress={() => handleRemoveEvidence(item.id)}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('accessibility.removeEvidencePhoto', { index: i + 1 })}
-                  >
-                    <Ionicons name="close-circle" size={22} color={colors.dangerText} />
-                  </Pressable>
-                ) : null}
-              </View>
-            ))}
-          </View>
-        ) : null}
-        {evidenceItems.length < 3 ? (
-          <View style={styles.evidenceUploadRow}>
-            <AnimatedPressable
-              style={[styles.evidenceUploadBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}
-              onPress={handleTakeEvidence}
-              scaleValue={0.97}
-              hapticFeedback="light"
-              accessibilityRole="button"
-              accessibilityLabel={t('accessibility.takeEvidenceCamera')}
-            >
-              <Ionicons name="camera-outline" size={18} color={colors.textPrimary} />
-              <Text style={styles.evidenceUploadText}>{t('evidence.camera')}</Text>
-            </AnimatedPressable>
-            <AnimatedPressable
-              style={[styles.evidenceUploadBtn, { borderColor: colors.border, backgroundColor: colors.surface }]}
-              onPress={handlePickEvidence}
-              scaleValue={0.97}
-              hapticFeedback="light"
-              accessibilityRole="button"
-              accessibilityLabel={t('accessibility.chooseEvidenceGallery')}
-            >
-              {isUploading ? (
-                <ActivityIndicator size="small" color={colors.textPrimary} />
-              ) : (
-                <Ionicons name="images-outline" size={18} color={colors.textPrimary} />
-              )}
-              <Text style={styles.evidenceUploadText}>{t('evidence.gallery')}</Text>
-            </AnimatedPressable>
-          </View>
-        ) : null}
-        <Text style={styles.evidenceCount}>
-          {t('evidence.count', { count: evidenceItems.length })}
-        </Text>
+        <SupportEvidenceFileList
+          files={evidence.files}
+          maxFiles={3}
+          canAdd={evidence.canAdd}
+          onAddPhotos={handleAddPhotos}
+          onTakePhoto={handleTakePhoto}
+          onAddDocument={handleAddDocument}
+          onRetry={evidence.retryFile}
+          onRemove={evidence.removeFile}
+        />
       </View>
     </FlagshipScreen>
   );
@@ -612,13 +473,13 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted,
       fontFamily: Typography.family.regular,
       fontSize: TypographyV2.metaCopy.size,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2 },
+      lineHeight: TypographyV2.metaCopy.lineHeight },
     decisionReason: {
       marginTop: Space.sm,
       color: colors.textSecondary,
       fontFamily: Typography.family.regular,
       fontSize: TypographyV2.bodyCopy.size,
-      lineHeight: TypographyV2.bodyCopy.lineHeight + 2 },
+      lineHeight: TypographyV2.bodyCopy.lineHeight },
     decisionDuration: {
       marginTop: Space.xs,
       color: colors.textMuted,
@@ -666,34 +527,27 @@ function createStyles(colors: ThemeColors) {
       fontFamily: Typography.family.semibold,
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight },
-    evidenceGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: Space.sm },
     evidenceTileWrap: {
       position: 'relative' },
     evidenceTile: {
       width: Space.xxl + Space.xl,
       height: Space.xxl + Space.xl,
       borderRadius: Radius.lg },
-    evidenceRemoveBtn: {
-      position: 'absolute',
-      top: -Space.xs,
-      right: -Space.xs,
-      width: Control.chrome,
-      height: Control.chrome,
+    submittedDocTile: {
+      width: Space.xxl + Space.xl,
+      height: Space.xxl + Space.xl,
+      borderRadius: Radius.lg,
+      borderWidth: Stroke.standard,
+      borderColor: colors.border,
       alignItems: 'center',
-      justifyContent: 'center' },
-    evidenceTilePlaceholder: {
-      backgroundColor: colors.surfaceAlt },
-    evidenceStateOverlay: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      alignItems: 'center',
-      justifyContent: 'center' },
+      justifyContent: 'center',
+      gap: Space.xs / 2,
+      paddingHorizontal: Space.xs },
+    submittedDocName: {
+      color: colors.textSecondary,
+      fontFamily: Typography.family.regular,
+      fontSize: TypographyV2.meta.size - 2,
+      textAlign: 'center' },
     evidenceStateBadge: {
       position: 'absolute',
       bottom: Space.xs,
@@ -704,30 +558,6 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.success,
       alignItems: 'center',
       justifyContent: 'center' },
-    evidenceUploadRow: {
-      flexDirection: 'row',
-      gap: Space.sm,
-      marginTop: Space.sm },
-    evidenceUploadBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.xs,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.sm + 2,
-      borderRadius: Radius.md,
-      borderWidth: Stroke.standard,
-      minHeight: Control.hit },
-    evidenceUploadText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: TypographyV2.meta.fontFamily,
-      color: colors.textPrimary },
-    evidenceCount: {
-      marginTop: Space.xs,
-      color: colors.textMuted,
-      fontFamily: Typography.family.regular,
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      letterSpacing: TypographyV2.meta.letterSpacing },
 
     // ── Submit button ─────────────────────────────────────────────────
     submitAction: {
@@ -770,7 +600,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted,
       fontFamily: Typography.family.regular,
       fontSize: TypographyV2.metaCopy.size,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       textAlign: 'center' },
     completeBody: {
       maxWidth: 330,
@@ -778,7 +608,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textMuted,
       fontFamily: Typography.family.regular,
       fontSize: TypographyV2.metaCopy.size,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       textAlign: 'center' },
     submittedAtText: {
       marginTop: Space.xs,
@@ -796,7 +626,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center' },
     doneAction: {
       minWidth: 150,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       marginTop: Space.lg,
       paddingHorizontal: Space.lg,
       borderRadius: Radius.full,
@@ -810,7 +640,7 @@ function createStyles(colors: ThemeColors) {
       lineHeight: TypographyV2.body.lineHeight },
     secondaryDoneAction: {
       minWidth: 140,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       marginTop: Space.lg,
       paddingHorizontal: Space.lg,
       borderWidth: Stroke.standard,

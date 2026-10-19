@@ -10,11 +10,13 @@ import Reanimated, {
   useAnimatedStyle,
   Easing as ReEasing,
   cancelAnimation,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { Space } from '../../theme/designTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { Motion } from '../../theme/motionTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 /** Spring config shape returned by useMotionConfig().spring.* */
 type SpringConfig = { damping: number; stiffness: number; mass: number };
@@ -142,9 +144,14 @@ export function PosterProgressSegments({
   // width updates without triggering a React re-render on every tick.
   // Spring-animated for natural settling when the progress value jumps.
   // Reduced motion: show a static half-fill for the active segment.
+  // Mirror the progress prop into the UI-thread shared value so the fill
+  // width updates without triggering a React re-render on every tick.
+  // Spring-animated for natural settling when the progress value jumps.
+  // Reduced motion: reflect the real progress instantly — never a
+  // decorative half-fill that misreports playback position.
   useEffect(() => {
     if (reducedMotion) {
-      activeFillSV.value = 0.5;
+      activeFillSV.value = clampedProgress;
     } else if (isEnabled) {
       // Use spring for smooth fill transitions
       activeFillSV.value = withSpring(clampedProgress, Motion.spring.indicator as SpringConfig);
@@ -174,15 +181,12 @@ export function PosterProgressSegments({
     };
   });
 
-  // Step completion pulse — scales the fill of the just-completed segment.
-  const stepPulseStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleY: stepScaleSV.value }],
-  }));
+  const { t } = useAppTranslation('poster');
 
   return (
     <View
       style={styles.row}
-      accessibilityLabel={`Frame ${currentIndex + 1} of ${total}${isPaused ? ', paused' : ''}`}
+      accessibilityLabel={t('viewer.frameProgress', { index: currentIndex + 1, total, paused: isPaused ? t('viewer.pausedState') : '' })}
       accessibilityRole="progressbar"
       accessibilityLiveRegion="polite"
       accessibilityValue={{ now: currentIndex + 1, max: total }}
@@ -203,16 +207,7 @@ export function PosterProgressSegments({
         return (
           <View key={i} style={styles.track} onLayout={handleTrackLayout}>
             {isPast ? (
-              // Past segments are full — gradient fill with a spring scale
-              // pulse on the segment that just completed.
-              <Reanimated.View style={[styles.fillWrap, i === completedStepSV.value && stepPulseStyle]}>
-                <LinearGradient
-                  colors={FILL_GRADIENT}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.gradientFill}
-                />
-              </Reanimated.View>
+              <PastSegmentFill index={i} completedStepSV={completedStepSV} stepScaleSV={stepScaleSV} />
             ) : isActive ? (
               // Active segment fills left-to-right on the UI thread with
               // a gradient fill for visual depth.
@@ -232,13 +227,45 @@ export function PosterProgressSegments({
   );
 }
 
+/**
+ * A completed segment's fill. The completion pulse compares the segment's
+ * index against `completedStepSV` inside a UI-thread worklet — reading the
+ * shared value during render is both stale (the value is assigned in an
+ * effect that runs after the render) and non-reactive, so the pulse never
+ * attached. Evaluated in the animated style it re-runs whenever the shared
+ * values change.
+ */
+function PastSegmentFill({
+  index,
+  completedStepSV,
+  stepScaleSV,
+}: {
+  index: number;
+  completedStepSV: SharedValue<number>;
+  stepScaleSV: SharedValue<number>;
+}) {
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleY: index === completedStepSV.value ? stepScaleSV.value : 1 }],
+  }));
+  return (
+    <Reanimated.View style={[styles.fillWrap, pulseStyle]}>
+      <LinearGradient
+        colors={FILL_GRADIENT}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.gradientFill}
+      />
+    </Reanimated.View>
+  );
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: 4,
+    gap: Space.xs,
     marginTop: Space.sm,
-    paddingHorizontal: 12,
-    paddingTop: 8,
+    paddingHorizontal: Space.smMd,
+    paddingTop: Space.sm,
   },
   track: {
     flex: 1,

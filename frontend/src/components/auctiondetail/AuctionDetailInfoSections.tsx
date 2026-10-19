@@ -7,14 +7,16 @@ import { AuctionDescription } from './AuctionDescription';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CommerceDetailSection } from '../commerce/detail/CommerceDetailSection';
 import { CommerceDetailDisclosureRow } from '../commerce/detail/CommerceDetailDisclosureRow';
+import { CommerceDetailFactRow } from '../commerce/detail/CommerceDetailFactRow';
 import { CommerceDetailUnavailableInline } from '../commerce/detail/CommerceDetailUnavailableInline';
 import { CategoryEvidence } from '../commerce/CategoryEvidence';
+import { CommerceSpecRow } from '../commerce/detail/CommerceSpecTable';
 import { resolveEvidenceGroups } from '../../platform/commerce/categoryEvidence';
 import { formatBidActivityRow } from '../../utils/auctionDetailLogic';
 import type { AuctionBidActivity, AuctionDetail } from '../../services/marketApi';
 
 interface Props {
-  auction: Pick<AuctionDetail, 'id' | 'description' | 'category' | 'brand' | 'conditionLabel' | 'bidCount'>;
+  auction: Pick<AuctionDetail, 'id' | 'description' | 'category' | 'brand' | 'conditionLabel' | 'bidCount' | 'buyerProtection'>;
   bidActivity: AuctionBidActivity[];
   bidActivityError: boolean;
   isLive: boolean;
@@ -60,21 +62,26 @@ export function AuctionDetailInfoSections({
             // The dedicated condition row below owns this fact.
             description: auction.description,
           });
-          return evidenceGroups.length > 0 ? (
-            <CategoryEvidence groups={evidenceGroups} embedded />
-          ) : null;
-        })()}
+          return (
+            <>
+              {evidenceGroups.length > 0 ? (
+                <CategoryEvidence groups={evidenceGroups} embedded />
+              ) : null}
 
-        {auction.conditionLabel && (
-          <View style={styles.itemDetailRow}>
-            <Text style={[styles.itemDetailLabel, { color: colors.textSecondary }]}>
-              Condition
-            </Text>
-            <Text style={[styles.itemDetailValue, { color: colors.textPrimary }]}>
-              {auction.conditionLabel}
-            </Text>
-          </View>
-        )}
+              {/* eBay `vi_pages_labels_values_table` grammar — the
+                  condition fact rides the same two-column spec row as
+                  the evidence table above it, not a bespoke layout. */}
+              {auction.conditionLabel ? (
+                <CommerceSpecRow
+                  key="condition"
+                  label="Condition"
+                  value={auction.conditionLabel}
+                  separated={evidenceGroups.length > 0}
+                />
+              ) : null}
+            </>
+          );
+        })()}
       </CommerceDetailSection>
 
       {(auction.bidCount > 0 || bidActivityError) && (
@@ -117,6 +124,19 @@ export function AuctionDetailInfoSections({
             accessibilityLabel={`View all ${auction.bidCount} ${auction.bidCount === 1 ? 'bid' : 'bids'}`}
           />
         )}
+        </CommerceDetailSection>
+      )}
+
+      {/* eBay "shop with confidence" grammar — the escrow fact is a
+          flat icon-led row, gated on the real contract flag. The dock
+          strip states "Buyer protection"; this row states the
+          mechanism, so nothing is duplicated. */}
+      {auction.buyerProtection === true && (
+        <CommerceDetailSection label="Payments & protection" divider>
+          <CommerceDetailFactRow
+            name="shield-checkmark-outline"
+            text="Payment held in escrow until the order completes"
+          />
         </CommerceDetailSection>
       )}
 
@@ -168,24 +188,18 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     flexShrink: 1,
   },
-  // ── Item details rows (per spec 02_AUCTION §5) ──
-  itemDetailRow: {
+  // ── Payments & protection fact row — same icon-led grammar as the
+  //    shipping/returns at-a-glance rows on the listing detail. ──
+  protectionFactRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: Space.sm,
-    flexWrap: 'wrap',
-    paddingVertical: Space.sm,
+    paddingVertical: Space.xs,
   },
-  itemDetailLabel: {
+  protectionFactText: {
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: FontFamily.regular,
-  },
-  itemDetailValue: {
-    fontSize: TypographyV2.bodyStrong.size,
-    lineHeight: TypographyV2.bodyStrong.lineHeight,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
     flexShrink: 1,
   },
 });

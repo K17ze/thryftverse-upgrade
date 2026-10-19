@@ -5,7 +5,8 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import {
   NotificationListEmpty,
-  NotificationListFooter } from './NotificationListStates';
+  NotificationListFooter,
+  NotificationListLoadMoreError } from './NotificationListStates';
 import type {
   NotificationFilter,
   NotificationListItem } from './notificationViewModels';
@@ -18,9 +19,10 @@ export interface NotificationsListProps {
   onEndReached: () => void;
   isLoading: boolean;
   isLoadingMore: boolean;
+  /** A page-2+ fetch failed — renders a retryable footer row. */
+  loadMoreFailed: boolean;
   hasSyncError: boolean;
   hasNotifications: boolean;
-  hasAnyNotifications: boolean;
   activeFilter: NotificationFilter;
   onRetry: () => void;
   onDiscover: () => void;
@@ -40,9 +42,9 @@ export function NotificationsList({
   onEndReached,
   isLoading,
   isLoadingMore,
+  loadMoreFailed,
   hasSyncError,
   hasNotifications,
-  hasAnyNotifications,
   activeFilter,
   onRetry,
   onDiscover,
@@ -96,13 +98,18 @@ export function NotificationsList({
           isLoading={isLoading}
           hasSyncError={hasSyncError}
           hasNotifications={hasNotifications}
-          hasAnyNotifications={hasAnyNotifications}
           activeFilter={activeFilter}
           onRetry={onRetry}
           onDiscover={onDiscover}
         />
       }
-      ListFooterComponent={isLoadingMore ? <NotificationListFooter /> : null}
+      ListFooterComponent={
+        isLoadingMore ? (
+          <NotificationListFooter />
+        ) : loadMoreFailed ? (
+          <NotificationListLoadMoreError onRetry={onEndReached} />
+        ) : null
+      }
     />
   );
 }

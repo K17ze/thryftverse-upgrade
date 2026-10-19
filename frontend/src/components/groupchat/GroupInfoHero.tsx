@@ -14,7 +14,7 @@ import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { GroupAvatarMosaic } from '../chat/GroupAvatarMosaic';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { FontFamily, Radius, Space } from '../../theme/designTokens';
+import {  FontFamily, Radius, Space, HitSlop, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export interface GroupInfoHeroMember {
@@ -150,7 +150,7 @@ export function GroupInfoHero({
             style={styles.descriptionWrap}
             accessibilityRole="button"
             accessibilityLabel="Group description"
-            hitSlop={8}
+            hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 8, right: 8 }}
           >
             <Text style={styles.descriptionText} numberOfLines={3}>
               {description}
@@ -165,7 +165,7 @@ export function GroupInfoHero({
             style={styles.addDescriptionPill}
             accessibilityRole="button"
             accessibilityLabel="Add group description"
-            hitSlop={8}
+            hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 8, right: 8 }}
           >
             <AppIcon name="plus" size="xs" color="brand" accessible={false} />
             <Text style={styles.addDescriptionText}>Add group description</Text>
@@ -208,7 +208,7 @@ function createStyles(colors: ThemeColors) {
     // cover — the same overlap treatment the edit-group screen uses.
     heroAvatarRing: {
       borderRadius: Radius.full,
-      borderWidth: 4,
+      borderWidth: Stroke.mediaRing,
       borderColor: colors.background,
     },
     avatarEditBadge: {
@@ -221,7 +221,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.brand,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 2.5,
+      borderWidth: Stroke.mediaRing,
       borderColor: colors.background,
     },
     coverEditBadge: {
@@ -266,7 +266,7 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       fontSize: TypographyV2.metaCopy.size,
       textAlign: 'center',
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
     },
     descPencil: {
       marginLeft: Space.xxs,

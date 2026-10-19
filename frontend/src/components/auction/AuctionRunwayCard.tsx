@@ -1,10 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Typography, Elevation } from '../../theme/designTokens';
+import { Space, Radius, Typography, Elevation, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { AppIcon } from '../common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 /** Shared drop-shadow offset for card/image-wrap elevation on iOS.
  *  Extracted so both card variants use the same shadow geometry. */
@@ -76,11 +77,10 @@ function AuctionRunwayCardBase({
     : viewerState === 'won' ? 'Won'
     : viewerState === 'lost' ? 'Lost'
     : null;
-  const personalColor = viewerState === 'outbid' ? colors.dangerText
-    : viewerState === 'leading' ? colors.successText
-    : viewerState === 'won' ? colors.successText
-    : viewerState === 'lost' ? colors.dangerText
-    : colors.textSecondary;
+
+  // Screen readers must hear the same truth the marker shows — an outbid or
+  // won state that is visual-only is a hidden transaction state.
+  const cardA11yLabel = `${title}, ${state}${personalLabel ? `, ${personalLabel}` : ''}, ${izeText}, ${countdownText}`;
 
   if (metadataBelow) {
     return (
@@ -90,7 +90,7 @@ function AuctionRunwayCardBase({
         activeOpacity={0.95}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${state}, ${izeText}, ${countdownText}`}
+        accessibilityLabel={cardA11yLabel}
       >
         {/* Clean image — only state badge + watch */}
         <View style={[styles.imageWrapBelow, { height: imageHeight }]}>
@@ -113,12 +113,13 @@ function AuctionRunwayCardBase({
                 style={styles.watchBtn}
                 scaleValue={0.9}
                 onPress={onWatch}
+                hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
                 accessibilityRole="button"
                 accessibilityLabel={isWatching ? 'Stop watching' : 'Watch this auction'}
               >
-                <Ionicons
+                <AppIcon
                   name={isWatching ? 'eye' : 'eye-outline'}
-                  size={16}
+                  size={IconSize.sm}
                   color={isWatching ? colors.brand : colors.textInverse}
                 />
               </AnimatedPressable>
@@ -148,6 +149,7 @@ function AuctionRunwayCardBase({
               style={styles.personalActionBtn}
               scaleValue={0.95}
               onPress={onPersonalAction}
+              hitSlop={{ top: 8, bottom: 8 }}
               accessibilityRole="button"
               accessibilityLabel={personalActionLabel}
             >
@@ -167,7 +169,7 @@ function AuctionRunwayCardBase({
       activeOpacity={0.95}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${state}, ${izeText}, ${countdownText}`}
+      accessibilityLabel={cardA11yLabel}
     >
       <View style={[styles.imageWrap, { height: imageHeight }]}>
         <CachedImage
@@ -190,13 +192,13 @@ function AuctionRunwayCardBase({
               style={styles.watchBtn}
               scaleValue={0.9}
               onPress={onWatch}
-              hitSlop={8}
+              hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
               accessibilityRole="button"
               accessibilityLabel={isWatching ? 'Stop watching' : 'Watch this auction'}
             >
-              <Ionicons
+              <AppIcon
                 name={isWatching ? 'eye' : 'eye-outline'}
-                size={16}
+                size={IconSize.sm}
                 color={isWatching ? colors.brand : colors.textInverse}
               />
             </AnimatedPressable>
@@ -213,7 +215,7 @@ function AuctionRunwayCardBase({
             scale="featured"
           />
           <View style={styles.metaRow}>
-            <AuctionCountdown text={countdownText} urgent={urgent} compact />
+            <AuctionCountdown text={countdownText} urgent={urgent} compact onMedia />
             {bidCount > 0 && (
               <Text style={styles.bidCount}>{bidCount} {bidCount === 1 ? 'bid' : 'bids'}</Text>
             )}

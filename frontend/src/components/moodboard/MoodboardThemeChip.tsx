@@ -11,6 +11,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke, Control, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { MoodboardTheme } from '../../services/moodboardApi';
 
 export interface ThemeChipProps {
@@ -21,6 +22,7 @@ export interface ThemeChipProps {
 
 export const ThemeChip = React.memo(function ThemeChip({ theme, selected, onPress }: ThemeChipProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('moodboard');
   return (
     <AnimatedPressable
       style={[
@@ -32,8 +34,8 @@ export const ThemeChip = React.memo(function ThemeChip({ theme, selected, onPres
       activeOpacity={0.85}
       scaleValue={0.96}
       accessibilityRole="button"
-      accessibilityLabel={`Theme: ${theme.label}${selected ? ', selected' : ''}`}
-      accessibilityHint="Sets the canvas background theme"
+      accessibilityLabel={t('theme.a11y', { label: theme.label, selected: selected ? t('theme.selectedSuffix') : '' })}
+      accessibilityHint={t('theme.setHint')}
     >
       <View
         style={[

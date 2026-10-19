@@ -40,9 +40,10 @@ import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
 import { CreatorSegmentControl } from '../controls/CreatorSegmentControl';
 import { useHaptic } from '../../hooks/useHaptic';
 import {
-  CAMERA_EFFECTS,
   CameraEffectBar,
+  cameraEffectLabelKey,
   type CameraEffectId } from './CameraEffectBar';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { isCapabilitySupported } from '../capabilities/registry';
 
 // ── Types ──────────────────────────────────────────────────────────
@@ -90,8 +91,10 @@ export interface CaptureToolsSheetProps {
 
 // ── Constants ──────────────────────────────────────────────────────
 
-const TIMER_OPTIONS: Array<{ label: string; value: TimerOption }> = [
-  { label: 'Off', value: 0 },
+// Timer values; 'Off' is localized at render time via toolsTimerOff —
+// duration labels ('3s', …) are universal numerals, not copy.
+const TIMER_OPTIONS: Array<{ label: string | null; value: TimerOption }> = [
+  { label: null, value: 0 },
   { label: '3s', value: 3 },
   { label: '5s', value: 5 },
   { label: '10s', value: 10 },
@@ -135,6 +138,7 @@ export function CaptureToolsSheet({
   isRecording,
   videoCaptureEnabled = true }: CaptureToolsSheetProps): React.ReactElement {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
   const haptic = useHaptic();
   const styles = useSheetStyles();
 
@@ -186,7 +190,7 @@ export function CaptureToolsSheet({
   // are 'hidden' because their output paths are incomplete.
   const showGreenScreen = isCapabilitySupported('greenScreen');
   const showSpeed = isCapabilitySupported('speedControl');
-  const activeEffectLabel = CAMERA_EFFECTS.find((effect) => effect.id === activeEffect)?.label ?? 'None';
+  const activeEffectLabel = t(`camera.${cameraEffectLabelKey(activeEffect)}`);
 
   return (
     <SheetContainer visible={visible} onClose={handleClose} maxHeight={0.85}>
@@ -197,12 +201,12 @@ export function CaptureToolsSheet({
       >
         {/* ── Header ──────────────────────────────────────────────── */}
         <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.textPrimary }]}>Tools</Text>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>{t('camera.toolsTitle')}</Text>
           <PressScale
             onPress={handleClose}
             style={styles.closeBtn}
-            accessibilityLabel="Close tools sheet"
-            accessibilityHint="Closes the camera tools sheet"
+            accessibilityLabel={t('camera.toolsClose')}
+            accessibilityHint={t('camera.toolsCloseHint')}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Ionicons name="close" size={IconGrammar.standard} color={colors.textSecondary} />
@@ -213,11 +217,12 @@ export function CaptureToolsSheet({
         <View style={styles.section}>
           <View style={styles.rowLabelWrap}>
             <Ionicons name="timer-outline" size={ROW_ICON_SIZE} color={colors.textSecondary} />
-            <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>Timer</Text>
+            <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{t('camera.toolsTimer')}</Text>
           </View>
           <View style={styles.chipRow}>
             {TIMER_OPTIONS.map((opt) => {
               const isActive = timerOption === opt.value;
+              const label = opt.label ?? t('camera.toolsTimerOff');
               return (
                 <PressScale
                   key={opt.value}
@@ -228,8 +233,8 @@ export function CaptureToolsSheet({
                       backgroundColor: colors.brandSubtle,
                       borderRadius: Radius.full }] : []),
                   ]}
-                  accessibilityLabel={`Timer ${opt.label}`}
-                  accessibilityHint="Sets the countdown timer"
+                  accessibilityLabel={`${t('camera.toolsTimer')} ${label}`}
+                  accessibilityHint={t('camera.toolsTimerHint')}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isActive }}
                 >
@@ -240,7 +245,7 @@ export function CaptureToolsSheet({
                         color: isActive ? colors.brand : colors.textSecondary },
                     ]}
                   >
-                    {opt.label}
+                    {label}
                   </Text>
                 </PressScale>
               );
@@ -253,7 +258,7 @@ export function CaptureToolsSheet({
         {/* ── Grid ────────────────────────────────────────────────── */}
         <ToggleRow
           icon="grid-outline"
-          label="Grid"
+          label={t('camera.toolsGrid')}
           active={showGrid}
           onPress={handleGridToggle}
           colors={colors}
@@ -266,7 +271,7 @@ export function CaptureToolsSheet({
         {!isVisualSearch ? (
           <ToggleRow
             icon="crop-outline"
-            label="Framing guide"
+            label={t('camera.toolsFramingGuide')}
             active={framingMode}
             onPress={handleFramingModeToggle}
             colors={colors}
@@ -282,7 +287,7 @@ export function CaptureToolsSheet({
             <View style={styles.effectHeader}>
               <View style={styles.rowLabelWrap}>
                 <Ionicons name="color-filter-outline" size={ROW_ICON_SIZE} color={colors.textSecondary} />
-                <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>Effects</Text>
+                <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{t('camera.toolsEffects')}</Text>
               </View>
               <Text style={[styles.effectValue, { color: activeEffect === 'none' ? colors.textMuted : colors.brand }]}>
                 {activeEffectLabel}
@@ -300,7 +305,7 @@ export function CaptureToolsSheet({
         {showHandsFree && (
           <ToggleRow
             icon="hand-right-outline"
-            label="Hands-free"
+            label={t('camera.toolsHandsFree')}
             active={handsFreeMode}
             onPress={handleHandsFreeToggle}
             colors={colors}
@@ -314,7 +319,7 @@ export function CaptureToolsSheet({
           <View style={styles.section}>
             <View style={styles.rowLabelWrap}>
               <Ionicons name="speedometer-outline" size={ROW_ICON_SIZE} color={colors.textSecondary} />
-              <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>Speed</Text>
+              <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{t('camera.toolsSpeed')}</Text>
             </View>
             <View style={styles.segmentWrap}>
               <CreatorSegmentControl
@@ -331,8 +336,8 @@ export function CaptureToolsSheet({
         {showGreenScreen && (
           <NavRow
             icon={greenScreenActive ? 'color-fill' : 'color-fill-outline'}
-            label="Green Screen"
-            value={greenScreenActive ? 'On' : 'Off'}
+            label={t('camera.toolsGreenScreen')}
+            value={greenScreenActive ? t('camera.toolsOn') : t('camera.toolsOff')}
             active={greenScreenActive}
             onPress={handleGreenScreenOpen}
             colors={colors}
@@ -345,10 +350,11 @@ export function CaptureToolsSheet({
         {showMultiCapture && (
           <ToggleRow
             icon={multiCaptureMode ? 'albums' : 'albums-outline'}
-            label="Multi-capture"
+            label={t('camera.toolsMultiCapture')}
             description={
               multiCaptureMode
-                ? `${multiCaptureCount + (hasCapturedUri ? 1 : 0)} photo${multiCaptureCount + (hasCapturedUri ? 1 : 0) !== 1 ? 's' : ''} selected`
+                ? t('camera.toolsPhotosSelected', {
+                    count: multiCaptureCount + (hasCapturedUri ? 1 : 0) })
                 : undefined
             }
             active={multiCaptureMode}
@@ -450,12 +456,13 @@ function NavRow({
   colors,
   styles,
   disabled }: NavRowProps): React.ReactElement {
+  const { t } = useAppTranslation('creator');
   return (
     <PressScale
       onPress={onPress}
       style={styles.navRow}
       accessibilityLabel={label}
-      accessibilityHint={`Opens ${label} settings`}
+      accessibilityHint={t('camera.toolsOpenHint', { label })}
       accessibilityRole="button"
       disabled={disabled}
     >
@@ -535,7 +542,7 @@ function useSheetStyles() {
           flex: 1 },
         rowTextWrap: {
           flex: 1,
-          gap: 2 },
+          gap: Space.xxs },
         rowLabel: {
           fontFamily: FontFamily.medium,
           fontSize: TypographyV2.body.size },
@@ -547,7 +554,7 @@ function useSheetStyles() {
           width: 44,
           height: 26,
           borderRadius: Radius.full,
-          padding: 2,
+          padding: Space.xxs,
           justifyContent: 'center' },
         toggleThumb: {
           width: 22,

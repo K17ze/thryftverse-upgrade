@@ -9,7 +9,7 @@ import React, { useEffect } from 'react';
 import { View, Text, Pressable, type ImageStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { IconGrammar, HitSlop } from '../../../theme/designTokens';
 import { type ThemeColors } from '../../../theme/ThemeContext';
 import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -72,7 +72,7 @@ export function MediaGridItem({
       accessibilityHint="Long-press to preview"
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
-      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      hitSlop={HitSlop.around(10)}
     >
       <Reanimated.View style={[styles.mediaGridCell, pressStyle]}>
         <Image

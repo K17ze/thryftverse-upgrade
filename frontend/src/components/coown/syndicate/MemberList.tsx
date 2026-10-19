@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { Radius, Space } from '../../../theme/designTokens';
+import { Control, Radius, Space } from '../../../theme/designTokens';
 import { CachedImage } from '../../CachedImage';
 import type { MarketCoOwnAsset, Syndicate } from '../../../services/marketApi';
 import { sharePctOfPool } from './syndicateDomain';
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     gap: Space.sm + 2,
     paddingVertical: Space.sm + 2,
     borderTopWidth: StyleSheet.hairlineWidth,
-    minHeight: 44,
+    minHeight: Control.row,
   },
   avatar: {
     width: 36,

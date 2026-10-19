@@ -1045,7 +1045,7 @@ function createStyles(colors: ThemeColors) {
     stateBody: {
       fontSize: TypographyV2.metaCopy.size,
       fontFamily: TypographyV2.metaCopy.fontFamily,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       letterSpacing: TypographyV2.metaCopy.letterSpacing,
       textAlign: 'center',
     },

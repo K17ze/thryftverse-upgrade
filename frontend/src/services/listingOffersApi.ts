@@ -1,4 +1,4 @@
-import { fetchJson } from '../lib/apiClient';
+import { ApiRequestError, fetchJson, isRecord } from '../lib/apiClient';
 import { parseServerDate } from '../utils/dateFormat';
 
 /**
@@ -135,6 +135,64 @@ export async function counterListingOfferOnApi(
     }
   );
   return normalizeOffer(payload.offer);
+}
+
+// ── Offer floor (seller-declared minimum) ───────────────────────────
+//
+// A listing may carry `minOfferPct` — a percentage of the current list
+// price below which POST /listings/:id/offers rejects with 422
+// OFFER_BELOW_FLOOR. The quote endpoint is the advisory pre-submit check
+// the composer debounces against; the floor itself is always
+// server-computed (migration 362).
+
+export interface OfferQuote {
+  /** Whether an offer at this amount would be accepted into review. */
+  accepted: boolean;
+  /** 'below_floor' | 'listing_unavailable' | undefined on acceptance. */
+  reason?: string;
+  /** The computed floor in GBP — emitted whenever the listing has one. */
+  floorPriceGbp?: number;
+  /** True when the honest next step is messaging the seller. */
+  messageSeller?: boolean;
+}
+
+export async function fetchOfferQuote(
+  listingId: string,
+  amountGbp: number,
+): Promise<OfferQuote> {
+  const params = new URLSearchParams({ amount: String(amountGbp) });
+  const payload = await fetchJson<{ ok: boolean } & OfferQuote>(
+    `/listings/${encodeURIComponent(listingId)}/offer-quote?${params.toString()}`
+  );
+  return {
+    accepted: payload.accepted === true,
+    reason: typeof payload.reason === 'string' ? payload.reason : undefined,
+    floorPriceGbp:
+      typeof payload.floorPriceGbp === 'number' && Number.isFinite(payload.floorPriceGbp)
+        ? payload.floorPriceGbp
+        : undefined,
+    messageSeller: payload.messageSeller === true,
+  };
+}
+
+/**
+ * Extracts the OFFER_BELOW_FLOOR payload from a rejected offer submit.
+ * The 422 body carries the server-computed floor so the composer can show
+ * the real minimum even when the seller changed it between the last quote
+ * and the submit. Returns null for any other failure.
+ */
+export function offerBelowFloorFromError(
+  error: unknown,
+): { floorPriceGbp: number | null } | null {
+  if (!(error instanceof ApiRequestError) || error.status !== 422) return null;
+  const details = error.details;
+  if (!isRecord(details) || details.code !== 'OFFER_BELOW_FLOOR') return null;
+  return {
+    floorPriceGbp:
+      typeof details.floorPriceGbp === 'number' && Number.isFinite(details.floorPriceGbp)
+        ? details.floorPriceGbp
+        : null,
+  };
 }
 
 export async function fetchListingOffersFromApi(

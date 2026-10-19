@@ -19,8 +19,8 @@ import type { useMotionConfig } from '../../hooks/useMotionConfig';
 import {
   buildPublishCommand,
   generatePublicationAttemptId,
-  isNetworkError,
   type PublishState } from './publishWorkflowShared';
+import { publishFailureCode, toPublishFlowError } from './publishErrors';
 
 export interface ScheduleRetryParams {
   document: CreatorDocument;
@@ -50,7 +50,7 @@ export function useScheduleRetry({
     if (!document.metadata.scheduledFor) return;
     const serverMeta = serverDocMetaRef.current;
     if (!serverMeta) {
-      setPublishState({ tag: 'scheduleFailed', error: 'Document metadata is not available. Save the document first.' });
+      setPublishState({ tag: 'scheduleFailed', reason: 'validation', error: 'Document metadata is not available. Save the document first.' });
       return;
     }
     haptic.medium();
@@ -99,20 +99,21 @@ export function useScheduleRetry({
       // doesn't silently re-schedule.
       updateMetadataLive({ scheduledFor: undefined });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Scheduling failed';
-      const isUnknown = scheduleRequestStarted && isNetworkError(msg);
+      const flow = toPublishFlowError(err);
+      const msg = flow.message;
+      const isUnknown = scheduleRequestStarted && flow.reason === 'network';
       if (isUnknown) {
-        setPublishState({ tag: 'scheduleUnknown', detail: msg });
+        setPublishState({ tag: 'scheduleUnknown', reason: flow.reason, detail: msg });
         CreatorAnalytics.scheduleUnknown(document.type);
       } else {
-        setPublishState({ tag: 'scheduleFailed', error: msg });
+        setPublishState({ tag: 'scheduleFailed', reason: flow.reason, error: msg });
         void updatePublicationAttemptState(schedAttemptId, {
           state: 'failed',
-          failureCode: err instanceof Error ? err.name : 'UNKNOWN',
+          failureCode: publishFailureCode(flow),
           lastCheckedAt: new Date().toISOString(),
         });
       }
-      CreatorAnalytics.publishError(document.type, `Schedule retry failed: ${msg}`);
+      CreatorAnalytics.publishError(document.type, `Schedule retry failed: ${flow.reason}`);
     }
   }, [document, haptic, reduceMotion, spring.entrance, spring.success, progressWidth, updateMetadataLive, serverDocMetaRef, setPublishState, setScheduleAttemptId]);
 

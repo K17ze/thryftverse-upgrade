@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AnimatedPressable } from '../components/AnimatedPressable';
@@ -17,16 +17,22 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { RootStackParamList } from '../navigation/types';
 import { openProfile } from '../navigation/openProfile';
 import { openProductDetail } from '../platform/product/openProductDetail';
+import { useSellerTrust } from '../platform/product';
 import { useStore } from '../store/useStore';
 import { Radius, Space } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
-import { deleteConversationOnApi, archiveConversationOnApi } from '../services/chatApi';
+import { deleteConversationOnApi, archiveConversationOnApi, fetchConversationFromApi } from '../services/chatApi';
 import { blockUser, unblockUser, restrictUser, unrestrictUser } from '../services/profileApi';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ConversationInfo'>;
 
 export default function ConversationInfoScreen({ navigation, route }: Props) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
+  const { t: tr } = useAppTranslation('messaging');
+  // Reused profile-hero copy ("Joined {date}") for the counterparty trust
+  // line — same grammar the public profile already ships.
+  const { t: trProfile } = useAppTranslation('profile');
   const { conversationId } = route.params ?? {};
 
   const t = useMemo(() => ({
@@ -34,6 +40,8 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
     avatarText: { color: colors.textPrimary },
     displayName: { color: colors.textPrimary },
     handle: { color: colors.textMuted },
+    trustText: { color: colors.textSecondary },
+    trustTextMuted: { color: colors.textMuted },
     quickActions: { borderColor: colors.border } }), [colors]);
   const { show } = useToast();
   const haptic = useHaptic();
@@ -61,6 +69,32 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
   );
 
   const [isTogglingMute, setIsTogglingMute] = useState(false);
+  // Server-truth media count (GET /conversations/:id emits mediaCount with
+  // the same predicates the media index applies). Detail fetch failure is
+  // non-fatal: the locally hydrated message count stays as the fallback.
+  const [detailMediaCount, setDetailMediaCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!conversationId) return;
+    let cancelled = false;
+    fetchConversationFromApi(conversationId)
+      .then((detail) => {
+        if (!cancelled && typeof detail.mediaCount === 'number') {
+          setDetailMediaCount(detail.mediaCount);
+        }
+      })
+      .catch(() => {
+        // Non-fatal: the local message count stays as the fallback.
+      });
+    return () => { cancelled = true; };
+  }, [conversationId]);
+  // Counterparty seller trust (Depop parity: `chat_rating_talkback` +
+  // `chat_date_joined` — the reference chat identity surfaces rating,
+  // review count and join date). Hook stays unconditional; the query only
+  // enables for a resolved DM counterparty.
+  const counterpartyUserId = conversation?.type !== 'group'
+    ? conversation?.participantIds?.find((id) => id !== 'me' && id !== currentUser?.id)
+    : undefined;
+  const { data: counterpartyTrust } = useSellerTrust(counterpartyUserId);
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
     title: string;
@@ -73,11 +107,11 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
   if (!conversation) {
     return (
       <FlagshipScreen
-        header={<FlagshipHeader title="Chat details" onBack={() => navigation.goBack()} />}
+        header={<FlagshipHeader title={tr('conversationInfo.title')} onBack={() => navigation.goBack()} />}
         scrollEnabled={false}
       >
         <View style={styles.center}>
-          <Caption color={colors.textMuted}>Conversation not found</Caption>
+          <Caption color={colors.textMuted}>{tr('conversationInfo.notFound')}</Caption>
         </View>
       </FlagshipScreen>
     );
@@ -102,16 +136,29 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
     counterpartyProfile?.displayName ||
     counterpartyProfile?.username ||
     conversation.title ||
-    'Thryft user';
+    tr('common.thryftUser');
   const avatarUrl =
     conversation.avatar ||
     (counterpartyId ? profileMediaOverrides[counterpartyId]?.avatar || null : null);
   const handle = counterpartyId
     ? counterpartyProfile?.username
       ? `@${counterpartyProfile.username}`
-      : 'Member'
-    : 'Direct message';
-  const mediaCount = conversation.messages?.filter((message) => message.mediaUri).length ?? 0;
+      : tr('conversationInfo.member')
+    : tr('conversationInfo.directMessage');
+  // The locally hydrated message window can hold only a fraction of the
+  // real media library — prefer the server count wherever it exists.
+  const localMediaCount = conversation.messages?.filter((message) => message.mediaUri).length ?? 0;
+  const mediaCount = conversation.mediaCount ?? detailMediaCount ?? localMediaCount;
+  // Identity trust line — every segment renders only from a real server
+  // field (rating / review count / join date / identity verification),
+  // matching the profile hero's honest-segment rule.
+  const counterpartyRating = counterpartyTrust?.rating ?? null;
+  const counterpartyReviewCount = counterpartyTrust?.reviewCount ?? 0;
+  const counterpartyJoined = counterpartyTrust?.memberSince
+    ? new Date(counterpartyTrust.memberSince).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })
+    : null;
+  const counterpartyVerified =
+    counterpartyProfile?.identityVerified === true || counterpartyTrust?.verified === true;
   const linkCount =
     conversation.messages?.filter((message) => message.text && /https?:\/\//.test(message.text)).length ?? 0;
   const offerCount = conversation.messages?.filter((message) => message.type === 'offer').length ?? 0;
@@ -128,9 +175,9 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
     setIsTogglingMute(true);
     try {
       await toggleMuted(conversationId);
-      show(isMuted ? 'Conversation unmuted' : 'Conversation muted', 'success');
+      show(isMuted ? tr('inbox.unmuted') : tr('inbox.muted'), 'success');
     } catch {
-      show('Could not update mute status. Check your connection and try again.', 'error');
+      show(tr('inbox.muteError'), 'error');
     } finally {
       setIsTogglingMute(false);
     }
@@ -147,10 +194,10 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
     try {
       await archiveConversationOnApi(conversationId);
       archiveConversation(conversationId);
-      show('Conversation archived', 'success');
+      show(tr('inbox.archivedDone'), 'success');
       navigation.navigate('MainTabs', { screen: 'Inbox' });
     } catch {
-      show('Could not archive this conversation. Check your connection and try again.', 'error');
+      show(tr('inbox.archiveError'), 'error');
     }
   };
 
@@ -160,9 +207,9 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
       await unrestrictUser(counterpartyId);
       removeRestrictedUser(counterpartyId);
       setConversationRestricted(conversationId, false);
-      show('User unrestricted', 'success');
+      show(tr('conversationInfo.unrestricted'), 'success');
     } catch {
-      show('Could not update restrict status. Check your connection and try again.', 'error');
+      show(tr('conversationInfo.restrictError'), 'error');
     }
   };
 
@@ -176,9 +223,9 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
     }
     setConfirmSheet({
       visible: true,
-      title: `Restrict ${displayName}?`,
-      message: "Their messages move to your requests and they won't see read receipts or typing from you. They won't know they're restricted.",
-      confirmLabel: 'Restrict',
+      title: tr('conversationInfo.restrictTitle', { name: displayName }),
+      message: tr('conversationInfo.restrictMessage'),
+      confirmLabel: tr('conversationInfo.restrictConfirm'),
       onConfirm: () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
         void (async () => {
@@ -186,9 +233,9 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
             await restrictUser(counterpartyId);
             addRestrictedUser(counterpartyId);
             setConversationRestricted(conversationId, true);
-            show('User restricted', 'info');
+            show(tr('conversationInfo.restricted'), 'info');
           } catch {
-            show('Could not update restrict status. Check your connection and try again.', 'error');
+            show(tr('conversationInfo.restrictError'), 'error');
           }
         })();
       } });
@@ -202,24 +249,24 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
         await unblockUser(counterpartyId);
         removeBlockedUser(counterpartyId);
         setConversationBlocked(conversationId, false);
-        show('User unblocked', 'success');
+        show(tr('conversationInfo.unblocked'), 'success');
       } else {
         await blockUser(counterpartyId);
         addBlockedUser(counterpartyId);
         setConversationBlocked(conversationId, true);
-        show('User blocked', 'info');
+        show(tr('conversationInfo.blocked'), 'info');
       }
     } catch {
-      show('Could not update block status. Check your connection and try again.', 'error');
+      show(tr('conversationInfo.blockError'), 'error');
     }
   };
 
   const deleteForMe = () => {
     setConfirmSheet({
       visible: true,
-      title: 'Remove from inbox?',
-      message: 'This removes the conversation from your inbox on this device. The other participant keeps their copy.',
-      confirmLabel: 'Remove',
+      title: tr('inbox.removeTitle'),
+      message: tr('inbox.removeMessage'),
+      confirmLabel: tr('common.remove'),
       variant: 'danger',
       onConfirm: async () => {
         setConfirmSheet((s) => ({ ...s, visible: false }));
@@ -227,17 +274,17 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
         try {
           await deleteConversationOnApi(conversationId, 'me');
           deleteConversation(conversationId);
-          show('Conversation removed from your inbox', 'info');
+          show(tr('inbox.removed'), 'info');
           navigation.navigate('MainTabs', { screen: 'Inbox' });
         } catch {
-          show('Could not delete this conversation. Check your connection and try again.', 'error');
+          show(tr('archived.removeError'), 'error');
         }
       } });
   };
 
   return (
     <FlagshipScreen
-      header={<FlagshipHeader title="Chat details" onBack={() => navigation.goBack()} />}
+      header={<FlagshipHeader title={tr('conversationInfo.title')} onBack={() => navigation.goBack()} />}
       scrollEnabled={false}
     >
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
@@ -249,7 +296,7 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
           scaleValue={0.985}
           hapticFeedback="light"
           accessibilityRole="button"
-          accessibilityLabel={`View ${displayName}'s profile`}
+          accessibilityLabel={tr('conversationInfo.viewProfile', { name: displayName })}
         >
           <View style={[styles.avatar, t.avatar]}>
             {avatarUrl ? (
@@ -263,51 +310,85 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
               <Text style={[styles.avatarText, t.avatarText]}>{displayName.charAt(0).toUpperCase()}</Text>
             )}
           </View>
-          <Text style={[styles.displayName, t.displayName]} numberOfLines={1}>
-            {displayName}
-          </Text>
+          <View style={styles.displayNameRow}>
+            <Text style={[styles.displayName, t.displayName]} numberOfLines={1}>
+              {displayName}
+            </Text>
+            {counterpartyVerified ? (
+              <AppIcon
+                name="checkmark-circle"
+                size={15}
+                color={colors.brand}
+                accessibilityLabel={tr('common.verifiedUser')}
+              />
+            ) : null}
+          </View>
           <Text style={[styles.handle, t.handle]} numberOfLines={1}>
             {handle}
           </Text>
+          {/* Trust line — Depop chat identity grammar: ★ rating (N) ·
+              Joined {date}. Renders nothing for a counterparty with no
+              track record; the verified badge above carries identity. */}
+          {counterpartyRating != null || counterpartyJoined ? (
+            <View style={styles.trustLine}>
+              {counterpartyRating != null ? (
+                <View style={styles.trustRating}>
+                  <AppIcon name="star" size="xs" color="ratingStar" accessible={false} />
+                  <Text style={[styles.trustText, t.trustText]}>{counterpartyRating.toFixed(1)}</Text>
+                  {counterpartyReviewCount > 0 ? (
+                    <Text style={[styles.trustText, t.trustTextMuted]}>({counterpartyReviewCount})</Text>
+                  ) : null}
+                </View>
+              ) : null}
+              {counterpartyRating != null && counterpartyJoined ? (
+                <Text style={[styles.trustText, t.trustTextMuted]} accessible={false}>·</Text>
+              ) : null}
+              {counterpartyJoined ? (
+                <Text style={[styles.trustText, t.trustTextMuted]}>
+                  {trProfile('hero.joined', { date: counterpartyJoined })}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
         </AnimatedPressable>
 
         <View style={[styles.quickActions, t.quickActions]}>
-          <QuickAction icon="profile" label="Profile" onPress={viewProfile} />
+          <QuickAction icon="profile" label={tr('conversationInfo.profile')} onPress={viewProfile} />
           <QuickAction
             icon="images"
-            label="Media"
+            label={tr('conversationInfo.media')}
             onPress={() => navigation.navigate('SharedConversationMedia', { conversationId })}
           />
           <QuickAction
             icon={isMuted ? 'notificationsOff' : 'notifications'}
-            label={isMuted ? 'Unmute' : 'Mute'}
+            label={isMuted ? tr('muted.unmute') : tr('inbox.mute')}
             onPress={toggleMute}
             busy={isTogglingMute}
           />
         </View>
 
-        <ChatInfoSection title="SHARED IN THIS CHAT">
+        <ChatInfoSection title={tr('conversationInfo.sharedSection')}>
           <ChatInfoRow
             icon="images-outline"
-            label="Photos and videos"
+            label={tr('conversationInfo.photosAndVideos')}
             detail={mediaCount > 0 ? String(mediaCount) : undefined}
             onPress={() => navigation.navigate('SharedConversationMedia', { conversationId })}
             showChevron
           />
           {linkCount > 0 ? (
-            <ChatInfoRow icon="link-outline" label="Links shared" detail={String(linkCount)} />
+            <ChatInfoRow icon="link-outline" label={tr('conversationInfo.linksShared')} detail={String(linkCount)} />
           ) : null}
           {offerCount > 0 ? (
-            <ChatInfoRow icon="cash-outline" label="Offers exchanged" detail={String(offerCount)} />
+            <ChatInfoRow icon="cash-outline" label={tr('conversationInfo.offersExchanged')} detail={String(offerCount)} />
           ) : null}
         </ChatInfoSection>
 
         {conversation.itemId ? (
-          <ChatInfoSection title="MARKETPLACE">
+          <ChatInfoSection title={tr('conversationInfo.marketplaceSection')}>
             <ChatInfoRow
               icon="bag-handle-outline"
-              label={linkedListing?.title || 'Linked listing'}
-              subtitle="Open the product linked to this conversation"
+              label={linkedListing?.title || tr('conversationInfo.linkedListing')}
+              subtitle={tr('conversationInfo.linkedListingSub')}
               detail={linkedListing ? formatFromFiat(linkedListing.price, 'GBP') : undefined}
               onPress={() => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: conversation.itemId!, sourceSurface: 'ConversationInfo' })}
               showChevron
@@ -315,35 +396,35 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
           </ChatInfoSection>
         ) : null}
 
-        <ChatInfoSection title="CONVERSATION">
+        <ChatInfoSection title={tr('conversationInfo.conversationSection')}>
           <ChatInfoRow
             icon="archive-outline"
-            label="Archive conversation"
-            subtitle="Move this chat out of your active inbox"
+            label={tr('conversationInfo.archive')}
+            subtitle={tr('conversationInfo.archiveSub')}
             onPress={archive}
           />
         </ChatInfoSection>
 
-        <ChatInfoSection title="PRIVACY AND SAFETY" danger>
+        <ChatInfoSection title={tr('conversationInfo.privacySection')} danger>
           <ChatInfoRow
             icon={isRestricted ? 'eye-outline' : 'eye-off-outline'}
-            label={isRestricted ? 'Unrestrict user' : 'Restrict user'}
-            subtitle={isRestricted ? 'Their messages go to your requests' : "Messages go to requests — they won't know"}
+            label={isRestricted ? tr('conversationInfo.unrestrictUser') : tr('conversationInfo.restrictUser')}
+            subtitle={isRestricted ? tr('conversationInfo.unrestrictSub') : tr('conversationInfo.restrictSub')}
             onPress={toggleRestrict}
           />
           <ChatInfoRow
             icon={isBlocked ? 'person-add-outline' : 'person-remove-outline'}
-            label={isBlocked ? 'Unblock user' : 'Block user'}
+            label={isBlocked ? tr('conversationInfo.unblockUser') : tr('conversationInfo.blockUser')}
             onPress={toggleBlock}
             danger={!isBlocked}
           />
           <ChatInfoRow
             icon="flag-outline"
-            label="Report user"
+            label={tr('conversationInfo.reportUser')}
             onPress={reportUser}
             showChevron
           />
-          <ChatInfoRow icon="trash-outline" label="Remove from inbox" onPress={deleteForMe} danger />
+          <ChatInfoRow icon="trash-outline" label={tr('inbox.removeTitleRow')} onPress={deleteForMe} danger />
         </ChatInfoSection>
       </ScrollView>
       <ConfirmationSheet
@@ -351,7 +432,7 @@ export default function ConversationInfoScreen({ navigation, route }: Props) {
         onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? tr('common.confirm')}
         variant={confirmSheet.variant ?? 'default'}
         onConfirm={confirmSheet.onConfirm}
       />
@@ -422,12 +503,30 @@ const styles = StyleSheet.create({
   avatarText: {
     fontFamily: TypographyV2.screenTitle.fontFamily,
     fontSize: TypographyV2.screenTitle.size + 3 },
+  displayNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    maxWidth: '88%' },
   displayName: {
-    maxWidth: '88%',
+    flexShrink: 1,
     fontFamily: TypographyV2.screenTitle.fontFamily,
     fontSize: TypographyV2.screenTitle.size,
     lineHeight: TypographyV2.screenTitle.lineHeight,
     letterSpacing: TypographyV2.screenTitle.letterSpacing },
+  trustLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    marginTop: Space.xs / 2 + 1 },
+  trustRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs / 2 },
+  trustText: {
+    fontFamily: TypographyV2.bodyStrong.fontFamily,
+    fontSize: TypographyV2.meta.size,
+    fontVariant: ['tabular-nums'] },
   handle: {
     fontFamily: TypographyV2.body.fontFamily,
     fontSize: TypographyV2.meta.size,

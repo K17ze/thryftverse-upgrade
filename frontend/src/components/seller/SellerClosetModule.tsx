@@ -103,7 +103,7 @@ function createStyles(colors: ThemeColors) {
       fontVariant: ['tabular-nums'],
     },
     viewAllHit: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
     },
     viewAllText: {
@@ -112,7 +112,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.brand,
     },
     emptyRow: {
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       marginHorizontal: Space.md,
     },

@@ -138,37 +138,22 @@ export function useBrowseListings({
 
   const displayListings = useMemo(() => {
     if (backendListings !== null) {
-      // The backend request carries a single brand/size value; multi-select
-      // selections are omitted from the request and applied here over the
-      // returned page so every chosen option stays in effect.
+      // Every filter-sheet dimension the request serializes — category,
+      // subcategory, brands CSV, sizes CSV, condition, price bounds, query
+      // and sort — is applied server-side before pagination. Re-narrowing a
+      // sent dimension here would silently shrink an already-filtered page
+      // (sparse pages, counts that disagree with the grid). Only
+      // client-only predicates still run over the returned page.
       let result = backendListings;
-      if (browseFilters.brands.length > 1) {
-        const wanted = new Set(browseFilters.brands.map((b) => b.toLowerCase()));
-        result = result.filter((l) => wanted.has(l.brand?.toLowerCase() ?? ''));
-      }
-      if (browseFilters.sizes.length > 1) {
-        const wanted = new Set(browseFilters.sizes.map((s) => s.toLowerCase()));
-        result = result.filter((l) => wanted.has(l.size?.toLowerCase() ?? ''));
-      }
-      // The listings table has no subcategory column — the predicate is a
-      // client-side token match, so it must also run over backend results or
-      // a subcategory browse silently shows the whole parent category.
-      const subcategoryToken = getSubcategoryToken(categoryId, subcategoryId, title);
-      const isUnscopedCategory = toKey(categoryId) === 'search' || toKey(categoryId) === 'all';
-      if (!isUnscopedCategory && subcategoryToken) {
-        result = result.filter(
-          (l) => l.subcategory?.toLowerCase()?.includes(subcategoryToken) ?? false,
-        );
-      }
-      // Signal rail predicates are client-only (engagement heuristics) — the
-      // backend path previously bypassed them, rendering the rail inert.
+      // Signal rail predicates are client-only (engagement heuristics) —
+      // they are never part of the request.
       if (activeSignal.filterKey !== 'all') {
         result = result.filter((l) => matchesSignal(l, activeSignal));
       }
       return result;
     }
     return dataToRender;
-  }, [backendListings, dataToRender, browseFilters.brands, browseFilters.sizes, categoryId, subcategoryId, title, activeSignal]);
+  }, [backendListings, dataToRender, activeSignal]);
 
   return { dataToRender, displayListings, displayCount: displayListings.length };
 }

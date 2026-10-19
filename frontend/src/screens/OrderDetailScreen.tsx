@@ -290,6 +290,10 @@ export default function OrderDetailScreen() {
           canDispatch={capabilities?.canDispatch}
           shipByDate={capabilities?.shipByDate ?? null}
           shipped={!!backendOrder.shippedAt}
+          orderStatus={normalisedStatus}
+          checkoutExpiresAt={backendOrder.checkoutExpiresAt ?? null}
+          reservationStatus={backendOrder.reservationStatus ?? null}
+          isBuyer={isBuyer}
         />
 
         {loadError && backendOrder ? (
@@ -444,6 +448,7 @@ export default function OrderDetailScreen() {
               shipmentLastUpdated={shipmentLastUpdated}
               packageSummary={packageSummary}
               destinationSummary={snapshot?.destinationSummary}
+              isSeller={!isBuyer}
               onCopyTracking={handleCopyTracking}
               onTrackOnCarrierSite={handleTrackOnCarrierSite}
               onOpenShippingLabel={handleOpenShippingLabel}

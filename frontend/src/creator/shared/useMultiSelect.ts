@@ -17,12 +17,16 @@ import { useCallback, useRef } from 'react';
 import type { CreatorLayer, CreatorPage } from '../core/projectStore/composition';
 import type { useHaptic } from '../../hooks/useHaptic';
 
+export interface MultiDragOwnerTransform { id: string; scale: number; rotation: number }
+export interface MultiDragPosition { id: string; x: number; y: number }
+export type MultiDragCommit = (dx: number, dy: number, owner?: MultiDragOwnerTransform, positions?: MultiDragPosition[]) => MultiDragPosition[] | void;
+
 // ── Types ────────────────────────────────────────────────────────────
 
 /**
  * Haptic instance type returned by useHaptic().
  */
-type Haptic = ReturnType<typeof useHaptic>;
+type Haptic = Pick<ReturnType<typeof useHaptic>, 'light' | 'selection'>;
 
 /**
  * Mutation function signatures from CreatorContext.
@@ -71,6 +75,7 @@ export function useMultiSelect(
   const multiDragSnapshotRef = useRef<Map<string, { x: number; y: number }>>(
     new Map(),
   );
+  const multiDragPageRef = useRef<string | null>(null);
 
   // ── Multi-select drag: move all selected layers together ──────────
   // On drag start, snapshot all selected layers' positions. During drag,
@@ -78,6 +83,7 @@ export function useMultiSelect(
   // (no per-frame JS crossing). On drag end, commit all selected layers'
   // new positions in a single history entry via commitMultiLayerTransform.
   const handleMultiDragStart = useCallback(() => {
+    multiDragPageRef.current = page?.id ?? null;
     const snapshot = new Map<string, { x: number; y: number }>();
     const layers = page?.layers ?? [];
     for (const id of selectedLayerIds) {
@@ -88,11 +94,29 @@ export function useMultiSelect(
   }, [selectedLayerIds, page]);
 
   const handleMultiDragCommit = useCallback(
-    (deltaXNorm: number, deltaYNorm: number) => {
+    (deltaXNorm: number, deltaYNorm: number, owner?: MultiDragOwnerTransform, frozenPositions?: MultiDragPosition[]) => {
+      // Native completion supplies absolute UI-thread positions. A later drag
+      // may already have replaced the legacy JS start snapshot by this point.
+      if (frozenPositions) {
+        if (!page || frozenPositions.length === 0 || frozenPositions.some(position =>
+          !Number.isFinite(position.x) || !Number.isFinite(position.y) || !page.layers.some(layer => layer.id === position.id))) return;
+        commitMultiLayerTransform(frozenPositions.map(({ id, x, y }) => ({ id, updates: {
+          x, y, manuallyPositioned: true,
+          ...(owner?.id === id ? { scale: owner.scale, rotation: owner.rotation } : {}),
+        } })), 'Move objects');
+        haptic.light();
+        return frozenPositions;
+      }
       const snapshot = multiDragSnapshotRef.current;
       if (snapshot.size === 0) return;
+      if (!page || page.id !== multiDragPageRef.current) {
+        multiDragSnapshotRef.current = new Map();
+        multiDragPageRef.current = null;
+        return;
+      }
       const layers = page?.layers ?? [];
       const updates: Array<{ id: string; updates: Partial<CreatorLayer> }> = [];
+      const positions: MultiDragPosition[] = [];
       for (const [id, start] of snapshot) {
         let nx = start.x + deltaXNorm;
         let ny = start.y + deltaYNorm;
@@ -101,21 +125,27 @@ export function useMultiSelect(
         if (Math.abs(ny - 0.5) < 0.02) ny = 0.5;
         // Safe-zone clamping
         const layer = layers.find((x) => x.id === id);
+        if (!layer) continue;
         if (layer) {
-          const halfW = (layer.width * layer.scale) / 2;
-          const halfH = (layer.height * layer.scale) / 2;
+          const scale = owner?.id === id ? owner.scale : layer.scale;
+          const halfW = (layer.width * scale) / 2;
+          const halfH = (layer.height * scale) / 2;
           const minX = Math.max(0.05, halfW);
           const maxX = Math.min(0.95, 1 - halfW);
           const minY = Math.max(0.05, halfH);
           const maxY = Math.min(0.95, 1 - halfH);
-          nx = Math.max(minX, Math.min(maxX, nx));
-          ny = Math.max(minY, Math.min(maxY, ny));
+          nx = minX > maxX ? 0.5 : Math.max(minX, Math.min(maxX, nx));
+          ny = minY > maxY ? 0.5 : Math.max(minY, Math.min(maxY, ny));
         }
-        updates.push({ id, updates: { x: nx, y: ny } });
+        updates.push({ id, updates: { x: nx, y: ny, manuallyPositioned: true,
+          ...(owner?.id === id ? { scale: owner.scale, rotation: owner.rotation } : {}) } });
+        positions.push({ id, x: nx, y: ny });
       }
       commitMultiLayerTransform(updates, 'Move objects');
       multiDragSnapshotRef.current = new Map();
+      multiDragPageRef.current = null;
       haptic.light();
+      return positions;
     },
     [page, commitMultiLayerTransform, haptic],
   );

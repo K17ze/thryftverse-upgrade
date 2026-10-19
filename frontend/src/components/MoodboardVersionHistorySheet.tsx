@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from './common/AppIcon';
 import { FormSheet } from './sheets/FormSheet';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -139,10 +139,11 @@ export function MoodboardVersionHistorySheet({
               hapticFeedback="light"
               accessibilityLabel={version.isPinned ? 'Unpin version' : 'Pin version'}
             >
-              <Ionicons
+              <AppIcon
                 name={version.isPinned ? 'pin' : 'pin-outline'}
                 size={18}
                 color={version.isPinned ? colors.brand : colors.textMuted}
+                accessible={false}
               />
             </AnimatedPressable>
             {!isCurrent && (

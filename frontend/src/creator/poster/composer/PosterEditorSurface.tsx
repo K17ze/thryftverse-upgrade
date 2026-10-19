@@ -235,6 +235,7 @@ export function PosterEditorSurface({
         filterHudAnimatedStyle={effects.filterHudAnimatedStyle}
         editingTextLayerId={ui.editingTextLayerId}
         updateLayer={updateLayer}
+        addLayer={creator.addLayer}
         isLoadingDraft={isLoadingDraft}
         hasContent={media.hasContent}
         draftError={draftError}

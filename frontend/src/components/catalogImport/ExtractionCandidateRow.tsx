@@ -1,6 +1,5 @@
 import React, { useCallback } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
@@ -15,6 +14,8 @@ import type {
   CandidateSourceModule,
   CandidateValidationState,
   FieldDecisionKind } from '../../services/catalogImportApi';
+import { AppIcon } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
 
 // ── Source module labels (short, factual — no "AI-powered" language) ────────
 const SOURCE_MODULE_LABEL: Record<CandidateSourceModule, string> = {
@@ -106,19 +107,9 @@ export function ExtractionCandidateRow({
         </Text>
         <View style={styles.valueWrap}>
           {isInvalid ? (
-            <Ionicons
-              name="alert-circle"
-              size={14}
-              color={colors.dangerText}
-              style={styles.warningGlyph}
-            />
+            <AppIcon name="alert-circle" size={IconSize.xs} color="dangerText" style={styles.warningGlyph} accessible={false} />
           ) : hasWarning ? (
-            <Ionicons
-              name="alert"
-              size={14}
-              color={colors.warningText}
-              style={styles.warningGlyph}
-            />
+            <AppIcon name="alert" size={IconSize.xs} color="warningText" style={styles.warningGlyph} accessible={false} />
           ) : null}
           <Text
             style={[styles.value, isInvalid && styles.valueInvalid]}
@@ -135,11 +126,7 @@ export function ExtractionCandidateRow({
               accessibilityRole="button"
               accessibilityLabel="View evidence"
             >
-              <Ionicons
-                name="information-circle-outline"
-                size={Control.iconCompact}
-                color={colors.textMuted}
-              />
+              <AppIcon name="information-circle-outline" size={Control.iconCompact} color="textMuted" accessible={false} />
             </AnimatedPressable>
           ) : null}
         </View>
@@ -155,11 +142,7 @@ export function ExtractionCandidateRow({
           accessibilityLabel={`Accept ${label} suggestion`}
           accessibilityState={{ disabled: deciding || isInvalid }}
         >
-          <Ionicons
-            name="checkmark"
-            size={Control.icon}
-            color={isInvalid || deciding ? colors.textMuted : colors.brand}
-          />
+          <AppIcon name="checkmark" size={Control.icon} color={isInvalid || deciding ? colors.textMuted : colors.brand} accessible={false} />
           <Text style={[styles.actionLabel, (isInvalid || deciding) && styles.actionLabelDisabled]}>
             Accept
           </Text>
@@ -174,11 +157,7 @@ export function ExtractionCandidateRow({
           accessibilityLabel={`Edit ${label} suggestion`}
           accessibilityState={{ disabled: deciding }}
         >
-          <Ionicons
-            name="pencil-outline"
-            size={Control.iconCompact}
-            color={deciding ? colors.textMuted : colors.textSecondary}
-          />
+          <AppIcon name="pencil-outline" size={Control.iconCompact} color={deciding ? colors.textMuted : colors.textSecondary} accessible={false} />
           <Text style={[styles.actionLabel, deciding && styles.actionLabelDisabled]}>
             Edit
           </Text>
@@ -193,11 +172,7 @@ export function ExtractionCandidateRow({
           accessibilityLabel={`Reject ${label} suggestion`}
           accessibilityState={{ disabled: deciding }}
         >
-          <Ionicons
-            name="close"
-            size={Control.iconCompact}
-            color={deciding ? colors.textMuted : colors.textMuted}
-          />
+          <AppIcon name="close" size={Control.iconCompact} color={deciding ? colors.textMuted : colors.textMuted} accessible={false} />
           <Text style={[styles.actionLabel, deciding && styles.actionLabelDisabled]}>
             Reject
           </Text>
@@ -240,7 +215,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       lineHeight: TypographyV2.meta.lineHeight,
       letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textMuted,
-      paddingTop: 2 },
+      paddingTop: Space.xxs },
     valueWrap: {
       flex: 1,
       flexDirection: 'row',
@@ -275,7 +250,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xxs,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       paddingHorizontal: Space.sm },
     actionLabel: {
       fontFamily: FontFamily.medium,

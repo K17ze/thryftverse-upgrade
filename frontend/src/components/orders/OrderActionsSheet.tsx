@@ -7,7 +7,7 @@ import {
   Modal,
   ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius } from '../../theme/designTokens';
+import { Control, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import {
@@ -66,7 +66,7 @@ export function OrderActionsSheet({
             </Text>
             <Pressable
               onPress={onClose}
-              hitSlop={12}
+              hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 12, right: 12 }}
               accessibilityRole="button"
               accessibilityLabel="Close actions sheet"
             >
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Space.md,
     paddingVertical: Space.md,
-    minHeight: 44 },
+    minHeight: Control.row },
   actionText: {
     flex: 1,
     fontSize: TypographyV2.bodyStrong.size,

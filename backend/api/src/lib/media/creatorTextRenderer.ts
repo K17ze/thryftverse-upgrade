@@ -1,10 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import sharp, { type OverlayOptions } from 'sharp';
+import { fontConfigFamily, resolveTextTypography, TEXT_BOX_DEFAULTS } from './textTypography.js';
+import { textColorSegments, type TextColorRange } from './textColorRanges.js';
 
-const FONT_IDS = new Set(['Anton_400Regular', 'BebasNeue_400Regular', 'Caveat_400Regular',
-  'Inter_400Regular', 'Inter_600SemiBold', 'Inter_700Bold', 'Inter_400Regular_Italic',
-  'Inter_600SemiBold_Italic', 'Inter_700Bold_Italic', 'PlayfairDisplay_400Regular',
-  'PlayfairDisplay_700Bold', 'PlayfairDisplay_400Regular_Italic', 'PlayfairDisplay_700Bold_Italic']);
 const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
@@ -14,37 +12,97 @@ function rgba(value: unknown, fallback = { r: 255, g: 255, b: 255, alpha: 1 }) {
   return { r: Math.round(clamp(number(c.r, 1), 0, 1) * 255), g: Math.round(clamp(number(c.g, 1), 0, 1) * 255),
     b: Math.round(clamp(number(c.b, 1), 0, 1) * 255), alpha: clamp(number(c.a, 1), 0, 1) };
 }
+function pangoForegroundAlpha(alpha: number): number {
+  // Pango accepts foreground alpha as an integer in 1..65536. Keep the full
+  // float range precision rather than quantizing through an 8-bit RGBA color.
+  return Math.max(1, Math.min(65536, Math.round(clamp(alpha, 0, 1) * 65536)));
+}
+
+/**
+ * Text colour grammar shared with the legacy video path: a Creator colour
+ * object, or a `#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa` string. A present-but-
+ * malformed colour is refused rather than silently rendered white, and an
+ * absent colour means white — the same rule the editor applies.
+ */
+function resolveTextColor(p: Record<string, unknown>): { hex: string; alpha: number } {
+  if (p.fill !== undefined && typeof p.fill === 'object') {
+    const c = rgba(p.fill);
+    return { hex: `#${[c.r, c.g, c.b].map((v) => v.toString(16).padStart(2, '0')).join('')}`, alpha: c.alpha };
+  }
+  if (p.textColor === undefined) return { hex: '#ffffff', alpha: 1 };
+  const value = p.textColor;
+  if (typeof value !== 'string' || !/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)) {
+    throw new Error('The authored text colour is unavailable');
+  }
+  const digits = value.slice(1);
+  const expanded = digits.length % 2 === 1 ? [...digits].map((d) => d + d).join('') : digits;
+  if (expanded.length === 8) {
+    const alpha = parseInt(expanded.slice(6, 8), 16) / 255;
+    return { hex: `#${expanded.slice(0, 6)}`, alpha };
+  }
+  return { hex: `#${expanded}`, alpha: 1 };
+}
 
 export interface AuthoredTextLayer {
   width: number; height: number; scale: number; opacity: number; payload: Record<string, unknown>;
 }
 
-/** Renders explicit authoring units with the exact licensed bundled face.
- * Pango performs wrapping/shaping. Native Skia pixel parity is a separate gate. */
+/**
+ * Renders every visible text layer — authored or legacy — with the exact
+ * licensed bundled face, using the published text system from
+ * `textTypography.ts`. A legacy layer (no `fontReferenceWidth`) resolves
+ * exactly as the editor preview and the device export renderer resolve it:
+ * the style preset supplies face, size, leading and tracking at the
+ * reference width. Pango performs wrapping/shaping. Native Skia pixel
+ * parity is a separate gate.
+ */
 export async function renderAuthoredText(layer: AuthoredTextLayer, canvasWidth: number, canvasHeight: number): Promise<Buffer> {
   const p = layer.payload;
-  const fontId = typeof p.fontFamilyId === 'string' ? p.fontFamilyId : '';
-  if (!FONT_IDS.has(fontId)) throw new Error('The authored text font is unavailable');
-  const referenceWidth = number(p.fontReferenceWidth, 0);
-  if (referenceWidth < 128 || referenceWidth > 10000) throw new Error('Invalid text authoring width');
-  const unit = canvasWidth / referenceWidth * layer.scale;
+  const typography = resolveTextTypography(p, canvasWidth, layer.scale);
+  const unit = typography.unitScale;
   const width = Math.max(1, Math.round(layer.width * canvasWidth * layer.scale));
   const height = Math.max(1, Math.round(layer.height * canvasHeight * layer.scale));
-  const fontSize = Math.max(1, number(p.fontSize, 15) * unit);
-  const lineHeight = clamp(number(p.lineHeight, 1.3), 0.8, 3);
+  const fontSize = Math.max(1, typography.fontSize);
+  const lineHeight = clamp(typography.lineHeight, 0.8, 3);
   const background = p.background && typeof p.background === 'object' ? p.background as Record<string, unknown> : undefined;
-  const paddingX = Math.max(0, number(background?.paddingX, 10) * unit);
-  const paddingY = Math.max(0, number(background?.paddingY, 6) * unit);
+  // The inset the paragraph width is derived from, taken from the published
+  // text system rather than repeated here: the canvas, the on-device exporter
+  // and this renderer all subtract the same inset from the same box, so the
+  // same caption wraps at the same width wherever it is drawn. The values are
+  // the document schema's own defaults (8/4), which is what
+  // `migrations.ts` writes when it turns a legacy `backgroundColor` into a
+  // `background` object.
+  const paddingX = Math.max(0, number(background?.paddingX, TEXT_BOX_DEFAULTS.paddingX) * unit);
+  const paddingY = Math.max(0, number(background?.paddingY, TEXT_BOX_DEFAULTS.paddingY) * unit);
   const align: 'left' | 'right' | 'centre' = p.alignment === 'left' ? 'left' : p.alignment === 'right' ? 'right' : 'centre';
   const rawText = typeof p.text === 'string' ? p.text : '';
-  const text = p.textStyle === 'compact' ? rawText.toUpperCase() : rawText;
-  const fill = rgba(p.fill);
-  const color = p.fill ? `#${[fill.r, fill.g, fill.b].map(v => v.toString(16).padStart(2, '0')).join('')}`
-    : typeof p.textColor === 'string' && /^#[0-9a-f]{6}$/i.test(p.textColor) ? p.textColor : '#ffffff';
-  const family = fontId.startsWith('PlayfairDisplay') ? 'Playfair Display' : fontId.startsWith('BebasNeue') ? 'Bebas Neue' : fontId.split('_')[0];
+  const text = typography.uppercase ? rawText.toUpperCase() : rawText;
+  const color = resolveTextColor(p);
+  // `resolveTextColor` already returns the structured fill's alpha (or the
+  // legacy textColor alpha). Apply it once to the glyph mask; multiplying by
+  // `rgba(p.fill).alpha` here would square structured fill alpha.
+  const fillAlpha = color.alpha;
+  const hasColorRanges = p.colorRanges !== undefined;
+  const colorRanges = hasColorRanges ? p.colorRanges as TextColorRange[] : undefined;
+  const segments = hasColorRanges ? textColorSegments(rawText, colorRanges) : [{ text: rawText, fill: undefined }];
+  const family = fontConfigFamily(typography.fontId);
+  const fontId = typography.fontId;
   const weight = fontId.includes('700') ? 'Bold' : fontId.includes('600') ? 'Semi-Bold' : '';
   const font = `${family} ${weight} ${fontId.endsWith('_Italic') ? 'Italic' : ''} ${fontSize}`;
-  const markup = `<span foreground="${color}" letter_spacing="${Math.round(number(p.letterSpacing, 0) * unit * 1024)}"${p.underline ? ' underline="single"' : ''}>${escape(text)}</span>`;
+  const markup = segments.map((segment) => {
+    // Ranges address original UTF-16 source offsets. Segment first, then apply
+    // uppercase so expansions such as ß → SS cannot shift later selections.
+    const segmentText = typography.uppercase ? segment.text.toUpperCase() : segment.text;
+    const segmentColor = segment.fill
+      ? { hex: `#${[segment.fill.r, segment.fill.g, segment.fill.b].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`, alpha: segment.fill.a }
+      : color;
+    const foreground = segmentColor.hex;
+    // Use Pango's explicit foreground alpha for every range. 8-bit RGBA
+    // markup can round small nonzero alpha to 00, which some builds interpret
+    // as unspecified and therefore opaque.
+    const alpha = hasColorRanges ? ` alpha="${pangoForegroundAlpha(segmentColor.alpha)}"` : '';
+    return `<span foreground="${foreground}"${alpha} letter_spacing="${Math.round(typography.letterSpacing * 1024)}"${p.underline ? ' underline="single"' : ''}>${escape(segmentText)}</span>`;
+  }).join('');
   const textOptions = { font,
     fontfile: fileURLToPath(new URL(`../../../assets/creator-fonts/${fontId}.ttf`, import.meta.url)),
     width: Math.max(1, Math.round(width - paddingX * 2)), align, rgba: true,
@@ -52,10 +110,10 @@ export async function renderAuthoredText(layer: AuthoredTextLayer, canvasWidth: 
   const { data: opaqueFill, info } = await sharp({ text: { ...textOptions, text: markup } }).png().toBuffer({ resolveWithObject: true });
   // Pango does not accept a zero-alpha span. Keep glyph bounds independent
   // of fill alpha, then apply alpha to the fill alone (not its outline).
-  const bitmap = fill.alpha < 1 ? await sharp(opaqueFill).composite([{ input: Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${info.width}" height="${info.height}"><rect width="100%" height="100%" fill="white" opacity="${fill.alpha}"/></svg>`), blend: 'dest-in' }]).png().toBuffer() : opaqueFill;
+  const bitmap = !hasColorRanges && fillAlpha < 1 ? await sharp(opaqueFill).composite([{ input: Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${info.width}" height="${info.height}"><rect width="100%" height="100%" fill="white" opacity="${fillAlpha}"/></svg>`), blend: 'dest-in' }]).png().toBuffer() : opaqueFill;
   const glyphMask = p.stroke || p.shadow ? await sharp({ text: { ...textOptions,
-    text: `<span foreground="#ffffff" letter_spacing="${Math.round(number(p.letterSpacing, 0) * unit * 1024)}">${escape(text)}</span>` } }).png().toBuffer() : bitmap;
+    text: `<span foreground="#ffffff" letter_spacing="${Math.round(typography.letterSpacing * 1024)}">${escape(text)}</span>` } }).png().toBuffer() : bitmap;
   const x = align === 'left' ? paddingX : align === 'right' ? width - paddingX - info.width : (width - info.width) / 2;
   const y = Math.max(paddingY, (height - info.height) / 2);
   const overlays: OverlayOptions[] = [];
@@ -72,9 +130,9 @@ export async function renderAuthoredText(layer: AuthoredTextLayer, canvasWidth: 
   if (p.shadow && typeof p.shadow === 'object') {
     const shadow = p.shadow as Record<string, unknown>;
     let buffer = await tint(shadow.color);
-    const blur = number(shadow.blur, 0) * unit;
+    const blur = number(shadow.blur, 4) * unit;
     if (blur >= 0.3) buffer = await sharp(buffer).blur(clamp(blur, 0.3, 100)).png().toBuffer();
-    await place(buffer, x + number(shadow.offsetX, 0) * unit, y + number(shadow.offsetY, 0) * unit);
+    await place(buffer, x + number(shadow.offsetX, 0) * unit, y + number(shadow.offsetY, 2) * unit);
   }
   if (p.stroke && typeof p.stroke === 'object') {
     const stroke = p.stroke as Record<string, unknown>;
@@ -91,7 +149,7 @@ export async function renderAuthoredText(layer: AuthoredTextLayer, canvasWidth: 
     background: background ? rgba(background.color, { r: 0, g: 0, b: 0, alpha: 0 }) :
       typeof p.backgroundColor === 'string' ? p.backgroundColor : { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite(overlays).png().toBuffer();
-  const radius = Math.max(0, number(background?.radius, p.backgroundColor ? 4 : 0) * unit);
+  const radius = Math.max(0, number(background?.radius, background ? TEXT_BOX_DEFAULTS.radius : 0) * unit);
   if (radius > 0) result = await sharp(result).composite([{ input: Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" rx="${radius}" fill="white"/></svg>`), blend: 'dest-in' }]).png().toBuffer();
   const opacity = clamp(layer.opacity * number(p.opacity, 1), 0, 1);

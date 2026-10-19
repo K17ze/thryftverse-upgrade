@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 
 import type { ConversationOwnershipState } from '../../contracts/support';
-import { sendSupportMessage } from '../../services/supportConversationApi';
+import { listSupportMessages, sendSupportMessage } from '../../services/supportConversationApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import {
   isPending,
   type DisplayMessage,
@@ -31,6 +32,7 @@ export function useSupportComposer({
   scrollToBottom,
   show,
   haptic }: UseSupportComposerOptions) {
+  const { t } = useAppTranslation('support');
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
 
@@ -71,13 +73,17 @@ export function useSupportComposer({
             : m
         )
       );
-      show('Could not send message. Tap to retry.', 'error');
+      show(t('conversation.sendError'), 'error');
     } finally {
       setIsSending(false);
     }
-  }, [input, isSending, ownershipState, conversationId, haptic, show, setMessages, scrollToBottom]);
+  }, [input, isSending, ownershipState, conversationId, haptic, show, setMessages, scrollToBottom, t]);
 
   // ── Retry failed message ──
+  // The send endpoint has no idempotency key, so a lost response after a
+  // successful write would double-post on blind retry. Before re-sending,
+  // re-list messages newer than the pending timestamp (minus a clock-skew
+  // margin) and adopt an identical customer message if one already landed.
   const handleRetry = useCallback(async (messageId: string) => {
     const failedMessage = messages.find(m => m.id === messageId);
     if (!failedMessage || !isPending(failedMessage) || failedMessage.status !== 'failed') return;
@@ -91,6 +97,18 @@ export function useSupportComposer({
     );
 
     try {
+      const dedupeCursor = new Date(
+        new Date(failedMessage.createdAt).getTime() - 60_000
+      ).toISOString();
+      const newer = await listSupportMessages(conversationId, 50, dedupeCursor);
+      const landed = newer.items.find(
+        m => m.authorRole === 'customer' && m.body === failedMessage.body
+      );
+      if (landed) {
+        setMessages(prev => prev.map(m => (m.id === messageId ? landed : m)));
+        return;
+      }
+
       const sent = await sendSupportMessage(conversationId, failedMessage.body);
       setMessages(prev => prev.map(m => (m.id === messageId ? sent : m)));
     } catch {
@@ -101,9 +119,9 @@ export function useSupportComposer({
             : m
         )
       );
-      show('Still could not send. Check your connection.', 'error');
+      show(t('conversation.retryError'), 'error');
     }
-  }, [messages, conversationId, show, setMessages]);
+  }, [messages, conversationId, show, setMessages, t]);
 
   return {
     input,

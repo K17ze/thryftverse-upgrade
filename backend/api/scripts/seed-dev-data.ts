@@ -413,7 +413,11 @@ async function seed() {
            condition = EXCLUDED.condition,
            original_price_gbp = EXCLUDED.original_price_gbp,
            shipping_method = EXCLUDED.shipping_method,
-           shipping_payer = EXCLUDED.shipping_payer`,
+           shipping_payer = EXCLUDED.shipping_payer,
+           /* Recency-gated feeds (following <7d, trending <30d) depend on
+              created_at — refresh on every re-seed so the dev market
+              never decays into "no fresh content". */
+           created_at = EXCLUDED.created_at`,
         [l.id, l.sellerId, l.title, l.description, l.priceGbp, primaryImage,
          l.category, l.brand, l.size, l.condition, l.originalPriceGbp,
          l.shippingMethod, l.shippingPayer]
@@ -994,7 +998,8 @@ async function seed() {
            caption = EXCLUDED.caption,
            media_url = EXCLUDED.media_url,
            status = EXCLUDED.status,
-           visibility = EXCLUDED.visibility`,
+           visibility = EXCLUDED.visibility,
+           created_at = EXCLUDED.created_at`,
         [look.id, look.creatorId, look.title, look.caption, look.mediaUrl, look.status, look.visibility]
       );
 
@@ -1807,6 +1812,232 @@ async function seed() {
     console.log(`[seed] ${seedBatchJobs.length} listing batch jobs upserted`);
 
     await client.query('COMMIT');
+    // ════════════════════════════════════════════════════════════════════
+    // DISCOVERY SURFACES — moodboards, highlights, galleria, events, live
+    // sessions. Without these the live backend serves empty rails even
+    // though every route works.
+    // ════════════════════════════════════════════════════════════════════
+
+    // ── Public moodboards with items + covers ────────────────────────────
+    // Schema: moodboards(id, creator_id, title, description, visibility,
+    //   cover_image_url, theme) / moodboard_items(id, moodboard_id,
+    //   listing_id, media_url, title, price_gbp, position_x/y, scale,
+    //   sort_order, source_type, aspect_ratio)
+    const seedBoards = [
+      {
+        id: 'seed_board_1', creatorId: 'seed_u2', title: 'Archive Grails',
+        description: 'Pieces I\'m hunting this season', theme: 'theme-stone',
+        items: ['seed_l1', 'seed_l5', 'seed_l8', 'seed_l11'],
+      },
+      {
+        id: 'seed_board_2', creatorId: 'seed_u3', title: 'Street Rotation',
+        description: 'Weekly fits and references', theme: 'theme-linen',
+        items: ['seed_l6', 'seed_l9', 'seed_l13', 'seed_l16', 'seed_l3'],
+      },
+      {
+        id: 'seed_board_3', creatorId: 'seed_u4', title: 'Designer Archive',
+        description: 'Investment pieces and runway finds', theme: 'theme-ink',
+        items: ['seed_l2', 'seed_l4', 'seed_l7', 'seed_l14'],
+      },
+      {
+        id: 'seed_board_4', creatorId: 'seed_u1', title: 'Inspo — Autumn 26',
+        description: 'Colour stories and textures', theme: 'theme-terracotta',
+        items: ['seed_l10', 'seed_l12', 'seed_l15'],
+      },
+    ];
+    for (const board of seedBoards) {
+      const firstListing = board.items[0];
+      const cover = await client.query(
+        `SELECT image_url FROM listing_images WHERE listing_id = $1 ORDER BY sort_order LIMIT 1`,
+        [firstListing]
+      );
+      const coverUrl = cover.rows[0]?.image_url ?? '';
+      await client.query(
+        `INSERT INTO moodboards (id, creator_id, title, description, visibility, cover_image_url, theme, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'public', $5, $6, NOW() - (random() * INTERVAL '5 days'), NOW() - (random() * INTERVAL '2 days'))
+         ON CONFLICT (id) DO UPDATE SET
+           title = EXCLUDED.title,
+           description = EXCLUDED.description,
+           visibility = 'public',
+           cover_image_url = EXCLUDED.cover_image_url,
+           theme = EXCLUDED.theme,
+           updated_at = NOW() - (random() * INTERVAL '2 days')`,
+        [board.id, board.creatorId, board.title, board.description, coverUrl, board.theme]
+      );
+      await client.query(`DELETE FROM moodboard_items WHERE moodboard_id = $1 AND id LIKE 'seed_bi_%'`, [board.id]);
+      for (let i = 0; i < board.items.length; i++) {
+        const lid = board.items[i];
+        const li = await client.query(
+          `SELECT l.title, l.price_gbp,
+                  COALESCE((SELECT image_url FROM listing_images WHERE listing_id = l.id ORDER BY sort_order LIMIT 1), l.image_url, '') AS media_url
+           FROM listings l WHERE l.id = $1`,
+          [lid]
+        );
+        if (li.rows.length === 0) continue;
+        const r = li.rows[0];
+        // Scattered positions so boards render as a composed collage, not a grid.
+        const px = 0.15 + ((i * 37) % 70) / 100;
+        const py = 0.12 + ((i * 53) % 75) / 100;
+        await client.query(
+          `INSERT INTO moodboard_items (id, moodboard_id, listing_id, media_url, title, price_gbp,
+             position_x, position_y, rotation, scale, sort_order, source_type, aspect_ratio)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'listing', $12)
+           ON CONFLICT (id) DO UPDATE SET
+             media_url = EXCLUDED.media_url, title = EXCLUDED.title, price_gbp = EXCLUDED.price_gbp`,
+          [`seed_bi_${board.id}_${i}`, board.id, lid, r.media_url, r.title, r.price_gbp,
+           px, py, ((i * 17) % 24) - 12, 1.0, i, 0.75 + ((i * 29) % 50) / 100]
+        );
+      }
+    }
+    console.log(`[seed] ${seedBoards.length} public moodboards + items upserted`);
+
+    // Boards that exist but have no cover (merged dev data, user shells)
+    // get a cover from their first item so they render on surfaces.
+    await client.query(
+      `UPDATE moodboards m SET cover_image_url = COALESCE(
+         (SELECT media_url FROM moodboard_items mi
+           WHERE mi.moodboard_id = m.id AND mi.deleted_at IS NULL AND mi.media_url <> ''
+           ORDER BY mi.sort_order LIMIT 1), m.cover_image_url)
+       WHERE m.deleted_at IS NULL AND m.cover_image_url = ''`
+    );
+    console.log('[seed] moodboard covers backfilled');
+
+    // ── Poster highlights (saved story rails on profiles) ────────────────
+    const seedHighlights = [
+      { id: 'seed_hl_1', creatorId: 'seed_u1', title: 'Drops', frames: ['seed_poster_1', 'seed_poster_2'] },
+      { id: 'seed_hl_2', creatorId: 'seed_u3', title: 'Fits', frames: ['seed_poster_4', 'seed_poster_5'] },
+    ];
+    for (const hl of seedHighlights) {
+      await client.query(
+        `INSERT INTO poster_highlights (id, creator_id, title, cover_frame_id, sort_order)
+         VALUES ($1, $2, $3, $4, 0)
+         ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, cover_frame_id = EXCLUDED.cover_frame_id`,
+        [hl.id, hl.creatorId, hl.title, hl.frames[0]]
+      );
+      await client.query(`DELETE FROM poster_highlight_items WHERE highlight_id = $1`, [hl.id]);
+      for (let i = 0; i < hl.frames.length; i++) {
+        await client.query(
+          `INSERT INTO poster_highlight_items (highlight_id, frame_id, sort_order)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (highlight_id, frame_id) DO NOTHING`,
+          [hl.id, hl.frames[i], i]
+        );
+      }
+    }
+    console.log(`[seed] ${seedHighlights.length} poster highlights upserted`);
+
+    // ── Galleria collections (curated editorial shelf) ───────────────────
+    const seedCollections = [
+      {
+        id: 'seed_gal_1', title: 'The Archive Edit', curatorId: 'seed_u1',
+        subtitle: 'Museum-grade vintage, authenticated',
+        description: 'A rotating shelf of the best archival pieces on ThryftVerse.',
+        items: ['seed_l1', 'seed_l8', 'seed_l11', 'seed_l14'],
+      },
+      {
+        id: 'seed_gal_2', title: 'Street Canon', curatorId: 'seed_u2',
+        subtitle: 'The silhouettes that defined a decade',
+        description: 'Curated streetwear from trusted sellers.',
+        items: ['seed_l6', 'seed_l9', 'seed_l16'],
+      },
+    ];
+    for (const col of seedCollections) {
+      const cur = await client.query(`SELECT display_name, avatar FROM users WHERE id = $1`, [col.curatorId]);
+      await client.query(
+        `INSERT INTO galleria_collections (id, title, curator_id, curator_name, curator_avatar, cover_image_url,
+           description, subtitle, theme, status, published_at)
+         VALUES ($1, $2, $3, $4, $5,
+           COALESCE((SELECT image_url FROM listing_images WHERE listing_id = $6 ORDER BY sort_order LIMIT 1), ''),
+           $7, $8, 'editorial', 'published', NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           title = EXCLUDED.title, status = 'published',
+           cover_image_url = EXCLUDED.cover_image_url`,
+        [col.id, col.title, col.curatorId, cur.rows[0]?.display_name ?? '', cur.rows[0]?.avatar ?? '',
+         col.items[0], col.description, col.subtitle]
+      );
+      await client.query(`DELETE FROM galleria_collection_items WHERE collection_id = $1 AND id LIKE 'seed_gi_%'`, [col.id]);
+      for (let i = 0; i < col.items.length; i++) {
+        const lid = col.items[i];
+        const li = await client.query(
+          `SELECT l.title, l.price_gbp,
+                  COALESCE((SELECT image_url FROM listing_images WHERE listing_id = l.id ORDER BY sort_order LIMIT 1), l.image_url, '') AS media_url
+           FROM listings l WHERE l.id = $1`,
+          [lid]
+        );
+        if (li.rows.length === 0) continue;
+        await client.query(
+          `INSERT INTO galleria_collection_items (id, collection_id, listing_id, media_url, title, valuation, aspect_ratio, sort_order)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           ON CONFLICT (id) DO UPDATE SET media_url = EXCLUDED.media_url, title = EXCLUDED.title`,
+          [`seed_gi_${col.id}_${i}`, col.id, lid, li.rows[0].media_url, li.rows[0].title,
+           li.rows[0].price_gbp, 0.8 + ((i * 31) % 40) / 100, i]
+        );
+      }
+    }
+    console.log(`[seed] ${seedCollections.length} galleria collections upserted`);
+
+    // ── Listing events (trending velocity) ───────────────────────────────
+    // /feed/trending ranks by events in the window — seed a believable
+    // spread of views/saves so the rail has a real order.
+    await client.query(`DELETE FROM listing_events WHERE id LIKE 'seed_ev_%'`);
+    for (const l of LISTINGS) {
+      const views = 8 + Math.floor(Math.random() * 30);
+      for (let i = 0; i < views; i++) {
+        const type = i % 7 === 0 ? 'save' : 'view';
+        await client.query(
+          `INSERT INTO listing_events (id, listing_id, event_type, actor_user_id, created_at)
+           VALUES ($1, $2, $3, $4, NOW() - (random() * INTERVAL '29 days'))`,
+          [`seed_ev_${l.id}_${i}`, l.id, type, `seed_u${1 + (i % 4)}`]
+        );
+      }
+    }
+    console.log('[seed] listing_events velocity rows inserted');
+
+    // ── Upcoming live shopping session ────────────────────────────────────
+    await client.query(
+      `INSERT INTO live_shopping_sessions (id, title, host_user_id, status, scheduled_start_at, metadata)
+       VALUES ('seed_live_1', 'Sunday Archive Drop', 'seed_u1', 'created', NOW() + INTERVAL '2 days',
+               '{"category":"vintage"}'::jsonb)
+       ON CONFLICT (id) DO UPDATE SET
+         status = 'created',
+         scheduled_start_at = NOW() + INTERVAL '2 days'`
+    );
+    console.log('[seed] upcoming live session upserted');
+
+    // ── Backfills for pre-seed dev rows (merged volumes, older seeds) ────
+    // l_seed_* rows predate listing_images + required attributes — feeds
+    // filter them out as "not display ready". Give them real media + attrs.
+    const legacyListings = await client.query(
+      `SELECT id, image_url FROM listings WHERE id LIKE 'l_seed_%'`
+    );
+    for (const row of legacyListings.rows) {
+      if (row.image_url) {
+        await client.query(
+          `INSERT INTO listing_images (id, listing_id, image_url, sort_order, media_width, media_height, media_type)
+           VALUES ($1, $2, $3, 0, 1200, 1600, 'image')
+           ON CONFLICT (id) DO UPDATE SET image_url = EXCLUDED.image_url`,
+          [`${row.id}_img_0`, row.id, row.image_url]
+        );
+      }
+    }
+    await client.query(
+      `UPDATE listings SET
+         condition = CASE WHEN condition IS NULL OR condition = '' THEN 'good' ELSE condition END,
+         category  = CASE WHEN category IS NULL OR category = '' THEN 'vintage' ELSE category END,
+         brand     = CASE WHEN brand IS NULL OR brand = '' THEN 'Archive' ELSE brand END,
+         size      = CASE WHEN size IS NULL OR size = '' THEN 'M' ELSE size END
+       WHERE id LIKE 'l_seed_%'`
+    );
+    console.log(`[seed] ${legacyListings.rows.length} legacy listings backfilled`);
+
+    // Users with no avatar get a deterministic portrait so profile surfaces
+    // don't render empty circles. picsum is stable per-seed string.
+    await client.query(
+      `UPDATE users SET avatar = 'https://picsum.photos/seed/' || id || '/200/200'
+       WHERE avatar IS NULL OR avatar = ''`
+    );
+    console.log('[seed] missing avatars backfilled');
+
     console.log('[seed] done — all data committed');
   } catch (error) {
     await client.query('ROLLBACK');

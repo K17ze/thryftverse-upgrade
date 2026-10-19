@@ -52,6 +52,13 @@ vi.mock('expo-media-library/legacy', () => ({
   requestPermissionsAsync: (...args: unknown[]) => hoisted.device.requestPermissionsAsync(...args),
   saveToLibraryAsync: (...args: unknown[]) => hoisted.device.saveToLibraryAsync(...args),
 }));
+// The messages this file asserts on are the ones the app shows, so they are read
+// from the English bundle rather than expected from memory. A toast whose key is
+// not in the bundle would reach a person as a key, and fails here.
+vi.mock('../../i18n/useAppTranslation', async () => {
+  const { appTranslationWithEnglish } = await import('../../__tests__/helpers/englishCopy');
+  return appTranslationWithEnglish();
+});
 
 import { useLookDetailActions } from './useLookDetailActions';
 import type { LookApiItem } from '../../services/looksApi';

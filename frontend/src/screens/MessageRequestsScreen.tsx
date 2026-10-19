@@ -28,6 +28,7 @@ import { useBackendData } from '../context/BackendDataContext';
 import { blockUser } from '../services/profileApi';
 import { deleteConversationOnApi, acceptMessageRequestOnApi } from '../services/chatApi';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { formatInboxTimestamp } from '../components/inbox/inboxViewModels';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
@@ -170,7 +171,7 @@ export default function MessageRequestsScreen() {
     const counterpartyProfile = counterpartyId
       ? item.participantProfiles?.find((p) => p.id === counterpartyId)
       : undefined;
-    const displayTitle = item.title ?? counterpartyProfile?.displayName ?? 'Thryft user';
+    const displayTitle = item.title ?? counterpartyProfile?.displayName ?? t('common.thryftUser');
     const username = counterpartyProfile?.username;
     const avatarUri =
       item.avatar ??
@@ -206,7 +207,7 @@ export default function MessageRequestsScreen() {
             <View style={styles.requestText}>
               <BodyEmphasisLine
                 title={displayTitle}
-                time={item.lastMessageTime}
+                time={formatInboxTimestamp(item.lastMessageTime)}
                 colors={colors}
               />
               {username ? (
@@ -215,7 +216,7 @@ export default function MessageRequestsScreen() {
                 </Caption>
               ) : null}
               <Caption color={colors.textSecondary} numberOfLines={1} style={styles.requestPreview}>
-                {item.lastMessage ?? 'Wants to message you'}
+                {item.lastMessage ?? t('requests.wantsToMessage')}
               </Caption>
             </View>
           </View>
@@ -265,7 +266,7 @@ export default function MessageRequestsScreen() {
               accessibilityLabel={t('requests.acceptMessageRequest')}
               accessibilityState={{ busy: isPending && pendingAction === 'accept', disabled: isPending }}
             >
-              {renderActionContent('accept', 'Accept')}
+              {renderActionContent('accept', t('common.accept'))}
             </AnimatedPressable>
           </View>
 
@@ -320,7 +321,7 @@ export default function MessageRequestsScreen() {
         <View style={styles.offlineNotice}>
           <AppIcon name="cloud-offline-outline" size="sm" color="textMuted" accessible={false} />
           <Caption color={colors.textMuted} style={styles.offlineNoticeText}>
-            You are offline. Actions will be available when you reconnect.
+            {t('requests.offlineNotice')}
           </Caption>
         </View>
       ) : null}
@@ -347,7 +348,7 @@ export default function MessageRequestsScreen() {
         onDismiss={() => setConfirmSheet((s) => ({ ...s, visible: false }))}
         title={confirmSheet.title}
         message={confirmSheet.message}
-        confirmLabel={confirmSheet.confirmLabel ?? 'Confirm'}
+        confirmLabel={confirmSheet.confirmLabel ?? t('common.confirm')}
         variant={confirmSheet.variant ?? 'danger'}
         onConfirm={confirmSheet.onConfirm}
       />
@@ -367,7 +368,7 @@ function BodyEmphasisLine({
     <View style={styles$inline.requestTop}>
       <Text
         numberOfLines={1}
-        style={styles$inline.requestName}
+        style={[styles$inline.requestName, { color: colors.textPrimary }]}
       >
         {title}
       </Text>
@@ -388,7 +389,6 @@ const styles$inline = StyleSheet.create({
     flex: 1,
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily,
-    color: undefined,
     letterSpacing: TypographyV2.bodyStrong.letterSpacing },
   requestTime: {
     fontSize: TypographyV2.meta.size,
@@ -466,7 +466,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.md,
       backgroundColor: colors.surfaceAlt,
       borderWidth: StyleSheet.hairlineWidth,
@@ -479,7 +479,7 @@ function createStyles(colors: ThemeColors) {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: Control.hit,
+      minHeight: Control.row,
       borderRadius: Radius.md,
       backgroundColor: colors.textPrimary },
     requestAcceptText: {

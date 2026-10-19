@@ -58,6 +58,9 @@ export interface AuctionDetailInput {
     maxExtensions: number;
     windowSeconds: number;
   } | null;
+  /** Times the close has been extended by anti-sniping bids — pairs with
+   *  antiSniping.maxExtensions to know when the cap is spent. */
+  extensionCount?: number | null;
   winnerBidderId: string | null;
   auctionSequence?: number;
   lifecycle: string;
@@ -932,6 +935,54 @@ export function resolveBidRule(auction: {
     return `Proxy bidding · ${auction.antiSniping!.extensionSeconds}s anti-sniping`;
   }
   return 'Direct bidding · no extension';
+}
+
+// ── Extended bidding (anti-sniping) presentation state ──
+//
+// eBay-parity three-state grammar for the live lot:
+//   'none'       — silent; no extension information to surface
+//   'may_extend' — anti-sniping armed AND the close sits inside the
+//                  trigger window with headroom under the cap, so a bid
+//                  placed now WILL push the end out
+//   'extended'   — at least one committed bid already extended the
+//                  close; a persistent fact about the lot, not a
+//                  per-viewer claim, so any viewer may read it.
+//
+// The resolver never invents state: it reads only the authoritative
+// extensionCount and antiSniping config the detail payload carries.
+export type AuctionExtensionState = 'none' | 'may_extend' | 'extended';
+
+export function resolveExtensionState(
+  auction: {
+    antiSniping: {
+      enabled: boolean;
+      extensionSeconds: number;
+      maxExtensions: number;
+      windowSeconds: number;
+    } | null;
+    extensionCount?: number | null;
+  },
+  timing: { effectiveState: AuctionEffectiveState; msToEnd: number },
+): AuctionExtensionState {
+  // Extension is a live-lot fact — post-end surfaces report the result,
+  // not the mechanism.
+  if (timing.effectiveState !== 'live') {
+    return 'none';
+  }
+  if ((auction.extensionCount ?? 0) > 0) {
+    return 'extended';
+  }
+  const antiSniping = auction.antiSniping;
+  if (!antiSniping || !antiSniping.enabled) {
+    return 'none';
+  }
+  const windowMs = (antiSniping.windowSeconds ?? 0) * 1000;
+  const hasHeadroom = (auction.extensionCount ?? 0) < antiSniping.maxExtensions;
+  const armed = antiSniping.extensionSeconds > 0 && hasHeadroom;
+  if (armed && windowMs > 0 && timing.msToEnd > 0 && timing.msToEnd <= windowMs) {
+    return 'may_extend';
+  }
+  return 'none';
 }
 
 // ── Payment deadline countdown ──

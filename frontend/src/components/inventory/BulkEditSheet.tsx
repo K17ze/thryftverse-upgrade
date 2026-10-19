@@ -8,6 +8,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type {
   SellerHubBatchItem,
@@ -41,44 +42,46 @@ interface SkippedItem {
 }
 
 const PRICE_MODE_OPTIONS = [
-  { value: 'none' as const, label: 'No change' },
-  { value: 'set' as const, label: 'Set' },
+  { value: 'none' as const, labelKey: 'bulkEdit.optNoChange' },
+  { value: 'set' as const, labelKey: 'bulkEdit.optSet' },
   { value: 'increase' as const, label: '+%' },
   { value: 'decrease' as const, label: '−%' },
 ];
 
 const ORIGINAL_PRICE_OPTIONS = [
-  { value: 'none' as const, label: 'No change' },
-  { value: 'set' as const, label: 'Set' },
+  { value: 'none' as const, labelKey: 'bulkEdit.optNoChange' },
+  { value: 'set' as const, labelKey: 'bulkEdit.optSet' },
 ];
 
 const SHIPPING_METHOD_OPTIONS = [
-  { value: 'none' as const, label: 'No change' },
-  { value: 'standard' as const, label: 'Standard' },
-  { value: 'express' as const, label: 'Express' },
+  { value: 'none' as const, labelKey: 'bulkEdit.optNoChange' },
+  { value: 'standard' as const, labelKey: 'bulkEdit.optStandard' },
+  { value: 'express' as const, labelKey: 'bulkEdit.optExpress' },
 ];
 
 const SHIPPING_PAYER_OPTIONS = [
-  { value: 'none' as const, label: 'No change' },
-  { value: 'buyer' as const, label: 'Buyer' },
-  { value: 'seller' as const, label: 'Seller' },
+  { value: 'none' as const, labelKey: 'bulkEdit.optNoChange' },
+  { value: 'buyer' as const, labelKey: 'bulkEdit.optBuyer' },
+  { value: 'seller' as const, labelKey: 'bulkEdit.optSeller' },
 ];
 
+type TranslateFn = ReturnType<typeof useAppTranslation>['t'];
+
 /** Map a backend rejection reason onto a short human-readable phrase. */
-function describeReason(reason: string | undefined): string {
+function describeReason(t: TranslateFn, reason: string | undefined): string {
   switch (reason) {
     case 'not_found':
-      return 'Listing no longer exists';
+      return t('bulkEdit.reasonNotFound');
     case 'forbidden':
-      return 'Not your listing';
+      return t('bulkEdit.reasonForbidden');
     case 'invalid_patch':
-      return 'Value failed validation';
+      return t('bulkEdit.reasonInvalidPatch');
     case 'empty_patch':
-      return 'Nothing to change';
+      return t('bulkEdit.reasonEmptyPatch');
     case 'server_error':
-      return 'Server error — retry';
+      return t('bulkEdit.reasonServerError');
     default:
-      return reason ?? 'Unknown error';
+      return reason ?? t('bulkEdit.reasonUnknown');
   }
 }
 
@@ -115,6 +118,7 @@ export function BulkEditSheet({
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('inventory');
 
   const [priceMode, setPriceMode] = useState<PriceMode>('none');
   const [priceValue, setPriceValue] = useState('');
@@ -150,8 +154,13 @@ export function BulkEditSheet({
   const count = listings.length;
   const single = count === 1 ? listings[0] : null;
 
+  /** Segment options resolve their labels through i18n at render. */
+  const localizeOptions = <T extends { value: string; labelKey?: string; label?: string }>(
+    options: readonly T[],
+  ) => options.map((o) => ({ ...o, label: o.label ?? t(o.labelKey!) }));
+
   const priceHelper = useMemo(() => {
-    if (priceMode === 'set') return `Sets every selected listing to this price.`;
+    if (priceMode === 'set') return t('bulkEdit.priceHelperSet');
     if (priceMode === 'increase' || priceMode === 'decrease') {
       const pct = parsePercent(priceValue, true);
       if (single && pct !== null && Number.isFinite(single.priceGbp)) {
@@ -159,10 +168,10 @@ export function BulkEditSheet({
         const next = Math.max(0, Math.round(single.priceGbp * factor * 100) / 100);
         return `${formatFromFiat(single.priceGbp, 'GBP')} → ${formatFromFiat(next, 'GBP')}`;
       }
-      return `Applied to each listing's current price.`;
+      return t('bulkEdit.priceHelperPct');
     }
     return undefined;
-  }, [priceMode, priceValue, single, formatFromFiat]);
+  }, [priceMode, priceValue, single, formatFromFiat, t]);
 
   /** Build the per-item patches. Returns null when the form is invalid or
    *  no field is being changed; otherwise the submittable items plus the
@@ -204,13 +213,13 @@ export function BulkEditSheet({
           // A percent adjustment on a non-finite price would produce NaN —
           // the server rejects it as invalid_patch. Skip the item and say
           // why instead of letting it fail inside the batch.
-          skipped.push({ listingId: l.id, title: l.title, reason: 'Current price unavailable' });
+          skipped.push({ listingId: l.id, title: l.title, reason: t('bulkEdit.skipPriceUnavailable') });
           continue;
         }
         patch.priceGbp = priceFn(l.priceGbp);
       }
       if (Object.keys(patch).length === 0) {
-        skipped.push({ listingId: l.id, title: l.title, reason: 'Nothing to change' });
+        skipped.push({ listingId: l.id, title: l.title, reason: t('bulkEdit.skipNothingToChange') });
         continue;
       }
       items.push({ listingId: l.id, patch });
@@ -238,11 +247,11 @@ export function BulkEditSheet({
   const handleApply = async () => {
     const builtNow = buildItems();
     if (!builtNow) {
-      setFormError('Check the values you entered — prices must be valid amounts.');
+      setFormError(t('bulkEdit.errorInvalid'));
       return;
     }
     if (builtNow.items.length === 0) {
-      setFormError('Nothing to apply — every selected listing was skipped.');
+      setFormError(t('bulkEdit.errorAllSkipped'));
       return;
     }
     setFormError(null);
@@ -283,16 +292,20 @@ export function BulkEditSheet({
         {result ? (
           <>
             <Text style={styles.title} accessibilityRole="header">
-              {result.appliedCount} updated
-              {failedResults.length > 0 ? ` · ${failedResults.length} failed` : ''}
-              {(resultContext?.skipped.length ?? 0) > 0 ? ` · ${resultContext!.skipped.length} skipped` : ''}
+              {t('bulkEdit.resultUpdated', { count: result.appliedCount })}
+              {failedResults.length > 0
+                ? ` · ${t('bulkEdit.resultFailed', { count: failedResults.length })}`
+                : ''}
+              {(resultContext?.skipped.length ?? 0) > 0
+                ? ` · ${t('bulkEdit.resultSkipped', { count: resultContext!.skipped.length })}`
+                : ''}
             </Text>
             {failedResults.map((r) => (
               <View key={r.listingId} style={styles.resultRow}>
                 <Text style={styles.resultTitle} numberOfLines={1}>
                   {resultContext?.titles.get(r.listingId) ?? titleById.get(r.listingId) ?? r.listingId}
                 </Text>
-                <Text style={styles.resultReason}>{describeReason(r.reason)}</Text>
+                <Text style={styles.resultReason}>{describeReason(t, r.reason)}</Text>
               </View>
             ))}
             {(resultContext?.skipped ?? []).map((s) => (
@@ -301,45 +314,45 @@ export function BulkEditSheet({
                   {s.title}
                 </Text>
                 <Text style={[styles.resultReason, { color: colors.warningText }]}>
-                  Skipped — {s.reason}
+                  {t('bulkEdit.skippedPrefix', { reason: s.reason })}
                 </Text>
               </View>
             ))}
             <View style={styles.footer}>
               <AppButton
-                title="Done"
+                title={t('bulkEdit.done')}
                 onPress={onDismiss}
                 variant="primary"
                 size="lg"
-                accessibilityLabel="Close edit results"
+                accessibilityLabel={t('bulkEdit.closeResultsA11y')}
               />
             </View>
           </>
         ) : (
           <>
             <Text style={styles.title} accessibilityRole="header">
-              Edit {count} listing{count === 1 ? '' : 's'}
+              {t('bulkEdit.title', { count })}
             </Text>
             <Text style={styles.subtitle}>
-              Only the fields you change are applied.
+              {t('bulkEdit.subtitle')}
             </Text>
 
             {/* ── Price ── */}
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Price</Text>
+              <Text style={styles.sectionLabel}>{t('bulkEdit.priceSection')}</Text>
               <AppSegmentControl
-                options={PRICE_MODE_OPTIONS}
+                options={localizeOptions(PRICE_MODE_OPTIONS)}
                 value={priceMode}
                 onChange={setPriceMode}
                 fullWidth
               />
               {priceMode !== 'none' ? (
                 <AppInput
-                  label={priceMode === 'set' ? 'New price (£)' : 'Percent (%)'}
+                  label={priceMode === 'set' ? t('bulkEdit.newPriceLabel') : t('bulkEdit.percentLabel')}
                   value={priceValue}
                   onChangeText={setPriceValue}
                   keyboardType="decimal-pad"
-                  placeholder={priceMode === 'set' ? '0.00' : 'e.g. 10'}
+                  placeholder={priceMode === 'set' ? '0.00' : t('bulkEdit.percentPlaceholder')}
                   helperText={priceHelper}
                   containerStyle={styles.input}
                 />
@@ -348,21 +361,21 @@ export function BulkEditSheet({
 
             {/* ── Compare-at price ── */}
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Compare-at price</Text>
+              <Text style={styles.sectionLabel}>{t('bulkEdit.compareAtSection')}</Text>
               <AppSegmentControl
-                options={ORIGINAL_PRICE_OPTIONS}
+                options={localizeOptions(ORIGINAL_PRICE_OPTIONS)}
                 value={originalPriceMode}
                 onChange={setOriginalPriceMode}
                 fullWidth
               />
               {originalPriceMode === 'set' ? (
                 <AppInput
-                  label="Original price (£)"
+                  label={t('bulkEdit.originalPriceLabel')}
                   value={originalPriceValue}
                   onChangeText={setOriginalPriceValue}
                   keyboardType="decimal-pad"
                   placeholder="0.00"
-                  helperText="Shown crossed out next to the sale price."
+                  helperText={t('bulkEdit.originalPriceHelper')}
                   containerStyle={styles.input}
                 />
               ) : null}
@@ -370,18 +383,18 @@ export function BulkEditSheet({
 
             {/* ── Shipping ── */}
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Shipping method</Text>
+              <Text style={styles.sectionLabel}>{t('bulkEdit.shippingMethodSection')}</Text>
               <AppSegmentControl
-                options={SHIPPING_METHOD_OPTIONS}
+                options={localizeOptions(SHIPPING_METHOD_OPTIONS)}
                 value={shippingMethod}
                 onChange={setShippingMethod}
                 fullWidth
               />
               <Text style={[styles.sectionLabel, styles.sectionLabelSpaced]}>
-                Shipping paid by
+                {t('bulkEdit.shippingPayerSection')}
               </Text>
               <AppSegmentControl
-                options={SHIPPING_PAYER_OPTIONS}
+                options={localizeOptions(SHIPPING_PAYER_OPTIONS)}
                 value={shippingPayer}
                 onChange={setShippingPayer}
                 fullWidth
@@ -396,7 +409,7 @@ export function BulkEditSheet({
                   <View key={`preview-${s.listingId}`} style={styles.resultRow}>
                     <Text style={styles.resultTitle} numberOfLines={1}>{s.title}</Text>
                     <Text style={[styles.resultReason, { color: colors.warningText }]}>
-                      Skipped — {s.reason}
+                      {t('bulkEdit.skippedPrefix', { reason: s.reason })}
                     </Text>
                   </View>
                 ))}
@@ -407,20 +420,20 @@ export function BulkEditSheet({
 
             <View style={styles.footer}>
               <AppButton
-                title={`Apply to ${count} listing${count === 1 ? '' : 's'}`}
+                title={t('bulkEdit.apply', { count })}
                 onPress={() => void handleApply()}
                 variant="primary"
                 size="lg"
                 loading={submitting}
                 disabled={!canSubmit}
-                accessibilityLabel={`Apply changes to ${count} listings`}
+                accessibilityLabel={t('bulkEdit.applyA11y', { count })}
               />
               <AppButton
-                title="Cancel"
+                title={t('bulkEdit.cancel')}
                 onPress={onDismiss}
                 variant="ghost"
                 size="md"
-                accessibilityLabel="Cancel bulk edit"
+                accessibilityLabel={t('bulkEdit.cancelA11y')}
               />
             </View>
           </>

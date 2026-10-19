@@ -46,7 +46,10 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
   // Host-pinned chat message — session metadata resolved through the
   // visible-only predicate; null when nothing is pinned.
   const [pinnedMessage, setPinnedMessage] = useState<LiveStreamChatMessage | null>(null);
-  const [viewerCount, setViewerCount] = useState(0);
+  // null until a real count is observed — the session DTO and
+  // live.viewer_count.update events both carry one, so the pre-connect
+  // state is the only unknown and must not render as a fabricated zero.
+  const [viewerCount, setViewerCount] = useState<number | null>(null);
   // Aggregate like counter — seeded from the session DTO, then owned by
   // the live.like broadcast (monotonic server-side).
   const [likeCount, setLikeCount] = useState(0);
@@ -136,7 +139,11 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
           });
         }
 
-        const chatSnapshot = await fetchStreamChatSnapshot(sessionId);
+        // A failed chat snapshot must not fail the whole connect — the
+        // stream is already live; chat simply starts empty and fills via
+        // the subscription.
+        const chatSnapshot = await fetchStreamChatSnapshot(sessionId)
+          .catch(() => ({ messages: [], pinnedMessage: null }));
         if (cancelled) return;
         setMessages(chatSnapshot.messages);
         setPinnedMessage(chatSnapshot.pinnedMessage);
@@ -296,13 +303,9 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
               setConnectionState('error');
               return;
             }
-            const chatSnapshot = await fetchStreamChatSnapshot(sessionId);
-            if (cancelled || epoch !== resnapshotEpochRef.current) return;
             setStream(snapshot);
             setViewerCount(snapshot.viewerCount);
             setLikeCount(snapshot.likeCount);
-            setMessages(chatSnapshot.messages);
-            setPinnedMessage(chatSnapshot.pinnedMessage);
             if (snapshot.status === 'ended') {
               setConnectionState('ended');
               return;
@@ -313,6 +316,17 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
             }
             setCurrentLot(snapshot.lots[snapshot.currentLotIndex] ?? null);
             setConnectionState('live');
+            // Chat refetch is its own attempt — a failure keeps the
+            // last-known messages rather than wiping the list, while the
+            // fresher session snapshot above still applies.
+            try {
+              const chatSnapshot = await fetchStreamChatSnapshot(sessionId);
+              if (cancelled || epoch !== resnapshotEpochRef.current) return;
+              setMessages(chatSnapshot.messages);
+              setPinnedMessage(chatSnapshot.pinnedMessage);
+            } catch {
+              // Keep last-known chat — subscriptions stay live.
+            }
           } catch {
             // Keep the last-known state — the subscriptions stay live and
             // the next resnapshot signal or a manual retry recovers.
@@ -374,6 +388,7 @@ export function useLiveStreamSession(sessionId: string, viewerUserId?: string) {
     setStream(null);
     setMessages([]);
     setPinnedMessage(null);
+    setViewerCount(null);
     setLikeCount(0);
     setStreamEndSummary(null);
     setCurrentLot(null);

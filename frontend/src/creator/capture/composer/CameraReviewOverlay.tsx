@@ -1,14 +1,31 @@
-import React from 'react';
-import { View, Text, StyleSheet, Pressable, Image, type StyleProp, type ViewStyle } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, Image, ActivityIndicator, type StyleProp, type ViewStyle } from 'react-native';
 import type { AnimatedStyle } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import Reanimated from 'react-native-reanimated';
 import type { EdgeInsets } from 'react-native-safe-area-context';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import { useAppTheme } from '../../../theme/ThemeContext';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { useToast } from '../../../context/ToastContext';
+import { useHaptic } from '../../../hooks/useHaptic';
+import { AppIcon } from '../../../components/common/AppIcon';
+import { IconSize } from '../../../theme/iconTokens';
+import type { CreatorEntryIntent } from '../../../navigation/types';
 import { Video, ResizeMode } from '../../../components/compat/Video';
 import { styles } from '../CreatorCameraStyles';
 
 // ── Quick-review overlay ─────────────────────────────────────────────
+// Snapchat preview chrome (04-capture-review.xml): the captured frame is
+// the surface — retake top-left, a centered tap-to-caption affordance,
+// Save to the device at bottom-left, and Send at bottom-right. The full
+// editor rail stays in the composer: this overlay only seeds intent
+// ('edit' | 'caption' | 'send'), it does not inline editing.
+//
+// `composerActions` is on only when the host routes the confirm into a
+// creator composer — flows without one (listing, visual search) keep the
+// minimal Retake/Use chrome so no control pretends to open a surface the
+// host never shows.
 
 export interface CameraReviewOverlayProps {
   uri: string | null;
@@ -16,8 +33,10 @@ export interface CameraReviewOverlayProps {
   animatedStyle: StyleProp<AnimatedStyle<ViewStyle>>;
   insets: EdgeInsets;
   isVisualSearch: boolean;
+  /** Show the composer-entry verbs: tap-to-caption + Send alongside Use. */
+  composerActions?: boolean;
   onRetake: () => void;
-  onConfirm: () => void;
+  onConfirm: (intent?: CreatorEntryIntent) => void;
 }
 
 export function CameraReviewOverlay({
@@ -26,10 +45,49 @@ export function CameraReviewOverlay({
   animatedStyle,
   insets,
   isVisualSearch,
+  composerActions = false,
   onRetake,
   onConfirm }: CameraReviewOverlayProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('creator');
+  const { show } = useToast();
+  const haptic = useHaptic();
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  // A new capture resets the save state — the saved flag belongs to the
+  // reviewed file, not the overlay.
+  useEffect(() => {
+    setSaved(false);
+    setSaving(false);
+  }, [uri]);
+
+  // Save the reviewed capture straight to the device — Snap's preview
+  // "Save" affordance. Write-only permission; the composer keeps its own
+  // richer export/save path for edited output.
+  const handleSave = useCallback(async () => {
+    if (!uri || saving || saved) return;
+    haptic.light();
+    setSaving(true);
+    try {
+      const permission = await MediaLibrary.requestPermissionsAsync(true);
+      if (!permission.granted) {
+        show(t('capture.reviewSavePermission'), 'info');
+        return;
+      }
+      await MediaLibrary.saveToLibraryAsync(uri);
+      setSaved(true);
+      show(t('capture.reviewSaveDone'), 'success');
+    } catch {
+      show(t('capture.reviewSaveError'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  }, [uri, saving, saved, haptic, show, t]);
+
   if (!uri) return null;
+  const showComposerVerbs = composerActions && !isVisualSearch;
+
   return (
     <Reanimated.View
       style={[
@@ -67,37 +125,119 @@ export function CameraReviewOverlay({
         style={styles.reviewTopScrim}
         pointerEvents="none"
       />
+      {/* Bottom scrim so the action row stays legible over bright captures */}
+      <LinearGradient
+        colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)']}
+        style={styles.reviewBottomScrim}
+        pointerEvents="none"
+      />
 
-      {/* Retake — top-left quiet text-only button (no icon chrome).
-          Saving lives in the editor, not the camera review, so the
-          only secondary affordance is retake. */}
+      {/* Tap-to-caption — Snap's centered preview affordance lands in the
+          composer with the text tool open rather than duplicating text
+          editing inside the review overlay. */}
+      {showComposerVerbs && (
+        <View style={styles.reviewCaptionAnchor} pointerEvents="box-none">
+          <Pressable
+            style={({ pressed }) => [styles.reviewCaptionChip, { backgroundColor: colors.mediaOverlayScrim }, pressed && styles.reviewRetakePressed]}
+            onPress={() => onConfirm('caption')}
+            accessibilityLabel={t('capture.reviewCaptionHint')}
+            accessibilityHint={t('capture.reviewCaptionHintA11y')}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.reviewCaptionChipText, { color: colors.scrimTextPrimary }]}>
+              {t('capture.reviewCaptionHint')}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+
+      {/* Retake — top-left quiet text-only button (no icon chrome). */}
       <Pressable
         style={({ pressed }) => [styles.reviewRetakeBtn, { top: Math.max(insets.top, 16) + 8 }, pressed && styles.reviewRetakePressed]}
         onPress={onRetake}
         hitSlop={12}
-        accessibilityLabel="Retake photo"
-        accessibilityHint="Discards the current photo and returns to the camera"
+        accessibilityLabel={t('capture.reviewRetakeLabel')}
+        accessibilityHint={t('capture.reviewRetakeHint')}
         accessibilityRole="button"
       >
-        <Text style={[styles.reviewRetakeText, { color: colors.scrimTextPrimary }]}>Retake</Text>
+        <Text style={[styles.reviewRetakeText, { color: colors.scrimTextPrimary }]}>
+          {t('capture.reviewRetake')}
+        </Text>
       </Pressable>
 
-      {/* Use — single confident primary action, full-width brand
-          button at the bottom. One obvious next step, not a row of
-          equals. */}
-      <View style={[styles.reviewPrimaryWrap, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}>
-        <Pressable
-          style={({ pressed }) => [styles.reviewPrimaryFullBtn, { backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed]}
-          onPress={onConfirm}
-          hitSlop={16}
-          accessibilityLabel={isVisualSearch ? 'Search with this photo' : 'Use this photo'}
-          accessibilityHint={isVisualSearch ? 'Starts a visual search with the captured photo' : 'Opens the studio editor with this photo'}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.reviewPrimaryFullLabel, { color: colors.background }]}>
-            {isVisualSearch ? 'Search' : 'Use'}
-          </Text>
-        </Pressable>
+      {/* Action row — Save on the left (Snap's bottom-left preview verb),
+          Use/Send on the right. Visual search keeps the single Search
+          primary: the photo is a query, not content to keep or publish. */}
+      <View style={[styles.reviewActionRow, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
+        {!isVisualSearch && (
+          <Pressable
+            style={({ pressed }) => [styles.reviewSaveBtn, pressed && styles.reviewRetakePressed]}
+            onPress={handleSave}
+            disabled={saving || saved}
+            hitSlop={12}
+            accessibilityLabel={saved ? t('capture.reviewSaved') : t('capture.reviewSave')}
+            accessibilityHint={t('capture.reviewSaveHint')}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: saving || saved, busy: saving }}
+          >
+            {saving ? (
+              <ActivityIndicator size="small" color={colors.scrimTextPrimary} />
+            ) : (
+              <AppIcon
+                name={saved ? 'checkmark-circle' : 'download-outline'}
+                size={IconSize.sm}
+                color="scrimTextPrimary"
+                decorative
+              />
+            )}
+            <Text style={[styles.reviewSaveLabel, { color: colors.scrimTextPrimary }]}>
+              {saved ? t('capture.reviewSaved') : t('capture.reviewSave')}
+            </Text>
+          </Pressable>
+        )}
+
+        {showComposerVerbs ? (
+          <View style={styles.reviewActionRight}>
+            <Pressable
+              style={({ pressed }) => [styles.reviewSecondaryPill, { borderColor: colors.scrimTextPrimary }, pressed && styles.reviewPrimaryPressed]}
+              onPress={() => onConfirm('edit')}
+              hitSlop={8}
+              accessibilityLabel={t('capture.reviewUse')}
+              accessibilityHint={t('capture.reviewUseHint')}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.reviewSecondaryPillLabel, { color: colors.scrimTextPrimary }]}>
+                {t('capture.reviewUse')}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.reviewSendPill, { backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed]}
+              onPress={() => onConfirm('send')}
+              hitSlop={8}
+              accessibilityLabel={t('capture.reviewSend')}
+              accessibilityHint={t('capture.reviewSendHint')}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.reviewPrimaryFullLabel, { color: colors.background }]}>
+                {t('capture.reviewSend')}
+              </Text>
+              <AppIcon name="send" size={IconSize.sm} color="background" decorative />
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            style={({ pressed }) => [styles.reviewPrimaryFullBtn, { flex: 1, backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed]}
+            onPress={() => onConfirm('edit')}
+            hitSlop={16}
+            accessibilityLabel={isVisualSearch ? t('capture.reviewSearch') : t('capture.reviewUse')}
+            accessibilityHint={isVisualSearch ? t('capture.reviewSearchHint') : t('capture.reviewUseHint')}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.reviewPrimaryFullLabel, { color: colors.background }]}>
+              {isVisualSearch ? t('capture.reviewSearch') : t('capture.reviewUse')}
+            </Text>
+          </Pressable>
+        )}
       </View>
     </Reanimated.View>
   );

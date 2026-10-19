@@ -136,7 +136,7 @@ function createStyles(colors: ThemeColors) {
       gap: Space.sm,
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
-      minHeight: Control.hit,
+      minHeight: Control.row,
     },
     avatar: {
       width: 32,

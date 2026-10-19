@@ -1,8 +1,11 @@
 import React from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import type { InventoryScreenStyles } from './inventoryScreenStyles';
+import { AppIcon } from '../../components/common/AppIcon';
+import { IconSize } from '../../theme/iconTokens';
+import { HitSlop } from '../../theme/designTokens';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface InventorySearchBarProps {
   value: string;
@@ -11,27 +14,29 @@ export interface InventorySearchBarProps {
   styles: InventoryScreenStyles;
 }
 
-/** Inventory search field — title/brand query with clear affordance. */
+/** Inventory search field — eBay `seller_hub_lists_find_items` ("Find
+ *  items") grammar: title/brand query with a clear affordance. */
 export function InventorySearchBar({ value, onChangeText, colors, styles }: InventorySearchBarProps) {
+  const { t } = useAppTranslation('inventory');
   return (
     <View style={styles.searchWrap}>
-      <Ionicons name="search-outline" size={16} color={colors.textMuted} style={styles.searchIcon} />
+      <AppIcon name="search-outline" size={IconSize.sm} color="textMuted" style={styles.searchIcon} accessible={false} />
       <TextInput
         style={styles.searchInput}
-        placeholder="Search by title or brand"
+        placeholder={t('search.placeholder')}
         placeholderTextColor={colors.textMuted}
         value={value}
         onChangeText={onChangeText}
-        accessibilityLabel="Search inventory"
+        accessibilityLabel={t('search.a11yLabel')}
       />
       {value.length > 0 ? (
         <Pressable
           onPress={() => onChangeText('')}
           accessibilityRole="button"
-          accessibilityLabel="Clear search"
-          hitSlop={8}
+          accessibilityLabel={t('search.clear')}
+          hitSlop={HitSlop.around(IconSize.sm)}
         >
-          <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+          <AppIcon name="close-circle" size={IconSize.sm} color="textMuted" accessible={false} />
         </Pressable>
       ) : null}
     </View>

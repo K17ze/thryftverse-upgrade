@@ -220,7 +220,7 @@ export function ChatAgentPicker({
                     <SkeletonBlock width="45%" height={13} />
                     <SkeletonBlock width="70%" height={11} style={{ marginTop: Space.xs / 2 }} />
                   </View>
-                  <SkeletonBlock width={72} height={Control.hit} radius={Radius.full} />
+                  <SkeletonBlock width={72} height={Control.row} radius={Radius.full} />
                 </View>
               ))}
             </View>
@@ -420,7 +420,7 @@ const createStyles = (colors: ThemeColors) =>
       paddingHorizontal: Space.smMd,
       borderRadius: Radius.full,
       minWidth: 72,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       alignItems: 'center' },
     addBtnText: {
@@ -454,14 +454,14 @@ const createStyles = (colors: ThemeColors) =>
       letterSpacing: TypographyV2.sectionTitle.letterSpacing },
     emptyBody: {
       fontSize: TypographyV2.metaCopy.size,
-      lineHeight: TypographyV2.metaCopy.lineHeight + 2,
+      lineHeight: TypographyV2.metaCopy.lineHeight,
       fontFamily: TypographyV2.body.fontFamily,
       textAlign: 'center' },
     retryBtn: {
       paddingHorizontal: Space.md,
       paddingVertical: Space.xs,
       borderRadius: Radius.full,
-      minHeight: Control.hit,
+      minHeight: Control.row,
       justifyContent: 'center',
       alignItems: 'center',
       marginTop: Space.xs },

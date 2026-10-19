@@ -8,6 +8,10 @@ import {
   insertOwnerCollaboratorRow,
   requireDraftRole,
 } from '../lib/creatorDocumentAccess.js';
+import {
+  isMediaAssetPublishable,
+  projectMediaReadiness,
+} from '../lib/mediaLifecycle.js';
 
 type CreatorDocumentsRouteDependencies = {
   app: FastifyInstance;
@@ -399,21 +403,14 @@ function isLocalUri(uri: string): boolean {
   return LOCAL_URI_PREFIXES.some((prefix) => uri.startsWith(prefix));
 }
 
-function validateForPublish(doc: z.infer<typeof creatorDocumentBodySchema>): string[] {
+/**
+ * Media references that point at device-local URIs. Publishing rejects them
+ * and — because the canonical row is the cross-device source of truth — the
+ * save route rejects them too (the publish client uploads + substitutes all
+ * local media before saving, so a local URI in a save is always a bug).
+ */
+function findLocalMediaUriErrors(doc: z.infer<typeof creatorDocumentBodySchema>): string[] {
   const errors: string[] = [];
-
-  if (doc.pages.length === 0) {
-    errors.push('Document must have at least one page');
-  }
-
-  if (doc.type === 'look' && doc.pages.length !== 1) {
-    errors.push('Look documents must have exactly one page');
-  }
-
-  if (doc.pages.length > 10) {
-    errors.push('Documents cannot have more than 10 pages');
-  }
-
   for (const page of doc.pages) {
     for (const layer of page.layers) {
       if (layer.type === 'media') {
@@ -436,6 +433,25 @@ function validateForPublish(doc: z.infer<typeof creatorDocumentBodySchema>): str
       }
     }
   }
+  return errors;
+}
+
+function validateForPublish(doc: z.infer<typeof creatorDocumentBodySchema>): string[] {
+  const errors: string[] = [];
+
+  if (doc.pages.length === 0) {
+    errors.push('Document must have at least one page');
+  }
+
+  if (doc.type === 'look' && doc.pages.length !== 1) {
+    errors.push('Look documents must have exactly one page');
+  }
+
+  if (doc.pages.length > 10) {
+    errors.push('Documents cannot have more than 10 pages');
+  }
+
+  errors.push(...findLocalMediaUriErrors(doc));
 
   if (doc.type === 'look') {
     const hasMedia = doc.pages[0]?.layers.some((l) => l.type === 'media') ?? false;
@@ -456,6 +472,38 @@ function validateForPublish(doc: z.infer<typeof creatorDocumentBodySchema>): str
   return errors;
 }
 
+/**
+ * Every media-asset reference a document layer carries, with the layer/field
+ * that declared it — publish needs to re-verify them against `media_assets`
+ * server truth (the same readiness gate creatorPublicationService applies
+ * on the canonical path). Deduped by asset id, first referencer wins.
+ */
+function collectMediaAssetReferences(
+  doc: z.infer<typeof creatorDocumentBodySchema>,
+): Array<{ assetId: string; layerId: string; field: string }> {
+  const seen = new Set<string>();
+  const refs: Array<{ assetId: string; layerId: string; field: string }> = [];
+  const add = (assetId: string | undefined, layerId: string, field: string) => {
+    if (!assetId || seen.has(assetId)) return;
+    seen.add(assetId);
+    refs.push({ assetId, layerId, field });
+  };
+
+  for (const page of doc.pages) {
+    for (const layer of page.layers) {
+      add(layer.maskMediaAssetId, layer.id, 'maskMediaAssetId');
+      if (layer.type === 'media') {
+        add(layer.payload.mediaAssetId, layer.id, 'mediaAssetId');
+        add(layer.payload.thumbnailMediaAssetId, layer.id, 'thumbnailMediaAssetId');
+      }
+      if (layer.type === 'product' || layer.type === 'look') {
+        add(layer.payload.snapshotMediaAssetId, layer.id, 'snapshotMediaAssetId');
+      }
+    }
+  }
+  return refs;
+}
+
 export const registerCreatorDocumentRoutes = ({
   app,
   db,
@@ -464,6 +512,16 @@ export const registerCreatorDocumentRoutes = ({
   app.post('/creator/documents', async (request, reply) => {
     const actorUserId = resolveAuthenticatedUserId(request);
     const payload = creatorDocumentBodySchema.parse(request.body);
+
+    // The canonical row is the source the publisher renders from and other
+    // devices sync. A device-local media URI here can never render anywhere
+    // else — the publish path uploads and substitutes remote URIs before
+    // saving, so a local URI reaching this route is always a client bug.
+    const localMediaErrors = findLocalMediaUriErrors(payload);
+    if (localMediaErrors.length > 0) {
+      reply.code(422);
+      return { ok: false, error: 'Document contains local media URIs', details: localMediaErrors };
+    }
 
     const client = await db.connect();
     try {
@@ -847,6 +905,80 @@ export const registerCreatorDocumentRoutes = ({
           idempotentReplay: true,
           deprecation: 'Use POST /creator/documents/:id/publications to create a public projection',
         };
+      }
+
+      // Server-truth media gate: a layer that carries mediaAssetId must point
+      // at an asset that actually passed processing and moderation — a remote
+      // mediaUri alone is not proof (mirrors creatorPublicationService's
+      // isMediaAssetPublishable gate on the canonical publications path).
+      // Documents without asset references skip the query entirely.
+      const mediaRefs = collectMediaAssetReferences(doc);
+      if (mediaRefs.length > 0) {
+        const assetRows = await client.query<{
+          id: string;
+          status: string;
+          scan_status: string;
+          moderation_status: string;
+          processing_status: string;
+          failure_code: string | null;
+          failure_reason: string | null;
+          quarantine_reason: string | null;
+          revocation_reason: string | null;
+        }>(
+          `SELECT id, status, scan_status, moderation_status, processing_status,
+                  failure_code, failure_reason, quarantine_reason, revocation_reason
+           FROM media_assets
+           WHERE id = ANY($1::text[])`,
+          [mediaRefs.map((ref) => ref.assetId)],
+        );
+        const assetsById = new Map(assetRows.rows.map((row) => [row.id, row]));
+        const unready = mediaRefs.flatMap((ref) => {
+          const row = assetsById.get(ref.assetId);
+          if (
+            row
+            && isMediaAssetPublishable({
+              status: row.status,
+              scanStatus: row.scan_status,
+              moderationStatus: row.moderation_status,
+              processingStatus: row.processing_status,
+            })
+          ) {
+            return [];
+          }
+          return [{
+            assetId: ref.assetId,
+            layerId: ref.layerId,
+            field: ref.field,
+            readiness: row
+              ? projectMediaReadiness({
+                status: row.status,
+                failureCode: row.failure_code,
+                failureReason: row.failure_reason,
+                quarantineReason: row.quarantine_reason,
+                revocationReason: row.revocation_reason,
+              })
+              : {
+                mediaStatus: 'error' as const,
+                stage: 'failed' as const,
+                terminal: true,
+                retryable: false,
+                failure: {
+                  code: 'source_missing' as const,
+                  message: 'No media asset exists for this reference',
+                },
+              },
+          }];
+        });
+        if (unready.length > 0) {
+          await client.query('ROLLBACK');
+          reply.code(422);
+          return {
+            ok: false,
+            error: 'Referenced media has not passed processing and moderation',
+            code: 'MEDIA_NOT_READY',
+            mediaReadiness: unready,
+          };
+        }
       }
 
       const headRevision = result.rows[0].head_revision;

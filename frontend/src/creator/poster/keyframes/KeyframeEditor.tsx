@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
   propertyButton: {
     paddingHorizontal: Space.sm,
     paddingVertical: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center' },
   propertyLabel: {
     fontFamily: FontFamily.medium,
@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: Control.hit },
+    minHeight: Control.row },
   inspectorLabel: {
     fontFamily: FontFamily.medium,
     fontSize: TypographyV2.body.size,
@@ -520,7 +520,7 @@ const styles = StyleSheet.create({
   easingButton: {
     paddingHorizontal: Space.xs,
     paddingVertical: Space.xs,
-    minHeight: Control.hit,
+    minHeight: Control.row,
     justifyContent: 'center' },
   easingLabel: {
     fontFamily: FontFamily.medium,

@@ -13,6 +13,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { MoodboardItem } from '../../services/moodboardApi';
 
 // ── Layout constants ──
@@ -25,7 +26,12 @@ export interface PickerTileProps {
 }
 
 export const PickerTile = React.memo(function PickerTile({ item, onPress }: PickerTileProps) {
-  const { currencySymbol, currencyCode } = useFormattedPrice();
+  // Price is GBP at add-time per the MoodboardItem contract — render it
+  // through the shared fiat formatter instead of pinning the viewer's
+  // currency symbol onto a GBP amount.
+  const { formatFromFiat } = useFormattedPrice();
+  const { t } = useAppTranslation('moodboard');
+  const priceLabel = formatFromFiat(item.price, 'GBP');
   return (
     <AnimatedPressable
       style={[styles.pickerTile, { width: PICKER_TILE_SIZE }]}
@@ -33,21 +39,25 @@ export const PickerTile = React.memo(function PickerTile({ item, onPress }: Pick
       activeOpacity={0.85}
       scaleValue={0.96}
       accessibilityRole="button"
-      accessibilityLabel={`Add ${item.title}, ${item.price.toFixed(0)} ${currencyCode} to moodboard`}
-      accessibilityHint="Adds this item to the center of the canvas"
+      accessibilityLabel={t('picker.addItem', { title: item.title, price: priceLabel })}
+      accessibilityHint={t('picker.addToCanvas')}
     >
       <CachedImage
         uri={item.imageUri}
         style={styles.pickerTileImage as ImageStyle}
         contentFit="cover"
         priority="normal"
+        blurhash={item.blurhash ?? undefined}
+        previewUri={item.lqip ?? undefined}
+        focalPoint={item.focalPoint ?? undefined}
+        downscaleWidth={PICKER_TILE_SIZE}
         accessible={false}
       />
       <Text style={styles.pickerTileTitle} numberOfLines={1}>
         {item.title}
       </Text>
       <Text style={styles.pickerTilePrice} numberOfLines={1}>
-        {currencySymbol}{item.price.toFixed(0)}
+        {priceLabel}
       </Text>
     </AnimatedPressable>
   );

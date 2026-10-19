@@ -3,17 +3,20 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable } from 'react-native';
+  Pressable,
+  useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { SharedTransitionView } from '../SharedTransitionView';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, LetterSpacing } from '../../theme/designTokens';
+import { Space, FontFamily, GlyphShadow, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { GRID_COLS } from '../../hooks/myprofile';
+import { GRID_COLS, GRID_GAP } from '../../hooks/myprofile';
+import { isVideoUri, getCategoryFocalPoint } from '../../utils/media';
 import type { Listing } from '../../domain';
 
 export interface ClosetGridItemProps {
@@ -32,9 +35,11 @@ export interface ClosetGridItemProps {
 
 /**
  * Single closet-grid cell — listing media with pinned badge, sold overlay and
- * reorder-mode controls (rank badge, pin toggle, shift arrows). Extracted
- * from MyProfileScreen's renderListingItem; FlashList tuning stays in
- * ClosetGrid.
+ * reorder-mode controls (rank badge, pin toggle, shift arrows). Depop shop
+ * grammar (`item_grid_square_product`): square media-only cell, 2pt gutter,
+ * no caption row — the price rides in the accessibility label instead.
+ * Extracted from MyProfileScreen's renderListingItem; FlashList tuning stays
+ * in ClosetGrid.
  */
 export function ClosetGridItem({
   item,
@@ -50,32 +55,58 @@ export function ClosetGridItem({
   onShiftRight }: ClosetGridItemProps) {
   const { colors } = useAppTheme();
   const { t: tt } = useAppTranslation('myProfile');
+  const { width: windowWidth } = useWindowDimensions();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const colIndex = index % GRID_COLS;
+
+  // Canonical media record for the rendered cover — supplies the pipeline
+  // blurhash/LQIP placeholder and authored focal point so the tile never
+  // flashes a bare grey rect while the image loads. Matched by delivery
+  // URI first, then the first image record (same order ProductDiscoveryTile
+  // uses).
+  const coverUri = item.images?.[0] ?? '';
+  const primaryMedia = (item.media ?? []).find(
+    (m) => m.uri === coverUri || m.url === coverUri,
+  ) ?? (item.media ?? []).find((m) => m.kind === 'image') ?? null;
+  // A sized image rendition must never replace a playable video source.
+  const coverIsVideo = isVideoUri(coverUri);
 
   return (
     <View
       style={{
-        paddingLeft: colIndex === 0 ? Space.md : Space.xs / 2,
-        paddingRight: colIndex === 2 ? Space.md : Space.xs / 2,
-        paddingBottom: Space.sm,
+        // Edge-to-edge mosaic: outer columns touch the screen edge, inner
+        // gutters split GRID_GAP evenly so the inter-cell gap is exactly 2pt.
+        paddingLeft: colIndex === 0 ? 0 : GRID_GAP / 2,
+        paddingRight: colIndex === GRID_COLS - 1 ? 0 : GRID_GAP / 2,
+        paddingBottom: GRID_GAP,
       }}
     >
       <AnimatedPressable
         style={styles.gridCard}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`Manage ${item.title}${isFeatured ? ', pinned' : ''}`}
+        accessibilityLabel={
+          tt('listings.manageA11y', { title: item.title, price: priceLabel }) +
+          (isFeatured ? `, ${tt('listings.tilePinned')}` : '') +
+          (item.isSold ? `, ${tt('listings.sold')}` : '')
+        }
       >
         <SharedTransitionView
           style={[styles.gridImageWrap, { height: cardHeight }]}
           sharedTransitionTag={`image-${item.id}-0`}
         >
           <CachedImage
-            uri={item.images?.[0] ?? ''}
+            uri={coverUri}
             style={styles.gridImage}
-            containerStyle={{ width: '100%', height: '100%', borderRadius: RadiusRoleValue.compactControl }}
+            containerStyle={{ width: '100%', height: '100%' }}
             contentFit="cover"
+            blurhash={primaryMedia?.blurhash ?? undefined}
+            previewUri={primaryMedia?.blurhash ? undefined : (primaryMedia?.lqip ?? undefined)}
+            // Authored focal point from the media contract wins; the
+            // category heuristic is the fallback when the record carries none.
+            focalPoint={primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.subcategory || item.category)}
+            derivatives={coverIsVideo ? undefined : primaryMedia?.derivatives}
+            downscaleWidth={Math.floor(windowWidth / GRID_COLS)}
           />
           {isFeatured ? (
             <View style={styles.pinnedBadge} pointerEvents="none">
@@ -83,9 +114,16 @@ export function ClosetGridItem({
             </View>
           ) : null}
           {item.isSold ? (
-            <View style={styles.soldOverlay}>
-              <Text style={styles.soldText}>{tt('listings.sold')}</Text>
-            </View>
+            <>
+              <LinearGradient
+                colors={['transparent', 'rgba(0,0,0,0.45)']}
+                style={styles.soldFade}
+                pointerEvents="none"
+              />
+              <View style={styles.soldLabelWrap} pointerEvents="none">
+                <Text style={styles.soldText}>{tt('listings.sold')}</Text>
+              </View>
+            </>
           ) : null}
 
           {/* ── Reorder-mode controls ── */}
@@ -109,7 +147,7 @@ export function ClosetGridItem({
                 onPress={onTogglePin}
                 accessibilityRole="button"
                 accessibilityLabel={isFeatured ? tt('listings.unpin') : tt('listings.pin')}
-                hitSlop={4}
+                hitSlop={HitSlop.around(16)}
               >
                 <View style={styles.reorderPinVisible}>
                   <Ionicons
@@ -129,7 +167,7 @@ export function ClosetGridItem({
                     onPress={onShiftLeft}
                     accessibilityRole="button"
                     accessibilityLabel={tt('listings.shiftLeft')}
-                    hitSlop={4}
+                    hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 4, right: 4 }}
                   >
                     <View style={styles.reorderShiftVisible}>
                       <Ionicons name="chevron-back" size={16} color={colors.scrimTextPrimary} aria-hidden={true} />
@@ -140,7 +178,7 @@ export function ClosetGridItem({
                     onPress={onShiftRight}
                     accessibilityRole="button"
                     accessibilityLabel={tt('listings.shiftRight')}
-                    hitSlop={4}
+                    hitSlop={HitSlop.around(16)}
                   >
                     <View style={styles.reorderShiftVisible}>
                       <Ionicons name="chevron-forward" size={16} color={colors.scrimTextPrimary} aria-hidden={true} />
@@ -151,12 +189,6 @@ export function ClosetGridItem({
             </View>
           ) : null}
         </SharedTransitionView>
-        <Text style={styles.gridPrice} numberOfLines={1} maxFontSizeMultiplier={2}>
-          {priceLabel}
-        </Text>
-        {item.brand ? (
-          <Text style={styles.gridBrand} numberOfLines={1}>{item.brand}</Text>
-        ) : null}
       </AnimatedPressable>
     </View>
   );
@@ -164,10 +196,10 @@ export function ClosetGridItem({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    gridCard: {
-      marginBottom: Space.sm },
+    gridCard: {},
+    // Square corners — the 2pt mosaic butts cells edge-to-edge; a radius
+    // would notch the media wall (Depop shop tiles are square).
     gridImageWrap: {
-      borderRadius: RadiusRoleValue.mediaThumbnail,
       overflow: 'hidden',
       position: 'relative' },
     pinnedBadge: {
@@ -207,7 +239,7 @@ function createStyles(colors: ThemeColors) {
     reorderPinVisible: {
       width: Space.xl - 2,
       height: Space.xl - 2,
-      borderRadius: RadiusRoleValue.standalonePanel,
+      borderRadius: RadiusRoleValue.elevatedPanel,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.overlay },
@@ -223,32 +255,30 @@ function createStyles(colors: ThemeColors) {
     reorderShiftVisible: {
       width: Space.xl - 2,
       height: Space.xl - 2,
-      borderRadius: RadiusRoleValue.standalonePanel,
+      borderRadius: RadiusRoleValue.elevatedPanel,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.overlay },
     gridImage: {
       width: '100%',
       height: '100%' },
-    soldOverlay: {
-      ...StyleSheet.absoluteFill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.overlay },
+    // Quiet lower-edge sold fade — same grammar as the public shop tile,
+    // so sold reads as historical state rather than a disabled scrim.
+    soldFade: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 44 },
+    soldLabelWrap: {
+      position: 'absolute',
+      bottom: 6,
+      left: Space.sm },
     soldText: {
       fontSize: TypographyV2.meta.size,
       fontFamily: FontFamily.bold,
-      letterSpacing: LetterSpacing.caps + 0.18,
-      color: colors.scrimTextPrimary },
-    gridPrice: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: FontFamily.bold,
-      marginTop: Space.xs + 1,
-      fontVariant: ['tabular-nums'] as ['tabular-nums'],
-      color: colors.textPrimary },
-    gridBrand: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: FontFamily.regular,
-      marginTop: Space.xxs,
-      color: colors.textSecondary } });
+      letterSpacing: 0.2,
+      color: colors.scrimTextPrimary,
+      ...GlyphShadow.label,
+      textShadowColor: colors.shadow } });
 }

@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo } from 'react';
 import { View, StyleSheet, Pressable, Text, type TextStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Typography, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -11,6 +10,7 @@ import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import type { LookApiItem } from '../../services/looksApi';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface LookMasonryTileProps {
   look: LookApiItem;
@@ -32,9 +32,13 @@ function LookMasonryTileImpl({
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors, variant), [colors, variant]);
   useRenderTrace('LookMasonryTile', { lookId: look.id, aspectRatio, variant });
+  const { t } = useAppTranslation('looks');
 
-  const creator = look.creator.username ?? 'creator';
+  const creator = look.creator.username ?? t('detail.unknownCreator');
   const caption = look.caption || look.title || '';
+  const tileA11yLabel = caption
+    ? t('tile.a11yWithCaption', { caption, handle: creator })
+    : t('tile.a11yLabel', { handle: `@${creator}`, verified: '' });
   const hasItems = look.tags.length > 0;
   const isVideo = isLookVideo(look);
   const isCarousel = isLookCarousel(look);
@@ -50,8 +54,8 @@ function LookMasonryTileImpl({
       <Pressable
         onPress={handlePress}
         accessibilityRole="button"
-        accessibilityLabel={`${caption || 'Look'} by @${creator}`}
-        accessibilityHint="Opens this look"
+        accessibilityLabel={tileA11yLabel}
+        accessibilityHint={t('tile.openHint')}
         style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
         testID={testID}
       >
@@ -104,8 +108,8 @@ function LookMasonryTileImpl({
     <Pressable
       onPress={handlePress}
       accessibilityRole="button"
-      accessibilityLabel={`${caption || 'Look'} by @${creator}`}
-      accessibilityHint="Opens this look"
+      accessibilityLabel={tileA11yLabel}
+      accessibilityHint={t('tile.openHint')}
       style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
       testID={testID}
     >
@@ -182,7 +186,7 @@ const createStyles = (colors: ThemeColors, variant: 'default' | 'explore') => {
       fontFamily: Typography.family.regular,
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
-      marginTop: 2 },
+      marginTop: Space.xxs },
 
     // ── Explore variant styles ──
     // Media badge: bare glyph, top-right. No chip/pill background —

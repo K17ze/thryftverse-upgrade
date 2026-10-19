@@ -8,10 +8,12 @@ import { CreatorCropSheet } from '../../surfaces/CreatorCropSheet';
 import { CutoutPreviewSheet } from '../../surfaces/CutoutPreviewSheet';
 import type { CutoutResult } from '../../core/cutout/CutoutService';
 import type { CreatorLayer } from '../../core/projectStore/composition';
+import { buildCropCommit, cropSourceHasAlpha } from '../../surfaces/cropSheet/cropSheetShared';
 
 interface CropCutoutSheetsProps {
   cropMode: boolean;
   setCropMode: (v: boolean) => void;
+  canvasAspectRatio: number;
   selectedLayer: CreatorLayer | null;
   updateLayer: (id: string, updates: Partial<CreatorLayer>, label?: string) => void;
   cutoutPreviewTarget: CreatorLayer | null;
@@ -21,6 +23,7 @@ interface CropCutoutSheetsProps {
 export function CropCutoutSheets({
   cropMode,
   setCropMode,
+  canvasAspectRatio,
   selectedLayer,
   updateLayer,
   cutoutPreviewTarget,
@@ -29,35 +32,15 @@ export function CropCutoutSheets({
     <>
       {/* Pixel crop. The resulting local asset deliberately clears prior
           upload evidence so publish must upload/finalize the edited bytes. */}
-      {cropMode && selectedLayer && selectedLayer.type === 'media' && (
+      {cropMode && selectedLayer && selectedLayer.type === 'media' && selectedLayer.payload.mediaType !== 'video' && (
         <CreatorCropSheet
           visible={cropMode}
           imageUri={selectedLayer.payload.mediaUri}
           focalPoint={selectedLayer.payload.focalPoint}
-          onFocalPointChange={(point) => {
-            if (selectedLayer && selectedLayer.type === 'media') {
-              updateLayer(selectedLayer.id, {
-                type: 'media',
-                payload: {
-                  ...selectedLayer.payload,
-                  focalPoint: point,
-                },
-              }, 'Set focal point');
-            }
-          }}
+          preserveAlpha={cropSourceHasAlpha(selectedLayer)}
           onClose={() => setCropMode(false)}
-          onCropComplete={(newUri) => {
-            if (selectedLayer && selectedLayer.type === 'media') {
-              updateLayer(selectedLayer.id, {
-                type: 'media',
-                payload: {
-                  ...selectedLayer.payload,
-                  mediaUri: newUri,
-                  mediaFinalizationId: undefined,
-                  mediaAssetId: undefined,
-                },
-              }, 'Crop media');
-            }
+          onCropComplete={(result) => {
+            updateLayer(selectedLayer.id, buildCropCommit(selectedLayer, result, canvasAspectRatio), 'Crop media');
             setCropMode(false);
           }}
         />

@@ -6,6 +6,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import type { BotBuilderValidationResult } from './botBuilderTypes';
 import type { BotBuilderStyles } from './botBuilderStyles';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 // ── Step 5: Publish (shown when all required fields are filled) ──
 
@@ -33,6 +34,7 @@ export function PublishStep({
   colors: ThemeColors;
   styles: BotBuilderStyles;
 }) {
+  const { t } = useAppTranslation('agents');
   return (
     <View style={styles.publishSection}>
       <View style={[styles.publishHeader, { borderBottomColor: colors.border }]}>
@@ -44,7 +46,7 @@ export function PublishStep({
           accessible={false}
         />
         <Text style={[styles.publishTitle, { color: colors.textPrimary }]}>
-          {canPublish ? 'Ready to publish' : 'Save as draft'}
+          {canPublish ? t('builder.publish.ready') : t('builder.publish.saveDraftOnly')}
         </Text>
       </View>
 
@@ -59,13 +61,13 @@ export function PublishStep({
             onPress={onValidate}
             disabled={validating}
             accessibilityRole="button"
-            accessibilityLabel="Run preflight validation"
+            accessibilityLabel={t('builder.publish.validateA11y')}
           >
             {validating ? (
               <ActivityIndicator size="small" color={colors.textSecondary} />
             ) : (
               <Text style={[styles.validateBtnText, { color: colors.textSecondary }]}>
-                {validationResult ? 'Re-validate' : 'Validate'}
+                {validationResult ? t('builder.publish.revalidate') : t('builder.publish.validate')}
               </Text>
             )}
           </Pressable>
@@ -77,7 +79,7 @@ export function PublishStep({
                   { color: validationResult.valid ? colors.successText : colors.dangerText },
                 ]}
               >
-                {validationResult.valid ? 'Valid' : 'Issues found'}
+                {validationResult.valid ? t('builder.publish.valid') : t('builder.publish.issuesFound')}
               </Text>
               {validationResult.validationError ? (
                 <Text style={[styles.validationError, { color: colors.dangerText }]}>
@@ -95,14 +97,14 @@ export function PublishStep({
       ) : (
         <Text style={[styles.publishHint, { color: colors.textMuted }]}>
           {canSaveDraft
-            ? 'Add instructions (20+ chars), a model, and reply access to publish.'
-            : 'Name and description are required to save a draft.'}
+            ? t('builder.publish.missingForPublish')
+            : t('builder.publish.missingForDraft')}
         </Text>
       )}
 
       <View style={styles.actions}>
         <AppButton
-          title="Save draft"
+          title={t('builder.publish.saveDraft')}
           variant="secondary"
           size="md"
           onPress={onSaveDraft}

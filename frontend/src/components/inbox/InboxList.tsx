@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, RefreshControl } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { AppIcon } from '../common/AppIcon';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import Reanimated, { useSharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
 import { useNavigation } from '@react-navigation/native';
@@ -13,6 +13,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { RefreshIndicator } from '../RefreshIndicator';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { Conversation } from '../../domain';
 import { RootStackParamList } from '../../navigation/types';
 
@@ -50,6 +51,7 @@ export function InboxList({
   const { colors } = useAppTheme();
   const navigation = useNavigation<NavT>();
   const reducedMotion = useReducedMotion();
+  const { t: tr } = useAppTranslation('messaging');
   const t = useMemo(() => ({
     requestsAvatar: { backgroundColor: colors.brandSubtle },
     requestsBadge: { backgroundColor: colors.textPrimary },
@@ -91,23 +93,23 @@ export function InboxList({
                 activeOpacity={0.85}
                 scaleValue={0.98}
                 hapticFeedback="light"
-                accessibilityLabel={`${requestsCount} message requests`}
+                accessibilityLabel={tr('requests.bannerA11y', { count: requestsCount })}
                 accessibilityRole="button"
                 style={styles.requestsBannerTap}
               >
                 <View style={[styles.requestsAvatar, t.requestsAvatar]}>
-                  <Ionicons name="mail-unread-outline" size={18} color={colors.brand} />
+                  <AppIcon name="mail-unread-outline" size={Control.iconCompact} color="brand" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.requestsBannerText, t.requestsBannerText]}>Message Requests</Text>
+                  <Text style={[styles.requestsBannerText, t.requestsBannerText]}>{tr('requests.title')}</Text>
                   <Text style={[styles.requestsBannerSub, t.requestsBannerSub]}>
-                    {requestsCount} pending {requestsCount === 1 ? 'request' : 'requests'}
+                    {tr('requests.pendingCount', { count: requestsCount, plural: requestsCount === 1 ? '' : 's' })}
                   </Text>
                 </View>
                 <View style={[styles.requestsBadge, t.requestsBadge]}>
                   <Text style={[styles.requestsBadgeText, t.requestsBadgeText]}>{requestsCount}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                <AppIcon name="chevron-forward" size="sm" color="textMuted" />
               </AnimatedPressable>
             </View>
           )}

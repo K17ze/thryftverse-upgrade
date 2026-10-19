@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useHaptic } from './useHaptic';
@@ -12,7 +12,7 @@ let hintShownThisSession = false;
 /**
  * Two-tier save wiring shared by every discovery surface.
  *
- * Tier 1 — quick-save: `handleQuickSave` toggles the local saved state.
+ * Tier 1 — quick-save: `handleQuickSave` awaits the canonical saved action.
  * Tier 2 — file to a list: `handleSaveLongPress` (or the one-shot teaching
  * toast) opens the collection picker via `savePickerItemId`.
  *
@@ -27,7 +27,8 @@ export function useSaveToCollectionPicker() {
   const haptic = useHaptic();
   const { requireAuth } = useSignupWall();
 
-  const toggleSavedProduct = useStore((s) => s.toggleSavedProduct);
+  const setSavedProduct = useStore((s) => s.setSavedProduct);
+  const pendingItems = useRef(new Set<string>());
   const isSavedProduct = useStore((s) => s.isSavedProduct);
   const getItemCollections = useStore((s) => s.getItemCollections);
   const hasSeenSaveToListHint = useStore((s) => s.hasSeenSaveToListHint);
@@ -51,30 +52,35 @@ export function useSaveToCollectionPicker() {
     openSavePicker(item.id);
   }, [requireAuth, haptic, openSavePicker]);
 
-  const handleQuickSave = useCallback((item: { id: string }) => {
+  const handleQuickSave = useCallback(async (item: { id: string }) => {
+    if (pendingItems.current.has(item.id)) return;
+    pendingItems.current.add(item.id);
     haptic.light();
     const wasSaved = isSavedProduct(item.id);
-    toggleSavedProduct(item.id);
+    try {
+      const result = await setSavedProduct(item.id, !wasSaved);
 
-    // Stay quiet when: this was an un-save, the gesture is already
-    // learned/dismissed, the hint already ran this session, or the item
-    // is already filed in a collection.
-    if (wasSaved || hasSeenSaveToListHint || hintShownThisSession) return;
-    if (getItemCollections(item.id).length > 0) return;
+      // Teach organizing only after a confirmed save and at most once.
+      if (wasSaved || hasSeenSaveToListHint || hintShownThisSession) return;
+      if (getItemCollections(item.id).length > 0) return;
 
-    hintShownThisSession = true;
-    show('Saved', 'success', {
-      action: {
-        label: 'Add to a list',
-        onPress: () => {
-          if (!requireAuth('save_item')) return;
-          openSavePicker(item.id);
+      hintShownThisSession = true;
+      show(result.persisted ? 'Saved' : 'Saved on this device', result.persisted ? 'success' : 'info', {
+        action: {
+          label: 'Add to a list',
+          onPress: () => {
+            if (!requireAuth('save_item')) return;
+            openSavePicker(item.id);
+          },
         },
-      },
-      // Explicit dismissal counts as seen — the hint never returns.
-      onDismiss: markSaveToListHintSeen,
-    });
-  }, [getItemCollections, hasSeenSaveToListHint, haptic, isSavedProduct, markSaveToListHintSeen, openSavePicker, requireAuth, show, toggleSavedProduct]);
+        onDismiss: markSaveToListHintSeen,
+      });
+    } catch {
+      show("Couldn't confirm the change. Try again.", 'error');
+    } finally {
+      pendingItems.current.delete(item.id);
+    }
+  }, [getItemCollections, hasSeenSaveToListHint, haptic, isSavedProduct, markSaveToListHintSeen, openSavePicker, requireAuth, show, setSavedProduct]);
 
   /**
    * Teaches the hold-to-file gesture on surfaces where items are already

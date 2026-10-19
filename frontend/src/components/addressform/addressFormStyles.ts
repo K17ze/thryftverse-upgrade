@@ -47,7 +47,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
     color: colors.textPrimary,
     paddingVertical: Space.sm + 2,
     paddingHorizontal: 0,
-    minHeight: Control.hit },
+    minHeight: Control.row },
   separator: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border },
@@ -98,7 +98,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: Control.hit,
+    minHeight: Control.row,
     paddingVertical: Space.sm + 2 },
   countryText: {
     fontSize: TypographyV2.body.size,
@@ -114,7 +114,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
     justifyContent: 'space-between',
     paddingVertical: Space.md,
     marginTop: Space.sm,
-    minHeight: Control.hit + Space.xs },
+    minHeight: Control.row + Space.xs },
   defaultToggleLeft: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -152,7 +152,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
     gap: Space.sm,
     paddingVertical: Space.md,
     marginTop: Space.lg,
-    minHeight: Control.hit + Space.xs },
+    minHeight: Control.row + Space.xs },
   removeBtnText: {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
@@ -171,7 +171,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: Control.hit + Space.xs },
+    minHeight: Control.row + Space.xs },
   saveBtnPressed: {
     opacity: 0.7 },
   saveBtnText: {
@@ -203,7 +203,7 @@ export function createAddressFormStyles(colors: ThemeColors) {
     paddingVertical: Space.md - 2,
     backgroundColor: colors.brand,
     borderRadius: Radius.md,
-    minHeight: Control.hit + Space.xs,
+    minHeight: Control.row + Space.xs,
     justifyContent: 'center' },
   signedOutBtnText: {
     fontSize: TypographyV2.body.size,

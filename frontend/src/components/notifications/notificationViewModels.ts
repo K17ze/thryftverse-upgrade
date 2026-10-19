@@ -5,6 +5,7 @@ import {
   NotificationObjectRef,
   NotificationAttentionLevel,
   upgradeToV2 } from '../../services/notificationsApi';
+import { namespaceT } from '../../i18n/i18n';
 
 export type NotificationCardType = 'new_item' | 'like' | 'review' | 'order' | 'price' | 'resolution' | 'auction' | 'generic';
 
@@ -68,14 +69,14 @@ export type NotificationFilter = 'all' | 'unread' | 'order' | 'new_item' | 'revi
 // bottom sheet (label + count + checkmark). The screen's information
 // hierarchy stays attention-first (Needs attention, Today, Yesterday,
 // Earlier) rather than split across pseudo-tabs.
-export const OVERFLOW_FILTERS: { key: NotificationFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'unread', label: 'Unread' },
-  { key: 'order', label: 'Orders' },
-  { key: 'new_item', label: 'Items' },
-  { key: 'review', label: 'Reviews' },
-  { key: 'price', label: 'Prices' },
-  { key: 'auction', label: 'Auctions' },
+export const OVERFLOW_FILTERS: { key: NotificationFilter }[] = [
+  { key: 'all' },
+  { key: 'unread' },
+  { key: 'order' },
+  { key: 'new_item' },
+  { key: 'review' },
+  { key: 'price' },
+  { key: 'auction' },
 ];
 
 // No per-filter icons — the label is the object (AGENTS.md §4 anti
@@ -85,14 +86,21 @@ export const OVERFLOW_FILTERS: { key: NotificationFilter; label: string }[] = [
 // Primary pill-style filter tabs — always visible at the top of the list.
 // The most useful commerce/social filters get direct one-tap access; the
 // remaining filters stay behind the overflow funnel icon.
-export const PRIMARY_FILTERS: { key: NotificationFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'unread', label: 'Unread' },
-  { key: 'order', label: 'Purchases' },
+export const PRIMARY_FILTERS: { key: NotificationFilter }[] = [
+  { key: 'all' },
+  { key: 'unread' },
+  { key: 'order' },
 ];
 
 export function filterLabelForKey(key: NotificationFilter): string {
-  return OVERFLOW_FILTERS.find((f) => f.key === key)?.label ?? 'All';
+  return namespaceT('notifications')(`filters.${key}`);
+}
+
+/** Primary-tab label — 'order' reads 'Purchases' on the tabs, 'Orders' in the sheet. */
+export function primaryFilterLabelForKey(key: NotificationFilter): string {
+  return key === 'order'
+    ? namespaceT('notifications')('filters.orderPrimary')
+    : filterLabelForKey(key);
 }
 
 /**
@@ -113,6 +121,10 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   order_delivery_failed: 'order',
   order_parcel_lost: 'order',
   order_parcel_damaged: 'order',
+  order_verification_verdict: 'order',
+  order_verification_decision_required: 'order',
+  order_verification_sla_breached: 'order',
+  order_verification_refund_initiated: 'order',
   resolution_opened: 'resolution',
   resolution_status_changed: 'resolution',
   review_received: 'review',
@@ -126,6 +138,9 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   auction_won: 'auction',
   auction_ending_soon: 'auction',
   auction_bid: 'auction',
+  auction_prebid: 'auction',
+  auction_bid_retracted: 'auction',
+  live_outbid: 'auction',
   auction_cancelled: 'auction',
   auction_reserve_not_met: 'auction',
   auction_sold_awaiting_payment: 'auction',
@@ -153,6 +168,7 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   'support.information_requested': 'resolution',
   'support.case_resolved': 'resolution',
   coown_buyout_accepted: 'order',
+  coown_verification_demanded: 'order',
   coown_verification_responded: 'order',
   coown_price_alert_triggered: 'order',
   coown_drip_receipt: 'order',
@@ -201,15 +217,16 @@ function resolveCardType(v2Event: NotificationEventV2): NotificationCardType {
 }
 
 function formatRelativeTime(value: string): string {
+  const t = namespaceT('notifications');
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
-    return 'now';
+    return t('time.now');
   }
 
   const diffMs = Date.now() - parsed.getTime();
   const minutes = Math.max(0, Math.floor(diffMs / 60_000));
   if (minutes < 1) {
-    return 'now';
+    return t('time.now');
   }
 
   if (minutes < 60) {
@@ -223,7 +240,7 @@ function formatRelativeTime(value: string): string {
 
   const days = Math.floor(hours / 24);
   if (days === 1) {
-    return 'Yesterday';
+    return t('time.yesterday');
   }
   if (days < 7) {
     return `${days}d`;
@@ -286,8 +303,12 @@ export function aggregateNotifications(notifications: NotificationCard[]): Notif
     }
 
     // Use the V2 registry's structured aggregation key when available.
-    // Falls back to type+listingId for legacy events without a registry entry.
-    const groupKey = notif.aggregationKey ?? `${notif.type}:${typeof notif.payload.listingId === 'string' ? notif.payload.listingId : ''}`;
+    // Falls back to type+listingId for legacy events without a registry
+    // entry, and finally to the event id itself — two events that share
+    // no key must NEVER merge into one aggregated card.
+    const groupKey =
+      notif.aggregationKey ??
+      `${notif.type}:${typeof notif.payload.listingId === 'string' ? notif.payload.listingId : notif.id}`;
 
     const existing = groups.get(groupKey);
     if (existing) {
@@ -312,22 +333,24 @@ export function aggregateNotifications(notifications: NotificationCard[]): Notif
       .filter((name): name is string => Boolean(name));
     const uniqueActorNames = [...new Set(actorNames)];
 
+    const t = namespaceT('notifications');
     const count = group.length;
     const othersCount = count - 1;
-    const firstActor = uniqueActorNames[0] || 'Someone';
+    const firstActor = uniqueActorNames[0] || t('a11y.someone');
 
     // Build clean aggregated text using the notification type — not regex parsing.
-    // "username and N others liked your item"
+    // "username and N others liked your item" — plural form resolves through
+    // the aggregation.text_one/_other catalogue pair via `count`.
     const actionVerbByType: Record<string, string> = {
-      like: 'liked',
-      price: 'dropped the price on',
-      new_item: 'listed' };
-    const action = actionVerbByType[primary.type] ?? 'interacted with';
+      like: t('aggregation.verb.like'),
+      price: t('aggregation.verb.price'),
+      new_item: t('aggregation.verb.new_item') };
+    const action = actionVerbByType[primary.type] ?? t('aggregation.verb.fallback');
 
     // Use the V2 registry's structured object label — never regex-parse body text.
-    const object = primary.objectRef?.label ?? 'your item';
+    const object = primary.objectRef?.label ?? t('rows.social.yourItem');
 
-    const aggregatedText = `${firstActor} and ${othersCount} other${othersCount === 1 ? '' : 's'} ${action} ${object}`;
+    const aggregatedText = t('aggregation.text', { count: othersCount, actor: firstActor, action, object });
 
     result.push({
       ...primary,
@@ -353,11 +376,11 @@ type NotificationGroupKey = 'attention' | 'today' | 'yesterday' | 'earlier';
 
 const NOTIFICATION_GROUP_ORDER: NotificationGroupKey[] = ['attention', 'today', 'yesterday', 'earlier'];
 
-const NOTIFICATION_GROUP_LABELS: Record<NotificationGroupKey, string> = {
-  attention: 'Needs attention',
-  today: 'Today',
-  yesterday: 'Yesterday',
-  earlier: 'Earlier' };
+// Section titles resolve through the notifications namespace at grouping
+// time so a locale change rewrites the next render pass.
+function notificationGroupLabel(key: NotificationGroupKey): string {
+  return namespaceT('notifications')(`sections.${key}`);
+}
 
 export interface NotificationSection {
   title: string;
@@ -406,7 +429,7 @@ export function groupNotifications(notifications: NotificationCard[]): Notificat
     const data = buckets[key];
     if (data.length === 0) continue;
     const unreadCount = data.filter((n) => !n.read).length;
-    sections.push({ title: NOTIFICATION_GROUP_LABELS[key], data, unreadCount, isAttention: key === 'attention' });
+    sections.push({ title: notificationGroupLabel(key), data, unreadCount, isAttention: key === 'attention' });
   }
 
   return sections;
@@ -452,6 +475,10 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     'order_delivery_failed',
     'order_parcel_lost',
     'order_parcel_damaged',
+    'order_verification_verdict',
+    'order_verification_decision_required',
+    'order_verification_sla_breached',
+    'order_verification_refund_initiated',
     'payout_processed',
     'refund_completed',
     'payment_failed',
@@ -469,6 +496,7 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     // exists). Includes the earlier-registered co-own types so the whole
     // family is reachable from one filter.
     'coown_buyout_accepted',
+    'coown_verification_demanded',
     'coown_verification_responded',
     'coown_price_alert_triggered',
     'coown_drip_receipt',
@@ -481,6 +509,9 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     'auction_won',
     'auction_ending_soon',
     'auction_bid',
+    'auction_prebid',
+    'auction_bid_retracted',
+    'live_outbid',
     'auction_cancelled',
     'auction_reserve_not_met',
     'auction_sold_awaiting_payment',
@@ -501,23 +532,30 @@ export function resolveCardActionLabel(card: NotificationCard): string | undefin
   const screen = card.route?.screen;
   if (!screen) return undefined;
 
-  if (screen === 'SellerFulfilment') return 'Dispatch now';
+  const t = namespaceT('notifications');
+  if (screen === 'SellerFulfilment') return t('actions.dispatchNow');
   switch (card.eventType) {
     case 'dispatch_extension_proposed':
-      return 'Respond';
+      return t('actions.respond');
+    case 'order_verification_decision_required':
+      return t('actions.reviewReport');
+    case 'coown_verification_demanded':
+      return t('actions.respond');
+    case 'live_outbid':
+      return t('actions.bidAgain');
     case 'offer_created':
     case 'offer_countered':
-      return 'Review offer';
+      return t('actions.reviewOffer');
     case 'offer_accepted':
-      return 'Complete checkout';
+      return t('actions.completeCheckout');
     case 'support.information_requested':
-      return 'Reply';
+      return t('actions.reply');
     case 'scheduled_publication_blocked':
     case 'scheduled_publication_failed':
-      return 'Review';
+      return t('actions.review');
     case 'resolution_opened':
-      return 'Respond';
+      return t('actions.respond');
     default:
-      return 'View';
+      return t('actions.view');
   }
 }

@@ -208,6 +208,14 @@ interface ConversationContextShape {
     status: 'active' | 'expired' | 'claimed' | 'resolved';
     expiresAt?: string;
   };
+  counterparty?: {
+    /** Prior orders in a terminal success state ('delivered'/'completed')
+     *  where the viewer was the seller and the DM counterparty the buyer —
+     *  the "sold to this buyer before" signal. Viewer-scoped: the count only
+     *  ever reflects commerce history the requesting seller is party to, and
+     *  it is emitted solely when > 0 so buyers and groups see nothing. */
+    priorCompletedOrders: number;
+  };
 }
 
 const OFFER_STATUS_MAP: Record<string, ConversationContextOfferStatus> = {
@@ -241,7 +249,8 @@ function mapListingStatus(raw: string): ConversationContextListingStatus {
 
 async function resolveConversationsContextBatch(
   queryable: DbQueryable,
-  entries: Array<{ conversationId: string; itemId: string | null }>
+  entries: Array<{ conversationId: string; itemId: string | null }>,
+  actorUserId: string
 ): Promise<Map<string, ConversationContextShape>> {
   const result = new Map<string, ConversationContextShape>();
   if (!entries.length) return result;
@@ -249,7 +258,7 @@ async function resolveConversationsContextBatch(
   const itemIds = [...new Set(entries.map((e) => e.itemId).filter((id): id is string => id !== null))];
   const conversationIds = entries.map((e) => e.conversationId);
 
-  const [listingRows, offerRows, orderRows] = await Promise.all([
+  const [listingRows, offerRows, orderRows, counterpartyRows] = await Promise.all([
     itemIds.length
       ? queryable.query<{
           id: string;
@@ -298,6 +307,27 @@ async function resolveConversationsContextBatch(
           [itemIds]
         )
       : Promise.resolve({ rows: [] as Array<{ id: string; listing_id: string; total_gbp: string; status: string; created_at: string; escrow_release_scheduled_at: string | null; escrow_released_at: string | null }> }),
+    // Repeat-buyer signal (Depop "You've sold to this buyer before" parity).
+    // Privacy: the count is scoped to seller_id = viewer, so it only ever
+    // reflects commerce the requesting seller is party to — buyers asking
+    // about a seller get nothing. DM-only; group counterparties are not a
+    // commerce dyad. 'delivered'/'completed' are the terminal success
+    // states — paid/shipped orders already read as "in flight" via
+    // context.order and must not inflate history.
+    queryable.query<{ conversation_id: string; prior_completed_orders: string }>(
+      `SELECT cm.conversation_id, COUNT(o.id)::text AS prior_completed_orders
+       FROM chat_members cm
+       INNER JOIN chat_conversations c
+         ON c.id = cm.conversation_id AND c.type = 'dm'
+       INNER JOIN orders o
+         ON o.seller_id = $1
+        AND o.buyer_id = cm.user_id
+        AND o.status IN ('delivered', 'completed')
+       WHERE cm.conversation_id = ANY($2::text[])
+         AND cm.user_id <> $1
+       GROUP BY cm.conversation_id`,
+      [actorUserId, conversationIds]
+    ),
   ]);
 
   const listingById = new Map<string, { title: string; price: number; image_url: string | null; status: string; condition: string | null; seller_id: string | null }>();
@@ -333,6 +363,11 @@ async function resolveConversationsContextBatch(
       escrow_release_scheduled_at: row.escrow_release_scheduled_at,
       escrow_released_at: row.escrow_released_at,
     });
+  }
+
+  const priorOrdersByConversation = new Map<string, number>();
+  for (const row of counterpartyRows.rows) {
+    priorOrdersByConversation.set(row.conversation_id, Number(row.prior_completed_orders));
   }
 
   for (const entry of entries) {
@@ -399,7 +434,12 @@ async function resolveConversationsContextBatch(
       }
     }
 
-    if (context.listing || context.offer || context.order || context.protection) {
+    const priorCompletedOrders = priorOrdersByConversation.get(entry.conversationId) ?? 0;
+    if (priorCompletedOrders > 0) {
+      context.counterparty = { priorCompletedOrders };
+    }
+
+    if (context.listing || context.offer || context.order || context.protection || context.counterparty) {
       result.set(entry.conversationId, context);
     }
   }
@@ -1962,7 +2002,7 @@ app.get('/chat/conversations', async (request) => {
     conversationId: row.id,
     itemId: row.item_id,
   }));
-  const contextByConversation = await resolveConversationsContextBatch(db, contextEntries);
+  const contextByConversation = await resolveConversationsContextBatch(db, contextEntries, actorUserId);
 
   return {
     ok: true,
@@ -2019,13 +2059,50 @@ app.get('/chat/conversations/:conversationId/media', async (request) => {
   });
   const querySchema = z.object({
     limit: z.coerce.number().int().min(1).max(200).default(90),
+    // Keyset pagination — mirrors the /messages `before` contract. Accepts
+    // the composite `createdAt|id` cursor this endpoint hands back as
+    // `nextCursor`, or a bare media/message id which is resolved to its
+    // (created_at, id) keyset. Required so galleries with more than
+    // `limit` items can page past the first window.
+    before: z.string().min(1).max(240).optional(),
   });
 
   const actorUserId = resolveAuthenticatedUserId(request);
   const { conversationId } = paramsSchema.parse(request.params);
-  const { limit } = querySchema.parse(request.query ?? {});
+  const { limit, before } = querySchema.parse(request.query ?? {});
 
   await ensureChatConversationAccess(db, conversationId, actorUserId);
+
+  // Cursor resolution — same `created_at|id` split the messages endpoint
+  // parses, plus a bare message id for clients that page on media ids.
+  // A bare id that isn't a message in this conversation resolves to an
+  // empty page rather than silently re-serving page one (which would loop
+  // a pager that keeps following a dead cursor).
+  let cursorCreatedAt: string | null = null;
+  let cursorId: string | null = null;
+  if (before) {
+    const sepIdx = before.lastIndexOf('|');
+    if (sepIdx > 0) {
+      const parsedTs = before.slice(0, sepIdx);
+      const parsedId = before.slice(sepIdx + 1);
+      if (Number.isFinite(Date.parse(parsedTs)) && parsedId.length >= 2) {
+        cursorCreatedAt = parsedTs;
+        cursorId = parsedId;
+      }
+    } else {
+      const cursorRow = await db.query<{ created_at: string }>(
+        `SELECT created_at::text FROM chat_messages
+         WHERE id = $1 AND conversation_id = $2 LIMIT 1`,
+        [before, conversationId]
+      );
+      if (cursorRow.rows[0]) {
+        cursorCreatedAt = cursorRow.rows[0].created_at;
+        cursorId = before;
+      } else {
+        return { ok: true, items: [], hasMore: false, nextCursor: null };
+      }
+    }
+  }
 
   const result = await db.query<{
     id: string;
@@ -2039,15 +2116,23 @@ app.get('/chat/conversations/:conversationId/media', async (request) => {
      WHERE m.conversation_id = $1
        AND m.deleted_for_everyone_at IS NULL
        AND m.moderation_state <> 'denied'
-       AND (m.moderation_state <> 'quarantined' OR m.sender_user_id = $3)
-       AND NOT EXISTS (SELECT 1 FROM chat_message_deletions cmd WHERE cmd.message_id = m.id AND cmd.user_id = $3)
+       AND (m.moderation_state <> 'quarantined' OR m.sender_user_id = ${cursorCreatedAt ? '$5' : '$3'})
+       AND NOT EXISTS (SELECT 1 FROM chat_message_deletions cmd WHERE cmd.message_id = m.id AND cmd.user_id = ${cursorCreatedAt ? '$5' : '$3'})
        AND m.metadata ? 'mediaUri'
+       ${cursorCreatedAt ? 'AND (m.created_at, m.id) < ($2, $3)' : ''}
      ORDER BY m.created_at DESC, m.id DESC
-     LIMIT $2`,
-    [conversationId, limit, actorUserId]
+     LIMIT ${cursorCreatedAt ? '$4' : '$2'}`,
+    cursorCreatedAt
+      ? [conversationId, cursorCreatedAt, cursorId, limit + 1, actorUserId]
+      : [conversationId, limit + 1, actorUserId]
   );
 
-  const items = result.rows
+  // LIMIT + 1 probing — the extra row only answers hasMore and is never
+  // serialized (same contract the orders list applies).
+  const hasMore = result.rows.length > limit;
+  const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
+
+  const items = pageRows
     .map((row) => {
       const meta = (row.metadata ?? {}) as Record<string, unknown>;
       const mediaUri = typeof meta.mediaUri === 'string' ? meta.mediaUri : null;
@@ -2097,7 +2182,15 @@ app.get('/chat/conversations/:conversationId/media', async (request) => {
     }
   }
 
-  return { ok: true, items };
+  // The next page's keyset cursor is the last returned media row's
+  // (created_at, id) — composite so items sharing a timestamp are never
+  // skipped at the page boundary (same rule as /messages).
+  const lastRow = pageRows[pageRows.length - 1];
+  const nextCursor = hasMore && lastRow
+    ? `${lastRow.created_at}|${lastRow.id}`
+    : null;
+
+  return { ok: true, items, hasMore, nextCursor };
 });
 
 app.get('/chat/conversations/:conversationId/messages', async (request) => {
@@ -2123,7 +2216,7 @@ app.get('/chat/conversations/:conversationId/messages', async (request) => {
 
   const messagesContextMap = await resolveConversationsContextBatch(db, [
     { conversationId, itemId: conversation.item_id },
-  ]);
+  ], actorUserId);
   const messagesContext = messagesContextMap.get(conversationId) ?? null;
 
   // â”€â”€ aroundMessageId: fetch a window centered on a message â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -6254,21 +6347,36 @@ app.get('/chat/conversations/:conversationId', async (request) => {
     metadata: unknown;
     created_at: string;
     updated_at: string;
+    media_count: string;
   }>(
     `
-      SELECT id, type, title, owner_id, item_id, metadata, created_at, updated_at
-      FROM chat_conversations
-      WHERE id = $1
+      SELECT c.id, c.type, c.title, c.owner_id, c.item_id, c.metadata,
+             c.created_at, c.updated_at,
+             (
+               SELECT COUNT(*)::text
+               FROM chat_messages m
+               WHERE m.conversation_id = c.id
+                 AND m.deleted_for_everyone_at IS NULL
+                 AND m.moderation_state <> 'denied'
+                 AND (m.moderation_state <> 'quarantined' OR m.sender_user_id = $2)
+                 AND NOT EXISTS (
+                   SELECT 1 FROM chat_message_deletions cmd
+                   WHERE cmd.message_id = m.id AND cmd.user_id = $2
+                 )
+                 AND m.metadata ? 'mediaUri'
+             ) AS media_count
+      FROM chat_conversations c
+      WHERE c.id = $1
       LIMIT 1
     `,
-    [conversationId]
+    [conversationId, actorUserId]
   );
 
   const conversation = result.rows[0];
   const conversationMetadata = asObject(conversation.metadata);
   const contextMap = await resolveConversationsContextBatch(db, [
     { conversationId, itemId: conversation.item_id },
-  ]);
+  ], actorUserId);
   const memberResult = await db.query<{ user_id: string; role: string; joined_at: string }>(
     `
       SELECT user_id, role, joined_at
@@ -6314,6 +6422,11 @@ app.get('/chat/conversations/:conversationId', async (request) => {
       metadata: conversation.metadata,
       createdAt: conversation.created_at,
       updatedAt: conversation.updated_at,
+      // Server-truth media count for the info screen — applies the same
+      // visibility predicate GET .../media filters with (deleted-for-me,
+      // denied/quarantined moderation) so the count never disagrees with
+      // the gallery the viewer can actually open.
+      mediaCount: Number(conversation.media_count ?? 0),
       participantIds: memberResult.rows.map((r) => r.user_id),
       memberRoles: memberResult.rows.reduce((acc, r) => {
         acc[r.user_id] = r.role;

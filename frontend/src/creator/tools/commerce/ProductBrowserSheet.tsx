@@ -26,7 +26,7 @@ import Reanimated, {
   useAnimatedStyle,
   withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { Space, Radius, Typography, FontFamily } from '../../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
@@ -453,7 +453,7 @@ export function ProductBrowserSheet({
             style={styles.closeBtn}
             accessibilityLabel="Close product browser"
             accessibilityHint="Closes the product browser sheet"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: HitSlop.around(IconSize.lg), bottom: HitSlop.around(IconSize.lg), left: 12, right: 12 }}
           >
             <AppIcon name="close" size={IconSize.lg} color="textSecondary" opticalCenter={true} accessible={false} />
           </PressScale>

@@ -310,13 +310,13 @@ export function getCommands(navigation: CommandNavigation): Command[] {
       action: nav('MyBids'),
     },
     {
-      id: 'nav-mylistings',
-      label: 'My Listings',
-      subtitle: 'Your seller inventory',
+      id: 'nav-sellerhub',
+      label: 'Seller Hub',
+      subtitle: 'Listings, orders, payouts & auctions',
       category: 'navigation',
       icon: 'list-outline',
-      keywords: ['seller', 'my items', 'inventory'],
-      action: nav('MyListings'),
+      keywords: ['seller', 'my items', 'inventory', 'my listings', 'auctions'],
+      action: nav('SellerHub'),
     },
     {
       id: 'nav-myorders',

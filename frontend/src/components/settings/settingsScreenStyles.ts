@@ -50,7 +50,7 @@ export function createSettingsScreenStyles() {
       justifyContent: 'space-between',
     },
     balanceCardLeft: {
-      gap: 2,
+      gap: Space.xxs,
     },
     balanceCardLabel: {
       fontSize: TypographyV2.caption.size,
@@ -69,7 +69,7 @@ export function createSettingsScreenStyles() {
     walletJumpBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: Space.xs,
       paddingHorizontal: Space.sm + 2,
       paddingVertical: Space.xs + 2,
       borderRadius: Radius.full,

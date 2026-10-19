@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import type { InventorySummary } from '../../hooks/inventory/types';
 import type { InventoryScreenStyles } from './inventoryScreenStyles';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface InventorySummaryRowProps {
   summary: InventorySummary;
@@ -14,23 +15,24 @@ export interface InventorySummaryRowProps {
 
 /** Summary header — flat canvas, hairline separators. */
 export function InventorySummaryRow({ summary, valueLabel, colors, styles }: InventorySummaryRowProps) {
+  const { t } = useAppTranslation('inventory');
   return (
     <View>
       <View style={styles.summaryRow}>
-        <SummaryCell label="Items" value={String(summary.total)} colors={colors} styles={styles} />
-        <SummaryCell label="Active" value={String(summary.active)} colors={colors} styles={styles} accent={colors.successText} />
-        <SummaryCell label="Sold" value={String(summary.sold)} colors={colors} styles={styles} accent={colors.textMuted} />
-        <SummaryCell label="Paused" value={String(summary.paused)} colors={colors} styles={styles} accent={colors.warningText} />
-        <SummaryCell label="Value" value={valueLabel} colors={colors} styles={styles} accent={colors.brand} last />
+        <SummaryCell label={t('summary.items')} value={String(summary.total)} colors={colors} styles={styles} />
+        <SummaryCell label={t('summary.active')} value={String(summary.active)} colors={colors} styles={styles} accent={colors.successText} />
+        <SummaryCell label={t('summary.sold')} value={String(summary.sold)} colors={colors} styles={styles} accent={colors.textMuted} />
+        <SummaryCell label={t('summary.paused')} value={String(summary.paused)} colors={colors} styles={styles} accent={colors.warningText} />
+        <SummaryCell label={t('summary.value')} value={valueLabel} colors={colors} styles={styles} accent={colors.brand} last />
       </View>
       {/* Truthful partial label: when server totals are unreachable the
           counts above reflect the loaded page window only. */}
       {summary.isPartial ? (
         <Text
           style={[styles.summaryPartialNote, { color: colors.textMuted }]}
-          accessibilityLabel="Counts reflect loaded listings only"
+          accessibilityLabel={t('summary.partialNote')}
         >
-          Counts reflect loaded listings
+          {t('summary.partialNote')}
         </Text>
       ) : null}
     </View>

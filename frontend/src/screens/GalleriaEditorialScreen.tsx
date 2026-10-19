@@ -29,6 +29,7 @@ import {
   FlagshipHeader,
   FlagshipState } from '../components/flagship';
 import { fetchGalleriaEditorial, type GalleriaEditorial } from '../services/galleriaApi';
+import { useAppTranslation } from '../i18n/useAppTranslation';
 import { formatLongDate } from '../utils/dateFormat';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GalleriaEditorial'>;
@@ -42,6 +43,7 @@ type LoadState =
 export default function GalleriaEditorialScreen({ navigation, route }: Props) {
   const { editorialId } = route.params;
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('galleria');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [state, setState] = useState<LoadState>({ status: 'loading' });
 
@@ -69,7 +71,7 @@ export default function GalleriaEditorialScreen({ navigation, route }: Props) {
 
   const header = (
     <FlagshipHeader
-      title="Galleria"
+      title={t('detail.title')}
       onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
       showBackButton={navigation.canGoBack()}
     />
@@ -95,9 +97,9 @@ export default function GalleriaEditorialScreen({ navigation, route }: Props) {
         <FlagshipState
           variant="error"
           icon="cloud-offline-outline"
-          title="Story unavailable"
-          subtitle="We couldn't load this editorial. Check your connection and try again."
-          actionLabel="Retry"
+          title={t('editorialDetail.unavailableTitle')}
+          subtitle={t('editorialDetail.unavailableSubtitle')}
+          actionLabel={t('common:buttons.retry')}
           onAction={load}
         />
       </FlagshipScreen>
@@ -112,9 +114,9 @@ export default function GalleriaEditorialScreen({ navigation, route }: Props) {
         <FlagshipState
           variant="empty"
           icon="newspaper-outline"
-          title="This story is no longer available"
-          subtitle="It may have been removed or unpublished by our editors."
-          actionLabel="Explore the Galleria"
+          title={t('editorialDetail.missingTitle')}
+          subtitle={t('editorialDetail.missingSubtitle')}
+          actionLabel={t('editorialDetail.exploreCta')}
           onAction={() => navigation.navigate('Galleria')}
         />
       </FlagshipScreen>
@@ -138,7 +140,7 @@ export default function GalleriaEditorialScreen({ navigation, route }: Props) {
       ) : null}
 
       <Text style={styles.eyebrow} maxFontSizeMultiplier={MAX_FONT_SCALE.utility}>
-        EDITORIAL
+        {t('editorial.eyebrow')}
       </Text>
       <Text style={styles.title} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
         {editorial.title}
@@ -268,7 +270,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: TypographyV2.meta.size,
     fontFamily: FontFamily.regular,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: Space.xxs,
   },
   bodyDivider: {
     height: StyleSheet.hairlineWidth,

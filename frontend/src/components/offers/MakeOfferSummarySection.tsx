@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
+import { AppIcon } from '../common/AppIcon';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
 
 export interface MakeOfferSummarySectionProps {
@@ -19,6 +20,7 @@ export function MakeOfferSummarySection({
   total,
 }: MakeOfferSummarySectionProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
 
   return (
@@ -29,11 +31,11 @@ export function MakeOfferSummarySection({
       <View>
       <View style={styles.summarySection}>
         <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-          Summary
+          {t('offers:make.summary.title')}
         </Text>
         <View style={[styles.summaryRow, { borderBottomColor: colors.borderSubtle }]}>
           <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
-            Your offer
+            {t('offers:make.summary.yourOffer')}
           </Text>
           <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>
             {formatFromFiat(numericOfferGbp, 'GBP')}
@@ -41,9 +43,9 @@ export function MakeOfferSummarySection({
         </View>
         <View style={[styles.summaryRow, { borderBottomColor: colors.borderSubtle }]}>
           <View style={styles.summaryLabelCluster}>
-            <Ionicons name="checkmark-circle-outline" size={15} color={colors.textSecondary} />
+            <AppIcon name="checkmark-circle-outline" size="sm" color="textSecondary" accessible={false} />
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>
-              Platform charge
+              {t('offers:make.summary.platformCharge')}
             </Text>
           </View>
           <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>
@@ -52,7 +54,7 @@ export function MakeOfferSummarySection({
         </View>
         <View style={styles.totalRow}>
           <Text style={[styles.totalLabel, { color: colors.textPrimary }]}>
-            Total
+            {t('offers:make.summary.total')}
           </Text>
           <Text style={[styles.totalValue, { color: colors.brand }]}>
             {formatFromFiat(total, 'GBP')}
@@ -66,9 +68,9 @@ export function MakeOfferSummarySection({
           trust signals are decision inputs, not decoration. */}
       <View>
       <View style={styles.trustRow}>
-        <Ionicons name="checkmark-circle-outline" size={16} color={colors.successText} />
+        <AppIcon name="checkmark-circle-outline" size="sm" color="successText" accessible={false} />
         <Text style={[styles.trustText, { color: colors.textSecondary }]}>
-          Protected by ThryftVerse Buyer Protection — secure settlement and support included.
+          {t('offers:make.trust.buyerProtection')}
         </Text>
       </View>
 

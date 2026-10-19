@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import type { LookApiItem } from '../../services/looksApi';
 import { resolveLookTemplate } from '../../utils/lookTemplates';
 import { LookMasonryTile } from '../look/LookMasonryTile';
+import { Space } from '../../theme/designTokens';
 
 export interface LookExploreTileProps {
   look: LookApiItem;
