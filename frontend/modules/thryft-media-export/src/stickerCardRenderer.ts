@@ -523,10 +523,11 @@ export function drawQuizLayer(
   // for it and a box would read as the sticker being broken rather than refused.
   const artwork = getDrawingEmojiArtwork(texts.emoji);
   // The emoji a person can choose in the quiz sheet is a closed set
-  // (`QuizPicker.tsx:25`), and the artwork catalog is another closed set
-  // (`assets/creator-emoji`, 72 glyphs, Twemoji 17.0.3). Where the two do not
-  // meet this renderer cannot draw the card, and it says so through the same
-  // capability refusal every other unsupported composition gets — the one the
+  // (`QuizPicker.tsx:25`), and every glyph that set offers has artwork in the
+  // catalog the export ships - the same pinned upstream commit both renderers
+  // read. A payload carrying any other emoji, from an imported document or an
+  // older client, cannot be drawn here, and it says so through the same
+  // capability refusal every other unsupported composition gets: the one the
   // caller can route to the renderer that can.
   if (!artwork) throw new ImageExportCapabilityError('unsupported_layers', ['quiz']);
   const emojiSvg = emojiResources.get(artwork.sha256);

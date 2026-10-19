@@ -40,7 +40,8 @@ vi.mock('@shopify/react-native-skia', () => exportHarness.skia());
 
 import { jsExportImage } from '../../../../modules/thryft-media-export/src';
 import { collectImageResources, unsupportedStaticLayers } from '../../../../modules/thryft-media-export/src/imageResources';
-import { CARD, COUNTDOWN_CARD, VOTE_CARD, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { getDrawingEmojiArtwork } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, VOTE_CARD, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { imageSaveFailureCopy } from '../mediaExportService';
 import { layerTypeLabel } from '../../shared/layerUtils';
@@ -312,6 +313,16 @@ describe('a countdown states the interval as it stood when the frame was made', 
     // is a quiz with nothing to ask, and a kind with no drawing at all.
     const answer = { ...stickerLayer('quiz', 'qz_1', { question: 'Ready?', emoji: '🔥', options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }], correctOptionId: 'a' }) };
     expect(unsupportedStaticLayers([answer])).toHaveLength(0);
+    // A quiz created without touching the emoji row carries no `emoji` at all and
+    // falls back to the document's published default (`layers.ts:288`). That
+    // default has to have artwork in the catalog this export reads, or the most
+    // likely quiz a person makes would fall to the other renderer by accident.
+    const byDefault = { ...stickerLayer('quiz', 'qz_3', { question: 'Ready?', options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }], correctOptionId: 'a' }) };
+    expect(unsupportedStaticLayers([byDefault])).toHaveLength(0);
+    expect(getDrawingEmojiArtwork(QUIZ_CARD.defaultEmoji)).not.toBeNull();
+    const slider = { ...stickerLayer('emojiSlider', 'es_1', { question: 'How much?' }) };
+    expect(unsupportedStaticLayers([slider])).toHaveLength(0);
+    expect(getDrawingEmojiArtwork(EMOJISLIDER_CARD.defaultEmoji)).not.toBeNull();
     const blank = { ...stickerLayer('quiz', 'qz_2', { question: '  ', emoji: '🔥', options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }], correctOptionId: 'a' }) };
     expect(unsupportedStaticLayers([blank])).toHaveLength(1);
     expect(refusalCopyFor([blank])).toContain(layerTypeLabel('quiz'));
