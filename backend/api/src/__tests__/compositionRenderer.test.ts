@@ -1897,7 +1897,10 @@ describe('buildStickerLayerSvg — the listing sticker', () => {
     expect(svg).toContain('<clipPath id="photo"><rect width="540" height="405" rx="24.00"/></clipPath>');
     expect(svg).toContain('<g clip-path="url(#photo)">');
     expect(svg).toContain('fill="rgba(0,0,0,0.55)"');
-    expect(svg).toContain('>Wool overshirt</text>');
+    // The label on a fixed dark ground is the scrim's own ink, the same pairing
+    // the badge below it and the music chip above it use - not the theme's text
+    // colour, which is near-black in the light theme.
+    expect(svg).toContain('font-size="36" fill="#FFFFFF">Wool overshirt</text>');
     // The badge in the corner, filled with the one marketplace colour both
     // published themes publish identically, and its word in the scrim's own ink.
     expect(svg).toContain('fill="#9b0202"');

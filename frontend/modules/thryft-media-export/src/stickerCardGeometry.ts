@@ -658,7 +658,22 @@ export const PRODUCT_CARD = {
   ...CARD,
   radius: 8, // :100 -> Radius.md on the photo; overlayPill's Radius.md on the pill
   // The photo. It fills the box the sticker was placed in (`:102-103` are 100% both ways).
-  stripFill: 'rgba(0,0,0,0.55)', // :115, literal in the component
+  /* The inks for what sits on that fixed ground. `scrimTextPrimary` is what the SOLD badge on
+   * the same photograph paints with (`colors.scrimTextPrimary`) and what `mediaOverlayScrim` is
+   * paired with everywhere else in this editor; the muted line is `scrimTextTertiary`, which the
+   * component now uses for a listing that has been taken. Both are published identically for
+   * both themes (`coreTokens.generated.ts:54,104` and `:56,106`), which is the only reason a
+   * renderer may pin a colour instead of taking it from the caller's palette. The *price* stays
+   * a palette colour, because the component keeps it `overlayAccent` - brand while active,
+   * `dangerText` once sold - and this export follows the document rather than the frame's fixed
+   * chrome.
+   *
+   * The `:NN` references in this table point at `ProductLayerContent.tsx` as it was before its
+   * listing-photo inks and its availability word were changed. The names beside them -
+   * `imageOverlay`, `soldBadge`, `overlayRow` - are what to search for. */
+  stripInk: '#FFFFFF', // coreTokens.generated.ts:54,104 -> scrimTextPrimary, the same published value `CHIP_SCRIM.text` pins
+  stripMutedInk: 'rgba(255,255,255,0.60)', // :56,106 -> scrimTextTertiary
+  stripFill: 'rgba(0,0,0,0.55)', // `imageOverlay`'s own literal, 55% of black
   stripPadding: 4, // :116-117 -> Space.xs
   stripGap: 2, // :118 -> Space.xxs
   stripTextFace: 'Inter_500Medium', // :39, :43 -> overlayLabel at meta 12/16

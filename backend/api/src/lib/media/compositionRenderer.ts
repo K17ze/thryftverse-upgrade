@@ -2214,9 +2214,9 @@ export function buildStickerLayerSvg(
         const stripY = layerH - stripH;
         const strip = `<rect x="0" y="${stripY.toFixed(2)}" width="${layerW}" height="${stripH.toFixed(2)}"` +
           ` fill="rgba(0,0,0,0.55)"/>`;
-        const lines = stickerText(pad, baseline(stripY + pad, labelLine, labelSize), labelSize, STICKER_TEXT, title)
+        const lines = stickerText(pad, baseline(stripY + pad, labelLine, labelSize), labelSize, STICKER_SCRIM_TEXT, title)
           + (priceText
-            ? stickerText(pad, baseline(stripY + pad + labelLine + lineGap, labelLine, labelSize), labelSize, priceInk, priceText)
+            ? stickerText(pad, baseline(stripY + pad + labelLine + lineGap, labelLine, labelSize), labelSize, isDeleted ? STICKER_SCRIM_TEXT_TERTIARY : priceInk, priceText)
             : '');
         const badge = isSold
           ? (() => {

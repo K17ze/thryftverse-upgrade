@@ -36,12 +36,21 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
           enforceEarlyResizing
         />
         <View style={productImageStyles.imageOverlay}>
-          <Text style={o.overlayLabel} numberOfLines={1}>
+          {/* The ground under these two lines is a fixed 55% black (`:115`), not the
+           * theme's surface, so the label on it is coloured the way the SOLD badge
+           * on the same photograph is (`:50`) and the way `mediaOverlayScrim` is
+           * paired everywhere else in this editor: with the published scrim inks.
+           * `overlayLabel` is `colors.textPrimary`, which is near-black in the light
+           * theme - on a dark scrim over somebody's photograph that is the one
+           * pairing that stops the title being readable. */}
+          <Text style={[o.overlayLabel, { color: colors.scrimTextPrimary }]} numberOfLines={1}>
             {payload.snapshotTitle || 'Listing'}
           </Text>
           {payload.snapshotPriceGbp !== undefined && (
-            <Text style={[o.overlayAccent, { fontSize: TypographyV2.meta.size }, isSold && { color: colors.dangerText }]}>
-              {isSold ? 'SOLD' : `${currencySymbol}${payload.snapshotPriceGbp.toFixed(0)}`}
+            <Text style={[o.overlayAccent, { fontSize: TypographyV2.meta.size }, isSold && { color: colors.dangerText }, isDeleted && { color: colors.scrimTextTertiary }]}>
+              {/* A listing that has been taken is described as taken, on its photo as
+                * well as in the pill (`:91`): the price alone reads as an offer. */}
+              {isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : `${currencySymbol}${payload.snapshotPriceGbp.toFixed(0)}`}
             </Text>
           )}
         </View>

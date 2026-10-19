@@ -1420,11 +1420,11 @@ export function drawProductLayer(
       const textWidth = Math.max(1, cardWidth - stripPad * 2);
       const title = buildParagraph(
         PRODUCT_CARD.stripTextFace, PRODUCT_CARD.stripTextSize, PRODUCT_CARD.stripTextLineHeight,
-        palette.textPrimary, texts.title, textWidth, 'left', 1,
+        PRODUCT_CARD.stripInk, texts.title, textWidth, 'left', 1,
       );
       const price = texts.price ? buildParagraph(
         PRODUCT_CARD.stripTextFace, PRODUCT_CARD.stripTextSize, PRODUCT_CARD.stripTextLineHeight,
-        priceColour(), texts.price, textWidth, 'left', 1,
+        texts.deleted ? PRODUCT_CARD.stripMutedInk : priceColour(), texts.price, textWidth, 'left', 1,
       ) : null;
       const stripHeight = stripPad * 2 + title.getHeight()
         + (price ? PRODUCT_CARD.stripGap * unit + price.getHeight() : 0);
