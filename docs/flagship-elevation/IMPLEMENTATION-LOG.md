@@ -7108,3 +7108,93 @@ carries the counts.
 thirteen were one file in `node_modules` away, and the file had been there the
 whole campaign. Before accepting a category from a previous round's residual, ask
 what the exporter is missing in the singular.
+
+## Round 87 - a link sticker in a poster could be published but not saved, and the family table was lying about one of them
+
+**What was wrong.** `link` was on the refused list next to kinds that genuinely
+need something this module does not have. It is not one of those:
+`LinkLayerContent.tsx:12-24` composes a chain glyph, a gap, one line of text and
+a rounded background — the row `stickerChipRenderer.paintChip` already draws. The
+sticker was refused because it had never been read, and reading it found a second
+problem worth more than the first. Round 86's `CHIP_GEOMETRY` states padding 12 /
+8 and floor 80 / 100 as *the* sticker inset, cited from three components that all
+happen to write `Space.smMd` / `Space.sm`. The link pill writes
+`paddingHorizontal: Space.md` (16) and `paddingVertical: Space.smMd` (12), with
+`minWidth: 120` (`:16-20`). A shared table built from agreement between three
+sources was quietly claiming a fourth. Drawing a link pill with the shared numbers
+would have produced a frame that is not what the person composed — a
+saved-image/preview divergence exactly of the kind this campaign exists to remove.
+
+**Shipped.** The inset moved to the kind: `LINK_CHIP` carries `paddingX: 16`,
+`paddingY: 12`, `minWidth: 120` and `link-outline`, and `paintChip` now reads
+`paddingX` / `paddingY` from the specification instead of from the family table,
+with every pill passing its own. `linkChipText` reads `payload.ctaText` — the
+document stores it (`composition/layers.ts:309-314`, default `Link`, at most 40
+characters), so the export writes the words the person typed rather than a label
+it chose. `imageResources.ts` accepts a link whose call to action is non-blank
+and refuses a blank one by name; the schema allows an empty `ctaText`, so that is
+a reachable document, not a hypothetical one. The glyph reuses the round-86 face
+and table (`link-outline` 0xF3B9), and the renderer's font request asks for the
+icon face once for any frame containing a glyph pill.
+
+**Also fixed.** Three sticker test files each carried their own ~120-line copy of
+the same Skia / filesystem / font-module stand-ins — the duplication this campaign
+names everywhere else, in my own tests. `creator/export/__tests__/skiaExportHarness.ts`
+holds them once and records what the exporter asked for (rectangles with their
+fill colour, strings in draw order, paragraph styles, layout widths, registered
+faces); the hashtag, location/time tests now import it and the link test was
+written against it. Net effect in the commit: −120 and −177 lines of duplicated
+stubbing removed, +203 lines of shared harness added.
+
+**The boundary error, and what it taught.** Two, both caught before anything ran.
+My patch script first wrote `chipLayers.some((l) => l.glyph)` — a property that
+does not exist on a layer, invented from the chip tables — and `tsc` reported it.
+And the harness's method signatures first returned `unknown`, which `vi.mock`
+rejects (`Type 'unknown' is not assignable to type 'Awaitable<Partial<unknown>>'`):
+a mock factory has to hand back a shape, so the harness types each stand-in as a
+record. The larger lesson is about the shared table itself: a value is only
+family-wide while the sources say it is, and the only reason that was discovered
+here is that the fourth component was read before the fifth pill was drawn.
+
+**Verification.** `tsc --noEmit` exits 0. `vitest run src/creator/export
+thryft-media-export textTypography mediaReferences useLookVideoSave
+videoExportAdapter` → **15 files / 204 tests green**, including new
+`linkStickerExport` 7 (the chain glyph and `Shop the jacket` drawn; the wider
+inset proven against the family numbers and the label width reduced by
+`2·16 + 16 + 8` at a 1080-wide output; floor 120 honoured; the payload's own
+colours painted; the kind no longer refused; a blank CTA refused and named through
+`layerTypeLabel`; an invisible blank link not blocking an export; three glyph
+pills sharing exactly one face — no per-kind icon face invented),
+`stickerChipParity` 13 (the shared row grammar across four components, the
+*per-kind* insets asserted against `Space.smMd`/`Space.sm` for three and
+`Space.md`/`Space.smMd` for the link, four floor widths from component sources,
+four glyph names from `<Ionicons name>`, `linkChipText` including the empty case),
+and the rewritten `hashtagStickerExport` 7 and `locationTimeStickerExport` 12
+green on the shared harness. `textFaceParityContract` 12 green. Commit `4c5e44f9`
+(10 files, +485/−271); committed bytes verified equal to the staged sources, and
+the parallel lane's uncommitted `RENDER_YIELD_FRAME_BUDGET_MS` block confirmed
+absent from HEAD (0 matches) while my hunks are present (`imageResources.ts:42`,
+`index.ts:37,807-810,1105`).
+
+**Not claimed.** No device, no native build, no pixels. The server draws a link
+too (`compositionRenderer.ts:1887`), and its own text metrics are not compared
+here; preview and export are claimed to agree because both read the same published
+numbers and the same payload string, which is a construction claim, not a measured
+one. Nothing was asserted about what the app *displays* for an empty CTA.
+
+**Residual.** Ten kinds still cannot be exported, and reading their components
+sharpened why. `weather` is a pill row — `WeatherLayerContent.tsx:13-31` — but
+its glyph is an emoji **character** in `payload.emoji` drawn at
+`TypographyV2.priceList.size`, beside a two-line text block; this module has no
+colour-emoji face to draw it with (the same reason emoji ink strokes are refused
+without artwork), and a two-line pill is a second layout. `question`
+(`QuestionLayerContent.tsx:15-24`) is not a pill: a prompt line at `bodyStrong`,
+an input affordance row, and a send hint with `arrow-up` at `IconGrammar.badge`,
+all built on `createOverlayStyles(colors)` chrome. `vote`, `quiz`, `emojiSlider`,
+`countdown` are multi-row surfaces with the same chrome. `music`, `product`,
+`look`, `mention` composite an image with card chrome, which is a product
+decision before it is a drawing task. Recorded in `.flagship/gap-registry.json`.
+
+**Method note.** A refused list is a hypothesis about why each item is refused.
+Reading one more component answered two things at once: one kind that needed
+nothing new, and a bug in a table I had written the round before.
