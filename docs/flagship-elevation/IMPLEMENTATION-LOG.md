@@ -7198,3 +7198,87 @@ decision before it is a drawing task. Recorded in `.flagship/gap-registry.json`.
 **Method note.** A refused list is a hypothesis about why each item is refused.
 Reading one more component answered two things at once: one kind that needed
 nothing new, and a bug in a table I had written the round before.
+
+## Round 88 — a question card is drawn, in the colours the document is painted in
+
+Commit `1a1aa829` "Draw the question card with the colours the document is painted in" — 13 files, +805/−26.
+
+### Reference evidence used
+
+Everything below was read from this repository before a line was written.
+
+- `frontend/src/creator/studio/layers/QuestionLayerContent.tsx:12-24` — the card the interface draws: `overlayPill` at `minWidth: 180`, the prompt over `overlayBodySemibold` with `fontSize: TypographyV2.bodyStrong.size`, an `overlayInputAffordance` row holding `<Ionicons name="chatbubbles-outline" size={IconGrammar.metadata}>`, the placeholder at `TypographyV2.meta.size` over `TypographyV2.bodyStrong.fontFamily`, and `<Ionicons name="arrow-up" size={IconGrammar.badge}>` inside `overlaySendHint`.
+- `frontend/src/creator/studio/layers/layerContentShared.ts:36-153` — the chrome those names resolve to: `overlayPill` (surface, `Radius.md`, `Stroke.standard` border, `Space.sm` inset), `overlayInputAffordance` (`surfaceAlt`, `Space.sm + 2` / `Space.sm`, `gap: Space.xsSm`), `overlaySendHint` (18 × 18, `Radius.full`, `surfaceAlt`).
+- `frontend/src/theme/designTokens.ts:26-49` (`Space.sm = 8`, `Space.xsSm = 6`), `:603-613` (`Stroke.standard = 1`), `:669-671` (`IconGrammar.metadata = 16`, `IconGrammar.badge = 12`); `frontend/src/theme/typography.v2.ts:166-172` (`bodyStrong` 15/21 weight 600 semibold), `:184-191` (`meta` 12/16); `frontend/src/theme/coreTokens.generated.ts:17-31` and `:67-81` (the same six fields, published twice — dark and light).
+- `frontend/src/creator/core/projectStore/composition/layers.ts:284-290` — `QuestionLayerPayloadSchema` stores `prompt`, `placeholder`, `backgroundColor` (default `#9b0202`) **and `textColor` (default `#ffffff`)**.
+- `frontend/src/creator/surfaces/pickers/QuestionPicker.tsx:31,38,44` — six backgrounds, all offered with `textColor: TEXT_COLORS[0]`; `pickerShared.tsx:126` — `TEXT_COLORS[0] === '#ffffff'`.
+- `backend/api/src/lib/media/compositionRenderer.ts:1823-1854` — the published render's `question` case, which honours `payload.textColor` (`fg = svgSolidColor(p['textColor'], STICKER_TEXT)`), pads 8u, gaps 8u, draws the affordance at `layerW − 2·pad` and outlines the send ring with `STICKER_BORDER`. `:1359-1364` — the palette it bakes.
+- `@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json` — `chatbubbles-outline` 61976 (0xF218), `arrow-up` 61765 (0xF145).
+
+### Actual Thryftverse files changed
+
+New, in the module the house pattern reserves for geometry and for drawing:
+
+- `frontend/modules/thryft-media-export/src/stickerCardGeometry.ts` (112 lines) — `OverlayPalette` (fields named exactly as the theme names them, so a `ThemeColors` satisfies it and no mapping helper is duplicated), `CARD` (inset, corner, edge, gap — each cited to the token it comes from), `QUESTION_CARD` (the two faces, the two sizes, the affordance inset and gap, the two glyph names and sizes, the 18 point ring, the 180 point floor), `questionCardTexts`.
+- `frontend/modules/thryft-media-export/src/stickerCardRenderer.ts` (174 lines) — `drawQuestionLayer`: measures the prompt paragraph, composes the card from padding + prompt line box + gap + response row, fills and outlines the frame, draws the affordance row, the chat glyph, the placeholder in the width the two icons leave, and the send ring filled and outlined.
+
+Threaded through the export path, and the preview corrected to agree with the document:
+
+- `imageResources.ts` — a question is exportable when its prompt is not blank (`questionCardTexts`), so an empty card is refused and named instead of exported as an empty frame.
+- `src/index.ts` — registers the semibold face only for a frame containing a card; `jsExportImage` takes an optional `palette`; `case 'question'` refuses **without** a palette rather than inventing colours.
+- `mediaExportService.ts` — `ExportOptions.palette`, passed to both `jsExportImage` calls; `exportThumbnail` gained the same parameter where its own signature actually takes one.
+- `usePosterDraftExport.ts`, `useLookDraftExport.ts` — pass `{ palette: colors }` from the `useAppTheme` the screen already has.
+- `QuestionLayerContent.tsx` — the prompt is painted with `payload.textColor`, not the theme's ink.
+- `layerContentShared.ts` — `overlaySendHint` gained `Stroke.standard` / `colors.border`, the edge the published render draws.
+- Tests: `questionCardExport.test.ts` (11), `stickerCardParity.test.ts` (11); `skiaExportHarness.ts` extended — paragraph heights are now computed from the style that was set, circles are recorded, and paints record fill-versus-stroke and stroke width.
+
+### New working functionality
+
+A poster frame carrying a question box saves to the camera roll with the frame, the prompt, the response row, both icons and the ring — at the sizes the author's document describes, in the palette the screen is painted in. An empty prompt is refused with the kind named ("Question"), consistent with how a hashtag or a link is refused. A document composed in the light theme is exported in the light chrome, and its card keeps its own background and ink. The preview no longer paints black ink on a dark red card in the light theme, and the send ring is no longer invisible on a row of its own colour.
+
+### Proof
+
+- `tsc --noEmit`: exit 0.
+- `vitest run src/creator/export thryft-media-export textTypography mediaReferences useLookVideoSave videoExportAdapter textFaceParityContract` → **18 files, 238 tests, all passing** (card behaviour 11, card parity 11, chip parity 13, chips 26, rendering 20, failure copy 16, gate 20 + 12, video 25 + 11 + 30, typography 3 + 17 + 3).
+- `vitest run src/creator/poster src/creator/look src/creator/studio` → 18 files, 157 tests, passing — the two hooks that now pass a palette.
+- The first run of the card suite failed 10 of 11, and every cause was the test, not the renderer: the palette was passed where `onProgress` belongs; a paragraph-style search matched the placeholder before the glyph; layer `width`/`height` were put in the payload; a helper's default argument swallowed the explicit `undefined` the "no palette" case was testing; and one `find` read the previous frame's rectangles. Fixed as such, and the assertions they were meant to make all hold.
+- One finding is a defect, not a test bug: `QuestionPicker.tsx:31` offers `#C9A46A` and pairs it with white — 1.5:1, below any legibility threshold. `stickerCardParity.test.ts` measures every pairing and pins that one swatch so it cannot grow.
+- The commit carries only this round's work: `RENDER_YIELD_FRAME_BUDGET_MS`, the parallel lane's edit in `src/index.ts`, appears 0 times in the committed blob and 2 times in the working tree.
+- No device claim. `frontend/modules/thryft-media-export/` contains no hand-written native source, so this repository's only composition renderer is the JS one; which path a real device takes is a build-time question nothing here can answer.
+
+### Diff
+
+```
++ export const QUESTION_CARD = { ...CARD, minWidth: 180,
++   promptFace: 'Inter_600SemiBold', promptSize: 15, promptLineHeight: 21,
++   affordancePaddingX: 10, affordancePaddingY: 8, affordanceGap: 6, affordanceRadius: 8,
++   glyph: 'chatbubbles-outline', glyphSize: 16,
++   placeholderFace: 'Inter_600SemiBold', placeholderSize: 12, placeholderLineHeight: 16,
++   sendHintSize: 18, sendHintGlyph: 'arrow-up', sendHintGlyphSize: 12 } as const;
+```
+```
++   const cardHeight = Math.max(
++     paddingY * 2 * unit + promptHeight + gap * unit + affordanceHeight, boxHeight);
++   const affordanceWidth = cardWidth - CARD.paddingX * 2 * unit;
++   const placeholderWidth = affordanceWidth - affordancePadX * 2 * unit
++     - QUESTION_CARD.glyphSize * unit - QUESTION_CARD.sendHintSize * unit - gap * 2 * unit;
+```
+```
+-   onProgress?: (progress: number) => void,
++   onProgress?: (progress: number) => void,
++   palette?: OverlayPalette,
+```
+```
+-      <Text style={[o.overlayBodySemibold, { fontSize: TypographyV2.bodyStrong.size, …
++      <Text style={[o.overlayBodySemibold, { color: payload.textColor, …
+```
+```
+      overlaySendHint: {
+        width: 18, height: 18, borderRadius: Radius.full, backgroundColor: colors.surfaceAlt,
++       borderWidth: Stroke.standard,
++       borderColor: colors.border,
+```
+
+### Next direct implementation
+
+`vote` and `quiz` on this chrome: option rows at `minWidth: 60`, `flex: 1`, `maxWidth: 48%` (`VoteLayerContent.tsx:29-44`), plus its timer badge (`timer-outline`, label computed at `:14-20`) and `countdown`, whose published render formats remaining time as `Xd Yh Zm` or `HH:MM:SS` (`compositionRenderer.ts:1855-1885`). That is one multi-row card layout serving three kinds. Then the palette gap opened below — the publish path bakes the dark palette while the preview paints the live theme — because it is the same value in two places, which is what this campaign keeps fixing.
