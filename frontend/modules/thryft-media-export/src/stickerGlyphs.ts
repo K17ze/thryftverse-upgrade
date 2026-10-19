@@ -61,6 +61,10 @@ export const STICKER_GLYPH_NAMES = {
   // (`MusicLayerContent.tsx:52,72`). The published frame draws the same two
   // (`compositionRenderer.ts:2033,2042`).
   musicalNotes: 'musical-notes',
+  // The two the marketplace stickers pass to `<Ionicons name="…">`
+  // (`ProductLayerContent.tsx:86`, `LookLayerContent.tsx:16`).
+  bagHandleOutline: 'bag-handle-outline',
+  shirtOutline: 'shirt-outline',
   play: 'play',
 } as const;
 
@@ -79,6 +83,12 @@ export const STICKER_GLYPH_CODEPOINTS: Readonly<Record<string, number>> = {
   // `play-circle` at 62669 is a different glyph and is not what the component asks for.
   'musical-notes': 0xF469,
   'play': 0xF4C6,
+  // `ProductLayerContent.tsx:86` and `LookLayerContent.tsx:16` pass these names to
+  // `<Ionicons name="…">`. Read off the same shipped glyph map, at 61791 and 62849.
+  // Neither name is implied by the other: `bag-handle` at 61790 and `shirt` at 62848
+  // are the filled variants the components do not ask for.
+  'bag-handle-outline': 0xF15F,
+  'shirt-outline': 0xF581,
 };
 
 /**

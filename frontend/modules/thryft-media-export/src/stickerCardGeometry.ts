@@ -54,6 +54,19 @@ export interface OverlayPalette {
   successSubtle: string;  // :89 -> colors.successSubtle
   successBorder: string;  // :90 -> colors.successBorder
   successText: string;    // :99 -> colors.successText
+  /**
+   * The three colours a listing sticker paints with, and the reason they are
+   * optional: `palette: colors` (`usePosterDraftExport.ts:127`,
+   * `useLookDraftExport.ts:89`) hands this object the whole theme, which already
+   * carries them, and `ProductLayerContent.tsx` reaches for them directly -
+   * `colors.brand` for a price, `colors.danger` for the fill of a SOLD badge,
+   * `colors.dangerText` for the word in it. A caller that passes a theme without
+   * them is a caller that cannot paint a price, and the product renderer says so
+   * rather than inventing a brand colour of its own.
+   */
+  brand?: string;         // :69, :72, :90 -> colors.brand
+  danger?: string;        // :49 -> colors.danger
+  dangerText?: string;    // :43, :90 -> colors.dangerText
 }
 
 /** What a card layer's payload may carry. Everything else on a layer is read by the caller. */
@@ -569,4 +582,151 @@ export function musicCardTexts(payload: CardTextPayload): { title: string; artis
   if (!title) return null;
   const artist = typeof payload.artistName === 'string' ? payload.artistName.trim() : '';
   return { title, artist };
+}
+
+/**
+ * The look pill. `LookLayerContent.tsx:13-19` is the overlay pill the shared
+ * `createOverlayStyles` builds - `Space.sm` insets, `Radius.md`, a 1pt edge in
+ * `colors.border` - with a row in it: `Space.xs` between the shirt glyph and the
+ * caption, the glyph at `IconGrammar.badge`, the caption in the meta face at 12/16
+ * ellipsised at one line (`:17` names `FontFamily.medium`, and
+ * `typography.v2.ts:190` sets the meta family to the same face, so the override says
+ * nothing the base style does not already).
+ *
+ * `compositionRenderer.ts:2175-2179` draws the same construction - `pill(STICKER_SURFACE)`
+ * plus `centeredRow('shirt', 12u, caption, 12u, STICKER_TEXT, 4u)` - so on this sticker the
+ * preview, the export and the published frame agree without being coordinated. A look carries
+ * a `snapshotImageUrl` (`layers.ts:271`) that is the collection's own photo, but no renderer
+ * draws a look as an image: the component draws the pill and the frame draws the pill, so the
+ * export does not invent a third thing. It is listed in the geometry table because the export
+ * has to know the caption is not the photo, and why.
+ *
+ * A caption is optional in the document (`layers.ts:270` defaults it to empty) and its absence
+ * is drawn, not refused: the component's fallback is the phrase 'View look' (`:17`) and the
+ * published frame's is the same phrase (`:2176`).
+ */
+export const LOOK_CARD = {
+  ...CARD,
+  paddingX: 8, // layerContentShared.ts:43 -> Space.sm
+  paddingY: 8, // :44 -> Space.sm
+  gap: 4, // LookLayerContent.tsx:14 -> Space.xs, and compositionRenderer.ts:2178's 4u
+  glyphSize: 12, // :16 -> IconGrammar.badge = IconSize.micro (iconTokens.ts:51)
+  textFace: 'Inter_500Medium', // :17 -> overlayLabel (layerContentShared.ts:55) at meta 12/16
+  textSize: 12, // :56 -> TypographyV2.meta.size
+  textLineHeight: 16, // typography.v2.ts:187 -> meta.lineHeight
+  noCaption: 'View look', // LookLayerContent.tsx:17, compositionRenderer.ts:2176
+} as const;
+
+/** The caption to draw. Never absent: a look with no caption still says 'View look'. */
+export function lookCardTexts(payload: CardTextPayload): { caption: string } {
+  const caption = typeof payload.snapshotCaption === 'string' ? payload.snapshotCaption.trim() : '';
+  return { caption: caption || LOOK_CARD.noCaption };
+}
+
+/**
+ * The product sticker. `ProductLayerContent.tsx` paints one of three things, in the order it
+ * tests them, and the export draws all three:
+ *
+ * - a listing photo with a scrim strip over its bottom edge (`:22-54`, styles at `:98-119`):
+ *   the photo fills the box at `Radius.md` with no insets and no border, the strip is
+ *   `rgba(0,0,0,0.55)` with `Space.xs` insets and a `Space.xxs` gap, and it carries the title
+ *   and the price, both in the meta face at 12/16, the title in `colors.textPrimary` and the
+ *   price in `colors.brand` - or `colors.dangerText` once the listing is sold (`:43`);
+ * - a hotspot capsule (`:57-75`): a stadium-shaped pill - `Radius.full` on a bounded box is
+ *   that pill - with `Space.smMd`/`Space.sm` insets, a 7pt dot filled in `colors.textPrimary`
+ *   under a 1pt `colors.brand` edge, and the label and price `Space.sm` apart;
+ * - a pill with a bag glyph (`:78-94`): the shared overlay pill, the title in the **regular**
+ *   face because `:87` overrides `overlayLabel`'s family with `TypographyV2.body.fontFamily`
+ *   (`typography.v2.ts:164`) while keeping its 12pt size, and the price *below* it in
+ *   `overlayAccent` - the meta family at `body.size`, 15/20 - in `colors.brand`, in
+ *   `colors.dangerText` when sold and `colors.textMuted` when the listing was deleted (`:90`).
+ *
+ * The published frame draws the second and the third (`compositionRenderer.ts:2148-2172`) and
+ * never the first, because it has no image embedding for a sticker. Its price copy
+ * (`:2146`) is `£` with the amount rounded to a whole unit, which is what `productPriceText`
+ * below produces: the field is `snapshotPriceGbp` (`layers.ts:258`), and the preview renders
+ * the same amount through the reader's own currency (`ProductLayerContent.tsx:15`,
+ * `useFormattedPrice`), which the export has no way to know - so the exported frame says what
+ * the published frame says. That the two differ for a reader whose currency is not pounds is a
+ * real gap and it is named here rather than resolved by guessing a currency.
+ *
+ * A title is optional in the document (`layers.ts:254` defaults it to empty) and its absence is
+ * drawn: the component falls back to 'Listing' (`:40`, `:87`) and the frame falls back to the
+ * same word (`:2140`).
+ */
+export const PRODUCT_CARD = {
+  ...CARD,
+  radius: 8, // :100 -> Radius.md on the photo; overlayPill's Radius.md on the pill
+  // The photo. It fills the box the sticker was placed in (`:102-103` are 100% both ways).
+  stripFill: 'rgba(0,0,0,0.55)', // :115, literal in the component
+  stripPadding: 4, // :116-117 -> Space.xs
+  stripGap: 2, // :118 -> Space.xxs
+  stripTextFace: 'Inter_500Medium', // :39, :43 -> overlayLabel at meta 12/16
+  stripTextSize: 12,
+  stripTextLineHeight: 16,
+  soldBadgeRadius: 4, // :124 -> Radius.sm
+  soldBadgeInset: 8, // :122-123 -> Space.sm from the top and right edges of the photo
+  soldBadgePaddingX: 8, // :125 -> Space.sm
+  soldBadgePaddingY: 2, // :126 -> Space.xxs
+  // The hotspot capsule.
+  hotspotPaddingX: 12, // :60 -> Space.smMd, overriding overlayPill's Space.sm
+  hotspotPaddingY: 8, // :60 -> Space.sm
+  hotspotGap: 8, // :60 -> Space.sm, and compositionRenderer.ts:2152's 8u
+  dotDiameter: 7, // :65 -> a 7x7 view at Radius.full
+  hotspotTextFace: 'Inter_500Medium', // :66, :70 -> overlayLabel at meta 12/16
+  hotspotTextSize: 12,
+  hotspotTextLineHeight: 16,
+  // The pill.
+  pillPaddingX: 8, // layerContentShared.ts:43
+  pillPaddingY: 8, // :44
+  pillRowGap: 4, // :51 -> overlayRow gap Space.xs
+  glyphSize: 12, // ProductLayerContent.tsx:86 -> IconGrammar.badge
+  titleFace: 'Inter_400Regular', // :87 -> body.fontFamily (typography.v2.ts:164), size kept at meta 12
+  titleSize: 12,
+  titleLineHeight: 16,
+  priceFace: 'Inter_500Medium', // layerContentShared.ts:70 -> overlayAccent keeps the meta family
+  priceSize: 15, // :71 -> TypographyV2.body.size
+  priceLineHeight: 20, // typography.v2.ts:161 -> body.lineHeight
+  // The words. Both renderers say these, in the same order (`:44`, `:91` and
+  // compositionRenderer.ts:2146).
+  soldWord: 'SOLD',
+  unavailableWord: 'UNAVAILABLE',
+  noTitle: 'Listing',
+  priceSymbol: '£', // compositionRenderer.ts:2146; the payload's unit is GBP (layers.ts:258)
+} as const;
+
+/**
+ * The price line a product sticker carries, or the empty string when it carries none. The
+ * word replaces the amount when the listing is sold or deleted, which is what both renderers
+ * do, and a listing with no amount shows neither - the amount check comes first in the
+ * component (`:42`, `:89`) and in the frame (`:2145`), and a sold listing with no amount is
+ * still a price nobody can see.
+ */
+export function productPriceText(payload: CardTextPayload): string {
+  const amount = typeof payload.snapshotPriceGbp === 'number' && Number.isFinite(payload.snapshotPriceGbp)
+    ? payload.snapshotPriceGbp
+    : undefined;
+  if (amount === undefined) return '';
+  if (payload.availability === 'sold') return PRODUCT_CARD.soldWord;
+  if (payload.availability === 'deleted') return PRODUCT_CARD.unavailableWord;
+  return `${PRODUCT_CARD.priceSymbol}${amount.toFixed(0)}`;
+}
+
+/** What the product renderer has to draw, resolved once so the three shapes agree on it. */
+export function productCardTexts(payload: CardTextPayload): {
+  title: string;
+  price: string;
+  sold: boolean;
+  deleted: boolean;
+  hotspot: string;
+} {
+  const title = typeof payload.snapshotTitle === 'string' ? payload.snapshotTitle.trim() : '';
+  const hotspot = typeof payload.hotspotLabel === 'string' ? payload.hotspotLabel.trim() : '';
+  return {
+    title: title || PRODUCT_CARD.noTitle,
+    price: productPriceText(payload),
+    sold: payload.availability === 'sold',
+    deleted: payload.availability === 'deleted',
+    hotspot,
+  };
 }

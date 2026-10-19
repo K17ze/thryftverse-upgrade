@@ -38,8 +38,8 @@ import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
 import { drawHashtagLayer, drawLocationLayer, drawTimeLayer, drawLinkLayer } from './stickerChipRenderer';
 import { CHIP_GEOMETRY } from './stickerChipGeometry';
-import { drawCountdownLayer, drawEmojiSliderLayer, drawMentionLayer, drawMusicLayer, drawQuestionLayer, drawQuizLayer, drawVoteLayer, drawWeatherLayer } from './stickerCardRenderer';
-import { COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, MUSIC_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, type OverlayPalette } from './stickerCardGeometry';
+import { drawCountdownLayer, drawEmojiSliderLayer, drawLookLayer, drawMentionLayer, drawMusicLayer, drawProductLayer, drawQuestionLayer, drawQuizLayer, drawVoteLayer, drawWeatherLayer } from './stickerCardRenderer';
+import { COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, type OverlayPalette } from './stickerCardGeometry';
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE } from './stickerGlyphs';
 import { writeImageArtifact } from './writeImageArtifact';
 import type {
@@ -838,6 +838,22 @@ async function loadTextStyleTypefaces(
     stylesNeeded.add(MUSIC_CARD.textFace);
     stylesNeeded.add(STICKER_GLYPH_FACE);
   }
+  /* A look pill is the caption face plus the shirt glyph, and `compositionRenderer.ts:2178`
+   * reaches for the same glyph in the same family. */
+  if (layers.some((l) => l.type === 'look' && !l.hidden && l.opacity > 0)) {
+    stylesNeeded.add(LOOK_CARD.textFace);
+    stylesNeeded.add(STICKER_GLYPH_FACE);
+  }
+  /* A listing sticker is drawn in one of three shapes and the shape is decided by what the
+   * payload carries, which the export only knows once the frame's images have been read. The
+   * safe declaration is all three sets of faces: a face this renderer never reaches for costs
+   * one load, and a face it reaches for without being loaded loses the whole frame. */
+  if (layers.some((l) => l.type === 'product' && !l.hidden && l.opacity > 0)) {
+    stylesNeeded.add(PRODUCT_CARD.stripTextFace);
+    stylesNeeded.add(PRODUCT_CARD.titleFace);
+    stylesNeeded.add(PRODUCT_CARD.priceFace);
+    stylesNeeded.add(STICKER_GLYPH_FACE);
+  }
   try {
     for (const style of stylesNeeded) {
       const loadModule = TEXT_FONT_MODULES[style] ?? ICON_FONT_MODULES[style];
@@ -1152,6 +1168,20 @@ export async function jsExportImage(
           // image in the frame; the renderer is handed the decoded one.
           drawMusicLayer(canvas, layer, canvasW, canvasH, typefaces,
             images.get(`artwork:${layer.id}`) ?? null);
+          break;
+        case 'look':
+          drawLookLayer(canvas, layer, canvasW, canvasH, typefaces,
+            requireOverlayPalette(palette, 'a look pill'));
+          break;
+        case 'product':
+          // The listing photo is the author's own upload and it fills the sticker,
+          // so it is collected and decoded with the frame's other images and handed
+          // over like the album cover is. Without one the renderer draws whichever
+          // of the other two shapes the payload describes, which is what the
+          // component does.
+          drawProductLayer(canvas, layer, canvasW, canvasH, typefaces,
+            requireOverlayPalette(palette, 'a listing sticker'),
+            images.get(`media:${layer.id}`) ?? null);
           break;
         case 'question':
           drawQuestionLayer(canvas, layer, canvasW, canvasH, typefaces,

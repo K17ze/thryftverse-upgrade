@@ -41,7 +41,7 @@ vi.mock('@shopify/react-native-skia', () => exportHarness.skia());
 import { jsExportImage } from '../../../../modules/thryft-media-export/src';
 import { collectImageResources, unsupportedStaticLayers } from '../../../../modules/thryft-media-export/src/imageResources';
 import { getDrawingEmojiArtwork } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, MUSIC_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, musicCardTexts, weatherCardTexts, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, lookCardTexts, musicCardTexts, productPriceText, weatherCardTexts, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { CHIP_SCRIM } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
 import { STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { imageSaveFailureCopy } from '../mediaExportService';
@@ -60,6 +60,10 @@ function publishedTheme(index: 0 | 1): OverlayPalette {
     surface: pick('surface'), surfaceAlt: pick('surfaceAlt'), border: pick('border'),
     textPrimary: pick('textPrimary'), textSecondary: pick('textSecondary'), textMuted: pick('textMuted'),
     success: pick('success'), successSubtle: pick('successSubtle'), successBorder: pick('successBorder'), successText: pick('successText'),
+    // A listing sticker prices itself in brand, marks a sold one in dangerText and fills the
+    // SOLD badge with danger. All three are published for both themes, so the test takes them
+    // from the generated tokens rather than inventing them here.
+    brand: pick('brand'), danger: pick('danger'), dangerText: pick('dangerText'),
   };
 }
 const DARK = publishedTheme(0);
@@ -465,5 +469,118 @@ describe('a music sticker is framed with the cover the document carries', () => 
     expect(state.texts).not.toContain(stickerGlyphCharacter(STICKER_GLYPH_NAMES.musicalNotes) as string);
     expect(state.texts).toContain('Slow Burn');
     expect(state.texts).toContain(stickerGlyphCharacter(STICKER_GLYPH_NAMES.play) as string);
+  });
+});
+
+/**
+ * The two marketplace stickers. These were the last kinds in the composer that the published
+ * render drew and the device export refused, so a poster with a listing in it saved without the
+ * listing. `ProductLayerContent.tsx` paints one of three things depending on what the payload
+ * carries and the export draws all three; `LookLayerContent.tsx` paints a pill and the export
+ * draws that pill, which is also what `compositionRenderer.ts:2175-2179` draws.
+ */
+describe('the marketplace stickers are drawn instead of sent to the other renderer', () => {
+  const LISTING = { listingId: 'lst_1', snapshotTitle: 'Wool overshirt', snapshotPriceGbp: 85 };
+  const photoListing = () => ({ ...stickerLayer('product', 'pd_a',
+    { ...LISTING, snapshotImageUrl: 'file:///listing.jpg' }) });
+  const plainListing = () => ({ ...stickerLayer('product', 'pd_b', { ...LISTING }) });
+  const hotspotListing = () => ({ ...stickerLayer('product', 'pd_c',
+    { listingId: 'lst_1', snapshotPriceGbp: 85, hotspotLabel: 'the collar' }) });
+  const look = (caption = 'Autumn fits') => ({ ...stickerLayer('look', 'lk_1',
+    { lookId: 'lk_1', snapshotCaption: caption }) });
+
+  it('collects a listing photo as an image, and not one a look will never paint', () => {
+    const layers = [photoListing()];
+    expect(unsupportedStaticLayers(layers)).toHaveLength(0);
+    expect(collectImageResources(posterDocument(layers) as never, layers as never)
+      .filter((r) => r.key === 'media:pd_a'))
+      .toEqual([{ key: 'media:pd_a', role: 'media', uri: 'file:///listing.jpg' }]);
+    // A look carries the collection's own photo in its payload, but no renderer paints a look
+    // as an image, so the export does not fetch it. The sticker is still not refused.
+    const looks = [{ ...look(), payload: { lookId: 'lk_1', snapshotCaption: 'x', snapshotImageUrl: 'file:///c.jpg' } }];
+    expect(unsupportedStaticLayers(looks)).toHaveLength(0);
+    expect(collectImageResources(posterDocument(looks) as never, looks as never)
+      .filter((r) => r.role === 'media')).toEqual([]);
+    // The words, before the pixels: the amount is tested first in the component and in the
+    // frame, so a listing with no amount paints neither a price nor the word that replaces it.
+    expect(productPriceText({ ...LISTING, availability: 'active' })).toBe('£85');
+    expect(productPriceText({ ...LISTING, availability: 'sold' })).toBe(PRODUCT_CARD.soldWord);
+    expect(productPriceText({ listingId: 'l', availability: 'deleted' })).toBe('');
+    expect(lookCardTexts({ snapshotCaption: '   ' }).caption).toBe(LOOK_CARD.noCaption);
+  });
+
+  it('paints the listing photo with the scrim strip over its bottom edge', async () => {
+    const sold = [{ ...photoListing(), payload: { ...LISTING, snapshotImageUrl: 'file:///listing.jpg', availability: 'sold' } }];
+    await render(sold, DARK);
+    // The photo is the sticker: the component rounds it itself and gives it the whole box, so
+    // this shape draws no surface and no edge.
+    expect(state.rrects.some((r) => r.fill === DARK.surface)).toBe(false);
+    const strip = findRRect('the listing strip', (r) => r.fill === PRODUCT_CARD.stripFill);
+    expect(strip.rect.width).toBeGreaterThan(0);
+    expect(state.texts).toContain('Wool overshirt');
+    expect(state.texts).toContain(PRODUCT_CARD.soldWord);
+    // Both at once, as `:43-45` and `:48-52` do it: the word where the price was and the
+    // badge in the corner, filled with the theme's danger.
+    findRRect('the SOLD badge', (r) => r.fill === DARK.danger
+      && r.rect.width! > 0 && r.rect.height! > 0);
+    expect(state.texts).not.toContain(stickerGlyphCharacter(STICKER_GLYPH_NAMES.bagHandleOutline) as string);
+    expect(state.fontRegister).toContain(PRODUCT_CARD.stripTextFace);
+  });
+
+  it('paints the pill with the bag glyph, the title and the price under them', async () => {
+    const layers = [plainListing()];
+    expect(unsupportedStaticLayers(layers)).toHaveLength(0);
+    expect(refusalCopyFor(layers)).toBeNull();
+    await render(layers, DARK);
+    expect(state.texts).toContain('Wool overshirt');
+    expect(state.texts).toContain('£85');
+    expect(state.texts).toContain(stickerGlyphCharacter(STICKER_GLYPH_NAMES.bagHandleOutline) as string);
+    // `:87` sets the title in the regular face while keeping the label role's 12pt, and the
+    // price below it is `overlayAccent` at its own 15/20. A renderer that used one face for
+    // both would not match the preview it is exporting.
+    styleFor('the listing title', PRODUCT_CARD.titleFace, PRODUCT_CARD.titleSize);
+    styleFor('the listing price', PRODUCT_CARD.priceFace, PRODUCT_CARD.priceSize);
+    // A listing whose title was never written is still a listing: the component falls back to
+    // the word 'Listing' (`:87`) and the published frame falls back to the same word
+    // (`compositionRenderer.ts:2140`), so the export does too.
+    const untitled = [{ ...plainListing(), payload: { listingId: 'lst_2', snapshotPriceGbp: 12 } }];
+    expect(unsupportedStaticLayers(untitled)).toHaveLength(0);
+    await render(untitled, DARK);
+    expect(state.texts).toContain('Listing');
+  });
+
+  it('prices a deleted listing in muted ink and a hotspot in the theme’s own brand', async () => {
+    const deleted = [{ ...plainListing(), payload: { listingId: 'lst_1', snapshotTitle: 'Long gone', snapshotPriceGbp: 30, availability: 'deleted' } }];
+    await render(deleted, DARK);
+    expect(state.texts).toContain('Long gone');
+    expect(state.texts).toContain(PRODUCT_CARD.unavailableWord);
+  });
+
+  it('draws the hotspot dot in the theme’s brand edge and no price once sold', async () => {
+    const layers = [hotspotListing()];
+    expect(unsupportedStaticLayers(layers)).toHaveLength(0);
+    await render(layers, DARK);
+    expect(state.texts).toContain('the collar');
+    expect(state.texts).toContain('£85');
+    // A hotspot carries no title at all (`:66`): the word 'Listing' is the fallback the photo
+    // and the pill use, and it has no place in this shape.
+    const dot = state.circles.find((c) => c.fill === DARK.textPrimary
+      && Math.abs(c.r - PRODUCT_CARD.dotDiameter * UNIT / 2) < 1e-6);
+    expect(dot).toBeTruthy();
+    const brandEdge = state.circles.find((c) => c.style === 'stroke' && c.fill === DARK.brand);
+    expect(brandEdge).toBeTruthy();
+    // The pill glyph belongs to the third shape only; a hotspot has a dot in it instead.
+    expect(state.texts).not.toContain(stickerGlyphCharacter(STICKER_GLYPH_NAMES.bagHandleOutline) as string);
+  });
+
+  it('shows no price at all on a sold hotspot, where the other two shapes show SOLD', async () => {
+    const sold = [{ ...hotspotListing(), payload: { listingId: 'lst_1', hotspotLabel: 'the collar', snapshotPriceGbp: 85, availability: 'sold' } }];
+    expect(unsupportedStaticLayers(sold)).toHaveLength(0);
+    await render(sold, DARK);
+    expect(state.texts).toContain('the collar');
+    // `ProductLayerContent.tsx:69` gates a hotspot's price on `!isSold`. The photo and the
+    // pill replace the amount with SOLD; this shape has nothing to replace it with.
+    expect(state.texts).not.toContain(PRODUCT_CARD.soldWord);
+    expect(state.texts).not.toContain('£85');
   });
 });

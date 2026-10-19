@@ -17,14 +17,14 @@ import { coverSrcRect } from './imageFitGeometry';
 import { getDrawingEmojiArtwork, emojiArtworkBounds } from './drawingEmojiArtwork';
 import { ImageExportCapabilityError } from './imageResources';
 import { CHIP_SCRIM } from './stickerChipGeometry';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, MUSIC_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
-  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, mentionCardTexts, musicCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
+  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, lookCardTexts, mentionCardTexts, musicCardTexts, productCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
   weatherCardTexts,
   type CardTextPayload, type OverlayPalette } from './stickerCardGeometry';
 import { STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, stickerGlyphCharacter } from './stickerGlyphs';
 
-export { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, MUSIC_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
-  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, mentionCardTexts, musicCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
+export { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
+  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, lookCardTexts, mentionCardTexts, musicCardTexts, productCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
   weatherCardTexts } from './stickerCardGeometry';
 export type { OverlayPalette, CardTextPayload } from './stickerCardGeometry';
 
@@ -1184,6 +1184,371 @@ export function drawMusicLayer(
     tilePaint.dispose();
     playPaint.dispose();
     imagePaint.dispose();
+    ink.dispose();
+    provider.dispose();
+    for (const paragraph of paragraphs) paragraph.dispose();
+  }
+}
+
+/**
+ * The look pill: a shirt glyph and a caption inside the overlay pill the component builds for
+ * itself (`LOOK_CARD` documents `LookLayerContent.tsx:13-19`). Like the mention pill this is
+ * the theme's surface, edge and ink - a look carries no colours of its own - and like the
+ * mention it is sized around its content and never below the box it was placed in.
+ *
+ * The row is laid out left to right inside the pill, which is what the component does, and the
+ * row is centred in the card, which is what `overlayPill`'s `justifyContent: center` does. The
+ * caption is ellipsised at one line because the component's `numberOfLines: 1` ellipsises it,
+ * and it is laid out against the width the placed box leaves after the glyph and the gap, so a
+ * caption too long for the box it was placed in is cut the way the preview cuts it rather than
+ * pushing the pill off the frame.
+ */
+export function drawLookLayer(
+  canvas: SkCanvas,
+  layer: CardRenderLayer,
+  canvasWidth: number,
+  canvasHeight: number,
+  typefaces: Map<string, SkTypeface>,
+  palette: OverlayPalette,
+): void {
+  const texts = lookCardTexts(layer.payload);
+  if (layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
+  const face = typefaces.get(LOOK_CARD.textFace);
+  const glyphFace = typefaces.get(STICKER_GLYPH_FACE);
+  if (!face) throw new Error('The look caption face is not ready for export.');
+  if (!glyphFace) throw new Error('The sticker icon face is not ready for export.');
+  const shirt = stickerGlyphCharacter(STICKER_GLYPH_NAMES.shirtOutline);
+  if (!shirt) throw new Error(`The ${STICKER_GLYPH_NAMES.shirtOutline} icon is not available for export.`);
+
+  const unit = canvasWidth / TEXT_REFERENCE_WIDTH * layer.scale;
+  const provider = Skia.TypefaceFontProvider.Make();
+  provider.registerFont(face, LOOK_CARD.textFace);
+  provider.registerFont(glyphFace, STICKER_GLYPH_FACE);
+
+  const boxWidth = layer.width * canvasWidth * layer.scale;
+  const boxHeight = layer.height * canvasHeight * layer.scale;
+  const cx = layer.x * canvasWidth;
+  const cy = layer.y * canvasHeight;
+  const paddingX = LOOK_CARD.paddingX * unit;
+  const paddingY = LOOK_CARD.paddingY * unit;
+  const glyphBox = LOOK_CARD.glyphSize * unit;
+  const gap = LOOK_CARD.gap * unit;
+
+  const paragraphs: SkParagraph[] = [];
+  const buildParagraph = (
+    family: string, size: number, lineHeight: number, color: string, text: string,
+    width: number, align: 'left' | 'center', maxLines?: number,
+  ): SkParagraph => buildCardParagraph(
+    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, 0, maxLines,
+  );
+
+  const caption = buildParagraph(
+    LOOK_CARD.textFace, LOOK_CARD.textSize, LOOK_CARD.textLineHeight, palette.textPrimary,
+    texts.caption, Math.max(1, boxWidth - paddingX * 2 - glyphBox - gap), 'left', 1,
+  );
+  const glyph = buildParagraph(
+    STICKER_GLYPH_FACE, LOOK_CARD.glyphSize, LOOK_CARD.glyphSize, palette.textPrimary,
+    shirt as string, glyphBox, 'center',
+  );
+
+  const contentWidth = glyphBox + gap + caption.getMaxWidth();
+  const cardWidth = Math.max(contentWidth + paddingX * 2, boxWidth);
+  const cardHeight = Math.max(caption.getHeight() + paddingY * 2, boxHeight);
+  const x = cx - cardWidth / 2;
+  const y = cy - cardHeight / 2;
+  const rowX = x + (cardWidth - contentWidth) / 2;
+
+  const fill = Skia.Paint();
+  fill.setAntiAlias(true);
+  fill.setColor(Skia.Color(palette.surface));
+  const outline = Skia.Paint();
+  outline.setAntiAlias(true);
+  outline.setStyle(PaintStyle.Stroke);
+  outline.setStrokeWidth(LOOK_CARD.borderWidth * unit);
+  outline.setColor(Skia.Color(palette.border));
+  const ink = Skia.Paint();
+  ink.setAlphaf(layer.opacity * layerAlpha(layer.payload));
+  ink.setBlendMode(BlendMode.SrcOver);
+
+  canvas.save();
+  if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
+  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  canvas.saveLayer(ink);
+  try {
+    const frame = { rect: { x, y, width: cardWidth, height: cardHeight },
+      rx: LOOK_CARD.radius * unit, ry: LOOK_CARD.radius * unit };
+    canvas.drawRRect(frame, fill);
+    canvas.drawRRect(frame, outline);
+    glyph.paint(canvas, rowX, cy - glyph.getHeight() / 2);
+    caption.paint(canvas, rowX + glyphBox + gap, cy - caption.getHeight() / 2);
+  } finally {
+    canvas.restore();
+    canvas.restore();
+    fill.dispose();
+    outline.dispose();
+    ink.dispose();
+    provider.dispose();
+    for (const paragraph of paragraphs) paragraph.dispose();
+  }
+}
+
+/**
+ * The product sticker, in whichever of its three shapes the payload describes.
+ * `PRODUCT_CARD` documents `ProductLayerContent.tsx`, and this function follows the component's
+ * own tests in its own order: a listing photo when the document carries one, a hotspot capsule
+ * when the payload names a hotspot, otherwise the pill.
+ *
+ * The photo fills the box the sticker was placed in, cropped by the same function a photo layer
+ * is cropped by and clipped to its own corners, because the component gives it 100% of the box
+ * in both directions (`:102-103`) and rounds it with `Radius.md`. Over its bottom edge is the
+ * scrim strip the component paints there: a title, and the price or the word that replaces it,
+ * both ellipsised at one line as `numberOfLines: 1` ellipsises them. A sold listing gets the
+ * badge at the top-right corner, sized from the word inside it. Nothing about this shape is a
+ * frame around the photo - the photo *is* the frame - which is why it has no surface fill and
+ * no edge.
+ *
+ * The two remaining shapes are pills and are sized the way the mention and look pills are:
+ * around their content, never below the box they were placed in. The hotspot's stadium radius
+ * is `Radius.full` clamped to the box, which is what a 999 radius does to a bounded view. The
+ * price is the colour the component uses for it - brand normally, danger once sold, muted once
+ * deleted - and those are theme values, so a caller that does not pass them gets a refusal
+ * rather than a colour this module made up.
+ */
+export function drawProductLayer(
+  canvas: SkCanvas,
+  layer: CardRenderLayer,
+  canvasWidth: number,
+  canvasHeight: number,
+  typefaces: Map<string, SkTypeface>,
+  palette: OverlayPalette,
+  snapshot: SkImage | null,
+): void {
+  const texts = productCardTexts(layer.payload);
+  if (layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
+
+  const snapshotUri = typeof layer.payload.snapshotImageUrl === 'string' && layer.payload.snapshotImageUrl.length > 0
+    ? layer.payload.snapshotImageUrl
+    : '';
+  const photo = Boolean(snapshot && snapshotUri);
+  // The component's own order: photo, then hotspot, then pill (`:19-22`, `:57`).
+  const hotspot = !photo && texts.hotspot.length > 0;
+
+  const unit = canvasWidth / TEXT_REFERENCE_WIDTH * layer.scale;
+  const boxWidth = layer.width * canvasWidth * layer.scale;
+  const boxHeight = layer.height * canvasHeight * layer.scale;
+  const cx = layer.x * canvasWidth;
+  const cy = layer.y * canvasHeight;
+
+  const themeColour = (value: string | undefined, what: string): string => {
+    if (!value) throw new Error(`The ${what} colour is not available for export.`);
+    return value;
+  };
+  /* Called only where a price is actually painted. A listing with no amount asks for no
+   * colour: the component tests the amount before the availability (`:42`, `:89`) and the
+   * frame does the same (`compositionRenderer.ts:2145`), so a price nobody can read paints
+   * nothing and needs no brand. */
+  const priceColour = (): string => texts.sold
+    ? themeColour(palette.dangerText, 'sold listing price')
+    : themeColour(palette.brand, 'listing price');
+
+  const provider = Skia.TypefaceFontProvider.Make();
+  const register = (family: string): void => {
+    const face = typefaces.get(family);
+    if (!face) throw new Error(`The ${family} face is not ready for export.`);
+    provider.registerFont(face, family);
+  };
+  const glyphName = STICKER_GLYPH_NAMES.bagHandleOutline;
+  let bag: string | null = null;
+  const faces = photo
+    ? [PRODUCT_CARD.stripTextFace]
+    : hotspot
+      ? [PRODUCT_CARD.hotspotTextFace]
+      : [PRODUCT_CARD.titleFace, PRODUCT_CARD.priceFace];
+  for (const family of faces) register(family);
+  if (!photo) {
+    const glyphFace = typefaces.get(STICKER_GLYPH_FACE);
+    if (!glyphFace) throw new Error('The sticker icon face is not ready for export.');
+    provider.registerFont(glyphFace, STICKER_GLYPH_FACE);
+    if (!hotspot) {
+      bag = stickerGlyphCharacter(glyphName);
+      if (!bag) throw new Error(`The ${glyphName} icon is not available for export.`);
+    }
+  }
+
+  const paragraphs: SkParagraph[] = [];
+  const buildParagraph = (
+    family: string, size: number, lineHeight: number, color: string, text: string,
+    width: number, align: 'left' | 'center', maxLines?: number,
+  ): SkParagraph => buildCardParagraph(
+    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, 0, maxLines,
+  );
+
+  let cardWidth = boxWidth;
+  let cardHeight = boxHeight;
+  let x = cx - cardWidth / 2;
+  let y = cy - cardHeight / 2;
+
+  const fill = Skia.Paint();
+  fill.setAntiAlias(true);
+  fill.setColor(Skia.Color(palette.surface));
+  const outline = Skia.Paint();
+  outline.setAntiAlias(true);
+  outline.setStyle(PaintStyle.Stroke);
+  outline.setStrokeWidth(PRODUCT_CARD.borderWidth * unit);
+  outline.setColor(Skia.Color(palette.border));
+  const ink = Skia.Paint();
+  ink.setAlphaf(layer.opacity * layerAlpha(layer.payload));
+  ink.setBlendMode(BlendMode.SrcOver);
+
+  canvas.save();
+  if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
+  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  canvas.saveLayer(ink);
+  try {
+    if (photo && snapshot) {
+      /* The listing photo. No surface, no edge: the component rounds the photo itself and the
+       * image is the whole of the sticker. */
+      const imagePaint = Skia.Paint();
+      imagePaint.setAntiAlias(true);
+      canvas.save();
+      canvas.clipRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
+        rx: PRODUCT_CARD.radius * unit, ry: PRODUCT_CARD.radius * unit }, ClipOp.Intersect, true);
+      canvas.drawImageRect(snapshot, coverSrcRect(snapshot.width(), snapshot.height(), cardWidth, cardHeight),
+        { x, y, width: cardWidth, height: cardHeight }, imagePaint);
+
+      const stripPad = PRODUCT_CARD.stripPadding * unit;
+      const textWidth = Math.max(1, cardWidth - stripPad * 2);
+      const title = buildParagraph(
+        PRODUCT_CARD.stripTextFace, PRODUCT_CARD.stripTextSize, PRODUCT_CARD.stripTextLineHeight,
+        palette.textPrimary, texts.title, textWidth, 'left', 1,
+      );
+      const price = texts.price ? buildParagraph(
+        PRODUCT_CARD.stripTextFace, PRODUCT_CARD.stripTextSize, PRODUCT_CARD.stripTextLineHeight,
+        priceColour(), texts.price, textWidth, 'left', 1,
+      ) : null;
+      const stripHeight = stripPad * 2 + title.getHeight()
+        + (price ? PRODUCT_CARD.stripGap * unit + price.getHeight() : 0);
+      const stripY = y + cardHeight - stripHeight;
+      const strip = Skia.Paint();
+      strip.setAntiAlias(true);
+      strip.setColor(Skia.Color(PRODUCT_CARD.stripFill));
+      canvas.drawRRect({ rect: { x, y: stripY, width: cardWidth, height: stripHeight },
+        rx: PRODUCT_CARD.radius * unit, ry: PRODUCT_CARD.radius * unit }, strip);
+      title.paint(canvas, x + stripPad, stripY + stripPad);
+      if (price) price.paint(canvas, x + stripPad, stripY + stripPad + title.getHeight() + PRODUCT_CARD.stripGap * unit);
+      strip.dispose();
+
+      if (texts.sold) {
+        const sold = buildParagraph(
+          PRODUCT_CARD.stripTextFace, PRODUCT_CARD.stripTextSize, PRODUCT_CARD.stripTextLineHeight,
+          CHIP_SCRIM.text, PRODUCT_CARD.soldWord, cardWidth, 'center',
+        );
+        const badgePadX = PRODUCT_CARD.soldBadgePaddingX * unit;
+        const badgePadY = PRODUCT_CARD.soldBadgePaddingY * unit;
+        const badgeWidth = sold.getMaxWidth() + badgePadX * 2;
+        const badgeHeight = sold.getHeight() + badgePadY * 2;
+        const badgeX = x + cardWidth - badgeWidth - PRODUCT_CARD.soldBadgeInset * unit;
+        const badgeY = y + PRODUCT_CARD.soldBadgeInset * unit;
+        const badge = Skia.Paint();
+        badge.setAntiAlias(true);
+        badge.setColor(Skia.Color(themeColour(palette.danger, 'SOLD badge')));
+        canvas.drawRRect({ rect: { x: badgeX, y: badgeY, width: badgeWidth, height: badgeHeight },
+          rx: PRODUCT_CARD.soldBadgeRadius * unit, ry: PRODUCT_CARD.soldBadgeRadius * unit }, badge);
+        sold.paint(canvas, badgeX + badgePadX, badgeY + badgePadY);
+        badge.dispose();
+      }
+      canvas.restore();
+      imagePaint.dispose();
+    } else if (hotspot) {
+      const paddingX = PRODUCT_CARD.hotspotPaddingX * unit;
+      const paddingY = PRODUCT_CARD.hotspotPaddingY * unit;
+      const gap = PRODUCT_CARD.hotspotGap * unit;
+      const dotBox = PRODUCT_CARD.dotDiameter * unit;
+      /* A sold hotspot shows no price at all: `:69` gates the price on `!isSold`, so the word
+       * that stands in for the amount on the other two shapes is not drawn here. */
+      const price = texts.price && !texts.sold
+        ? buildParagraph(PRODUCT_CARD.hotspotTextFace, PRODUCT_CARD.hotspotTextSize,
+          PRODUCT_CARD.hotspotTextLineHeight, priceColour(), texts.price, boxWidth, 'left', 1)
+        : null;
+      // `hotspotLabel` has `flex: 1` (`:66`): it takes what the dot and the price leave.
+      const label = buildParagraph(
+        PRODUCT_CARD.hotspotTextFace, PRODUCT_CARD.hotspotTextSize, PRODUCT_CARD.hotspotTextLineHeight,
+        palette.textPrimary, texts.hotspot,
+        Math.max(1, boxWidth - paddingX * 2 - dotBox - gap - (price ? gap + price.getMaxWidth() : 0)), 'left', 1,
+      );
+      const contentWidth = dotBox + gap + label.getMaxWidth() + (price ? gap + price.getMaxWidth() : 0);
+      const contentHeight = Math.max(dotBox, label.getHeight(), price?.getHeight() ?? 0);
+      cardWidth = Math.max(contentWidth + paddingX * 2, boxWidth);
+      cardHeight = Math.max(contentHeight + paddingY * 2, boxHeight);
+      x = cx - cardWidth / 2;
+      y = cy - cardHeight / 2;
+      const radius = Math.min(cardWidth, cardHeight) / 2;
+      const groupX = x + (cardWidth - contentWidth) / 2;
+
+      canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight }, rx: radius, ry: radius }, fill);
+      canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight }, rx: radius, ry: radius }, outline);
+      const dotCx = groupX + dotBox / 2;
+      const dotFill = Skia.Paint();
+      dotFill.setAntiAlias(true);
+      dotFill.setColor(Skia.Color(palette.textPrimary));
+      canvas.drawCircle(dotCx, cy, dotBox / 2, dotFill);
+      const brand = Skia.Paint();
+      brand.setAntiAlias(true);
+      brand.setStyle(PaintStyle.Stroke);
+      brand.setStrokeWidth(PRODUCT_CARD.borderWidth * unit);
+      brand.setColor(Skia.Color(themeColour(palette.brand, 'hotspot edge')));
+      canvas.drawCircle(dotCx, cy, dotBox / 2, brand);
+      label.paint(canvas, groupX + dotBox + gap, cy - label.getHeight() / 2);
+      if (price) price.paint(canvas, groupX + dotBox + gap + label.getMaxWidth() + gap, cy - price.getHeight() / 2);
+      dotFill.dispose();
+      brand.dispose();
+    } else {
+      const paddingX = PRODUCT_CARD.pillPaddingX * unit;
+      const paddingY = PRODUCT_CARD.pillPaddingY * unit;
+      const rowGap = PRODUCT_CARD.pillRowGap * unit;
+      const glyphBox = PRODUCT_CARD.glyphSize * unit;
+      const innerWidth = Math.max(1, boxWidth - paddingX * 2);
+      const title = buildParagraph(
+        PRODUCT_CARD.titleFace, PRODUCT_CARD.titleSize, PRODUCT_CARD.titleLineHeight,
+        palette.textPrimary, texts.title, Math.max(1, innerWidth - glyphBox - rowGap), 'left', 1,
+      );
+      // The price is a second block under the row, at `overlayAccent`'s own 15/20, and the
+      // component sets no `numberOfLines` on it, so it is allowed to take a second line.
+      /* A deleted listing prices itself in muted ink (`:90`), a sold one in `dangerText` and an
+       * active one in brand. The muted value is one this module always has. */
+      const price = texts.price ? buildParagraph(
+        PRODUCT_CARD.priceFace, PRODUCT_CARD.priceSize, PRODUCT_CARD.priceLineHeight,
+        texts.deleted ? palette.textMuted : priceColour(), texts.price, innerWidth, 'left',
+      ) : null;
+      const bag_ = buildParagraph(
+        STICKER_GLYPH_FACE, PRODUCT_CARD.glyphSize, PRODUCT_CARD.glyphSize, palette.textPrimary,
+        bag as string, glyphBox, 'center',
+      );
+      const rowWidth = glyphBox + rowGap + title.getMaxWidth();
+      cardWidth = Math.max(Math.max(rowWidth, price?.getMaxWidth() ?? 0) + paddingX * 2, boxWidth);
+      cardHeight = Math.max(Math.max(glyphBox, title.getHeight())
+        + (price ? price.getHeight() : 0) + paddingY * 2, boxHeight);
+      x = cx - cardWidth / 2;
+      y = cy - cardHeight / 2;
+      const rowX = x + (cardWidth - rowWidth) / 2;
+
+      canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
+        rx: PRODUCT_CARD.radius * unit, ry: PRODUCT_CARD.radius * unit }, fill);
+      canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
+        rx: PRODUCT_CARD.radius * unit, ry: PRODUCT_CARD.radius * unit }, outline);
+      bag_.paint(canvas, rowX, cy - bag_.getHeight() / 2);
+      title.paint(canvas, rowX + glyphBox + rowGap, cy - title.getHeight() / 2);
+      if (price) {
+        const priceTop = cy + Math.max(glyphBox, title.getHeight()) / 2;
+        price.paint(canvas, x + paddingX, priceTop);
+      }
+      bag_.dispose();
+    }
+  } finally {
+    canvas.restore();
+    canvas.restore();
+    fill.dispose();
+    outline.dispose();
     ink.dispose();
     provider.dispose();
     for (const paragraph of paragraphs) paragraph.dispose();

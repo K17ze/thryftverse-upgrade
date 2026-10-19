@@ -76,6 +76,14 @@ export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageReso
     // (`layers.ts:423`), and the published renderer substitutes the word "Track"
     // for one that has none (`compositionRenderer.ts:2024`).
     if (layer.type === 'music') return musicCardTexts(layer.payload) === null;
+    // A look is a pill whose caption always says something — the component falls back
+    // to 'View look' (`LookLayerContent.tsx:17`) and so does the published frame
+    // (`compositionRenderer.ts:2176`). A product is whichever of its three shapes the
+    // payload describes, and every one of them has a fallback word to draw
+    // (`ProductLayerContent.tsx:40,87`). Neither is refused for having nothing to say,
+    // because neither ever has nothing to say. What a product cannot draw is a photo it
+    // cannot read, and that is a resource failure, not a capability one.
+    if (layer.type === 'look' || layer.type === 'product') return false;
     // A countdown bakes the interval remaining when it is rendered, the same
     // value a published frame bakes; a card with no label is not a card. The
     // readout is not asked about here, because that question needs a clock.
@@ -179,6 +187,19 @@ export function collectImageResources(document: ImageResourceDocument, layers: I
       if (typeof artwork === 'string' && artwork.length > 0) {
         resources.push({ key: `artwork:${layer.id}`, role: 'artwork',
           uri: resolveAssetUri(artwork, document.assetRegistry) });
+      }
+    } else if (layer.type === 'product') {
+      // A listing photo is the author's own upload, resolved through the document's
+      // asset registry exactly as a media layer's is, and it carries the same
+      // meaning when it fails: a photo of theirs is no longer on this device. A
+      // look's snapshot is deliberately not collected: no renderer paints a look as
+      // an image (`LookLayerContent.tsx:13-19` draws the pill, and
+      // `compositionRenderer.ts:2175-2179` draws the pill), so the export does not
+      // fetch bytes it would throw away.
+      const snapshot = layer.payload.snapshotImageUrl;
+      if (typeof snapshot === 'string' && snapshot.length > 0) {
+        resources.push({ key: `media:${layer.id}`, role: 'media',
+          uri: resolveAssetUri(snapshot, document.assetRegistry) });
       }
     }
   }
