@@ -22,6 +22,7 @@ import { CARD, COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD } from '../../../../modu
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 import { STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { STICKER_INKS, stickerInkFor } from '../../surfaces/pickers/stickerInk';
+import { CHIP_SCRIM } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
 import { contrastRatio } from '../../color/ColorMath';
 import { parseHexToColor } from '../../color/ColorParser';
 import type { ThemeColors } from '../../../theme/ThemeContext';
@@ -134,12 +135,32 @@ describe('the card carries its own ink, chosen from the ground it sits on', () =
     TimePicker: read('../../surfaces/pickers/TimePicker.tsx'),
     WeatherPicker: read('../../surfaces/pickers/WeatherPicker.tsx'),
   };
-  // `stickerInkFor` only reads `textPrimary` when a sticker carries no ground.
-  const theme = { textPrimary: '#000000' } as unknown as ThemeColors;
+  // `stickerInkFor` reads only `scrimTextPrimary` when a sticker carries no ground.
+  const theme = { textPrimary: '#000000', scrimTextPrimary: '#FFFFFF' } as unknown as ThemeColors;
 
   it('the prompt colour is stored, defaulted, and legible against its own default ground', () => {
     expect(schema).toMatch(/const QuestionLayerPayloadSchema = z\.object\(\{[\s\S]*?backgroundColor: z\.string\(\)\.default\('#9b0202'\),[\s\S]*?textColor: z\.string\(\)\.default\('#ffffff'\),/);
     expect(contrast('#9b0202', '#ffffff')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('no sticker schema defaults a ground together with an ink that fails on it', () => {
+    // A payload can reach a renderer without ever passing through a sheet: an
+    // import, a draft created elsewhere, a partial edit. The defaults are the
+    // pair those documents get, so they are measured here too.
+    const pairs = [...schema.matchAll(/backgroundColor: z\.string\(\)\.default\('(#[0-9a-fA-F]{6})'\),\s*textColor: z\.string\(\)\.default\('(#[0-9a-fA-F]{6})'\)/g)]
+      .map((m) => [m[1], m[2]]);
+    const coloured = [...schema.matchAll(/(?:color|sliderColor): z\.string\(\)\.default\('(#[0-9a-fA-F]{6})'\),\s*textColor: z\.string\(\)\.default\('(#[0-9a-fA-F]{6})'\)/g)]
+      .map((m) => [m[1], m[2]]);
+    const defaults = [...pairs, ...coloured];
+    expect(defaults.length, 'the sticker defaults are the pairs a document can reach a renderer with').toBeGreaterThanOrEqual(3);
+    for (const [ground, ink] of defaults) {
+      expect(contrast(ground, ink), `${ground} with ${ink}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // And the ink the schema defaults to is the ink the sheet would choose for
+    // that ground, so the two ways a document is made cannot disagree.
+    for (const [ground, ink] of defaults) {
+      expect(stickerInkFor(ground, theme), ground).toBe(ink);
+    }
   });
 
   it('no picker writes one fixed ink onto every ground it offers', () => {
@@ -156,12 +177,33 @@ describe('the card carries its own ink, chosen from the ground it sits on', () =
     }
     expect(pickers.LinkPicker).toMatch(/textColor: stickerInkFor\(bgColor, colors\)/);
     expect(pickers.HashtagPicker).toMatch(/textColor: stickerInkFor\(DEFAULT_STICKER_BG_COLOR, colors\)/);
-    // A time or weather chip carries no ground: the layer component paints it
-    // with `colors.surface`, so the ink must be the theme's own.
+    // A time or weather chip carries no ground field of its own, and it is not
+    // painted on the theme surface: both layer components paint it on the media
+    // scrim, and the export paints it on `CHIP_SCRIM.background`. The ink has to
+    // be chosen against that scrim, which is the same rgba in both palettes and
+    // is paired with the theme's scrim ink everywhere. Choosing `textPrimary` -
+    // an ink guaranteed legible on `surface` - would set black words on a dark
+    // scrim in the light theme.
     for (const name of ['TimePicker', 'WeatherPicker'] as const) {
       expect(pickers[name]).toMatch(/textColor: stickerInkFor\(undefined, colors\)/);
     }
-    expect(stickerInkFor(undefined, theme)).toBe('#000000');
+    for (const name of ['TimeLayerContent', 'WeatherLayerContent'] as const) {
+      expect(read(`../../studio/layers/${name}.tsx`))
+        .toMatch(/backgroundColor: payload\.backgroundColor \?\? colors\.mediaOverlayScrim,/);
+    }
+
+    const tokens = read('../../../theme/coreTokens.generated.ts');
+    const scrims = [...tokens.matchAll(/mediaOverlayScrim: '([^']+)'/g)].map((m) => m[1]);
+    const scrimInks = [...tokens.matchAll(/scrimTextPrimary: '(#[0-9A-Fa-f]{6})'/g)].map((m) => m[1]);
+    expect(scrims.length, 'both palettes must publish the media scrim').toBeGreaterThanOrEqual(2);
+    expect(new Set(scrims)).toEqual(new Set(['rgba(0,0,0,0.6)']));
+    expect(scrimInks.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(scrimInks).size).toBe(1);
+    // The value a sheet writes, the value the theme publishes and the value the
+    // export bakes are one value.
+    expect(CHIP_SCRIM.background).toBe(scrims[0]);
+    expect(CHIP_SCRIM.text).toBe(scrimInks[0]);
+    expect(stickerInkFor(undefined, theme)).toBe(CHIP_SCRIM.text);
   });
 
   it('every ground those sheets offer has an ink that clears WCAG AA on it', () => {

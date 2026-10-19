@@ -308,19 +308,25 @@ const EmojiSliderLayerPayloadSchema = z.object({
 });
 
 // Countdown sticker — count down to a date/time (Instagram 2026 parity)
+// The default ground is `#C9A46A`; white on it is 2.33:1, so the default ink is
+// the dark one. `surfaces/pickers/stickerInk.ts` measures the same pairing for
+// every ground a sheet offers, and a payload built without a sheet - an import,
+// a server-created draft - gets the pair these defaults state.
 const CountdownLayerPayloadSchema = z.object({
   label: z.string().min(1).max(40),
   endDateTime: z.string().datetime(),
   color: z.string().default('#C9A46A'),
-  textColor: z.string().default('#ffffff'),
+  textColor: z.string().default('#000000'),
 });
 
 // Link sticker — clickable URL with custom CTA text (Instagram 2026 parity)
+// See the countdown note: the default ground and the default ink are one pair,
+// measured against each other (2.33:1 is what white on `#C9A46A` reaches).
 const LinkLayerPayloadSchema = z.object({
   url: z.string().url(),
   ctaText: z.string().max(40).default('Link'),
   backgroundColor: z.string().default('#C9A46A'),
-  textColor: z.string().default('#ffffff'),
+  textColor: z.string().default('#000000'),
 });
 
 // Location sticker — place name with optional place ID (Instagram/Snapchat parity)
@@ -331,10 +337,11 @@ const LocationLayerPayloadSchema = z.object({
 });
 
 // Hashtag sticker — clickable hashtag (Instagram parity)
+// Same pairing as the countdown and the link above.
 const HashtagLayerPayloadSchema = z.object({
   tag: z.string().min(1).max(100),
   backgroundColor: z.string().default('#C9A46A'),
-  textColor: z.string().default('#ffffff'),
+  textColor: z.string().default('#000000'),
 });
 
 // Time sticker — current timestamp, live-updating (Instagram/Snapchat parity)
