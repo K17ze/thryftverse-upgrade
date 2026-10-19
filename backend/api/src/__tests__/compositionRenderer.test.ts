@@ -1754,5 +1754,35 @@ describe('buildStickerLayerSvg — remaining sticker chrome', () => {
     expect(svg).toContain('The Sets');
     expect(svg).toContain('fill="rgba(0,0,0,0.6)"');
   });
+
+  it('measures the ink a sticker gets when its payload carries none', () => {
+    // The hashtag, link and countdown sheets default their ground to `#C9A46A`,
+    // and a payload can reach this renderer without ever passing through a sheet.
+    // White on that ground is 2.33:1 - visible, but under the 4.5:1 a 12pt label
+    // needs - so the default ink is the one measured against the ground, which is
+    // the same choice `creator/surfaces/pickers/stickerInk.ts` makes on the
+    // device. A published frame and the composer must not disagree about it.
+    const hashtag = stickerSvg('hashtag', { tag: 'thryft' });
+    expect(hashtag).toContain('fill="#C9A46A"');
+    expect(hashtag).toMatch(/<text[^>]*fill="#000000"/);
+
+    const countdown = stickerSvg('countdown', {
+      label: 'Drop',
+      endDateTime: new Date(Date.now() + 90000000).toISOString(),
+    });
+    expect(countdown).toContain('fill="#C9A46A"');
+    expect(countdown).toMatch(/<text[^>]*fill="#000000"/);
+
+    // An ink the person authored is still drawn as authored.
+    const authored = stickerSvg('hashtag', { tag: 'thryft', backgroundColor: '#C9A46A', textColor: '#ffffff' });
+    expect(authored).toMatch(/<text[^>]*fill="#ffffff"/);
+
+    // A chip on the media scrim has no measurable ground - a 60% black scrim over
+    // a photograph - so it keeps the scrim's own ink, exactly as the canvas pairs
+    // `mediaOverlayScrim` with `scrimTextPrimary`.
+    const time = stickerSvg('time', { displayTime: new Date().toISOString(), format: 'time' });
+    expect(time).toContain('fill="rgba(0,0,0,0.6)"');
+    expect(time).toMatch(/<text[^>]*fill="#FFFFFF"/);
+  });
 });
  

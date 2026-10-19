@@ -1373,7 +1373,52 @@ const STICKER_SCRIM_TEXT = '#FFFFFF';
 const STICKER_SCRIM_TEXT_SECONDARY = 'rgba(255,255,255,0.88)';
 const STICKER_SCRIM_TEXT_TERTIARY = 'rgba(255,255,255,0.60)';
 const STICKER_BRONZE = '#C9A46A';
+const STICKER_INK_LIGHT = '#FFFFFF';
+const STICKER_INK_DARK = '#000000';
 const STICKER_FONT = 'sans-serif';
+
+/**
+ * The ink a sticker gets when its payload carries none. A ground is authored by
+ * the person - every sticker sheet offers one - and an ink is not: no surface in
+ * the app exposes an ink control, so an ink is a property of the ground and has
+ * to be measured rather than defaulted. `#C9A46A` is the default ground of the
+ * hashtag, link and countdown stickers, and white on it is 2.33:1 - visible, but
+ * below the 4.5:1 a 12pt label needs.
+ *
+ * The app states the same rule in `creator/color/ColorMath.ts` and
+ * `creator/surfaces/pickers/stickerInk.ts`; the API cannot import the app
+ * package, so the transfer function is restated here, exactly as WCAG 2.2
+ * defines it. A clock drawn from here and a clock drawn on the device must not
+ * disagree about whether a label is readable.
+ *
+ * When the ground is not a solid colour the caller's fallback is returned:
+ * `rgba(0,0,0,0.6)` over a photograph has no measurable ratio, and those chips
+ * are paired with `STICKER_SCRIM_TEXT` on the canvas as well.
+ */
+function srgbLuminance(channel: number): number {
+  const value = channel / 255;
+  return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+}
+
+function solidColorLuminance(color: string): number | null {
+  const hex = /^#([0-9a-fA-F]{6})$/.exec(color.trim());
+  if (!hex) return null;
+  const channels = [0, 2, 4].map((i) => srgbLuminance(parseInt(hex[1].slice(i, i + 2), 16)));
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function contrastAgainst(groundLuminance: number, inkLuminance: number): number {
+  const hi = Math.max(groundLuminance, inkLuminance) + 0.05;
+  const lo = Math.min(groundLuminance, inkLuminance) + 0.05;
+  return hi / lo;
+}
+
+function defaultInkOn(ground: string, fallback: string): string {
+  const groundL = solidColorLuminance(ground);
+  if (groundL === null) return fallback;
+  // `#FFFFFF` has relative luminance 1, `#000000` has 0.
+  return contrastAgainst(groundL, 1) >= contrastAgainst(groundL, 0) ? STICKER_INK_LIGHT : STICKER_INK_DARK;
+}
 
 interface StickerTextOptions {
   anchor?: 'start' | 'middle' | 'end';
@@ -1824,7 +1869,7 @@ export function buildStickerLayerSvg(
       const prompt = str(p['prompt'], 'Ask me');
       const placeholder = str(p['placeholder'], 'Type something...');
       const bg = svgSolidColor(p['backgroundColor'], '#9b0202');
-      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       const pad = 8 * u;
       const gap = 8 * u;
       const promptSize = 15 * u;
@@ -1855,7 +1900,7 @@ export function buildStickerLayerSvg(
     case 'countdown': {
       const label = str(p['label'], 'Countdown');
       const bg = svgSolidColor(p['color'], STICKER_BRONZE);
-      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       // The canvas ticks live; the export bakes the remaining interval at
       // render time — the same value the author saw when publishing.
       const endMs = new Date(str(p['endDateTime'], '')).getTime();
@@ -1886,9 +1931,10 @@ export function buildStickerLayerSvg(
     }
     case 'link': {
       const cta = str(p['ctaText'], 'Link');
-      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const bg = svgSolidColor(p['backgroundColor'], STICKER_BRONZE);
+      const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       const fs = 12 * u;
-      content = pill(svgSolidColor(p['backgroundColor'], STICKER_BRONZE), pillRx, false) +
+      content = pill(bg, pillRx, false) +
         centeredRow('link', 16 * u, cta, fs, fg, 8 * u);
       break;
     }
@@ -1901,9 +1947,10 @@ export function buildStickerLayerSvg(
     }
     case 'hashtag': {
       const tag = '#' + str(p['tag'], 'tag');
-      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const bg = svgSolidColor(p['backgroundColor'], STICKER_BRONZE);
+      const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       const fs = 12 * u;
-      content = pill(svgSolidColor(p['backgroundColor'], STICKER_BRONZE), pillRx, false) +
+      content = pill(bg, pillRx, false) +
         stickerText(layerW / 2, centerY(fs), fs, fg, tag, { anchor: 'middle' });
       break;
     }
@@ -1911,7 +1958,7 @@ export function buildStickerLayerSvg(
       const bg = p['backgroundColor'] !== undefined
         ? svgSolidColor(p['backgroundColor'], STICKER_SCRIM)
         : STICKER_SCRIM;
-      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_SCRIM_TEXT));
       const fs = 12 * u;
       const timeStr = formatTimeSticker(str(p['displayTime'], ''), str(p['format'], 'time'));
       content = pill(bg, pillRx, false) +
@@ -1922,7 +1969,7 @@ export function buildStickerLayerSvg(
       const bg = p['backgroundColor'] !== undefined
         ? svgSolidColor(p['backgroundColor'], STICKER_SCRIM)
         : STICKER_SCRIM;
-      const fg = svgSolidColor(p['textColor'], STICKER_TEXT);
+      const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_SCRIM_TEXT));
       const emoji = str(p['emoji'], '☀️');
       const emojiSize = 20 * u;
       const mainSize = 12 * u;
