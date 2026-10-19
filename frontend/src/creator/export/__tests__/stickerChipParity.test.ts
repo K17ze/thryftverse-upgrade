@@ -22,8 +22,8 @@ import { fileURLToPath } from 'node:url';
 // what a sticker needs without loading a rendering surface. This file tests the
 // numbers, so it must not need one either.
 import {
-  CHIP_GEOMETRY, CHIP_ROW, CHIP_SCRIM, HASHTAG_CHIP, LOCATION_CHIP, TIME_CHIP,
-  hashtagChipText, locationChipText, timeChipText,
+  CHIP_GEOMETRY, CHIP_ROW, CHIP_SCRIM, HASHTAG_CHIP, LOCATION_CHIP, TIME_CHIP, LINK_CHIP,
+  hashtagChipText, locationChipText, timeChipText, linkChipText,
 } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { TEXT_FONT_MODULES } from '../../../../modules/thryft-media-export/src/textFonts';
@@ -38,6 +38,7 @@ const read = (relative: string) => readFileSync(
 const hashtag = read('../../studio/layers/HashtagLayerContent.tsx');
 const location = read('../../studio/layers/LocationLayerContent.tsx');
 const time = read('../../studio/layers/TimeLayerContent.tsx');
+const link = read('../../studio/layers/LinkLayerContent.tsx');
 const palette = read('../../../theme/coreTokens.generated.ts');
 const glyphSource = read('../../../../modules/thryft-media-export/src/stickerGlyphs.ts');
 
@@ -48,10 +49,8 @@ function minWidthOf(source: string): number {
 }
 
 describe('every sticker pill shares the inset and label the composer applies', () => {
-  for (const [name, source] of [['hashtag', hashtag], ['location', location], ['time', time]] as const) {
-    it(`${name} uses the spacing and corner the component applies`, () => {
-      expect(source).toMatch(/paddingHorizontal: Space\.smMd/);
-      expect(source).toMatch(/paddingVertical: Space\.sm/);
+  for (const [name, source] of [['hashtag', hashtag], ['location', location], ['time', time], ['link', link]] as const) {
+    it(`${name} uses the corner, the gap and the label role the component applies`, () => {
       expect(source).toMatch(/borderRadius: Radius\.md/);
       expect(source).toMatch(/gap: Space\.sm/);
       expect(source).toMatch(/fontFamily: TypographyV2\.meta\.fontFamily/);
@@ -59,13 +58,25 @@ describe('every sticker pill shares the inset and label the composer applies', (
     });
   }
 
-  it('the inset is one table, not three copies of it', () => {
-    expect(HASHTAG_CHIP.paddingX).toBe(CHIP_GEOMETRY.paddingX);
-    expect(LOCATION_CHIP.paddingX).toBe(CHIP_GEOMETRY.paddingX);
-    expect(TIME_CHIP.paddingX).toBe(CHIP_GEOMETRY.paddingX);
+  it('the three narrow pills share the inset they share, and the link pill keeps the wider one it declares', () => {
+    // `HashtagLayerContent.tsx:15-16`, `LocationLayerContent.tsx:19-20` and
+    // `TimeLayerContent.tsx:25-26` all write `Space.smMd` / `Space.sm`;
+    // `LinkLayerContent.tsx:16-17` writes `Space.md` / `Space.smMd`. The inset
+    // belongs to the kind, so the export carries it per kind.
+    for (const source of [hashtag, location, time]) {
+      expect(source).toMatch(/paddingHorizontal: Space\.smMd/);
+      expect(source).toMatch(/paddingVertical: Space\.sm/);
+    }
+    expect(link).toMatch(/paddingHorizontal: Space\.md/);
+    expect(link).toMatch(/paddingVertical: Space\.smMd/);
+
     expect(CHIP_GEOMETRY.paddingX).toBe(Space.smMd);
     expect(CHIP_GEOMETRY.paddingY).toBe(Space.sm);
-    expect(CHIP_GEOMETRY.radius).toBe(Radius.md);
+    expect(HASHTAG_CHIP.paddingX).toBe(Space.smMd);
+    expect(LOCATION_CHIP.paddingX).toBe(Space.smMd);
+    expect(TIME_CHIP.paddingX).toBe(Space.smMd);
+    expect(LINK_CHIP.paddingX).toBe(Space.md);
+    expect(LINK_CHIP.paddingY).toBe(Space.smMd);
     expect(CHIP_ROW.gap).toBe(Space.sm);
   });
 
@@ -73,6 +84,7 @@ describe('every sticker pill shares the inset and label the composer applies', (
     expect(HASHTAG_CHIP.minWidth).toBe(minWidthOf(hashtag));
     expect(LOCATION_CHIP.minWidth).toBe(minWidthOf(location));
     expect(TIME_CHIP.minWidth).toBe(minWidthOf(time));
+    expect(LINK_CHIP.minWidth).toBe(minWidthOf(link));
   });
 
   it('the label is set the way the meta role resolves it at the size the components ask for', () => {
@@ -94,10 +106,13 @@ describe('the icon half of a pill comes from the icon set the interface uses', (
   it('the glyph names are the ones the components pass to Ionicons', () => {
     expect(location).toMatch(/name="location-outline"/);
     expect(time).toMatch(/name="time-outline"/);
+    expect(link).toMatch(/name="link-outline"/);
     expect(STICKER_GLYPH_NAMES.location).toBe('location-outline');
     expect(STICKER_GLYPH_NAMES.time).toBe('time-outline');
+    expect(STICKER_GLYPH_NAMES.link).toBe('link-outline');
     expect(LOCATION_CHIP.glyph).toBe(STICKER_GLYPH_NAMES.location);
     expect(TIME_CHIP.glyph).toBe(STICKER_GLYPH_NAMES.time);
+    expect(LINK_CHIP.glyph).toBe(STICKER_GLYPH_NAMES.link);
   });
 
   it('the font file is the same one the interface imports for its own icon component', () => {
@@ -149,6 +164,10 @@ describe('a pill with nothing written on it is not drawn', () => {
     expect(locationChipText({ placeName: ' Kyoto ' })).toBe('Kyoto');
     expect(locationChipText({ placeName: '' })).toBeNull();
     expect(locationChipText({})).toBeNull();
+    expect(linkChipText({ ctaText: ' Shop the jacket ' })).toBe('Shop the jacket');
+    // `ctaText` may legitimately be empty under `composition/layers.ts:311`.
+    expect(linkChipText({ ctaText: '' })).toBeNull();
+    expect(linkChipText({})).toBeNull();
     expect(timeChipText({ displayTime: 'not-a-time' })).toBeNull();
     expect(timeChipText({ displayTime: '' })).toBeNull();
     expect(timeChipText({})).toBeNull();

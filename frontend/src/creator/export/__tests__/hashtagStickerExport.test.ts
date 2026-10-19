@@ -10,102 +10,27 @@
  * These tests run the real Skia exporter against a stubbed Skia, so what they
  * assert are the numbers the exporter asked Skia for — the corner radius, the
  * label, the width the label was laid out to — because a picture of the result
- * needs a device and there is no device here.
+ * needs a device and there is no device here. The stand-ins live in
+ * `skiaExportHarness.ts`, shared with the other sticker tests.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-/** What the exporter asked Skia to set the label in. */
-interface ChipStyle {
-  fontFamilies?: readonly string[];
-  fontSize?: number;
-  letterSpacing?: number;
-  heightMultiplier?: number;
-  color?: string;
-}
+import { exportHarness } from './skiaExportHarness';
 
-const state = vi.hoisted(() => ({
-  files: new Map<string, Uint8Array>(),
-  rrects: [] as Array<{ rect: { x: number; y: number; width: number; height: number }; rx: number; ry: number }>,
-  texts: [] as string[],
-  styles: [] as ChipStyle[],
-  layouts: [] as number[],
-  fontRegister: [] as string[],
-  decode: vi.fn(),
-}));
+const state = exportHarness.state;
 
-vi.mock('react-native', () => ({ Image: { resolveAssetSource: (id: number) => ({ uri: `font://${id}` }) } }));
-vi.mock('../../../../modules/thryft-media-export/src/textFonts', () => ({
-  TEXT_FONT_MODULES: { Inter_500Medium: () => 11, Inter_400Regular: () => 10 },
-}));
-vi.mock('react-native-nitro-modules', () => ({ getHybridObjectConstructor: () => { throw new Error('Not linked'); } }));
-vi.mock('expo-file-system', () => ({
-  Paths: { cache: { uri: 'file:///cache' } },
-  File: class {
-    uri: string;
-    constructor(directory: { uri: string }, filename: string) { this.uri = `${directory.uri}/${filename}`; }
-    create() { state.files.set(this.uri, new Uint8Array()); }
-    write(bytes: Uint8Array) { state.files.set(this.uri, bytes); }
-    get exists() { return state.files.has(this.uri); }
-    get size() { return state.files.get(this.uri)?.length ?? 0; }
-    delete() { state.files.delete(this.uri); }
-  },
-}));
-vi.mock('@shopify/react-native-skia', () => {
-  const paint = () => ({
-    setAntiAlias: vi.fn(), setColor: vi.fn(), setAlphaf: vi.fn(), setBlendMode: vi.fn(), dispose: vi.fn(),
-  });
-  const canvas = {
-    save: vi.fn(), restore: vi.fn(), rotate: vi.fn(), translate: vi.fn(),
-    clipRect: vi.fn(), saveLayer: vi.fn(), drawPaint: vi.fn(), drawImageRect: vi.fn(), drawPath: vi.fn(),
-    drawRRect: vi.fn((rrect: { rect: { x: number; y: number; width: number; height: number }; rx: number; ry: number }) => {
-      state.rrects.push(rrect);
-    }),
-  };
-  return {
-    BlendMode: { Src: 'src', SrcOver: 'srcOver', DstIn: 'dstIn', DstOut: 'dstOut', Plus: 'plus', Multiply: 'multiply' },
-    ClipOp: { Intersect: 'intersect' }, ImageFormat: { PNG: 'png' }, PaintStyle: { Fill: 'fill', Stroke: 'stroke' },
-    StrokeCap: {}, StrokeJoin: {},
-    TextAlign: { Left: 'left', Center: 'center', Right: 'right', Justify: 'justify' },
-    TextDecoration: { Underline: 'underline', NoDecoration: 'none' },
-    Skia: {
-      Paint: paint,
-      Path: { Make: () => ({ moveTo: vi.fn(), lineTo: vi.fn(), cubicTo: vi.fn(), close: vi.fn(), dispose: vi.fn() }) },
-      Color: (color: string) => color,
-      Data: { fromURI: state.decode },
-      Typeface: { MakeFreeTypeFaceFromData: (uri: string) => ({ uri, dispose: vi.fn() }) },
-      TypefaceFontProvider: { Make: () => ({
-        registerFont: (_face: unknown, id: string) => { state.fontRegister.push(id); },
-        dispose: vi.fn(),
-      }) },
-      ParagraphBuilder: { Make: () => ({
-        pushStyle: (style: ChipStyle) => { state.styles.push(style); },
-        addText: (text: string) => { state.texts.push(text); },
-        pop: vi.fn(), dispose: vi.fn(),
-        build: () => ({
-          layout: (width: number) => { state.layouts.push(width); },
-          getHeight: () => 48,
-          paint: vi.fn(), dispose: vi.fn(),
-        }),
-      }) },
-      Surface: { MakeOffscreen: () => ({
-        getCanvas: () => canvas, flush: vi.fn(), dispose: vi.fn(),
-        makeImageSnapshot: () => ({ encodeToBytes: () => new Uint8Array([1, 2, 3]), dispose: vi.fn() }),
-      }) },
-    },
-  };
-});
+vi.mock('react-native', () => exportHarness.reactNative());
+vi.mock('../../../../modules/thryft-media-export/src/textFonts', () => exportHarness.textFonts());
+vi.mock('react-native-nitro-modules', () => exportHarness.nitro());
+vi.mock('expo-file-system', () => exportHarness.fileSystem());
+vi.mock('@shopify/react-native-skia', () => exportHarness.skia());
 
-import { jsExportImage, type ExportIntentRequest } from '../../../../modules/thryft-media-export/src';
+import { jsExportImage } from '../../../../modules/thryft-media-export/src';
 import { canRenderStaticLayers, unsupportedStaticLayers } from '../../../../modules/thryft-media-export/src/imageResources';
 import { HASHTAG_CHIP } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
+import { EXPORT_UNIT, posterDocument, storyIntent } from './skiaExportHarness';
 import { exportDocumentImage, imageSaveFailureCopy } from '../mediaExportService';
 import { layerTypeLabel } from '../../shared/layerUtils';
-
-const intent: ExportIntentRequest = {
-  surface: 'story', format: 'png', codec: 'jpeg', maxWidth: 1080, maxHeight: 1350, fps: null,
-  bitrateBps: null, hdrPolicy: 'tone_map_sdr', audioCodec: 'aac', audioBitrateBps: 0,
-  muteAudio: true, burnOverlays: true, optimizeForNetworkUse: false,
-};
 
 function hashtagLayer(overrides: Record<string, unknown> = {}) {
   return {
@@ -115,25 +40,16 @@ function hashtagLayer(overrides: Record<string, unknown> = {}) {
     payload: { tag: 'trailjacket', backgroundColor: '#1f1f1f', textColor: '#f6f6f6', opacity: 1, ...overrides },
   };
 }
-function posterDocument(layers: unknown[]) {
-  return {
-    id: 'composition', type: 'poster',
-    canvas: { aspectRatio: 0.8, background: { type: 'color', value: '#ffffff' } },
-    pages: [{ id: 'page', layers }],
-  };
-}
 
-/** A 0.8 canvas at a 1080×1350 cap is 1080 wide, so one authored unit is 3 px. */
-const UNIT = 1080 / 360;
+const UNIT = EXPORT_UNIT;
 
 beforeEach(() => {
-  state.rrects.length = 0; state.texts.length = 0; state.styles.length = 0;
-  state.layouts.length = 0; state.fontRegister.length = 0; state.files.clear();
+  exportHarness.reset();
 });
 
 describe('a hashtag sticker in an on-device export', () => {
   it('is drawn as a pill whose corner is the sticker radius and whose label is the tag with its mark', async () => {
-    const result = await jsExportImage(JSON.stringify(posterDocument([hashtagLayer()])), 'page', intent, 'job');
+    const result = await jsExportImage(JSON.stringify(posterDocument([hashtagLayer()])), 'page', storyIntent, 'job');
 
     expect(result.uri).toMatch(/^file:\/\/\/cache\//);
     const pill = state.rrects.find((r) => Math.abs(r.rect.width - 0.3 * 1080) < 0.001);
@@ -144,7 +60,7 @@ describe('a hashtag sticker in an on-device export', () => {
   });
 
   it('lays the label out inside the pill, not across it', async () => {
-    await jsExportImage(JSON.stringify(posterDocument([hashtagLayer()])), 'page', intent, 'job');
+    await jsExportImage(JSON.stringify(posterDocument([hashtagLayer()])), 'page', storyIntent, 'job');
 
     const pill = state.rrects.find((r) => Math.abs(r.rect.width - 0.3 * 1080) < 0.001)!;
     const laidOut = state.layouts.find((width) => Math.abs(width - (pill.rect.width - 2 * HASHTAG_CHIP.paddingX * UNIT)) < 0.001);
@@ -152,7 +68,7 @@ describe('a hashtag sticker in an on-device export', () => {
   });
 
   it('sets the label in the medium face at the role size, in a face this module can actually load', async () => {
-    await jsExportImage(JSON.stringify(posterDocument([hashtagLayer()])), 'page', intent, 'job');
+    await jsExportImage(JSON.stringify(posterDocument([hashtagLayer()])), 'page', storyIntent, 'job');
 
     expect(state.fontRegister).toContain(HASHTAG_CHIP.fontId);
     const style = state.styles.find((s) => s.fontFamilies?.[0] === HASHTAG_CHIP.fontId);
@@ -191,7 +107,7 @@ describe('a hashtag sticker in an on-device export', () => {
       scale: 1, rotation: 0, zIndex: 2, hidden: false, opacity: 1,
       payload: { text: 'Well kept', textStyle: 'clean', textColor: '#111111', opacity: 1 },
     };
-    const result = await jsExportImage(JSON.stringify(posterDocument([caption, hashtagLayer()])), 'page', intent, 'job');
+    const result = await jsExportImage(JSON.stringify(posterDocument([caption, hashtagLayer()])), 'page', storyIntent, 'job');
     expect(exportDocumentImage).toBeTypeOf('function');
     expect(result.uri).toMatch(/^file:\/\/\/cache\//);
     expect(state.texts).toContain('#trailjacket');

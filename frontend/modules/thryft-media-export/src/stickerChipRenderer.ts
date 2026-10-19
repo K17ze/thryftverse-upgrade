@@ -4,21 +4,24 @@
  * The on-device image export draws text, media, decorative shapes and ink. It
  * used to refuse every poster sticker: that was a table entry, not a limit. A
  * hashtag is a rounded rectangle and one line of text (`HashtagLayerContent.tsx`),
- * a location and a time add one glyph from the same icon set the interface uses,
- * and all three are built from numbers this app already publishes. This file
- * draws them from `stickerChipGeometry.ts` so the saved frame carries the pill
- * the person composed.
+ * a location, a time and a link add one glyph from the same icon set the
+ * interface uses, and all of them are built from numbers this app already
+ * publishes. This file draws them from `stickerChipGeometry.ts` so the saved
+ * frame carries the pill the person composed.
  */
 import { Skia, BlendMode, ClipOp, TextAlign,
   type SkCanvas, type SkParagraph, type SkTypeface } from '@shopify/react-native-skia';
 import { TEXT_REFERENCE_WIDTH } from './textTypography';
 import {
-  CHIP_GEOMETRY, HASHTAG_CHIP, LOCATION_CHIP, TIME_CHIP, CHIP_SCRIM,
-  hashtagChipText, locationChipText, timeChipText, type ChipTextPayload,
+  CHIP_GEOMETRY, HASHTAG_CHIP, LOCATION_CHIP, TIME_CHIP, LINK_CHIP, CHIP_SCRIM,
+  hashtagChipText, locationChipText, timeChipText, linkChipText, type ChipTextPayload,
 } from './stickerChipGeometry';
 import { STICKER_GLYPH_FACE, stickerGlyphCharacter } from './stickerGlyphs';
 
-export { HASHTAG_CHIP, LOCATION_CHIP, TIME_CHIP, hashtagChipText, locationChipText, timeChipText } from './stickerChipGeometry';
+export {
+  HASHTAG_CHIP, LOCATION_CHIP, TIME_CHIP, LINK_CHIP,
+  hashtagChipText, locationChipText, timeChipText, linkChipText,
+} from './stickerChipGeometry';
 
 export interface ChipRenderLayer {
   x: number; y: number; width: number; height: number; scale: number; rotation: number; opacity: number;
@@ -29,6 +32,10 @@ interface ChipSpec {
   text: string;
   /** The character drawn before the label, or null for a pill with no glyph. */
   glyph: string | null;
+  /** Inset and floor width, per kind: `LinkLayerContent.tsx:16-20` insets this
+   *  pill wider than the others, so the inset is not a family-wide number. */
+  paddingX: number;
+  paddingY: number;
   /** Glyph box in authored points; ignored when `glyph` is null. */
   glyphSize: number;
   gap: number;
@@ -71,8 +78,8 @@ function paintChip(
   const boxHeight = layer.height * canvasHeight * layer.scale;
   const cx = layer.x * canvasWidth;
   const cy = layer.y * canvasHeight;
-  const paddingX = CHIP_GEOMETRY.paddingX * unit;
-  const paddingY = CHIP_GEOMETRY.paddingY * unit;
+  const paddingX = spec.paddingX * unit;
+  const paddingY = spec.paddingY * unit;
   const glyphBox = spec.glyph ? spec.glyphSize * unit : 0;
   const gap = spec.glyph ? spec.gap * unit : 0;
   const lineBox = (CHIP_GEOMETRY.lineHeight / CHIP_GEOMETRY.fontSize) * CHIP_GEOMETRY.fontSize * unit;
@@ -146,7 +153,8 @@ export function drawHashtagLayer(
   const text = hashtagChipText(layer.payload);
   if (!text || layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
   paintChip(canvas, layer, canvasWidth, canvasHeight, typefaces, {
-    text, glyph: null, glyphSize: 0, gap: 0, minWidth: HASHTAG_CHIP.minWidth,
+    text, glyph: null, paddingX: HASHTAG_CHIP.paddingX, paddingY: HASHTAG_CHIP.paddingY,
+    glyphSize: 0, gap: 0, minWidth: HASHTAG_CHIP.minWidth,
     background: colour(layer.payload, 'backgroundColor', CHIP_SCRIM.background),
     foreground: colour(layer.payload, 'textColor', CHIP_SCRIM.text),
   });
@@ -163,7 +171,8 @@ export function drawLocationLayer(
   // The composer paints this pill from the theme (`LocationLayerContent.tsx:21`),
   // and the published palette gives the same values in both themes.
   paintChip(canvas, layer, canvasWidth, canvasHeight, typefaces, {
-    text, glyph, glyphSize: LOCATION_CHIP.glyphSize, gap: LOCATION_CHIP.gap, minWidth: LOCATION_CHIP.minWidth,
+    text, glyph, paddingX: LOCATION_CHIP.paddingX, paddingY: LOCATION_CHIP.paddingY,
+    glyphSize: LOCATION_CHIP.glyphSize, gap: LOCATION_CHIP.gap, minWidth: LOCATION_CHIP.minWidth,
     background: CHIP_SCRIM.background,
     foreground: CHIP_SCRIM.text,
   });
@@ -178,8 +187,27 @@ export function drawTimeLayer(
   const glyph = stickerGlyphCharacter(TIME_CHIP.glyph);
   if (!glyph) throw new Error(`The ${TIME_CHIP.glyph} icon is not available for export.`);
   paintChip(canvas, layer, canvasWidth, canvasHeight, typefaces, {
-    text, glyph, glyphSize: TIME_CHIP.glyphSize, gap: TIME_CHIP.gap, minWidth: TIME_CHIP.minWidth,
+    text, glyph, paddingX: TIME_CHIP.paddingX, paddingY: TIME_CHIP.paddingY,
+    glyphSize: TIME_CHIP.glyphSize, gap: TIME_CHIP.gap, minWidth: TIME_CHIP.minWidth,
     background: colour(layer.payload, 'backgroundColor', TIME_CHIP.backgroundFallback),
     foreground: colour(layer.payload, 'textColor', TIME_CHIP.textFallback),
+  });
+}
+
+export function drawLinkLayer(
+  canvas: SkCanvas, layer: ChipRenderLayer, canvasWidth: number, canvasHeight: number,
+  typefaces: Map<string, SkTypeface>,
+): void {
+  const text = linkChipText(layer.payload);
+  if (!text || layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
+  const glyph = stickerGlyphCharacter(LINK_CHIP.glyph);
+  if (!glyph) throw new Error(`The ${LINK_CHIP.glyph} icon is not available for export.`);
+  // Both colours come from the document (`LinkLayerContent.tsx:19,21-22`): the
+  // sticker's own background and text colours, not a colour this module chose.
+  paintChip(canvas, layer, canvasWidth, canvasHeight, typefaces, {
+    text, glyph, paddingX: LINK_CHIP.paddingX, paddingY: LINK_CHIP.paddingY,
+    glyphSize: LINK_CHIP.glyphSize, gap: LINK_CHIP.gap, minWidth: LINK_CHIP.minWidth,
+    background: colour(layer.payload, 'backgroundColor', CHIP_SCRIM.background),
+    foreground: colour(layer.payload, 'textColor', CHIP_SCRIM.text),
   });
 }

@@ -24,6 +24,7 @@ export interface ChipTextPayload {
   placeName?: unknown;
   displayTime?: unknown;
   format?: unknown;
+  ctaText?: unknown;
   [key: string]: unknown;
 }
 
@@ -104,6 +105,26 @@ export const TIME_CHIP = {
   textFallback: CHIP_SCRIM.text,
 } as const;
 
+/**
+ * The link pill: a chain and the call to action the person typed.
+ *
+ * `LinkLayerContent.tsx:16-22` insets this one wider than the others —
+ * `paddingHorizontal: Space.md`, `paddingVertical: Space.smMd`, `minWidth: 120`
+ * — so the inset belongs to the kind, not to the family. The glyph is
+ * `link-outline` at the same metadata size (`:21`), and the text is
+ * `payload.ctaText`, which the document stores
+ * (`composition/layers.ts:309-314`, default `Link`, at most 40 characters):
+ * the export writes what the person wrote, never a label it chose.
+ */
+export const LINK_CHIP = {
+  ...CHIP_GEOMETRY,
+  ...CHIP_ROW,
+  paddingX: 16,
+  paddingY: 12,
+  minWidth: 120,
+  glyph: 'link-outline',
+} as const;
+
 /** The text a hashtag pill carries, or null when it carries nothing at all. */
 export function hashtagChipText(payload: ChipTextPayload): string | null {
   const tag = typeof payload.tag === 'string' ? payload.tag.trim() : '';
@@ -114,6 +135,17 @@ export function hashtagChipText(payload: ChipTextPayload): string | null {
 export function locationChipText(payload: ChipTextPayload): string | null {
   const place = typeof payload.placeName === 'string' ? payload.placeName.trim() : '';
   return place.length > 0 ? place : null;
+}
+
+/**
+ * The call to action a link pill carries. The payload schema lets this string
+ * be empty (`layers.ts:311`), so an empty one is a reachable document state —
+ * the preview draws a chain with no words beside it, and this export declines
+ * the layer instead.
+ */
+export function linkChipText(payload: ChipTextPayload): string | null {
+  const cta = typeof payload.ctaText === 'string' ? payload.ctaText.trim() : '';
+  return cta.length > 0 ? cta : null;
 }
 
 /**

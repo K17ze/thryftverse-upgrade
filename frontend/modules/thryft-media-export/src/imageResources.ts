@@ -1,5 +1,5 @@
 import { getDrawingEmojiArtwork } from './drawingEmojiArtwork';
-import { hashtagChipText, locationChipText, timeChipText } from './stickerChipGeometry';
+import { hashtagChipText, locationChipText, timeChipText, linkChipText } from './stickerChipGeometry';
 
 export interface ImageResourceLayer {
   id: string;
@@ -39,6 +39,7 @@ export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageReso
     // print the words "Invalid Date" and the server substitutes its own
     // string. The export declines it and says which kind it refused.
     if (layer.type === 'time') return timeChipText(layer.payload) === null;
+    if (layer.type === 'link') return linkChipText(layer.payload) === null;
     return !(['media', 'text', 'decorative', 'draw'].includes(layer.type)
       && (layer.type !== 'media' || layer.payload.mediaType !== 'video'));
   });

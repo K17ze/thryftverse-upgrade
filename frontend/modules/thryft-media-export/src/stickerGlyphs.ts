@@ -41,11 +41,13 @@ export const STICKER_GLYPH_FACE = 'Ionicons';
 export const STICKER_GLYPH_NAMES = {
   location: 'location-outline',
   time: 'time-outline',
+  link: 'link-outline',
 } as const;
 
 export const STICKER_GLYPH_CODEPOINTS: Readonly<Record<string, number>> = {
   'location-outline': 0xF3C5,
   'time-outline': 0xF5DE,
+  'link-outline': 0xF3B9,
 };
 
 /**

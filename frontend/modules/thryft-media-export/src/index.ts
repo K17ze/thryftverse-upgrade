@@ -34,7 +34,7 @@ import type { DrawingStroke } from './drawingGeometry';
 import { loadDrawingEmojiResources } from './drawingEmojiResources';
 import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
-import { drawHashtagLayer, drawLocationLayer, drawTimeLayer } from './stickerChipRenderer';
+import { drawHashtagLayer, drawLocationLayer, drawTimeLayer, drawLinkLayer } from './stickerChipRenderer';
 import { CHIP_GEOMETRY } from './stickerChipGeometry';
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE } from './stickerGlyphs';
 import { writeImageArtifact } from './writeImageArtifact';
@@ -804,10 +804,10 @@ async function loadTextStyleTypefaces(
    * `meta` role the composer uses for them resolves to — and the pills
    * that carry an icon need the icon face the interface itself draws
    * with. A face has to be loaded before anything is drawn in it. */
-  const chipLayers = layers.filter((l) => (l.type === 'hashtag' || l.type === 'location' || l.type === 'time') && !l.hidden && l.opacity > 0);
+  const chipLayers = layers.filter((l) => (l.type === 'hashtag' || l.type === 'location' || l.type === 'time' || l.type === 'link') && !l.hidden && l.opacity > 0);
   if (chipLayers.length > 0) {
     stylesNeeded.add(CHIP_GEOMETRY.fontId);
-    if (chipLayers.some((l) => l.type === 'location' || l.type === 'time')) stylesNeeded.add(STICKER_GLYPH_FACE);
+    if (chipLayers.some((l) => l.type === 'location' || l.type === 'time' || l.type === 'link')) stylesNeeded.add(STICKER_GLYPH_FACE);
   }
   try {
     for (const style of stylesNeeded) {
@@ -1086,6 +1086,9 @@ export async function jsExportImage(
           break;
         case 'time':
           drawTimeLayer(canvas, layer, canvasW, canvasH, typefaces);
+          break;
+        case 'link':
+          drawLinkLayer(canvas, layer, canvasW, canvasH, typefaces);
           break;
         // The layer gate in `imageResources.ts` refuses anything this switch
         // cannot draw, so arriving here means the two tables disagree about
