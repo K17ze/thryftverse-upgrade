@@ -415,8 +415,9 @@ export function emojiSliderCardTexts(payload: CardTextPayload): {
  *
  * Both lines carry `numberOfLines: 1` (`:24,28`), so this card is the one where
  * truncation is part of the shape: a long condition or a long place is ellipsised
- * inside the row, and the card does not grow to fit it. The published render does
- * not truncate today (`compositionRenderer.ts:2009-2010`); the export follows the
+ * inside the row, and the card does not grow to fit it. The published render cannot
+ * truncate today - it has no font to measure with (`compositionRenderer.ts` clips each
+ * line to the region the card reserves and stops there) - so the export follows the
  * document the person is looking at, and the divergence is recorded here. The
  * export's fallback ground is `CHIP_SCRIM.background`, which `stickerCardParity
  * .test.ts` already pins to the media scrim this component falls back to, so a

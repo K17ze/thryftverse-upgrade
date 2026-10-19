@@ -2050,7 +2050,12 @@ export function buildStickerLayerSvg(
       const condition = str(p['condition'], '');
       const mainLine = `${Number.isFinite(temp) ? Math.round(temp) : ''}° ${condition}`.trim();
       const locationName = str(p['locationName'], '');
-      const pad = 12 * u;
+      // The card's own insets, not the other cards'. `WeatherLayerContent` pads its
+      // row with `Space.md` - 16 - and the device export's table already carries that
+      // (`WEATHER_CARD.paddingX`); this was the one renderer still insetting the card
+      // by 12, so a published weather sticker sat tighter than the same sticker in the
+      // composer and in the exported file.
+      const pad = 16 * u;
       const parts: string[] = [pill(bg, pillRx, false)];
       const textX = pad + emojiSize + 8 * u;
       // The condition glyph is the same licensed artwork the composer paints and

@@ -1770,9 +1770,11 @@ describe('buildStickerLayerSvg — remaining sticker chrome', () => {
     expect(svg).toContain('London');
     // The condition glyph is the catalogued artwork the composer paints and the
     // device composites, centred on the row at the card's own 20-unit size and
-    // inset by its own 12-unit padding - this card's insets are not the other
-    // cards' (`compositionRenderer.ts:2004`, `WeatherLayerContent.tsx:17-18`).
-    expect(svg).toContain('<svg x="36.00" y="');
+    // inset by the card's own 16-unit padding (`Space.md`, the same value
+    // `WEATHER_CARD.paddingX` carries and the same one `WeatherLayerContent`'s
+    // `paddingHorizontal` asks for). The frame was insetting it by 12, which made a
+    // published weather sticker tighter than the sticker it came from.
+    expect(svg).toContain('<svg x="48.00" y="');
     expect(svg).toContain('viewBox="0 0 36 36"');
     expect(svg).not.toContain('☀');
   });
@@ -1960,8 +1962,9 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
     const locationName = 'Bournemouth Beachfront Promenade By The Pier';
     const svg = stickerSvg('weather', { temperature: 21, condition: 'Sunny', emoji: '☀️', locationName });
     expect(svg).toContain('<g clip-path="url(#weather-text)">');
-    // 12 units of padding close the pill on a 540-unit card at 3 units per point.
-    expect(regionRight(svg, 'weather-text')).toBeLessThanOrEqual(540 - 12 * 3);
+    // 16 units of the card's own padding close the pill on a 540-unit card at
+    // 3 units per point.
+    expect(regionRight(svg, 'weather-text')).toBeLessThanOrEqual(540 - 16 * 3);
     expect(svg).toContain(locationName);
   });
 
