@@ -13,7 +13,8 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { PickerShell, baseLayer, createStyles, TEXT_COLORS, DEFAULT_STICKER_BG_COLOR } from './pickerShared';
+import { PickerShell, baseLayer, createStyles, DEFAULT_STICKER_BG_COLOR } from './pickerShared';
+import { stickerInkFor } from './stickerInk';
 
 // ── Link Picker ───────────────────────────────────────────────────
 
@@ -39,7 +40,11 @@ export const LinkPicker = React.memo(function LinkPicker({ onClose, onAddLayer, 
       url: url.trim(),
       ctaText: ctaText.trim() || 'Link',
       backgroundColor: bgColor,
-      textColor: TEXT_COLORS[0] };
+      // The colour row below offers eight grounds and the payload used to carry
+      // one ink for all of them. The ink is now chosen from the chosen ground,
+      // which is what the composer, the draft export and the published render
+      // will all paint.
+      textColor: stickerInkFor(bgColor, colors) };
     if (isEditing && editingLayer) {
       onAddLayer({ ...editingLayer, payload: { ...editingLayer.payload, ...payload } } as CreatorLayer);
     } else {
@@ -52,7 +57,7 @@ export const LinkPicker = React.memo(function LinkPicker({ onClose, onAddLayer, 
     }
     haptic.medium();
     onClose();
-  }, [url, ctaText, bgColor, canSave, isEditing, editingLayer, onAddLayer, onClose, haptic]);
+  }, [url, ctaText, bgColor, colors, canSave, isEditing, editingLayer, onAddLayer, onClose, haptic]);
 
   return (
     <PickerShell title={isEditing ? 'Edit Link' : 'Add Link'} onClose={onClose} compact>

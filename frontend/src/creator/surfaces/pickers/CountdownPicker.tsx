@@ -16,7 +16,8 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { PickerShell, baseLayer, createStyles, TEXT_COLORS } from './pickerShared';
+import { PickerShell, baseLayer, createStyles } from './pickerShared';
+import { stickerInkFor } from './stickerInk';
 
 // ── Countdown Picker ──────────────────────────────────────────────
 // Instagram 2026 parity: countdown to a date/time sticker.
@@ -42,6 +43,11 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
     return d;
   });
   const [color, setColor] = useState(existing?.color ?? COUNTDOWN_COLORS[0]);
+  // One value decides both: the ink this sheet paints and the ink the payload
+  // carries are the same, so what a person sees is what the document, the draft
+  // export and the published render will paint. `#C9A46A` is the first swatch
+  // and white on it is 2.33:1.
+  const ink = stickerInkFor(color, colors);
 
   const handleAdd = useCallback(() => {
     if (!label.trim()) return;
@@ -50,7 +56,7 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
       label: label.trim(),
       endDateTime: endDate.toISOString(),
       color,
-      textColor: TEXT_COLORS[0] };
+      textColor: ink };
     if (isEditing && editingLayer) {
       onAddLayer({ ...editingLayer, payload: { ...editingLayer.payload, ...payload } } as CreatorLayer);
     } else {
@@ -62,7 +68,7 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
         payload });
     }
     onClose();
-  }, [label, endDate, color, isEditing, editingLayer, onAddLayer, onClose, haptic]);
+  }, [label, endDate, color, ink, isEditing, editingLayer, onAddLayer, onClose, haptic]);
 
   const formatDate = (d: Date) => {
     const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
@@ -73,10 +79,10 @@ export const CountdownPicker = React.memo(function CountdownPicker({ onClose, on
     <PickerShell title={isEditing ? 'Edit Countdown' : 'Countdown'} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         <View style={[styles.textPreview, { backgroundColor: color }]}>
-          <Text style={{ color: colors.scrimTextPrimary, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size }}>
+          <Text style={{ color: ink, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.bodyStrong.size }}>
             {label.trim() || 'Event countdown'}
           </Text>
-          <Text style={{ color: colors.scrimTextPrimary, fontFamily: TypographyV2.screenTitle.fontFamily, fontSize: TypographyV2.screenTitle.size, marginTop: Space.xs }}>
+          <Text style={{ color: ink, fontFamily: TypographyV2.screenTitle.fontFamily, fontSize: TypographyV2.screenTitle.size, marginTop: Space.xs }}>
             {formatDate(endDate)}
           </Text>
         </View>

@@ -13,7 +13,8 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { PickerShell, baseLayer, createStyles, TEXT_COLORS } from './pickerShared';
+import { PickerShell, baseLayer, createStyles } from './pickerShared';
+import { stickerInkFor } from './stickerInk';
 
 // ── Weather Picker ────────────────────────────────────────────────
 
@@ -49,7 +50,9 @@ export const WeatherPicker = React.memo(function WeatherPicker({ onClose, onAddL
       condition,
       emoji,
       locationName: locationName.trim(),
-      textColor: TEXT_COLORS[0] };
+      // The weather chip carries no ground of its own; the component paints it
+      // with the theme surface, so the ink has to be the theme's ink.
+      textColor: stickerInkFor(undefined, colors) };
     if (isEditing && editingLayer) {
       onAddLayer({ ...editingLayer, payload: { ...editingLayer.payload, ...payload } } as CreatorLayer);
     } else {
@@ -62,7 +65,7 @@ export const WeatherPicker = React.memo(function WeatherPicker({ onClose, onAddL
     }
     haptic.medium();
     onClose();
-  }, [temperature, condition, emoji, locationName, isEditing, editingLayer, onAddLayer, onClose, haptic]);
+  }, [temperature, condition, emoji, locationName, colors, isEditing, editingLayer, onAddLayer, onClose, haptic]);
 
   return (
     <PickerShell title={isEditing ? 'Edit Weather' : 'Add Weather'} onClose={onClose} compact>

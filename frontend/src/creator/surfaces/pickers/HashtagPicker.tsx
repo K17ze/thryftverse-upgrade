@@ -13,7 +13,8 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { PickerShell, baseLayer, createStyles, TEXT_COLORS, DEFAULT_STICKER_BG_COLOR } from './pickerShared';
+import { PickerShell, baseLayer, createStyles, DEFAULT_STICKER_BG_COLOR } from './pickerShared';
+import { stickerInkFor } from './stickerInk';
 
 // ── Hashtag Picker ────────────────────────────────────────────────
 
@@ -37,7 +38,9 @@ export const HashtagPicker = React.memo(function HashtagPicker({ onClose, onAddL
     const payload: HashtagPayload = {
       tag: cleanTag,
       backgroundColor: DEFAULT_STICKER_BG_COLOR,
-      textColor: TEXT_COLORS[0] };
+      // `#C9A46A` under `#ffffff` is 2.33:1, and every renderer paints the two
+      // values this payload carries. The ink is chosen from the ground instead.
+      textColor: stickerInkFor(DEFAULT_STICKER_BG_COLOR, colors) };
     if (isEditing && editingLayer) {
       onAddLayer({ ...editingLayer, payload: { ...editingLayer.payload, ...payload } } as CreatorLayer);
     } else {
@@ -50,7 +53,7 @@ export const HashtagPicker = React.memo(function HashtagPicker({ onClose, onAddL
     }
     haptic.medium();
     onClose();
-  }, [tag, canSave, isEditing, editingLayer, onAddLayer, onClose, haptic]);
+  }, [tag, canSave, colors, isEditing, editingLayer, onAddLayer, onClose, haptic]);
 
   return (
     <PickerShell title={isEditing ? 'Edit Hashtag' : 'Add Hashtag'} onClose={onClose} compact>

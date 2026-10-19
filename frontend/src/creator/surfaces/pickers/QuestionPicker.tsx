@@ -13,7 +13,9 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { PickerShell, baseLayer, createStyles, TEXT_COLORS } from './pickerShared';
+import { withAlpha } from '../../../components/poster/shared/colorUtils';
+import { PickerShell, baseLayer, createStyles } from './pickerShared';
+import { stickerInkFor } from './stickerInk';
 
 // ── Question Picker ───────────────────────────────────────────────
 // Instagram 2026 parity: open-ended question box sticker.
@@ -33,6 +35,11 @@ export const QuestionPicker = React.memo(function QuestionPicker({ onClose, onAd
   const [prompt, setPrompt] = useState(existing?.prompt ?? '');
   const [placeholder, setPlaceholder] = useState(existing?.placeholder ?? 'Type something...');
   const [bgColor, setBgColor] = useState(existing?.backgroundColor ?? QUESTION_BG_COLORS[0]);
+  // The prompt, the placeholder and this sheet's preview all sit on the ground a
+  // person picks. One measured ink serves the preview and the payload, so the
+  // sheet cannot show one thing and the document another. `#C9A46A` is in the
+  // row and white on it is 2.33:1.
+  const ink = stickerInkFor(bgColor, colors);
 
   const handleAdd = useCallback(() => {
     if (!prompt.trim()) return;
@@ -41,7 +48,7 @@ export const QuestionPicker = React.memo(function QuestionPicker({ onClose, onAd
       prompt: prompt.trim(),
       placeholder: placeholder.trim() || 'Type something...',
       backgroundColor: bgColor,
-      textColor: TEXT_COLORS[0] };
+      textColor: ink };
     if (isEditing && editingLayer) {
       onAddLayer({ ...editingLayer, payload: { ...editingLayer.payload, ...payload } } as CreatorLayer);
     } else {
@@ -53,20 +60,20 @@ export const QuestionPicker = React.memo(function QuestionPicker({ onClose, onAd
         payload });
     }
     onClose();
-  }, [prompt, placeholder, bgColor, isEditing, editingLayer, onAddLayer, onClose, haptic]);
+  }, [prompt, placeholder, bgColor, ink, isEditing, editingLayer, onAddLayer, onClose, haptic]);
 
   return (
     <PickerShell title={isEditing ? 'Edit Question' : 'Ask Me'} onClose={onClose} compact>
       <View style={styles.textPickerBody}>
         <View style={[styles.questionPreviewWrap, { backgroundColor: bgColor }]}>
           <View style={styles.questionPreviewIconRow}>
-            <Ionicons name="chatbubble-ellipses" size={IconGrammar.metadata} color={colors.scrimTextSecondary} aria-hidden={true} />
+            <Ionicons name="chatbubble-ellipses" size={IconGrammar.metadata} color={ink} aria-hidden={true} />
           </View>
-          <Text style={styles.questionPreviewPrompt}>
+          <Text style={[styles.questionPreviewPrompt, { color: ink }]}>
             {prompt.trim() || 'Ask me a question'}
           </Text>
           <View style={styles.questionPreviewInputRow}>
-            <Text style={styles.questionPreviewPlaceholder}>
+            <Text style={[styles.questionPreviewPlaceholder, { color: withAlpha(ink, 0.72) }]}>
               {placeholder.trim() || 'Type something...'}
             </Text>
             <View style={styles.questionPreviewSendDot} />

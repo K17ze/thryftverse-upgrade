@@ -21,6 +21,10 @@ import { CORE_TOKENS } from '../../../theme/coreTokens.generated';
 import { CARD, COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 import { STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
+import { STICKER_INKS, stickerInkFor } from '../../surfaces/pickers/stickerInk';
+import { contrastRatio } from '../../color/ColorMath';
+import { parseHexToColor } from '../../color/ColorParser';
+import type { ThemeColors } from '../../../theme/ThemeContext';
 
 const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
 const card = read('../../studio/layers/QuestionLayerContent.tsx');
@@ -31,11 +35,14 @@ const schema = read('../../core/projectStore/composition/layers.ts');
 const faces = read('../../../../modules/thryft-media-export/src/textFaces.ts');
 const fontModules = read('../../../../modules/thryft-media-export/src/textFonts.ts');
 
-const luminance = (hex: string) => {
-  const value = hex.replace('#', '');
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
+/**
+ * Contrast measured with the same WCAG maths the production rule uses
+ * (`creator/color/ColorMath.ts`). The earlier version of this file computed
+ * luminance without the sRGB transfer function and reported `#C9A46A` under
+ * `#ffffff` as 1.51:1; measured properly it is 2.33:1. Both are failures - the
+ * number that gets written down should be the one the standard defines.
+ */
+const contrast = (a: string, b: string) => contrastRatio(parseHexToColor(a)!, parseHexToColor(b)!);
 
 describe('the card frame is the shared overlay style', () => {
   it('the inset, corner and edge are the ones createOverlayStyles publishes', () => {
@@ -118,29 +125,73 @@ describe('the response row is the shared affordance', () => {
   });
 });
 
-describe('the card carries its own ink, and the app writes it as a legible pair', () => {
-  it('the prompt colour is stored, defaulted, and always written with the background', () => {
-    expect(schema).toMatch(/const QuestionLayerPayloadSchema = z\.object\(\{[\s\S]*?backgroundColor: z\.string\(\)\.default\('#9b0202'\),[\s\S]*?textColor: z\.string\(\)\.default\('#ffffff'\),/);
-    expect(picker).toMatch(/textColor: TEXT_COLORS\[0\] \}/);
+describe('the card carries its own ink, chosen from the ground it sits on', () => {
+  const pickers = {
+    QuestionPicker: read('../../surfaces/pickers/QuestionPicker.tsx'),
+    CountdownPicker: read('../../surfaces/pickers/CountdownPicker.tsx'),
+    LinkPicker: read('../../surfaces/pickers/LinkPicker.tsx'),
+    HashtagPicker: read('../../surfaces/pickers/HashtagPicker.tsx'),
+    TimePicker: read('../../surfaces/pickers/TimePicker.tsx'),
+    WeatherPicker: read('../../surfaces/pickers/WeatherPicker.tsx'),
+  };
+  // `stickerInkFor` only reads `textPrimary` when a sticker carries no ground.
+  const theme = { textPrimary: '#000000' } as unknown as ThemeColors;
 
-    const swatches = [...picker.matchAll(/QUESTION_BG_COLORS = \[([^\]]+)\]/g)].flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((q) => q[1]));
-    const textColours = [...pickerShared.matchAll(/export const TEXT_COLORS = \[([^\]]+)\]/g)].flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((q) => q[1]));
-    expect(swatches.length).toBeGreaterThanOrEqual(4);
-    // Every background the picker offers is paired with `TEXT_COLORS[0]`, so the
-    // contrast of the pair is decided here, by the picker, and the export is
-    // entitled to draw what was chosen. The pairing is measured, not assumed -
-    // and one swatch does not reach the 3:1 a large non-text element needs.
-    const contrast = (a: string, b: string) => {
-      const hi = Math.max(luminance(a), luminance(b)) + 0.05;
-      const lo = Math.min(luminance(a), luminance(b)) + 0.05;
-      return hi / lo;
-    };
-    expect(textColours[0]).toBe('#ffffff');
-    const weak = swatches.filter((background) => contrast(background, textColours[0]) < 3);
-    expect(weak).toEqual(['#C9A46A']);
-    for (const background of swatches.filter((s) => !weak.includes(s))) {
-      expect(contrast(background, textColours[0])).toBeGreaterThanOrEqual(3);
+  it('the prompt colour is stored, defaulted, and legible against its own default ground', () => {
+    expect(schema).toMatch(/const QuestionLayerPayloadSchema = z\.object\(\{[\s\S]*?backgroundColor: z\.string\(\)\.default\('#9b0202'\),[\s\S]*?textColor: z\.string\(\)\.default\('#ffffff'\),/);
+    expect(contrast('#9b0202', '#ffffff')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('no picker writes one fixed ink onto every ground it offers', () => {
+    for (const [name, source] of Object.entries(pickers)) {
+      expect(source, name).not.toMatch(/textColor: TEXT_COLORS\[0\]/);
+      expect(source, name).toMatch(/textColor: (ink|stickerInkFor\()/);
     }
+    // A ground the sheet holds is handed to the rule, and the same value paints
+    // the preview and the payload - the sheet cannot show one pair and the
+    // document carry another.
+    for (const name of ['QuestionPicker', 'CountdownPicker'] as const) {
+      expect(pickers[name]).toMatch(/const ink = stickerInkFor\((bgColor|color), colors\);/);
+      expect(pickers[name]).toMatch(/textColor: ink \}/);
+    }
+    expect(pickers.LinkPicker).toMatch(/textColor: stickerInkFor\(bgColor, colors\)/);
+    expect(pickers.HashtagPicker).toMatch(/textColor: stickerInkFor\(DEFAULT_STICKER_BG_COLOR, colors\)/);
+    // A time or weather chip carries no ground: the layer component paints it
+    // with `colors.surface`, so the ink must be the theme's own.
+    for (const name of ['TimePicker', 'WeatherPicker'] as const) {
+      expect(pickers[name]).toMatch(/textColor: stickerInkFor\(undefined, colors\)/);
+    }
+    expect(stickerInkFor(undefined, theme)).toBe('#000000');
+  });
+
+  it('every ground those sheets offer has an ink that clears WCAG AA on it', () => {
+    const defaultGround = pickerShared.match(/export const DEFAULT_STICKER_BG_COLOR = '(#[0-9a-fA-F]{6})'/)?.[1];
+    expect(defaultGround, 'the sticker default ground is no longer a hex constant').toBeTruthy();
+    const grounds = new Set<string>([defaultGround!]);
+    for (const source of Object.values(pickers)) {
+      for (const list of source.matchAll(/\[('[^\]]*?#[0-9a-fA-F]{6}'[^\]]*?)\]/g)) {
+        for (const hex of list[1].matchAll(/'#[0-9a-fA-F]{6}'/g)) grounds.add(hex[0].slice(1, -1));
+      }
+    }
+    // The neutral pair the rule may choose from is the pair the swatch list
+    // publishes; nothing else is offered as an ink.
+    const inkChoices = [...pickerShared.matchAll(/export const TEXT_COLORS = \[([^\]]+)\]/g)]
+      .flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((q) => q[1]));
+    for (const ink of STICKER_INKS) expect(inkChoices).toContain(ink);
+
+    expect(grounds.size).toBeGreaterThanOrEqual(8);
+    for (const ground of grounds) {
+      const ink = stickerInkFor(ground, theme);
+      expect(STICKER_INKS).toContain(ink);
+      // 4.5:1, not 3:1: a sticker label is 12-15px (`typography.v2` caption and
+      // meta), which is normal text by WCAG 2.2.
+      expect(contrast(ground, ink), `${ground} with ${ink}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // The pairing that used to be fixed into every saved frame.
+    expect(stickerInkFor('#C9A46A', theme)).toBe('#000000');
+    expect(contrast('#C9A46A', '#ffffff')).toBeLessThan(3);
+    expect(stickerInkFor('#1a1a1a', theme)).toBe('#ffffff');
+    expect(stickerInkFor('#9b0202', theme)).toBe('#ffffff');
   });
 });
 

@@ -12,7 +12,8 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { CreatorLayer } from '../../core/projectStore/composition';
-import { PickerShell, baseLayer, createStyles, TEXT_COLORS } from './pickerShared';
+import { PickerShell, baseLayer, createStyles } from './pickerShared';
+import { stickerInkFor } from './stickerInk';
 
 // ── Time Picker ───────────────────────────────────────────────────
 
@@ -38,7 +39,10 @@ export const TimePicker = React.memo(function TimePicker({ onClose, onAddLayer, 
     const payload: TimePayload = {
       displayTime: new Date().toISOString(),
       format,
-      textColor: TEXT_COLORS[0] };
+      // The time pill carries no ground of its own, so the component paints it
+      // with the theme surface - and a fixed `#ffffff` on that surface is
+      // 1.09:1 in the light theme. The ink comes from the surface it will sit on.
+      textColor: stickerInkFor(undefined, colors) };
     if (isEditing && editingLayer) {
       onAddLayer({ ...editingLayer, payload: { ...editingLayer.payload, ...payload } } as CreatorLayer);
     } else {
@@ -51,7 +55,7 @@ export const TimePicker = React.memo(function TimePicker({ onClose, onAddLayer, 
     }
     haptic.medium();
     onClose();
-  }, [format, isEditing, editingLayer, onAddLayer, onClose, haptic]);
+  }, [format, colors, isEditing, editingLayer, onAddLayer, onClose, haptic]);
 
   return (
     <PickerShell title={isEditing ? 'Edit Time' : 'Add Time'} onClose={onClose} compact>
