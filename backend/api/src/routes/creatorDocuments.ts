@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { appendDomainEvent } from '../lib/domainOutbox.js';
@@ -12,6 +12,7 @@ import {
   isMediaAssetPublishable,
   projectMediaReadiness,
 } from '../lib/mediaLifecycle.js';
+import { renderComposition } from '../lib/media/compositionRenderer.js';
 
 type CreatorDocumentsRouteDependencies = {
   app: FastifyInstance;
@@ -504,6 +505,50 @@ function collectMediaAssetReferences(
   return refs;
 }
 
+/**
+ * The remote URLs a frame render is allowed to fetch, taken from the document
+ * itself. `renderComposition` refuses every URL outside its allowlist (see
+ * `RenderCompositionOptions.allowedSourceUrls` in
+ * lib/media/compositionRenderer.ts), and a draft has no publication receipts
+ * to build the set from — so the document's own references ARE the allowlist,
+ * and a request can never aim the renderer at a URL the author did not put in
+ * the document. Field names mirror `collectMediaAssetReferences` above, which
+ * walks the same fields for asset ids; a value stored as an assetRegistry key
+ * is resolved to its URI the same way `extractMediaReferences` resolves it.
+ */
+function resolveDocumentUri(doc: unknown, value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const registry = (doc as { assetRegistry?: Record<string, { uri?: unknown }> }).assetRegistry ?? {};
+  const uri = registry[value]?.uri;
+  return typeof uri === 'string' ? uri : value;
+}
+
+function collectRenderSourceUrls(
+  doc: z.infer<typeof creatorDocumentBodySchema>,
+): string[] {
+  const urls = new Set<string>();
+  const add = (value: unknown) => {
+    const resolved = resolveDocumentUri(doc, value);
+    if (resolved && /^https?:\/\//i.test(resolved)) urls.add(resolved);
+  };
+
+  const background = doc.canvas.background;
+  if (background.type === 'image' || background.type === 'blur') add(background['value']);
+  for (const page of doc.pages) {
+    for (const layer of page.layers) {
+      const payload = layer.payload as Record<string, unknown>;
+      add((layer as Record<string, unknown>)['maskRef']);
+      if (layer.type === 'media') {
+        add(payload['mediaUri']);
+        add(payload['thumbnailUri']);
+      }
+      if (layer.type === 'product' || layer.type === 'look') add(payload['snapshotImageUrl']);
+      if (layer.type === 'gif') add(payload['stillUrl']);
+    }
+  }
+  return [...urls];
+}
+
 export const registerCreatorDocumentRoutes = ({
   app,
   db,
@@ -768,6 +813,241 @@ export const registerCreatorDocumentRoutes = ({
         collaboratorRole: access.status === 'ok' ? access.role : 'viewer',
       },
     };
+  });
+
+  // POST /creator/documents/:documentId/renders — one still frame of a DRAFT.
+  //
+  // The publication path already burns a document into flattened media, but
+  // nothing in the API can render a frame a person is still editing. On the
+  // device the editor draws the frames its renderer has a face for and refuses
+  // the layer kinds it does not; without this endpoint a draft holding one of
+  // those kinds has no exportable frame anywhere, and a document that was never
+  // published has no server-side frame at all.
+  //
+  // Three things are deliberately not taken from the request: the page's media
+  // source (resolved from the stored document, so a request cannot aim the
+  // renderer at a URL the author did not put in the document), the fetch
+  // allowlist (the document's own references), and the readiness verdict (the
+  // same media_assets gate the publish route applies, scoped to the page being
+  // asked for). The only thing a caller chooses is which page.
+  const draftRenderBodySchema = z.object({
+    pageIndex: z.number().int().min(0).default(0),
+  });
+  const draftRenderQuerySchema = z.object({
+    pageIndex: z.coerce.number().int().min(0).default(0),
+  });
+
+  const renderDraftFrame = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    pageIndex: number,
+  ) => {
+    const actorUserId = resolveAuthenticatedUserId(request);
+    const { documentId } = documentIdParamsSchema.parse(request.params);
+
+    const result = await db.query<{ document_json: string }>(
+      `SELECT document_json::text AS document_json
+         FROM creator_documents
+        WHERE id = $1 LIMIT 1`,
+      [documentId],
+    );
+    if (!result.rowCount) {
+      reply.code(404);
+      return { ok: false, error: 'Document not found' };
+    }
+
+    const access = await requireDraftRole(db, documentId, actorUserId, 'viewer', {
+      isAdmin: request.authUser?.role === 'admin',
+    });
+    if (access.status === 'denied') {
+      reply.code(403);
+      return { ok: false, error: 'Access denied' };
+    }
+
+    const storedDoc = JSON.parse(result.rows[0].document_json);
+    const parsed = creatorDocumentBodySchema.safeParse(storedDoc);
+    if (!parsed.success) {
+      reply.code(422);
+      return {
+        ok: false,
+        error: 'The stored draft does not validate as a renderable document',
+        code: 'CREATOR_DOCUMENT_INVALID',
+        issues: parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
+      };
+    }
+    const doc = parsed.data;
+
+    if (pageIndex >= doc.pages.length) {
+      reply.code(404);
+      return {
+        ok: false,
+        error: `The draft has ${doc.pages.length} page(s); page ${pageIndex} does not exist`,
+        code: 'CREATOR_RENDER_NO_PAGE',
+      };
+    }
+    const page = doc.pages[pageIndex]!;
+
+    // Server-truth media gate, same as publish: a layer that names a media
+    // asset must point at one that actually passed processing and moderation.
+    // Scoped to this page — an asset on another page must not withhold a frame
+    // that never references it.
+    const mediaRefs = collectMediaAssetReferences({ ...doc, pages: [page] });
+    if (mediaRefs.length > 0) {
+      const assetRows = await db.query<{
+        id: string;
+        status: string;
+        scan_status: string;
+        moderation_status: string;
+        processing_status: string;
+        failure_code: string | null;
+        failure_reason: string | null;
+        quarantine_reason: string | null;
+        revocation_reason: string | null;
+      }>(
+        `SELECT id, status, scan_status, moderation_status, processing_status,
+                failure_code, failure_reason, quarantine_reason, revocation_reason
+         FROM media_assets
+         WHERE id = ANY($1::text[])`,
+        [mediaRefs.map((ref) => ref.assetId)],
+      );
+      const assetsById = new Map(assetRows.rows.map((row) => [row.id, row]));
+      const unready = mediaRefs.flatMap((ref) => {
+        const row = assetsById.get(ref.assetId);
+        if (
+          row
+          && isMediaAssetPublishable({
+            status: row.status,
+            scanStatus: row.scan_status,
+            moderationStatus: row.moderation_status,
+            processingStatus: row.processing_status,
+          })
+        ) {
+          return [];
+        }
+        return [{
+          assetId: ref.assetId,
+          layerId: ref.layerId,
+          field: ref.field,
+          readiness: row
+            ? projectMediaReadiness({
+              status: row.status,
+              failureCode: row.failure_code,
+              failureReason: row.failure_reason,
+              quarantineReason: row.quarantine_reason,
+              revocationReason: row.revocation_reason,
+            })
+            : {
+              mediaStatus: 'error' as const,
+              stage: 'failed' as const,
+              terminal: true,
+              retryable: false,
+              failure: {
+                code: 'source_missing' as const,
+                message: 'No media asset exists for this reference',
+              },
+            },
+        }];
+      });
+      if (unready.length > 0) {
+        reply.code(422);
+        return {
+          ok: false,
+          error: 'Referenced media has not passed processing and moderation',
+          code: 'MEDIA_NOT_READY',
+          mediaReadiness: unready,
+        };
+      }
+    }
+
+    const mediaLayer = page.layers.find(
+      (layer) => layer.type === 'media' && (layer as Record<string, unknown>)['hidden'] !== true,
+    );
+    const mediaPayload = mediaLayer?.payload as Record<string, unknown> | undefined;
+    const sourceUrl = resolveDocumentUri(doc, mediaPayload?.['mediaUri']);
+
+    if (!mediaLayer || !sourceUrl) {
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'This frame carries no media layer the renderer can read. Publish the document to render it as a poster frame.',
+        code: 'CREATOR_RENDER_MEDIA_UNBOUND',
+        pageIndex,
+      };
+    }
+    if (mediaPayload?.['mediaType'] === 'video') {
+      reply.code(415);
+      return {
+        ok: false,
+        error: 'This frame is a video page. A still frame is not rendered from it; the publication path transcodes video pages into a clip.',
+        code: 'CREATOR_RENDER_VIDEO_PAGE',
+        pageIndex,
+      };
+    }
+
+    // A draft changes while it is being edited, so a frame is never reused
+    // without checking. The validator is the document's own canonical hash plus
+    // the page index — which is exactly what a render is a function of.
+    const documentHash = crypto
+      .createHash('sha256')
+      .update(canonicalizeJson(storedDoc))
+      .digest('hex');
+    const etag = `"${documentHash}-p${pageIndex}"`;
+    if (request.headers['if-none-match'] === etag) {
+      reply.code(304);
+      return;
+    }
+
+    let rendered;
+    try {
+      rendered = await renderComposition(doc, sourceUrl, {
+        pageIndex,
+        allowedSourceUrls: new Set(collectRenderSourceUrls(doc)),
+      });
+    } catch (error) {
+      reply.code(502);
+      return {
+        ok: false,
+        error: `Frame render failed: ${String(error)}`,
+        code: 'CREATOR_RENDER_FAILED',
+        pageIndex,
+      };
+    }
+
+    if (!rendered?.buffer) {
+      reply.code(502);
+      return {
+        ok: false,
+        error: 'Frame render returned no artifact for this page',
+        code: 'CREATOR_RENDER_FAILED',
+        pageIndex,
+      };
+    }
+
+    reply
+      .code(200)
+      .header('etag', etag)
+      .header('cache-control', 'no-cache')
+      .header('x-render-page', String(pageIndex))
+      .header('x-render-width', String(rendered.width))
+      .header('x-render-height', String(rendered.height))
+      .type(rendered.contentType)
+      .send(rendered.buffer);
+  };
+
+  // A draft frame is a read: the document does not change, and the same request
+  // against the same document answers the same bytes. GET is the verb the
+  // device's own download tooling can use — `FileSystem.downloadAsync` carries
+  // headers — so the frame the server renders is reachable from the app without
+  // inventing a second transport for it. POST answers the same behaviour for
+  // callers that already post an intent.
+  app.get('/creator/documents/:documentId/renders', (request, reply) => {
+    const { pageIndex } = draftRenderQuerySchema.parse(request.query ?? {});
+    return renderDraftFrame(request, reply, pageIndex);
+  });
+
+  app.post('/creator/documents/:documentId/renders', (request, reply) => {
+    const { pageIndex } = draftRenderBodySchema.parse(request.body ?? {});
+    return renderDraftFrame(request, reply, pageIndex);
   });
 
   app.delete('/creator/documents/:documentId', async (request, reply) => {
