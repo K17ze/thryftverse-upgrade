@@ -16,14 +16,14 @@ import { TEXT_REFERENCE_WIDTH } from './textTypography';
 import { getDrawingEmojiArtwork, emojiArtworkBounds } from './drawingEmojiArtwork';
 import { ImageExportCapabilityError } from './imageResources';
 import { CHIP_SCRIM } from './stickerChipGeometry';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
-  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
+  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, mentionCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
   weatherCardTexts,
   type CardTextPayload, type OverlayPalette } from './stickerCardGeometry';
 import { STICKER_GLYPH_FACE, stickerGlyphCharacter } from './stickerGlyphs';
 
-export { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
-  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
+export { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
+  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, mentionCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
   weatherCardTexts } from './stickerCardGeometry';
 export type { OverlayPalette, CardTextPayload } from './stickerCardGeometry';
 
@@ -851,10 +851,14 @@ export function drawWeatherLayer(
   typefaces: Map<string, SkTypeface>,
   emojiResources: ReadonlyMap<string, SkSVG>,
 ): void {
-  const texts = weatherCardTexts(layer.payload);
-  if (!texts || layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
   const face = typefaces.get(WEATHER_CARD.mainFace);
   if (!face) throw new Error('The weather text face is not ready for export.');
+  const texts = weatherCardTexts(layer.payload);
+  if (!texts || layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
+  const locationFace = texts.locationName ? typefaces.get(WEATHER_CARD.locationFace) : undefined;
+  if (texts.locationName && !locationFace) {
+    throw new Error('The weather location face is not ready for export.');
+  }
   const artwork = getDrawingEmojiArtwork(texts.emoji);
   // The same rule as the quiz and the slider: a glyph this export has no artwork
   // for is a capability refusal the caller can answer, not a card with a hole in it.
@@ -865,6 +869,7 @@ export function drawWeatherLayer(
   const unit = canvasWidth / TEXT_REFERENCE_WIDTH * layer.scale;
   const provider = Skia.TypefaceFontProvider.Make();
   provider.registerFont(face, WEATHER_CARD.mainFace);
+  if (locationFace && locationFace !== face) provider.registerFont(locationFace, WEATHER_CARD.locationFace);
 
   const boxWidth = layer.width * canvasWidth * layer.scale;
   const boxHeight = layer.height * canvasHeight * layer.scale;
@@ -941,6 +946,90 @@ export function drawWeatherLayer(
     fill.dispose();
     ink.dispose();
     dim.dispose();
+    provider.dispose();
+    for (const paragraph of paragraphs) paragraph.dispose();
+  }
+}
+
+/**
+ * The mention pill: one centred handle on the overlay pill the component builds for
+ * itself (`MENTION_CARD` documents `MentionLayerContent.tsx:13-15`). A mention
+ * carries no colours in its payload, so this is the theme's surface, edge and ink -
+ * the same chrome `drawQuestionLayer` and `drawVoteLayer` are given.
+ *
+ * The frame is sized around the handle and never below the box it was placed in,
+ * which is the rule the countdown card follows and the only one consistent with a
+ * component that declares no minimum width. The handle is laid out against the
+ * placed box, so a long one wraps inside it exactly as the preview's `Text` wraps -
+ * that component sets no `numberOfLines` - and the card grows to hold it when it
+ * does not have to. Horizontal centring is done against the card's own content
+ * width rather than the paragraph's, because the two differ once the card grows.
+ */
+export function drawMentionLayer(
+  canvas: SkCanvas,
+  layer: CardRenderLayer,
+  canvasWidth: number,
+  canvasHeight: number,
+  typefaces: Map<string, SkTypeface>,
+  palette: OverlayPalette,
+): void {
+  const texts = mentionCardTexts(layer.payload);
+  if (!texts || layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
+  const face = typefaces.get(MENTION_CARD.textFace);
+  if (!face) throw new Error('The mention face is not ready for export.');
+
+  const unit = canvasWidth / TEXT_REFERENCE_WIDTH * layer.scale;
+  const provider = Skia.TypefaceFontProvider.Make();
+  provider.registerFont(face, MENTION_CARD.textFace);
+
+  const boxWidth = layer.width * canvasWidth * layer.scale;
+  const boxHeight = layer.height * canvasHeight * layer.scale;
+  const cx = layer.x * canvasWidth;
+  const cy = layer.y * canvasHeight;
+  const paddingX = MENTION_CARD.paddingX * unit;
+  const paddingY = MENTION_CARD.paddingY * unit;
+
+  const paragraphs: SkParagraph[] = [];
+  const handle = buildCardParagraph(
+    provider, paragraphs, unit, MENTION_CARD.textFace, MENTION_CARD.textSize, MENTION_CARD.textLineHeight,
+    palette.textPrimary, texts.handle, Math.max(1, boxWidth - paddingX * 2), 'center', 0,
+  );
+
+  const contentWidth = Math.max(handle.getMaxWidth(), boxWidth - paddingX * 2);
+  const cardWidth = Math.max(contentWidth + paddingX * 2, boxWidth);
+  const cardHeight = Math.max(handle.getHeight() + paddingY * 2, boxHeight);
+  const x = cx - cardWidth / 2;
+  const y = cy - cardHeight / 2;
+
+  const fill = Skia.Paint();
+  fill.setAntiAlias(true);
+  fill.setColor(Skia.Color(palette.surface));
+  const outline = Skia.Paint();
+  outline.setAntiAlias(true);
+  outline.setStyle(PaintStyle.Stroke);
+  outline.setStrokeWidth(MENTION_CARD.borderWidth * unit);
+  outline.setColor(Skia.Color(palette.border));
+  const ink = Skia.Paint();
+  ink.setAlphaf(layer.opacity * layerAlpha(layer.payload));
+  ink.setBlendMode(BlendMode.SrcOver);
+
+  canvas.save();
+  if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
+  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  canvas.saveLayer(ink);
+  try {
+    canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
+      rx: MENTION_CARD.radius * unit, ry: MENTION_CARD.radius * unit }, fill);
+    canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
+      rx: MENTION_CARD.radius * unit, ry: MENTION_CARD.radius * unit }, outline);
+    handle.paint(canvas, x + paddingX + (contentWidth - handle.getMaxWidth()) / 2,
+      y + (cardHeight - handle.getHeight()) / 2);
+  } finally {
+    canvas.restore();
+    canvas.restore();
+    fill.dispose();
+    outline.dispose();
+    ink.dispose();
     provider.dispose();
     for (const paragraph of paragraphs) paragraph.dispose();
   }

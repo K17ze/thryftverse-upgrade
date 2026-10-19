@@ -41,7 +41,7 @@ vi.mock('@shopify/react-native-skia', () => exportHarness.skia());
 import { jsExportImage } from '../../../../modules/thryft-media-export/src';
 import { collectImageResources, unsupportedStaticLayers } from '../../../../modules/thryft-media-export/src/imageResources';
 import { getDrawingEmojiArtwork } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, weatherCardTexts, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, weatherCardTexts, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { imageSaveFailureCopy } from '../mediaExportService';
 import { layerTypeLabel } from '../../shared/layerUtils';
@@ -370,5 +370,31 @@ describe('a countdown states the interval as it stood when the frame was made', 
     expect(state.texts).toContain('DROP OPENS IN');
     expect(state.fontRegister).toContain(VOTE_CARD.timerFace);
     expect(state.fontRegister).toContain(COUNTDOWN_CARD.timeFace);
+  });
+});
+
+describe('a mention is the pill the component builds, in the theme’s own chrome', () => {
+  it('draws the handle instead of sending the frame to the other renderer', async () => {
+    const mention = { ...stickerLayer('mention', 'mn_1', { userId: 'u_1', username: 'atelier.nine' }) };
+    expect(unsupportedStaticLayers([mention])).toHaveLength(0);
+    await render([mention], DARK);
+    // `MentionLayerContent.tsx:13-15` paints `overlayBodySemibold` - the semibold
+    // face at the body role - on `overlayPill`: the theme's surface, its edge, no
+    // colour from the payload. A mention carries none, so a frame of one is the
+    // clearest case of the exporter taking the palette from the caller.
+    expect(state.texts).toContain('@atelier.nine');
+    expect(state.fontRegister).toContain(MENTION_CARD.textFace);
+    const handle = styleFor('the mention handle', MENTION_CARD.textFace, MENTION_CARD.textSize);
+    expect(handle.fontFamilies?.[0]).toBe(MENTION_CARD.textFace);
+    const pill = findRRect('the mention pill', (r) => r.fill === DARK.surface);
+    expect(pill.rx).toBeCloseTo(MENTION_CARD.radius * UNIT, 6);
+    expect(pill.ry).toBeCloseTo(MENTION_CARD.radius * UNIT, 6);
+    findRRect('the mention edge', (r) => r.fill === DARK.border && r.style === 'stroke'
+      && r.rect.width === pill.rect.width && r.rect.height === pill.rect.height);
+    // A handle that names nobody is not a mention, and the export says which kind
+    // it declined rather than publishing a pill with nothing in it.
+    const blank = { ...stickerLayer('mention', 'mn_2', { userId: 'u_2', username: '   ' }) };
+    expect(unsupportedStaticLayers([blank])).toHaveLength(1);
+    expect(refusalCopyFor([blank])).toContain(layerTypeLabel('mention'));
   });
 });

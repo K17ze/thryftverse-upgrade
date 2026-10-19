@@ -37,8 +37,8 @@ import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
 import { drawHashtagLayer, drawLocationLayer, drawTimeLayer, drawLinkLayer } from './stickerChipRenderer';
 import { CHIP_GEOMETRY } from './stickerChipGeometry';
-import { drawCountdownLayer, drawEmojiSliderLayer, drawQuestionLayer, drawQuizLayer, drawVoteLayer, drawWeatherLayer } from './stickerCardRenderer';
-import { COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD, type OverlayPalette } from './stickerCardGeometry';
+import { drawCountdownLayer, drawEmojiSliderLayer, drawMentionLayer, drawQuestionLayer, drawQuizLayer, drawVoteLayer, drawWeatherLayer } from './stickerCardRenderer';
+import { COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, type OverlayPalette } from './stickerCardGeometry';
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE } from './stickerGlyphs';
 import { writeImageArtifact } from './writeImageArtifact';
 import type {
@@ -856,6 +856,41 @@ async function loadTextStyleTypefaces(
     stylesNeeded.add(COUNTDOWN_CARD.timeFace);
     stylesNeeded.add(STICKER_GLYPH_FACE);
   }
+  /* A quiz sets its question in the semibold face, its options in the regular one
+   * and the authored answer in the medium face, and draws its check as two strokes
+   * because the icon table carries no check (`stickerGlyphs.ts:271-275`) - so it
+   * needs no icon face. A slider sets its question in the semibold face and its
+   * optional end label in the bold face at the meta size, the last one only when a
+   * label is actually in the payload. A weather card sets both of its lines in the
+   * medium face (`WeatherLayerContent.tsx:24,28` puts `meta.fontFamily` over the
+   * caption and meta sizes), and a mention sets its handle in the semibold face
+   * (`MentionLayerContent.tsx:15`).
+   *
+   * These four were missing until now, which is the failure this table exists to
+   * prevent: a card renderer that reaches for a face this function did not load
+   * does not draw it in a fallback - it stops the frame. The quiz and the slider
+   * have been drawn here since they were added and nothing asked for their faces;
+   * on a device the first quiz card in a poster would have failed at the point it
+   * was reached, with the rest of the frame lost with it. */
+  if (layers.some((l) => l.type === 'quiz' && !l.hidden && l.opacity > 0)) {
+    stylesNeeded.add(QUIZ_CARD.questionFace);
+    stylesNeeded.add(QUIZ_CARD.optionFace);
+    stylesNeeded.add(QUIZ_CARD.correctFace);
+  }
+  const sliders = layers.filter((l) => l.type === 'emojiSlider' && !l.hidden && l.opacity > 0);
+  if (sliders.length > 0) {
+    stylesNeeded.add(EMOJISLIDER_CARD.headingFace);
+    if (sliders.some((l) => typeof l.payload.endLabel === 'string' && l.payload.endLabel.trim().length > 0)) {
+      stylesNeeded.add(EMOJISLIDER_CARD.endLabelFace);
+    }
+  }
+  if (layers.some((l) => l.type === 'weather' && !l.hidden && l.opacity > 0)) {
+    stylesNeeded.add(WEATHER_CARD.mainFace);
+    stylesNeeded.add(WEATHER_CARD.locationFace);
+  }
+  if (layers.some((l) => l.type === 'mention' && !l.hidden && l.opacity > 0)) {
+    stylesNeeded.add(MENTION_CARD.textFace);
+  }
   try {
     for (const style of stylesNeeded) {
       const loadModule = TEXT_FONT_MODULES[style] ?? ICON_FONT_MODULES[style];
@@ -1157,6 +1192,13 @@ export async function jsExportImage(
           break;
         case 'link':
           drawLinkLayer(canvas, layer, canvasW, canvasH, typefaces);
+          break;
+        case 'mention':
+          // The handle is a pill, and the chrome is the theme's: a mention carries
+          // no colours of its own, so this is the one card that takes the palette
+          // for its surface, edge and ink rather than reading them from the payload.
+          drawMentionLayer(canvas, layer, canvasW, canvasH, typefaces,
+            requireOverlayPalette(palette, 'a mention pill'));
           break;
         case 'question':
           drawQuestionLayer(canvas, layer, canvasW, canvasH, typefaces,

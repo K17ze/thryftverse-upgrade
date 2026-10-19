@@ -466,3 +466,43 @@ export function weatherCardTexts(payload: CardTextPayload): {
   const authored = typeof payload.backgroundColor === 'string' ? payload.backgroundColor.trim() : '';
   return { mainLine, locationName, emoji, textColor, backgroundColor: authored || null };
 }
+
+/**
+ * The mention pill: `MentionLayerContent.tsx:13-15` is `createOverlayStyles`'s
+ * `overlayPill` - `Radius.md` corners, `Stroke.standard` edge, the theme's surface -
+ * with its own insets (`Space.smMd` across, `Space.xs` down) and the handle in the
+ * semibold face at the body role. It declares no minimum width, so the frame is
+ * sized around the handle and never below the box the person placed, which is the
+ * same rule `COUNTDOWN_CARD` follows. The published render draws the same centred
+ * handle (`compositionRenderer.ts:1759-1764`); it neither wraps nor pads to a
+ * minimum, and a handle is short enough that the two only disagree for a payload
+ * that never passed through `MentionPicker`.
+ *
+ * An avatar beside the handle - what the reference applications put in a mention
+ * sticker - is not drawn here or on the canvas today, and this module does not
+ * fetch. It is recorded as the difference, not invented into a placeholder.
+ */
+export const MENTION_CARD = {
+  ...CARD,
+  paddingX: 12, // MentionLayerContent.tsx:13 -> Space.smMd, overriding overlayPill's Space.sm
+  paddingY: 4, // :13 -> Space.xs
+  textFace: 'Inter_600SemiBold', // :15 -> overlayBodySemibold (layerContentShared.ts:65)
+  textSize: 14, // :66 -> TypographyV2.body.size
+  textLineHeight: 20, // TypographyV2.body.lineHeight
+  // `compositionRenderer.ts:1760` substitutes this for a payload with no handle.
+  // The schema requires one (`layers.ts:263-266`), so it only ever applies to a
+  // document that skipped the schema - and both renderers say the same thing.
+  unknownHandle: 'user',
+} as const;
+
+/**
+ * The handle to draw, or null when the payload names nobody. A mention exists to
+ * point at an account, so a payload with neither a username nor anything that could
+ * become one is not a mention - and unlike the other cards this one has no visible
+ * text it could fall back to that would mean anything to the person reading it.
+ */
+export function mentionCardTexts(payload: CardTextPayload): { handle: string } | null {
+  const username = typeof payload.username === 'string' ? payload.username.trim() : '';
+  if (!username) return null;
+  return { handle: `@${username.replace(/^@+/, '')}` };
+}

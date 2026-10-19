@@ -1,6 +1,6 @@
 import { getDrawingEmojiArtwork } from './drawingEmojiArtwork';
 import { hashtagChipText, locationChipText, timeChipText, linkChipText } from './stickerChipGeometry';
-import { countdownCardLabel, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts, weatherCardTexts } from './stickerCardGeometry';
+import { countdownCardLabel, emojiSliderCardTexts, mentionCardTexts, questionCardTexts, quizCardTexts, voteCardTexts, weatherCardTexts } from './stickerCardGeometry';
 
 export interface ImageResourceLayer {
   id: string;
@@ -65,6 +65,10 @@ export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageReso
     // card with nothing to say - no temperature and no condition. The condition
     // glyph itself is refused by the renderer, as with the other card kinds.
     if (layer.type === 'weather') return weatherCardTexts(layer.payload) === null;
+    // A mention is a pill with a handle in it, and the handle is the whole of it.
+    // What cannot be drawn is a pill that names nobody: the schema requires a
+    // username (`layers.ts:263-266`), so this is a payload that never passed one.
+    if (layer.type === 'mention') return mentionCardTexts(layer.payload) === null;
     // A countdown bakes the interval remaining when it is rendered, the same
     // value a published frame bakes; a card with no label is not a card. The
     // readout is not asked about here, because that question needs a clock.
