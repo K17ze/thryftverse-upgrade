@@ -18,7 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { Space, Radius, Stroke, IconGrammar, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { CORE_TOKENS } from '../../../theme/coreTokens.generated';
-import { CARD, QUESTION_CARD } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 import { STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 
 const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
@@ -165,5 +166,271 @@ describe('what this round did not close, stated with its evidence', () => {
     expect(light.surfaceAlt).not.toBe(dark.surfaceAlt);
     expect(light.border).not.toBe(dark.border);
     expect(light.textSecondary).not.toBe(dark.textSecondary);
+  });
+});
+
+/**
+ * The poll and the countdown, added in the next round of the same work: the
+ * option grid, the open-time badge, the countdown's own chrome, and the two clock
+ * strings that both renderers need and previously computed separately.
+ */
+
+/** The body of one style in `createOverlayStyles`, so a property is never
+ * matched against the style next to it in the same object. */
+function overlayStyle(name: string): string {
+  const found = shared.match(new RegExp(`    ${name}: \\{([\\s\\S]*?)\\n    \\},`));
+  if (!found) throw new Error(`${name} is no longer a style createOverlayStyles publishes`);
+  return found[1];
+}
+const installedGlyphs = () => JSON.parse(
+  read('../../../../node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json'),
+) as Record<string, number>;
+const bodyOf = (source: string, name: string) => {
+  const found = source.match(new RegExp(`${name}\\([^)]*\\)[^{]*\\{([\\s\\S]*?)\\n\\}`));
+  if (!found) throw new Error(`${name} is no longer stated in that file`);
+  return found[1];
+};
+/** Names and whitespace aside: the same computation, stated twice, is caught. */
+const normalize = (source: string) => source
+  .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
+  .replace(/:\s*(?:number|string|readonly\s+\w+)/g, '')
+  .replace(/\b(?:remainingMs|remaining|total)\b/g, 'T')
+  .replace(/_/g, '')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+describe('the poll is the shared option style', () => {
+  const vote = read('../../studio/layers/VoteLayerContent.tsx');
+
+  it('its frame is the shared pill at the width the component asks for', () => {
+    expect(vote).toMatch(/o\.overlayPill, \{ gap: Space\.sm, minWidth: 160 \}/);
+    expect(vote).toMatch(/payload\.backgroundColor && \{ backgroundColor: payload\.backgroundColor \}/);
+    expect(VOTE_CARD.minWidth).toBe(160);
+    expect(VOTE_CARD.gap).toBe(Space.sm);
+    expect(VOTE_CARD.paddingX).toBe(Space.sm);
+  });
+
+  it('its chips are the option style createOverlayStyles publishes', () => {
+    const chip = overlayStyle('overlayOption');
+    expect(chip).toMatch(/backgroundColor: colors\.surfaceAlt,/);
+    expect(chip).toMatch(/borderRadius: Radius\.md,/);
+    expect(chip).toMatch(/borderWidth: Stroke\.standard,/);
+    expect(chip).toMatch(/borderColor: colors\.border,/);
+    expect(chip).toMatch(/paddingVertical: Space\.sm,/);
+    expect(chip).toMatch(/paddingHorizontal: Space\.md,/);
+    expect(chip).toMatch(/minWidth: 60,/);
+    expect(chip).toMatch(/maxWidth: '48%',/);
+
+    expect(VOTE_CARD.optionPaddingX).toBe(Space.md);
+    expect(VOTE_CARD.optionPaddingY).toBe(Space.sm);
+    expect(VOTE_CARD.optionRadius).toBe(Radius.md);
+    expect(VOTE_CARD.optionBorderWidth).toBe(Stroke.standard);
+    expect(VOTE_CARD.optionMinWidth).toBe(60);
+    expect(VOTE_CARD.optionMaxFraction).toBe(0.48);
+    expect(VOTE_CARD.optionGap).toBe(Space.sm);
+  });
+
+  it('its grid is two columns, the rule the published render states', () => {
+    expect(VOTE_CARD.maxOptionsPerRow).toBe(2);
+    // And the document cannot offer a fifth option to overflow with.
+    expect(schema).toMatch(/options: z\.array\([\s\S]*?\)\.min\(2\)\.max\(4\)/);
+    // The published render reaches this grid and says why in its own comment.
+    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+    expect(server).toContain('// The canvas wraps options at max-width 48% → two pills per row.');
+    expect(server).toContain('const cols = Math.min(Math.max(options.length, 1), 2);');
+    // A third of a wide row is inside the 48% cap, so the export cannot derive
+    // the canvas's wrapping from the style alone: it takes the published grid.
+    // That difference is stated in the last block of this file, not hidden.
+    const widestRow = 360 - VOTE_CARD.paddingX * 2; // the whole authored canvas
+    expect(VOTE_CARD.optionMaxFraction * widestRow * 3).toBeGreaterThan(widestRow);
+    expect(widestRow / 3).toBeLessThan(VOTE_CARD.optionMaxFraction * widestRow);
+  });
+
+  it('the question and the labels are set in the families the component names', () => {
+    expect(shared).toMatch(/overlayBodySemibold: \{[\s\S]*?fontFamily: FontFamily\.semibold,[\s\S]*?fontSize: TypographyV2\.body\.size,/);
+    expect(vote).toMatch(/o\.overlayBodySemibold, \{ textAlign: 'center', flexShrink: 1 \}/);
+    expect(vote).toMatch(/o\.overlayLabel, \{ fontFamily: FontFamily\.medium, fontSize: TypographyV2\.caption\.size \}\]\} numberOfLines=\{1\}/);
+    expect(VOTE_CARD.titleFace).toBe(FontFamily.semibold);
+    expect(VOTE_CARD.titleSize).toBe(TypographyV2.body.size);
+    expect(VOTE_CARD.titleLineHeight).toBe(TypographyV2.body.lineHeight);
+    expect(VOTE_CARD.optionFace).toBe(FontFamily.medium);
+    expect(VOTE_CARD.optionSize).toBe(TypographyV2.caption.size);
+    expect(VOTE_CARD.optionLineHeight).toBe(TypographyV2.caption.lineHeight);
+    // The badge's text is the meta size in the family the component overrides to.
+    expect(vote).toMatch(/o\.overlayLabel, \{ fontFamily: TypographyV2\.body\.fontFamily \}/);
+    expect(VOTE_CARD.timerFace).toBe(TypographyV2.body.fontFamily);
+    expect(VOTE_CARD.timerLabelSize).toBe(TypographyV2.meta.size);
+    expect(VOTE_CARD.timerLabelLineHeight).toBe(TypographyV2.meta.lineHeight);
+    // Every face a poll is set in is one this export can load.
+    for (const face of [VOTE_CARD.titleFace, VOTE_CARD.optionFace, VOTE_CARD.timerFace]) {
+      expect(fontModules).toContain(`${face}: () => require(`);
+      expect(faces).toContain(`'${face}'`);
+    }
+  });
+
+  it('the open-time badge is the shared badge with the stopwatch the component asks for', () => {
+    expect(vote).toMatch(/name="timer-outline" size=\{IconGrammar\.badge\} color=\{colors\.textPrimary\}/);
+    const badge = overlayStyle('overlayTimerBadge');
+    expect(badge).toMatch(/gap: Space\.xxs,/);
+    expect(badge).toMatch(/backgroundColor: colors\.surfaceAlt,/);
+    expect(badge).toMatch(/borderRadius: Radius\.md,/);
+    expect(badge).toMatch(/paddingHorizontal: Space\.sm,/);
+    expect(badge).toMatch(/paddingVertical: Space\.xxs,/);
+    expect(VOTE_CARD.timerGlyph).toBe(STICKER_GLYPH_NAMES.timer);
+    expect(VOTE_CARD.timerGlyphSize).toBe(IconGrammar.badge);
+    expect(VOTE_CARD.timerPaddingX).toBe(Space.sm);
+    expect(VOTE_CARD.timerPaddingY).toBe(Space.xxs);
+    expect(VOTE_CARD.timerGap).toBe(Space.xxs);
+    expect(VOTE_CARD.timerRadius).toBe(Radius.md);
+    // A stopwatch and a clock face are different icons; the poll uses the one the
+    // component draws, from the installed table.
+    expect(installedGlyphs()[STICKER_GLYPH_NAMES.timer]).toBe(STICKER_GLYPH_CODEPOINTS[STICKER_GLYPH_NAMES.timer]);
+    expect(STICKER_GLYPH_NAMES.timer).not.toBe(STICKER_GLYPH_NAMES.time);
+  });
+});
+
+describe('the countdown card is the one the component composes', () => {
+  const clock = read('../../studio/layers/CountdownLayerContent.tsx');
+
+  it('its chrome is its own style, and every number is read from it', () => {
+    expect(clock).toMatch(/borderRadius: Radius\.lg,/);
+    expect(clock).toMatch(/paddingHorizontal: Space\.md \+ 2,/);
+    expect(clock).toMatch(/paddingVertical: Space\.sm \+ 2,/);
+    expect(clock).toMatch(/minWidth: 150,/);
+    expect(clock).toMatch(/gap: Space\.xs,/);
+    expect(clock).toMatch(/marginBottom: Space\.xxs\s*[,}]/);
+    expect(COUNTDOWN_CARD.radius).toBe(Radius.lg);
+    expect(COUNTDOWN_CARD.paddingX).toBe(Space.md + 2);
+    expect(COUNTDOWN_CARD.paddingY).toBe(Space.sm + 2);
+    expect(COUNTDOWN_CARD.minWidth).toBe(150);
+    expect(COUNTDOWN_CARD.iconGap).toBe(Space.xs);
+    expect(COUNTDOWN_CARD.labelGap).toBe(Space.xxs);
+    expect(clock).toMatch(/name="time-outline" size=\{IconGrammar\.badge\} color=\{payload\.textColor\}/);
+    expect(COUNTDOWN_CARD.glyphSize).toBe(IconGrammar.badge);
+    expect(installedGlyphs()[COUNTDOWN_CARD.glyph]).toBe(STICKER_GLYPH_CODEPOINTS[COUNTDOWN_CARD.glyph]);
+  });
+
+  it('its type is the meta label and the screen-title readout the roles publish', () => {
+    expect(clock).toMatch(/letterSpacing: 0\.3,/);
+    expect(clock).toMatch(/textTransform: 'uppercase'\s*[,}]/);
+    expect(clock).toMatch(/fontVariant: \['tabular-nums'\],/);
+    expect(clock).toMatch(/letterSpacing: 0\.5\s*[,}]/);
+    expect(COUNTDOWN_CARD.labelSize).toBe(TypographyV2.meta.size);
+    expect(COUNTDOWN_CARD.labelLineHeight).toBe(TypographyV2.meta.lineHeight);
+    expect(COUNTDOWN_CARD.labelTracking).toBe(0.3);
+    expect(COUNTDOWN_CARD.timeSize).toBe(TypographyV2.screenTitle.size);
+    expect(COUNTDOWN_CARD.timeLineHeight).toBe(TypographyV2.screenTitle.lineHeight);
+    expect(COUNTDOWN_CARD.timeTracking).toBe(0.5);
+    // The published render states the same sizes, the same tracking and the same
+    // uppercase label, which is the rare case where both sides agree exactly.
+    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+    expect(server).toContain('const labelSize = 12 * u;');
+    expect(server).toContain('const timeSize = 24 * u;');
+    expect(server).toContain('const labelText = label.toUpperCase();');
+    expect(server).toContain('spacing: 0.3 * u');
+    expect(server).toContain('spacing: 0.5 * u');
+    expect(server).toMatch(/pill\(bg, 12 \* u, false\)\];\s*\/\/ Radius\.lg/);
+    expect(COUNTDOWN_CARD.timeSize).toBe(24);
+    expect(COUNTDOWN_CARD.radius).toBe(12);
+  });
+
+  it('its words are painted in the ink the document carries, in the preview too', () => {
+    // The icon always used `payload.textColor`; the label and the readout
+    // inherited the platform default, so a countdown showed two inks at once and
+    // a saved frame could not match what was composed.
+    expect(clock).toMatch(/\[countdownStyles\.label, \{ color: payload\.textColor \}\]/);
+    expect(clock).toMatch(/\[countdownStyles\.time, \{ color: payload\.textColor \}\]/);
+    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+    expect(server).toContain("const fg = svgSolidColor(p['textColor'], STICKER_TEXT);");
+  });
+});
+
+describe('the two clock strings are stated once', () => {
+  const vote = read('../../studio/layers/VoteLayerContent.tsx');
+  const clock = read('../../studio/layers/CountdownLayerContent.tsx');
+  const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+  const formats = read('../../../../modules/thryft-media-export/src/stickerTimeFormats.ts');
+
+  it('neither component computes its own copy any more', () => {
+    expect(vote).toMatch(/from '\.\.\/\.\.\/\.\.\/\.\.\/modules\/thryft-media-export\/src\/stickerTimeFormats'/);
+    expect(vote).toContain('formatTimerLabel(payload.timerMs!)');
+    expect(vote).not.toMatch(/Math\.round\([^)]*\/ 1000\)/);
+    expect(vote).not.toMatch(/3600/);
+    expect(clock).toMatch(/from '\.\.\/\.\.\/\.\.\/\.\.\/modules\/thryft-media-export\/src\/stickerTimeFormats'/);
+    expect(clock).toContain('formatCountdownRemaining(remaining)');
+    expect(clock).not.toMatch(/padStart\(2, '0'\)/);
+    expect(clock).not.toMatch(/3600000/);
+  });
+
+  it('the badge rule is the published render\'s, line for line', () => {
+    expect(normalize(bodyOf(formats, 'formatTimerLabel')))
+      .toBe(normalize(bodyOf(server, 'formatTimerLabel')));
+    for (const [ms, text] of [[45_000, '45s'], [1_800_000, '30m'], [14_400_000, '4h'], [59_499, '59s'], [3_599_499, '59m'], [3_599_999, '1h']] as const) {
+      expect(formatTimerLabel(ms)).toBe(text);
+    }
+  });
+
+  it('the countdown rule is the published render\'s, and it bakes rather than ticks', () => {
+    const ours = normalize(bodyOf(formats, 'formatCountdownRemaining'));
+    const theirs = normalize(server
+      .match(/const hours = Math\.floor\(remaining \/ 3600000\);[\s\S]*?const timeStr = days > 0[\s\S]*?:[^\n]*\n/)![0]);
+    expect(ours).toContain(theirs.replace(/^const /, ''));
+    expect(formatCountdownRemaining((2 * 86_400 + 4 * 3600 + 11 * 60) * 1000)).toBe('2d 4h 11m');
+    expect(formatCountdownRemaining((7 * 3600 + 23 * 60 + 5) * 1000)).toBe('07:23:05');
+    expect(formatCountdownRemaining(0)).toBe('00:00:00');
+    expect(formatCountdownRemaining(-60_000)).toBe('00:00:00');
+    // An unreadable end time is a finished countdown, which is what the published
+    // render draws for the same payload (`compositionRenderer.ts:1861-1862`).
+    expect(remainingUntilMs('', 1_000)).toBe(0);
+    expect(remainingUntilMs('2026-10-20T18:00:00.000Z', Date.parse('2026-10-20T18:00:00.000Z') - 10_000)).toBe(10_000);
+    expect(remainingUntilMs('2026-10-20T18:00:00.000Z', Date.parse('2026-10-20T18:00:00.000Z') + 10_000)).toBe(0);
+  });
+});
+
+describe('what the poll and the countdown did not close', () => {
+  it('a poll\'s tallies are drawn by the published frame and the viewer, not the composer', () => {
+    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+    expect(server).toContain('const hasResults = votes !== null && votes.length >= options.length && votes.some((v) => v > 0);');
+    // No component in the composer reads `payload.votes`, so an export of a
+    // document that has tallies draws bare chips - the same picture the composer
+    // shows. Where tallies belong in a draft is a product decision, recorded.
+    expect(read('../../studio/layers/VoteLayerContent.tsx')).not.toMatch(/payload\.votes/);
+  });
+
+  it('the published grid and the composed row disagree about a short last row', () => {
+    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+    expect(server).toContain('const optW = (layerW - pad * 2 - gap * (cols - 1)) / cols;');
+    // For a full row the two rules land on the same width: at any card width the
+    // share a two-column division leaves is below the 48% cap, so the cap never
+    // binds. The export takes the published grid, so the widths agree exactly.
+    const contentWidth = 180 - VOTE_CARD.paddingX * 2; // a 540-pixel export at scale 1
+    const twoColumns = (contentWidth - VOTE_CARD.optionGap) / 2;
+    expect(VOTE_CARD.optionMaxFraction * contentWidth).toBeGreaterThan(twoColumns);
+    // Where they part company is a row with one item left over - the third option
+    // of a three-option poll. The published frame gives it a whole column and
+    // leaves it at the left of the grid; the composed row centres it at its cap.
+    // The export follows the document the person edited.
+    const centredThirdWidth = Math.min(VOTE_CARD.optionMaxFraction * contentWidth, contentWidth);
+    expect(centredThirdWidth).not.toBe(twoColumns);
+    // And the canvas's own wrapping is content-based - `flex: 1` with a `minWidth`
+    // of 60 wraps only when a third of the row is narrower than the chip's floor,
+    // so a wide card with short labels would show three in a line. The export
+    // cannot know a label's width without a font, so it keeps the published two
+    // columns. Both differences are recorded in the gap registry.
+    expect(VOTE_CARD.optionMinWidth * 3 + VOTE_CARD.optionGap * 2 + VOTE_CARD.optionPaddingX * 2 * 3)
+      .toBeGreaterThan(contentWidth);
+  });
+
+  it('the published badge is narrower than the badge it draws', () => {
+    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+    expect(server).toContain('const badgeW = timerLabel ? approxTextWidth(timerLabel, optSize) + 24 * u : 0;');
+    // That width carries the text and 24 units of padding, and the same block
+    // then draws a 12 unit stopwatch and a 2 unit gap inside it
+    // (`:1881`-equivalent in the vote case). The export reserves the icon and the
+    // gap it is told to draw (`layerContentShared.ts:110-118`), so its badge is
+    // wider than the published one for the same text.
+    const reservedForTextAndPadding = 24;
+    const reservedHere = VOTE_CARD.timerPaddingX * 2 + VOTE_CARD.timerGlyphSize + VOTE_CARD.timerGap;
+    expect(reservedHere).toBeGreaterThan(reservedForTextAndPadding);
   });
 });

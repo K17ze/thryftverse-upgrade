@@ -60,6 +60,7 @@ export interface ExportState {
   texts: string[];
   styles: ChipStyle[];
   layouts: number[];
+  paragraphStyles: Record<string, unknown>[];
   fontRegister: string[];
 }
 
@@ -71,6 +72,7 @@ function newState(): ExportState {
     texts: [],
     styles: [],
     layouts: [],
+    paragraphStyles: [],
     fontRegister: [],
   };
 }
@@ -167,6 +169,7 @@ export function createExportHarness(): ExportHarness {
       state.texts.length = 0;
       state.styles.length = 0;
       state.layouts.length = 0;
+      state.paragraphStyles.length = 0;
       state.fontRegister.length = 0;
     },
     reactNative: () => ({ Image: { resolveAssetSource: (id: number) => ({ uri: `font://${id}` }) } }),
@@ -209,11 +212,14 @@ export function createExportHarness(): ExportHarness {
           registerFont: (_face: unknown, id: string) => { state.fontRegister.push(id); },
           dispose: vi.fn(),
         }) },
-        ParagraphBuilder: { Make: () => {
+        ParagraphBuilder: { Make: (...made: unknown[]) => {
           let pushed: ChipStyle | null = null;
+          let text = '';
+          const style = made[0];
+          if (style && typeof style === 'object') state.paragraphStyles.push(style as Record<string, unknown>);
           return {
             pushStyle: (style: ChipStyle) => { pushed = style; state.styles.push(style); },
-            addText: (text: string) => { state.texts.push(text); },
+            addText: (value: string) => { text = value; state.texts.push(value); },
             pop: vi.fn(), dispose: vi.fn(),
             build: () => ({
               layout: (width: number) => { state.layouts.push(width); },
@@ -222,6 +228,13 @@ export function createExportHarness(): ExportHarness {
                * height is built from those heights, so the stand-in has to
                * answer the same question the real one does. */
               getHeight: () => (pushed?.fontSize ?? 12) * (pushed?.heightMultiplier ?? 1),
+              /* This stand-in has no font tables, so it cannot know how wide a
+               * string truly is. It answers in proportion to what it was handed,
+               * which is enough for a test to check the relationships a layout
+               * produces - a group centred inside its card, a badge that begins
+               * where the text beside it ends - and never a measured pixel
+               * width, which is not this harness's claim to make. */
+              getMaxWidth: () => text.length * (pushed?.fontSize ?? 12) * 0.55,
               paint: vi.fn(), dispose: vi.fn(),
             }),
           };

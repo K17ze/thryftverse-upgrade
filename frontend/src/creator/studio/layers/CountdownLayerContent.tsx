@@ -4,6 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius, Typography, IconGrammar } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { CreatorLayer } from '../../core/projectStore/composition';
+// The remaining-time string is the published render's string too - one rule for
+// the ticking preview, the exported frame and the published SVG.
+import {
+  formatCountdownRemaining,
+  remainingUntilMs,
+} from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 
 // ── Countdown layer content ────────────────────────────────────────
 // Countdown to a date/time with live timer.
@@ -16,25 +22,21 @@ export function CountdownLayerContent({ layer }: { layer: Extract<CreatorLayer, 
     return () => clearInterval(interval);
   }, []);
 
-  const endMs = new Date(payload.endDateTime).getTime();
-  const remaining = Math.max(0, endMs - now);
-  const hours = Math.floor(remaining / 3600000);
-  const mins = Math.floor((remaining % 3600000) / 60000);
-  const secs = Math.floor((remaining % 60000) / 1000);
-  const days = Math.floor(hours / 24);
-  const displayHours = hours % 24;
-
-  const timeStr = days > 0
-    ? `${days}d ${displayHours}h ${mins}m`
-    : `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  const remaining = remainingUntilMs(payload.endDateTime, now);
+  const timeStr = formatCountdownRemaining(remaining);
 
   return (
     <View style={[countdownStyles.container, { backgroundColor: payload.color }]} accessibilityLabel={`Countdown, ${payload.label}, ${timeStr}`} accessibilityRole="timer" accessibilityHint="Counts down to the set end date">
       <View style={countdownStyles.iconRow}>
         <Ionicons name="time-outline" size={IconGrammar.badge} color={payload.textColor} aria-hidden={true} />
-        <Text style={countdownStyles.label}>{payload.label}</Text>
+        {/* The icon already paints with the ink the document carries. The label
+            and the readout inherited the platform's default instead, so a
+            countdown showed two inks at once and a saved draft could not match
+            what was composed. The published render uses the stored colour for
+            all three (`compositionRenderer.ts:1858,1881-1883`). */}
+        <Text style={[countdownStyles.label, { color: payload.textColor }]}>{payload.label}</Text>
       </View>
-      <Text style={countdownStyles.time}>{timeStr}</Text>
+      <Text style={[countdownStyles.time, { color: payload.textColor }]}>{timeStr}</Text>
     </View>
   );
 }
@@ -50,8 +52,8 @@ const countdownStyles = StyleSheet.create({
   iconRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginBottom: 2 },
+    gap: Space.xs,
+    marginBottom: Space.xxs },
   label: {
     fontFamily: Typography.family.semibold,
     fontSize: TypographyV2.meta.size,

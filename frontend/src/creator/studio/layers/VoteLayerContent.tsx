@@ -1,24 +1,21 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar, FontFamily } from '../../../theme/designTokens';
+import { IconGrammar, FontFamily, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { createOverlayStyles } from './layerContentShared';
-import { Space } from '../../../../../../theme/designTokens';
+// The badge's text is the export's text too: one rule, both renderers
+// (`modules/thryft-media-export/src/stickerTimeFormats.ts`).
+import { formatTimerLabel } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 
 export function VoteLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'vote' }> }) {
   const { payload } = layer;
   const { colors } = useAppTheme();
   const o = React.useMemo(() => createOverlayStyles(colors), [colors]);
   const hasTimer = payload.timerMs !== undefined && payload.timerMs > 0;
-  const timerSeconds = hasTimer ? Math.round(payload.timerMs! / 1000) : 0;
-  const timerLabel = timerSeconds >= 3600
-    ? `${Math.floor(timerSeconds / 3600)}h`
-    : timerSeconds >= 60
-      ? `${Math.floor(timerSeconds / 60)}m`
-      : `${timerSeconds}s`;
+  const timerLabel = hasTimer ? formatTimerLabel(payload.timerMs!) : '';
 
   return (
     <View

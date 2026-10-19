@@ -1,0 +1,323 @@
+/**
+ * timerCardExport — a poll and a countdown in a poster are drawn, not refused.
+ *
+ * These two stickers are the ones a person sets a time on: a poll that stays open
+ * for thirty minutes, a countdown to a drop. Both were on the export's refused
+ * list, which meant a saved draft or a shared image lost the object the composer
+ * had just shown. The published render has always drawn them
+ * (`compositionRenderer.ts:1701-1777` and `:1855-1886`), so this file checks that
+ * the on-device export draws the *same* objects, with the numbers the composer's
+ * own styles publish rather than the server's approximations of them.
+ *
+ * Two rules are asserted here because they are the ones that make the difference
+ * visible. The option row is two wide because `overlayOption` caps a chip at 48%
+ * with an 8 point gap - `layers.ts:268` allows at most four options, so two is
+ * the only grid this app can produce, and a short row is centred because the
+ * component's row is `justifyContent: 'center'`. And a countdown is baked: the
+ * preview ticks, an export states the interval as it stood when the frame was
+ * made, which is what a published frame does and what `stickerTimeFormats.ts`
+ * makes both sides say in the same words.
+ *
+ * Widths of strings come from the harness's approximation - it has no font tables -
+ * so nothing below asserts a measured text width. What is asserted is the
+ * arithmetic of the layout and the relationships between the boxes.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { exportHarness, EXPORT_UNIT, posterDocument, stickerLayer, storyIntent } from './skiaExportHarness';
+
+const state = exportHarness.state;
+
+vi.mock('react-native', () => exportHarness.reactNative());
+vi.mock('../../../../modules/thryft-media-export/src/textFonts', () => exportHarness.textFonts());
+vi.mock('../../../../modules/thryft-media-export/src/stickerGlyphs', (importOriginal) =>
+  exportHarness.stickerGlyphs(importOriginal as () => Promise<Record<string, unknown>>));
+vi.mock('react-native-nitro-modules', () => exportHarness.nitro());
+vi.mock('expo-file-system', () => exportHarness.fileSystem());
+vi.mock('@shopify/react-native-skia', () => exportHarness.skia());
+
+import { jsExportImage } from '../../../../modules/thryft-media-export/src';
+import { collectImageResources, unsupportedStaticLayers } from '../../../../modules/thryft-media-export/src/imageResources';
+import { CARD, COUNTDOWN_CARD, VOTE_CARD, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
+import { imageSaveFailureCopy } from '../mediaExportService';
+import { layerTypeLabel } from '../../shared/layerUtils';
+
+const UNIT = EXPORT_UNIT;
+
+const tokens = readFileSync(fileURLToPath(new URL('../../../theme/coreTokens.generated.ts', import.meta.url)), 'utf8');
+function publishedTheme(index: 0 | 1): OverlayPalette {
+  const pick = (key: string): string => {
+    const found = [...tokens.matchAll(new RegExp(`[^A-Za-z]${key}: '(#[0-9A-Fa-f]{6})'`, 'g'))].map((m) => m[1]);
+    if (found.length < 2) throw new Error(`${key} is not published for both themes`);
+    return found[index];
+  };
+  return {
+    surface: pick('surface'), surfaceAlt: pick('surfaceAlt'), border: pick('border'),
+    textPrimary: pick('textPrimary'), textSecondary: pick('textSecondary'), textMuted: pick('textMuted'),
+  };
+}
+const DARK = publishedTheme(0);
+
+const POLL_INK = '#1f3a5f';
+// Half a 1080-wide story: wider than the card's own 160 point floor, so the
+// grid maths below is the card taking the width it was given.
+const poll = (payload: Record<string, unknown> = {}) => stickerLayer('vote', 'vote_1', {
+  question: 'Which drop should ship first?',
+  options: [
+    { id: 'a', label: 'Indigo wash' },
+    { id: 'b', label: 'Clay rinse' },
+  ],
+  timerMs: 1_800_000,
+  backgroundColor: POLL_INK,
+  ...payload,
+}, 0.5);
+// Not the document's default, so the assertion below proves the frame was painted
+// from the payload and not from a fallback.
+const COUNTDOWN_INK = '#201a3d';
+// Narrower than the card's 150 point floor, so these tests measure the floor the
+// style publishes rather than the box a person dragged.
+const countdown = (payload: Record<string, unknown> = {}) => stickerLayer('countdown', 'cd_1', {
+  label: 'Drop opens in',
+  endDateTime: new Date(Date.now() + (2 * 86_400 + 4 * 3600 + 11 * 60 + 30) * 1000).toISOString(),
+  color: COUNTDOWN_INK,
+  textColor: '#ffffff',
+  ...payload,
+}, 0.1);
+
+const render = (layers: unknown[], palette: OverlayPalette | undefined = DARK) =>
+  jsExportImage(JSON.stringify(posterDocument(layers)), 'page', storyIntent, 'job', undefined, palette);
+
+type RRect = (typeof state.rrects)[number];
+function findRRect(what: string, predicate: (r: RRect) => boolean): RRect {
+  const found = state.rrects.find(predicate);
+  if (!found) throw new Error(`no ${what} was drawn (${state.rrects.length} rectangles recorded)`);
+  return found;
+}
+const styles = () => state.styles;
+const styleFor = (what: string, face: string, fontSize: number) => {
+  const found = styles().find((s) => s.fontFamilies?.[0] === face && typeof s.fontSize === 'number'
+    && Math.abs(s.fontSize - fontSize * UNIT) < 1e-6);
+  if (!found) throw new Error(`${what} was not set in ${face} at ${fontSize}`);
+  return found;
+};
+const optionWidth = (contentWidth: number, columns: number) => columns === 1
+  ? Math.min(VOTE_CARD.optionMaxFraction * contentWidth, contentWidth)
+  : Math.min(VOTE_CARD.optionMaxFraction * contentWidth, (contentWidth - VOTE_CARD.optionGap * UNIT * (columns - 1)) / columns);
+
+/**
+ * The sentence a surface would show. The gate is what throws, so the test asks
+ * the gate the question a screen asks it and hands the error on, exactly as
+ * `usePosterDraftExport` does when a save declines.
+ */
+function refusalCopyFor(layers: unknown[]): string | null {
+  try {
+    collectImageResources(posterDocument(layers) as never, layers as never);
+  } catch (error) {
+    return imageSaveFailureCopy(error);
+  }
+  return null;
+}
+
+beforeEach(() => exportHarness.reset());
+
+describe('a poll in a poster is drawn the way the composer draws it', () => {
+  it('carries the document colour in its frame and the theme colour in its edge', async () => {
+    await render([poll()], DARK);
+    const frame = findRRect('the poll frame', (r) => r.fill === POLL_INK);
+    expect(frame.rx).toBe(CARD.radius * UNIT);
+    const edge = findRRect('the poll edge', (r) => r.style === 'stroke' && r.fill === DARK.border);
+    expect(edge.rect).toEqual(frame.rect);
+    expect(edge.strokeWidth).toBe(CARD.borderWidth * UNIT);
+    expect(frame.rect.width).toBe(540);
+  });
+
+  it('puts two options in one row, each the width the published chip style allows', async () => {
+    await render([poll()], DARK);
+    const contentWidth = 540 - CARD.paddingX * 2 * UNIT;
+    const width = optionWidth(contentWidth, 2);
+    const chips = state.rrects.filter((r) => r.fill === DARK.surfaceAlt && Math.abs(r.rect.width - width) < 1e-6);
+    expect(chips.length).toBe(2);
+    const [first, second] = chips;
+    expect(first.rect.y).toBe(second.rect.y);
+    expect(second.rect.x - first.rect.x).toBe(width + VOTE_CARD.optionGap * UNIT);
+    expect(first.rect.height).toBe((VOTE_CARD.optionPaddingY * 2 + VOTE_CARD.optionLineHeight) * UNIT);
+    expect(first.rx).toBe(VOTE_CARD.optionRadius * UNIT);
+    // `overlayOption` has both a fill and an edge of its own
+    // (`layerContentShared.ts:76-87`), unlike a countdown card.
+    const edge = findRRect('an option edge', (r) => r.style === 'stroke' && r.fill === DARK.border
+      && Math.abs(r.rect.width - width) < 1e-6);
+    expect(edge.strokeWidth).toBe(VOTE_CARD.optionBorderWidth * UNIT);
+    // A chip is never narrower than the width its own style publishes.
+    expect(width).toBeGreaterThanOrEqual(VOTE_CARD.optionMinWidth * UNIT);
+  });
+
+  it('starts a new row for a third option and centres that row in the card', async () => {
+    await render([poll({
+      options: [
+        { id: 'a', label: 'Indigo wash' },
+        { id: 'b', label: 'Clay rinse' },
+        { id: 'c', label: 'Burlan tote' },
+      ],
+    })], DARK);
+    const contentWidth = 540 - CARD.paddingX * 2 * UNIT;
+    const width = optionWidth(contentWidth, 2);
+    const height = (VOTE_CARD.optionPaddingY * 2 + VOTE_CARD.optionLineHeight) * UNIT;
+    const chips = state.rrects
+      .filter((r) => r.fill === DARK.surfaceAlt && Math.abs(r.rect.width - width) < 1e-6)
+      .sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+    expect(chips.length).toBe(3);
+    const rows = [...new Set(chips.map((c) => c.rect.y))];
+    expect(rows.length).toBe(2);
+    const lone = chips[chips.length - 1];
+    expect(lone.rect.y).toBe(rows[1]);
+    const frame = findRRect('the poll frame', (r) => r.fill === POLL_INK);
+    const centre = frame.rect.x + frame.rect.width / 2;
+    expect(lone.rect.x + lone.rect.width / 2).toBeCloseTo(centre, 6);
+    expect(rows[1] - rows[0]).toBe(height + VOTE_CARD.optionGap * UNIT);
+  });
+
+  it('sets option labels in the medium face at the caption size, on one line', async () => {
+    await render([poll({ options: [
+      { id: 'a', label: 'Indigo wash' }, { id: 'b', label: 'Clay rinse' }, { id: 'c', label: 'Burlan tote' },
+    ] })], DARK);
+    const label = styleFor('an option label', VOTE_CARD.optionFace, VOTE_CARD.optionSize);
+    expect(label.heightMultiplier).toBeCloseTo(VOTE_CARD.optionLineHeight / VOTE_CARD.optionSize, 6);
+    expect(label.color).toBe(DARK.textPrimary);
+    // `numberOfLines={1}` on the chip's Text: an option that does not fit is
+    // ellipsised inside its chip instead of growing the card.
+    const ellipsised = state.paragraphStyles.filter((p) => p.maxLines === 1);
+    expect(ellipsised.length).toBe(3);
+    expect(ellipsised.every((p) => p.ellipsis === '…')).toBe(true);
+    for (const text of ['Indigo wash', 'Clay rinse', 'Burlan tote']) expect(state.texts).toContain(text);
+    // The question is not ellipsised: it wraps and the frame grows with it.
+    styleFor('the poll question', VOTE_CARD.titleFace, VOTE_CARD.titleSize);
+  });
+
+  it('shows the same open-time text the preview shows, beside the question', async () => {
+    await render([poll({ timerMs: 4 * 3_600_000 })], DARK);
+    expect(state.texts).toContain('4h');
+    const badge = findRRect('the timer badge', (r) => r.fill === DARK.surfaceAlt
+      && Math.abs(r.rect.height - (VOTE_CARD.timerPaddingY * 2 + VOTE_CARD.timerLabelLineHeight) * UNIT) < 1e-6);
+    expect(badge.rx).toBe(VOTE_CARD.timerRadius * UNIT);
+    const frame = findRRect('the poll frame', (r) => r.fill === POLL_INK);
+    const contentLeft = frame.rect.x + CARD.paddingX * UNIT;
+    const contentRight = frame.rect.x + frame.rect.width - CARD.paddingX * UNIT;
+    expect(badge.rect.x).toBeGreaterThanOrEqual(contentLeft);
+    expect(badge.rect.x + badge.rect.width).toBeLessThanOrEqual(contentRight);
+    const glyphFace = styleFor('the badge stopwatch', STICKER_GLYPH_FACE, VOTE_CARD.timerGlyphSize);
+    expect(glyphFace.color).toBe(DARK.textPrimary);
+    expect(state.texts).toContain(stickerGlyphCharacter(STICKER_GLYPH_NAMES.timer)!);
+  });
+
+  it('draws no badge, and loads no icon face, for a poll with no timer', async () => {
+    await render([poll({ timerMs: undefined })], DARK);
+    const badgeHeight = (VOTE_CARD.timerPaddingY * 2 + VOTE_CARD.timerLabelLineHeight) * UNIT;
+    expect(state.rrects.some((r) => Math.abs(r.rect.height - badgeHeight) < 1e-6)).toBe(false);
+    expect(state.texts.some((t) => /^\d+[smh]$/.test(t))).toBe(false);
+    expect(state.fontRegister).toContain(VOTE_CARD.titleFace);
+    expect(state.fontRegister).toContain(VOTE_CARD.optionFace);
+    expect(state.fontRegister).not.toContain(VOTE_CARD.timerFace);
+    expect(state.fontRegister).not.toContain(STICKER_GLYPH_FACE);
+  });
+
+  it('sizes the frame around its content, and never below the box it was placed in', async () => {
+    await render([poll()], DARK);
+    const frame = findRRect('the poll frame', (r) => r.fill === POLL_INK);
+    const titleHeight = VOTE_CARD.titleLineHeight * UNIT;
+    const gridHeight = (VOTE_CARD.optionPaddingY * 2 + VOTE_CARD.optionLineHeight) * UNIT;
+    expect(frame.rect.height).toBe(
+      CARD.paddingY * 2 * UNIT + titleHeight + CARD.gap * UNIT + gridHeight);
+    exportHarness.reset();
+    await render([{ ...poll(), height: 0.4 }], DARK);
+    const tall = findRRect('the poll frame', (r) => r.fill === POLL_INK);
+    expect(tall.rect.height).toBe(0.4 * 1350);
+  });
+
+  it('says so when it is asked for a poll without the colours of the document', async () => {
+    await expect(jsExportImage(JSON.stringify(posterDocument([poll()])), 'page', storyIntent, 'job'))
+      .rejects.toThrow(/palette/);
+  });
+
+  it('refuses a poll with no question, or with nothing written on its options', () => {
+    expect(unsupportedStaticLayers([poll({ question: '   ' })])).toHaveLength(1);
+    expect(unsupportedStaticLayers([poll({ options: [{ id: 'a', label: ' ' }, { id: 'b', label: '' }] })])).toHaveLength(1);
+    expect(unsupportedStaticLayers([poll()])).toHaveLength(0);
+    const copy = refusalCopyFor([poll({ question: '   ' })]);
+    expect(copy).toContain(layerTypeLabel('vote'));
+  });
+});
+
+describe('a countdown states the interval as it stood when the frame was made', () => {
+  it('paints its own card at the radius the style publishes, never narrower than 150', async () => {
+    await render([countdown()], DARK);
+    const card = findRRect('the countdown card', (r) => r.fill === COUNTDOWN_INK);
+    expect(card.rx).toBe(COUNTDOWN_CARD.radius * UNIT);
+    expect(card.rect.width).toBe(COUNTDOWN_CARD.minWidth * UNIT);
+    // `countdownStyles.container` has no border: unlike a poll chip or the
+    // question frame, this card has no edge to draw.
+    expect(state.rrects.some((r) => r.style === 'stroke' && Math.abs(r.rect.height - card.rect.height) < 1e-6)).toBe(false);
+    exportHarness.reset();
+    // A layer stored without a colour is painted with the colour the document's
+    // own schema publishes, which is what the published render falls back to.
+    await render([countdown({ color: undefined })], DARK);
+    expect(findRRect('the countdown card', (r) => true).fill).toBe(COUNTDOWN_CARD.defaultBackground);
+  });
+
+  it('sets its label and its readout in the ink the document carries', async () => {
+    await render([countdown()], DARK);
+    expect(state.texts).toContain('DROP OPENS IN');
+    const label = styleFor('the countdown label', COUNTDOWN_CARD.labelFace, COUNTDOWN_CARD.labelSize);
+    expect(label.color).toBe('#ffffff');
+    expect(label.letterSpacing).toBeCloseTo(COUNTDOWN_CARD.labelTracking * UNIT, 6);
+    const time = styleFor('the countdown readout', COUNTDOWN_CARD.timeFace, COUNTDOWN_CARD.timeSize);
+    expect(time.color).toBe('#ffffff');
+    expect(time.letterSpacing).toBeCloseTo(COUNTDOWN_CARD.timeTracking * UNIT, 6);
+    expect(time.heightMultiplier).toBeCloseTo(COUNTDOWN_CARD.timeLineHeight / COUNTDOWN_CARD.timeSize, 6);
+    expect(styleFor('the clock mark', STICKER_GLYPH_FACE, COUNTDOWN_CARD.glyphSize).color).toBe('#ffffff');
+    const card = findRRect('the countdown card', (r) => r.fill === COUNTDOWN_INK);
+    const measured = state.texts.find((t) => /^\d{2}:\d{2}:\d{2}$/.test(t) || /^\d+d \d+h \d+m$/.test(t));
+    expect(measured).toBeDefined();
+    // The readout is laid out inside the card's own content box, at the width the
+    // padding leaves it, never wider.
+    const contentWidth = card.rect.width - COUNTDOWN_CARD.paddingX * 2 * UNIT;
+    expect(state.layouts.some((w) => Math.abs(w - contentWidth) < 1e-6)).toBe(true);
+    expect(state.layouts.every((w) => w <= card.rect.width + 1e-6)).toBe(true);
+  });
+
+  it('counts in days beyond one day, and as a clock inside one', async () => {
+    await render([
+      { ...countdown({ endDateTime: new Date(Date.now() + (2 * 86_400 + 4 * 3600 + 11 * 60 + 30) * 1000).toISOString() }), id: 'far' },
+      { ...countdown({ endDateTime: new Date(Date.now() + (7 * 3600 + 23 * 60 + 45) * 1000).toISOString() }), id: 'near' },
+    ], DARK);
+    expect(state.texts).toContain('2d 4h 11m');
+    expect(state.texts.some((t) => /^07:23:\d{2}$/.test(t))).toBe(true);
+  });
+
+  it('reads as finished once the moment it counted to has passed', async () => {
+    await render([countdown({ endDateTime: new Date(Date.now() - 60_000).toISOString() })], DARK);
+    expect(state.texts).toContain('00:00:00');
+  });
+
+  it('refuses a countdown with no label, and still declines the quiz it cannot draw', () => {
+    expect(unsupportedStaticLayers([countdown({ label: '  ' })])).toHaveLength(1);
+    expect(unsupportedStaticLayers([countdown()])).toHaveLength(0);
+    // A quiz sets `payload.emoji` as text (`QuizLayerContent.tsx:26`) and this
+    // export has no colour-emoji face, so it stays refused and says which kind.
+    const quiz = { ...stickerLayer('quiz', 'qz_1', { question: 'Ready?', options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }], correctOptionId: 'a' }) };
+    const refused = unsupportedStaticLayers([quiz]);
+    expect(refused).toHaveLength(1);
+    expect(refusalCopyFor([quiz])).toContain(layerTypeLabel('quiz'));
+  });
+
+  it('accepts a document that holds both timer cards together', async () => {
+    await render([poll(), countdown()], DARK);
+    expect(unsupportedStaticLayers([poll(), countdown()])).toHaveLength(0);
+    expect(state.texts).toContain('Indigo wash');
+    expect(state.texts).toContain('DROP OPENS IN');
+    expect(state.fontRegister).toContain(VOTE_CARD.timerFace);
+    expect(state.fontRegister).toContain(COUNTDOWN_CARD.timeFace);
+  });
+});

@@ -36,8 +36,8 @@ import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
 import { drawHashtagLayer, drawLocationLayer, drawTimeLayer, drawLinkLayer } from './stickerChipRenderer';
 import { CHIP_GEOMETRY } from './stickerChipGeometry';
-import { drawQuestionLayer } from './stickerCardRenderer';
-import { QUESTION_CARD, type OverlayPalette } from './stickerCardGeometry';
+import { drawCountdownLayer, drawQuestionLayer, drawVoteLayer } from './stickerCardRenderer';
+import { COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD, type OverlayPalette } from './stickerCardGeometry';
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE } from './stickerGlyphs';
 import { writeImageArtifact } from './writeImageArtifact';
 import type {
@@ -793,6 +793,22 @@ function drawFittedImage(
  * asset pipeline (Image.resolveAssetSource → Skia.Data.fromURI). Required
  * fonts must resolve; substituting a system font changes the authored image.
  */
+/**
+ * A card takes its chrome from the theme the document is painted in - the frame
+ * border, the option chips, the badge - so an export that was not given those
+ * colours says so instead of inventing a palette. The message names the kind that
+ * asked, because the caller is the surface that has to explain it.
+ */
+function requireOverlayPalette(palette: OverlayPalette | undefined, kind: string): OverlayPalette {
+  if (!palette) {
+    throw new Error(
+      `jsExportImage: ${kind} needs the palette the document is painted with. `
+      + 'Pass it through exportDocumentImage(document, pageId, { palette: colors }).',
+    );
+  }
+  return palette;
+}
+
 async function loadTextStyleTypefaces(
   layers: JsLayer[],
 ): Promise<Map<string, SkTypeface>> {
@@ -817,6 +833,25 @@ async function loadTextStyleTypefaces(
    * pills. */
   if (layers.some((l) => l.type === 'question' && !l.hidden && l.opacity > 0)) {
     stylesNeeded.add(QUESTION_CARD.promptFace);
+    stylesNeeded.add(STICKER_GLYPH_FACE);
+  }
+  /* A poll is set in three faces: the semibold question, the medium option
+   * labels, and the regular badge text `VoteLayerContent.tsx:34` asks for - the
+   * last one only when a badge is actually in the payload, because an
+   * unanswered face is a face loaded for nothing. A countdown sets its label in
+   * the semibold face and its readout in the medium one. */
+  const polls = layers.filter((l) => l.type === 'vote' && !l.hidden && l.opacity > 0);
+  if (polls.length > 0) {
+    stylesNeeded.add(VOTE_CARD.titleFace);
+    stylesNeeded.add(VOTE_CARD.optionFace);
+    if (polls.some((l) => typeof l.payload.timerMs === 'number' && l.payload.timerMs > 0)) {
+      stylesNeeded.add(VOTE_CARD.timerFace);
+      stylesNeeded.add(STICKER_GLYPH_FACE);
+    }
+  }
+  if (layers.some((l) => l.type === 'countdown' && !l.hidden && l.opacity > 0)) {
+    stylesNeeded.add(COUNTDOWN_CARD.labelFace);
+    stylesNeeded.add(COUNTDOWN_CARD.timeFace);
     stylesNeeded.add(STICKER_GLYPH_FACE);
   }
   try {
@@ -1107,13 +1142,19 @@ export async function jsExportImage(
           drawLinkLayer(canvas, layer, canvasW, canvasH, typefaces);
           break;
         case 'question':
-          if (!palette) {
-            throw new Error(
-              'jsExportImage: a question card needs the palette the document is painted with. '
-              + 'Pass it through exportDocumentImage(document, pageId, { palette: colors }).',
-            );
-          }
-          drawQuestionLayer(canvas, layer, canvasW, canvasH, typefaces, palette);
+          drawQuestionLayer(canvas, layer, canvasW, canvasH, typefaces,
+            requireOverlayPalette(palette, 'a question card'));
+          break;
+        case 'vote':
+          drawVoteLayer(canvas, layer, canvasW, canvasH, typefaces,
+            requireOverlayPalette(palette, 'a poll'));
+          break;
+        case 'countdown':
+          /* Baked, not ticking: the interval as it stood when this frame was
+           * made, which is what `compositionRenderer.ts:1859-1862` does for a
+           * published frame and the only honest thing an export can do. */
+          drawCountdownLayer(canvas, layer, canvasW, canvasH, typefaces,
+            requireOverlayPalette(palette, 'a countdown'), Date.now());
           break;
         // The layer gate in `imageResources.ts` refuses anything this switch
         // cannot draw, so arriving here means the two tables disagree about

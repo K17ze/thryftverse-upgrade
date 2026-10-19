@@ -1,6 +1,6 @@
 import { getDrawingEmojiArtwork } from './drawingEmojiArtwork';
 import { hashtagChipText, locationChipText, timeChipText, linkChipText } from './stickerChipGeometry';
-import { questionCardTexts } from './stickerCardGeometry';
+import { countdownCardLabel, questionCardTexts, voteCardTexts } from './stickerCardGeometry';
 
 export interface ImageResourceLayer {
   id: string;
@@ -45,6 +45,15 @@ export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageReso
     // are drawable. What is not drawable is a card with no prompt in it -
     // `QuestionPicker.tsx:38` will not create one either.
     if (layer.type === 'question') return questionCardTexts(layer.payload) === null;
+    // A poll draws its question, its option chips and the badge beside the
+    // question. What cannot be drawn is a poll with no question, or one whose
+    // chips are all blank - `parseStickerOptions` drops blank labels on the way
+    // to a published frame too (`compositionRenderer.ts:1622-1627`).
+    if (layer.type === 'vote') return voteCardTexts(layer.payload) === null;
+    // A countdown bakes the interval remaining when it is rendered, the same
+    // value a published frame bakes; a card with no label is not a card. The
+    // readout is not asked about here, because that question needs a clock.
+    if (layer.type === 'countdown') return countdownCardLabel(layer.payload) === null;
     return !(['media', 'text', 'decorative', 'draw'].includes(layer.type)
       && (layer.type !== 'media' || layer.payload.mediaType !== 'video'));
   });

@@ -38,9 +38,14 @@ export const STICKER_GLYPH_FACE = 'Ionicons';
 /**
  * The single glyph each sticker kind draws, by the name the composer uses.
  * Values are the installed Ionicons table: `location-outline` 62405 (0xF3C5),
- * `time-outline` 62942 (0xF5DE), `link-outline` 62393 (0xF3B9),
- * `chatbubbles-outline` 61976 (0xF218), `arrow-up` 61765 (0xF145). A name that
- * is not here is not drawn.
+ * `time-outline` 62942 (0xF5DE), `timer-outline` 62945 (0xF5E1),
+ * `link-outline` 62393 (0xF3B9), `chatbubbles-outline` 61976 (0xF218),
+ * `arrow-up` 61765 (0xF145). A name that is not here is not drawn.
+ *
+ * `time-outline` and `timer-outline` are two different icons and the app uses
+ * both: a countdown shows a clock face (`CountdownLayerContent.tsx:34`), a poll's
+ * open-time badge shows a stopwatch (`VoteLayerContent.tsx:33`). Choosing the one
+ * already in this file would draw the wrong object.
  */
 export const STICKER_GLYPH_NAMES = {
   location: 'location-outline',
@@ -49,12 +54,14 @@ export const STICKER_GLYPH_NAMES = {
   // The question card carries two: the response affordance and the send ring
   // inside it (`QuestionLayerContent.tsx:19,22`).
   chatbubbles: 'chatbubbles-outline',
+  timer: 'timer-outline',
   send: 'arrow-up',
 } as const;
 
 export const STICKER_GLYPH_CODEPOINTS: Readonly<Record<string, number>> = {
   'location-outline': 0xF3C5,
   'time-outline': 0xF5DE,
+  'timer-outline': 0xF5E1,
   'link-outline': 0xF3B9,
   'chatbubbles-outline': 0xF218,
   'arrow-up': 0xF145,
