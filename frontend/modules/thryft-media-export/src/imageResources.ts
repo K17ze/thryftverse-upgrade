@@ -1,6 +1,6 @@
 import { getDrawingEmojiArtwork } from './drawingEmojiArtwork';
 import { hashtagChipText, locationChipText, timeChipText, linkChipText } from './stickerChipGeometry';
-import { countdownCardLabel, questionCardTexts, voteCardTexts } from './stickerCardGeometry';
+import { countdownCardLabel, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts } from './stickerCardGeometry';
 
 export interface ImageResourceLayer {
   id: string;
@@ -50,6 +50,15 @@ export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageReso
     // chips are all blank - `parseStickerOptions` drops blank labels on the way
     // to a published frame too (`compositionRenderer.ts:1622-1627`).
     if (layer.type === 'vote') return voteCardTexts(layer.payload) === null;
+    // A quiz is a header row and a column of answer rows, all drawable. What is
+    // not drawable is a quiz with no question, or one whose option labels are all
+    // blank. An emoji the export has no artwork for is refused by the renderer
+    // rather than here: a surface must not disable its own save control for
+    // something another engine can still draw.
+    if (layer.type === 'quiz') return quizCardTexts(layer.payload) === null;
+    // The slider needs its question. An end label is optional in the document
+    // (`layers.ts:306`) and its absence is drawn, not refused.
+    if (layer.type === 'emojiSlider') return emojiSliderCardTexts(layer.payload) === null;
     // A countdown bakes the interval remaining when it is rendered, the same
     // value a published frame bakes; a card with no label is not a card. The
     // readout is not asked about here, because that question needs a clock.

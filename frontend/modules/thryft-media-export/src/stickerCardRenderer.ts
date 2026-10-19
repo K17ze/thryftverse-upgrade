@@ -11,15 +11,17 @@
  * theme the canvas is painted with.
  */
 import { Skia, BlendMode, ClipOp, PaintStyle, TextAlign,
-  type SkCanvas, type SkParagraph, type SkTypeface } from '@shopify/react-native-skia';
+  type SkCanvas, type SkParagraph, type SkSVG, type SkTypeface } from '@shopify/react-native-skia';
 import { TEXT_REFERENCE_WIDTH } from './textTypography';
-import { CARD, COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD,
-  countdownCardLabel, countdownCardReadout, questionCardTexts, voteCardTexts,
+import { getDrawingEmojiArtwork, emojiArtworkBounds } from './drawingEmojiArtwork';
+import { ImageExportCapabilityError } from './imageResources';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD,
+  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
   type CardTextPayload, type OverlayPalette } from './stickerCardGeometry';
 import { STICKER_GLYPH_FACE, stickerGlyphCharacter } from './stickerGlyphs';
 
-export { CARD, COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD,
-  countdownCardLabel, countdownCardReadout, questionCardTexts, voteCardTexts } from './stickerCardGeometry';
+export { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD,
+  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts } from './stickerCardGeometry';
 export type { OverlayPalette, CardTextPayload } from './stickerCardGeometry';
 
 export interface CardRenderLayer {
@@ -477,6 +479,342 @@ export function drawCountdownLayer(
     canvas.restore();
     canvas.restore();
     fill.dispose();
+    ink.dispose();
+    provider.dispose();
+    for (const paragraph of paragraphs) paragraph.dispose();
+  }
+}
+
+/**
+ * The quiz: an emoji and a question in one row, then a column of answer rows,
+ * inside the same outlined frame the question card and the poll use. Two things
+ * here are not like the poll, and both come from the composed card rather than
+ * from a preference. `QuizLayerContent.tsx:27` sets `flex: 0` and
+ * `maxWidth: '100%'` on every option row, which overrides the 48% cap
+ * `overlayOption` carries — a quiz answer spans the card, it does not tile beside
+ * another answer. And the row whose id the author chose as correct is the one that
+ * reads as correct: its ground, edge and label take the `success*` colours the
+ * preview takes (`layerContentShared.ts:88-101`), with the badge the preview pins
+ * to the row's trailing edge.
+ *
+ * The row heights are measured, not fixed. A label that does not fit makes its
+ * row taller, exactly as a `Text` wrapping inside a `View` does, and the card
+ * grows with it. `minWidth` is only the floor the frame will not fall below, the
+ * same rule `drawQuestionLayer` and `drawVoteLayer` follow.
+ */
+export function drawQuizLayer(
+  canvas: SkCanvas,
+  layer: CardRenderLayer,
+  canvasWidth: number,
+  canvasHeight: number,
+  typefaces: Map<string, SkTypeface>,
+  palette: OverlayPalette,
+  emojiResources: ReadonlyMap<string, SkSVG>,
+): void {
+  const texts = quizCardTexts(layer.payload);
+  if (!texts || layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
+  const questionFace = typefaces.get(QUIZ_CARD.questionFace);
+  const optionFace = typefaces.get(QUIZ_CARD.optionFace);
+  const correctFace = typefaces.get(QUIZ_CARD.correctFace);
+  if (!questionFace) throw new Error('The quiz question face is not ready for export.');
+  if (!optionFace || !correctFace) throw new Error('The quiz option faces are not ready for export.');
+  // The emoji is an artwork, not a character in a Latin face: the same rule a
+  // drawn emoji follows (`drawingRenderer.ts:40-42`), because Inter has no glyph
+  // for it and a box would read as the sticker being broken rather than refused.
+  const artwork = getDrawingEmojiArtwork(texts.emoji);
+  // The emoji a person can choose in the quiz sheet is a closed set
+  // (`QuizPicker.tsx:25`), and the artwork catalog is another closed set
+  // (`assets/creator-emoji`, 72 glyphs, Twemoji 17.0.3). Where the two do not
+  // meet this renderer cannot draw the card, and it says so through the same
+  // capability refusal every other unsupported composition gets — the one the
+  // caller can route to the renderer that can.
+  if (!artwork) throw new ImageExportCapabilityError('unsupported_layers', ['quiz']);
+  const emojiSvg = emojiResources.get(artwork.sha256);
+  if (!emojiSvg) throw new Error('The quiz emoji artwork was not loaded for export.');
+
+  const unit = canvasWidth / TEXT_REFERENCE_WIDTH * layer.scale;
+  const provider = Skia.TypefaceFontProvider.Make();
+  provider.registerFont(questionFace, QUIZ_CARD.questionFace);
+  provider.registerFont(optionFace, QUIZ_CARD.optionFace);
+  provider.registerFont(correctFace, QUIZ_CARD.correctFace);
+
+  const boxWidth = layer.width * canvasWidth * layer.scale;
+  const boxHeight = layer.height * canvasHeight * layer.scale;
+  const cx = layer.x * canvasWidth;
+  const cy = layer.y * canvasHeight;
+  const paddingX = QUIZ_CARD.paddingX * unit;
+  const paddingY = QUIZ_CARD.paddingY * unit;
+  const cardWidth = Math.max(QUIZ_CARD.minWidth * unit, boxWidth);
+  const contentWidth = Math.max(1, cardWidth - paddingX * 2);
+
+  const paragraphs: SkParagraph[] = [];
+  const buildParagraph = (
+    family: string, size: number, lineHeight: number, color: string, text: string,
+    width: number, align: 'left' | 'center', letterSpacing = 0, maxLines?: number,
+  ): SkParagraph => buildCardParagraph(
+    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, letterSpacing, maxLines,
+  );
+
+  const emojiBox = emojiArtworkBounds(artwork, QUIZ_CARD.emojiSize * unit);
+  let headRowHeight = Math.max(QUIZ_CARD.questionLineHeight * unit, emojiBox.height);
+  const question = buildParagraph(
+    QUIZ_CARD.questionFace, QUIZ_CARD.questionSize, QUIZ_CARD.questionLineHeight, palette.textPrimary,
+    texts.question, Math.max(1, contentWidth - emojiBox.width - QUIZ_CARD.emojiGap * unit), 'left',
+  );
+  headRowHeight = Math.max(headRowHeight, question.getHeight());
+
+  const optionPadX = QUIZ_CARD.optionPaddingX * unit;
+  const optionPadY = QUIZ_CARD.optionPaddingY * unit;
+  const badgeBox = QUIZ_CARD.badgeSize * unit;
+  const rows = texts.options.map((option) => {
+    const isCorrect = texts.correctOptionId !== '' && option.id === texts.correctOptionId;
+    const innerWidth = Math.max(1, contentWidth - optionPadX * 2 - (isCorrect ? badgeBox : 0));
+    const label = buildParagraph(
+      isCorrect ? QUIZ_CARD.correctFace : QUIZ_CARD.optionFace,
+      QUIZ_CARD.optionSize, QUIZ_CARD.optionLineHeight,
+      isCorrect ? palette.successText : palette.textPrimary, option.label, innerWidth, 'left',
+    );
+    return { isCorrect, label, height: Math.max((QUIZ_CARD.optionPaddingY * 2 + QUIZ_CARD.optionLineHeight) * unit, label.getHeight() + optionPadY * 2) };
+  });
+
+  const optionGap = QUIZ_CARD.optionGap * unit;
+  const listHeight = rows.reduce((total, row) => total + row.height, 0) + optionGap * Math.max(0, rows.length - 1);
+  const contentHeight = headRowHeight + (rows.length > 0 ? QUIZ_CARD.headGap * unit + listHeight : 0);
+  const cardHeight = Math.max(paddingY * 2 + contentHeight, boxHeight);
+  const x = cx - cardWidth / 2;
+  const y = cy - cardHeight / 2;
+
+  const fill = Skia.Paint();
+  fill.setAntiAlias(true);
+  fill.setColor(Skia.Color(palette.surface));
+  const outline = Skia.Paint();
+  outline.setAntiAlias(true);
+  outline.setStyle(PaintStyle.Stroke);
+  outline.setStrokeWidth(QUIZ_CARD.borderWidth * unit);
+  outline.setColor(Skia.Color(palette.border));
+  const rowFill = Skia.Paint();
+  rowFill.setAntiAlias(true);
+  const rowOutline = Skia.Paint();
+  rowOutline.setAntiAlias(true);
+  rowOutline.setStyle(PaintStyle.Stroke);
+  rowOutline.setStrokeWidth(QUIZ_CARD.optionBorderWidth * unit);
+  const badge = Skia.Paint();
+  badge.setAntiAlias(true);
+  badge.setColor(Skia.Color(palette.success));
+  const mark = Skia.Paint();
+  mark.setAntiAlias(true);
+  mark.setStyle(PaintStyle.Stroke);
+  mark.setStrokeWidth(QUIZ_CARD.badgeMarkWeight * unit);
+  mark.setColor(Skia.Color(palette.surface));
+  const ink = Skia.Paint();
+  ink.setAlphaf(layer.opacity * layerAlpha(layer.payload));
+  ink.setBlendMode(BlendMode.SrcOver);
+
+  canvas.save();
+  if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
+  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  canvas.saveLayer(ink);
+  try {
+    canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
+      rx: QUIZ_CARD.radius * unit, ry: QUIZ_CARD.radius * unit }, fill);
+    outline.setColor(Skia.Color(palette.border));
+    canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
+      rx: QUIZ_CARD.radius * unit, ry: QUIZ_CARD.radius * unit }, outline);
+
+    const headTop = y + paddingY;
+    canvas.save();
+    canvas.translate(x + paddingX, headTop + (headRowHeight - emojiBox.height) / 2);
+    canvas.drawSvg(emojiSvg, emojiBox.width, emojiBox.height);
+    canvas.restore();
+    question.paint(canvas, x + paddingX + emojiBox.width + QUIZ_CARD.emojiGap * unit,
+      headTop + (headRowHeight - question.getHeight()) / 2);
+
+    let rowY = headTop + headRowHeight + QUIZ_CARD.headGap * unit;
+    for (const row of rows) {
+      rowFill.setColor(Skia.Color(row.isCorrect ? palette.successSubtle : palette.surfaceAlt));
+      rowOutline.setColor(Skia.Color(row.isCorrect ? palette.successBorder : palette.border));
+      const frame = { rect: { x: x + paddingX, y: rowY, width: contentWidth, height: row.height },
+        rx: QUIZ_CARD.optionRadius * unit, ry: QUIZ_CARD.optionRadius * unit };
+      canvas.drawRRect(frame, rowFill);
+      canvas.drawRRect(frame, rowOutline);
+      row.label.paint(canvas, x + paddingX + optionPadX, rowY + (row.height - row.label.getHeight()) / 2);
+      if (row.isCorrect) {
+        // An RRect at half its own height is the circle `Radius.full` makes on the
+        // canvas, and it is the API this renderer already has. The published render
+        // draws the same 18px disc (`compositionRenderer.ts:1857-1861`).
+        const badgeX = x + paddingX + contentWidth - optionPadX - badgeBox;
+        const badgeY = rowY + (row.height - badgeBox) / 2;
+        canvas.drawRRect({ rect: { x: badgeX, y: badgeY, width: badgeBox, height: badgeBox },
+          rx: badgeBox / 2, ry: badgeBox / 2 }, badge);
+        // Two strokes, in the ink the preview gives the mark (`colors.surface`):
+        // the icon table this export carries has no check, and a mark drawn as a
+        // path is what the published render uses too (`compositionRenderer.ts:1482`).
+        const bx = badgeX + badgeBox / 2;
+        const by = badgeY + badgeBox / 2;
+        const reach = QUIZ_CARD.badgeMarkSize * unit * 0.34;
+        canvas.drawLine(bx - reach, by + reach * 0.1, bx - reach * 0.15, by + reach * 0.75, mark);
+        canvas.drawLine(bx - reach * 0.15, by + reach * 0.75, bx + reach, by - reach * 0.7, mark);
+      }
+      rowY += row.height + optionGap;
+    }
+  } finally {
+    canvas.restore();
+    canvas.restore();
+    fill.dispose();
+    outline.dispose();
+    rowFill.dispose();
+    rowOutline.dispose();
+    badge.dispose();
+    mark.dispose();
+    ink.dispose();
+    provider.dispose();
+    for (const paragraph of paragraphs) paragraph.dispose();
+  }
+}
+
+/**
+ * The emoji slider: a centred question over a row holding the emoji, a track, and
+ * the thumb. The card is drawn at its rest position — the fill reaches 50% and the
+ * thumb sits at the end of it — because a frame records a composed card, and
+ * `EmojiSliderLayerContent.tsx:20,157-158` composes it exactly there
+ * (`width: '50%'`, `left: '50%'`, `marginLeft: -7`). The published render bakes
+ * the same half (`compositionRenderer.ts:2043-2045`).
+ *
+ * The track takes whatever width is left after the emoji and the end label, so an
+ * authored label shortens it the way it shortens the row on the canvas. A slider
+ * with no label is the common case and is drawn as such.
+ */
+export function drawEmojiSliderLayer(
+  canvas: SkCanvas,
+  layer: CardRenderLayer,
+  canvasWidth: number,
+  canvasHeight: number,
+  typefaces: Map<string, SkTypeface>,
+  palette: OverlayPalette,
+  emojiResources: ReadonlyMap<string, SkSVG>,
+): void {
+  const texts = emojiSliderCardTexts(layer.payload);
+  if (!texts || layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
+  const headingFace = typefaces.get(EMOJISLIDER_CARD.headingFace);
+  const labelFace = typefaces.get(EMOJISLIDER_CARD.endLabelFace);
+  if (!headingFace) throw new Error('The slider heading face is not ready for export.');
+  if (texts.endLabel && !labelFace) throw new Error('The slider end-label face is not ready for export.');
+  const artwork = getDrawingEmojiArtwork(texts.emoji);
+  // Same rule as the quiz above: an emoji outside the artwork catalog is a
+  // capability refusal the caller can answer, not a card drawn with an empty box.
+  if (!artwork) throw new ImageExportCapabilityError('unsupported_layers', ['emojiSlider']);
+  const emojiSvg = emojiResources.get(artwork.sha256);
+  if (!emojiSvg) throw new Error('The slider emoji artwork was not loaded for export.');
+
+  const unit = canvasWidth / TEXT_REFERENCE_WIDTH * layer.scale;
+  const provider = Skia.TypefaceFontProvider.Make();
+  provider.registerFont(headingFace, EMOJISLIDER_CARD.headingFace);
+  if (labelFace) provider.registerFont(labelFace, EMOJISLIDER_CARD.endLabelFace);
+
+  const boxWidth = layer.width * canvasWidth * layer.scale;
+  const boxHeight = layer.height * canvasHeight * layer.scale;
+  const cx = layer.x * canvasWidth;
+  const cy = layer.y * canvasHeight;
+  const paddingX = EMOJISLIDER_CARD.paddingX * unit;
+  const paddingY = EMOJISLIDER_CARD.paddingY * unit;
+  const cardWidth = Math.max(EMOJISLIDER_CARD.minWidth * unit, boxWidth);
+  const contentWidth = Math.max(1, cardWidth - paddingX * 2);
+
+  const paragraphs: SkParagraph[] = [];
+  const buildParagraph = (
+    family: string, size: number, lineHeight: number, color: string, text: string,
+    width: number, align: 'left' | 'center', letterSpacing = 0, maxLines?: number,
+  ): SkParagraph => buildCardParagraph(
+    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, letterSpacing, maxLines,
+  );
+
+  const emojiBox = emojiArtworkBounds(artwork, EMOJISLIDER_CARD.emojiSize * unit);
+  const heading = buildParagraph(
+    EMOJISLIDER_CARD.headingFace, EMOJISLIDER_CARD.headingSize, EMOJISLIDER_CARD.headingLineHeight,
+    palette.textPrimary, texts.question, contentWidth, 'center',
+  );
+  const endLabel = texts.endLabel
+    ? buildParagraph(EMOJISLIDER_CARD.endLabelFace, EMOJISLIDER_CARD.endLabelSize, EMOJISLIDER_CARD.endLabelLineHeight,
+      palette.textSecondary, texts.endLabel, contentWidth, 'left')
+    : null;
+  const rowGap = EMOJISLIDER_CARD.rowGap * unit;
+  const reservedEnd = endLabel ? endLabel.getMaxWidth() + rowGap : 0;
+  const rowHeight = Math.max(emojiBox.height, EMOJISLIDER_CARD.thumbSize * unit);
+  const contentHeight = heading.getHeight() + EMOJISLIDER_CARD.headingGap * unit + rowHeight;
+  const cardHeight = Math.max(paddingY * 2 + contentHeight, boxHeight);
+  const x = cx - cardWidth / 2;
+  const y = cy - cardHeight / 2;
+
+  const trackX = x + paddingX + emojiBox.width + rowGap;
+  const trackWidth = Math.max(20 * unit, x + cardWidth - paddingX - reservedEnd - trackX);
+  const trackHeight = EMOJISLIDER_CARD.trackHeight * unit;
+  const trackY = y + paddingY + heading.getHeight() + EMOJISLIDER_CARD.headingGap * unit + (rowHeight - trackHeight) / 2;
+  const thumbBox = EMOJISLIDER_CARD.thumbSize * unit;
+  const thumbCx = trackX + trackWidth * EMOJISLIDER_CARD.fillFraction;
+
+  const fill = Skia.Paint();
+  fill.setAntiAlias(true);
+  fill.setColor(Skia.Color(palette.surface));
+  const outline = Skia.Paint();
+  outline.setAntiAlias(true);
+  outline.setStyle(PaintStyle.Stroke);
+  outline.setStrokeWidth(EMOJISLIDER_CARD.borderWidth * unit);
+  const track = Skia.Paint();
+  track.setAntiAlias(true);
+  track.setColor(Skia.Color(palette.surfaceAlt));
+  const slider = Skia.Paint();
+  slider.setAntiAlias(true);
+  slider.setColor(Skia.Color(texts.sliderColor));
+  const thumb = Skia.Paint();
+  thumb.setAntiAlias(true);
+  thumb.setColor(Skia.Color(palette.textPrimary));
+  const thumbRing = Skia.Paint();
+  thumbRing.setAntiAlias(true);
+  thumbRing.setStyle(PaintStyle.Stroke);
+  thumbRing.setStrokeWidth(EMOJISLIDER_CARD.thumbBorderWidth * unit);
+  thumbRing.setColor(Skia.Color(texts.sliderColor));
+  const ink = Skia.Paint();
+  ink.setAlphaf(layer.opacity * layerAlpha(layer.payload));
+  ink.setBlendMode(BlendMode.SrcOver);
+
+  canvas.save();
+  if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
+  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  canvas.saveLayer(ink);
+  try {
+    outline.setColor(Skia.Color(palette.border));
+    canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
+      rx: EMOJISLIDER_CARD.radius * unit, ry: EMOJISLIDER_CARD.radius * unit }, fill);
+    canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
+      rx: EMOJISLIDER_CARD.radius * unit, ry: EMOJISLIDER_CARD.radius * unit }, outline);
+
+    heading.paint(canvas, x + paddingX, y + paddingY);
+    const rowCentre = trackY + trackHeight / 2;
+    canvas.save();
+    canvas.translate(x + paddingX, rowCentre - emojiBox.height / 2);
+    canvas.drawSvg(emojiSvg, emojiBox.width, emojiBox.height);
+    canvas.restore();
+
+    canvas.drawRRect({ rect: { x: trackX, y: trackY, width: trackWidth, height: trackHeight },
+      rx: EMOJISLIDER_CARD.trackRadius * unit, ry: EMOJISLIDER_CARD.trackRadius * unit }, track);
+    canvas.drawRRect({ rect: { x: trackX, y: trackY, width: trackWidth * EMOJISLIDER_CARD.fillFraction, height: trackHeight },
+      rx: EMOJISLIDER_CARD.trackRadius * unit, ry: EMOJISLIDER_CARD.trackRadius * unit }, slider);
+    const thumbFrame = { rect: { x: thumbCx - thumbBox / 2, y: rowCentre - thumbBox / 2, width: thumbBox, height: thumbBox },
+      rx: thumbBox / 2, ry: thumbBox / 2 };
+    canvas.drawRRect(thumbFrame, thumb);
+    canvas.drawRRect(thumbFrame, thumbRing);
+    if (endLabel) {
+      endLabel.paint(canvas, trackX + trackWidth + rowGap, rowCentre - endLabel.getHeight() / 2);
+    }
+  } finally {
+    canvas.restore();
+    canvas.restore();
+    fill.dispose();
+    outline.dispose();
+    track.dispose();
+    slider.dispose();
+    thumb.dispose();
+    thumbRing.dispose();
     ink.dispose();
     provider.dispose();
     for (const paragraph of paragraphs) paragraph.dispose();

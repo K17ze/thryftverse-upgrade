@@ -50,13 +50,14 @@ const UNIT = EXPORT_UNIT;
 const tokens = readFileSync(fileURLToPath(new URL('../../../theme/coreTokens.generated.ts', import.meta.url)), 'utf8');
 function publishedTheme(index: 0 | 1): OverlayPalette {
   const pick = (key: string): string => {
-    const found = [...tokens.matchAll(new RegExp(`[^A-Za-z]${key}: '(#[0-9A-Fa-f]{6})'`, 'g'))].map((m) => m[1]);
+    const found = [...tokens.matchAll(new RegExp(`[^A-Za-z]${key}: '([^']+)'`, 'g'))].map((m) => m[1]);
     if (found.length < 2) throw new Error(`${key} is not published for both themes`);
     return found[index];
   };
   return {
     surface: pick('surface'), surfaceAlt: pick('surfaceAlt'), border: pick('border'),
     textPrimary: pick('textPrimary'), textSecondary: pick('textSecondary'), textMuted: pick('textMuted'),
+    success: pick('success'), successSubtle: pick('successSubtle'), successBorder: pick('successBorder'), successText: pick('successText'),
   };
 }
 const DARK = publishedTheme(0);
@@ -301,15 +302,22 @@ describe('a countdown states the interval as it stood when the frame was made', 
     expect(state.texts).toContain('00:00:00');
   });
 
-  it('refuses a countdown with no label, and still declines the quiz it cannot draw', () => {
+  it('refuses a countdown with no label, and no longer refuses a quiz it can now draw', () => {
     expect(unsupportedStaticLayers([countdown({ label: '  ' })])).toHaveLength(1);
     expect(unsupportedStaticLayers([countdown()])).toHaveLength(0);
-    // A quiz sets `payload.emoji` as text (`QuizLayerContent.tsx:26`) and this
-    // export has no colour-emoji face, so it stays refused and says which kind.
-    const quiz = { ...stickerLayer('quiz', 'qz_1', { question: 'Ready?', options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }], correctOptionId: 'a' }) };
-    const refused = unsupportedStaticLayers([quiz]);
-    expect(refused).toHaveLength(1);
-    expect(refusalCopyFor([quiz])).toContain(layerTypeLabel('quiz'));
+    // The quiz was refused outright on the grounds that this export has no
+    // colour-emoji face. It draws the emoji as the same Twemoji artwork a drawn
+    // emoji uses (`drawingEmojiArtwork.ts`), so an emoji the sheet actually offers
+    // (`QuizPicker.tsx:25`) is a card the export can make. What is still refused
+    // is a quiz with nothing to ask, and a kind with no drawing at all.
+    const answer = { ...stickerLayer('quiz', 'qz_1', { question: 'Ready?', emoji: '🔥', options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }], correctOptionId: 'a' }) };
+    expect(unsupportedStaticLayers([answer])).toHaveLength(0);
+    const blank = { ...stickerLayer('quiz', 'qz_2', { question: '  ', emoji: '🔥', options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }], correctOptionId: 'a' }) };
+    expect(unsupportedStaticLayers([blank])).toHaveLength(1);
+    expect(refusalCopyFor([blank])).toContain(layerTypeLabel('quiz'));
+    const music = { ...stickerLayer('music', 'ms_1', { trackId: 'trk_1', title: 'Slow Burn', artist: 'The Lanes' }) };
+    expect(unsupportedStaticLayers([music])).toHaveLength(1);
+    expect(refusalCopyFor([music])).toContain(layerTypeLabel('music'));
   });
 
   it('accepts a document that holds both timer cards together', async () => {

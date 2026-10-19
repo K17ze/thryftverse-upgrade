@@ -37,7 +37,7 @@ import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
 import { drawHashtagLayer, drawLocationLayer, drawTimeLayer, drawLinkLayer } from './stickerChipRenderer';
 import { CHIP_GEOMETRY } from './stickerChipGeometry';
-import { drawCountdownLayer, drawQuestionLayer, drawVoteLayer } from './stickerCardRenderer';
+import { drawCountdownLayer, drawEmojiSliderLayer, drawQuestionLayer, drawQuizLayer, drawVoteLayer } from './stickerCardRenderer';
 import { COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD, type OverlayPalette } from './stickerCardGeometry';
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE } from './stickerGlyphs';
 import { writeImageArtifact } from './writeImageArtifact';
@@ -1165,6 +1165,16 @@ export async function jsExportImage(
         case 'vote':
           drawVoteLayer(canvas, layer, canvasW, canvasH, typefaces,
             requireOverlayPalette(palette, 'a poll'));
+          break;
+        case 'quiz':
+          // The emoji on this card is an artwork from the same catalog a drawn
+          // emoji uses, so it is loaded with the rest of the frame's resources.
+          drawQuizLayer(canvas, layer, canvasW, canvasH, typefaces,
+            requireOverlayPalette(palette, 'a quiz card'), emojiResources ?? new Map());
+          break;
+        case 'emojiSlider':
+          drawEmojiSliderLayer(canvas, layer, canvasW, canvasH, typefaces,
+            requireOverlayPalette(palette, 'an emoji slider card'), emojiResources ?? new Map());
           break;
         case 'countdown':
           /* Baked, not ticking: the interval as it stood when this frame was

@@ -1,5 +1,6 @@
 /**
- * Sticker card geometry — the question box, the poll, the countdown. No Skia in it.
+ * Sticker card geometry — the question box, the poll, the quiz, the slider, the
+ * countdown. No Skia in it.
  *
  * A poster sticker is not always a pill. A question is a card: a prompt line and
  * an input-shaped row beneath it. A poll is a card: a question, an optional
@@ -35,7 +36,13 @@
 
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from './stickerTimeFormats';
 
-/** Colours the caller resolved from its own theme. Field names are the theme's. */
+/** Colours the caller resolved from its own theme. Field names are the theme's.
+ *
+ * The four `success*` fields are here because a quiz marks its authored answer:
+ * `layerContentShared.ts:88-109` paints that row with `successSubtle`, edges it
+ * with `successBorder`, writes its label in `successText` and fills an 18px
+ * circle with `success`. They are theme fields, not card constants, for the same
+ * reason the six above are: the two published themes disagree about them. */
 export interface OverlayPalette {
   surface: string;
   surfaceAlt: string;
@@ -43,6 +50,10 @@ export interface OverlayPalette {
   textPrimary: string;
   textSecondary: string;
   textMuted: string;
+  success: string;        // layerContentShared.ts:106 -> colors.success
+  successSubtle: string;  // :89 -> colors.successSubtle
+  successBorder: string;  // :90 -> colors.successBorder
+  successText: string;    // :99 -> colors.successText
 }
 
 /** What a card layer's payload may carry. Everything else on a layer is read by the caller. */
@@ -241,4 +252,141 @@ export function countdownCardLabel(payload: CardTextPayload): string | null {
 export function countdownCardReadout(payload: CardTextPayload, nowMs: number): string {
   const end = typeof payload.endDateTime === 'string' ? payload.endDateTime : '';
   return formatCountdownRemaining(remainingUntilMs(end, nowMs));
+}
+
+/**
+ * `QuizLayerContent.tsx:15-40` composes the quiz: `overlayPill` at `minWidth: 180`
+ * with `gap: Space.smMd` between two blocks — an emoji at the section-title size
+ * beside a question in the body style set in the section-title face, then a column
+ * of `overlayOption` rows. Each row is `flex: 0` with `maxWidth: '100%'`
+ * overriding the chip's 48% cap (`:27`), so a quiz option spans the card, and the
+ * row whose id is `correctOptionId` takes `overlayOptionCorrect` plus the 18px
+ * `overlayCorrectBadge` with a 12px mark in `colors.surface`.
+ *
+ * The published render draws the same card from the same numbers
+ * (`compositionRenderer.ts:1823-1867`: 8px padding, a 12px gap between the header
+ * and the list, 16px option insets, a 9-unit radius badge, a 12-unit mark), which
+ * is what makes this a parity table rather than a second opinion.
+ *
+ * The mark itself is drawn as two strokes, not a glyph: `stickerGlyphs.ts:61-68`
+ * carries six icons and none of them is a check. The published render draws it as
+ * a path too (`compositionRenderer.ts:1482`), so both renderers reach the same
+ * mark without either inventing a font table entry nobody has verified.
+ */
+export const QUIZ_CARD = {
+  ...CARD,
+  minWidth: 180, // QuizLayerContent.tsx:15
+  headGap: 12, // :15 gap: Space.smMd between the header row and the option list
+  emojiGap: 8, // :17 gap: Space.sm between the emoji and the question
+  // The document's own default: `layers.ts:289` publishes `emoji: '🎯'`, and the
+  // published render falls back to the same character (`compositionRenderer.ts:1825`).
+  defaultEmoji: '🎯',
+  emojiSize: 16, // QuizLayerContent.tsx:18 -> TypographyV2.sectionTitle.size
+  questionFace: 'Inter_600SemiBold', // :19 sets TypographyV2.sectionTitle.fontFamily over overlayBody
+  questionSize: 14, // layerContentShared.ts:61 -> TypographyV2.body.size
+  questionLineHeight: 20, // TypographyV2.body.lineHeight
+  optionPaddingX: 16, // layerContentShared.ts:82 -> Space.md
+  optionPaddingY: 8, // :81 -> Space.sm
+  optionRadius: 8, // :78 -> Radius.md
+  optionBorderWidth: 1, // :79 -> Stroke.standard
+  optionGap: 8, // QuizLayerContent.tsx:21 -> Space.sm between the rows
+  optionFace: 'Inter_400Regular', // layerContentShared.ts:94 -> TypographyV2.body.fontFamily at caption size
+  optionSize: 12, // :95 -> TypographyV2.caption.size
+  optionLineHeight: 16, // TypographyV2.caption.lineHeight
+  correctFace: 'Inter_500Medium', // :100 overlayOptionTextCorrect sets TypographyV2.meta.fontFamily
+  badgeSize: 18, // :102-109 overlayCorrectBadge: 18x18 at Radius.full
+  badgeMarkSize: 12, // QuizLayerContent.tsx:35 -> IconGrammar.badge
+  badgeMarkWeight: 2, // the mark is stroked at the same weight the badge's ring would carry
+} as const;
+
+/**
+ * The text a quiz can be drawn with. It asks a question and offers answers, so a
+ * blank question or a set of options whose labels are all blank is not a quiz -
+ * `QuizPicker.tsx` will not build one, and `parseStickerOptions`
+ * (`compositionRenderer.ts:1619-1629`) drops blank labels on the way to a
+ * published frame. An option id that matches nothing any more marks no row: the
+ * card is drawn without a correct mark rather than inventing one.
+ */
+export function quizCardTexts(payload: CardTextPayload): {
+  question: string;
+  emoji: string;
+  options: Array<{ id: string; label: string }>;
+  correctOptionId: string;
+} | null {
+  const question = typeof payload.question === 'string' ? payload.question.trim() : '';
+  if (!question) return null;
+  const raw = Array.isArray(payload.options) ? payload.options : [];
+  const options: Array<{ id: string; label: string }> = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const record = entry as Record<string, unknown>;
+    const label = typeof record.label === 'string' ? record.label.trim() : '';
+    if (!label) continue;
+    options.push({ id: typeof record.id === 'string' ? record.id : `option_${options.length}`, label });
+  }
+  if (options.length === 0) return null;
+  const emoji = typeof payload.emoji === 'string' && payload.emoji.length > 0 ? payload.emoji : QUIZ_CARD.defaultEmoji;
+  const correctOptionId = typeof payload.correctOptionId === 'string' ? payload.correctOptionId : '';
+  return { question, emoji, options, correctOptionId };
+}
+
+/**
+ * `EmojiSliderLayerContent.tsx:14-27` composes the slider: `overlayPill` at
+ * `minWidth: 200`, a question in `overlayBodySemibold` - the semibold family at
+ * the body role's size - centred with `marginBottom: Space.smMd`, then a row with
+ * `gap: Space.smMd` holding the emoji at the display role's size, `overlayTrack`
+ * (height 6 at `Radius.full`, `colors.surfaceAlt`) filled from its left edge to
+ * 50% in `payload.sliderColor`, `overlayThumb` (14px at `Radius.full`, filled with
+ * `colors.textPrimary`, bordered 2px in the slider colour) sitting at the fill's
+ * end, and an optional end label at the meta size in the display face.
+ *
+ * The rest position is 50%, and that is not a choice: the preview's fill width is
+ * `width: '50%'` (`:20`) and the thumb is `left: '50%'` with `marginLeft: -7`
+ * (`:157-158`), and the published render bakes the same half (`compositionRenderer
+ * .ts:2043-2045`). A person drags the thumb when they answer; a frame records the
+ * card as it was composed.
+ */
+export const EMOJISLIDER_CARD = {
+  ...CARD,
+  minWidth: 200, // EmojiSliderLayerContent.tsx:14
+  headingGap: 12, // :16 marginBottom: Space.smMd
+  rowGap: 12, // :17 gap: Space.smMd
+  // `layers.ts:305,307` publishes `emoji: '😍'` and `sliderColor: '#C9A46A'`;
+  // `compositionRenderer.ts:2021,2023` falls back to the same pair. A payload that
+  // never went through the schema is drawn as the schema says it is, in both
+  // renderers.
+  defaultEmoji: '😍',
+  defaultSliderColor: '#C9A46A',
+  emojiSize: 32, // :18 -> TypographyV2.display.size
+  headingFace: 'Inter_600SemiBold', // layerContentShared.ts:65 -> FontFamily.semibold
+  headingSize: 14, // :66 -> TypographyV2.body.size
+  headingLineHeight: 20, // TypographyV2.body.lineHeight
+  trackHeight: 6, // layerContentShared.ts:145
+  trackRadius: 3, // :146 -> Radius.full over a 6px box
+  thumbSize: 14, // :150-151
+  thumbBorderWidth: 2, // :155
+  fillFraction: 0.5, // :20 width: '50%'
+  endLabelFace: 'Inter_700Bold', // :24 sets TypographyV2.display.fontFamily at the meta size
+  endLabelSize: 12, // :24 -> TypographyV2.meta.size
+  endLabelLineHeight: 16, // TypographyV2.meta.lineHeight
+} as const;
+
+/**
+ * The text a slider can be drawn with, or null when it has none. A slider asks
+ * something; a blank question is not a slider and `EmojiSliderPicker` will not
+ * make one. An end label is optional by the schema (`layers.ts:306` defaults it to
+ * `''`), so its absence is drawn - it is what the preview shows too.
+ */
+export function emojiSliderCardTexts(payload: CardTextPayload): {
+  question: string;
+  emoji: string;
+  endLabel: string;
+  sliderColor: string;
+} | null {
+  const question = typeof payload.question === 'string' ? payload.question.trim() : '';
+  if (!question) return null;
+  const emoji = typeof payload.emoji === 'string' && payload.emoji.length > 0 ? payload.emoji : EMOJISLIDER_CARD.defaultEmoji;
+  const endLabel = typeof payload.endLabel === 'string' ? payload.endLabel.trim() : '';
+  const authored = typeof payload.sliderColor === 'string' ? payload.sliderColor.trim() : '';
+  return { question, emoji, endLabel, sliderColor: authored || EMOJISLIDER_CARD.defaultSliderColor };
 }
