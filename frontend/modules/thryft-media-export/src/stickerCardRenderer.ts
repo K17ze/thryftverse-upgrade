@@ -11,19 +11,20 @@
  * theme the canvas is painted with.
  */
 import { Skia, BlendMode, ClipOp, PaintStyle, TextAlign,
-  type SkCanvas, type SkParagraph, type SkSVG, type SkTypeface } from '@shopify/react-native-skia';
+  type SkCanvas, type SkImage, type SkParagraph, type SkSVG, type SkTypeface } from '@shopify/react-native-skia';
 import { TEXT_REFERENCE_WIDTH } from './textTypography';
+import { coverSrcRect } from './imageFitGeometry';
 import { getDrawingEmojiArtwork, emojiArtworkBounds } from './drawingEmojiArtwork';
 import { ImageExportCapabilityError } from './imageResources';
 import { CHIP_SCRIM } from './stickerChipGeometry';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
-  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, mentionCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, MUSIC_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
+  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, mentionCardTexts, musicCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
   weatherCardTexts,
   type CardTextPayload, type OverlayPalette } from './stickerCardGeometry';
-import { STICKER_GLYPH_FACE, stickerGlyphCharacter } from './stickerGlyphs';
+import { STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, stickerGlyphCharacter } from './stickerGlyphs';
 
-export { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
-  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, mentionCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
+export { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, MUSIC_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
+  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, mentionCardTexts, musicCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
   weatherCardTexts } from './stickerCardGeometry';
 export type { OverlayPalette, CardTextPayload } from './stickerCardGeometry';
 
@@ -1029,6 +1030,160 @@ export function drawMentionLayer(
     canvas.restore();
     fill.dispose();
     outline.dispose();
+    ink.dispose();
+    provider.dispose();
+    for (const paragraph of paragraphs) paragraph.dispose();
+  }
+}
+
+/**
+ * The music sticker: a tile at the left, the track and the artist in the middle,
+ * the play affordance at the right end, all of it inside a scrim row (`MUSIC_CARD`
+ * documents `MusicLayerContent.tsx:16-73`). The row takes the width it was placed
+ * in and never less than the 160pt floor the component declares, and it is as tall
+ * as its tallest child plus the insets - which is what a row of views is.
+ *
+ * The tile is the album artwork when the document carries one, cropped with the
+ * same function a photo layer is cropped with so an album cover is framed the way
+ * every other image in the frame is, and clipped to the tile's own corners. When
+ * the payload carries no artwork the tile is the bronze square with a music note in
+ * it that the preview paints and the published frame always paints. What the export
+ * never does is paint the note tile over an artwork the author chose.
+ *
+ * The column between the tile and the affordance is the width that is left after
+ * both and the two gaps, because the component gives that column `flex: 1` - it is
+ * computed here rather than measured from a font. Both lines are ellipsised at one
+ * line, as the component's `numberOfLines: 1` ellipsises them. The play affordance
+ * is a filled circle with a glyph in it, centred on the row, the same construction
+ * the poll's timer badge and the question card's send ring use.
+ */
+export function drawMusicLayer(
+  canvas: SkCanvas,
+  layer: CardRenderLayer,
+  canvasWidth: number,
+  canvasHeight: number,
+  typefaces: Map<string, SkTypeface>,
+  artwork: SkImage | null,
+): void {
+  const texts = musicCardTexts(layer.payload);
+  if (!texts || layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
+  const textFace = typefaces.get(MUSIC_CARD.textFace);
+  const glyphFace = typefaces.get(STICKER_GLYPH_FACE);
+  if (!textFace) throw new Error('The music text face is not ready for export.');
+  if (!glyphFace) throw new Error('The sticker icon face is not ready for export.');
+
+  const artworkUrl = typeof layer.payload.artworkUrl === 'string' && layer.payload.artworkUrl.length > 0
+    ? layer.payload.artworkUrl : '';
+  const playGlyph = stickerGlyphCharacter(STICKER_GLYPH_NAMES.play);
+  const noteGlyph = stickerGlyphCharacter(STICKER_GLYPH_NAMES.musicalNotes);
+  if (!playGlyph) throw new Error(`The ${STICKER_GLYPH_NAMES.play} icon is not available for export.`);
+  if (!artworkUrl && !noteGlyph) {
+    throw new Error(`The ${STICKER_GLYPH_NAMES.musicalNotes} icon is not available for export.`);
+  }
+
+  const unit = canvasWidth / TEXT_REFERENCE_WIDTH * layer.scale;
+  const provider = Skia.TypefaceFontProvider.Make();
+  provider.registerFont(textFace, MUSIC_CARD.textFace);
+  provider.registerFont(glyphFace, STICKER_GLYPH_FACE);
+
+  const boxWidth = layer.width * canvasWidth * layer.scale;
+  const boxHeight = layer.height * canvasHeight * layer.scale;
+  const cx = layer.x * canvasWidth;
+  const cy = layer.y * canvasHeight;
+  const paddingX = MUSIC_CARD.paddingX * unit;
+  const paddingY = MUSIC_CARD.paddingY * unit;
+  const tile = MUSIC_CARD.tile * unit;
+  const playBox = MUSIC_CARD.playDiameter * unit;
+  const gap = MUSIC_CARD.gap * unit;
+
+  const cardWidth = Math.max(MUSIC_CARD.minWidth * unit, boxWidth);
+  const textWidth = Math.max(1, cardWidth - paddingX * 2 - tile - playBox - gap * 2);
+
+  const paragraphs: SkParagraph[] = [];
+  const buildParagraph = (
+    family: string, size: number, lineHeight: number, color: string, text: string,
+    width: number, align: 'left' | 'center', maxLines?: number,
+  ): SkParagraph => buildCardParagraph(
+    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, 0, maxLines,
+  );
+
+  const title = buildParagraph(
+    MUSIC_CARD.textFace, MUSIC_CARD.titleSize, MUSIC_CARD.titleLineHeight,
+    CHIP_SCRIM.text, texts.title, textWidth, 'left', 1,
+  );
+  const artist = texts.artist ? buildParagraph(
+    MUSIC_CARD.textFace, MUSIC_CARD.artistSize, MUSIC_CARD.artistLineHeight,
+    MUSIC_CARD.secondaryText, texts.artist, textWidth, 'left', 1,
+  ) : null;
+  const textHeight = title.getHeight() + (artist ? MUSIC_CARD.textGap * unit + artist.getHeight() : 0);
+
+  const contentHeight = Math.max(tile, playBox, textHeight);
+  const cardHeight = Math.max(paddingY * 2 + contentHeight, boxHeight);
+  const x = cx - cardWidth / 2;
+  const y = cy - cardHeight / 2;
+  const tileX = x + paddingX;
+  const tileY = cy - tile / 2;
+  const textX = tileX + tile + gap;
+  const playCx = x + cardWidth - paddingX - playBox / 2;
+  const textTop = cy - textHeight / 2;
+
+  const scrim = Skia.Paint();
+  scrim.setAntiAlias(true);
+  scrim.setColor(Skia.Color(CHIP_SCRIM.background));
+  const tilePaint = Skia.Paint();
+  tilePaint.setAntiAlias(true);
+  tilePaint.setColor(Skia.Color(MUSIC_CARD.tileFill));
+  const playPaint = Skia.Paint();
+  playPaint.setAntiAlias(true);
+  playPaint.setColor(Skia.Color(MUSIC_CARD.playFill));
+  const imagePaint = Skia.Paint();
+  imagePaint.setAntiAlias(true);
+  const ink = Skia.Paint();
+  ink.setAlphaf(layer.opacity * layerAlpha(layer.payload));
+  ink.setBlendMode(BlendMode.SrcOver);
+
+  canvas.save();
+  if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
+  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  canvas.saveLayer(ink);
+  try {
+    const frame = { rect: { x, y, width: cardWidth, height: cardHeight },
+      rx: MUSIC_CARD.radius * unit, ry: MUSIC_CARD.radius * unit };
+    canvas.drawRRect(frame, scrim);
+
+    if (artwork && artworkUrl) {
+      canvas.save();
+      canvas.clipRRect({ rect: { x: tileX, y: tileY, width: tile, height: tile },
+        rx: MUSIC_CARD.tileRadius * unit, ry: MUSIC_CARD.tileRadius * unit }, ClipOp.Intersect, true);
+      const source = coverSrcRect(artwork.width(), artwork.height(), tile, tile);
+      canvas.drawImageRect(artwork, source, { x: tileX, y: tileY, width: tile, height: tile }, imagePaint);
+      canvas.restore();
+    } else {
+      canvas.drawRRect({ rect: { x: tileX, y: tileY, width: tile, height: tile },
+        rx: MUSIC_CARD.tileRadius * unit, ry: MUSIC_CARD.tileRadius * unit }, tilePaint);
+      const note = buildParagraph(
+        STICKER_GLYPH_FACE, MUSIC_CARD.tileGlyphSize, MUSIC_CARD.tileGlyphSize,
+        MUSIC_CARD.tileGlyph, noteGlyph as string, tile, 'center',
+      );
+      note.paint(canvas, tileX, cy - note.getHeight() / 2);
+    }
+
+    title.paint(canvas, textX, textTop);
+    if (artist) artist.paint(canvas, textX, textTop + title.getHeight() + MUSIC_CARD.textGap * unit);
+
+    canvas.drawCircle(playCx, cy, playBox / 2, playPaint);
+    const play = buildParagraph(
+      STICKER_GLYPH_FACE, MUSIC_CARD.playGlyphSize, MUSIC_CARD.playGlyphSize,
+      MUSIC_CARD.playGlyph, playGlyph, playBox, 'center',
+    );
+    play.paint(canvas, playCx - playBox / 2, cy - play.getHeight() / 2);
+  } finally {
+    canvas.restore();
+    canvas.restore();
+    scrim.dispose();
+    tilePaint.dispose();
+    playPaint.dispose();
+    imagePaint.dispose();
     ink.dispose();
     provider.dispose();
     for (const paragraph of paragraphs) paragraph.dispose();

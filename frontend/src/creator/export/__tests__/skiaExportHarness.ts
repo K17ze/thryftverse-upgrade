@@ -150,6 +150,9 @@ export function createExportHarness(): ExportHarness {
   const canvas = {
     save: vi.fn(), restore: vi.fn(), rotate: vi.fn(), translate: vi.fn(),
     clipRect: vi.fn(), saveLayer: vi.fn(), drawPaint: vi.fn(), drawImageRect: vi.fn(), drawPath: vi.fn(),
+    /* A sticker's album cover is clipped to its tile's corners; a canvas that
+     * cannot answer a rounded clip fails the code it stands in for. */
+    clipRRect: vi.fn(),
     drawRRect: (
       rrect: { rect: { x: number; y: number; width: number; height: number }; rx: number; ry: number },
       paint?: { color?: string; style?: string; strokeWidth?: number },
@@ -207,6 +210,13 @@ export function createExportHarness(): ExportHarness {
         Path: { Make: () => ({ moveTo: vi.fn(), lineTo: vi.fn(), cubicTo: vi.fn(), close: vi.fn(), dispose: vi.fn() }) },
         Color: (color: string) => color,
         Data: { fromURI: vi.fn((uri: string) => uri) },
+        /* A decoded image has dimensions - a cover crop asks for them - so the
+         * stand-in answers that question too. The numbers are arbitrary; the
+         * ratio is not, because a 4:3 source cropped into a square is the case
+         * the crop function is actually asked about. */
+        Image: { MakeImageFromEncoded: (uri: string) => ({
+          uri, width: () => 640, height: () => 480, dispose: vi.fn(),
+        }) },
         Typeface: { MakeFreeTypeFaceFromData: (uri: string) => ({ uri, dispose: vi.fn() }) },
         TypefaceFontProvider: { Make: () => ({
           registerFont: (_face: unknown, id: string) => { state.fontRegister.push(id); },

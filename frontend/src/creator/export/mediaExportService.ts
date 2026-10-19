@@ -288,12 +288,13 @@ const IMAGE_SAVE_FAILURE_COPY: Record<ImageSaveFailureCause, string> = {
   background: 'The background in this frame is no longer on this device — add it again to save a copy.',
   media: 'A photo in this frame is no longer on this device — add it again to save a copy.',
   mask: 'The cutout for this frame is still being prepared — try again in a moment.',
+  artwork: 'The album cover in this frame is still loading — try again in a moment.',
   video_frame: 'This frame is a video — use Save video to keep it as one.',
   unsupported_layers: unsupportedLayersCopy(''),
 };
 
 function isImageSaveFailureCause(value: unknown): value is ImageSaveFailureCause {
-  return value === 'background' || value === 'media' || value === 'mask'
+  return value === 'background' || value === 'media' || value === 'mask' || value === 'artwork'
     || value === 'video_frame' || value === 'unsupported_layers';
 }
 

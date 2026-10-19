@@ -506,3 +506,67 @@ export function mentionCardTexts(payload: CardTextPayload): { handle: string } |
   if (!username) return null;
   return { handle: `@${username.replace(/^@+/, '')}` };
 }
+
+/**
+ * The music sticker. `MusicLayerContent.tsx:16-73` is a row inside a scrim: 12pt
+ * insets on both axes (`Space.smMd`), `Radius.lg`, `colors.mediaOverlayScrim` -
+ * the same published constant the chip scrim uses (`coreTokens.generated.ts:59,109`
+ * are byte-identical across themes), so no palette field is needed for it - and a
+ * 160pt floor below which the row would not fit its own tile, name and affordance.
+ *
+ * The tile is 40pt with `Radius.sm` corners. When the payload carries an
+ * `artworkUrl` the preview paints the artwork into it (`:31-43`, cover fit); when
+ * it does not, the preview paints a bronze tile with a music note in it (`:44-53`,
+ * `rgba(201,164,106,0.2)` under `IconSize.sm` worth of `musical-notes` at
+ * `rgba(201,164,106,0.8)`). The published frame has no image embedding for a
+ * sticker - `compositionRenderer.ts:2032-2033` always draws the bronze tile, and
+ * the only image the renderer embeds is a buffer it already holds
+ * (`compositionRenderer.ts:361-367`). So the export draws the artwork the document
+ * carries, and the tile when it does not: what it never does is draw a tile over
+ * an artwork the author picked. The gap between the exported frame and the
+ * published one for a payload with artwork is a real difference between the two
+ * renderers and is left named here rather than hidden by dropping the artwork.
+ *
+ * Both text lines are set in `meta.fontFamily` at 12pt with a 16 leading - the
+ * name mixes the meta face with `caption.size` (`:56`), and both roles resolve to
+ * the same size and leading, so the export names 12/16 once. Neither line carries
+ * a letter-spacing override, so the export applies none. Both are `numberOfLines:
+ * 1`, so both are ellipsised. The play affordance is a 22pt circle in
+ * `scrimTextTertiary` with a 12pt `play` glyph in `scrimTextPrimary`
+ * (`:65-73`), and the column between the two ends takes what the row has left
+ * (`flex: 1` at `:55`), which is what the layout below computes rather than asks.
+ */
+export const MUSIC_CARD = {
+  paddingX: 12, // :21 -> Space.smMd
+  paddingY: 12, // :22 -> Space.smMd
+  radius: 12, // :23 -> Radius.lg
+  minWidth: 160, // :25
+  gap: 12, // :20 -> Space.smMd between the tile, the name and the affordance
+  tile: 40, tileRadius: 4, // :35-37, :47-49
+  tileFill: 'rgba(201,164,106,0.2)', // :49, literal in the component
+  tileGlyph: 'rgba(201,164,106,0.8)', // :52
+  tileGlyphSize: 16, // :52 -> IconGrammar.metadata = IconSize.sm (iconTokens.ts:55)
+  playDiameter: 22, // :66-67
+  playFill: 'rgba(255,255,255,0.60)', // :69 -> scrimTextTertiary (coreTokens.generated.ts:56,106)
+  playGlyph: '#FFFFFF', // :72 -> scrimTextPrimary, the same published value CHIP_SCRIM.text holds
+  playGlyphSize: 12, // :72 -> IconGrammar.badge = IconSize.micro (iconTokens.ts:51)
+  textFace: 'Inter_500Medium', // :56, :60 -> TypographyV2.meta.fontFamily
+  titleSize: 12, titleLineHeight: 16, // :56 -> meta face at caption.size; both roles are 12/16
+  artistSize: 12, artistLineHeight: 16, // :60 -> meta 12/16
+  textGap: 2, // :55 -> Space.xxs between the two lines
+  secondaryText: 'rgba(255,255,255,0.88)', // :60 -> scrimTextSecondary (coreTokens.generated.ts:55,105)
+} as const;
+
+/**
+ * The words the sticker carries. A track name is required by the document
+ * (`layers.ts:423`), and an artist is optional (`:424` defaults to empty) and its
+ * absence is drawn, not refused. The published renderer substitutes the word
+ * "Track" for a payload with no name (`compositionRenderer.ts:2024`); a name the
+ * author never wrote is not a track, so the export declines instead.
+ */
+export function musicCardTexts(payload: CardTextPayload): { title: string; artist: string } | null {
+  const title = typeof payload.trackName === 'string' ? payload.trackName.trim() : '';
+  if (!title) return null;
+  const artist = typeof payload.artistName === 'string' ? payload.artistName.trim() : '';
+  return { title, artist };
+}

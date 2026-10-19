@@ -41,7 +41,8 @@ vi.mock('@shopify/react-native-skia', () => exportHarness.skia());
 import { jsExportImage } from '../../../../modules/thryft-media-export/src';
 import { collectImageResources, unsupportedStaticLayers } from '../../../../modules/thryft-media-export/src/imageResources';
 import { getDrawingEmojiArtwork } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, weatherCardTexts, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, MUSIC_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, musicCardTexts, weatherCardTexts, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CHIP_SCRIM } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
 import { STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { imageSaveFailureCopy } from '../mediaExportService';
 import { layerTypeLabel } from '../../shared/layerUtils';
@@ -326,9 +327,14 @@ describe('a countdown states the interval as it stood when the frame was made', 
     const blank = { ...stickerLayer('quiz', 'qz_2', { question: '  ', emoji: '🔥', options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }], correctOptionId: 'a' }) };
     expect(unsupportedStaticLayers([blank])).toHaveLength(1);
     expect(refusalCopyFor([blank])).toContain(layerTypeLabel('quiz'));
-    const music = { ...stickerLayer('music', 'ms_1', { trackId: 'trk_1', title: 'Slow Burn', artist: 'The Lanes' }) };
-    expect(unsupportedStaticLayers([music])).toHaveLength(1);
-    expect(refusalCopyFor([music])).toContain(layerTypeLabel('music'));
+    // The music sticker is drawn here now, so what the gate refuses is a sticker
+    // with no track in it. The keys are the ones the document uses
+    // (`layers.ts:423-424`), not the ones a fixture might invent.
+    const music = { ...stickerLayer('music', 'ms_1', { trackId: 'trk_1', trackName: 'Slow Burn', artistName: 'The Lanes' }) };
+    expect(unsupportedStaticLayers([music])).toHaveLength(0);
+    const nameless = { ...stickerLayer('music', 'ms_2', { trackName: '   ' }) };
+    expect(unsupportedStaticLayers([nameless])).toHaveLength(1);
+    expect(refusalCopyFor([nameless])).toContain(layerTypeLabel('music'));
   });
 
   it('draws a weather card, and covers every condition the weather sheet offers', () => {
@@ -396,5 +402,68 @@ describe('a mention is the pill the component builds, in the theme’s own chrom
     const blank = { ...stickerLayer('mention', 'mn_2', { userId: 'u_2', username: '   ' }) };
     expect(unsupportedStaticLayers([blank])).toHaveLength(1);
     expect(refusalCopyFor([blank])).toContain(layerTypeLabel('mention'));
+  });
+});
+
+describe('a music sticker is framed with the cover the document carries', () => {
+  const TRACK = { trackName: 'Slow Burn', artistName: 'The Lanes' };
+  const withoutCover = () => ({ ...stickerLayer('music', 'ms_a', { trackId: 'trk_1', ...TRACK }) });
+  const withCover = () => ({ ...stickerLayer('music', 'ms_b',
+    { trackId: 'trk_1', ...TRACK, artworkUrl: 'file:///cover.png' }) });
+
+  it('collects the cover as an image of its own, and nothing when there is no cover', () => {
+    const covered = [withCover()];
+    const resources = collectImageResources(posterDocument(covered) as never, covered as never)
+      .filter((r) => r.key.startsWith('artwork:'));
+    expect(resources).toEqual([{ key: 'artwork:ms_b', role: 'artwork', uri: 'file:///cover.png' }]);
+    const bare = [withoutCover()];
+    expect(collectImageResources(posterDocument(bare) as never, bare as never)
+      .filter((r) => r.key.startsWith('artwork:'))).toEqual([]);
+    // An empty string is not a cover: it is the absence of one, and it must not
+    // become an image request that then fails.
+    const empty = [{ ...withoutCover(), payload: { ...TRACK, artworkUrl: '' } }];
+    expect(collectImageResources(posterDocument(empty) as never, empty as never)
+      .filter((r) => r.key.startsWith('artwork:'))).toEqual([]);
+    expect(musicCardTexts({ artistName: 'The Lanes' })).toBeNull();
+  });
+
+  it('paints the bronze tile and the note only when there is no cover', async () => {
+    await render([withoutCover()], DARK);
+    const note = stickerGlyphCharacter(STICKER_GLYPH_NAMES.musicalNotes);
+    const play = stickerGlyphCharacter(STICKER_GLYPH_NAMES.play);
+    expect(note).not.toBeNull();
+    expect(play).not.toBeNull();
+    // The row's chrome is published, not themed: the same value the chip scrim
+    // uses, which `stickerChipParity.test.ts` pins to `mediaOverlayScrim`.
+    const row = findRRect('the music row', (r) => r.fill === CHIP_SCRIM.background);
+    expect(row.rx).toBeCloseTo(MUSIC_CARD.radius * UNIT, 6);
+    expect(row.ry).toBeCloseTo(MUSIC_CARD.radius * UNIT, 6);
+    const tile = findRRect('the note tile', (r) => r.fill === MUSIC_CARD.tileFill);
+    expect(tile.rect.width).toBeCloseTo(MUSIC_CARD.tile * UNIT, 6);
+    expect(tile.rect.height).toBeCloseTo(MUSIC_CARD.tile * UNIT, 6);
+    expect(tile.rx).toBeCloseTo(MUSIC_CARD.tileRadius * UNIT, 6);
+    const affordance = state.circles.find((c) => c.fill === MUSIC_CARD.playFill
+      && Math.abs(c.r - MUSIC_CARD.playDiameter * UNIT / 2) < 1e-6);
+    expect(affordance).toBeTruthy();
+    expect(state.texts).toContain(note as string);
+    expect(state.texts).toContain(play as string);
+    expect(state.texts).toContain('Slow Burn');
+    expect(state.texts).toContain('The Lanes');
+    // The faces the renderer reaches for are the ones the export was told to load.
+    expect(state.fontRegister).toContain(MUSIC_CARD.textFace);
+    expect(state.fontRegister).toContain(STICKER_GLYPH_FACE);
+    // Both lines are cut at one line, which is what `numberOfLines: 1` does on
+    // the canvas: this document holds nothing else that could be ellipsised.
+    expect(state.paragraphStyles.some((s) => (s as { maxLines?: number }).maxLines === 1)).toBe(true);
+  });
+
+  it('draws the cover into the tile instead of a note tile over it', async () => {
+    await render([withCover()], DARK);
+    // The bronze tile and the note exist only in the branch the artwork replaces,
+    // so their absence is what shows the artwork branch was the one taken.
+    expect(state.rrects.some((r) => r.fill === MUSIC_CARD.tileFill)).toBe(false);
+    expect(state.texts).not.toContain(stickerGlyphCharacter(STICKER_GLYPH_NAMES.musicalNotes) as string);
+    expect(state.texts).toContain('Slow Burn');
+    expect(state.texts).toContain(stickerGlyphCharacter(STICKER_GLYPH_NAMES.play) as string);
   });
 });

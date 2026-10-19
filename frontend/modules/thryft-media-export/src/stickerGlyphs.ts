@@ -56,6 +56,12 @@ export const STICKER_GLYPH_NAMES = {
   chatbubbles: 'chatbubbles-outline',
   timer: 'timer-outline',
   send: 'arrow-up',
+  // The music sticker carries both ends of itself: the note inside the tile when
+  // the document carries no artwork, and the play affordance at the right end
+  // (`MusicLayerContent.tsx:52,72`). The published frame draws the same two
+  // (`compositionRenderer.ts:2033,2042`).
+  musicalNotes: 'musical-notes',
+  play: 'play',
 } as const;
 
 export const STICKER_GLYPH_CODEPOINTS: Readonly<Record<string, number>> = {
@@ -65,6 +71,14 @@ export const STICKER_GLYPH_CODEPOINTS: Readonly<Record<string, number>> = {
   'link-outline': 0xF3B9,
   'chatbubbles-outline': 0xF218,
   'arrow-up': 0xF145,
+  // Read off the glyph map the app's own icon package ships
+  // (`@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json:894,987`
+  // as 62569 and 62662), which is the font `@expo/vector-icons` renders the
+  // component's `<Ionicons name="…">` with, and checked against it by
+  // `stickerChipParity.test.ts` on every run. Not derived from a name convention:
+  // `play-circle` at 62669 is a different glyph and is not what the component asks for.
+  'musical-notes': 0xF469,
+  'play': 0xF4C6,
 };
 
 /**

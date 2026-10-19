@@ -1,6 +1,6 @@
 import { getDrawingEmojiArtwork } from './drawingEmojiArtwork';
 import { hashtagChipText, locationChipText, timeChipText, linkChipText } from './stickerChipGeometry';
-import { countdownCardLabel, emojiSliderCardTexts, mentionCardTexts, questionCardTexts, quizCardTexts, voteCardTexts, weatherCardTexts } from './stickerCardGeometry';
+import { countdownCardLabel, emojiSliderCardTexts, mentionCardTexts, musicCardTexts, questionCardTexts, quizCardTexts, voteCardTexts, weatherCardTexts } from './stickerCardGeometry';
 
 export interface ImageResourceLayer {
   id: string;
@@ -69,6 +69,13 @@ export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageReso
     // What cannot be drawn is a pill that names nobody: the schema requires a
     // username (`layers.ts:263-266`), so this is a payload that never passed one.
     if (layer.type === 'mention') return mentionCardTexts(layer.payload) === null;
+    // A music sticker is a tile, a track name, an artist when there is one, and a
+    // play affordance - all drawable, with the artwork the document carries inside
+    // the tile and the bronze note tile the preview falls back to when it does not.
+    // What is not drawable is a sticker with no track: the schema requires a name
+    // (`layers.ts:423`), and the published renderer substitutes the word "Track"
+    // for one that has none (`compositionRenderer.ts:2024`).
+    if (layer.type === 'music') return musicCardTexts(layer.payload) === null;
     // A countdown bakes the interval remaining when it is rendered, the same
     // value a published frame bakes; a card with no label is not a card. The
     // readout is not asked about here, because that question needs a clock.
@@ -85,7 +92,10 @@ export function canRenderStaticLayers(layers: ImageResourceLayer[]): boolean {
 export interface ExportImageResource {
   key: string;
   uri: string;
-  role: 'background' | 'media' | 'mask';
+  // `artwork` is a sticker's own image - an album cover inside a music tile - as
+  // distinct from the frame's media and background, because the message a person
+  // gets when it fails is about the cover, not about their photo.
+  role: 'background' | 'media' | 'mask' | 'artwork';
 }
 
 export class ImageExportResourceError extends Error {
@@ -161,6 +171,15 @@ export function collectImageResources(document: ImageResourceDocument, layers: I
       resources.push({ key: `media:${layer.id}`, role: 'media', uri: layer.payload.stillUrl as string });
       if (layer.maskRef) resources.push({ key: `mask:${layer.id}`, role: 'mask',
         uri: resolveAssetUri(layer.maskRef, document.assetRegistry) });
+    } else if (layer.type === 'music') {
+      // The album cover is collected with every other image so it is decoded
+      // before the frame is painted, and a cover that cannot be read stops the
+      // save instead of quietly becoming the note tile the author did not ask for.
+      const artwork = layer.payload.artworkUrl;
+      if (typeof artwork === 'string' && artwork.length > 0) {
+        resources.push({ key: `artwork:${layer.id}`, role: 'artwork',
+          uri: resolveAssetUri(artwork, document.assetRegistry) });
+      }
     }
   }
   return resources;

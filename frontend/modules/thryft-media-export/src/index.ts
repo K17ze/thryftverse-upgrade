@@ -28,6 +28,7 @@ import { getHybridObjectConstructor } from 'react-native-nitro-modules';
 import type { ThryftMediaExport } from './ThryftMediaExport.nitro';
 import { collectImageResources, loadImageResources, releaseImageResources } from './imageResources';
 import { gradientEndpoints } from './backgroundGeometry';
+import { containDestRect, coverSrcRect } from './imageFitGeometry';
 import { drawTextLayer } from './textRenderer';
 import type { TextColorRange } from './textColorRanges';
 import { drawDrawingLayer } from './drawingRenderer';
@@ -37,8 +38,8 @@ import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
 import { drawHashtagLayer, drawLocationLayer, drawTimeLayer, drawLinkLayer } from './stickerChipRenderer';
 import { CHIP_GEOMETRY } from './stickerChipGeometry';
-import { drawCountdownLayer, drawEmojiSliderLayer, drawMentionLayer, drawQuestionLayer, drawQuizLayer, drawVoteLayer, drawWeatherLayer } from './stickerCardRenderer';
-import { COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, type OverlayPalette } from './stickerCardGeometry';
+import { drawCountdownLayer, drawEmojiSliderLayer, drawMentionLayer, drawMusicLayer, drawQuestionLayer, drawQuizLayer, drawVoteLayer, drawWeatherLayer } from './stickerCardRenderer';
+import { COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, MUSIC_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, type OverlayPalette } from './stickerCardGeometry';
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE } from './stickerGlyphs';
 import { writeImageArtifact } from './writeImageArtifact';
 import type {
@@ -539,68 +540,6 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-/**
- * Compute the source crop rect for cover-fitting an image into a target
- * rectangle (like CSS `object-fit: cover`), optionally shifted by a focal
- * point so the subject stays in frame.
- */
-function coverSrcRect(
-  srcW: number,
-  srcH: number,
-  destW: number,
-  destH: number,
-  focal?: { x: number; y: number },
-): { x: number; y: number; width: number; height: number } {
-  const srcRatio = srcW / srcH;
-  const destRatio = destW / destH;
-  let cropW: number;
-  let cropH: number;
-  if (srcRatio > destRatio) {
-    cropH = srcH;
-    cropW = Math.round(srcH * destRatio);
-  } else {
-    cropW = srcW;
-    cropH = Math.round(srcW / destRatio);
-  }
-  // Default focal point is center (0.5, 0.5).
-  const fx = focal ? focal.x : 0.5;
-  const fy = focal ? focal.y : 0.5;
-  const x = clamp(Math.round((srcW - cropW) * fx), 0, srcW - cropW);
-  const y = clamp(Math.round((srcH - cropH) * fy), 0, srcH - cropH);
-  return { x, y, width: cropW, height: cropH };
-}
-
-/**
- * Compute the destination rect for contain-fitting an image (letterbox,
- * centered within the target rect).
- */
-function containDestRect(
-  srcW: number,
-  srcH: number,
-  destX: number,
-  destY: number,
-  destW: number,
-  destH: number,
-): { x: number; y: number; width: number; height: number } {
-  const srcRatio = srcW / srcH;
-  const destRatio = destW / destH;
-  let w: number;
-  let h: number;
-  if (srcRatio > destRatio) {
-    w = destW;
-    h = Math.round(destW / srcRatio);
-  } else {
-    h = destH;
-    w = Math.round(destH * srcRatio);
-  }
-  return {
-    x: destX + Math.round((destW - w) / 2),
-    y: destY + Math.round((destH - h) / 2),
-    width: w,
-    height: h,
-  };
-}
-
 // ── Layer rendering ──
 
 function drawBackground(
@@ -890,6 +829,14 @@ async function loadTextStyleTypefaces(
   }
   if (layers.some((l) => l.type === 'mention' && !l.hidden && l.opacity > 0)) {
     stylesNeeded.add(MENTION_CARD.textFace);
+  }
+  /* A music sticker sets its track and its artist in the medium face and draws two
+   * glyphs: the note inside the tile when the document carries no cover, and the
+   * play affordance at the end of the row always. The published frame draws the
+   * same pair (`compositionRenderer.ts:2033,2042`), from the same icon family. */
+  if (layers.some((l) => l.type === 'music' && !l.hidden && l.opacity > 0)) {
+    stylesNeeded.add(MUSIC_CARD.textFace);
+    stylesNeeded.add(STICKER_GLYPH_FACE);
   }
   try {
     for (const style of stylesNeeded) {
@@ -1199,6 +1146,12 @@ export async function jsExportImage(
           // for its surface, edge and ink rather than reading them from the payload.
           drawMentionLayer(canvas, layer, canvasW, canvasH, typefaces,
             requireOverlayPalette(palette, 'a mention pill'));
+          break;
+        case 'music':
+          // The album cover is collected, decoded and released with every other
+          // image in the frame; the renderer is handed the decoded one.
+          drawMusicLayer(canvas, layer, canvasW, canvasH, typefaces,
+            images.get(`artwork:${layer.id}`) ?? null);
           break;
         case 'question':
           drawQuestionLayer(canvas, layer, canvasW, canvasH, typefaces,
