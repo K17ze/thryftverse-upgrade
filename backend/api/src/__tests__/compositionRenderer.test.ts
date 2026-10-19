@@ -1814,4 +1814,129 @@ describe('buildStickerLayerSvg — remaining sticker chrome', () => {
     expect(time).toMatch(/<text[^>]*fill="#FFFFFF"/);
   });
 });
+
+// ---------------------------------------------------------------------------
+//
+// The listing sticker. `ProductLayerContent.tsx` paints one of three shapes
+// depending on what the payload carries, and the device export now draws all
+// three; this is the third renderer, so it is the one place the three can still
+// disagree. These cases hold the shape decisions, the availability inks and the
+// photo the author can put in the payload — including that the embedded photo
+// survives the rasteriser, which is checked by reading the pixels back.
+
+describe('buildStickerLayerSvg — the listing sticker', () => {
+  const LISTING = { listingId: 'l_1', snapshotTitle: 'Wool overshirt', snapshotPriceGbp: 85 };
+
+  function listingSvg(payload: Record<string, unknown>, photo: Buffer | null): string {
+    const buffer = buildStickerLayerSvg(stickerLayer('product', payload), 1080, 1350, photo);
+    expect(buffer).not.toBeNull();
+    return buffer!.toString('utf8');
+  }
+
+  /** A real PNG, made the way every other image in these tests is made. */
+  async function flatPhoto(width = 40, height = 40): Promise<Buffer> {
+    return sharp(Buffer.from(
+      `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">` +
+      `<rect width="${width}" height="${height}" fill="#ff0000"/></svg>`,
+    )).png().toBuffer();
+  }
+
+  it('stacks the price under the title instead of setting it beside the title', () => {
+    const svg = listingSvg({ ...LISTING, availability: 'active' }, null);
+    expect(svg).toContain('fill="#141414"');
+    const title = /<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="36" fill="#FFFFFF">Wool overshirt<\/text>/.exec(svg);
+    const price = /<text x="([\d+.-]+)" y="([\d+.-]+)"[^>]*font-size="45" fill="(#[0-9A-Fa-f]{6})">£85<\/text>/.exec(svg);
+    expect(title).not.toBeNull();
+    expect(price).not.toBeNull();
+    // `ProductLayerContent.tsx:85-93` is a column: the glyph-and-title row, then
+    // the price at `overlayAccent`'s own 15/20 — 45 canvas pt at this scale, not
+    // the label's 36. A single row carrying all three priced the listing in the
+    // wrong type and put the amount where the author sees it below the title.
+    expect(price![3]).toBe('#F4F0E8');
+    expect(Number(price![2])).toBeGreaterThan(Number(title![2]));
+  });
+
+  it('prices a sold listing in danger text and a deleted one in muted ink', () => {
+    // Both words are drawn, by both renderers, in the ink the component pairs
+    // with each state (`:43,70,90`) rather than in brand.
+    const sold = listingSvg({ ...LISTING, availability: 'sold' }, null);
+    expect(sold).toContain('font-size="45" fill="#EF6461">SOLD</text>');
+    const deleted = listingSvg({ ...LISTING, availability: 'deleted' }, null);
+    expect(deleted).toContain('font-size="45" fill="#8C8C8C">UNAVAILABLE</text>');
+    const active = listingSvg({ ...LISTING, availability: 'active' }, null);
+    expect(active).toContain('font-size="45" fill="#F4F0E8">£85</text>');
+  });
+
+  it('shows no price on a sold hotspot, where the other two shapes show SOLD', () => {
+    const hotspot = { listingId: 'l_2', hotspotLabel: 'the collar', snapshotPriceGbp: 85 };
+    const open = listingSvg({ ...hotspot, availability: 'active' }, null);
+    expect(open).toContain('<circle');
+    expect(open).toContain('the collar');
+    expect(open).toContain('>£85</text>');
+    const sold = listingSvg({ ...hotspot, availability: 'sold' }, null);
+    // `:69` gates this shape's price on `!isSold`. The strip at `:43` and the
+    // block at `:89` both replace the amount with SOLD; a hotspot has nothing to
+    // put in its place, because the label is the hotspot and not the listing.
+    expect(sold).toContain('the collar');
+    expect(sold).not.toContain('SOLD');
+    expect(sold).not.toContain('£85');
+  });
+
+  it('draws the listing photo as the sticker, with the strip over its bottom edge', async () => {
+    const photo = await flatPhoto();
+    const svg = listingSvg({ ...LISTING, availability: 'sold', snapshotImageUrl: 'https://cdn.example.com/listing.jpg' }, photo);
+    expect(svg).toContain('xlink:href="data:image/png;base64,');
+    // `contentFit="cover"` on the same bytes is `slice`, not `meet`: the photo
+    // fills the box and the overflow is cropped, exactly as `coverSrcRect`
+    // crops it for the device export.
+    expect(svg).toContain('preserveAspectRatio="xMidYMid slice"');
+    // The rounded ground the component clips with (`:99-101`), applied to the
+    // image, the strip and the badge alike — so the strip's lower corners are
+    // cut by it and its upper corners are not, which is what `overflow: hidden`
+    // does to a block anchored at the bottom edge.
+    expect(svg).toContain('<clipPath id="photo"><rect width="540" height="405" rx="24.00"/></clipPath>');
+    expect(svg).toContain('<g clip-path="url(#photo)">');
+    expect(svg).toContain('fill="rgba(0,0,0,0.55)"');
+    expect(svg).toContain('>Wool overshirt</text>');
+    // The badge in the corner, filled with the one marketplace colour both
+    // published themes publish identically, and its word in the scrim's own ink.
+    expect(svg).toContain('fill="#9b0202"');
+    // The badge's word is the meta weight at the label's 12 in the scrim's own
+    // ink - the same pairing `:48-52` uses for a badge sitting on a photo.
+    expect(svg).toContain('font-size="36" fill="#FFFFFF" font-weight="500">SOLD</text>');
+    // No surface and no edge: the photo is the frame.
+    expect(svg).not.toContain('fill="#141414"');
+  });
+
+  it('rasterises the embedded photo and the strip over it to real pixels', async () => {
+    const photo = await flatPhoto();
+    // A 360-wide canvas makes one design unit one pixel, so the coordinates
+    // below are the same numbers the layout computes.
+    const buffer = buildStickerLayerSvg(
+      stickerLayer('product', { ...LISTING, availability: 'active', snapshotImageUrl: 'https://cdn.example.com/listing.jpg' }),
+      360, 450, photo,
+    );
+    expect(buffer).not.toBeNull();
+    const raster = sharp(buffer!);
+    const meta = await raster.metadata();
+    expect(meta.width).toBe(180);
+    expect(meta.height).toBe(135);
+    const { data, info } = await sharp(buffer!).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const pixelAt = (x: number, y: number): [number, number, number] => {
+      const i = (y * info.width + x) * info.channels;
+      return [data[i], data[i + 1], data[i + 2]];
+    };
+    const [photoR, photoG, photoB] = pixelAt(90, 40);
+    expect(photoR).toBeGreaterThan(200);
+    expect(photoG).toBeLessThan(40);
+    expect(photoB).toBeLessThan(40);
+    // Over the strip the same red is dimmed by 55% of black and nothing else
+    // changes: the strip is drawn over the photo, not instead of it.
+    const [stripR, stripG, stripB] = pixelAt(90, 120);
+    expect(stripR).toBeGreaterThan(70);
+    expect(stripR).toBeLessThan(170);
+    expect(stripG).toBeLessThan(40);
+    expect(stripB).toBeLessThan(40);
+  });
+});
  

@@ -1539,8 +1539,11 @@ export function drawProductLayer(
       bag_.paint(canvas, rowX, cy - bag_.getHeight() / 2);
       title.paint(canvas, rowX + glyphBox + rowGap, cy - title.getHeight() / 2);
       if (price) {
+        /* `overlayPill` centres its children (`layerContentShared.ts:46`): the row
+         * and the price are each centred on the pill as their own block, so the
+         * price is not left-aligned under the row's left edge. */
         const priceTop = cy + Math.max(glyphBox, title.getHeight()) / 2;
-        price.paint(canvas, x + paddingX, priceTop);
+        price.paint(canvas, x + (cardWidth - price.getMaxWidth()) / 2, priceTop);
       }
       bag_.dispose();
     }

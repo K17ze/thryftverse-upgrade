@@ -1369,6 +1369,12 @@ const STICKER_SUCCESS_SUBTLE = 'rgba(33,86,52,0.10)';
 const STICKER_SUCCESS_BORDER = 'rgba(33,86,52,0.20)';
 const STICKER_SUCCESS_TEXT = '#4BB377';
 const STICKER_DANGER_TEXT = '#EF6461';
+// The danger *ground* a SOLD badge is filled with. `colors.danger` is the one
+// marketplace colour both published themes publish identically (`#9b0202` in
+// `coreTokens.generated.ts:33,83`), so it can be pinned here the way the other
+// sticker chrome values are; `dangerText` differs between the themes only
+// because one theme's danger is bright enough to be its own text colour.
+const STICKER_DANGER = '#9b0202';
 const STICKER_SCRIM = 'rgba(0,0,0,0.6)';
 const STICKER_SCRIM_TEXT = '#FFFFFF';
 const STICKER_SCRIM_TEXT_SECONDARY = 'rgba(255,255,255,0.88)';
@@ -1719,14 +1725,40 @@ function formatTimeSticker(displayTime: string, format: string): string {
 }
 
 /**
+ * The bytes of a document-owned image as the data URI an SVG `<image>` can
+ * carry. The type is read from the bytes instead of assumed: a listing photo is
+ * whatever its author uploaded - a JPEG out of a phone, a PNG out of a design
+ * tool - and a JPEG announced as a PNG is a guess the decoder would have to
+ * undo. (`applyColorMatrixViaSvg:367` can say `image/png` because those bytes
+ * have already been through `sharp`; these have not.)
+ */
+function imageDataUri(buffer: Buffer): string {
+  const isJpeg = buffer.length > 1 && buffer[0] === 0xff && buffer[1] === 0xd8;
+  const isWebp = buffer.length > 11 && buffer.subarray(8, 12).toString('latin1') === 'WEBP';
+  const isPng = buffer.length > 3 && buffer[0] === 0x89 && buffer.subarray(1, 4).toString('latin1') === 'PNG';
+  if (!isJpeg && !isWebp && !isPng) {
+    throw new Error('sticker photo is not a format this renderer can embed');
+  }
+  const mime = isJpeg ? 'image/jpeg' : isWebp ? 'image/webp' : 'image/png';
+  return `data:${mime};base64,${buffer.toString('base64')}`;
+}
+
+/**
  * Build the sticker's SVG raster at the layer's authored box (canvas px).
  * Returns null for layer types with no sticker representation so the
  * caller can fail the render.
+ *
+ * `listingPhoto` is the bytes of a product sticker's own snapshot, already
+ * fetched against the document's receipt-bound URLs. It is a parameter rather
+ * than something this function reaches for: this one is synchronous and has no
+ * idea which URLs the document is allowed to read, and the rule that a fetch
+ * needs a receipt belongs to the caller that holds them.
  */
 export function buildStickerLayerSvg(
   layer: CompositionLayer,
   canvasWidth: number,
   canvasHeight: number,
+  listingPhoto?: Buffer | null,
 ): Buffer | null {
   const layerW = Math.max(1, Math.round(layer.width * canvasWidth * layer.scale));
   const layerH = Math.max(1, Math.round(layer.height * canvasHeight * layer.scale));
@@ -2139,36 +2171,106 @@ export function buildStickerLayerSvg(
     case 'product': {
       const title = str(p['snapshotTitle'], 'Listing');
       const hotspot = str(p['hotspotLabel'], '');
-      const isSold = str(p['availability'], 'active') === 'sold';
-      const isDeleted = str(p['availability'], 'active') === 'deleted';
-      const labelSize = 12 * u;
+      const availability = str(p['availability'], 'active');
+      const isSold = availability === 'sold';
+      const isDeleted = availability === 'deleted';
+      const labelSize = 12 * u;                     // `overlayLabel` is meta 12 (:56)
+      const labelLine = 16 * u;                     // meta leading 16 (typography.v2.ts:187,190)
+      const priceSize = 15 * u;                     // `overlayAccent` is the *body* size at the meta weight (:68-72)
+      const priceLine = 20 * u;                     // body leading 20 (typography.v2.ts:161,164)
       const priceText = p['snapshotPriceGbp'] !== undefined
         ? (isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : `£${num(p['snapshotPriceGbp'], 0).toFixed(0)}`)
         : '';
-      if (hotspot) {
+      /* The three inks the component pairs with the three availability states
+       * (`ProductLayerContent.tsx:43,70,90`): brand while active, `dangerText`
+       * once sold, muted ink once deleted. Sold and deleted are both drawn, so
+       * all three are needed here. */
+      const priceInk = isSold ? STICKER_DANGER_TEXT : isDeleted ? STICKER_TEXT_MUTED : STICKER_BRAND;
+      const baseline = (lineTop: number, lineBox: number, size: number): number =>
+        lineTop + lineBox / 2 + size * 0.35;
+
+      if (listingPhoto && listingPhoto.length > 0) {
+        /* A listing that carries its own photo *is* that photo: `:99-109` gives
+         * it the whole authored box at Radius.md with `overflow: hidden`, and
+         * everything drawn over it is clipped by those same rounded corners -
+         * so there is no surface and no edge to paint behind it, which is what
+         * distinguishes this shape from the other two. `preserveAspectRatio=
+         * "… slice"` is `contentFit="cover"` applied to the same bytes.
+         *
+         * The strip is the block `:110-119` anchors to the bottom edge: 4 units
+         * of padding on both axes, the title, 2 units, and the price or the word
+         * that replaces it - the title in the label's own 12/16, the price at
+         * the same size because `:43` overrides `overlayAccent`'s 15 back to
+         * meta's 12. Both lines are cut short the way `numberOfLines: 1` cuts
+         * them; SVG has no ellipsis, so what is measured here is the width the
+         * line is given and the words are those the payload carries. */
+        const coverClip = `<clipPath id="photo"><rect width="${layerW}" height="${layerH}"` +
+          ` rx="${pillRx.toFixed(2)}"/></clipPath>`;
+        const image = `<image x="0" y="0" width="${layerW}" height="${layerH}"` +
+          ` preserveAspectRatio="xMidYMid slice" xlink:href="${imageDataUri(listingPhoto)}"/>`;
+        const pad = 4 * u;
+        const lineGap = 2 * u;
+        const stripH = pad * 2 + labelLine * (priceText ? 2 : 1) + (priceText ? lineGap : 0);
+        const stripY = layerH - stripH;
+        const strip = `<rect x="0" y="${stripY.toFixed(2)}" width="${layerW}" height="${stripH.toFixed(2)}"` +
+          ` fill="rgba(0,0,0,0.55)"/>`;
+        const lines = stickerText(pad, baseline(stripY + pad, labelLine, labelSize), labelSize, STICKER_TEXT, title)
+          + (priceText
+            ? stickerText(pad, baseline(stripY + pad + labelLine + lineGap, labelLine, labelSize), labelSize, priceInk, priceText)
+            : '');
+        const badge = isSold
+          ? (() => {
+            const inset = 8 * u;                 // `soldBadge` top/right Space.sm (:122-123)
+            const padX = 8 * u;                  // paddingX Space.sm (:125)
+            const padY = 2 * u;                  // paddingY Space.xxs (:126)
+            const w = approxTextWidth('SOLD', labelSize) + padX * 2;
+            const h = labelLine + padY * 2;
+            const bx = layerW - inset - w;
+            const by = inset;
+            return `<rect x="${bx.toFixed(2)}" y="${by.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"` +
+              ` rx="${(4 * u).toFixed(2)}" fill="${STICKER_DANGER}"/>` +
+              stickerText(bx + padX, baseline(by + padY, labelLine, labelSize), labelSize, STICKER_SCRIM_TEXT, 'SOLD', { weight: 500 });
+          })()
+          : '';
+        content = `${coverClip}<g clip-path="url(#photo)">${image}${strip}${lines}${badge}</g>`;
+      } else if (hotspot) {
         // Hotspot capsule: dot + label + price (ProductLayerContent).
         const dotR = 3.5 * u;
         const dotD = dotR * 2;
         const gap = 8 * u;
         const labelW = approxTextWidth(hotspot, labelSize);
-        const priceW = priceText ? approxTextWidth(priceText, labelSize) + gap : 0;
+        /* A sold hotspot shows nothing where the photo and the pill show SOLD:
+         * `:69` gates this shape's price on `!isSold`, unlike the strip at
+         * `:43` and the block at `:89`, which both replace the amount. */
+        const showPrice = Boolean(priceText) && !isSold;
+        const priceW = showPrice ? approxTextWidth(priceText, labelSize) + gap : 0;
         const groupW = dotD + gap + labelW + priceW;
         const gx = layerW / 2 - groupW / 2;
         content = pill(STICKER_SURFACE, layerH / 2) +
           `<circle cx="${(gx + dotR).toFixed(2)}" cy="${layerH / 2}" r="${dotR.toFixed(2)}" fill="${STICKER_TEXT}" stroke="${STICKER_BRAND}" stroke-width="${strokeW.toFixed(2)}"/>` +
-          stickerText(gx + dotD + gap, centerY(labelSize), labelSize, STICKER_TEXT, hotspot, { weight: 500 }) +
-          (priceText ? stickerText(gx + dotD + gap + labelW + gap, centerY(labelSize), labelSize, STICKER_BRAND, priceText) : '');
+          stickerText(gx + dotD + gap, baseline(layerH / 2 - labelLine / 2, labelLine, labelSize), labelSize, STICKER_TEXT, hotspot, { weight: 500 }) +
+          (showPrice ? stickerText(gx + dotD + gap + labelW + gap, baseline(layerH / 2 - labelLine / 2, labelLine, labelSize), labelSize, priceInk, priceText) : '');
       } else {
-        const gap = 8 * u;
-        const iconSize = 12 * u;
-        const labelW = approxTextWidth(title, labelSize);
-        const priceW = priceText ? approxTextWidth(priceText, labelSize) + gap : 0;
-        const groupW = iconSize + gap + labelW + priceW;
-        const gx = layerW / 2 - groupW / 2;
+        /* The pill is two blocks, not one row: `:85-93` puts the bag glyph and
+         * the title in an `overlayRow` - centred items, 4 units apart - and the
+         * price *under* that row at `overlayAccent`'s own 15/20, each block
+         * centred on the pill because `overlayPill` centres its children
+         * (`layerContentShared.ts:45-46`). A single row carrying all three put
+         * the price beside a title the author sees below it, and priced it in
+         * the label's 12 rather than the accent's 15.
+         * The title is the regular face - `:87` overrides the label style's
+         * family with body's while keeping the label's 12. */
+        const iconSize = 12 * u;                   // IconGrammar.badge (iconTokens.ts:51)
+        const rowGap = 4 * u;                      // `overlayRow` gap = Space.xs (layerContentShared.ts:51)
+        const rowW = iconSize + rowGap + approxTextWidth(title, labelSize);
+        const priceW = priceText ? approxTextWidth(priceText, priceSize) : 0;
+        const columnH = labelLine + (priceText ? priceLine : 0);
+        const columnTop = (layerH - columnH) / 2;
+        const rowX = (layerW - rowW) / 2;
         content = pill(STICKER_SURFACE) +
-          stickerIcon('bag', gx + iconSize / 2, layerH / 2, iconSize, STICKER_TEXT) +
-          stickerText(gx + iconSize + gap, centerY(labelSize), labelSize, STICKER_TEXT, title) +
-          (priceText ? stickerText(gx + iconSize + gap + labelW + gap, centerY(labelSize), labelSize, isSold ? STICKER_DANGER_TEXT : STICKER_BRAND, priceText) : '');
+          stickerIcon('bag', rowX + iconSize / 2, columnTop + labelLine / 2, iconSize, STICKER_TEXT) +
+          stickerText(rowX + iconSize + rowGap, baseline(columnTop, labelLine, labelSize), labelSize, STICKER_TEXT, title) +
+          (priceText ? stickerText((layerW - priceW) / 2, baseline(columnTop + labelLine, priceLine, priceSize), priceSize, priceInk, priceText) : '');
       }
       break;
     }
@@ -2182,13 +2284,49 @@ export function buildStickerLayerSvg(
       return null;
   }
 
-  const svg = `<svg width="${layerW}" height="${layerH}" xmlns="http://www.w3.org/2000/svg" opacity="${opacity}">` +
+  /* The listing photo's data URI is an SVG2/XML question: `xlink:href` is what
+   * the rasteriser here is known to read (`applyColorMatrixViaSvg:367`), and the
+   * namespace is declared only for the frames that use it. */
+  const xlink = listingPhoto && listingPhoto.length > 0
+    ? ' xmlns:xlink="http://www.w3.org/1999/xlink"'
+    : '';
+  const svg = `<svg width="${layerW}" height="${layerH}" xmlns="http://www.w3.org/2000/svg"${xlink} opacity="${opacity}">` +
     `<clipPath id="box"><rect width="${layerW}" height="${layerH}"/></clipPath>` +
     `<g clip-path="url(#box)">${content}</g></svg>`;
   return Buffer.from(svg);
 }
 
-async function renderOverlayPng(layer: CompositionLayer, width: number, height: number): Promise<Buffer | null> {
+/**
+ * The bytes of a product sticker's own listing photo, or null when the layer is
+ * not a product sticker or carries no photo.
+ *
+ * It is fetched here, and only through a receipt: `fetchSourceBuffer` refuses
+ * any URL the document cannot name a media receipt for, and a sticker whose
+ * payload promises a photograph that cannot be read is the same kind of failure
+ * as a media layer whose source is gone. Both fail the render rather than
+ * publishing a frame showing something other than what the author placed -
+ * which is also what the device export does with the same payload
+ * (`imageResources.ts` collects the snapshot as a `media` resource and a photo
+ * that will not decode stops the save with the sentence a missing photo gets).
+ */
+async function fetchListingPhoto(
+  layer: CompositionLayer,
+  sourceUrls: ReadonlySet<string> | undefined,
+): Promise<Buffer | null> {
+  if (layer.type !== 'product') return null;
+  const url = str(layer.payload['snapshotImageUrl'], '');
+  if (!url) return null;
+  // An absent set is not a licence to fetch anything: it is the absence of a
+  // receipt, and it refuses.
+  return fetchSourceBuffer(url, sourceUrls ?? new Set<string>());
+}
+
+async function renderOverlayPng(
+  layer: CompositionLayer,
+  width: number,
+  height: number,
+  sourceUrls?: ReadonlySet<string>,
+): Promise<Buffer | null> {
   if (layer.type === 'draw') return renderDrawingLayer(layer, width, height);
   if (layer.type === 'text') {
     // One renderer for all text: the published text system in
@@ -2200,7 +2338,8 @@ async function renderOverlayPng(layer: CompositionLayer, width: number, height: 
     if (!str(layer.payload['text'], '')) return null;
     return renderAuthoredText(layer, width, height);
   }
-  const svg = buildStickerLayerSvg(layer, width, height);
+  const photo = await fetchListingPhoto(layer, sourceUrls);
+  const svg = buildStickerLayerSvg(layer, width, height, photo);
   return svg ? sharp(svg).png().toBuffer() : null;
 }
 
@@ -2476,13 +2615,14 @@ async function buildStaticOverlayPng(
   layers: CompositionLayer[],
   videoWidth: number,
   videoHeight: number,
+  sourceUrls?: ReadonlySet<string>,
 ): Promise<Buffer | null> {
   if (layers.length === 0 || videoWidth <= 0 || videoHeight <= 0) return null;
 
   const composites: Array<{ input: Buffer; left: number; top: number }> = [];
   for (const layer of layers) {
     try {
-      let png = await renderOverlayPng(layer, videoWidth, videoHeight);
+      let png = await renderOverlayPng(layer, videoWidth, videoHeight, sourceUrls);
       if (!png) throw new Error(`Required ${layer.type} overlay could not be rendered`);
       let boundsW = layer.width * videoWidth * layer.scale;
       let boundsH = layer.height * videoHeight * layer.scale;
@@ -2858,7 +2998,7 @@ async function renderVideoComposition(
           // `layer.opacity * payload.opacity` — the geq chain then applies
           // keyframe × layer.opacity on top for the full product.
         };
-        const png = await renderOverlayPng(rasterLayer, width, height);
+        const png = await renderOverlayPng(rasterLayer, width, height, allowedUrls);
         if (!png) throw new Error(`Required ${al.type} overlay could not be rendered`);
         const pngPath = path.join(tmpdir(), `comp-anov-${randomUUID()}.png`);
         await writeFile(pngPath, png);
@@ -2887,7 +3027,7 @@ async function renderVideoComposition(
       }
       for (const bucket of buckets.values()) {
         try {
-          const png = await buildStaticOverlayPng(bucket.layers, width, height);
+          const png = await buildStaticOverlayPng(bucket.layers, width, height, allowedUrls);
           if (!png) throw new Error('Required overlay group could not be rendered');
           const pngPath = path.join(tmpdir(), `comp-overlay-${randomUUID()}.png`);
           await writeFile(pngPath, png);
@@ -3398,7 +3538,7 @@ export async function renderComposition(
           if (!rendered) throw new Error('Required composition media could not be rendered');
           composites.push(await compositeEntryForLayer(rendered.buffer, layer, canvasWidth, canvasHeight));
         } else if (layer.type === 'text') {
-          const png = await renderOverlayPng(layer, canvasWidth, canvasHeight);
+          const png = await renderOverlayPng(layer, canvasWidth, canvasHeight, allowedUrls);
           if (png) {
             composites.push(await compositeEntryForLayer(png, layer, canvasWidth, canvasHeight));
           }
@@ -3409,7 +3549,7 @@ export async function renderComposition(
           if (!rendered) throw new Error('Required GIF frame could not be rendered');
           composites.push(await compositeEntryForLayer(rendered.buffer, layer, canvasWidth, canvasHeight));
         } else {
-          const png = await renderOverlayPng(layer, canvasWidth, canvasHeight);
+          const png = await renderOverlayPng(layer, canvasWidth, canvasHeight, allowedUrls);
           if (!png) throw new Error(`Required ${layer.type} layer could not be rendered`);
           composites.push(await compositeEntryForLayer(png, layer, canvasWidth, canvasHeight));
         }
