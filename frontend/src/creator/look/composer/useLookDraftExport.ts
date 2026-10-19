@@ -17,6 +17,7 @@ import {
   isImageExportAvailable,
   imageSaveFailureCopy,
 } from '../../export/mediaExportService';
+import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
 import { useToast } from '../../../context/ToastContext';
 import type { HapticApi } from './useLookMultiSelectActions';
@@ -32,6 +33,9 @@ export function useLookDraftExport({
   haptic: HapticApi;
   show: ReturnType<typeof useToast>['show'];
 }) {
+  // A sticker card's chrome is the theme's, so the export is given the same
+  // colours the canvas is painted with rather than a palette the service invented.
+  const { colors } = useAppTheme();
   // ── Draft export (Edits parity: export without posting) ──────────────
   const canExportDraft = isImageExportAvailable(document, page?.id);
   const isExportingRef = useRef(false);
@@ -46,7 +50,7 @@ export function useLookDraftExport({
         show('Allow photo access to save', 'info');
         return;
       }
-      const exported = await exportDocumentImage(document, page.id);
+      const exported = await exportDocumentImage(document, page.id, { palette: colors });
       if (!exported) {
         show('Export is not available for this look', 'info');
         return;

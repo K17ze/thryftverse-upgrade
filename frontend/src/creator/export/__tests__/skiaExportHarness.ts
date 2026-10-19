@@ -12,7 +12,11 @@
  *
  * What the harness records:
  * - `state.rrects` - every rounded rectangle, with the colour its paint was
- *   given, so a pill's fill and corner are checked rather than assumed.
+ *   given and whether that paint was told to fill or stroke it, so a pill's fill
+ *   and a card's outline are checked rather than assumed.
+ * - `state.circles` - every circle, for the same reason: a card's send ring is a
+ *   control, and a control that is filled with its own background colour is not
+ *   visible.
  * - `state.texts` - every string handed to a paragraph, in draw order.
  * - `state.styles` - every paragraph style, so a face, a size, a line box and a
  *   tracking value can be asserted at the requested output width.
@@ -35,11 +39,24 @@ export interface RecordedRRect {
   rx: number;
   ry: number;
   fill?: string;
+  /** What the paint was told to do with that colour: `fill` or `stroke`. */
+  style?: string;
+  strokeWidth?: number;
+}
+
+export interface RecordedCircle {
+  cx: number;
+  cy: number;
+  r: number;
+  fill?: string;
+  style?: string;
+  strokeWidth?: number;
 }
 
 export interface ExportState {
   files: Map<string, Uint8Array>;
   rrects: RecordedRRect[];
+  circles: RecordedCircle[];
   texts: string[];
   styles: ChipStyle[];
   layouts: number[];
@@ -50,6 +67,7 @@ function newState(): ExportState {
   return {
     files: new Map(),
     rrects: [],
+    circles: [],
     texts: [],
     styles: [],
     layouts: [],
@@ -116,8 +134,12 @@ export function createExportHarness(): ExportHarness {
   const paint = () => {
     const p = {
       color: undefined as string | undefined,
+      style: undefined as string | undefined,
+      strokeWidth: undefined as number | undefined,
       setAntiAlias: vi.fn(),
       setColor: (color: string) => { p.color = color; },
+      setStyle: (style: string) => { p.style = style; },
+      setStrokeWidth: (width: number) => { p.strokeWidth = width; },
       setAlphaf: vi.fn(), setBlendMode: vi.fn(), dispose: vi.fn(),
     };
     return p;
@@ -128,8 +150,12 @@ export function createExportHarness(): ExportHarness {
     clipRect: vi.fn(), saveLayer: vi.fn(), drawPaint: vi.fn(), drawImageRect: vi.fn(), drawPath: vi.fn(),
     drawRRect: (
       rrect: { rect: { x: number; y: number; width: number; height: number }; rx: number; ry: number },
-      fill?: { color?: string },
-    ) => { state.rrects.push({ ...rrect, fill: fill?.color }); },
+      paint?: { color?: string; style?: string; strokeWidth?: number },
+    ) => { state.rrects.push({ ...rrect, fill: paint?.color, style: paint?.style, strokeWidth: paint?.strokeWidth }); },
+    drawCircle: (
+      cx: number, cy: number, r: number,
+      paint?: { color?: string; style?: string; strokeWidth?: number },
+    ) => { state.circles.push({ cx, cy, r, fill: paint?.color, style: paint?.style, strokeWidth: paint?.strokeWidth }); },
   };
 
   return {
@@ -137,6 +163,7 @@ export function createExportHarness(): ExportHarness {
     reset() {
       state.files.clear();
       state.rrects.length = 0;
+      state.circles.length = 0;
       state.texts.length = 0;
       state.styles.length = 0;
       state.layouts.length = 0;
@@ -182,17 +209,23 @@ export function createExportHarness(): ExportHarness {
           registerFont: (_face: unknown, id: string) => { state.fontRegister.push(id); },
           dispose: vi.fn(),
         }) },
-        ParagraphBuilder: { Make: () => ({
-          pushStyle: (style: ChipStyle) => { state.styles.push(style); },
-          addText: (text: string) => { state.texts.push(text); },
-          pop: vi.fn(), dispose: vi.fn(),
-          build: () => ({
-            layout: (width: number) => { state.layouts.push(width); },
-            // A 12 point label on a 16 line box at one unit of 3px is 48 tall.
-            getHeight: () => 48,
-            paint: vi.fn(), dispose: vi.fn(),
-          }),
-        }) },
+        ParagraphBuilder: { Make: () => {
+          let pushed: ChipStyle | null = null;
+          return {
+            pushStyle: (style: ChipStyle) => { pushed = style; state.styles.push(style); },
+            addText: (text: string) => { state.texts.push(text); },
+            pop: vi.fn(), dispose: vi.fn(),
+            build: () => ({
+              layout: (width: number) => { state.layouts.push(width); },
+              /* A paragraph is as tall as the line box it was asked for: the
+               * size it was set at, times the multiple it was given. A card's
+               * height is built from those heights, so the stand-in has to
+               * answer the same question the real one does. */
+              getHeight: () => (pushed?.fontSize ?? 12) * (pushed?.heightMultiplier ?? 1),
+              paint: vi.fn(), dispose: vi.fn(),
+            }),
+          };
+        } },
         Surface: { MakeOffscreen: () => ({
           getCanvas: () => canvas, flush: vi.fn(), dispose: vi.fn(),
           makeImageSnapshot: () => ({ encodeToBytes: () => new Uint8Array([1, 2, 3]), dispose: vi.fn() }),

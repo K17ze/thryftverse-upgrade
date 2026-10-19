@@ -1,5 +1,6 @@
 import { getDrawingEmojiArtwork } from './drawingEmojiArtwork';
 import { hashtagChipText, locationChipText, timeChipText, linkChipText } from './stickerChipGeometry';
+import { questionCardTexts } from './stickerCardGeometry';
 
 export interface ImageResourceLayer {
   id: string;
@@ -40,6 +41,10 @@ export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageReso
     // string. The export declines it and says which kind it refused.
     if (layer.type === 'time') return timeChipText(layer.payload) === null;
     if (layer.type === 'link') return linkChipText(layer.payload) === null;
+    // A question card is a frame, a prompt and an input-shaped row: all three
+    // are drawable. What is not drawable is a card with no prompt in it -
+    // `QuestionPicker.tsx:38` will not create one either.
+    if (layer.type === 'question') return questionCardTexts(layer.payload) === null;
     return !(['media', 'text', 'decorative', 'draw'].includes(layer.type)
       && (layer.type !== 'media' || layer.payload.mediaType !== 'video'));
   });

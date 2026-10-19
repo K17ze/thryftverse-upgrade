@@ -1,13 +1,15 @@
 /**
- * Sticker glyphs — the icon half of a poster pill.
+ * Sticker glyphs — the icon half of a poster sticker.
  *
- * `location` and `time` are laid out as an icon beside a line of text. Until
- * now the on-device image export could draw the text and the pill and had to
- * refuse the whole object, because this module had no way to reach an icon. It
- * does not need its own icon set: the composer draws these stickers with
- * Ionicons (`creator/studio/layers/LocationLayerContent.tsx:23`,
- * `TimeLayerContent.tsx:29`), and the package that renders them ships the font
- * file and the table turning a glyph name into a code point.
+ * A location, a clock and a link are laid out as an icon beside a line of text,
+ * and a question card carries two icons inside its response row. Until now the
+ * on-device image export could draw the text and the frame and had to refuse the
+ * whole object, because this module had no way to reach an icon. It does not
+ * need its own icon set: the composer draws these stickers with Ionicons
+ * (`creator/studio/layers/LocationLayerContent.tsx:23`,
+ * `TimeLayerContent.tsx:29`, `QuestionLayerContent.tsx:19,22`), and the package
+ * that renders them ships the font file and the table turning a glyph name into
+ * a code point.
  *
  * The code points below are copied from that table
  * (`@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json`)
@@ -36,18 +38,26 @@ export const STICKER_GLYPH_FACE = 'Ionicons';
 /**
  * The single glyph each sticker kind draws, by the name the composer uses.
  * Values are the installed Ionicons table: `location-outline` 62405 (0xF3C5),
- * `time-outline` 62942 (0xF5DE). A name that is not here is not drawn.
+ * `time-outline` 62942 (0xF5DE), `link-outline` 62393 (0xF3B9),
+ * `chatbubbles-outline` 61976 (0xF218), `arrow-up` 61765 (0xF145). A name that
+ * is not here is not drawn.
  */
 export const STICKER_GLYPH_NAMES = {
   location: 'location-outline',
   time: 'time-outline',
   link: 'link-outline',
+  // The question card carries two: the response affordance and the send ring
+  // inside it (`QuestionLayerContent.tsx:19,22`).
+  chatbubbles: 'chatbubbles-outline',
+  send: 'arrow-up',
 } as const;
 
 export const STICKER_GLYPH_CODEPOINTS: Readonly<Record<string, number>> = {
   'location-outline': 0xF3C5,
   'time-outline': 0xF5DE,
   'link-outline': 0xF3B9,
+  'chatbubbles-outline': 0xF218,
+  'arrow-up': 0xF145,
 };
 
 /**

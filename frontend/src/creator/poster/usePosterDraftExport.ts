@@ -17,6 +17,7 @@ import {
   isImageExportAvailable,
   imageSaveFailureCopy,
 } from '../export/mediaExportService';
+import { useAppTheme } from '../../theme/ThemeContext';
 import type { CreatorDocument, CreatorPage } from '../core/projectStore/composition';
 import type { ToastOptions, ToastType } from '../../context/ToastContext';
 import type { useHaptic } from '../../hooks/useHaptic';
@@ -59,6 +60,9 @@ export function usePosterDraftExport({
   haptic,
   show,
 }: UsePosterDraftExportInput): UsePosterDraftExportResult {
+  // A sticker card's chrome is the theme's, so the export is given the same
+  // colours the canvas is painted with rather than a palette the service invented.
+  const { colors } = useAppTheme();
   // Renders the active page to an image via the export service (native
   // module or JS Skia fallback) and saves to the camera roll. Video
   // compositions stay hidden until the native export module is linked ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â
@@ -80,7 +84,7 @@ export function usePosterDraftExport({
         show('Allow photo access to save', 'info');
         return;
       }
-      const exported = await exportDocumentImage(document, page.id);
+      const exported = await exportDocumentImage(document, page.id, { palette: colors });
       if (!exported) {
         show('Export is not available for this frame', 'info');
         return;

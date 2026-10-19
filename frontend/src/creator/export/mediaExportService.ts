@@ -48,6 +48,7 @@ import {
   ImageExportResourceError,
   type ImageExportCapabilityCause,
 } from '../../../modules/thryft-media-export/src/imageResources';
+import type { OverlayPalette } from '../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { layerTypeLabel } from '../shared/layerUtils';
 
 // ── Intent presets ───────────────────────────────────────────────────
@@ -292,6 +293,14 @@ export interface ExportOptions {
   onProgress?: (progress: number) => void;
   /** Optional stable job id — pass one to make `cancelExport(jobId)` reachable. */
   jobId?: string;
+  /**
+   * The colours the document is being painted with, taken from the theme the
+   * calling screen already has (`useAppTheme().colors`). A sticker card takes
+   * its chrome from the theme - surface, surfaceAlt, border, textSecondary,
+   * textMuted - and `createOverlayStyles` is a function of them. A frame that
+   * contains a card is not rendered with colours this service invented.
+   */
+  palette?: OverlayPalette;
 }
 
 export interface ExportedImageResult {
@@ -345,6 +354,7 @@ export async function exportDocumentImage(
       intent,
       jobId,
       options?.onProgress,
+      options?.palette,
     );
     return {
       uri: result.uri,

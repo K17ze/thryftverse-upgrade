@@ -130,6 +130,13 @@ export function createOverlayStyles(colors: ThemeColors) {
       height: 18,
       borderRadius: Radius.full,
       backgroundColor: colors.surfaceAlt,
+      // The circle sits inside a row of the same colour, so with no edge it is
+      // invisible: the affordance is drawn and then not seen. The published
+      // render outlines it (`compositionRenderer.ts:1849`), and so does the
+      // on-device export. One rule says this ring is a control; the other two
+      // said nothing.
+      borderWidth: Stroke.standard,
+      borderColor: colors.border,
       justifyContent: 'center',
       alignItems: 'center',
     },

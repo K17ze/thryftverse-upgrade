@@ -36,6 +36,8 @@ import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
 import { drawHashtagLayer, drawLocationLayer, drawTimeLayer, drawLinkLayer } from './stickerChipRenderer';
 import { CHIP_GEOMETRY } from './stickerChipGeometry';
+import { drawQuestionLayer } from './stickerCardRenderer';
+import { QUESTION_CARD, type OverlayPalette } from './stickerCardGeometry';
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE } from './stickerGlyphs';
 import { writeImageArtifact } from './writeImageArtifact';
 import type {
@@ -809,6 +811,14 @@ async function loadTextStyleTypefaces(
     stylesNeeded.add(CHIP_GEOMETRY.fontId);
     if (chipLayers.some((l) => l.type === 'location' || l.type === 'time' || l.type === 'link')) stylesNeeded.add(STICKER_GLYPH_FACE);
   }
+  /* A question card is set in the semibold face - the role
+   * `QuestionLayerContent.tsx:17,20` resolves to - and carries two glyphs from
+   * the icon face. Loading a face before drawing in it is the same rule as the
+   * pills. */
+  if (layers.some((l) => l.type === 'question' && !l.hidden && l.opacity > 0)) {
+    stylesNeeded.add(QUESTION_CARD.promptFace);
+    stylesNeeded.add(STICKER_GLYPH_FACE);
+  }
   try {
     for (const style of stylesNeeded) {
       const loadModule = TEXT_FONT_MODULES[style] ?? ICON_FONT_MODULES[style];
@@ -975,6 +985,12 @@ export async function jsExportImage(
   intent: ExportIntentRequest,
   _jobId: string,
   onProgress?: (progress: number) => void,
+  /* The colours the document is painted with right now. A card's chrome comes
+   * from the theme (`layerContentShared.ts:39-135`), and two themes publish
+   * different values for it, so the exporter is told which one to use instead of
+   * guessing. Text and pill stickers carry their own colours in their payloads
+   * and do not need it. */
+  palette?: OverlayPalette,
 ): Promise<ExportResult> {
   if (!checkJsAvailability()) {
     throw new Error(
@@ -1089,6 +1105,15 @@ export async function jsExportImage(
           break;
         case 'link':
           drawLinkLayer(canvas, layer, canvasW, canvasH, typefaces);
+          break;
+        case 'question':
+          if (!palette) {
+            throw new Error(
+              'jsExportImage: a question card needs the palette the document is painted with. '
+              + 'Pass it through exportDocumentImage(document, pageId, { palette: colors }).',
+            );
+          }
+          drawQuestionLayer(canvas, layer, canvasW, canvasH, typefaces, palette);
           break;
         // The layer gate in `imageResources.ts` refuses anything this switch
         // cannot draw, so arriving here means the two tables disagree about
