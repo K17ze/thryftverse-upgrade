@@ -1,6 +1,6 @@
 /**
  * Sticker card geometry — the question box, the poll, the quiz, the slider, the
- * countdown. No Skia in it.
+ * countdown, the weather. No Skia in it.
  *
  * A poster sticker is not always a pill. A question is a card: a prompt line and
  * an input-shaped row beneath it. A poll is a card: a question, an optional
@@ -389,4 +389,80 @@ export function emojiSliderCardTexts(payload: CardTextPayload): {
   const endLabel = typeof payload.endLabel === 'string' ? payload.endLabel.trim() : '';
   const authored = typeof payload.sliderColor === 'string' ? payload.sliderColor.trim() : '';
   return { question, emoji, endLabel, sliderColor: authored || EMOJISLIDER_CARD.defaultSliderColor };
+}
+
+/**
+ * The weather sticker composes itself, not through `createOverlayStyles`
+ * (`WeatherLayerContent.tsx:13-31`): `paddingHorizontal: Space.md` and
+ * `paddingVertical: Space.smMd` instead of the `Space.sm` insets the other cards
+ * take, `Radius.md` corners, **no border at all**, `minWidth: 120`, and a
+ * background of `payload.backgroundColor` or `colors.mediaOverlayScrim`. The glyph
+ * is at the price-list role's size and the two text lines are the meta face at
+ * the caption and meta sizes, the second one composited at 70%.
+ *
+ * Both lines carry `numberOfLines: 1` (`:24,28`), so this card is the one where
+ * truncation is part of the shape: a long condition or a long place is ellipsised
+ * inside the row, and the card does not grow to fit it. The published render does
+ * not truncate today (`compositionRenderer.ts:2009-2010`); the export follows the
+ * document the person is looking at, and the divergence is recorded here. The
+ * export's fallback ground is `CHIP_SCRIM.background`, which `stickerCardParity
+ * .test.ts` already pins to the media scrim this component falls back to, so a
+ * card with no authored ground is framed in the same colour in both places without
+ * the exporter being handed a theme value it has no need of.
+ */
+export const WEATHER_CARD = {
+  paddingX: 16, // WeatherLayerContent.tsx:17 -> Space.md
+  paddingY: 12, // :18 -> Space.smMd
+  radius: 8, // :19 -> Radius.md
+  minWidth: 120, // :21
+  gap: 8, // :16 gap: Space.sm between the glyph and the text block
+  textGap: 2, // :23 gap: Space.xxs between the condition line and the location line
+  // `layers.ts:360,361` publish `emoji: '☀️'` and `textColor: '#ffffff'`;
+  // `compositionRenderer.ts:1996` falls back to the same glyph. A payload that
+  // never went through the schema is drawn as the schema says it is.
+  defaultEmoji: '☀️',
+  defaultTextColor: '#ffffff',
+  emojiSize: 20, // :22 -> TypographyV2.priceList.size (typography.v2.ts:237); the server uses 20u too
+  mainFace: 'Inter_500Medium', // :24 sets TypographyV2.meta.fontFamily over the caption size
+  mainSize: 12, // :24 -> TypographyV2.caption.size
+  mainLineHeight: 16, // TypographyV2.caption.lineHeight, in the meta face
+  locationFace: 'Inter_500Medium', // :28 -> TypographyV2.meta.fontFamily at the meta size
+  locationSize: 12, // :28 -> TypographyV2.meta.size
+  locationLineHeight: 16, // TypographyV2.meta.lineHeight
+  locationOpacity: 0.7, // :28 opacity: 0.7
+} as const;
+
+/**
+ * The text a weather sticker can be drawn with, or null when it has none. The
+ * schema requires a condition (`layers.ts:357-358`), so the case this guards is a
+ * payload that never went through it: a hand-authored or imported document with
+ * neither a temperature nor a condition has nothing to say, and a card holding an
+ * empty text block is not a sticker.
+ *
+ * The temperature is rounded to whole degrees, which is what the published render
+ * does (`compositionRenderer.ts:2002`) and what the preview now does with it:
+ * a weather sticker is a statement about conditions, and `22° Rainy` and `23°
+ * Rainy` are the two readings a person can act on. A value with no degree in it
+ * draws the condition alone, again as the published render does.
+ */
+export function weatherCardTexts(payload: CardTextPayload): {
+  mainLine: string;
+  locationName: string;
+  emoji: string;
+  textColor: string;
+  backgroundColor: string | null;
+} | null {
+  const condition = typeof payload.condition === 'string' ? payload.condition.trim() : '';
+  const temperature = typeof payload.temperature === 'number' && Number.isFinite(payload.temperature)
+    ? Math.round(payload.temperature)
+    : null;
+  const mainLine = `${temperature !== null ? `${temperature}°` : ''} ${condition}`.trim();
+  if (!mainLine) return null;
+  const locationName = typeof payload.locationName === 'string' ? payload.locationName.trim() : '';
+  const emoji = typeof payload.emoji === 'string' && payload.emoji.length > 0 ? payload.emoji : WEATHER_CARD.defaultEmoji;
+  const textColor = typeof payload.textColor === 'string' && payload.textColor.trim()
+    ? payload.textColor.trim()
+    : WEATHER_CARD.defaultTextColor;
+  const authored = typeof payload.backgroundColor === 'string' ? payload.backgroundColor.trim() : '';
+  return { mainLine, locationName, emoji, textColor, backgroundColor: authored || null };
 }

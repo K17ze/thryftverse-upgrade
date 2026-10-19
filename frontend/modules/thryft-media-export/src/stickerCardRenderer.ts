@@ -15,13 +15,16 @@ import { Skia, BlendMode, ClipOp, PaintStyle, TextAlign,
 import { TEXT_REFERENCE_WIDTH } from './textTypography';
 import { getDrawingEmojiArtwork, emojiArtworkBounds } from './drawingEmojiArtwork';
 import { ImageExportCapabilityError } from './imageResources';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD,
+import { CHIP_SCRIM } from './stickerChipGeometry';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
   countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
+  weatherCardTexts,
   type CardTextPayload, type OverlayPalette } from './stickerCardGeometry';
 import { STICKER_GLYPH_FACE, stickerGlyphCharacter } from './stickerGlyphs';
 
-export { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD,
-  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts } from './stickerCardGeometry';
+export { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, QUESTION_CARD, VOTE_CARD, WEATHER_CARD,
+  countdownCardLabel, countdownCardReadout, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts,
+  weatherCardTexts } from './stickerCardGeometry';
 export type { OverlayPalette, CardTextPayload } from './stickerCardGeometry';
 
 export interface CardRenderLayer {
@@ -817,6 +820,127 @@ export function drawEmojiSliderLayer(
     thumb.dispose();
     thumbRing.dispose();
     ink.dispose();
+    provider.dispose();
+    for (const paragraph of paragraphs) paragraph.dispose();
+  }
+}
+
+/**
+ * The weather sticker: the glyph for the chosen condition beside the temperature
+ * and the condition, with the place underneath them when one was authored.
+ *
+ * Three things make this card different from the question, quiz and slider cards,
+ * and all three are the preview's own behaviour rather than a choice here
+ * (`WEATHER_CARD` documents each line of `WeatherLayerContent.tsx:13-31`): it has
+ * no border, its ground is the authored colour or `CHIP_SCRIM.background` — the
+ * export's name for the same published media scrim the component falls back to,
+ * pinned equal to it by `stickerCardParity.test.ts:198-204` — rather than
+ * `palette.surface`, and both of its text lines are single-line and ellipsised
+ * where they do not fit. No theme chrome is asked for here on purpose: a weather
+ * card carries its own ground and its own ink in the payload, and the one colour
+ * it may need is a constant the theme publishes identically in both palettes.
+ * The location line is composited through its own layer at 70% alpha, which is
+ * what `opacity: 0.7` does on the canvas — it dims the glyphs that were drawn,
+ * not the colour they were drawn in.
+ */
+export function drawWeatherLayer(
+  canvas: SkCanvas,
+  layer: CardRenderLayer,
+  canvasWidth: number,
+  canvasHeight: number,
+  typefaces: Map<string, SkTypeface>,
+  emojiResources: ReadonlyMap<string, SkSVG>,
+): void {
+  const texts = weatherCardTexts(layer.payload);
+  if (!texts || layer.opacity <= 0 || layerAlpha(layer.payload) <= 0) return;
+  const face = typefaces.get(WEATHER_CARD.mainFace);
+  if (!face) throw new Error('The weather text face is not ready for export.');
+  const artwork = getDrawingEmojiArtwork(texts.emoji);
+  // The same rule as the quiz and the slider: a glyph this export has no artwork
+  // for is a capability refusal the caller can answer, not a card with a hole in it.
+  if (!artwork) throw new ImageExportCapabilityError('unsupported_layers', ['weather']);
+  const emojiSvg = emojiResources.get(artwork.sha256);
+  if (!emojiSvg) throw new Error('The weather emoji artwork was not loaded for export.');
+
+  const unit = canvasWidth / TEXT_REFERENCE_WIDTH * layer.scale;
+  const provider = Skia.TypefaceFontProvider.Make();
+  provider.registerFont(face, WEATHER_CARD.mainFace);
+
+  const boxWidth = layer.width * canvasWidth * layer.scale;
+  const boxHeight = layer.height * canvasHeight * layer.scale;
+  const cx = layer.x * canvasWidth;
+  const cy = layer.y * canvasHeight;
+  const paddingX = WEATHER_CARD.paddingX * unit;
+  const paddingY = WEATHER_CARD.paddingY * unit;
+  const cardWidth = Math.max(WEATHER_CARD.minWidth * unit, boxWidth);
+
+  const paragraphs: SkParagraph[] = [];
+  const buildParagraph = (
+    family: string, size: number, lineHeight: number, color: string, text: string,
+    width: number, align: 'left' | 'center', letterSpacing = 0, maxLines?: number,
+  ): SkParagraph => buildCardParagraph(
+    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, letterSpacing, maxLines,
+  );
+
+  // The text column is whatever the row has left after the glyph and the gap, and
+  // `maxLines: 1` is the export's name for `numberOfLines: 1`: a condition that
+  // does not fit is ellipsised inside the card the person sized.
+  const emojiBox = emojiArtworkBounds(artwork, WEATHER_CARD.emojiSize * unit);
+  const textWidth = Math.max(1, cardWidth - paddingX * 2 - emojiBox.width - WEATHER_CARD.gap * unit);
+  const main = buildParagraph(WEATHER_CARD.mainFace, WEATHER_CARD.mainSize, WEATHER_CARD.mainLineHeight,
+    texts.textColor, texts.mainLine, textWidth, 'left', 0, 1);
+  const location = texts.locationName
+    ? buildParagraph(WEATHER_CARD.locationFace, WEATHER_CARD.locationSize, WEATHER_CARD.locationLineHeight,
+      texts.textColor, texts.locationName, textWidth, 'left', 0, 1)
+    : null;
+
+  const textBlockHeight = main.getHeight()
+    + (location ? WEATHER_CARD.textGap * unit + location.getHeight() : 0);
+  const contentHeight = Math.max(emojiBox.height, textBlockHeight);
+  const cardHeight = Math.max(paddingY * 2 + contentHeight, boxHeight);
+  const x = cx - cardWidth / 2;
+  const y = cy - cardHeight / 2;
+  const rowCentre = y + paddingY + contentHeight / 2;
+  const textX = x + paddingX + emojiBox.width + WEATHER_CARD.gap * unit;
+
+  const fill = Skia.Paint();
+  fill.setAntiAlias(true);
+  fill.setColor(Skia.Color(texts.backgroundColor ?? CHIP_SCRIM.background));
+  const ink = Skia.Paint();
+  ink.setAlphaf(layer.opacity * layerAlpha(layer.payload));
+  ink.setBlendMode(BlendMode.SrcOver);
+  const dim = Skia.Paint();
+  dim.setAlphaf(WEATHER_CARD.locationOpacity);
+  dim.setBlendMode(BlendMode.SrcOver);
+
+  canvas.save();
+  if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
+  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  canvas.saveLayer(ink);
+  try {
+    canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
+      rx: WEATHER_CARD.radius * unit, ry: WEATHER_CARD.radius * unit }, fill);
+
+    canvas.save();
+    canvas.translate(x + paddingX, rowCentre - emojiBox.height / 2);
+    canvas.drawSvg(emojiSvg, emojiBox.width, emojiBox.height);
+    canvas.restore();
+
+    main.paint(canvas, textX, rowCentre - textBlockHeight / 2);
+    if (location) {
+      canvas.saveLayer(dim);
+      try {
+        location.paint(canvas, textX, rowCentre - textBlockHeight / 2 + main.getHeight() + WEATHER_CARD.textGap * unit);
+      } finally {
+        canvas.restore();
+      }
+    }
+  } finally {
+    canvas.restore();
+    canvas.restore();
+    fill.dispose();
+    ink.dispose();
+    dim.dispose();
     provider.dispose();
     for (const paragraph of paragraphs) paragraph.dispose();
   }

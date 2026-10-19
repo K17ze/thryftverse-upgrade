@@ -41,7 +41,7 @@ vi.mock('@shopify/react-native-skia', () => exportHarness.skia());
 import { jsExportImage } from '../../../../modules/thryft-media-export/src';
 import { collectImageResources, unsupportedStaticLayers } from '../../../../modules/thryft-media-export/src/imageResources';
 import { getDrawingEmojiArtwork } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, VOTE_CARD, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, weatherCardTexts, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { imageSaveFailureCopy } from '../mediaExportService';
 import { layerTypeLabel } from '../../shared/layerUtils';
@@ -329,6 +329,38 @@ describe('a countdown states the interval as it stood when the frame was made', 
     const music = { ...stickerLayer('music', 'ms_1', { trackId: 'trk_1', title: 'Slow Burn', artist: 'The Lanes' }) };
     expect(unsupportedStaticLayers([music])).toHaveLength(1);
     expect(refusalCopyFor([music])).toContain(layerTypeLabel('music'));
+  });
+
+  it('draws a weather card, and covers every condition the weather sheet offers', () => {
+    // The composer has always offered this sticker and the published render has
+    // always drawn it; this export was the surface that refused it, on the grounds
+    // it had no way to paint a condition glyph. It composites the same catalogued
+    // artwork the drawing tool's emoji brush stamps, so the only weather card left
+    // refused is one with nothing to say.
+    const rainy = { ...stickerLayer('weather', 'wx_1', { temperature: 8.4, condition: 'Rainy', locationName: 'Manchester', emoji: '🌧️' }) };
+    expect(unsupportedStaticLayers([rainy])).toHaveLength(0);
+    // Whole degrees, in the preview, in the published render, and here: one
+    // document cannot read 8° in a frame and 8.4° in a saved copy of itself.
+    expect(weatherCardTexts(rainy.payload)?.mainLine).toBe('8° Rainy');
+    // A card with neither a temperature nor a condition is not a sticker. The
+    // schema would not build one; an imported document can.
+    const empty = { ...stickerLayer('weather', 'wx_2', { condition: '   ' }) };
+    expect(unsupportedStaticLayers([empty])).toHaveLength(1);
+    expect(refusalCopyFor([empty])).toContain(layerTypeLabel('weather'));
+    // A temperature on its own is still a statement about the weather, and the
+    // published render draws it that way (`compositionRenderer.ts:2002`).
+    expect(weatherCardTexts({ temperature: 21.4 })?.mainLine).toBe('21°');
+    expect(weatherCardTexts({ condition: '   ' })).toBeNull();
+    // `WeatherPicker.tsx:37-44` offers eight conditions. Every glyph it can write
+    // into a payload has artwork here, so no weather card reaches the other
+    // renderer because the sheet happened to pick a glyph this one cannot paint.
+    const picker = readFileSync(fileURLToPath(new URL('../../surfaces/pickers/WeatherPicker.tsx', import.meta.url)), 'utf8');
+    const offered = [...picker.matchAll(/emoji: '([^']+)'/g)].map((match) => match[1]);
+    expect(offered.length).toBeGreaterThanOrEqual(8);
+    for (const emoji of offered) {
+      expect(getDrawingEmojiArtwork(emoji), `the weather sheet offers ${emoji}`).not.toBeNull();
+    }
+    expect(getDrawingEmojiArtwork(WEATHER_CARD.defaultEmoji)).not.toBeNull();
   });
 
   it('accepts a document that holds both timer cards together', async () => {

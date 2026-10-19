@@ -1,6 +1,6 @@
 import { getDrawingEmojiArtwork } from './drawingEmojiArtwork';
 import { hashtagChipText, locationChipText, timeChipText, linkChipText } from './stickerChipGeometry';
-import { countdownCardLabel, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts } from './stickerCardGeometry';
+import { countdownCardLabel, emojiSliderCardTexts, questionCardTexts, quizCardTexts, voteCardTexts, weatherCardTexts } from './stickerCardGeometry';
 
 export interface ImageResourceLayer {
   id: string;
@@ -59,6 +59,12 @@ export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageReso
     // The slider needs its question. An end label is optional in the document
     // (`layers.ts:306`) and its absence is drawn, not refused.
     if (layer.type === 'emojiSlider') return emojiSliderCardTexts(layer.payload) === null;
+    // A weather sticker is a glyph beside a temperature and a condition, with the
+    // place under them when one was authored: all drawable, and the two lines are
+    // ellipsised the way the preview ellipsises them. What is not drawable is a
+    // card with nothing to say - no temperature and no condition. The condition
+    // glyph itself is refused by the renderer, as with the other card kinds.
+    if (layer.type === 'weather') return weatherCardTexts(layer.payload) === null;
     // A countdown bakes the interval remaining when it is rendered, the same
     // value a published frame bakes; a card with no label is not a card. The
     // readout is not asked about here, because that question needs a clock.

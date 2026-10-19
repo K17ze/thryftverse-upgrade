@@ -1768,6 +1768,13 @@ describe('buildStickerLayerSvg — remaining sticker chrome', () => {
     const svg = stickerSvg('weather', { temperature: 21, condition: 'Sunny', locationName: 'London', emoji: '☀️' });
     expect(svg).toContain('21° Sunny');
     expect(svg).toContain('London');
+    // The condition glyph is the catalogued artwork the composer paints and the
+    // device composites, centred on the row at the card's own 20-unit size and
+    // inset by its own 12-unit padding - this card's insets are not the other
+    // cards' (`compositionRenderer.ts:2004`, `WeatherLayerContent.tsx:17-18`).
+    expect(svg).toContain('<svg x="36.00" y="');
+    expect(svg).toContain('viewBox="0 0 36 36"');
+    expect(svg).not.toContain('☀');
   });
 
   it('renders a music sticker instead of dropping the layer', () => {

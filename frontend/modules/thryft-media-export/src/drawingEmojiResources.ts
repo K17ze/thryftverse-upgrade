@@ -1,7 +1,7 @@
 import { Skia, type SkSVG } from '@shopify/react-native-skia';
 import { getDrawingEmojiArtwork, requireDrawingEmojiArtwork } from './drawingEmojiArtwork';
 import type { DrawingStroke } from './drawingGeometry';
-import { EMOJISLIDER_CARD, QUIZ_CARD } from './stickerCardGeometry';
+import { EMOJISLIDER_CARD, QUIZ_CARD, WEATHER_CARD } from './stickerCardGeometry';
 
 interface Layer {
   hidden: boolean; opacity: number; type: string;
@@ -19,10 +19,12 @@ export function loadDrawingEmojiResources(layers: Layer[]): Map<string, SkSVG> {
   try {
     for (const layer of layers) {
       if (layer.hidden || layer.opacity <= 0 || (layer.payload.opacity ?? 1) <= 0) continue;
-      if (layer.type === 'quiz' || layer.type === 'emojiSlider') {
+      if (layer.type === 'quiz' || layer.type === 'emojiSlider' || layer.type === 'weather') {
         const emoji = typeof layer.payload.emoji === 'string' && layer.payload.emoji.length > 0
           ? layer.payload.emoji
-          : layer.type === 'quiz' ? QUIZ_CARD.defaultEmoji : EMOJISLIDER_CARD.defaultEmoji;
+          : layer.type === 'quiz' ? QUIZ_CARD.defaultEmoji
+            : layer.type === 'weather' ? WEATHER_CARD.defaultEmoji
+              : EMOJISLIDER_CARD.defaultEmoji;
         // Loaded only when the artwork exists. A missing one is not this loader's
         // decision to make: `stickerCardRenderer.ts` names it as a capability
         // refusal the caller can answer, while a drawn emoji keeps the hard

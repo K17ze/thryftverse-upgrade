@@ -2004,7 +2004,11 @@ export function buildStickerLayerSvg(
       const pad = 12 * u;
       const parts: string[] = [pill(bg, pillRx, false)];
       const textX = pad + emojiSize + 8 * u;
-      parts.push(stickerText(pad, layerH / 2 + emojiSize * 0.35, emojiSize, fg, emoji));
+      // The condition glyph is the same licensed artwork the composer paints and
+      // the device composites, centred on the row the way both of them centre it.
+      // The text form is only what a glyph outside the catalog falls back to.
+      const conditionArtwork = stickerEmojiArtwork(emoji, pad, layerH / 2, emojiSize);
+      parts.push(conditionArtwork ?? stickerText(pad, layerH / 2 + emojiSize * 0.35, emojiSize, fg, emoji));
       if (locationName) {
         parts.push(stickerText(textX, layerH / 2 - 2 * u + mainSize * 0.1, mainSize, fg, mainLine));
         parts.push(stickerText(textX, layerH / 2 + subSize * 1.15, subSize, fg, locationName, { opacity: 0.7 }));

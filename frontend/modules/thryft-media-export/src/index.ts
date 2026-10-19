@@ -37,7 +37,7 @@ import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
 import { drawHashtagLayer, drawLocationLayer, drawTimeLayer, drawLinkLayer } from './stickerChipRenderer';
 import { CHIP_GEOMETRY } from './stickerChipGeometry';
-import { drawCountdownLayer, drawEmojiSliderLayer, drawQuestionLayer, drawQuizLayer, drawVoteLayer } from './stickerCardRenderer';
+import { drawCountdownLayer, drawEmojiSliderLayer, drawQuestionLayer, drawQuizLayer, drawVoteLayer, drawWeatherLayer } from './stickerCardRenderer';
 import { COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD, type OverlayPalette } from './stickerCardGeometry';
 import { ICON_FONT_MODULES, STICKER_GLYPH_FACE } from './stickerGlyphs';
 import { writeImageArtifact } from './writeImageArtifact';
@@ -1175,6 +1175,14 @@ export async function jsExportImage(
         case 'emojiSlider':
           drawEmojiSliderLayer(canvas, layer, canvasW, canvasH, typefaces,
             requireOverlayPalette(palette, 'an emoji slider card'), emojiResources ?? new Map());
+          break;
+        case 'weather':
+          // The condition glyph is an artwork from the same catalog the drawing
+          // tool's emoji brush uses, so a card authored in the composer frames
+          // with the same vector the published render composes. This card needs no
+          // theme chrome: its ground and ink are authored, and the one fallback is
+          // `CHIP_SCRIM`, which `stickerCardRenderer.ts` reads directly.
+          drawWeatherLayer(canvas, layer, canvasW, canvasH, typefaces, emojiResources ?? new Map());
           break;
         case 'countdown':
           /* Baked, not ticking: the interval as it stood when this frame was

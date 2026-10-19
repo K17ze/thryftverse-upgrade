@@ -10,7 +10,7 @@ const ARTWORK_ID = 'twemoji-17.0.3';
  * too. The pin changes only when the asset file changes - adding artwork from
  * the same pinned upstream commit moves the hash, never the artwork version,
  * because persisted strokes are keyed by `ARTWORK_ID`, not by the glyph count. */
-const CATALOG_SHA256 = 'dee07bd1e96103459138f758c75cbb9a1f8fa30c37ffce00368a3e088699bd43';
+const CATALOG_SHA256 = '634c5fa9e00bb8449f789eb07f7b7516504ebedeba6a4afafb0b3df5ebd122a0';
 const schema = z.object({ artworkId: z.literal(ARTWORK_ID), assets: z.record(z.object({
   svg: z.string(), width: z.number().positive().max(360), height: z.number().positive().max(360),
   sha256: z.string().length(64),
