@@ -7011,3 +7011,100 @@ A hashtag is the narrowest object in that group. `creator/studio/layers/HashtagL
 **Residual.** Thirteen kinds are still refused on-device: `mention, look, product, vote, quiz, question, emojiSlider, countdown, music, link, location, time, weather`. They fall into three groups with three different blockers: an Ionicons glyph in the row (`LocationLayerContent.tsx:23`, `TimeLayerContent.tsx:29`, `QuestionLayerContent.tsx:19,22`, `VoteLayerContent.tsx:33`, and `createOverlayStyles` for the rest) — the unlock for that group is a glyph source, either path data or an icon font in `TEXT_FONT_MODULES`, which is the next concrete step and the largest one; `product` and `look`, whose preview is a snapshot image plus card chrome that would have to be redrawn rather than composited; and `vote`, `quiz`, `emojiSlider`, `countdown`, which are multi-row layouts with option chips. Separately, an empty sticker payload now has three answers: the preview renders an empty pill, the server substitutes a placeholder string (`compositionRenderer.ts:1896` `'Location'`, `:1903` `'tag'`), and the export refuses the layer. Recorded as its own open gap rather than quietly harmonised.
 
 **Method note.** `modules/thryft-media-export/src/index.ts` carries 22 uncommitted insertions from the parallel lane. The committed blob was built as HEAD's blob plus my three hunks (+23/−3), and the same hunks were applied to the working tree by an anchored script that fails if an anchor is missing or not unique — which it did once, on the gate's own indentation, before being corrected against the file rather than against memory.
+
+## Round 86 - a location or a clock in a poster could be published but not saved
+
+**What was wrong.** Round 85 left thirteen layer kinds the on-device image
+export refused, and my own residual note described them as one block. That was
+the same defect this campaign keeps meeting: a capability stated as a list of
+kinds instead of as the thing the exporter can actually draw. Two of those
+kinds — `location` and `time` — are a rounded rectangle, one line of text and
+one glyph, all three at numbers this app already publishes. The only real
+obstacle was that `modules/thryft-media-export` had no route to an icon. The
+icon set was already in the repository: the composer draws those stickers with
+`<Ionicons>`, and `@expo/vector-icons` ships both the font file the interface
+loads and the table that turns a glyph name into a code point. Nothing was
+missing. The export simply had not reached it.
+
+**Shipped.** `modules/thryft-media-export/src/stickerGlyphs.ts` names the icon
+face and the two glyphs this export is willing to draw. The font path is the
+one `@expo/vector-icons/build/Ionicons.js` imports for the `Ionicons` component
+itself (`./vendor/react-native-vector-icons/Fonts/Ionicons.ttf`), required the
+way `textFonts.ts` requires a caption face, so the saved frame and the composed
+frame load the same file. `stickerChipGeometry.ts` now holds one table for the
+pills rather than three copies of the same numbers: `CHIP_GEOMETRY` (padding
+12/8, `Radius.md`, the medium Inter face at 12 on a 16 line box tracked 0.15 —
+`designTokens.ts:50,52,91`, `typography.v2.ts:184-208`), `CHIP_ROW` (glyph at
+`IconGrammar.metadata` = `IconSize.sm` = 16, gap `Space.sm`, the inset every
+one of the three components applies) and `CHIP_SCRIM` (the published
+`mediaOverlayScrim` and `scrimTextPrimary`). The renderer's `paintChip` draws a
+row — glyph then label, both vertically centred the way `alignItems: 'center'`
+centres them — clipped to the layer box and floored at the `minWidth` each
+component declares (`100` for a pin, `80` for a clock and a tag).
+`locationChipText` and `timeChipText` are the components' own reading of the
+payload: a clock is formatted by the same three `toLocaleTimeString` /
+`toLocaleDateString` / `toLocaleString` calls with the same options that
+`TimeLayerContent.tsx:13-18` makes, on the same engine, because a clock written
+out by a different formatter is a different sticker. The gate in
+`imageResources.ts` accepts a location with a place in it and a time whose value
+can be read, and refuses the others by naming the kind.
+
+**The boundary error, and what it taught.** I first wrote
+`import glyphMap from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json'`,
+and every test that touched the module failed to load: `Cannot find package
+'@expo/vector-icons/build/…/Ionicons.json' imported from …/modules/thryft-media-export/src/stickerGlyphs.ts`.
+That is the same boundary `textTypography.ts` already works around when it
+copies metrics instead of importing `src/theme`: a Nitrogen module resolves app
+packages differently from the app, so a deep import that works in the app is not
+a fact this module may rely on. The two code points are now written where they
+are used, each with its source named in the comment, and
+`stickerChipParity.test.ts` reads the installed `glyphmaps/Ionicons.json` and
+the components' own source to assert that the numbers, the glyph names, the font
+path and the scrim colours still match what the interface draws. A second,
+smaller error was caught by that test rather than by reading: `Ionicons.js`
+spells its import `./vendor/…`, so my first assertion composed `build` + `./vendor/…`
+and failed. The test was right and my string was wrong.
+
+**Verification.** `tsc --noEmit` exits 0. `vitest run src/creator/export
+thryft-media-export textTypography mediaReferences useLookVideoSave
+videoExportAdapter` → 14 files, 196 tests green:
+`locationTimeStickerExport` 12 (the pin and the clock drawn, `minWidth` honoured,
+the label width reduced by the glyph row, the glyph resolved to the code point
+the installed table gives and nothing for an unknown name, the scrim colours
+applied, payload colours honoured with the published scrim as the fallback, a
+blank `placeName` and an unparseable `displayTime` refused and named, the icon
+face requested only for a frame that needs it), `stickerChipParity` 12 (three
+components' inset and label role, one shared table instead of three copies, each
+floor width, glyph size against the icon grammar, glyph names against
+`<Ionicons name>`, the font file against the interface's own import, the code
+points against the installed table, the scrim's theme-independence), and
+round 85's `hashtagStickerExport` 7 still green on the refactored renderer.
+Commit `8e79bb7b` (7 files, +704/−99): committed bytes verified equal to the
+sources staged, and the parallel lane's uncommitted render-loop block
+(`RENDER_YIELD_FRAME_BUDGET_MS`) confirmed absent from the commit while my hunks
+are present in HEAD.
+
+**Not claimed.** No device, no native build, no pixels inspected. `Image.resolveAssetSource`
+handing the icon TTF to `Skia.Data.fromURI` on Hermes is reasoned from the
+identical path the caption faces already take, not observed. The server renders a
+location and a time with its own text and its own formatter
+(`compositionRenderer.ts:1895-1909`), so a saved draft frame and a published
+render of the same frame can differ in typeface, and for a clock in the time
+format itself: preview and export agree because they call the same function, and
+neither was compared to the server here.
+
+**Residual.** Eleven kinds still cannot be exported. `link`, `question` and
+`weather` need glyph names this export has not established — `weather` is a
+condition vocabulary, not one glyph. `vote`, `quiz`, `emojiSlider` and
+`countdown` are multi-row surfaces whose chrome comes from
+`createOverlayStyles(colors)` in `layerContentShared`, so their geometry is not
+one pill. `music`, `product`, `look` and `mention` composite images (album art,
+a product snapshot, an avatar) with card chrome; a snapshot-only export would
+break preview parity, and that is a decision, not a drawing task. The clock's
+engine-local formatting is recorded as its own open gap. `.flagship/gap-registry.json`
+carries the counts.
+
+**Method note.** "That group needs an icon" is not a reason. Two of the
+thirteen were one file in `node_modules` away, and the file had been there the
+whole campaign. Before accepting a category from a previous round's residual, ask
+what the exporter is missing in the singular.
