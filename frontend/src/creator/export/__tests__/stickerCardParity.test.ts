@@ -434,7 +434,11 @@ describe('the countdown card is the one the component composes', () => {
     expect(clock).toMatch(/\[countdownStyles\.label, \{ color: payload\.textColor \}\]/);
     expect(clock).toMatch(/\[countdownStyles\.time, \{ color: payload\.textColor \}\]/);
     const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
-    expect(server).toContain("const fg = svgSolidColor(p['textColor'], STICKER_TEXT);");
+    // The ink the document carries is the ink the export paints. When a payload
+    // carries none, the renderer measures one against the ground it is about to
+    // draw on rather than assuming white — `defaultInkOn` is that measurement,
+    // and it is what a countdown with the default gold ground gets today.
+    expect(server).toContain("const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));");
   });
 });
 

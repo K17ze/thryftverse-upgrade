@@ -36,7 +36,7 @@ import {
   type VideoExportError,
   type VideoExportRequest,
 } from '../../../modules/thryft-video-export/src';
-import type { CreatorDocument } from '../core/projectStore/composition';
+import type { CreatorDocument, CreatorPage } from '../core/projectStore/composition';
 import { LOOK_DEFAULT_ASPECT_RATIO } from '../core/projectStore/composition';
 import {
   buildSingleClipVideoRequest,
@@ -175,6 +175,22 @@ export function isVideoExportAvailable(): boolean {
 }
 
 /**
+ * The media layers a frame actually paints with: not hidden, not transparent.
+ * Every renderer that needs a source for a page needs this same selection — a
+ * page whose only media layer is hidden has no source at all — so it is stated
+ * once here instead of being re-derived by each caller. `isImageExportAvailable`
+ * and `serverFrameExport` both read it.
+ */
+export type MediaLayer = Extract<CreatorPage['layers'][number], { type: 'media' }>;
+
+export function visibleMediaLayers(page: CreatorPage): MediaLayer[] {
+  return page.layers.filter(
+    (layer): layer is MediaLayer =>
+      layer.type === 'media' && !layer.hidden && layer.opacity > 0 && (layer.payload.opacity ?? 1) > 0,
+  );
+}
+
+/**
  * Returns true if an image composition can be exported for the given
  * page. This is content-aware: the native module can export any page
  * (image or video → image snapshot), while the JS Skia fallback can only
@@ -209,7 +225,7 @@ export function isImageExportAvailable(
 
   // A page with no media layers (text/decorative only) renders fine via
   // the JS path — there is no video source to fail to decode.
-  const mediaLayers = page.layers.filter((l) => l.type === 'media' && !l.hidden && l.opacity > 0 && (l.payload.opacity ?? 1) > 0);
+  const mediaLayers = visibleMediaLayers(page);
   if (mediaLayers.length === 0) return true;
 
   // If ANY media layer on the page is video, the JS Skia path cannot
@@ -233,6 +249,20 @@ export function isImageExportAvailable(
 // can act on. Anything unrecognised returns null so a surface keeps its own
 // wording instead of being handed a cause that did not happen.
 type ImageSaveFailureCause = ImageExportResourceError['role'] | ImageExportCapabilityCause;
+
+/**
+ * True when a failed export is the *capability* refusal: the frame carries a
+ * layer kind this renderer has no drawing for, as opposed to a resource that
+ * would not load or a frame that is a video. Detection matches what
+ * `imageSaveFailureCopy` applies to errors that did not come from this process,
+ * so a surface asking "could another renderer draw this?" asks the same
+ * question the copy already answers.
+ */
+export function isUnsupportedLayerRefusal(error: unknown): boolean {
+  if (error instanceof ImageExportCapabilityError) return error.cause === 'unsupported_layers';
+  const shape = error as { name?: unknown; cause?: unknown } | null;
+  return shape?.name === 'ImageExportCapabilityError' && shape?.cause === 'unsupported_layers';
+}
 
 /** The kinds a refusal was about, in the words the composer already uses for
  * them. `layerTypeLabel` is the published table the layers list and the

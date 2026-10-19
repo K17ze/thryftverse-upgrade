@@ -43,7 +43,7 @@ export interface SavePublishedFileRequest {
 }
 
 /** A cache file name stays a name: no separators, no parent escapes. */
-function safeCacheName(fileName: string): string {
+export function safeCacheName(fileName: string): string {
   const cleaned = fileName.replace(/[^A-Za-z0-9._-]/g, '-').replace(/^\.+/, '');
   return cleaned.length > 0 ? cleaned : 'published-media';
 }

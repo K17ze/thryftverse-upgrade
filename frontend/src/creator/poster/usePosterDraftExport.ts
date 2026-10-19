@@ -16,6 +16,12 @@
  * deterministically at export start (`playbackController.pause` before
  * `prepareExportData`) so the frame being rendered is not moving under
  * the renderer.
+ *
+ * When the local renderer refuses because it has no drawing for a layer kind
+ * the composition carries, the same document is framed by the API's composition
+ * renderer and saved from those bytes (`serverFrameExport`). The control itself
+ * is unchanged — the alternative engine is reached only after the person already
+ * asked for this frame — so nothing is offered that this device cannot honour.
  */
 import { useCallback, useMemo, useRef } from 'react';
 import * as MediaLibrary from 'expo-media-library/legacy';
@@ -24,7 +30,13 @@ import {
   exportDocumentImage,
   isImageExportAvailable,
   imageSaveFailureCopy,
+  isUnsupportedLayerRefusal,
 } from '../export/mediaExportService';
+import {
+  renderDraftFrameOnServer,
+  serverFrameFailureCopy,
+  serverFramePreconditions,
+} from '../export/serverFrameExport';
 import {
   getExportability,
   exportabilityBlockCopy,
@@ -128,6 +140,27 @@ export function usePosterDraftExport({
       }
       console.warn('[PosterComposer] draft export failed', err);
       const named = imageSaveFailureCopy(err, 'poster');
+
+      // The device renderer draws seven of the thirteen overlay kinds. When it
+      // refuses because a kind has no drawing here, the same document can still
+      // be framed by the renderer that does draw it — the person's intent
+      // (save this frame) is unchanged, only the engine moves. The frame is only
+      // asked for when this page's media is reachable by the server: a photo
+      // that exists solely on this device has no server-side frame, and the
+      // local refusal is then the true answer.
+      if (isUnsupportedLayerRefusal(err) && serverFramePreconditions(document, page.id).possible) {
+        const frame = await renderDraftFrameOnServer({ document, pageId: page.id });
+        if (frame.ok) {
+          await MediaLibrary.saveToLibraryAsync(frame.savedUri);
+          show('Saved to camera roll', 'success');
+          haptic.medium();
+          return;
+        }
+        console.warn('[PosterComposer] server frame render refused', frame.cause, frame.detail ?? '');
+        show(serverFrameFailureCopy(frame.cause), 'error');
+        return;
+      }
+
       if (named) {
         show(named, 'error');
         return;
