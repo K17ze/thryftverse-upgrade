@@ -1472,6 +1472,23 @@ function approxTextWidth(s: string, size: number): number {
   return s.length * size * 0.58;
 }
 
+/**
+ * Paint a sticker's words only inside the part of the sticker its card gave them.
+ *
+ * This renderer has no font metrics. The advance above is a heuristic that is good
+ * enough to centre a group and not good enough to say where a real font's line
+ * ends, which is why the canvas and the device export - both of which do measure -
+ * cut these lines to one line with an ellipsis and this one cannot pretend to. What
+ * it can do is refuse to paint past the region the card allocated. Before that, a
+ * track name or a place name of any length drawn by an author ran over the control
+ * sitting beside it and out of the sticker, in the published frame alone.
+ */
+function clipToRegion(id: string, x: number, width: number, height: number, content: string): string {
+  const w = Math.max(1, width);
+  return `<clipPath id="${id}"><rect x="${x.toFixed(2)}" y="0.00" width="${w.toFixed(2)}" height="${height.toFixed(2)}"/></clipPath>`
+    + `<g clip-path="url(#${id})">${content}</g>`;
+}
+
 /** Stroke attribute bundle shared by every minimal icon glyph. */
 function iconStroke(color: string, size: number): string {
   return `fill="none" stroke="${color}" stroke-width="${Math.max(0.75, size * 0.09).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"`;
@@ -2042,10 +2059,12 @@ export function buildStickerLayerSvg(
       const conditionArtwork = stickerEmojiArtwork(emoji, pad, layerH / 2, emojiSize);
       parts.push(conditionArtwork ?? stickerText(pad, layerH / 2 + emojiSize * 0.35, emojiSize, fg, emoji));
       if (locationName) {
-        parts.push(stickerText(textX, layerH / 2 - 2 * u + mainSize * 0.1, mainSize, fg, mainLine));
-        parts.push(stickerText(textX, layerH / 2 + subSize * 1.15, subSize, fg, locationName, { opacity: 0.7 }));
+        parts.push(clipToRegion('weather-text', textX, layerW - pad - textX, layerH,
+          stickerText(textX, layerH / 2 - 2 * u + mainSize * 0.1, mainSize, fg, mainLine)
+          + stickerText(textX, layerH / 2 + subSize * 1.15, subSize, fg, locationName, { opacity: 0.7 })));
       } else {
-        parts.push(stickerText(textX, centerY(mainSize), mainSize, fg, mainLine));
+        parts.push(clipToRegion('weather-text', textX, layerW - pad - textX, layerH,
+          stickerText(textX, centerY(mainSize), mainSize, fg, mainLine)));
       }
       content = parts.join('');
       break;
@@ -2064,12 +2083,13 @@ export function buildStickerLayerSvg(
       parts.push(`<rect x="${pad.toFixed(2)}" y="${tileY.toFixed(2)}" width="${tile.toFixed(2)}" height="${tile.toFixed(2)}" rx="${(4 * u).toFixed(2)}" fill="rgba(201,164,106,0.2)"/>`);
       parts.push(stickerIcon('music-note', pad + tile / 2, layerH / 2, 16 * u, 'rgba(201,164,106,0.8)'));
       const textX = pad + tile + 12 * u;
-      parts.push(stickerText(textX, layerH / 2 - (artist ? 2 * u - nameSize * 0.1 : -nameSize * 0.35), nameSize, STICKER_SCRIM_TEXT, track));
-      if (artist) {
-        parts.push(stickerText(textX, layerH / 2 + artistSize * 1.1, artistSize, STICKER_SCRIM_TEXT_SECONDARY, artist));
-      }
       const playR = 11 * u;
       const playCx = layerW - pad - playR;
+      // The affordance is the card's, so it is where the track's words stop. Its
+      // own edge, not a spacing invented here.
+      parts.push(clipToRegion('music-text', textX, playCx - playR - textX, layerH,
+        stickerText(textX, layerH / 2 - (artist ? 2 * u - nameSize * 0.1 : -nameSize * 0.35), nameSize, STICKER_SCRIM_TEXT, track)
+        + (artist ? stickerText(textX, layerH / 2 + artistSize * 1.1, artistSize, STICKER_SCRIM_TEXT_SECONDARY, artist) : '')));
       parts.push(`<circle cx="${playCx.toFixed(2)}" cy="${layerH / 2}" r="${playR.toFixed(2)}" fill="${STICKER_SCRIM_TEXT_TERTIARY}"/>`);
       parts.push(stickerIcon('play', playCx, layerH / 2, 12 * u, STICKER_SCRIM_TEXT));
       content = parts.join('');

@@ -1942,4 +1942,38 @@ describe('buildStickerLayerSvg — the listing sticker', () => {
     expect(stripB).toBeLessThan(40);
   });
 });
+
+describe('buildStickerLayerSvg — a card keeps its words inside itself', () => {
+  // The weather card gives its two lines the space between the condition glyph's
+  // advance and the padding that closes the pill; the music card gives its two
+  // lines the space up to the play control's own edge. The frame has no font
+  // metrics, so it cannot say where a real font's line ends - the canvas and the
+  // device export can, and both cut these lines to one line with an ellipsis. What
+  // the frame can say is where the card said the words stop, and hold to it.
+  function regionRight(svg: string, id: string): number {
+    const m = new RegExp(`<clipPath id="${id}"><rect x="([\\d.]+)" y="0\\.00" width="([\\d.]+)"`).exec(svg);
+    expect(m).not.toBeNull();
+    return Number(m![1]) + Number(m![2]);
+  }
+
+  it('bounds a long place name by the weather card itself and throws nothing away', () => {
+    const locationName = 'Bournemouth Beachfront Promenade By The Pier';
+    const svg = stickerSvg('weather', { temperature: 21, condition: 'Sunny', emoji: '☀️', locationName });
+    expect(svg).toContain('<g clip-path="url(#weather-text)">');
+    // 12 units of padding close the pill on a 540-unit card at 3 units per point.
+    expect(regionRight(svg, 'weather-text')).toBeLessThanOrEqual(540 - 12 * 3);
+    expect(svg).toContain(locationName);
+  });
+
+  it('bounds a long track name at the play control instead of drawing through it', () => {
+    const trackName = 'An Impossibly Long Track Name To Fit On One Line';
+    const svg = stickerSvg('music', { trackName, artistName: 'The Long Way Around' });
+    expect(svg).toContain('<g clip-path="url(#music-text)">');
+    const control = /<circle cx="([\d.]+)" cy="[\d.]+" r="([\d.]+)"/.exec(svg);
+    expect(control).not.toBeNull();
+    expect(regionRight(svg, 'music-text')).toBeLessThanOrEqual(Number(control![1]) - Number(control![2]));
+    expect(svg).toContain(trackName);
+    expect(svg).toContain('The Long Way Around');
+  });
+});
  
