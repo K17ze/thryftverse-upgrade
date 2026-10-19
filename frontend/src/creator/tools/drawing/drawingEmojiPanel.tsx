@@ -33,7 +33,7 @@ import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { CreatorSlider } from '../../controls';
 import type { EmojiBrushConfig } from './DrawingTypes';
-import { DrawingEmojiIcon } from './DrawingEmojiIcon';
+import { EmojiArtworkIcon } from '../../shared/emojiArtworkIcon';
 import { DRAWING_EMOJI_ARTWORK_ID } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
 
 // ── Emoji picker catalog (Snapchat emoji-brush parity) ────────────────────
@@ -184,7 +184,7 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
                   { borderColor: selected ? colors.brand : 'transparent' },
                 ]}
               >
-                <DrawingEmojiIcon emoji={em} />
+                <EmojiArtworkIcon emoji={em} size={28} required />
               </Pressable>
             );
           },
@@ -192,7 +192,7 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
       </View>
 
       <View style={styles.sizeRow}>
-        <View style={styles.emojiSizePreview}><DrawingEmojiIcon emoji={emojiBrush.emoji} size={32} /></View>
+        <View style={styles.emojiSizePreview}><EmojiArtworkIcon emoji={emojiBrush.emoji} size={32} required /></View>
         <CreatorSlider
           value={emojiBrush.size}
           min={EMOJI_MIN_SIZE}

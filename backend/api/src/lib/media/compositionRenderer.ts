@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { renderAuthoredText } from './creatorTextRenderer.js';
+import { findCreatorEmojiArtwork } from './creatorEmojiArtwork.js';
 import { renderDrawingLayer } from './drawingRenderer.js';
 import { svgSolidColor } from './svgSolidColor.js';
 import { logger } from '../logger.js';
@@ -1441,6 +1442,25 @@ function stickerText(
   return `<text ${attrs}>${escapeXml(content)}</text>`;
 }
 
+/**
+ * An authored emoji as the licensed artwork the composer paints and the device
+ * composites: the same file out of the pinned catalog, scaled to `size` and
+ * centred on `centerY` at `x`, the way `drawingRenderer.ts` places a stamp and
+ * `stickerCardRenderer.ts` draws a card header. Null means the catalog holds no
+ * artwork for that glyph - an imported document, an older client - which is the
+ * only case a card may paint with a typed glyph, as the composer does; a device
+ * that owns no colour-emoji face refuses the layer outright.
+ */
+function stickerEmojiArtwork(emoji: string, x: number, centerY: number, size: number): string | null {
+  const artwork = findCreatorEmojiArtwork(emoji);
+  if (!artwork) return null;
+  const fit = size / Math.max(artwork.width, artwork.height);
+  const width = artwork.width * fit;
+  const height = artwork.height * fit;
+  return artwork.svg.replace('<svg ',
+    `<svg x="${x.toFixed(2)}" y="${(centerY - height / 2).toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" `);
+}
+
 /** Rough latin glyph advance for centring sticker text groups. */
 function approxTextWidth(s: string, size: number): number {
   return s.length * size * 0.58;
@@ -1840,9 +1860,12 @@ export function buildStickerLayerSvg(
       let y = Math.max(0, (layerH - contentH) / 2);
       const parts: string[] = [pill(STICKER_SURFACE)];
 
-      // Header row: emoji + question (QuizLayerContent).
+      // Header row: emoji + question (QuizLayerContent). The emoji is drawn as
+      // the artwork both surfaces use, centred on the row the way the composer
+      // centres it, so the frame carries the same glyph the author picked.
       const headCy = y + qRowH / 2;
-      parts.push(stickerText(pad, headCy + emojiSize * 0.35, emojiSize, STICKER_TEXT, emoji));
+      const headArtwork = stickerEmojiArtwork(emoji, pad, headCy, emojiSize);
+      parts.push(headArtwork ?? stickerText(pad, headCy + emojiSize * 0.35, emojiSize, STICKER_TEXT, emoji));
       parts.push(stickerText(pad + emojiSize + 8 * u, headCy + qSize * 0.35, qSize, STICKER_TEXT, question, { weight: 600 }));
       y += qRowH + headGap;
 
@@ -2038,7 +2061,8 @@ export function buildStickerLayerSvg(
       const trackW = Math.max(20 * u, layerW - trackX - pad - endW);
       const trackH = 6 * u;
       const thumbR = 7 * u;
-      parts.push(stickerText(emojiX, rowCy + emojiSize * 0.35, emojiSize, STICKER_TEXT, emoji));
+      const emojiArtwork = stickerEmojiArtwork(emoji, emojiX, rowCy, emojiSize);
+      parts.push(emojiArtwork ?? stickerText(emojiX, rowCy + emojiSize * 0.35, emojiSize, STICKER_TEXT, emoji));
       parts.push(`<rect x="${trackX.toFixed(2)}" y="${(rowCy - trackH / 2).toFixed(2)}" width="${trackW.toFixed(2)}" height="${trackH.toFixed(2)}" rx="${(trackH / 2).toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
       // The canvas renders the fill at the rest position (50%).
       parts.push(`<rect x="${trackX.toFixed(2)}" y="${(rowCy - trackH / 2).toFixed(2)}" width="${(trackW / 2).toFixed(2)}" height="${trackH.toFixed(2)}" rx="${(trackH / 2).toFixed(2)}" fill="${sliderColor}"/>`);

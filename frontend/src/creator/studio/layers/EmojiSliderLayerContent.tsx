@@ -4,6 +4,7 @@ import { Radius, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
+import { EmojiArtworkIcon } from '../../shared/emojiArtworkIcon';
 import { createOverlayStyles } from './layerContentShared';
 
 export function EmojiSliderLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'emojiSlider' }> }) {
@@ -15,7 +16,7 @@ export function EmojiSliderLayerContent({ layer }: { layer: Extract<CreatorLayer
     accessibilityHint="Viewers drag the slider to respond when published" accessibilityRole="adjustable">
       <Text style={[o.overlayBodySemibold, { marginBottom: Space.smMd, textAlign: 'center' }]}>{payload.question}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.smMd }}>
-        <Text style={{ fontSize: TypographyV2.display.size }}>{payload.emoji}</Text>
+        <EmojiArtworkIcon emoji={payload.emoji} size={TypographyV2.display.size} />
         <View style={o.overlayTrack}>
           <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '50%', borderRadius: Radius.full, backgroundColor: payload.sliderColor }} />
           <View style={[o.overlayThumb, { borderColor: payload.sliderColor }]} />

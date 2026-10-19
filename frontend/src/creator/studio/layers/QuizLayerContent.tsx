@@ -5,6 +5,7 @@ import { IconGrammar, Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorLayer } from '../../core/projectStore/composition';
+import { EmojiArtworkIcon } from '../../shared/emojiArtworkIcon';
 import { createOverlayStyles } from './layerContentShared';
 
 export function QuizLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'quiz' }> }) {
@@ -15,7 +16,7 @@ export function QuizLayerContent({ layer }: { layer: Extract<CreatorLayer, { typ
     <View style={[o.overlayPill, { gap: Space.smMd, minWidth: 180 }]} accessibilityLabel={`Quiz, ${payload.emoji} ${payload.question}`}
     accessibilityHint="Viewers answer this quiz when published" accessibilityRole="summary">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.sm }}>
-        <Text style={{ fontSize: TypographyV2.sectionTitle.size }}>{payload.emoji}</Text>
+        <EmojiArtworkIcon emoji={payload.emoji} size={TypographyV2.sectionTitle.size} />
         <Text style={[o.overlayBody, { fontFamily: TypographyV2.sectionTitle.fontFamily, flex: 1 }]}>{payload.question}</Text>
       </View>
       <View style={{ gap: Space.sm }}>

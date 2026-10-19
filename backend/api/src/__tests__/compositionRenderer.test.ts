@@ -1656,6 +1656,26 @@ describe('buildStickerLayerSvg — quiz sticker', () => {
     expect(svg).toContain('#4BB377');
     expect(svg).toContain('<polyline'); // the check mark inside the badge
     expect(svg).toContain('<circle'); // the success badge disc
+    // The emoji is composed as the licensed artwork the composer paints and the
+    // device composites, at the card's own 16-unit size (u = 3 at 540 wide):
+    // positioned, scaled from its 36-unit view box, and carrying its own fills -
+    // never a character this server's font may or may not hold.
+    expect(svg).toContain('<svg x="24.00" y="');
+    expect(svg).toContain('viewBox="0 0 36 36"');
+    expect(svg).toContain('fill="#DD2E44"');
+    expect(svg).not.toContain('🎯');
+  });
+
+  it('paints a glyph the catalog does not hold with the typed fallback instead', () => {
+    // A payload can carry an emoji no sheet offers any more - an imported
+    // document, an older client. The frame still publishes, and it says which
+    // way the emoji was drawn: a text node, exactly as the composer draws it.
+    const svg = stickerSvg('quiz', {
+      question: 'Capital of France?', emoji: '🐦',
+      options: [{ id: 'a', label: 'Paris' }], correctOptionId: 'a',
+    });
+    expect(svg).toContain('🐦');
+    expect(svg).not.toContain('viewBox="0 0 36 36"');
   });
 });
 
@@ -1720,7 +1740,9 @@ describe('buildStickerLayerSvg — remaining sticker chrome', () => {
   it('renders the emoji slider track, fill and thumb', () => {
     const svg = stickerSvg('emojiSlider', { question: 'Rate it', emoji: '😍', sliderColor: '#C9A46A' });
     expect(svg).toContain('Rate it');
-    expect(svg).toContain('😍');
+    expect(svg).not.toContain('😍');
+    expect(svg).toContain('<svg x="24.00" y="202.95" width="96.00" height="96.00"');
+    expect(svg).toContain('fill="#FFCC4D"'); // the artwork's own face fill, not a font glyph
     expect(svg).toContain('fill="#C9A46A"'); // slider fill + thumb ring
     expect(svg).toContain('<circle'); // thumb
   });
