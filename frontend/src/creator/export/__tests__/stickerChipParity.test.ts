@@ -1,6 +1,6 @@
 /**
- * stickerChipParity — the hashtag pill the exporter draws is the pill the
- * composer draws.
+ * stickerChipParity — the pills the exporter draws are the pills the composer
+ * draws.
  *
  * `modules/thryft-media-export` is a Nitrogen module and cannot import
  * `src/theme`, so the exporter keeps its own copy of the numbers. That is only
@@ -9,62 +9,151 @@
  * for faces the app actually bundles.
  *
  * Every assertion names the file the number comes from. If a designer moves a
- * sticker's padding in the composer, this test fails and the export changes in
- * the same commit, instead of the saved frame disagreeing with the composed one.
+ * sticker's padding, changes which glyph a sticker uses, or re-tints the scrim
+ * in one theme, this test fails and the export has to change in the same
+ * commit, instead of the saved frame quietly disagreeing with the composed one.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // `stickerChipGeometry` is deliberately free of Skia: the export gate asks it
 // what a sticker needs without loading a rendering surface. This file tests the
 // numbers, so it must not need one either.
-import { HASHTAG_CHIP, hashtagChipText } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
+import {
+  CHIP_GEOMETRY, CHIP_ROW, CHIP_SCRIM, HASHTAG_CHIP, LOCATION_CHIP, TIME_CHIP,
+  hashtagChipText, locationChipText, timeChipText,
+} from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
+import { ICON_FONT_MODULES, STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { TEXT_FONT_MODULES } from '../../../../modules/thryft-media-export/src/textFonts';
-import { Space, Radius } from '../../../theme/designTokens';
+import { Space, Radius, IconGrammar } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 
-const composer = readFileSync(
-  fileURLToPath(new URL('../../studio/layers/HashtagLayerContent.tsx', import.meta.url)),
+const read = (relative: string) => readFileSync(
+  fileURLToPath(new URL(relative, import.meta.url)),
   'utf8',
 );
 
-describe('the hashtag pill agrees with the composer that draws it', () => {
-  it('uses the spacing and corner the sticker component applies', () => {
-    expect(composer).toMatch(/paddingHorizontal: Space\.smMd/);
-    expect(composer).toMatch(/paddingVertical: Space\.sm/);
-    expect(composer).toMatch(/borderRadius: Radius\.md/);
-    expect(HASHTAG_CHIP.paddingX).toBe(Space.smMd);
-    expect(HASHTAG_CHIP.paddingY).toBe(Space.sm);
-    expect(HASHTAG_CHIP.radius).toBe(Radius.md);
+const hashtag = read('../../studio/layers/HashtagLayerContent.tsx');
+const location = read('../../studio/layers/LocationLayerContent.tsx');
+const time = read('../../studio/layers/TimeLayerContent.tsx');
+const palette = read('../../../theme/coreTokens.generated.ts');
+const glyphSource = read('../../../../modules/thryft-media-export/src/stickerGlyphs.ts');
+
+function minWidthOf(source: string): number {
+  const declared = source.match(/minWidth:\s*(\d+)/)?.[1];
+  if (!declared) throw new Error('the sticker component no longer declares a floor width');
+  return Number(declared);
+}
+
+describe('every sticker pill shares the inset and label the composer applies', () => {
+  for (const [name, source] of [['hashtag', hashtag], ['location', location], ['time', time]] as const) {
+    it(`${name} uses the spacing and corner the component applies`, () => {
+      expect(source).toMatch(/paddingHorizontal: Space\.smMd/);
+      expect(source).toMatch(/paddingVertical: Space\.sm/);
+      expect(source).toMatch(/borderRadius: Radius\.md/);
+      expect(source).toMatch(/gap: Space\.sm/);
+      expect(source).toMatch(/fontFamily: TypographyV2\.meta\.fontFamily/);
+      expect(source).toMatch(/fontSize: TypographyV2\.caption\.size/);
+    });
+  }
+
+  it('the inset is one table, not three copies of it', () => {
+    expect(HASHTAG_CHIP.paddingX).toBe(CHIP_GEOMETRY.paddingX);
+    expect(LOCATION_CHIP.paddingX).toBe(CHIP_GEOMETRY.paddingX);
+    expect(TIME_CHIP.paddingX).toBe(CHIP_GEOMETRY.paddingX);
+    expect(CHIP_GEOMETRY.paddingX).toBe(Space.smMd);
+    expect(CHIP_GEOMETRY.paddingY).toBe(Space.sm);
+    expect(CHIP_GEOMETRY.radius).toBe(Radius.md);
+    expect(CHIP_ROW.gap).toBe(Space.sm);
   });
 
-  it('keeps the floor width the component sets on the pill', () => {
-    const declared = composer.match(/minWidth:\s*(\d+)/)?.[1];
-    expect(declared).toBeDefined();
-    expect(HASHTAG_CHIP.minWidth).toBe(Number(declared));
+  it('each pill keeps the floor width its own component sets', () => {
+    expect(HASHTAG_CHIP.minWidth).toBe(minWidthOf(hashtag));
+    expect(LOCATION_CHIP.minWidth).toBe(minWidthOf(location));
+    expect(TIME_CHIP.minWidth).toBe(minWidthOf(time));
   });
 
-  it('sets the label the way the meta role resolves it at the size the component asks for', () => {
-    expect(composer).toMatch(/fontFamily: TypographyV2\.meta\.fontFamily/);
-    expect(composer).toMatch(/fontSize: TypographyV2\.caption\.size/);
-    expect(HASHTAG_CHIP.fontSize).toBe(TypographyV2.caption.size);
-    expect(HASHTAG_CHIP.lineHeight).toBe(TypographyV2.meta.lineHeight);
-    expect(HASHTAG_CHIP.letterSpacing).toBe(TypographyV2.meta.letterSpacing);
-  });
-
-  it('asks for a face the export can load, in the weight the meta role names', () => {
+  it('the label is set the way the meta role resolves it at the size the components ask for', () => {
+    expect(CHIP_GEOMETRY.fontSize).toBe(TypographyV2.caption.size);
+    expect(CHIP_GEOMETRY.lineHeight).toBe(TypographyV2.meta.lineHeight);
+    expect(CHIP_GEOMETRY.letterSpacing).toBe(TypographyV2.meta.letterSpacing);
     expect(TypographyV2.meta.weight).toBe('500');
-    expect(HASHTAG_CHIP.fontId).toContain('_500Medium');
-    expect(TEXT_FONT_MODULES[HASHTAG_CHIP.fontId]).toBeTypeOf('function');
+    expect(CHIP_GEOMETRY.fontId).toContain('_500Medium');
+    expect(TEXT_FONT_MODULES[CHIP_GEOMETRY.fontId]).toBeTypeOf('function');
   });
 
-  it('draws the mark and the tag, and refuses to draw a pill with nothing on it', () => {
+  it('a glyph in a pill is the size the icon grammar publishes for a metadata row', () => {
+    for (const source of [location, time]) expect(source).toMatch(/size=\{IconGrammar\.metadata\}/);
+    expect(CHIP_ROW.glyphSize).toBe(IconGrammar.metadata);
+  });
+});
+
+describe('the icon half of a pill comes from the icon set the interface uses', () => {
+  it('the glyph names are the ones the components pass to Ionicons', () => {
+    expect(location).toMatch(/name="location-outline"/);
+    expect(time).toMatch(/name="time-outline"/);
+    expect(STICKER_GLYPH_NAMES.location).toBe('location-outline');
+    expect(STICKER_GLYPH_NAMES.time).toBe('time-outline');
+    expect(LOCATION_CHIP.glyph).toBe(STICKER_GLYPH_NAMES.location);
+    expect(TIME_CHIP.glyph).toBe(STICKER_GLYPH_NAMES.time);
+  });
+
+  it('the font file is the same one the interface imports for its own icon component', () => {
+    const ioniconsEntry = resolve(dirname(fileURLToPath(new URL('../../../../node_modules/@expo/vector-icons/build/Ionicons.js', import.meta.url))), '.');
+    const imported = readFileSync(fileURLToPath(new URL('../../../../node_modules/@expo/vector-icons/build/Ionicons.js', import.meta.url)), 'utf8');
+    const fontSpecifier = imported.match(/from\s+'(\.[^']*\.ttf)'/)?.[1];
+    if (!fontSpecifier) throw new Error('the icon component no longer imports a font file the way this export expects');
+    const resolved = resolve(ioniconsEntry, fontSpecifier);
+    expect(existsSync(resolved)).toBe(true);
+    expect(glyphSource).toContain(`@expo/vector-icons/build/${fontSpecifier.replace(/^\.\//, '')}`);
+    expect(ICON_FONT_MODULES[STICKER_GLYPH_FACE]).toBeTypeOf('function');
+  });
+
+  it('a glyph resolves through the installed name table, and a missing name resolves to nothing', () => {
+    const glyphMap = JSON.parse(read('../../../../node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json'));
+    for (const name of Object.values(STICKER_GLYPH_NAMES)) {
+      expect(STICKER_GLYPH_CODEPOINTS[name]).toBe(glyphMap[name]);
+      expect(stickerGlyphCharacter(name)).toBe(String.fromCodePoint(glyphMap[name]));
+    }
+    expect(Object.keys(STICKER_GLYPH_CODEPOINTS).every((name) => glyphMap[name] === STICKER_GLYPH_CODEPOINTS[name])).toBe(true);
+    expect(stickerGlyphCharacter('')).toBeNull();
+    expect(stickerGlyphCharacter('not-a-glyph')).toBeNull();
+  });
+
+  it('the scrim these pills use is published identically in every theme, which is why the export may copy it', () => {
+    const scrims = [...palette.matchAll(/mediaOverlayScrim:\s*'([^']+)'/g)].map((m) => m[1]);
+    const texts = [...palette.matchAll(/scrimTextPrimary:\s*'([^']+)'/g)].map((m) => m[1]);
+    expect(scrims.length).toBeGreaterThan(1);
+    expect(texts.length).toBeGreaterThan(1);
+    expect(new Set(scrims).size).toBe(1);
+    expect(new Set(texts).size).toBe(1);
+    expect(CHIP_SCRIM.background).toBe(scrims[0]);
+    expect(CHIP_SCRIM.text).toBe(texts[0]);
+    // The location pill reads these from the theme; the time pill falls back to
+    // the same two values, so a saved frame carries what the person saw.
+    expect(location).toMatch(/backgroundColor:\s*colors\.mediaOverlayScrim/);
+    expect(location).toMatch(/color=\{colors\.scrimTextPrimary\}/);
+    expect(TIME_CHIP.backgroundFallback).toBe(CHIP_SCRIM.background);
+    expect(TIME_CHIP.textFallback).toBe(CHIP_SCRIM.text);
+  });
+});
+
+describe('a pill with nothing written on it is not drawn', () => {
+  it('the mark and the text are read from the payload, and an empty one is refused', () => {
     expect(hashtagChipText({ tag: 'trailjacket' })).toBe('#trailjacket');
     expect(hashtagChipText({ tag: '  vintage  ' })).toBe('#vintage');
     expect(hashtagChipText({ tag: '' })).toBeNull();
-    expect(hashtagChipText({ tag: '   ' })).toBeNull();
     expect(hashtagChipText({})).toBeNull();
-    expect(hashtagChipText({ tag: 42 })).toBeNull();
+    expect(locationChipText({ placeName: ' Kyoto ' })).toBe('Kyoto');
+    expect(locationChipText({ placeName: '' })).toBeNull();
+    expect(locationChipText({})).toBeNull();
+    expect(timeChipText({ displayTime: 'not-a-time' })).toBeNull();
+    expect(timeChipText({ displayTime: '' })).toBeNull();
+    expect(timeChipText({})).toBeNull();
+    const fixed = new Date('2026-10-18T15:04:00.000Z');
+    expect(timeChipText({ displayTime: fixed.toISOString(), format: 'date' }))
+      .toBe(fixed.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
   });
 });

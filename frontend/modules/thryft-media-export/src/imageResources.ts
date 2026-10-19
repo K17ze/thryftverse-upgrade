@@ -1,5 +1,5 @@
 import { getDrawingEmojiArtwork } from './drawingEmojiArtwork';
-import { hashtagChipText } from './stickerChipGeometry';
+import { hashtagChipText, locationChipText, timeChipText } from './stickerChipGeometry';
 
 export interface ImageResourceLayer {
   id: string;
@@ -34,6 +34,11 @@ export function unsupportedStaticLayers(layers: ImageResourceLayer[]): ImageReso
     // which this renderer can draw; what it cannot draw is a pill with
     // nothing written on it, so that is what is refused.
     if (layer.type === 'hashtag') return hashtagChipText(layer.payload) === null;
+    if (layer.type === 'location') return locationChipText(layer.payload) === null;
+    // A clock with an unparseable time is not a clock: the preview would
+    // print the words "Invalid Date" and the server substitutes its own
+    // string. The export declines it and says which kind it refused.
+    if (layer.type === 'time') return timeChipText(layer.payload) === null;
     return !(['media', 'text', 'decorative', 'draw'].includes(layer.type)
       && (layer.type !== 'media' || layer.payload.mediaType !== 'video'));
   });

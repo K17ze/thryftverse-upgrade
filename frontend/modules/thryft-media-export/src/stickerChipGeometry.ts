@@ -17,43 +17,123 @@
  * `textFaceParityContract.test.ts` follows for fonts.
  */
 
-/** A layer payload, read for the one field a hashtag pill is built from. The
- * index signature is there because that is what a document payload is. */
+/** A layer payload, read for the fields a pill is built from. The index
+ * signature is there because that is what a document payload is. */
 export interface ChipTextPayload {
   tag?: unknown;
+  placeName?: unknown;
+  displayTime?: unknown;
+  format?: unknown;
   [key: string]: unknown;
 }
 
 /**
- * The hashtag pill, as the composer draws it.
- *
- * - padding 12/8, corner 8, minimum width 80 — `Space.smMd`, `Space.sm` and
- *   `Radius.md` (`src/theme/designTokens.ts:50,52,91`) as applied by
- *   `creator/studio/layers/HashtagLayerContent.tsx:15-19`, which also sets
- *   `minWidth: 80` on the pill.
- * - 12px on a 16 line box, tracked 0.15, in the medium face — the layer asks
- *   for `TypographyV2.meta.fontFamily` (`FontFamily.medium`) at
- *   `TypographyV2.caption.size`; `src/theme/typography.v2.ts:184-208` resolves
- *   those to size 12, line height 16, weight 500, tracking 0.15, and
- *   `HashtagLayerContent.tsx:20` is the mixed request.
- * - the label is the literal `#` followed by the tag — `HashtagLayerContent.tsx:21`.
- *   There is no icon in this sticker, which is why it can be exported at all:
- *   `location`, `time`, `link` and `weather` put an Ionicons glyph in the same
- *   row, and this module has no path data for one.
+ * The frame every sticker pill shares. One table, because the composer applies
+ * the same inset and the same label role to all of them: `paddingHorizontal:
+ * Space.smMd`, `paddingVertical: Space.sm`, `borderRadius: Radius.md` and the
+ * label at `TypographyV2.meta.fontFamily` / `TypographyV2.caption.size` appear
+ * in `HashtagLayerContent.tsx:15-20`, `LocationLayerContent.tsx:18-25` and
+ * `TimeLayerContent.tsx:24-31`. The numbers behind those names are
+ * `designTokens.ts:50,52,91` (12 / 8 / 8) and `typography.v2.ts:184-208`
+ * (12px on a 16 line box, tracked 0.15, weight 500).
  */
-export const HASHTAG_CHIP = {
+export const CHIP_GEOMETRY = {
   paddingX: 12,
   paddingY: 8,
   radius: 8,
-  minWidth: 80,
   fontId: 'Inter_500Medium',
   fontSize: 12,
   lineHeight: 16,
   letterSpacing: 0.15,
 } as const;
 
+/**
+ * The gap and glyph size a row inside a pill uses. `gap: Space.sm` is written
+ * by all three components (`HashtagLayerContent.tsx:14`,
+ * `LocationLayerContent.tsx:17`, `TimeLayerContent.tsx:23`); the glyph is
+ * `IconGrammar.metadata` (`designTokens.ts:669` → `IconSize.sm`, `iconTokens.ts`
+ * "16pt — compact chip icons"), which is the size `LocationLayerContent.tsx:23`
+ * and `TimeLayerContent.tsx:29` pass to Ionicons.
+ */
+export const CHIP_ROW = {
+  gap: 8,
+  glyphSize: 16,
+} as const;
+
+/**
+ * The scrim these pills sit on and the text on top of it. The composer reads
+ * them from the theme (`LocationLayerContent.tsx:21-23`), and the published
+ * palette gives the same values in both themes — `coreTokens.generated.ts:54,59`
+ * and `:104,109` both publish `scrimTextPrimary: '#FFFFFF'` and
+ * `mediaOverlayScrim: 'rgba(0,0,0,0.6)'` — so a saved frame carries what the
+ * person saw regardless of which theme they are in.
+ */
+export const CHIP_SCRIM = {
+  background: 'rgba(0,0,0,0.6)',
+  text: '#FFFFFF',
+} as const;
+
+/** The hashtag pill: a mark and a tag, coloured by the payload.
+ * `backgroundColor` and `textColor` are required by
+ * `composition/layers.ts:324-328` with defaults `#C9A46A` and `#ffffff`, and
+ * the label is `#${payload.tag}` (`HashtagLayerContent.tsx:21`).
+ * `minWidth: 80` is `HashtagLayerContent.tsx:19`. */
+export const HASHTAG_CHIP = {
+  ...CHIP_GEOMETRY,
+  minWidth: 80,
+} as const;
+
+/** The location pill: a pin and a place name on the published scrim
+ * (`LocationLayerContent.tsx:21-26`), `minWidth: 100` from `:22`. */
+export const LOCATION_CHIP = {
+  ...CHIP_GEOMETRY,
+  ...CHIP_ROW,
+  minWidth: 100,
+  glyph: 'location-outline',
+} as const;
+
+/** The time pill: a clock and a formatted time, on the payload's own colours
+ * with the published scrim behind them (`TimeLayerContent.tsx:27-31`),
+ * `minWidth: 80` from `:28`. */
+export const TIME_CHIP = {
+  ...CHIP_GEOMETRY,
+  ...CHIP_ROW,
+  minWidth: 80,
+  glyph: 'time-outline',
+  backgroundFallback: CHIP_SCRIM.background,
+  textFallback: CHIP_SCRIM.text,
+} as const;
+
 /** The text a hashtag pill carries, or null when it carries nothing at all. */
 export function hashtagChipText(payload: ChipTextPayload): string | null {
   const tag = typeof payload.tag === 'string' ? payload.tag.trim() : '';
   return tag.length > 0 ? `#${tag}` : null;
+}
+
+/** The place a location pill names. */
+export function locationChipText(payload: ChipTextPayload): string | null {
+  const place = typeof payload.placeName === 'string' ? payload.placeName.trim() : '';
+  return place.length > 0 ? place : null;
+}
+
+/**
+ * The time a time pill shows.
+ *
+ * The same three calls `TimeLayerContent.tsx:13-18` makes, with the same
+ * options, on the same engine the preview runs on — a clock drawn from a
+ * different formatter would be a different sticker. An unparseable
+ * `displayTime` is refused rather than drawn as the word "Invalid Date" the
+ * preview would print.
+ */
+export function timeChipText(payload: ChipTextPayload): string | null {
+  if (typeof payload.displayTime !== 'string' || payload.displayTime.trim() === '') return null;
+  const date = new Date(payload.displayTime);
+  if (Number.isNaN(date.getTime())) return null;
+  const format = payload.format === 'date' || payload.format === 'datetime' ? payload.format : 'time';
+  const text = format === 'time'
+    ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    : format === 'date'
+      ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+      : date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return text.length > 0 ? text : null;
 }

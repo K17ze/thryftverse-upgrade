@@ -1,0 +1,60 @@
+/**
+ * Sticker glyphs — the icon half of a poster pill.
+ *
+ * `location` and `time` are laid out as an icon beside a line of text. Until
+ * now the on-device image export could draw the text and the pill and had to
+ * refuse the whole object, because this module had no way to reach an icon. It
+ * does not need its own icon set: the composer draws these stickers with
+ * Ionicons (`creator/studio/layers/LocationLayerContent.tsx:23`,
+ * `TimeLayerContent.tsx:29`), and the package that renders them ships the font
+ * file and the table turning a glyph name into a code point.
+ *
+ * The code points below are copied from that table
+ * (`@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Ionicons.json`)
+ * rather than imported across the package boundary, and
+ * `creator/export/__tests__/stickerChipParity.test.ts` asserts they still match
+ * the installed table and the names the components pass to `<Ionicons name>`:
+ * the same arrangement `textTypography.ts` uses for metrics and
+ * `textFaceParityContract.test.ts` uses for fonts, because a Nitrogen module
+ * resolves app packages differently from the app itself.
+ *
+ * The rule `textFaces.ts` states for typefaces applies here too: a glyph may be
+ * requested only if the file that contains it is bundled. A missing glyph is a
+ * refusal, never a substitute.
+ */
+
+/** The icon face, resolved the way `textFonts.ts` resolves a typeface: a
+ * require the bundler turns into an asset the renderer can load. The path is
+ * the one `@expo/vector-icons/build/Ionicons.js` imports for the `Ionicons`
+ * component the interface draws these stickers with, so it is the same file. */
+export const ICON_FONT_MODULES: Record<string, () => number> = {
+  Ionicons: () => require('@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/Ionicons.ttf'),
+};
+
+export const STICKER_GLYPH_FACE = 'Ionicons';
+
+/**
+ * The single glyph each sticker kind draws, by the name the composer uses.
+ * Values are the installed Ionicons table: `location-outline` 62405 (0xF3C5),
+ * `time-outline` 62942 (0xF5DE). A name that is not here is not drawn.
+ */
+export const STICKER_GLYPH_NAMES = {
+  location: 'location-outline',
+  time: 'time-outline',
+} as const;
+
+export const STICKER_GLYPH_CODEPOINTS: Readonly<Record<string, number>> = {
+  'location-outline': 0xF3C5,
+  'time-outline': 0xF5DE,
+};
+
+/**
+ * The character a glyph name resolves to, or null when this export has no such
+ * glyph. A null means the sticker is refused rather than drawn with an empty
+ * box or a mark that looks close.
+ */
+export function stickerGlyphCharacter(name: string): string | null {
+  const codePoint = STICKER_GLYPH_CODEPOINTS[name];
+  if (typeof codePoint !== 'number' || !Number.isInteger(codePoint) || codePoint < 0x100 || codePoint > 0x10FFFF) return null;
+  return String.fromCodePoint(codePoint);
+}

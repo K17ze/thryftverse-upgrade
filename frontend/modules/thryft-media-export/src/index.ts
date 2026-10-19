@@ -34,8 +34,9 @@ import type { DrawingStroke } from './drawingGeometry';
 import { loadDrawingEmojiResources } from './drawingEmojiResources';
 import { TEXT_FONT_MODULES } from './textFonts';
 import { resolveTextTypography } from './textTypography';
-import { drawHashtagLayer } from './stickerChipRenderer';
-import { HASHTAG_CHIP } from './stickerChipGeometry';
+import { drawHashtagLayer, drawLocationLayer, drawTimeLayer } from './stickerChipRenderer';
+import { CHIP_GEOMETRY } from './stickerChipGeometry';
+import { ICON_FONT_MODULES, STICKER_GLYPH_FACE } from './stickerGlyphs';
 import { writeImageArtifact } from './writeImageArtifact';
 import type {
   ExportIntentRequest,
@@ -799,13 +800,18 @@ async function loadTextStyleTypefaces(
       .filter((l) => l.type === 'text' && !l.hidden && l.opacity > 0 && (l.payload.opacity ?? 1) > 0)
       .map((l) => resolveTextTypography(l.payload, 360).fontId),
   );
-  // The hashtag pill is set in the medium face, which is what the `meta`
-  // role the composer uses for it resolves to. A face has to be loaded
-  // before anything is drawn in it, a sticker no less than a caption.
-  if (layers.some((l) => l.type === 'hashtag' && !l.hidden && l.opacity > 0)) stylesNeeded.add(HASHTAG_CHIP.fontId);
+  /* Every sticker pill is set in the medium face — that is what the
+   * `meta` role the composer uses for them resolves to — and the pills
+   * that carry an icon need the icon face the interface itself draws
+   * with. A face has to be loaded before anything is drawn in it. */
+  const chipLayers = layers.filter((l) => (l.type === 'hashtag' || l.type === 'location' || l.type === 'time') && !l.hidden && l.opacity > 0);
+  if (chipLayers.length > 0) {
+    stylesNeeded.add(CHIP_GEOMETRY.fontId);
+    if (chipLayers.some((l) => l.type === 'location' || l.type === 'time')) stylesNeeded.add(STICKER_GLYPH_FACE);
+  }
   try {
     for (const style of stylesNeeded) {
-      const loadModule = TEXT_FONT_MODULES[style];
+      const loadModule = TEXT_FONT_MODULES[style] ?? ICON_FONT_MODULES[style];
       if (!loadModule) throw new Error('The selected text style is unavailable for export.');
       const mod = loadModule();
       const uri = RNImage.resolveAssetSource(mod)?.uri;
@@ -1074,6 +1080,12 @@ export async function jsExportImage(
           // A sticker the person placed is either drawn or the export
           // refuses before it starts; it is never dropped from the frame.
           drawHashtagLayer(canvas, layer, canvasW, canvasH, typefaces);
+          break;
+        case 'location':
+          drawLocationLayer(canvas, layer, canvasW, canvasH, typefaces);
+          break;
+        case 'time':
+          drawTimeLayer(canvas, layer, canvasW, canvasH, typefaces);
           break;
         // The layer gate in `imageResources.ts` refuses anything this switch
         // cannot draw, so arriving here means the two tables disagree about
