@@ -157,7 +157,9 @@ describe('the icon face is loaded only when a pill needs one', () => {
     const glyph = state.styles.find((s) => s.fontFamilies?.[0] === STICKER_GLYPH_FACE);
     const label = state.styles.find((s) => s.fontFamilies?.[0] === CHIP_GEOMETRY.fontId);
     expect(glyph?.letterSpacing).toBe(0);
-    expect(label?.letterSpacing).toBe(CHIP_GEOMETRY.letterSpacing * UNIT);
+    // The label carries no tracking either: `LocationLayerContent.tsx:24` and `TimeLayerContent.tsx:30`
+    // name a family and a size and no letter spacing, so the export draws the words the same way.
+    expect(label?.letterSpacing).toBe(0);
     expect(label?.heightMultiplier).toBeCloseTo(CHIP_GEOMETRY.lineHeight / CHIP_GEOMETRY.fontSize, 6);
   });
 

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { Space, Radius, Stroke, IconGrammar, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { CORE_TOKENS } from '../../../theme/coreTokens.generated';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, QUESTION_CARD, VOTE_CARD, META_TEXT_TRACKING } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, META_TEXT_TRACKING } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 import { STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { STICKER_INKS, stickerInkFor } from '../../surfaces/pickers/stickerInk';
@@ -37,6 +37,9 @@ const faces = read('../../../../modules/thryft-media-export/src/textFaces.ts');
 const fontModules = read('../../../../modules/thryft-media-export/src/textFonts.ts');
 const deviceCards = read('../../../../modules/thryft-media-export/src/stickerCardRenderer.ts');
 const deviceChips = read('../../../../modules/thryft-media-export/src/stickerChipRenderer.ts');
+const weatherSrc = read('../../studio/layers/WeatherLayerContent.tsx');
+const musicSrc = read('../../studio/layers/MusicLayerContent.tsx');
+const lookSrc = read('../../studio/layers/LookLayerContent.tsx');
 
 /**
  * Contrast measured with the same WCAG maths the production rule uses
@@ -607,6 +610,46 @@ describe('the slider row is the one the component composes', () => {
     expect(server).toContain('{ weight: 700, spacing: 0 }');
     expect(server).not.toContain('const qH = qSize * 1.45');   // no invented line box for a wrapped heading
     expect(server).not.toContain('approxTextWidth(endLabel');  // no estimate for a fixed child of a flexing row
+  });
+});
+
+  /* Letter spacing is a declared property of a text style, not something a renderer supplies on the
+   * style's behalf. The components in this lane draw their text two different ways, and the export
+   * has to tell them apart. `WeatherLayerContent.tsx:25,29` and `MusicLayerContent.tsx:56,60` write a
+   * plain object - a family, a size, a colour, an opacity - and name no letter spacing; the app draws
+   * those words with none, because React Native holds `letterSpacing` as `Float.NaN` until a style
+   * names one (`TextAttributeProps.kt:81`) and installs a `CustomLetterSpacingSpan` only for a number
+   * (`TextLayoutManager.kt:292-294`). The apps in `.flagship/references` draw the same line: Coinbase's
+   * copy of the library declares the property's default as `0.0f`
+   * (`@Rf.a(defaultFloat = 0.0f, name = "letterSpacing")` on `ReactTextViewManager.setLetterSpacing`),
+   * Instagram resets the field to `0.0f` when it recycles a text view (`X/C00960XQx.java:38`,
+   * `C0nGK.java:858`), eBay builds a navigation label by copying a design-system `TextStyle` and naming
+   * only the fields it wants (`NavigationRailKt.java:284`), and Snapchat writes the tracking its caption
+   * style carries only when it differs from what the view already has, treating a null one as `0.0f`
+   * (`CaptionCarouselTextView.a` and `defpackage/j5l.java:471`, read out of `snapchat-base.apk`).
+   * The other half is the opposite case: a component that *applies* a role applies it whole. */
+describe('a line built from named fields is drawn untracked; a role applied is applied whole', () => {
+  it('the weather and music lines carry only the fields their components name', () => {
+    for (const [name, source] of [['weather', weatherSrc], ['music', musicSrc]] as const) {
+      expect(source, `${name} no longer sets its text through a style object this test can read`)
+        .toMatch(/fontFamily: TypographyV2\.meta\.fontFamily,/);
+      expect(source, `${name} now names a letter spacing the export has to follow`).not.toMatch(/letterSpacing/);
+    }
+    expect(WEATHER_CARD.mainTracking).toBe(0);
+    expect(WEATHER_CARD.locationTracking).toBe(0);
+    expect(MUSIC_CARD.textTracking).toBe(0);
+    // The values above are what the drawing code is handed, not just what the table records.
+    for (const field of ['WEATHER_CARD.mainTracking', 'WEATHER_CARD.locationTracking', 'MUSIC_CARD.textTracking']) {
+      expect(deviceCards).toContain(field);
+    }
+  });
+
+  it('where a component applies a role, the role is applied with the tracking it carries', () => {
+    expect(lookSrc).toMatch(/overlayLabel/);
+    expect(LOOK_CARD.textTracking).toBe(TypographyV2.meta.letterSpacing);
+    expect(VOTE_CARD.optionTracking).toBe(TypographyV2.meta.letterSpacing);
+    expect(QUIZ_CARD.optionTracking).toBe(TypographyV2.caption.letterSpacing);
+    expect(QUESTION_CARD.promptTracking).toBe(TypographyV2.body.letterSpacing);
   });
 });
 

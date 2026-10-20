@@ -445,19 +445,34 @@ export function emojiSliderCardTexts(payload: CardTextPayload): {
   return { question, emoji, endLabel, sliderColor: authored || EMOJISLIDER_CARD.defaultSliderColor };
 }
 
-// The tracking each role below is drawn in is declared once, in `BODY_TEXT_TRACKING`,
-// `META_TEXT_TRACKING` and `CAPTION_TEXT_TRACKING`, above the first card that uses them.
+// The tracking a *role* carries is declared once, in `BODY_TEXT_TRACKING`,
+// `META_TEXT_TRACKING` and `CAPTION_TEXT_TRACKING`, above the first card that uses them, and each
+// card below names one of those three **only where its component applies that role** -
+// `layerContentShared.ts`'s `overlayLabel`, `overlayBody`, `overlayBodySemibold`, `overlayAccent`
+// or `overlayOptionText`. Where a component instead names individual fields on a plain style object
+// - the family and the size of a role, and nothing else - the tracking it declares is none, and the
+// card says `0`. React Native carries `letterSpacing` as `Float.NaN` until a style names it
+// (`node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/views/text/TextAttributeProps.kt:81`)
+// and installs a tracking span only for a number (`TextLayoutManager.kt:292-294`), and the copy of
+// that library shipped inside Coinbase declares the prop's default as `0.0f`
+// (`@Rf.a(defaultFloat = 0.0f, name = "letterSpacing")` on `ReactTextViewManager.setLetterSpacing`).
+// Snapchat applies the same distinction imperatively in its caption renderer - it reads the tracking
+// its caption style carries and writes it only when it differs from what the view already has
+// (`CaptionCarouselTextView.a`, read out of `snapchat-base.apk` through REA) - and treats a null one
+// as `0.0f` (`defpackage/j5l.java:471`). A label named from two fields is drawn from two fields.
 
 /**
  * The weather sticker composes itself, not through `createOverlayStyles`
- * (`WeatherLayerContent.tsx:13-31`): `paddingHorizontal: Space.md` and
+ * (`WeatherLayerContent.tsx:14-29`): `paddingHorizontal: Space.md` and
  * `paddingVertical: Space.smMd` instead of the `Space.sm` insets the other cards
  * take, `Radius.md` corners, **no border at all**, `minWidth: 120`, and a
  * background of `payload.backgroundColor` or `colors.mediaOverlayScrim`. The glyph
- * is at the price-list role's size and the two text lines are the meta face at
- * the caption and meta sizes, the second one composited at 70%.
+ * is at the price-list role's size and the two text lines name the meta face at
+ * the caption and meta sizes on a plain object, the second one composited at 70%.
+ * **No letter spacing is named on either line**, so this export applies none -
+ * the two fields the component names are the two fields the words are set with.
  *
- * Both lines carry `numberOfLines: 1` (`:24,28`), so this card is the one where
+ * Both lines carry `numberOfLines: 1` (`:25,29`), so this card is the one where
  * truncation is part of the shape: a long condition or a long place is ellipsised
  * inside the row, and the card does not grow to fit it. The published render makes the
  * same cut now: `stickerTextMetrics.ts` reads the advances of the font the API ships and
@@ -470,27 +485,27 @@ export function emojiSliderCardTexts(payload: CardTextPayload): {
  * the exporter being handed a theme value it has no need of.
  */
 export const WEATHER_CARD = {
-  paddingX: 16, // WeatherLayerContent.tsx:17 -> Space.md
-  paddingY: 12, // :18 -> Space.smMd
-  radius: 8, // :19 -> Radius.md
-  minWidth: 120, // :21
-  gap: 8, // :16 gap: Space.sm between the glyph and the text block
-  textGap: 2, // :23 gap: Space.xxs between the condition line and the location line
+  paddingX: 16, // WeatherLayerContent.tsx:18 -> Space.md
+  paddingY: 12, // :19 -> Space.smMd
+  radius: 8, // :20 -> Radius.md
+  minWidth: 120, // :22
+  gap: 8, // :17 gap: Space.sm between the glyph and the text block
+  textGap: 2, // :24 gap: Space.xxs between the condition line and the location line
   // `layers.ts:360,361` publish `emoji: '☀️'` and `textColor: '#ffffff'`;
-  // `compositionRenderer.ts:1996` falls back to the same glyph. A payload that
+  // `compositionRenderer.ts` falls back to the same glyph. A payload that
   // never went through the schema is drawn as the schema says it is.
   defaultEmoji: '☀️',
   defaultTextColor: '#ffffff',
-  emojiSize: 20, // :22 -> TypographyV2.priceList.size (typography.v2.ts:237); the server uses 20u too
-  mainFace: 'Inter_500Medium', // :24 sets TypographyV2.meta.fontFamily over the caption size
-  mainSize: 12, // :24 -> TypographyV2.caption.size
+  emojiSize: 20, // :23 -> TypographyV2.priceList.size (typography.v2.ts:237); the server uses 20u too
+  mainFace: 'Inter_500Medium', // :25 names TypographyV2.meta.fontFamily over TypographyV2.caption.size
+  mainSize: 12, // :25 -> TypographyV2.caption.size
   mainLineHeight: 16, // TypographyV2.caption.lineHeight, in the meta face
-  mainTracking: META_TEXT_TRACKING, // the style applied is meta's, whatever the size on top of it
-  locationFace: 'Inter_500Medium', // :28 -> TypographyV2.meta.fontFamily at the meta size
-  locationSize: 12, // :28 -> TypographyV2.meta.size
+  mainTracking: 0, // :25 names a family and a size and no letter spacing, so the words carry none
+  locationFace: 'Inter_500Medium', // :29 -> TypographyV2.meta.fontFamily named beside the meta size
+  locationSize: 12, // :29 -> TypographyV2.meta.size
   locationLineHeight: 16, // TypographyV2.meta.lineHeight
-  locationTracking: META_TEXT_TRACKING,
-  locationOpacity: 0.7, // :28 opacity: 0.7
+  locationTracking: 0, // :29 names the same two fields; the tracking the meta role carries is not one of them
+  locationOpacity: 0.7, // :29 opacity: 0.7
 } as const;
 
 /**
@@ -623,7 +638,7 @@ export const MUSIC_CARD = {
   textFace: 'Inter_500Medium', // :56, :60 -> TypographyV2.meta.fontFamily
   titleSize: 12, titleLineHeight: 16, // :56 -> meta face at caption.size; both roles are 12/16
   artistSize: 12, artistLineHeight: 16, // :60 -> meta 12/16
-  textTracking: META_TEXT_TRACKING, // both roles are set in meta's style, tracking included
+  textTracking: 0, // :56, :60 name the meta family and a size on a plain object; neither names a tracking
   textGap: 2, // :55 -> Space.xxs between the two lines
   secondaryText: 'rgba(255,255,255,0.88)', // :60 -> scrimTextSecondary (coreTokens.generated.ts:55,105)
 } as const;

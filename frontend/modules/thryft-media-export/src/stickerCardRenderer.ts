@@ -1148,8 +1148,9 @@ export function drawMusicLayer(
   const textWidth = Math.max(1, cardWidth - paddingX * 2 - tile - playBox - gap * 2);
 
   const paragraphs: SkParagraph[] = [];
-  /* Both roles on this card are the meta style (`MUSIC_CARD.textTracking`), so the card's own
-   * tracking belongs in its paragraph builder rather than at each call. */
+  /* Neither line on this card carries a letter spacing - `MusicLayerContent.tsx:56,60` names a family
+   * and a size on a plain style object - so the card's paragraph builder passes the zero the table
+   * records rather than the tracking a role would have brought with it. */
   const buildParagraph = (
     family: string, size: number, lineHeight: number, color: string, text: string,
     width: number, align: 'left' | 'center', maxLines?: number,

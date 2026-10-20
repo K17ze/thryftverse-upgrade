@@ -90,10 +90,35 @@ describe('every sticker pill shares the inset and label the composer applies', (
   it('the label is set the way the meta role resolves it at the size the components ask for', () => {
     expect(CHIP_GEOMETRY.fontSize).toBe(TypographyV2.caption.size);
     expect(CHIP_GEOMETRY.lineHeight).toBe(TypographyV2.meta.lineHeight);
-    expect(CHIP_GEOMETRY.letterSpacing).toBe(TypographyV2.meta.letterSpacing);
     expect(TypographyV2.meta.weight).toBe('500');
     expect(CHIP_GEOMETRY.fontId).toContain('_500Medium');
     expect(TEXT_FONT_MODULES[CHIP_GEOMETRY.fontId]).toBeTypeOf('function');
+  });
+
+  /* What those two fields are *not* a licence for is the rest of the role. Each of the four pill
+   * components writes `fontFamily` and `fontSize` onto a plain style object and hands it to `Text`;
+   * none of them writes a letter spacing, and React Native carries the property as `Float.NaN` until a
+   * style names one (`TextAttributeProps.kt:81`) and installs a tracking span only for a number
+   * (`TextLayoutManager.kt:292-294`). The labels are therefore drawn with no tracking - which is a
+   * geometry fact, not a cosmetic one: a hashtag 34 characters long was 5.1px wider than the one the
+   * author saw, and a pill is sized from the words inside it. The same distinction is what the shipped
+   * apps draw: Coinbase's copy of the library declares the prop's default as `0.0f`, and Snapchat's
+   * caption renderer writes the tracking its style carries only when it differs from what the view
+   * already has (`CaptionCarouselTextView.a`, read out of `snapchat-base.apk`). */
+  it('a pill label carries no tracking none of the four components names', () => {
+    for (const [name, source] of [['hashtag', hashtag], ['location', location], ['time', time], ['link', link]] as const) {
+      expect(source, `${name} no longer sets its label through a style object this test can read`)
+        .toMatch(/style=\{\{\s*fontFamily: TypographyV2\.meta\.fontFamily,/);
+      expect(source, `${name} now names a letter spacing the export has to follow`).not.toMatch(/letterSpacing/);
+      expect(source, `${name} now names a line height the export has to follow`).not.toMatch(/lineHeight:/);
+    }
+    // The meta role's own tracking belongs to the role. Where a component applies the role - the look
+    // caption at `LookLayerContent.tsx:17`, a poll's options - `stickerCardGeometry.ts` names it, and
+    // `stickerCardParity.test.ts` checks those. Here the value is the one no style asked for.
+    expect(CHIP_GEOMETRY.letterSpacing).toBe(0);
+    for (const chip of [HASHTAG_CHIP, LOCATION_CHIP, TIME_CHIP, LINK_CHIP]) {
+      expect(chip.letterSpacing).toBe(0);
+    }
   });
 
   it('a glyph in a pill is the size the icon grammar publishes for a metadata row', () => {

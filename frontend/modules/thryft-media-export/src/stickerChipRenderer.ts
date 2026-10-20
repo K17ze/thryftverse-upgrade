@@ -112,6 +112,9 @@ function paintChip(
         // `heightMultiplier` is a multiple of the size; the published line box
         // is 16 at a 12 point label.
         heightMultiplier: CHIP_GEOMETRY.lineHeight / CHIP_GEOMETRY.fontSize,
+        /* A pill's words carry the tracking its component declared, and `CHIP_GEOMETRY` records that
+         * as none: all four label styles name a family and a size on a plain object and no letter
+         * spacing. The glyph run carries no typographic tracking in any case. */
         letterSpacing: family === CHIP_GEOMETRY.fontId ? CHIP_GEOMETRY.letterSpacing * unit : 0,
         color: Skia.Color(color),
       });

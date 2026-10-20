@@ -2265,11 +2265,14 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       expect(words.some((text) => text.startsWith('Bournemouth') && text.endsWith('…'))).toBe(true);
       for (const run of runs) {
         expect(run.lineBoxHeight).toBe(16);
-        // The room and the drawing are the same measurement: the label is set with the tracking the
-        // document's style gives it, and the width reserved for it includes that tracking.
-        expect(run.letterSpacingPx).toBeCloseTo(0.15, 6);
-        // The room a line is given ends at the card's own padding, not past it.
-        expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 16);
+        /* The room and the drawing are the same measurement, and the measurement is the one the
+         * component asks for: `WeatherLayerContent.tsx:25,29` writes a family and a size on a plain
+         * style object and no letter spacing, so these words carry none, and the region they are given
+         * ends at the card's own inset on one side and at the condition glyph's own room on the other.
+         * Before this the frame tracked them at the meta role's 0.15 and reserved 0.15 per glyph for
+         * words no style had asked to be tracked - a wider cut than the one the composer makes. */
+        expect(run.letterSpacingPx).toBe(0);
+        expect(run.maxWidth).toBeCloseTo(before.width - 16 - (16 + 20 + 8), 6);   // insets, glyph, gap
       }
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));
       expect(painted).toBeGreaterThan(40);
@@ -2287,6 +2290,9 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       for (const run of runs) {
         expect(run.text.endsWith('…')).toBe(true);
         expect(run.lineBoxHeight).toBe(16);
+        // `MusicLayerContent.tsx:56,60` names a family and a size and no letter spacing, so the cut is
+        // made in untracked metrics - the same cut the composer and the exported file make.
+        expect(run.letterSpacingPx).toBe(0);
       }
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));
       expect(painted).toBeGreaterThan(40);
@@ -2303,6 +2309,10 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       // estimated width, did not.
       expect(run.text).not.toBe(caption);
       expect(run.text.endsWith('…')).toBe(true);
+      // This label *is* the meta role - `LookLayerContent.tsx:17` applies `overlayLabel` and overrides
+      // only the family - so it keeps the tracking that role carries, and the room it is cut to is a
+      // tracked room. That is the other half of the rule the two cases above check.
+      expect(run.letterSpacingPx).toBeCloseTo(0.15, 6);
       // The region runs from where the row places the caption to the card's own inset: the glyph
       // sits inside the insets and the caption may not cross the far one.
       expect(run.x).toBeGreaterThanOrEqual(8);
@@ -2320,14 +2330,38 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       expect(run.text).not.toBe(placeName);
       expect(run.text.endsWith('…')).toBe(true);
       // The chip's own insets bound the row: the pin sits inside them and the name may not cross
-      // the far one. The tracking on the line is the one the chip's style carries, not one chosen
-      // here.
+      // the far one. `LocationLayerContent.tsx:24` names a family and a size and no letter spacing,
+      // so the room the chip reserves for the name is measured with none - and the name it drew fills
+      // that room glyph for glyph, which is what the two measurements either side of it show. A
+      // tracked reservation leaves 5.6px of the room empty and cuts a shorter place name than the
+      // composer draws.
       expect(run.x).toBeGreaterThanOrEqual(12);
       expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 12);
-      expect(run.letterSpacingPx).toBeCloseTo(0.15, 6);
+      expect(run.letterSpacingPx).toBe(0);
+      const measured = stickerTextWidth(run.text, 'Inter_400Regular', 12, 0)!;
+      expect(measured).toBeLessThanOrEqual(run.maxWidth);
+      expect(run.maxWidth - measured).toBeLessThan(2);
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));
       expect(painted).toBeGreaterThan(40);
       expect(outside).toEqual([]);
+    });
+
+    /* A label a component names and a role a component applies are two different things, and this
+     * frame has to tell them apart. `HashtagLayerContent.tsx:20` writes `fontFamily` and `fontSize`
+     * onto a plain object and nothing else, so the tag carries no tracking and the room reserved for
+     * it is measured with none. `LookLayerContent.tsx:17` applies `overlayLabel` and overrides only
+     * the family, so the caption keeps the meta role's own 0.15. eBay draws the same distinction in
+     * its navigation rail: it copies the design system's `TextStyle` for a label and names the fields
+     * it wants - `caption.spanStyle.fontSize`, `signal1.spanStyle.letterSpacing` - leaving every other
+     * argument of the copy at its default (`NavigationRailKt`, read out of eBay's `base.apk`). */
+    it('draws a label the component named at the tracking it named, and a role at the one it carries', async () => {
+      const { runs: tagRuns } = await compositeCard('hashtag', { tag: 'workweardenimandotherthings' });
+      expect(tagRuns.length).toBe(1);
+      expect(tagRuns[0].letterSpacingPx).toBe(0);
+
+      const { runs: captionRuns } = await compositeCard('look', { snapshotCaption: 'A rack of winter coats' });
+      expect(captionRuns.length).toBe(1);
+      expect(captionRuns[0].letterSpacingPx).toBeCloseTo(0.15, 6);   // the role is applied whole
     });
 
     it('draws a long tag inside a hashtag chip that has no glyph to make room for', async () => {
@@ -2340,6 +2374,7 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       expect(run.text).not.toBe(`#${tag}`);
       expect(run.text.startsWith('#')).toBe(true);
       expect(run.text.endsWith('…')).toBe(true);
+      expect(run.letterSpacingPx).toBe(0);              // `HashtagLayerContent.tsx:20` names no tracking
       expect(run.x).toBeGreaterThanOrEqual(12);
       expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 12);
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));

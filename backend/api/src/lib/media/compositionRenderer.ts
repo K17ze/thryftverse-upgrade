@@ -1939,11 +1939,12 @@ export function buildStickerLayerSvg(
     gap: number,
     paddingX: number,
     lineBox: number,
+    tracking: number,
   ): string => {
     const iconRoom = iconName ? iconSize + gap : 0;
     const room = Math.max(0, layerW - 2 * paddingX - iconRoom);
-    const label = fitLabel(rawLabel, fontSize, room);
-    const labelW = room > 0 && label ? Math.min(room, Math.max(roomFor(label, fontSize), 1)) : 0;
+    const label = fitLabel(rawLabel, fontSize, room, tracking);
+    const labelW = room > 0 && label ? Math.min(room, Math.max(roomFor(label, fontSize, tracking), 1)) : 0;
     const groupX = (layerW - (iconRoom + labelW)) / 2;
     const parts: string[] = [];
     if (iconName) {
@@ -1951,7 +1952,7 @@ export function buildStickerLayerSvg(
     }
     if (room > 0 && label) {
       parts.push(emitText(groupX + iconRoom, centerY(fontSize), fontSize, color, label,
-        { maxWidth: layerW - paddingX - (groupX + iconRoom), lineBox }));
+        { maxWidth: layerW - paddingX - (groupX + iconRoom), lineBox }, { spacing: tracking }));
     }
     return parts.join('');
   };
@@ -1967,10 +1968,14 @@ export function buildStickerLayerSvg(
    * - so the two forms put the words on the same line by construction. `maxWidth` and `lineBox`
    * are the region: the width the geometry leaves this line and the height the card gives it.
    *
-   * The line is drawn with the tracking the label's style carries unless the caller names another,
-   * because every line this switch draws through here is a card or chip label in the document's meta
-   * style. The markup form gets the same value, so a fallback looks like the typeset line rather
-   * than like a different setting of the same words.
+   * The line is drawn with the meta role's tracking unless the caller names another: the labels that
+   * go through here with no `spacing` are the ones the document sets in that style - a card title in
+   * the meta face, a price in `overlayAccent`, a look caption in `overlayLabel`. A component that
+   * names fields on a plain style object instead of applying a role - the four sticker pills, the
+   * weather card's two lines, the music card's two lines, a question's answer hint - declares no
+   * tracking, and those call sites pass `spacing: 0` rather than inherit this default. The markup
+   * form gets the same value, so a fallback looks like the typeset line rather than like a different
+   * setting of the same words.
    */
   const emitText = (
     x: number,
@@ -2484,8 +2489,10 @@ export function buildStickerLayerSvg(
       // is the floor `LINK_CHIP` records and `stickerChipRenderer.ts` applies to the same document.
       growTo(CHIP_FLOORS.link.minWidth, CHIP_FLOORS.link.paddingY * 2 + lineBox);
       content = pill(bg, pillRx, false) +
-        // LINK_CHIP: `Space.md` insets, the metadata glyph, and `LinkLayerContent`'s own words.
-        centeredRow('link', 16 * u, cta, fs, fg, 8 * u, 16 * u, lineBox * u);
+        /* LINK_CHIP: `Space.md` insets, the metadata glyph, and the words `LinkLayerContent` names -
+         * `:22` writes a family and a size on a plain object and no letter spacing, so this row is
+         * measured and drawn with none, as `CHIP_GEOMETRY.letterSpacing` does for the same document. */
+        centeredRow('link', 16 * u, cta, fs, fg, 8 * u, 16 * u, lineBox * u, 0);
       break;
     }
     case 'location': {
@@ -2494,8 +2501,9 @@ export function buildStickerLayerSvg(
       const lineBox = 16;
       growTo(CHIP_FLOORS.location.minWidth, CHIP_FLOORS.location.paddingY * 2 + lineBox);
       content = pill(STICKER_SCRIM, pillRx, false) +
-        // LOCATION_CHIP: `Space.md` insets on the published scrim, a pin, and the place named.
-        centeredRow('pin', 16 * u, place, fs, STICKER_SCRIM_TEXT, 8 * u, 12 * u, lineBox * u);
+        /* LOCATION_CHIP: the published scrim, a pin, and the place named - `LocationLayerContent.tsx:24`
+         * names a family and a size and no letter spacing, so the name is measured at zero tracking. */
+        centeredRow('pin', 16 * u, place, fs, STICKER_SCRIM_TEXT, 8 * u, 12 * u, lineBox * u, 0);
       break;
     }
     case 'hashtag': {
@@ -2506,8 +2514,10 @@ export function buildStickerLayerSvg(
       const lineBox = 16;
       growTo(CHIP_FLOORS.hashtag.minWidth, CHIP_FLOORS.hashtag.paddingY * 2 + lineBox);
       content = pill(bg, pillRx, false) +
-        // HASHTAG_CHIP is a tag and nothing else: no glyph, so the whole row is the tag.
-        centeredRow(null, 0, tag, fs, fg, 0, 12 * u, lineBox * u);
+        /* HASHTAG_CHIP is a tag and nothing else: no glyph, so the whole row is the tag - and the tag
+         * is measured at no tracking, because `HashtagLayerContent.tsx:20` names a family and a size
+         * on a plain object and nothing else. */
+        centeredRow(null, 0, tag, fs, fg, 0, 12 * u, lineBox * u, 0);
       break;
     }
     case 'time': {
@@ -2520,8 +2530,11 @@ export function buildStickerLayerSvg(
       const lineBox = 16;
       growTo(CHIP_FLOORS.time.minWidth, CHIP_FLOORS.time.paddingY * 2 + lineBox);
       content = pill(bg, pillRx, false) +
-        // TIME_CHIP: `Space.md` insets, the metadata glyph, and the time as the sticker formats it.
-        centeredRow('clock', 16 * u, timeStr, fs, fg, 8 * u, 12 * u, lineBox * u);
+        /* TIME_CHIP: the `Space.smMd`/`Space.sm` insets the pill declares, the metadata glyph, and the
+         * time as the sticker formats it. `TimeLayerContent.tsx:30` names a family and a size on a
+         * plain object - no letter spacing, no `fontVariant` - so the row measures and draws at zero
+         * tracking and adds no tabular figures the component did not ask for. */
+        centeredRow('clock', 16 * u, timeStr, fs, fg, 8 * u, 12 * u, lineBox * u, 0);
       break;
     }
     case 'weather': {
@@ -2538,9 +2551,9 @@ export function buildStickerLayerSvg(
       const mainLine = `${Number.isFinite(temp) ? Math.round(temp) : ''}° ${condition}`.trim();
       const locationName = str(p['locationName'], '');
       /* The card's own floors. The condition glyph, the two meta lines with the gap between them,
-       * and the 120 `WeatherLayerContent.tsx:21` asks for are all declared in `WEATHER_CARD`
+       * and the 120 `WeatherLayerContent.tsx:22` asks for are all declared in `WEATHER_CARD`
        * (paddingY 12, emojiSize 20, textGap 2, mainLineHeight/locationLineHeight 16, minWidth 120),
-       * and `stickerCardRenderer.ts:905-906` builds exactly this pair from them. A card the person
+       * and `stickerCardRenderer.ts` builds exactly this pair from them. A card the person
        * shrank below its own content used to be published at that smaller box: the words ran past the
        * pill, and the composer and the exported file gave the same sticker the larger one. */
       const textBlockHeight = locationName ? 16 + 2 + 16 : 16;
@@ -2554,10 +2567,12 @@ export function buildStickerLayerSvg(
       const parts: string[] = [pill(bg, pillRx, false)];
       const textX = pad + emojiSize + 8 * u;
       /* The room the card gives its words: from where the condition glyph ends to the
-       * inset on the far edge. Both lines live in the meta 12/16 the component sets
-       * (`WEATHER_CARD.mainLineHeight`, `WEATHER_CARD.locationLineHeight`), so the region they are
-       * typeset into is that line box and the room the row leaves them: `fitStickerText` cuts a
-       * long line at a word with the ellipsis the component's `numberOfLines={1}` texts get, and
+       * inset on the far edge. Both lines are 12pt - the sizes `WeatherLayerContent.tsx:25,29` names -
+       * in the 16-unit line box the roles those sizes come from publish
+       * (`WEATHER_CARD.mainLineHeight`, `WEATHER_CARD.locationLineHeight`), and with no letter spacing,
+       * because the component's style objects name a family and a size and nothing else. So the region
+       * they are typeset into is that line box and the room the row leaves them: `fitStickerText` cuts
+       * a long line at a word with the ellipsis the component's `numberOfLines={1}` texts get, and
        * `stickerTextRaster.ts` sets the words that remain in the face the document carries. The
        * clip stays for the fallback, where the words go back into markup. */
       const textRoom = layerW - pad - textX;
@@ -2568,24 +2583,25 @@ export function buildStickerLayerSvg(
       const conditionArtwork = stickerEmojiArtwork(emoji, pad, layerH / 2, emojiSize);
       parts.push(conditionArtwork ?? stickerText(pad, layerH / 2 + emojiSize * 0.35, emojiSize, fg, emoji));
       if (locationName) {
-        /* Both lines are drawn in the 16-unit line box the meta role gives them, stacked with the
-         * 2-unit gap the card declares between them, and the block is centred on the row exactly as
-         * `stickerCardRenderer.ts:909` centres it at `contentHeight / 2`. The baselines come out of
-         * those boxes: the leading the document declares is 18, while the markup arithmetic this case
-         * inherited put the baselines 14.6 apart, so the two line boxes overlapped and the card was
-         * shorter than the text it was already drawing. */
+        /* Both lines are drawn in the 16-unit line box the roles their sizes come from publish - the
+         * component names no `lineHeight`, so the published pair for a 12pt glyph is what both
+         * renderers set them in - stacked with the 2-unit gap the card declares between them, and the
+         * block is centred on the row exactly as `stickerCardRenderer.ts` centres it at
+         * `contentHeight / 2`. The baselines come out of those boxes: the leading the document declares
+         * is 18, while the markup arithmetic this case inherited put the baselines 14.6 apart, so the
+         * two line boxes overlapped and the card was shorter than the text it was already drawing. */
         const textTop = layerH / 2 - (textBlockHeight * u) / 2;
         const lineBaseline = (lineTop: number, size: number): number => lineTop + lineBox / 2 + size * 0.35;
         parts.push(clipToRegion('weather-text', textX, textRoom, layerH,
           emitText(textX, lineBaseline(textTop, mainSize), mainSize, fg,
-            fitLabel(mainLine, mainSize, textRoom), { maxWidth: textRoom, lineBox })
+            fitLabel(mainLine, mainSize, textRoom, 0), { maxWidth: textRoom, lineBox }, { spacing: 0 })
           + emitText(textX, lineBaseline(textTop + (16 + 2) * u, subSize), subSize, fg,
-            fitLabel(locationName, subSize, textRoom),
-            { maxWidth: textRoom, lineBox }, { opacity: 0.7 })));
+            fitLabel(locationName, subSize, textRoom, 0),
+            { maxWidth: textRoom, lineBox }, { opacity: 0.7, spacing: 0 })));
       } else {
         parts.push(clipToRegion('weather-text', textX, textRoom, layerH,
           emitText(textX, centerY(mainSize), mainSize, fg,
-            fitLabel(mainLine, mainSize, textRoom), { maxWidth: textRoom, lineBox })));
+            fitLabel(mainLine, mainSize, textRoom, 0), { maxWidth: textRoom, lineBox }, { spacing: 0 })));
       }
       content = parts.join('');
       break;
@@ -2614,15 +2630,16 @@ export function buildStickerLayerSvg(
       // The affordance is the card's, so it is where the track's words stop. Its
       // own edge, not a spacing invented here - and the words stop *short* of it,
       // cut at a word boundary with the same ellipsis the canvas and the exported
-      // file draw, then set in the face the document carries inside the meta 12/16
-      // both lines use (`MUSIC_CARD.textLineHeight`, `MUSIC_CARD.artistLineHeight`).
+      // file draw, then set in the face the document carries inside the 12pt-on-16 boxes the table
+      // records (`MUSIC_CARD.titleLineHeight`, `MUSIC_CARD.artistLineHeight`). Neither line carries a
+      // letter spacing: `MusicLayerContent.tsx:56,60` names a family and a size on a plain object.
       const textRoom = playCx - playR - textX;
       const lineBox = 16 * u;
       parts.push(clipToRegion('music-text', textX, textRoom, layerH,
         emitText(textX, layerH / 2 - (artist ? 2 * u - nameSize * 0.1 : -nameSize * 0.35), nameSize, STICKER_SCRIM_TEXT,
-          fitLabel(track, nameSize, textRoom), { maxWidth: textRoom, lineBox })
+          fitLabel(track, nameSize, textRoom, 0), { maxWidth: textRoom, lineBox }, { spacing: 0 })
         + (artist ? emitText(textX, layerH / 2 + artistSize * 1.1, artistSize, STICKER_SCRIM_TEXT_SECONDARY,
-          fitLabel(artist, artistSize, textRoom), { maxWidth: textRoom, lineBox }) : '')));
+          fitLabel(artist, artistSize, textRoom, 0), { maxWidth: textRoom, lineBox }, { spacing: 0 }) : '')));
       parts.push(`<circle cx="${playCx.toFixed(2)}" cy="${layerH / 2}" r="${playR.toFixed(2)}" fill="${STICKER_SCRIM_TEXT_TERTIARY}"/>`);
       parts.push(stickerIcon('play', playCx, layerH / 2, 12 * u, STICKER_SCRIM_TEXT));
       content = parts.join('');

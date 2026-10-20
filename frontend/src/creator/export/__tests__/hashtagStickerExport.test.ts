@@ -74,7 +74,9 @@ describe('a hashtag sticker in an on-device export', () => {
     const style = state.styles.find((s) => s.fontFamilies?.[0] === HASHTAG_CHIP.fontId);
     expect(style?.fontFamilies?.[0]).toBe(HASHTAG_CHIP.fontId);
     expect(style!.fontSize).toBe(HASHTAG_CHIP.fontSize * UNIT);
-    expect(style!.letterSpacing).toBe(HASHTAG_CHIP.letterSpacing * UNIT);
+    // No tracking: `HashtagLayerContent.tsx:20` names a family and a size on a plain style object,
+    // and nothing else - which is what `CHIP_GEOMETRY.letterSpacing` records for all four pills.
+    expect(style!.letterSpacing).toBe(0);
     expect(style!.heightMultiplier).toBeCloseTo(HASHTAG_CHIP.lineHeight / HASHTAG_CHIP.fontSize, 6);
     expect(style!.color).toBe('#f6f6f6');
   });

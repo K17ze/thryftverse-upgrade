@@ -30,13 +30,36 @@ export interface ChipTextPayload {
 
 /**
  * The frame every sticker pill shares. One table, because the composer applies
- * the same inset and the same label role to all of them: `paddingHorizontal:
- * Space.smMd`, `paddingVertical: Space.sm`, `borderRadius: Radius.md` and the
- * label at `TypographyV2.meta.fontFamily` / `TypographyV2.caption.size` appear
- * in `HashtagLayerContent.tsx:15-20`, `LocationLayerContent.tsx:18-25` and
- * `TimeLayerContent.tsx:24-31`. The numbers behind those names are
- * `designTokens.ts:50,52,91` (12 / 8 / 8) and `typography.v2.ts:184-208`
- * (12px on a 16 line box, tracked 0.15, weight 500).
+ * the same inset to all of them: `paddingHorizontal: Space.smMd`,
+ * `paddingVertical: Space.sm`, `borderRadius: Radius.md`, from
+ * `designTokens.ts:50,52,91` (12 / 8 / 8), and the same two typographic fields
+ * in all four label styles — `fontFamily: TypographyV2.meta.fontFamily` and
+ * `fontSize: TypographyV2.caption.size`, written in
+ * `HashtagLayerContent.tsx:20`, `LocationLayerContent.tsx:24`,
+ * `TimeLayerContent.tsx:30` and `LinkLayerContent.tsx:22`. Both roles resolve to
+ * a 12px glyph on a 16 box (`typography.v2.ts:184-191`, `:201-208`), so this
+ * table names 12/16 once.
+ *
+ * What those four styles do **not** write is a letter spacing, and this table
+ * used to claim one (0.15, the meta role's own tracking) because the family and
+ * the size came from that role. A style is not applied as a whole here: each of
+ * the four components names two fields on a plain object and hands it to `Text`.
+ * That is what the shipped apps do with the same distinction. React Native's own
+ * text attributes carry `letterSpacing` as `Float.NaN` until a style names it
+ * (`node_modules/react-native/ReactAndroid/.../TextAttributeProps.kt:81`), and
+ * `TextLayoutManager.kt:292-294` only installs `CustomLetterSpacingSpan` when the
+ * value is a number - a label that declares nothing is laid out with no tracking
+ * at all, and the prop's default is `0.0f` in the version Coinbase ships
+ * (`@Rf.a(defaultFloat = 0.0f, name = "letterSpacing")` on
+ * `com.facebook.react.views.text.ReactTextViewManager.setLetterSpacing`).
+ * Snapchat applies the same rule imperatively in its caption renderer: it reads
+ * the tracking its caption style carries and only writes it when it differs from
+ * what the view already has (`CaptionCarouselTextView.a`), and elsewhere treats a
+ * null tracking as `0.0f` (`defpackage/j5l.java:471`). A role that *is* applied
+ * keeps its tracking - the look caption (`LookLayerContent.tsx:17`,
+ * `LOOK_CARD.textTracking`) and the poll options do that, and this module says so
+ * beside each of them. A label built from two named fields gets those two fields
+ * and nothing else.
  */
 export const CHIP_GEOMETRY = {
   paddingX: 12,
@@ -45,7 +68,7 @@ export const CHIP_GEOMETRY = {
   fontId: 'Inter_500Medium',
   fontSize: 12,
   lineHeight: 16,
-  letterSpacing: 0.15,
+  letterSpacing: 0,
 } as const;
 
 /**
