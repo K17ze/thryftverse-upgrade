@@ -2411,9 +2411,34 @@ export function buildStickerLayerSvg(
       break;
     }
     case 'look': {
-      const caption = str(p['snapshotCaption'], 'View look');
-      const fs = 12 * u;
-      content = pill(STICKER_SURFACE) + centeredRow('shirt', 12 * u, caption, fs, STICKER_TEXT, 4 * u);
+      /* A look is a pill with a caption, not a photograph: the component draws the pill, the
+       * export draws the pill (`LOOK_CARD` documents why), and the frame draws the pill. What none
+       * of them shared until now is a bound. `snapshotCaption` is whatever the author typed, and
+       * the row was centred on an *estimated* width, so a long caption ran out past the pill at
+       * both edges while the composer and the exported file cut it. The insets and the glyph are
+       * the table the export already uses; the caption is cut to the room the glyph leaves it, and
+       * the row is centred on the width the words actually have. */
+      const caption = str(p['snapshotCaption'], '').trim() || 'View look'; // lookCardTexts: empty is drawn as the phrase
+      const fs = 12 * u;          // LOOK_CARD.textSize -> TypographyV2.meta
+      const padX = 8 * u;         // LOOK_CARD.paddingX -> Space.sm
+      const glyphBox = 12 * u;    // LOOK_CARD.glyphSize -> IconSize.micro
+      const gap = 4 * u;          // LOOK_CARD.gap -> Space.xs
+      const lineBox = 16 * u;     // LOOK_CARD.textLineHeight -> meta.lineHeight
+      const room = Math.max(0, layerW - 2 * padX - glyphBox - gap);
+      const captionText = fitStickerText(caption, STICKER_TEXT_FACE, fs, room);
+      const captionW = room > 0 ? Math.min(room, Math.max(roomFor(captionText, fs), 1)) : 0;
+      const startX = (layerW - (glyphBox + gap + captionW)) / 2;
+      const captionX = startX + glyphBox + gap;
+      const parts: string[] = [pill(STICKER_SURFACE)];
+      parts.push(stickerIcon('shirt', startX + glyphBox / 2, layerH / 2, glyphBox, STICKER_TEXT));
+      /* The region a caption is given runs from where the row places it to the card's own inset on
+       * the far side: the layout reserves `room` for the whole row, and the region ends at the edge
+       * the words may not cross. */
+      if (room > 0 && captionText) {
+        parts.push(emitText(captionX, centerY(fs), fs, STICKER_TEXT, captionText,
+          { maxWidth: layerW - padX - captionX, lineBox }));
+      }
+      content = parts.join('');
       break;
     }
     default:
@@ -2475,13 +2500,14 @@ async function renderOverlayPng(
     return renderAuthoredText(layer, width, height);
   }
   const photo = await fetchListingPhoto(layer, sourceUrls);
-  /* A listing is the one sticker whose words a shopper reads as product information, and a
-   * weather or music sticker carries words an author typed - a place name, a track title - that
-   * run to any length. These are the stickers the frame can set in the face the document carries:
-   * the chrome stays vector and each line is handed to `stickerTextRaster.ts`, typeset with the
-   * bundled face against the width the card reserved, and composited onto it. A face that cannot
-   * be read falls back to the markup path rather than publishing a sticker with its words missing. */
-  if (layer.type === 'product' || layer.type === 'weather' || layer.type === 'music') {
+  /* A listing is the one sticker whose words a shopper reads as product information, and weather,
+   * music and look stickers carry words an author typed - a place name, a track title, a caption -
+   * that run to any length. These are the stickers the frame can set in the face the document
+   * carries: the chrome stays vector and each line is handed to `stickerTextRaster.ts`, typeset
+   * with the bundled face against the width the card reserved, and composited onto it. A face that
+   * cannot be read falls back to the markup path rather than publishing a sticker with its words
+   * missing. */
+  if (layer.type === 'product' || layer.type === 'weather' || layer.type === 'music' || layer.type === 'look') {
     const runs: StickerTextRun[] = [];
     const chrome = buildStickerLayerSvg(layer, width, height, photo, runs);
     if (chrome) {

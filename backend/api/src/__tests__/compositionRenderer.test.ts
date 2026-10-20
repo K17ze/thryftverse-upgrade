@@ -2116,9 +2116,10 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
     expect(svg).toContain('>The Long…</text>');
   });
 
-  describe('a weather or music card sets its words in the face the document carries', () => {
-    /* The same contract as the listing card, on the two stickers whose words are whatever an
-     * author typed. The chrome is asked for without its words, the runs carry the regions the card
+  describe('a card sets its words in the face the document carries', () => {
+    /* The same contract as the listing card, on the cards whose words are whatever an author typed
+     * - a place, a track, a caption. The chrome is asked for without its words, the runs carry the
+     * regions the card reserved for them, and the composited frame may only differ from its chrome
      * reserved for them, and the composited frame may only differ from its chrome *inside* those
      * regions: everywhere else the two images are the same pixels, which is what keeps a condition
      * glyph or a play control exactly where the card put it. A 360-wide canvas makes one design
@@ -2130,7 +2131,7 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
         .then(({ data, info }) => ({ data, width: info.width, height: info.height, channels: info.channels }));
     }
 
-    async function compositeCard(type: 'weather' | 'music', payload: Record<string, unknown>) {
+    async function compositeCard(type: 'weather' | 'music' | 'look', payload: Record<string, unknown>) {
       const runs: StickerTextRun[] = [];
       const chrome = buildStickerLayerSvg(stickerLayer(type, payload), 360, 450, null, runs);
       expect(chrome).not.toBeNull();
@@ -2204,6 +2205,25 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
         expect(run.text.endsWith('…')).toBe(true);
         expect(run.lineBoxHeight).toBe(16);
       }
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(40);
+      expect(outside).toEqual([]);
+    });
+
+    it('keeps a look caption inside the pill that carries it', async () => {
+      const caption = 'A whole rack of winter coats and the boots that go with them';
+      const { runs, before, after } = await compositeCard('look', { snapshotCaption: caption });
+      expect(runs.length).toBe(1);
+      const [run] = runs;
+      // The caption is author text longer than the pill can hold, so it is cut at a word - which
+      // is what the composer and the exported file do and the frame, centring a row on an
+      // estimated width, did not.
+      expect(run.text).not.toBe(caption);
+      expect(run.text.endsWith('…')).toBe(true);
+      // The region runs from where the row places the caption to the card's own inset: the glyph
+      // sits inside the insets and the caption may not cross the far one.
+      expect(run.x).toBeGreaterThanOrEqual(8);
+      expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 8);
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));
       expect(painted).toBeGreaterThan(40);
       expect(outside).toEqual([]);
