@@ -29,6 +29,7 @@ import type {
 } from '../core/toolRegistry';
 import type { CreatorToolRailLane } from '../plugins/CreatorToolPlugin';
 import { TEXT_STYLE_PRESETS } from '../tools/text/textStylePresets';
+import { listingPriceText } from '../../../modules/thryft-media-export/src/stickerCardGeometry';
 import type { ActiveSheet } from './useActiveSheet';
 import type { AssetPickerMode } from '../surfaces/CreatorAssetPicker';
 
@@ -465,12 +466,20 @@ export function buildPosterToolRail({
     context: 'poster-product-selected',
     primary: [
       mk('item', 'Item', 'bag-handle-outline', () => { if (selectedLayer) handleEditLayer(selectedLayer); }, 'Edit item', 'Links a different listing'),
-      mk('price', 'Price', 'logo-usd', () => {
+      // The price this action reads out is the price the sticker the author just placed shows, so it
+      // goes through the one rule money has in this product (`stickerCardGeometry.ts`'s
+      // `listingPriceText`): the currency the amount is stored in, pence only when the amount carries
+      // them, the whole part grouped the way that currency groups it. Written as a template literal with
+      // the amount fixed to two decimals, this action said `£85.00` and `£1234.75` while the sticker
+      // beside it said `£85` and `£1,234.75`. The glyph is a price tag rather than a dollar sign for the
+      // same reason: the action has no authority to name a currency the document does not.
+      mk('price', 'Price', 'pricetag-outline', () => {
         if (!selectedLayer || selectedLayer.type !== 'product') return;
         haptic.light();
-        const price = selectedLayer.payload.snapshotPriceGbp;
-        if (price != null) {
-          show(`£${price.toFixed(2)}`);
+        const amount = selectedLayer.payload.snapshotPriceGbp;
+        const priceText = amount === undefined || amount === null ? '' : listingPriceText(amount);
+        if (priceText !== '') {
+          show(priceText);
         } else {
           show('No price set');
         }

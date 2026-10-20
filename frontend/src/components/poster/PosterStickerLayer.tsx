@@ -21,6 +21,7 @@ import { useHaptic } from '../../hooks/useHaptic';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { ContextMenu, type ContextMenuAction } from './shared/ContextMenu';
 import { formatFullDate } from '../../utils/dateFormat';
+import { listingPriceText } from '../../../modules/thryft-media-export/src/stickerCardGeometry';
 
 interface PosterStickerLayerProps {
   stickers: ApiPosterSticker[];
@@ -631,7 +632,6 @@ function DraggableSticker({
 
 function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
   const { colors } = useAppTheme();
-  const { currencySymbol } = useFormattedPrice();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   switch (sticker.type) {
     case 'text':
@@ -666,7 +666,17 @@ function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
         </View>
       );
 
-    case 'listing':
+    case 'listing': {
+      /* The same money the listing sticker carries in the composer, in the exported file and in the
+       * published frame: one rule, in `stickerCardGeometry.ts`'s `listingPriceText`. `snapshotPriceGbp`
+       * is the currency the document stores the amount in (`layers.ts:262`), and a published post has no
+       * reader session and no FX bridge in front of it, so the only money this surface can print is the
+       * money the document carries - which is also the money in the image it is previewing. Written here
+       * as `currencySymbol + amount.toFixed(0)`, a £3.49 listing showed as £3 and a viewer whose display
+       * currency is dollars saw `$85` on an amount that was never quoted in dollars. */
+      const priceText = sticker.payload.snapshotPriceGbp === undefined
+        ? ''
+        : listingPriceText(sticker.payload.snapshotPriceGbp);
       return (
         <View style={styles.listingWrap}>
           {sticker.payload.snapshotImageUrl ? (
@@ -680,11 +690,10 @@ function StickerContent({ sticker }: { sticker: ApiPosterSticker }) {
             <AppIcon concept="cart" size={IconSize.xs} color="scrimTextPrimary" accessible={false} />
             <Text style={styles.listingTitle}>{sticker.payload.snapshotTitle ?? 'Listing'}</Text>
           </View>
-          {sticker.payload.snapshotPriceGbp !== undefined && (
-            <Text style={styles.listingPrice}>{currencySymbol}{sticker.payload.snapshotPriceGbp.toFixed(0)}</Text>
-          )}
+          {priceText ? <Text style={styles.listingPrice}>{priceText}</Text> : null}
         </View>
       );
+    }
 
     case 'look':
       return (
@@ -903,6 +912,10 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['colors']) {
   listingPrice: {
     color: colors.brand,
     fontFamily: Typography.family.bold,
+    // The digits of a money line hold still, the way `typography.v2.ts:279-283` asks every money role
+    // in this design system to hold still. The face stays this card's own choice; only the numeric
+    // setting is shared, because it belongs to the amount and not to the card.
+    fontVariant: ['tabular-nums'] as ['tabular-nums'],
     fontSize: TypographyV2.body.size },
   lookWrap: {
     flexDirection: 'row',

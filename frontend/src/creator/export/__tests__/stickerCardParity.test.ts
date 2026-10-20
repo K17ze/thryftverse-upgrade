@@ -745,6 +745,56 @@ describe('a price on a poster is the same money on every surface', () => {
   });
 });
 
+describe('every surface that prints the amount of a listing prints the same money', () => {
+  /* A money rule is worth nothing if each surface is free to re-derive it.
+   *
+   * Depop's app is built the other way round, and it is the shipped artifact that says so.
+   * `com.depop.ymf` is a single class - `public final class ymf implements xmf`, constructed from a
+   * `NumberFormat` and its `DecimalFormatSymbols` - created once at `com.depop.mc8.java:532-533`
+   * (`public static ymf G() { return new ymf(K(), w()); }`) and then *injected*: it appears as a field
+   * or a constructor parameter of some forty classes (`b74, bci, d7p, dtq, ecs, fjk, fxk, hjd, hk9, hsw,
+   * iuk, j9s, jeb, kci, kpo, l74, l8r, nln, oq2, pan, sdr, shn, sks, tvc, vj9, ypo, yxt, zf4, zuk`),
+   * and the screens that show money call it instead of formatting money themselves -
+   * `partial_refunds/app/PartialRefundsFragment.java:131,306,367` and
+   * `partial_refunds/view/RefundFixedAmountCell.java:176` all call `ymf.a(bigDecimal, currency, false)`.
+   * Read out of com.depop/base.apk in the extracted tree already in this workspace; the body of that one
+   * method is evidence ev_21400e9f0b5797f3943a1f8d7b831dbb434d9196e6a33397caddcd8ac5e420c6, whose third
+   * argument is what decides whether a trailing “.00” is stripped. eBay keeps the currency beside the
+   * amount for the same reason (`platform/ui/view/common/price/PriceState.java:88` holds
+   * `currency.currencyCode`) and measures the number before it paints it (`PriceView.onDraw`,
+   * evidence ev_6bd96091fa7ca8578bea2fe5004c8caf8bb26305f2b45c18372541da8ba035cb).
+   *
+   * Thryftverse had the rule and two surfaces deriving money for themselves. The renderer that draws a
+   * sticker on a *published post* prefixed `useFormattedPrice().currencySymbol` onto
+   * `snapshotPriceGbp.toFixed(0)`: a viewer's display currency on an amount the document stores in
+   * pounds, with the pence thrown away - so a £3.49 listing read as £3 in the app while the published
+   * frame it was previewing said £3.49. The composer's Price action printed `£${price.toFixed(2)}`: a
+   * forced `.00` on a whole amount and no grouping on a large one, with a dollar glyph on a sterling
+   * amount, beside a sticker that said `£85` and `£1,234.75`. Both now call `listingPriceText`, the
+   * same function the composer, the exported file and the published frame use, and the money line in the
+   * post's sticker carries the numeric setting every other money line in this app carries.
+   */
+  const posterLayer = read('../../../components/poster/PosterStickerLayer.tsx');
+  const toolRail = read('../../poster/posterToolRailConfig.ts');
+
+  it('the published post prints the money the document carries, not the money of whoever is looking', () => {
+    expect(posterLayer).toContain("import { listingPriceText } from '../../../modules/thryft-media-export/src/stickerCardGeometry'");
+    expect(posterLayer).toContain('listingPriceText(sticker.payload.snapshotPriceGbp)');
+    expect(posterLayer).not.toMatch(/snapshotPriceGbp[^\n]*\.toFixed\(/);
+    expect(posterLayer).not.toMatch(/styles\.listingPrice\}>\{currencySymbol\}/);
+    expect(posterLayer).toContain("fontVariant: ['tabular-nums'] as ['tabular-nums'],");
+  });
+
+  it('the composer reads out the price the sticker it is beside actually shows', () => {
+    expect(toolRail).toContain("import { listingPriceText } from '../../../modules/thryft-media-export/src/stickerCardGeometry'");
+    expect(toolRail).toContain('listingPriceText(amount)');
+    expect(toolRail).not.toContain('.toFixed(');
+    // A glyph is a claim about money too: a dollar mark on an amount the document names in pounds.
+    expect(toolRail).not.toContain('logo-usd');
+    expect(toolRail).toContain("'pricetag-outline'");
+  });
+});
+
 describe('a line built from named fields is drawn untracked; a role applied is applied whole', () => {
   it('the weather and music lines carry only the fields their components name', () => {
     for (const [name, source] of [['weather', weatherSrc], ['music', musicSrc]] as const) {
