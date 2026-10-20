@@ -1592,6 +1592,9 @@ describe('buildStickerLayerSvg — sticker chrome parity', () => {
     expect(svg).toContain('fill="#141414"');
     expect(svg).toContain('stroke="#262626"');
     expect(svg).toContain('@creator');
+    // The handle is the body role at the semibold weight, tracking and all: at 1080 wide one design unit
+    // is three pixels, so the −0.2 the role publishes reaches the element as −0.60.
+    expect(svg).toMatch(/<text[^>]*font-weight="600"[^>]*letter-spacing="-0\.60">@creator<\/text>/);
   });
 
   it('paints the location pill on the 0.6 media scrim with a pin glyph', () => {
@@ -2185,7 +2188,7 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
     }
 
     async function compositeCard(
-      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote' | 'quiz' | 'question' | 'countdown',
+      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote' | 'quiz' | 'question' | 'countdown' | 'mention',
       payload: Record<string, unknown>,
       over: Record<string, unknown> = {},
     ) {
@@ -2594,6 +2597,67 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
 
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));
       expect(painted).toBeGreaterThan(60);
+      expect(outside).toEqual([]);
+    });
+
+    it('sets a mention handle in the face and tracking the role it is set in carries', async () => {
+      /* `MentionLayerContent.tsx:13-15` is `createOverlayStyles`'s `overlayPill` — insets `Space.smMd`
+       * across, `Space.xs` down — holding `overlayBodySemibold`, which is the body role at the semibold
+       * weight and publishes its letter spacing with it (`layerContentShared.ts:67-72`,
+       * `typography.v2.ts:158-163`). The frame used to draw this handle in the regular face with no
+       * tracking, on a baseline it invented, at a width nothing measured: the string was wrong and so was
+       * the pill sized from it. A 360-wide canvas makes one design unit one pixel. */
+      const { runs, before, after } = await compositeCard('mention', { username: 'ada' }, { width: 0.5, height: 0.06 });
+      const handle = runs.find((run) => run.text === '@ada');
+      expect(handle).toBeTruthy();
+      expect(runs).toHaveLength(1);                          // it fits the room the insets leave it
+      expect(handle!.face).toBe('Inter_600SemiBold');        // overlayBodySemibold's family
+      expect(handle!.sizePx).toBe(14);                       // TypographyV2.body.size
+      expect(handle!.lineBoxHeight).toBe(20);                // TypographyV2.body.lineHeight, not a factor of the size
+      expect(handle!.letterSpacingPx).toBeCloseTo(-0.2, 6);  // the body role's own tracking, sign included
+      expect(handle!.align).toBe('left');                    // the row centres the block; the lines are not justified
+      expect(handle!.tabularFigures).toBeUndefined();
+      // The box is the one the author placed, never smaller, grown only in the axis its content needs:
+      // the component names no minimum width, so neither does the frame.
+      expect(before.width).toBe(180);
+      expect(before.height).toBe(4 * 2 + 20);
+      expect(handle!.lineBoxCentreY).toBeCloseTo((before.height - 20) / 2 + 10, 6);
+      const widest = stickerTextWidth('@ada', 'Inter_600SemiBold', 14, -0.2)!;
+      // Centred as a block, which is what `overlayPill`'s `alignItems: 'center'` puts on the axis. The room
+      // the frame reserves for a line is the measured width plus a half-unit pad, so the ink is never on
+      // the tight side of the room it was given.
+      expect(handle!.x).toBeGreaterThanOrEqual(12);          // never closer to the edge than the insets
+      expect(handle!.x).toBeCloseTo((before.width - (widest + 0.5)) / 2, 6);
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(30);
+      expect(outside).toEqual([]);
+    });
+
+    it('breaks a handle wider than the pill where the pill ends, and grows the card for the lines', async () => {
+      /* A handle is a single word and it is the longest thing a mention carries. `MentionLayerContent.tsx:15`
+       * sets no `numberOfLines`, so the component breaks the word where its row ends and continues it; the
+       * exported paragraph does the same through Skia's word-character wrapping. A frame that reserves one
+       * line for it paints the second line through whatever is under the card. The room here is 84 units
+       * and the handle measures wider than that, so this is the case the choice shows up in. */
+      const { runs, before, after } = await compositeCard('mention', { username: 'atelier.nine' }, { width: 0.3, height: 0.04 });
+      expect(runs.length).toBeGreaterThan(1);
+      expect(runs.map((run) => run.text).join('')).toBe('@atelier.nine');   // broken, not ellipsised or dropped
+      expect(before.width).toBe(108);                                        // the authored box: no width floor exists for this card
+      expect(before.height).toBe(4 * 2 + runs.length * 20);                 // grown to the rows it drew
+      const widest = Math.max(...runs.map((run) => {
+        expect(run.face).toBe('Inter_600SemiBold');
+        expect(run.letterSpacingPx).toBeCloseTo(-0.2, 6);
+        expect(run.lineBoxHeight).toBe(20);
+        expect(run.sizePx).toBe(14);
+        return stickerTextWidth(run.text, 'Inter_600SemiBold', 14, -0.2)!;
+      }));
+      const left = runs[0].x;
+      expect(runs.every((run) => run.x === left)).toBe(true);               // the lines stay one block, not three columns
+      expect(left).toBeGreaterThanOrEqual(12);
+      expect(left).toBeCloseTo((before.width - (widest + 0.5)) / 2, 6);     // the block's room is centred on the card's axis
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(120);
+      // The drawn rows are the reserved rows: an unreserved third line would paint outside them.
       expect(outside).toEqual([]);
     });
 

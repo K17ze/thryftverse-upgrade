@@ -404,6 +404,11 @@ describe('a mention is the pill the component builds, in the theme’s own chrom
     expect(state.fontRegister).toContain(MENTION_CARD.textFace);
     const handle = styleFor('the mention handle', MENTION_CARD.textFace, MENTION_CARD.textSize);
     expect(handle.fontFamilies?.[0]).toBe(MENTION_CARD.textFace);
+    /* The handle is the body role at the semibold weight, and `overlayBodySemibold` publishes the role's
+     * letter spacing with its family and size (`layerContentShared.ts:67-72`). A paragraph built at 0 here
+     * is a wider string than the one on the canvas, and the pill is drawn around that paragraph — so the
+     * chrome inherits the error too. */
+    expect(handle.letterSpacing).toBeCloseTo(MENTION_CARD.textTracking * UNIT, 6);
     const pill = findRRect('the mention pill', (r) => r.fill === DARK.surface);
     expect(pill.rx).toBeCloseTo(MENTION_CARD.radius * UNIT, 6);
     expect(pill.ry).toBeCloseTo(MENTION_CARD.radius * UNIT, 6);

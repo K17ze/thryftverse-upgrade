@@ -2067,10 +2067,38 @@ export function buildStickerLayerSvg(
   let content = '';
   switch (layer.type) {
     case 'mention': {
-      const username = '@' + str(p['username'], 'user');
-      const fs = 14 * u;
-      content = pill(STICKER_SURFACE) +
-        stickerText(layerW / 2, centerY(fs), fs, STICKER_TEXT, username, { anchor: 'middle', weight: 600 });
+      /* The mention pill is `MentionLayerContent.tsx:13-15`: `createOverlayStyles`'s `overlayPill` - the
+       * theme's surface, `Radius.md`, `Stroke.standard` edge - with `Space.smMd` across and `Space.xs`
+       * down, holding the handle in `overlayBodySemibold`. That style is the body role at the semibold
+       * weight and it publishes the role's tracking with it (`layerContentShared.ts:67-72`,
+       * `typography.v2.ts:158-163`), so this case used to draw the wrong string twice over: in the
+       * regular face's metrics with no letter spacing, on a baseline it invented, at a width nothing
+       * measured, in a box it never grew. The row centres its one child, and the child declares no
+       * alignment of its own, so a handle long enough to wrap keeps its lines left-aligned and puts the
+       * block on the card's axis - which is how the exported file lays it too. */
+      const handle = '@' + str(p['username'], 'user');   // MENTION_CARD.unknownHandle
+      const padX = 12 * u;        // MentionLayerContent.tsx:13 -> Space.smMd
+      const padY = 4 * u;         // :13 -> Space.xs
+      const handleSize = 14 * u;  // :15 overlayBodySemibold -> TypographyV2.body.size
+      const handleLine = 20 * u;  // TypographyV2.body.lineHeight
+      const handleTrack = STICKER_BODY_TEXT_TRACKING * u;   // the body role's own tracking, -0.2
+      const handleFace: StickerTextFace = 'Inter_600SemiBold';   // FontFamily.semibold
+      const room = Math.max(1, layerW - padX * 2);
+      const lines = blockLines(handle, handleSize, room, handleTrack, handleFace);
+      const contentH = lines.length * handleLine;
+      growTo(null, padY * 2 + Math.round(contentH / u));   // no minimum width: the component declares none
+      const blockW = Math.max(1, ...lines.map((line) => roomFor(line, handleSize, handleTrack, handleFace)));
+      const left = Math.max(padX, (layerW - blockW) / 2);
+      const top = Math.max(0, (layerH - contentH) / 2);
+      const baseline = (lineTop: number, lineBox: number, size: number): number =>
+        lineTop + lineBox / 2 + size * 0.35;
+
+      const parts: string[] = [pill(STICKER_SURFACE)];
+      lines.forEach((line, index) => {
+        parts.push(emitText(left, baseline(top + index * handleLine, handleLine, handleSize), handleSize,
+          STICKER_TEXT, line, { maxWidth: room, lineBox: handleLine }, { weight: 600, spacing: handleTrack }));
+      });
+      content = parts.join('');
       break;
     }
     case 'vote': {

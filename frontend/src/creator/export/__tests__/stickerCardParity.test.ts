@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { Space, Radius, Stroke, IconGrammar, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { CORE_TOKENS } from '../../../theme/coreTokens.generated';
-import { CARD, COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD, META_TEXT_TRACKING } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, MENTION_CARD, QUESTION_CARD, VOTE_CARD, META_TEXT_TRACKING } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 import { STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { STICKER_INKS, stickerInkFor } from '../../surfaces/pickers/stickerInk';
@@ -500,6 +500,46 @@ describe('the two clock strings are stated once', () => {
     expect(remainingUntilMs('', 1_000)).toBe(0);
     expect(remainingUntilMs('2026-10-20T18:00:00.000Z', Date.parse('2026-10-20T18:00:00.000Z') - 10_000)).toBe(10_000);
     expect(remainingUntilMs('2026-10-20T18:00:00.000Z', Date.parse('2026-10-20T18:00:00.000Z') + 10_000)).toBe(0);
+  });
+});
+
+describe('the mention pill is the one the component composes', () => {
+  const mention = read('../../studio/layers/MentionLayerContent.tsx');
+  const shared = read('../../studio/layers/layerContentShared.ts');
+  const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+
+  it('its chrome is its own insets and its type is the body role at the semibold weight', () => {
+    expect(mention).toMatch(/paddingHorizontal: Space\.smMd,/);
+    expect(mention).toMatch(/paddingVertical: Space\.xs\s*[,}]/);
+    expect(mention).toContain('o.overlayPill');
+    expect(mention).toContain('o.overlayBodySemibold');
+    /* The style it reaches for is the body role with the semibold family over it, and it publishes the
+     * role's tracking with them. A table that copied only the family and the size — which is what this
+     * one did — draws the same words at a different width, and the pill is drawn around that width. */
+    expect(shared).toMatch(/overlayBodySemibold: \{[\s\S]*?fontFamily: FontFamily\.semibold,[\s\S]*?letterSpacing: TypographyV2\.body\.letterSpacing,/);
+    expect(MENTION_CARD.paddingX).toBe(Space.smMd);
+    expect(MENTION_CARD.paddingY).toBe(Space.xs);
+    expect(MENTION_CARD.textFace).toBe(FontFamily.semibold);
+    expect(MENTION_CARD.textSize).toBe(TypographyV2.body.size);
+    expect(MENTION_CARD.textLineHeight).toBe(TypographyV2.body.lineHeight);
+    expect(MENTION_CARD.textTracking).toBe(TypographyV2.body.letterSpacing);
+    expect(MENTION_CARD.radius).toBe(Radius.md);
+    expect(MENTION_CARD.borderWidth).toBe(Stroke.standard);
+  });
+
+  it('both renderers set the handle in that tracking, and centre the block rather than its lines', () => {
+    expect(deviceCards).toContain("'left', MENTION_CARD.textTracking,");
+    // The exported file centres the *block* by the width its widest line measured, which is what a row with
+    // `alignItems: 'center'` does to its child. A paragraph justified line by line is the same picture for
+    // one line and a different one as soon as it wraps.
+    expect(deviceCards).toContain('(contentWidth - handle.getMaxWidth()) / 2');
+    // The frame reads the same numbers through the same measuring path it uses for the other cards, and
+    // grows the box for the rows a wide handle needs instead of drawing them through the chrome.
+    expect(server).toContain('const handleTrack = STICKER_BODY_TEXT_TRACKING * u;');
+    expect(server).toContain('const lines = blockLines(handle, handleSize, room, handleTrack, handleFace);');
+    expect(server).toContain('const blockW = Math.max(1, ...lines.map((line) => roomFor(line, handleSize, handleTrack, handleFace)));');
+    expect(server).toContain('growTo(null, padY * 2 + Math.round(contentH / u));');   // no width floor: the component names none
+    expect(server).toContain('const left = Math.max(padX, (layerW - blockW) / 2);');
   });
 });
 

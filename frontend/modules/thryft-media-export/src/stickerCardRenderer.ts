@@ -1008,9 +1008,17 @@ export function drawMentionLayer(
   const paddingY = MENTION_CARD.paddingY * unit;
 
   const paragraphs: SkParagraph[] = [];
+  /* The handle is set in the tracking its role declares. `overlayBodySemibold` is the body role at the
+   * semibold weight, and it carries the role's letter spacing with it (`layerContentShared.ts:67-72` ->
+   * `TypographyV2.body.letterSpacing`), so a paragraph built with `0` here sets a wider string than the
+   * one the author saw — and the pill below is sized from that paragraph, so its chrome is wrong too.
+   * The alignment is left for the same reason the component's `<Text>` has no alignment: `overlayPill`
+   * centres its child *block*, it does not centre the lines inside it, and the block centring further
+   * down (`x + paddingX + (contentWidth - handle.getMaxWidth()) / 2`) is what reproduces
+   * `alignItems: 'center'`. A one-line handle is identical either way; a wrapped one is not. */
   const handle = buildCardParagraph(
     provider, paragraphs, unit, MENTION_CARD.textFace, MENTION_CARD.textSize, MENTION_CARD.textLineHeight,
-    palette.textPrimary, texts.handle, Math.max(1, boxWidth - paddingX * 2), 'center', 0,
+    palette.textPrimary, texts.handle, Math.max(1, boxWidth - paddingX * 2), 'left', MENTION_CARD.textTracking,
   );
 
   const contentWidth = Math.max(handle.getMaxWidth(), boxWidth - paddingX * 2);

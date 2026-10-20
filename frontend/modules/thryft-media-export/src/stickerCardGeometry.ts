@@ -529,30 +529,39 @@ export function weatherCardTexts(payload: CardTextPayload): {
 }
 
 /**
- * The mention pill: `MentionLayerContent.tsx:13-15` is `createOverlayStyles`'s
- * `overlayPill` - `Radius.md` corners, `Stroke.standard` edge, the theme's surface -
- * with its own insets (`Space.smMd` across, `Space.xs` down) and the handle in the
- * semibold face at the body role. It declares no minimum width, so the frame is
- * sized around the handle and never below the box the person placed, which is the
- * same rule `COUNTDOWN_CARD` follows. The published render draws the same centred
- * handle (`compositionRenderer.ts:1759-1764`); it neither wraps nor pads to a
- * minimum, and a handle is short enough that the two only disagree for a payload
- * that never passed through `MentionPicker`.
+ * The mention pill: `MentionLayerContent.tsx:13-15` is `createOverlayStyles`'s `overlayPill` -
+ * `Radius.md` corners, `Stroke.standard` edge, the theme's surface - with its own insets (`Space.smMd`
+ * across, `Space.xs` down) and the handle in `overlayBodySemibold`.
  *
- * An avatar beside the handle - what the reference applications put in a mention
- * sticker - is not drawn here or on the canvas today, and this module does not
- * fetch. It is recorded as the difference, not invented into a placeholder.
+ * `overlayBodySemibold` is the **body role at the semibold weight**, and it publishes the role's
+ * tracking with it (`layerContentShared.ts:67-72` sets `letterSpacing: TypographyV2.body.letterSpacing`,
+ * which is −0.2 at `typography.v2.ts:158-163`). A handle set without it is a wider string than the one
+ * the author saw on the canvas, and the pill around it is the wrong width because the pill is sized from
+ * the handle. This is the same rule the poll's option labels and the countdown's readout follow: a role
+ * is applied whole, or the two renderers of one document are drawing two different strings.
+ *
+ * The row that holds the handle centres its child (`overlayPill`'s `justifyContent`/`alignItems`), and the
+ * handle itself declares no alignment - so a handle long enough to wrap keeps its lines left-aligned and
+ * puts the block on the card's axis. Both renderers follow that: the exported file sets a left-aligned
+ * paragraph and centres it by its measured width (`stickerCardRenderer.ts:1016-1018,1043`), and the
+ * published frame centres the block it measured.
+ *
+ * It declares no minimum width, so the box is the one the person placed, never smaller, grown only when
+ * what it carries will not fit inside it. An avatar beside the handle - what the reference applications
+ * put in a mention sticker - is not drawn here or on the canvas today, and this module does not fetch. It
+ * is recorded as the difference, not invented into a placeholder.
  */
 export const MENTION_CARD = {
   ...CARD,
   paddingX: 12, // MentionLayerContent.tsx:13 -> Space.smMd, overriding overlayPill's Space.sm
   paddingY: 4, // :13 -> Space.xs
-  textFace: 'Inter_600SemiBold', // :15 -> overlayBodySemibold (layerContentShared.ts:65)
-  textSize: 14, // :66 -> TypographyV2.body.size
+  textFace: 'Inter_600SemiBold', // :15 -> overlayBodySemibold (layerContentShared.ts:69)
+  textSize: 14, // :15 -> TypographyV2.body.size
   textLineHeight: 20, // TypographyV2.body.lineHeight
-  // `compositionRenderer.ts:1760` substitutes this for a payload with no handle.
-  // The schema requires one (`layers.ts:263-266`), so it only ever applies to a
-  // document that skipped the schema - and both renderers say the same thing.
+  textTracking: BODY_TEXT_TRACKING, // :15 -> overlayBodySemibold's letterSpacing -> TypographyV2.body.letterSpacing (-0.2)
+  // The frame's substitute for a payload with no handle (`compositionRenderer.ts`, `case 'mention'`).
+  // The schema requires one (`layers.ts:263-266`), so it only ever applies to a document that skipped
+  // the schema - and both renderers say the same thing.
   unknownHandle: 'user',
 } as const;
 
