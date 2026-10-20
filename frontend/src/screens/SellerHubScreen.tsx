@@ -28,7 +28,7 @@ import { SellerHubGate } from '../components/seller/SellerHubGate';
 import { SellerHubNotices } from '../components/seller/SellerHubNotices';
 import { useSellerHubTaskNavigation } from '../components/seller/useSellerHubTaskNavigation';
 import {
-  formatGbp,
+  formatLedgerMoney,
   toOrderPreviews,
   splitTasks,
   summarizeTriage,
@@ -165,8 +165,8 @@ export default function SellerHubScreen() {
   const orderPreviews = sellingOrders ? toOrderPreviews(sellingOrders) : [];
   const { tasks: pillarTasks, topTask: pillarTopTask } = splitTasks(overview, orderPreviews.length > 0);
 
-  const savedRailItems = toSavedRailItems(savedProducts ?? [], wishlist ?? [], listings, formatGbp);
-  const listingRailItems = ownListings ? toOwnListingRailItems(ownListings, formatGbp) : [];
+  const savedRailItems = toSavedRailItems(savedProducts ?? [], wishlist ?? [], listings, formatLedgerMoney);
+  const listingRailItems = ownListings ? toOwnListingRailItems(ownListings, formatLedgerMoney) : [];
 
   const sparkline: SellerSparklinePoint[] | null =
     dailyPoints?.map((d) => ({ date: d.date, value: d.views })) ?? null;
@@ -210,7 +210,7 @@ export default function SellerHubScreen() {
         <SellerExecutiveHero
           money={money}
           listedValueGbp={inventory.listedValueGbp}
-          formatMoney={formatGbp}
+          formatMoney={formatLedgerMoney}
           onOpenWallet={handleOpenWallet}
         />
 
@@ -233,7 +233,7 @@ export default function SellerHubScreen() {
           atStakeGbp={atStakeGbp}
           orders30dCount={businessPulse?.orders ?? 0}
           tasksStale={tasksStale}
-          formatMoney={formatGbp}
+          formatMoney={formatLedgerMoney}
           onOpenOrder={handleOpenOrder}
           onNavigateToTask={handleNavigateToTask}
           onViewAllOrders={handleViewAllOrders}
@@ -253,7 +253,7 @@ export default function SellerHubScreen() {
           sparkline={sparkline}
           isSparklineLoading={dailyPointsStatus === 'loading' && dailyPoints === null}
           isSparklineFailed={dailyPointsStatus === 'failed' && dailyPoints === null}
-          formatMoney={formatGbp}
+          formatMoney={formatLedgerMoney}
           onPress={handleNavigateToAnalytics}
         />
 
@@ -267,7 +267,7 @@ export default function SellerHubScreen() {
           standards={standards}
           isLoading={standardsStatus === 'loading' && standards === null}
           isFailed={standardsStatus === 'failed' && standards === null}
-          formatMoney={formatGbp}
+          formatMoney={formatLedgerMoney}
           onSubmitAppeal={handleSubmitAppeal}
         />
 
@@ -294,7 +294,7 @@ export default function SellerHubScreen() {
             links): Orders, Wallet, Analytics, Auctions, Closet. */}
         <SellerPillarTiles
           pendingOrdersCount={pendingOrdersCount}
-          walletBalanceLabel={money ? formatGbp(money.availableGbp) : undefined}
+          walletBalanceLabel={money ? formatLedgerMoney(money.availableGbp, money.currency) : undefined}
           onOpenWallet={handleOpenWallet}
           onOpenOrders={handleViewAllOrders}
           onOpenAnalytics={handleNavigateToAnalytics}
@@ -315,7 +315,7 @@ export default function SellerHubScreen() {
             or empty renders nothing. */}
         <SellerOpportunitiesModule
           opportunities={opportunities ?? null}
-          formatMoney={formatGbp}
+          formatMoney={formatLedgerMoney}
           onItemPress={handleOpenItem}
         />
 

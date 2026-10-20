@@ -5,6 +5,8 @@
  */
 
 import { isTerminalStatus, normaliseOrderStatus } from '../../utils/orderDetailLogic';
+import { formatFiatAmount } from '../../utils/currency';
+import { CURRENCIES, DEFAULT_CURRENCY_CODE, type SupportedCurrencyCode } from '../../constants/currencies';
 import type { CommerceUserOrder } from '../../services/commerceApi';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { SellerHubOverview, SellerHubTask } from '../../services/sellerHubApi';
@@ -22,17 +24,52 @@ interface ListingLike {
   isSold?: boolean | null;
 }
 
-/** GBP formatter with compact notation for large values — em dash for unknown. */
-export function formatGbp(amount: number | null | undefined): string {
+/**
+ * The seller's own money, written in the currency it arrives in.
+ *
+ * Every figure this screen shows is stamped with its currency at the source: `SellerHubMoney.currency`
+ * (`services/sellerHubApi.ts:51-57`) and the backend writes the currency beside the money it emits
+ * (`backend/api/src/routes/creatorAnalytics.ts:880,1147,1171`, `routes/auctions.ts:1149,1346`). This
+ * mapper is the last step before a pound sign reaches the seller, so it is where that stamp is either
+ * honoured or thrown away.
+ *
+ * Depop, read out of its shipped APK, is built the other way. `com.depop.mc8.G()` is the only money
+ * formatter in that app — `return new ymf(K(), w());` (`com.depop.mc8.java:532-533`) — where `K()` is
+ * `NumberFormat.getCurrencyInstance(wqh.a())` (evidence ev_10cd45897f1027c0e395e747a797f7017f8347a8e524de720a05217db091492d)
+ * and `w()` is `DecimalFormatSymbols.getInstance(wqh.a())` (evidence ev_53956138646875262f88a58f44dd57325fec2edc779c8747c2f7a6f4213a59fc),
+ * and `wqh.a()` is `Locale.getDefault()` from `LocaleModule_ProvideUserLocaleFactory` (evidence ev_825670707a1590199705a5b59de4c5511e3b8441415f0fc9c6630b693361cf0b).
+ * The reader's locale supplies grouping and separators; the currency is supplied per call, as an
+ * argument: `ymf.a(bigDecimal, currency, false)` at `partial_refunds/app/PartialRefundsFragment.java:131,306,367`
+ * and `partial_refunds/view/RefundFixedAmountCell.java:176`, and that one instance is injected into some
+ * forty classes rather than each screen formatting money for itself.
+ *
+ * Thryftverse already has the same shape in `utils/currency.ts`, which reads a currency's conventions
+ * out of `CURRENCIES` (`GBP → en-GB`, `INR → en-IN`, `JPY → ja-JP`), and in
+ * `CreatorAnalyticsEarnings.tsx:30-69`, which passes the ledger currency the API reported. What this
+ * mapper had instead was a second `Intl` configuration with `en-GB` typed into it and a currency implied
+ * by the function's name. The compact presentation of a six-figure aggregate stays here — that is this
+ * screen's layout decision. The symbol, the locale, the grouping and the decimals come from the
+ * currency, which is the only place they are decided in this app.
+ */
+export function formatLedgerMoney(
+  amount: number | null | undefined,
+  currency: SupportedCurrencyCode = DEFAULT_CURRENCY_CODE,
+): string {
   if (amount == null || !Number.isFinite(amount)) return '—';
-  const isLarge = Math.abs(amount) >= 100000;
-  return new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: 'GBP',
-    notation: isLarge ? 'compact' : 'standard',
-    maximumFractionDigits: isLarge ? 1 : 2,
-    minimumFractionDigits: isLarge ? 0 : 2,
-  }).format(amount);
+  if (Math.abs(amount) < 100_000) return formatFiatAmount(amount, currency);
+
+  const meta = CURRENCIES[currency];
+  try {
+    return new Intl.NumberFormat(meta.locale, {
+      style: 'currency',
+      currency,
+      notation: 'compact',
+      maximumFractionDigits: 1,
+      minimumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return formatFiatAmount(amount, currency);
+  }
 }
 
 /** Active orders triage first, then settled history — newest on top. */

@@ -10,8 +10,10 @@
  * which is dot-decimal and ungrouped for every reader on every language the app ships.
  */
 import { describe, expect, it } from 'vitest';
-import { formatAuctionIze, formatCoOwnIze, formatIzeAmount, formatUsd } from '../utils/currency';
+import { formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatUsd } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
+import { CURRENCIES } from '../constants/currencies';
+import { formatLedgerMoney } from '../components/seller/hubViewModels';
 
 describe('1ZE amounts group the way the reader reads them', () => {
   it('groups an auction amount under English conventions', () => {
@@ -68,5 +70,61 @@ describe('1ZE amounts group the way the reader reads them', () => {
 describe('currency formatting stays with the currency', () => {
   it('a USD amount is still written the way USD is written', () => {
     expect(formatUsd(1234.5)).toBe('$1,234.50');
+  });
+});
+
+describe('the money a seller is paid is written by the currency table, not by a private formatter', () => {
+  /* The seller hub used to be a second implementation of a decision this app already makes in one place.
+   * It held its own Intl configuration with 'en-GB' typed into it and a currency implied by the name of
+   * the function, while the payload it was formatting had already named its currency
+   * (`services/sellerHubApi.ts:51-57` carries `currency`, and the backend stamps the currency beside the
+   * money it emits - `backend/api/src/routes/creatorAnalytics.ts:880,1147`, `routes/auctions.ts:1149`).
+   *
+   * Depop shows what the alternative costs. Its shipped APK contains one money formatter, built once
+   * (`com.depop.mc8.G()` is `return new ymf(K(), w());`) from `NumberFormat.getCurrencyInstance(wqh.a())`
+   * (evidence ev_10cd45897f1027c0e395e747a797f7017f8347a8e524de720a05217db091492d) and
+   * `DecimalFormatSymbols.getInstance(wqh.a())` (evidence ev_53956138646875262f88a58f44dd57325fec2edc779c8747c2f7a6f4213a59fc),
+   * where `wqh.a()` is `Locale.getDefault()` from `LocaleModule_ProvideUserLocaleFactory`
+   * (evidence ev_825670707a1590199705a5b59de4c5511e3b8441415f0fc9c6630b693361cf0b): the reader's locale
+   * supplies grouping and separators, and the currency is an argument on every call
+   * (`ymf.a(bigDecimal, currency, false)` at `partial_refunds/app/PartialRefundsFragment.java:131,306,367`).
+   * Screens receive that formatter; none of them configures currency formatting for itself.
+   *
+   * Thryftverse has the same rule in `utils/currency.ts`, which reads conventions out of `CURRENCIES`
+   * (`GBP → en-GB`, `INR → en-IN`, `JPY → ja-JP`), and in `CreatorAnalyticsEarnings.tsx:30`, which
+   * formats with the ledger currency the API reported. These cases hold the seller hub to that one path.
+   * The compact reading of a six-figure aggregate is this screen's own presentation choice, so it is
+   * tested as presentation - the symbol it wears is not.
+   */
+  it('writes a ledger figure exactly as the currency itself writes it', () => {
+    expect(formatLedgerMoney(1234.5, 'GBP')).toBe(formatFiatAmount(1234.5, 'GBP'));
+    expect(formatLedgerMoney(1234.5)).toBe('£1,234.50');
+    expect(formatLedgerMoney(1234.5)).not.toBe('£1234.50');
+  });
+
+  it('follows the currency it is given rather than the one its name implies', () => {
+    expect(formatLedgerMoney(1234.5, 'INR')).toBe(formatFiatAmount(1234.5, 'INR'));
+    expect(formatLedgerMoney(12.5, 'INR')).toContain(CURRENCIES.INR.symbol);
+    expect(formatLedgerMoney(12.5, 'INR')).not.toContain(CURRENCIES.GBP.symbol);
+    // JPY is written the way its own locale writes it - ja-JP renders the fullwidth ￥, which is not
+    // the halfwidth ¥ held in CURRENCIES for inline labels. The formatter follows the currency, which
+    // is the point: the mapper adds no symbol of its own to an amount it was given.
+    expect(formatLedgerMoney(12.5, 'JPY')).toBe(formatFiatAmount(12.5, 'JPY'));
+    expect(formatLedgerMoney(12.5, 'JPY')).not.toContain(CURRENCIES.GBP.symbol);
+  });
+
+  it('keeps the compact reading of a six-figure aggregate without inventing a currency for it', () => {
+    const compact = formatLedgerMoney(123456.78);
+    expect(compact.startsWith(CURRENCIES.GBP.symbol)).toBe(true);
+    expect(compact.length).toBeLessThan(formatFiatAmount(123456.78, 'GBP').length);
+    // The threshold is presentation, not money: just below it, the figure is written in full.
+    expect(formatLedgerMoney(99999.99)).toBe(formatFiatAmount(99999.99, 'GBP'));
+  });
+
+  it('refuses to write money the seller does not have', () => {
+    expect(formatLedgerMoney(null)).toBe('—');
+    expect(formatLedgerMoney(undefined)).toBe('—');
+    expect(formatLedgerMoney(Number.NaN)).toBe('—');
+    expect(formatLedgerMoney(-1234.5)).toBe(formatFiatAmount(-1234.5, 'GBP'));
   });
 });
