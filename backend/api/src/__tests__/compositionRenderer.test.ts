@@ -1684,16 +1684,30 @@ describe('buildStickerLayerSvg — quiz sticker', () => {
 
 describe('buildStickerLayerSvg — question sticker', () => {
     it('renders the prompt and the response affordance', () => {
-    const svg = stickerSvg('question', {
-      prompt: 'Ask me anything',
-      placeholder: 'Type something...',
-      backgroundColor: '#9b0202',
+      /* The markup path is what a document without a typesetter gets, and it has to carry the same
+       * decisions the typeset path makes: the prompt centred on the card's axis in the semibold face with
+       * the body role's tracking, the affordance row across the card's content width, the two-bubble mark
+       * `QuestionLayerContent.tsx:19` asks for, the send ring at its end, and the hint clamped to the
+       * room those two leave it. At a 540 x 405 layer box one design unit is three pixels. */
+      const svg = stickerSvg('question', {
+        prompt: 'Ask me anything',
+        placeholder: 'Type something...',
+        backgroundColor: '#9b0202',
+      });
+      expect(svg).toContain('#9b0202');
+      expect(svg).toContain('Ask me anything');
+      expect(svg).toContain('text-anchor="middle"');                     // centred on the card's own axis
+      expect(svg).toContain('font-weight="600"');                        // the semibold role the prompt is set in
+      expect(svg).toContain('letter-spacing="-0.60"');                   // body: -0.2 at three pixels per unit
+      expect(svg).toContain('fill="#1C1C1C"'); // input affordance surfaceAlt
+      expect((svg.match(/stroke="#A3A3A3"/g) ?? []).length).toBe(2);    // the mark is two bubbles, not one
+      expect(svg).toMatch(/<path d="M [^"]+" fill="#1C1C1C" stroke="#A3A3A3"/);   // the nearer one occludes
+      expect(svg).toContain('<circle cx="459.00" cy="246.00" r="27.00"');   // 18 units, at the row's right inset
+      // The hint is one line, cut at the room between the glyph and the ring, and it states that it
+      // carries no tracking rather than inheriting whatever the renderer defaults to.
+      expect(svg).toMatch(/<text x="120\.00"[^>]*letter-spacing="0\.00">Type…<\/text>/);
+      expect(svg).not.toContain('Type something...');
     });
-    expect(svg).toContain('#9b0202');
-    expect(svg).toContain('Ask me anything');
-    expect(svg).toContain('Type something...');
-    expect(svg).toContain('fill="#1C1C1C"'); // input affordance surfaceAlt
-  });
 });
 
 describe('buildStickerLayerSvg — decorative shapes', () => {
@@ -2136,7 +2150,7 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
     }
 
     async function compositeCard(
-      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote' | 'quiz',
+      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote' | 'quiz' | 'question',
       payload: Record<string, unknown>,
       over: Record<string, unknown> = {},
     ) {
@@ -2453,6 +2467,114 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));
       expect(painted).toBeGreaterThan(60);
       expect(outside).toEqual([]);
+    });
+
+    it('sets a prompt on the lines it needs, on the axis the card centres it on', async () => {
+      /* `QUESTION_CARD` records `QuestionLayerContent.tsx:15-24`: a 180 minimum, the prompt in the
+       * semibold body role at `bodyStrong` 15/21 inside the card's own insets, and one
+       * `overlayInputAffordance` row - a 16-unit `chatbubbles-outline`, the answer hint at `meta` size,
+       * and an 18-unit send ring at the far end. The prompt carries no line limit in the component and
+       * so wraps; the hint sits in a row one meta line box tall and is clamped. At a 360-wide canvas
+       * one design unit is one pixel. */
+      const prompt = 'What should I list next - a jacket, a lamp, or something for the kitchen table?';
+      const hint = 'Type your answer in a few words and it will show up on the card';
+      const { runs, before, after } = await compositeCard('question', { prompt, placeholder: hint },
+        { width: 0.2, height: 0.06 });                     // 72 x 27: under the floor the card declares
+      expect(before.width).toBe(180);                       // QUESTION_CARD.minWidth
+      const asked = runs.filter((run) => run.lineBoxHeight === 21);
+      const answered = runs.filter((run) => run.lineBoxHeight !== 21);
+      expect(asked.length).toBeGreaterThan(1);
+      expect(answered.length).toBe(1);
+      for (const line of asked) {
+        expect(line.face).toBe('Inter_600SemiBold');       // `overlayBodySemibold`, the role `:23` applies
+        expect(line.letterSpacingPx).toBeCloseTo(-0.2, 6); // body: the role carries its own tracking
+        expect(line.maxWidth).toBeCloseTo(164, 6);         // 180 less the card's 8-unit insets
+        expect(line.align).toBe('center');                 // the card centres what it draws
+        expect(line.x).toBeCloseTo(before.width / 2, 6);   // on the card's own axis, not at an edge
+      }
+      const [firstAsked, secondAsked] = asked;
+      expect(secondAsked.lineBoxCentreY - firstAsked.lineBoxCentreY).toBeCloseTo(21, 6);   // bodyStrong.lineHeight
+      expect(asked.map((line) => line.text).join(' ')).toBe(prompt);   // grown to fit, never cut short
+      // The hint is a different kind of text and gets the treatment its row allows: the family `:26` names
+      // at `meta` size, no tracking because no role is applied there, and the room between the glyph the
+      // row draws and the ring it ends with.
+      const [hintRun] = answered;
+      expect(hintRun.face).toBe('Inter_600SemiBold');
+      expect(hintRun.letterSpacingPx).toBe(0);
+      expect(hintRun.align).toBe('left');
+      expect(hintRun.maxWidth).toBeCloseTo(98, 6);        // from x=40, after the glyph and its gap, to the ring's inset at 138
+      expect(hintRun.text.endsWith('…')).toBe(true);
+      expect(hint.startsWith(hintRun.text.slice(0, -1))).toBe(true);   // clamped to a prefix, not re-wrapped
+      // The row is one meta line box tall, `Space.sm` below the block the prompt needed, and the card is
+      // exactly as tall as its insets, the lines it grew and the one row it carries.
+      const promptBottom = Math.max(...asked.map((line) => line.lineBoxCentreY + 10.5));
+      expect(hintRun.lineBoxCentreY - 16).toBeCloseTo(promptBottom + 8, 6);   // `Space.sm` below the block
+      expect(before.height).toBe(8 * 2 + asked.length * 21 + 8 + 8 * 2 + 16);
+      expect(before.height).toBeGreaterThan(8 * 2 + 21 + 8 + 8 * 2 + 16);   // taller than one line of prompt
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(60);
+      expect(outside).toEqual([]);
+    });
+
+    it('gives the typesetter the tracking a role names, with its sign', async () => {
+      /* A run declares `letterSpacingPx` and Pango is what sets the line. Until this frame passed the
+       * value through whenever it was non-zero, a negative one - the −0.2 px the body role carries, which
+       * is every card that sets a prompt, a poll question or a quiz question - was dropped at that
+       * boundary: the card measured room for tighter text and then set looser text in it. The three cases
+       * have to come out in the order the numbers say, and ink is what settles that. */
+      /* A real chrome from the same call the compositor reads, so the canvas this measures is a canvas
+       * the renderer actually produces. The words are placed above the chip that chrome draws, in a strip
+       * of it nothing else paints. */
+      const chrome = buildStickerLayerSvg(stickerLayer('hashtag', { tag: 'z' }, { width: 1, height: 1 }), 360, 450, null, []);
+      expect(chrome).not.toBeNull();
+      const inkWidth = async (spacing: number): Promise<number> => {
+        const run: StickerTextRun = {
+          text: 'weighted tracking',
+          face: 'Inter_400Regular',
+          color: '#101010',
+          sizePx: 20,
+          x: 10,
+          align: 'left',
+          maxWidth: 320,
+          lineBoxCentreY: 44,
+          lineBoxHeight: 28,
+          letterSpacingPx: spacing,
+        };
+        const composed = await compositeStickerText(chrome!, [run]);
+        const frame = await rawFrame(composed);
+        /* Read the ink directly: each row of the run's own line box is compared against a column the
+         * card leaves empty, and the span is the distance between the first and last column that differs
+         * from it. The chrome the card draws is flat inside its own edges, so what differs is the ink. */
+        const top = Math.floor(run.lineBoxCentreY - run.lineBoxHeight / 2);
+        const bottom = Math.ceil(run.lineBoxCentreY + run.lineBoxHeight / 2);
+        const step = frame.channels;
+        const differs = (a: number, b: number): number => Math.max(
+          Math.abs(frame.data[a] - frame.data[b]),
+          Math.abs(frame.data[a + 1] - frame.data[b + 1]),
+          Math.abs(frame.data[a + 2] - frame.data[b + 2]),
+        );
+        let first = -1;
+        let last = -1;
+        for (let x = 6; x < frame.width - 6; x += 1) {
+          for (let y = top; y < bottom; y += 1) {
+            const here = (y * frame.width + x) * step;
+            const reference = (y * frame.width + 3) * step;
+            if (differs(here, reference) > 40) {
+              if (first < 0) first = x;
+              last = x;
+              break;
+            }
+          }
+        }
+        expect(first).toBeGreaterThan(-1);                 // something was set
+        return last - first + 1;
+      };
+      const tight = await inkWidth(-4);
+      const plain = await inkWidth(0);
+      const loose = await inkWidth(4);
+      expect(plain).toBeGreaterThan(80);                   // the words were really set
+      expect(tight).toBeLessThan(plain - 30);             // 15 glyph gaps, 4 px tighter each
+      expect(loose).toBeGreaterThan(plain + 30);          // and 4 px looser each
     });
   });
 });

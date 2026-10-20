@@ -1600,7 +1600,7 @@ function iconStroke(color: string, size: number): string {
  * bubble, shirt, bag, play, music note). Clean-room equivalents centred on
  * (cx, cy) inside a `size` box.
  */
-function stickerIcon(name: string, cx: number, cy: number, size: number, color: string): string {
+function stickerIcon(name: string, cx: number, cy: number, size: number, color: string, backdrop?: string): string {
   const s = size;
   const st = iconStroke(color, s);
   switch (name) {
@@ -1619,6 +1619,19 @@ function stickerIcon(name: string, cx: number, cy: number, size: number, color: 
     case 'chatbubble':
       return `<rect x="${(cx - s * 0.44).toFixed(2)}" y="${(cy - s * 0.4).toFixed(2)}" width="${(s * 0.88).toFixed(2)}" height="${(s * 0.64).toFixed(2)}" rx="${(s * 0.16).toFixed(2)}" ${st}/>` +
         `<polyline points="${(cx - s * 0.26).toFixed(2)},${(cy + s * 0.24).toFixed(2)} ${(cx - s * 0.26).toFixed(2)},${(cy + s * 0.46).toFixed(2)} ${(cx - s * 0.02).toFixed(2)},${(cy + s * 0.24).toFixed(2)}" ${st}/>`;
+    case 'chatbubbles': {
+      /* The mark `QuestionLayerContent.tsx:19` asks Ionicons for, and `stickerGlyphs.ts:76` draws from
+       * the font the app ships at U+F218, is two bubbles with the nearer one in front. An outline icon
+       * has no fill to occlude with, so the nearer bubble is painted in the surface it sits on before
+       * its own outline is drawn; the farther one keeps only its outline. */
+      const X = (f: number): string => (cx + s * f).toFixed(2);
+      const Y = (f: number): string => (cy + s * f).toFixed(2);
+      /* The shared stroke bundle declares `fill="none"`; an XML element cannot declare `fill` twice, so
+       * the nearer bubble's paint replaces it rather than following it. */
+      const filled = backdrop ? st.replace('fill="none"', `fill="${backdrop}"`) : st;
+      return `<rect x="${X(0.02)}" y="${Y(-0.46)}" width="${(s * 0.46).toFixed(2)}" height="${(s * 0.36).toFixed(2)}" rx="${(s * 0.11).toFixed(2)}" ${st}/>` +
+        `<path d="M ${X(-0.34)} ${Y(-0.16)} H ${X(0.1)} Q ${X(0.22)} ${Y(-0.16)} ${X(0.22)} ${Y(-0.04)} V ${Y(0.16)} Q ${X(0.22)} ${Y(0.28)} ${X(0.1)} ${Y(0.28)} H ${X(-0.06)} L ${X(-0.22)} ${Y(0.48)} L ${X(-0.34)} ${Y(0.28)} Q ${X(-0.46)} ${Y(0.28)} ${X(-0.46)} ${Y(0.16)} V ${Y(-0.04)} Q ${X(-0.46)} ${Y(-0.16)} ${X(-0.34)} ${Y(-0.16)} Z" ${filled}/>`;
+    }
     case 'arrow-up':
       return `<line x1="${cx}" y1="${(cy + s * 0.38).toFixed(2)}" x2="${cx}" y2="${(cy - s * 0.4).toFixed(2)}" ${st}/>` +
         `<polyline points="${(cx - s * 0.24).toFixed(2)},${(cy - s * 0.16).toFixed(2)} ${cx},${(cy - s * 0.4).toFixed(2)} ${(cx + s * 0.24).toFixed(2)},${(cy - s * 0.16).toFixed(2)}" ${st}/>`;
@@ -2003,6 +2016,30 @@ export function buildStickerLayerSvg(
   ): string =>
     fitStickerText(content, face, size, maxWidth, spacing);
   /**
+   * The lines a block of these words needs in the room the card reserved, measured in the face and the
+   * tracking the role it is set in carries. Where the face cannot be read the block stays the single
+   * line this frame has always drawn and the card reserves the line box its style publishes; where the
+   * content is blank it takes no lines at all. A block is never cut short with an ellipsis - it grows.
+   *
+   * The reference applications have both modes and pick between them per call. `CropButtonsContainer`
+   * bounds its label with `setMaxWidth(<one dimension resource>)` and `setMaxLines(2)` - clamp; the same
+   * family builds a `StaticLayout` with `null, 0` (`defpackage/T5l.java:73,81`) when the text may wrap.
+   * Which mode a surface uses follows from what the document's own component does with the same words:
+   * a caption inside a fixed chip is clamped by `fitLabel`, a question the component lets run over
+   * several lines is grown here.
+   */
+  const blockLines = (
+    content: string,
+    size: number,
+    maxWidth: number,
+    spacing: number,
+    face: StickerTextFace,
+  ): string[] => {
+    const wrapped = fitStickerBlock(content, face, size, maxWidth, spacing);
+    if (wrapped) return wrapped;
+    return content.trim() === '' ? [] : [content];
+  };
+  /**
    * Grow the drawn box to the floors this kind of sticker declares. The anchor does not move: the
    * compositor centres whatever the render produced on the point the author placed the layer at, as
    * `stickerChipRenderer.ts:91-92` does for the exported file.
@@ -2196,23 +2233,17 @@ export function buildStickerLayerSvg(
       const contentW = Math.max(1, layerW - pad * 2);
       const questionRoom = Math.max(1, contentW - emojiSize - emojiGap);   // stickerCardRenderer.ts:567
 
-      /* The lines a block of words needs, in the face and the tracking its role carries. Where the face
-       * cannot be read the block stays the one line the frame has always drawn, and the card reserves
-       * the line box its style publishes - a number the design system names, not a guess at the ink. A
-       * role that asks for Medium 500 (`QUIZ_CARD.correctFace`) is measured in the regular face, since
-       * that is the face it is drawn in. */
-      const linesFor = (content: string, size: number, room: number, spacing: number, face: StickerTextFace): string[] => {
-        const wrapped = fitStickerBlock(content, face, size, room, spacing);
-        if (wrapped) return wrapped;
-        return content.trim() === '' ? [] : [content];
-      };
-      const questionLines = linesFor(question, qSize, questionRoom, qTrack, qFace);
+      /* Both blocks are grown rather than clamped, because these are words the component lets run over
+       * more than one line, and each row reserves the height its own lines took up. `blockLines` returns
+       * nothing when the content is blank and one line when the face cannot be read. `QUIZ_CARD.correctFace`
+       * asks for Medium 500 and is measured in the regular face, because that is the face a file exists for. */
+      const questionLines = blockLines(question, qSize, questionRoom, qTrack, qFace);
       const questionHeight = questionLines.length * qLine;
       const headRowHeight = Math.max(qLine, emojiSize, questionHeight);   // :564,569
       const rows = options.map((option) => {
         const isCorrect = correctId !== '' && option.id === correctId;
         const labelRoom = Math.max(1, contentW - optPadX * 2 - (isCorrect ? badgeBox : 0));   // :576
-        const lines = linesFor(option.label, optSize, labelRoom, optTrack, STICKER_TEXT_FACE);
+        const lines = blockLines(option.label, optSize, labelRoom, optTrack, STICKER_TEXT_FACE);
         // The row's own insets around the line boxes its label needs (`:582`), never less than the row
         // the style pads - in the units the card declares them in, so the floor reads the same way.
         const designHeight = Math.max(8 * 2 + 16, lines.length * 16 + 8 * 2);
@@ -2266,33 +2297,65 @@ export function buildStickerLayerSvg(
     }
     case 'question': {
       const prompt = str(p['prompt'], 'Ask me');
-      const placeholder = str(p['placeholder'], 'Type something...');
+      const placeholder = str(p['placeholder'], 'Type something...');   // `layers.ts:296` writes the same default
       const bg = svgSolidColor(p['backgroundColor'], '#9b0202');
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
+      /* The question box, taken from `QUESTION_CARD` (`stickerCardGeometry.ts:135-154`), which records
+       * `QuestionLayerContent.tsx:15-24`: a 180-unit floor, the prompt in the semibold body role at
+       * `bodyStrong` size with `Space.sm` beneath it, and one `overlayInputAffordance` row holding a
+       * 16-unit `chatbubbles-outline`, the answer hint at `meta` size and an 18-unit send ring at the
+       * far end. This case used to invent its own arithmetic for that card - a row of `16u + size*1.4`,
+       * a prompt that could not wrap and was bounded by nothing, a hint drawn straight through the send
+       * ring, and a single chat bubble where the component and the exported file both draw two. */
       const pad = 8 * u;
-      const gap = 8 * u;
-      const promptSize = 15 * u;
-      const phSize = 12 * u;
-      const affordPadX = 10 * u;
-      const affordH = 16 * u + phSize * 1.4;   // paddingV sm + meta line
-      const contentH = promptSize * 1.4 + gap + affordH;
-      let y = Math.max(0, (layerH - contentH) / 2);
+      const gap = 8 * u;                    // `marginBottom: Space.sm`
+      const affordPadX = 10 * u;            // Space.sm + 2, as `overlayInputAffordance` writes it
+      const affordPadV = 8 * u;             // Space.sm
+      const affordGap = 6 * u;              // Space.xsSm
+      const glyphSize = 16 * u;             // IconGrammar.metadata
+      const sendBox = 18 * u;               // `overlaySendHint`
+      const sendGlyph = 12 * u;             // IconGrammar.badge
+      const promptSize = 15 * u; const promptLine = 21 * u;
+      const promptFace: StickerTextFace = 'Inter_600SemiBold';
+      const promptTrack = STICKER_BODY_TEXT_TRACKING * u;   // `overlayBodySemibold` at `:23`
+      const phSize = 12 * u; const phLine = 16 * u;
+      const baseline = (lineTop: number, lineBox: number, size: number): number => lineTop + lineBox / 2 + size * 0.35;
+
+      growTo(180, 0);
+      const contentW = Math.max(1, layerW - pad * 2);
+      const promptLines = blockLines(prompt, promptSize, contentW, promptTrack, promptFace);
+      const promptDesignH = Math.max(21, promptLines.length * 21);
+      const affordanceDesignH = 8 * 2 + 16;   // `affordancePaddingY * 2 + placeholderLineHeight`
+      growTo(null, 8 * 2 + promptDesignH + 8 + affordanceDesignH);   // insets, the lines the prompt needed, Space.sm, one affordance row
+
+      const contentH = promptDesignH * u + gap + affordanceDesignH * u;
       const parts: string[] = [pill(bg)];
+      let y = Math.max(0, (layerH - contentH) / 2);
 
-      parts.push(stickerText(layerW / 2, y + promptSize * 1.05, promptSize, fg, prompt, { anchor: 'middle', weight: 600 }));
-      y += promptSize * 1.4 + gap;
+      /* The prompt is centred the way the card centres it: `overlayPill` has `alignItems: 'center'`, so
+       * the block is placed on the card's own axis, and the run's own alignment centres each line. Both
+       * renderers now do that in the typesetter rather than by placement alone. */
+      promptLines.forEach((line, index) => {
+        parts.push(emitText(pad + contentW / 2, baseline(y + index * promptLine, promptLine, promptSize), promptSize,
+          fg, line, { maxWidth: contentW, lineBox: promptLine }, { anchor: 'middle', weight: 600, spacing: promptTrack }));
+      });
+      y += promptDesignH * u + gap;
 
-      // Response affordance — the input-shaped row the canvas draws under
-      // the prompt (QuestionLayerContent overlayInputAffordance).
-      const affordY = y;
-      parts.push(`<rect x="${pad.toFixed(2)}" y="${affordY.toFixed(2)}" width="${(layerW - pad * 2).toFixed(2)}" height="${affordH.toFixed(2)}" rx="${pillRx.toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
-      const affordCy = affordY + affordH / 2;
-      parts.push(stickerIcon('chatbubble', pad + affordPadX + 8 * u, affordCy, 16 * u, STICKER_TEXT_SECONDARY));
-      const sendR = 9 * u;
-      const sendCx = layerW - pad - affordPadX - sendR;
-      parts.push(`<circle cx="${sendCx.toFixed(2)}" cy="${affordCy.toFixed(2)}" r="${sendR.toFixed(2)}" fill="${STICKER_SURFACE_ALT}" stroke="${STICKER_BORDER}" stroke-width="${strokeW.toFixed(2)}"/>`);
-      parts.push(stickerIcon('arrow-up', sendCx, affordCy, 12 * u, STICKER_TEXT_MUTED));
-      parts.push(stickerText(pad + affordPadX + 20 * u, affordCy + phSize * 0.35, phSize, STICKER_TEXT_SECONDARY, placeholder, { weight: 600 }));
+      const affordanceH = affordanceDesignH * u;
+      parts.push(`<rect x="${pad.toFixed(2)}" y="${y.toFixed(2)}" width="${contentW.toFixed(2)}" height="${affordanceH.toFixed(2)}" rx="${pillRx.toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
+      const affordCy = y + affordanceDesignH / 2 * u;
+      parts.push(stickerIcon('chatbubbles', pad + affordPadX + glyphSize / 2, affordCy, glyphSize, STICKER_TEXT_SECONDARY, STICKER_SURFACE_ALT));
+      const sendCx = pad + contentW - affordPadX - sendBox / 2;
+      parts.push(`<circle cx="${sendCx.toFixed(2)}" cy="${affordCy.toFixed(2)}" r="${(sendBox / 2).toFixed(2)}" fill="${STICKER_SURFACE_ALT}" stroke="${STICKER_BORDER}" stroke-width="${strokeW.toFixed(2)}"/>`);
+      parts.push(stickerIcon('arrow-up', sendCx, affordCy, sendGlyph, STICKER_TEXT_MUTED));
+      /* An input row is one line: the hint is clamped, not grown, because the row it sits in has the
+       * height of one meta line box and the ring at its end is not movable. The room is the distance
+       * between the glyph and the ring - the frame used to place the hint without measuring either. */
+      const hintX = pad + affordPadX + glyphSize + affordGap;
+      const hintRoom = Math.max(1, (sendCx - sendBox / 2 - affordGap) - hintX);
+      parts.push(emitText(hintX, baseline(y + affordPadV, phLine, phSize), phSize, STICKER_TEXT_SECONDARY,
+        fitLabel(placeholder, phSize, hintRoom, 0, promptFace),
+        { maxWidth: hintRoom, lineBox: phLine }, { weight: 600, spacing: 0 }));
       content = parts.join('');
       break;
     }

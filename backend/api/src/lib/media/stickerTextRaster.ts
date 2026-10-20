@@ -133,10 +133,17 @@ async function typesetRun(run: StickerTextRun): Promise<{ png: Buffer; width: nu
   if (!color) return null;
   const alphaAttribute = color.alpha === undefined ? '' : ` alpha="${color.alpha}"`;
   /* Tracking is Pango's own unit - 1024 of them to the pixel - which is the conversion
-   * `creatorTextRenderer.ts:104` makes for a published text layer. Pango wraps within `width`
-   * *including* the tracking it is told to add, so a line that has been fitted to the region by
-   * `fitStickerText` on unmeasured-tracked advances can only come out shorter, never wider. */
-  const trackingAttribute = run.letterSpacingPx && run.letterSpacingPx > 0
+   * `creatorTextRenderer.ts:104` makes for a published text layer. The value is passed through with its
+   * sign, because the roles have signs: `TypographyV2.body` asks for −0.2 px and `meta` for +0.15, and a
+   * surface that sets a role sets its tracking - the way `bg0.m.<init>` calls `setLetterSpacing(0.0f)`
+   * explicitly even when the value it names is zero (REA evidence
+   * ev_d27d23c32912de08cfbbd8f98f5e2ef3920b2d22ca3f21faf54ecc1873c990e5). Dropping a negative value is
+   * what made a body-role line come out wider than the card measured room for.
+   *
+   * Pango wraps within `width` *including* the tracking it is told to add, so a line that has been fitted
+   * to the region by `fitStickerText` on unmeasured-tracked advances can only come out shorter, never
+   * wider. */
+  const trackingAttribute = run.letterSpacingPx
     ? ` letter_spacing="${Math.round(run.letterSpacingPx * 1024)}"`
     : '';
   const markup = `<span foreground="${color.foreground}"${alphaAttribute}${trackingAttribute}>${escapePangoMarkup(run.text)}</span>`;
@@ -146,6 +153,12 @@ async function typesetRun(run: StickerTextRun): Promise<{ png: Buffer; width: nu
       font: `${fontConfigFamily(run.face)} ${Math.round(run.sizePx)}`,
       fontfile: faceFile(run.face),
       width: Math.max(1, Math.round(run.maxWidth)),
+      /* A run that asks for its lines centred gets them centred by the typesetter, not a centred
+       * placement of a left-aligned block: `run.align` records the `textAlign` the document's own
+       * component sets (`VoteLayerContent.tsx:28`), and this is where a run that spans more than one
+       * line is actually laid out. `TextAlign` accepts 'left' | 'center' in the installed sharp
+       * typings (`sharp/lib/index.d.ts:1117,1886`). */
+      align: run.align === 'center' ? 'center' : 'left',
       rgba: true,
       wrap: 'word-char',
     },

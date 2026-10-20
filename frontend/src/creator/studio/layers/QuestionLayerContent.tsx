@@ -20,10 +20,19 @@ export function QuestionLayerContent({ layer }: { layer: Extract<CreatorLayer, {
           Reading the theme instead put theme ink on a fixed card - black prompt
           on a dark red card in the light theme, and an exported frame that did
           not match what was composed. */}
-      <Text style={[o.overlayBodySemibold, { color: payload.textColor, fontSize: TypographyV2.bodyStrong.size, marginBottom: Space.sm }]}>{payload.prompt}</Text>
+      {/* `overlayPill` centres its children, and both renderers centre each line of the prompt inside the
+          room they measured (`emitText` with `anchor: 'middle'`, `buildCardParagraph` with align 'center').
+          The preview has to say the same thing, the way `VoteLayerContent.tsx:28` says it for a poll. */}
+      <Text style={[o.overlayBodySemibold, { color: payload.textColor, fontSize: TypographyV2.bodyStrong.size, textAlign: 'center', marginBottom: Space.sm }]}>{payload.prompt}</Text>
       <View style={o.overlayInputAffordance}>
         <Ionicons name="chatbubbles-outline" size={IconGrammar.metadata} color={colors.textSecondary} aria-hidden={true} />
-        <Text style={{ flex: 1, color: colors.textSecondary, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.meta.size }}>{payload.placeholder}</Text>
+        {/* An input row is one line. The hint is clamped here exactly as the frame clamps it with
+            `fitLabel` and the exported file with its own paragraph bound, so a placeholder the author
+            wrote long ellipsises at the room between the glyph and the ring instead of growing the row
+            the ring is centred in. An Android field hint behaves the same way - Depop's
+            `RefundFixedAmountCell.setHint` sets its `AppCompatEditText` hint and the field shows one
+            line of it. */}
+        <Text numberOfLines={1} style={{ flex: 1, color: colors.textSecondary, fontFamily: TypographyV2.bodyStrong.fontFamily, fontSize: TypographyV2.meta.size }}>{payload.placeholder}</Text>
         <View style={o.overlaySendHint}>
           <Ionicons name="arrow-up" size={IconGrammar.badge} color={colors.textMuted} aria-hidden={true} />
         </View>

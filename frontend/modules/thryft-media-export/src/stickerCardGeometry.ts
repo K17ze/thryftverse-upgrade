@@ -122,12 +122,16 @@ export const CAPTION_TEXT_TRACKING = 0.1; // typography.v2.ts:206 -> caption.let
 /**
  * `QuestionLayerContent.tsx:15-24` composes the question box:
  *
- *   minWidth 180 · prompt at `bodyStrong` size over the semibold role with
- *   `marginBottom: Space.sm` · `overlayInputAffordance` (padding `Space.sm + 2`
- *   horizontally, `Space.sm` vertically, `gap: Space.xsSm`, `Radius.md`) holding
- *   a `chatbubbles-outline` at `IconGrammar.metadata`, the placeholder at
- *   `meta.size`, and an `overlaySendHint` circle of 18 with `arrow-up` at
- *   `IconGrammar.badge`.
+ *   minWidth 180 · prompt at `bodyStrong` size over the semibold role,
+ *   `textAlign: 'center'`, with `marginBottom: Space.sm` · `overlayInputAffordance`
+ *   (padding `Space.sm + 2` horizontally, `Space.sm` vertically, `gap: Space.xsSm`,
+ *   `Radius.md`) holding a `chatbubbles-outline` at `IconGrammar.metadata`, the
+ *   placeholder at `meta.size` with `numberOfLines={1}`, and an `overlaySendHint`
+ *   circle of 18 with `arrow-up` at `IconGrammar.badge`.
+ *
+ * The two text limits are the component's, and both renderers follow them: the prompt
+ * has no line limit so a card grows to the lines it needs, and the hint is clamped to
+ * one line because the row that holds it is one meta line box tall.
  *
  * The faces are the ones `textFaces.ts` publishes for the semibold role; the
  * sizes and line boxes are the ones `TypographyV2` publishes for those roles.

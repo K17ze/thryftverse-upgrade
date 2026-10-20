@@ -78,6 +78,10 @@ describe('the card typography is the published role, not a size chosen here', ()
     // (`overlayBodySemibold` in layerContentShared.ts:63-67).
     expect(shared).toMatch(/overlayBodySemibold: \{[\s\S]*?fontFamily: FontFamily\.semibold,/);
     expect(card).toMatch(/o\.overlayBodySemibold, \{ color: payload\.textColor, fontSize: TypographyV2\.bodyStrong\.size/);
+    // The prompt is centred by the component, not only by the two renderers. `overlayPill` centres the
+    // box its Text shrinks to; each line inside it is centred only because the component says so, and
+    // `emitText`/`buildCardParagraph` centre their lines the same way.
+    expect(card).toMatch(/textAlign: 'center'/);
     expect(TypographyV2.bodyStrong.fontFamily).toBe(FontFamily.semibold);
 
     expect(QUESTION_CARD.promptSize).toBe(TypographyV2.bodyStrong.size);
@@ -87,6 +91,10 @@ describe('the card typography is the published role, not a size chosen here', ()
 
   it('the placeholder is the meta size over the family the component sets', () => {
     expect(card).toMatch(/fontFamily: TypographyV2\.bodyStrong\.fontFamily, fontSize: TypographyV2\.meta\.size/);
+    // The answer hint is one line in the preview because it is one line in the row: `numberOfLines={1}`
+    // is the same decision `fitLabel` makes in the published frame and the export's paragraph bound makes
+    // here, and without it a long hint would grow the row the send ring is centred in.
+    expect(card).toMatch(/numberOfLines=\{1\}/);
     // The component sets the prompt's family on the placeholder line, at the
     // smaller meta size: the export follows the markup, not the role name.
     expect(TypographyV2.bodyStrong.fontFamily).toBe(FontFamily.semibold);
