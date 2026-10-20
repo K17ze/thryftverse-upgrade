@@ -894,10 +894,10 @@ export function drawWeatherLayer(
   const emojiBox = emojiArtworkBounds(artwork, WEATHER_CARD.emojiSize * unit);
   const textWidth = Math.max(1, cardWidth - paddingX * 2 - emojiBox.width - WEATHER_CARD.gap * unit);
   const main = buildParagraph(WEATHER_CARD.mainFace, WEATHER_CARD.mainSize, WEATHER_CARD.mainLineHeight,
-    texts.textColor, texts.mainLine, textWidth, 'left', 0, 1);
+    texts.textColor, texts.mainLine, textWidth, 'left', WEATHER_CARD.mainTracking, 1);
   const location = texts.locationName
     ? buildParagraph(WEATHER_CARD.locationFace, WEATHER_CARD.locationSize, WEATHER_CARD.locationLineHeight,
-      texts.textColor, texts.locationName, textWidth, 'left', 0, 1)
+      texts.textColor, texts.locationName, textWidth, 'left', WEATHER_CARD.locationTracking, 1)
     : null;
 
   const textBlockHeight = main.getHeight()
@@ -1100,11 +1100,14 @@ export function drawMusicLayer(
   const textWidth = Math.max(1, cardWidth - paddingX * 2 - tile - playBox - gap * 2);
 
   const paragraphs: SkParagraph[] = [];
+  /* Both roles on this card are the meta style (`MUSIC_CARD.textTracking`), so the card's own
+   * tracking belongs in its paragraph builder rather than at each call. */
   const buildParagraph = (
     family: string, size: number, lineHeight: number, color: string, text: string,
     width: number, align: 'left' | 'center', maxLines?: number,
   ): SkParagraph => buildCardParagraph(
-    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, 0, maxLines,
+    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align,
+    MUSIC_CARD.textTracking, maxLines,
   );
 
   const title = buildParagraph(
@@ -1235,16 +1238,18 @@ export function drawLookLayer(
   const gap = LOOK_CARD.gap * unit;
 
   const paragraphs: SkParagraph[] = [];
+  /* The caption is meta-styled and the shirt is a glyph in a glyph face, so the tracking is named
+   * per call and the glyph keeps the zero default. */
   const buildParagraph = (
     family: string, size: number, lineHeight: number, color: string, text: string,
-    width: number, align: 'left' | 'center', maxLines?: number,
+    width: number, align: 'left' | 'center', maxLines?: number, letterSpacing = 0,
   ): SkParagraph => buildCardParagraph(
-    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, 0, maxLines,
+    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, letterSpacing, maxLines,
   );
 
   const caption = buildParagraph(
     LOOK_CARD.textFace, LOOK_CARD.textSize, LOOK_CARD.textLineHeight, palette.textPrimary,
-    texts.caption, Math.max(1, boxWidth - paddingX * 2 - glyphBox - gap), 'left', 1,
+    texts.caption, Math.max(1, boxWidth - paddingX * 2 - glyphBox - gap), 'left', 1, LOOK_CARD.textTracking,
   );
   const glyph = buildParagraph(
     STICKER_GLYPH_FACE, LOOK_CARD.glyphSize, LOOK_CARD.glyphSize, palette.textPrimary,
@@ -1376,11 +1381,13 @@ export function drawProductLayer(
   }
 
   const paragraphs: SkParagraph[] = [];
+  /* This card's three shapes are not one style: the strip, the capsule and the price are meta-styled
+   * and the bag glyph is not, so every call names the tracking its own role carries. */
   const buildParagraph = (
     family: string, size: number, lineHeight: number, color: string, text: string,
-    width: number, align: 'left' | 'center', maxLines?: number,
+    width: number, align: 'left' | 'center', maxLines?: number, letterSpacing = 0,
   ): SkParagraph => buildCardParagraph(
-    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, 0, maxLines,
+    provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, letterSpacing, maxLines,
   );
 
   let cardWidth = boxWidth;
@@ -1420,11 +1427,12 @@ export function drawProductLayer(
       const textWidth = Math.max(1, cardWidth - stripPad * 2);
       const title = buildParagraph(
         PRODUCT_CARD.stripTextFace, PRODUCT_CARD.stripTextSize, PRODUCT_CARD.stripTextLineHeight,
-        PRODUCT_CARD.stripInk, texts.title, textWidth, 'left', 1,
+        PRODUCT_CARD.stripInk, texts.title, textWidth, 'left', 1, PRODUCT_CARD.stripTextTracking,
       );
       const price = texts.price ? buildParagraph(
         PRODUCT_CARD.stripTextFace, PRODUCT_CARD.stripTextSize, PRODUCT_CARD.stripTextLineHeight,
         texts.deleted ? PRODUCT_CARD.stripMutedInk : priceColour(), texts.price, textWidth, 'left', 1,
+        PRODUCT_CARD.stripTextTracking,
       ) : null;
       const stripHeight = stripPad * 2 + title.getHeight()
         + (price ? PRODUCT_CARD.stripGap * unit + price.getHeight() : 0);
@@ -1441,7 +1449,7 @@ export function drawProductLayer(
       if (texts.sold) {
         const sold = buildParagraph(
           PRODUCT_CARD.stripTextFace, PRODUCT_CARD.stripTextSize, PRODUCT_CARD.stripTextLineHeight,
-          CHIP_SCRIM.text, PRODUCT_CARD.soldWord, cardWidth, 'center',
+          CHIP_SCRIM.text, PRODUCT_CARD.soldWord, cardWidth, 'center', undefined, PRODUCT_CARD.stripTextTracking,
         );
         const badgePadX = PRODUCT_CARD.soldBadgePaddingX * unit;
         const badgePadY = PRODUCT_CARD.soldBadgePaddingY * unit;
@@ -1468,13 +1476,15 @@ export function drawProductLayer(
        * that stands in for the amount on the other two shapes is not drawn here. */
       const price = texts.price && !texts.sold
         ? buildParagraph(PRODUCT_CARD.hotspotTextFace, PRODUCT_CARD.hotspotTextSize,
-          PRODUCT_CARD.hotspotTextLineHeight, priceColour(), texts.price, boxWidth, 'left', 1)
+          PRODUCT_CARD.hotspotTextLineHeight, priceColour(), texts.price, boxWidth, 'left', 1,
+          PRODUCT_CARD.hotspotTextTracking)
         : null;
       // `hotspotLabel` has `flex: 1` (`:66`): it takes what the dot and the price leave.
       const label = buildParagraph(
         PRODUCT_CARD.hotspotTextFace, PRODUCT_CARD.hotspotTextSize, PRODUCT_CARD.hotspotTextLineHeight,
         palette.textPrimary, texts.hotspot,
         Math.max(1, boxWidth - paddingX * 2 - dotBox - gap - (price ? gap + price.getMaxWidth() : 0)), 'left', 1,
+        PRODUCT_CARD.hotspotTextTracking,
       );
       const contentWidth = dotBox + gap + label.getMaxWidth() + (price ? gap + price.getMaxWidth() : 0);
       const contentHeight = Math.max(dotBox, label.getHeight(), price?.getHeight() ?? 0);
@@ -1511,6 +1521,7 @@ export function drawProductLayer(
       const title = buildParagraph(
         PRODUCT_CARD.titleFace, PRODUCT_CARD.titleSize, PRODUCT_CARD.titleLineHeight,
         palette.textPrimary, texts.title, Math.max(1, innerWidth - glyphBox - rowGap), 'left', 1,
+        PRODUCT_CARD.titleTracking,
       );
       // The price is a second block under the row, at `overlayAccent`'s own 15/20, and the
       // component sets no `numberOfLines` on it, so it is allowed to take a second line.
@@ -1518,7 +1529,8 @@ export function drawProductLayer(
        * active one in brand. The muted value is one this module always has. */
       const price = texts.price ? buildParagraph(
         PRODUCT_CARD.priceFace, PRODUCT_CARD.priceSize, PRODUCT_CARD.priceLineHeight,
-        texts.deleted ? palette.textMuted : priceColour(), texts.price, innerWidth, 'left',
+        texts.deleted ? palette.textMuted : priceColour(), texts.price, innerWidth, 'left', undefined,
+        PRODUCT_CARD.priceTracking,
       ) : null;
       const bag_ = buildParagraph(
         STICKER_GLYPH_FACE, PRODUCT_CARD.glyphSize, PRODUCT_CARD.glyphSize, palette.textPrimary,

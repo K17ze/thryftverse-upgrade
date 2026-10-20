@@ -1849,8 +1849,11 @@ describe('buildStickerLayerSvg — the listing sticker', () => {
   it('stacks the price under the title instead of setting it beside the title', () => {
     const svg = listingSvg({ ...LISTING, availability: 'active' }, null);
     expect(svg).toContain('fill="#141414"');
-    const title = /<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="36" fill="#FFFFFF">Wool overshirt<\/text>/.exec(svg);
-    const price = /<text x="([\d+.-]+)" y="([\d+.-]+)"[^>]*font-size="45" fill="(#[0-9A-Fa-f]{6})">£85<\/text>/.exec(svg);
+    // The attribute list on a label is not pinned: the frame sets it with the tracking the
+    // document's style carries (`letter-spacing`), and what these assertions hold is the size, the
+    // ink, the word and the order of the blocks.
+    const title = /<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="36" fill="#FFFFFF"[^>]*>Wool overshirt<\/text>/.exec(svg);
+    const price = /<text x="([\d+.-]+)" y="([\d+.-]+)"[^>]*font-size="45" fill="(#[0-9A-Fa-f]{6})"[^>]*>£85<\/text>/.exec(svg);
     expect(title).not.toBeNull();
     expect(price).not.toBeNull();
     // `ProductLayerContent.tsx:85-93` is a column: the glyph-and-title row, then
@@ -1865,11 +1868,11 @@ describe('buildStickerLayerSvg — the listing sticker', () => {
     // Both words are drawn, by both renderers, in the ink the component pairs
     // with each state (`:43,70,90`) rather than in brand.
     const sold = listingSvg({ ...LISTING, availability: 'sold' }, null);
-    expect(sold).toContain('font-size="45" fill="#EF6461">SOLD</text>');
+    expect(sold).toMatch(/font-size="45" fill="#EF6461"[^>]*>SOLD<\/text>/);
     const deleted = listingSvg({ ...LISTING, availability: 'deleted' }, null);
-    expect(deleted).toContain('font-size="45" fill="#8C8C8C">UNAVAILABLE</text>');
+    expect(deleted).toMatch(/font-size="45" fill="#8C8C8C"[^>]*>UNAVAILABLE<\/text>/);
     const active = listingSvg({ ...LISTING, availability: 'active' }, null);
-    expect(active).toContain('font-size="45" fill="#F4F0E8">£85</text>');
+    expect(active).toMatch(/font-size="45" fill="#F4F0E8"[^>]*>£85<\/text>/);
   });
 
   it('shows no price on a sold hotspot, where the other two shapes show SOLD', () => {
@@ -1905,13 +1908,13 @@ describe('buildStickerLayerSvg — the listing sticker', () => {
     // The label on a fixed dark ground is the scrim's own ink, the same pairing
     // the badge below it and the music chip above it use - not the theme's text
     // colour, which is near-black in the light theme.
-    expect(svg).toContain('font-size="36" fill="#FFFFFF">Wool overshirt</text>');
+    expect(svg).toMatch(/font-size="36" fill="#FFFFFF"[^>]*>Wool overshirt<\/text>/);
     // The badge in the corner, filled with the one marketplace colour both
     // published themes publish identically, and its word in the scrim's own ink.
     expect(svg).toContain('fill="#9b0202"');
     // The badge's word is the meta weight at the label's 12 in the scrim's own
     // ink - the same pairing `:48-52` uses for a badge sitting on a photo.
-    expect(svg).toContain('font-size="36" fill="#FFFFFF" font-weight="500">SOLD</text>');
+    expect(svg).toMatch(/font-size="36" fill="#FFFFFF" font-weight="500"[^>]*>SOLD<\/text>/);
     // No surface and no edge: the photo is the frame.
     expect(svg).not.toContain('fill="#141414"');
   });
@@ -2189,6 +2192,9 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       expect(words.some((text) => text.startsWith('Bournemouth') && text.endsWith('…'))).toBe(true);
       for (const run of runs) {
         expect(run.lineBoxHeight).toBe(16);
+        // The room and the drawing are the same measurement: the label is set with the tracking the
+        // document's style gives it, and the width reserved for it includes that tracking.
+        expect(run.letterSpacingPx).toBeCloseTo(0.15, 6);
         // The room a line is given ends at the card's own padding, not past it.
         expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 16);
       }

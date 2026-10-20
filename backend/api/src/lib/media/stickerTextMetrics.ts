@@ -154,17 +154,26 @@ function loadFace(face: StickerTextFace): FaceMetrics | null {
  * The width, in the same canvas units the frame draws in, of `text` set at `sizePx` in `face` -
  * the sum of the glyph advances the font publishes, exactly what a shaper lays out. Null when the
  * face cannot be read: a missing measurement is reported, never replaced by a guess.
+ *
+ * `letterSpacingPx` is the extra space the drawing style adds after each glyph. Both renderers of
+ * this document apply tracking per glyph - Pango's `letter_spacing` and Skia's paragraph style each
+ * advance every glyph by it - so a tracked line occupies its advances plus one step per glyph, and a
+ * measurement that ignores it reserves room the drawn line will not have.
  */
-export function stickerTextWidth(text: string, face: StickerTextFace, sizePx: number): number | null {
+export function stickerTextWidth(
+  text: string, face: StickerTextFace, sizePx: number, letterSpacingPx = 0,
+): number | null {
   const metrics = loadFace(face);
   if (!metrics) return null;
   let units = 0;
+  let glyphs = 0;
   for (const character of text) {
     const codePoint = character.codePointAt(0);
     if (codePoint === undefined) continue;
     units += metrics.advanceOf(metrics.glyphOf(codePoint));
+    glyphs += 1;
   }
-  return (units / metrics.unitsPerEm) * sizePx;
+  return (units / metrics.unitsPerEm) * sizePx + letterSpacingPx * glyphs;
 }
 
 /**
@@ -173,21 +182,23 @@ export function stickerTextWidth(text: string, face: StickerTextFace, sizePx: nu
  * so is a string this renderer cannot measure - the constant in `compositionRenderer.ts` is not
  * precise enough to be trusted with removing a word an author typed.
  */
-export function fitStickerText(text: string, face: StickerTextFace, sizePx: number, maxWidth: number): string {
-  const measured = stickerTextWidth(text, face, sizePx);
+export function fitStickerText(
+  text: string, face: StickerTextFace, sizePx: number, maxWidth: number, letterSpacingPx = 0,
+): string {
+  const measured = stickerTextWidth(text, face, sizePx, letterSpacingPx);
   if (measured === null || maxWidth <= 0 || measured <= maxWidth) return text;
   const words = text.split(/(\s+)/);
   let kept = '';
   for (const part of words) {
     const candidate = kept + part;
-    if (stickerTextWidth(candidate + TEXT_ELLIPSIS, face, sizePx)! > maxWidth) break;
+    if (stickerTextWidth(candidate + TEXT_ELLIPSIS, face, sizePx, letterSpacingPx)! > maxWidth) break;
     kept = candidate;
   }
   if (kept.trim() === '') {
     // One word is already wider than the region: cut it the way a single long word gets cut.
     let characters = '';
     for (const character of text) {
-      if (stickerTextWidth(characters + character + TEXT_ELLIPSIS, face, sizePx)! > maxWidth) break;
+      if (stickerTextWidth(characters + character + TEXT_ELLIPSIS, face, sizePx, letterSpacingPx)! > maxWidth) break;
       characters += character;
     }
     return characters + TEXT_ELLIPSIS;

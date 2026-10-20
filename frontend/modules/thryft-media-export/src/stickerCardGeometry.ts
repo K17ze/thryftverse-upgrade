@@ -405,6 +405,16 @@ export function emojiSliderCardTexts(payload: CardTextPayload): {
 }
 
 /**
+ * The letter spacing every label on these cards is set in. Each role below is drawn in
+ * `overlayLabel` or a meta-sized style - the component line that applies it is cited beside the
+ * face it names - and `typography.v2.ts:184-191` gives `meta` a letter spacing of 0.15. A card
+ * drawn without it is a narrower card than the one the author was looking at, and its text is
+ * ellipsised at a different word, so the number is declared here next to the size and line box it
+ * belongs to rather than left to whichever renderer's default.
+ */
+export const META_TEXT_TRACKING = 0.15; // typography.v2.ts:189 -> meta.letterSpacing
+
+/**
  * The weather sticker composes itself, not through `createOverlayStyles`
  * (`WeatherLayerContent.tsx:13-31`): `paddingHorizontal: Space.md` and
  * `paddingVertical: Space.smMd` instead of the `Space.sm` insets the other cards
@@ -415,10 +425,11 @@ export function emojiSliderCardTexts(payload: CardTextPayload): {
  *
  * Both lines carry `numberOfLines: 1` (`:24,28`), so this card is the one where
  * truncation is part of the shape: a long condition or a long place is ellipsised
- * inside the row, and the card does not grow to fit it. The published render cannot
- * truncate today - it has no font to measure with (`compositionRenderer.ts` clips each
- * line to the region the card reserves and stops there) - so the export follows the
- * document the person is looking at, and the divergence is recorded here. The
+ * inside the row, and the card does not grow to fit it. The published render makes the
+ * same cut now: `stickerTextMetrics.ts` reads the advances of the font the API ships and
+ * cuts at a word with this ellipsis, and `stickerTextRaster.ts` sets the words that fit.
+ * What the three surfaces still cannot agree on is the weight - the meta role asks for
+ * 500 Medium and no 500 face is bundled - which `stickerTextRaster.ts` records. The
  * export's fallback ground is `CHIP_SCRIM.background`, which `stickerCardParity
  * .test.ts` already pins to the media scrim this component falls back to, so a
  * card with no authored ground is framed in the same colour in both places without
@@ -440,9 +451,11 @@ export const WEATHER_CARD = {
   mainFace: 'Inter_500Medium', // :24 sets TypographyV2.meta.fontFamily over the caption size
   mainSize: 12, // :24 -> TypographyV2.caption.size
   mainLineHeight: 16, // TypographyV2.caption.lineHeight, in the meta face
+  mainTracking: META_TEXT_TRACKING, // the style applied is meta's, whatever the size on top of it
   locationFace: 'Inter_500Medium', // :28 -> TypographyV2.meta.fontFamily at the meta size
   locationSize: 12, // :28 -> TypographyV2.meta.size
   locationLineHeight: 16, // TypographyV2.meta.lineHeight
+  locationTracking: META_TEXT_TRACKING,
   locationOpacity: 0.7, // :28 opacity: 0.7
 } as const;
 
@@ -567,6 +580,7 @@ export const MUSIC_CARD = {
   textFace: 'Inter_500Medium', // :56, :60 -> TypographyV2.meta.fontFamily
   titleSize: 12, titleLineHeight: 16, // :56 -> meta face at caption.size; both roles are 12/16
   artistSize: 12, artistLineHeight: 16, // :60 -> meta 12/16
+  textTracking: META_TEXT_TRACKING, // both roles are set in meta's style, tracking included
   textGap: 2, // :55 -> Space.xxs between the two lines
   secondaryText: 'rgba(255,255,255,0.88)', // :60 -> scrimTextSecondary (coreTokens.generated.ts:55,105)
 } as const;
@@ -615,6 +629,7 @@ export const LOOK_CARD = {
   textFace: 'Inter_500Medium', // :17 -> overlayLabel (layerContentShared.ts:55) at meta 12/16
   textSize: 12, // :56 -> TypographyV2.meta.size
   textLineHeight: 16, // typography.v2.ts:187 -> meta.lineHeight
+  textTracking: META_TEXT_TRACKING, // :17 -> meta's letter spacing, included in the style
   noCaption: 'View look', // LookLayerContent.tsx:17, compositionRenderer.ts:2176
 } as const;
 
@@ -681,6 +696,7 @@ export const PRODUCT_CARD = {
   stripTextFace: 'Inter_500Medium', // :39, :43 -> overlayLabel at meta 12/16
   stripTextSize: 12,
   stripTextLineHeight: 16,
+  stripTextTracking: META_TEXT_TRACKING,
   soldBadgeRadius: 4, // :124 -> Radius.sm
   soldBadgeInset: 8, // :122-123 -> Space.sm from the top and right edges of the photo
   soldBadgePaddingX: 8, // :125 -> Space.sm
@@ -693,6 +709,7 @@ export const PRODUCT_CARD = {
   hotspotTextFace: 'Inter_500Medium', // :66, :70 -> overlayLabel at meta 12/16
   hotspotTextSize: 12,
   hotspotTextLineHeight: 16,
+  hotspotTextTracking: META_TEXT_TRACKING,
   // The pill.
   pillPaddingX: 8, // layerContentShared.ts:43
   pillPaddingY: 8, // :44
@@ -701,9 +718,13 @@ export const PRODUCT_CARD = {
   titleFace: 'Inter_400Regular', // :87 -> body.fontFamily (typography.v2.ts:164), size kept at meta 12
   titleSize: 12,
   titleLineHeight: 16,
+  // :87 overrides only the family on `overlayLabel`; the style the title is set in - its line box
+  // and its tracking - is still the meta one.
+  titleTracking: META_TEXT_TRACKING,
   priceFace: 'Inter_500Medium', // layerContentShared.ts:70 -> overlayAccent keeps the meta family
   priceSize: 15, // :71 -> TypographyV2.body.size
   priceLineHeight: 20, // typography.v2.ts:161 -> body.lineHeight
+  priceTracking: META_TEXT_TRACKING, // :70 -> overlayAccent is built on meta, tracking included
   // The words. Both renderers say these, in the same order (`:44`, `:91` and
   // compositionRenderer.ts:2146).
   soldWord: 'SOLD',

@@ -1481,12 +1481,15 @@ function stickerEmojiArtwork(emoji: string, x: number, centerY: number, size: nu
 const STICKER_TEXT_FACE: StickerTextFace = 'Inter_400Regular';
 
 /**
- * The tracking a chip's text carries: 0.15 per glyph, which is `CHIP_GEOMETRY.letterSpacing` in the
- * export's chip table (`stickerChipGeometry.ts:48`) and the `meta` style the components set their
- * chip labels in (`typography.v2.ts:184-208`). The chip renderer applies the same number scaled by
- * the export's unit, so the frame applying it scaled by `u` is the same line, not a new one.
+ * The tracking a card's or a chip's label carries: 0.15 per glyph. It is `meta.letterSpacing` in the
+ * style the components set every one of these labels in (`typography.v2.ts:184-208`), the number the
+ * export's chip table records (`stickerChipGeometry.ts:48`) and the number its card tables now record
+ * role by role as `META_TEXT_TRACKING` (`stickerCardGeometry.ts`). Both renderers apply their own
+ * copy scaled by their own unit, so the frame applying it scaled by `u` is the same line, not a new
+ * one - and the width the frame reserves has to account for it, because a tracked line is wider than
+ * the same words set without it.
  */
-const STICKER_CHIP_TRACKING = 0.15;
+const STICKER_META_TEXT_TRACKING = 0.15;
 
 /**
  * The sticker layers whose words the frame can set in the face the document carries. A listing is
@@ -1516,8 +1519,8 @@ function approxTextWidth(s: string, size: number): number {
 }
 
 /** The width of a sticker's words in the face the document is authored in, or the constant. */
-function stickerTextWidthOr(s: string, size: number): number {
-  return stickerTextWidth(s, STICKER_TEXT_FACE, size) ?? approxTextWidth(s, size);
+function stickerTextWidthOr(s: string, size: number, letterSpacingPx = 0): number {
+  return stickerTextWidth(s, STICKER_TEXT_FACE, size, letterSpacingPx) ?? approxTextWidth(s, size);
 }
 
 /**
@@ -1847,9 +1850,9 @@ export function buildStickerLayerSvg(
    * This used to centre on `approxTextWidth` with no upper bound at all: a place name or a call to
    * action the author typed could run out past the pill in a published frame while the composer and
    * the exported file cut it to the insets `stickerChipGeometry.ts` names. Here the room is the
-   * layer minus the insets minus the glyph; `fitStickerText` cuts a longer label at a word with the
-   * same ellipsis; and the row is centred on the width the words actually have. `lineBox` and
-   * `spacing` are the line and the tracking the card's own style gives that text.
+   * layer minus the insets minus the glyph; `fitLabel` cuts a longer label at a word with the same
+   * ellipsis; and the row is centred on the width the words actually have, tracking included. The
+   * height `lineBox` is the one the card's own style gives that line.
    */
   const centeredRow = (
     iconName: string | null,
@@ -1860,11 +1863,10 @@ export function buildStickerLayerSvg(
     gap: number,
     paddingX: number,
     lineBox: number,
-    spacing: number,
   ): string => {
     const iconRoom = iconName ? iconSize + gap : 0;
     const room = Math.max(0, layerW - 2 * paddingX - iconRoom);
-    const label = fitStickerText(rawLabel, STICKER_TEXT_FACE, fontSize, room);
+    const label = fitLabel(rawLabel, fontSize, room);
     const labelW = room > 0 && label ? Math.min(room, Math.max(roomFor(label, fontSize), 1)) : 0;
     const groupX = (layerW - (iconRoom + labelW)) / 2;
     const parts: string[] = [];
@@ -1873,7 +1875,7 @@ export function buildStickerLayerSvg(
     }
     if (room > 0 && label) {
       parts.push(emitText(groupX + iconRoom, centerY(fontSize), fontSize, color, label,
-        { maxWidth: layerW - paddingX - (groupX + iconRoom), lineBox }, { spacing }));
+        { maxWidth: layerW - paddingX - (groupX + iconRoom), lineBox }));
     }
     return parts.join('');
   };
@@ -1888,6 +1890,11 @@ export function buildStickerLayerSvg(
    * used - `centerY` and `baseline` both place it at the line box's centre plus 0.35 of the size
    * - so the two forms put the words on the same line by construction. `maxWidth` and `lineBox`
    * are the region: the width the geometry leaves this line and the height the card gives it.
+   *
+   * The line is drawn with the tracking the label's style carries unless the caller names another,
+   * because every line this switch draws through here is a card or chip label in the document's meta
+   * style. The markup form gets the same value, so a fallback looks like the typeset line rather
+   * than like a different setting of the same words.
    */
   const emitText = (
     x: number,
@@ -1898,7 +1905,8 @@ export function buildStickerLayerSvg(
     region: { maxWidth: number; lineBox: number },
     opts?: { anchor?: 'middle'; opacity?: number; weight?: number; spacing?: number },
   ): string => {
-    if (!textRuns) return stickerText(x, baselineY, size, fill, content, opts);
+    const spacing = opts?.spacing ?? STICKER_META_TEXT_TRACKING * u;
+    if (!textRuns) return stickerText(x, baselineY, size, fill, content, { ...opts, spacing });
     textRuns.push({
       text: content,
       face: STICKER_TEXT_FACE,
@@ -1910,13 +1918,24 @@ export function buildStickerLayerSvg(
       lineBoxCentreY: baselineY - size * 0.35,
       lineBoxHeight: region.lineBox,
       opacity: opts?.opacity,
-      letterSpacingPx: opts?.spacing,
+      letterSpacingPx: spacing,
     });
     return '';
   };
-  /** The width the card's own geometry gives a line of these words in the document's face. */
+  /**
+   * The width the card's own geometry gives a line of these words in the document's face, tracking
+   * included: the label is drawn with `STICKER_META_TEXT_TRACKING`, so reserving the untracked width
+   * would leave the last glyphs outside the region the card reserved.
+   */
   const roomFor = (content: string, size: number): number =>
-    stickerTextWidthOr(content, size) + 0.5;
+    stickerTextWidthOr(content, size, STICKER_META_TEXT_TRACKING * u) + 0.5;
+  /**
+   * The words to draw in a room the card measured, cut at the same width the drawn line will occupy
+   * - the face the document carries and the tracking that style adds, which is what every line this
+   * switch draws is set in. A role set in another style names its own tracking at its own call.
+   */
+  const fitLabel = (content: string, size: number, maxWidth: number): string =>
+    fitStickerText(content, STICKER_TEXT_FACE, size, maxWidth, STICKER_META_TEXT_TRACKING * u);
 
   let content = '';
   switch (layer.type) {
@@ -2123,7 +2142,7 @@ export function buildStickerLayerSvg(
       const fs = 12 * u;
       content = pill(bg, pillRx, false) +
         // LINK_CHIP: `Space.md` insets, the metadata glyph, and `LinkLayerContent`'s own words.
-        centeredRow('link', 16 * u, cta, fs, fg, 8 * u, 16 * u, 16 * u, STICKER_CHIP_TRACKING * u);
+        centeredRow('link', 16 * u, cta, fs, fg, 8 * u, 16 * u, 16 * u);
       break;
     }
     case 'location': {
@@ -2131,7 +2150,7 @@ export function buildStickerLayerSvg(
       const fs = 12 * u;
       content = pill(STICKER_SCRIM, pillRx, false) +
         // LOCATION_CHIP: `Space.md` insets on the published scrim, a pin, and the place named.
-        centeredRow('pin', 16 * u, place, fs, STICKER_SCRIM_TEXT, 8 * u, 12 * u, 16 * u, STICKER_CHIP_TRACKING * u);
+        centeredRow('pin', 16 * u, place, fs, STICKER_SCRIM_TEXT, 8 * u, 12 * u, 16 * u);
       break;
     }
     case 'hashtag': {
@@ -2141,7 +2160,7 @@ export function buildStickerLayerSvg(
       const fs = 12 * u;
       content = pill(bg, pillRx, false) +
         // HASHTAG_CHIP is a tag and nothing else: no glyph, so the whole row is the tag.
-        centeredRow(null, 0, tag, fs, fg, 0, 12 * u, 16 * u, STICKER_CHIP_TRACKING * u);
+        centeredRow(null, 0, tag, fs, fg, 0, 12 * u, 16 * u);
       break;
     }
     case 'time': {
@@ -2153,7 +2172,7 @@ export function buildStickerLayerSvg(
       const timeStr = formatTimeSticker(str(p['displayTime'], ''), str(p['format'], 'time'));
       content = pill(bg, pillRx, false) +
         // TIME_CHIP: `Space.md` insets, the metadata glyph, and the time as the sticker formats it.
-        centeredRow('clock', 16 * u, timeStr, fs, fg, 8 * u, 12 * u, 16 * u, STICKER_CHIP_TRACKING * u);
+        centeredRow('clock', 16 * u, timeStr, fs, fg, 8 * u, 12 * u, 16 * u);
       break;
     }
     case 'weather': {
@@ -2194,14 +2213,14 @@ export function buildStickerLayerSvg(
       if (locationName) {
         parts.push(clipToRegion('weather-text', textX, textRoom, layerH,
           emitText(textX, layerH / 2 - 2 * u + mainSize * 0.1, mainSize, fg,
-            fitStickerText(mainLine, STICKER_TEXT_FACE, mainSize, textRoom), { maxWidth: textRoom, lineBox })
+            fitLabel(mainLine, mainSize, textRoom), { maxWidth: textRoom, lineBox })
           + emitText(textX, layerH / 2 + subSize * 1.15, subSize, fg,
-            fitStickerText(locationName, STICKER_TEXT_FACE, subSize, textRoom),
+            fitLabel(locationName, subSize, textRoom),
             { maxWidth: textRoom, lineBox }, { opacity: 0.7 })));
       } else {
         parts.push(clipToRegion('weather-text', textX, textRoom, layerH,
           emitText(textX, centerY(mainSize), mainSize, fg,
-            fitStickerText(mainLine, STICKER_TEXT_FACE, mainSize, textRoom), { maxWidth: textRoom, lineBox })));
+            fitLabel(mainLine, mainSize, textRoom), { maxWidth: textRoom, lineBox })));
       }
       content = parts.join('');
       break;
@@ -2231,9 +2250,9 @@ export function buildStickerLayerSvg(
       const lineBox = 16 * u;
       parts.push(clipToRegion('music-text', textX, textRoom, layerH,
         emitText(textX, layerH / 2 - (artist ? 2 * u - nameSize * 0.1 : -nameSize * 0.35), nameSize, STICKER_SCRIM_TEXT,
-          fitStickerText(track, STICKER_TEXT_FACE, nameSize, textRoom), { maxWidth: textRoom, lineBox })
+          fitLabel(track, nameSize, textRoom), { maxWidth: textRoom, lineBox })
         + (artist ? emitText(textX, layerH / 2 + artistSize * 1.1, artistSize, STICKER_SCRIM_TEXT_SECONDARY,
-          fitStickerText(artist, STICKER_TEXT_FACE, artistSize, textRoom), { maxWidth: textRoom, lineBox }) : '')));
+          fitLabel(artist, artistSize, textRoom), { maxWidth: textRoom, lineBox }) : '')));
       parts.push(`<circle cx="${playCx.toFixed(2)}" cy="${layerH / 2}" r="${playR.toFixed(2)}" fill="${STICKER_SCRIM_TEXT_TERTIARY}"/>`);
       parts.push(stickerIcon('play', playCx, layerH / 2, 12 * u, STICKER_SCRIM_TEXT));
       content = parts.join('');
@@ -2387,10 +2406,10 @@ export function buildStickerLayerSvg(
         const strip = `<rect x="0" y="${stripY.toFixed(2)}" width="${layerW}" height="${stripH.toFixed(2)}"` +
           ` fill="rgba(0,0,0,0.55)"/>`;
         const lines = emitText(pad, baseline(stripY + pad, labelLine, labelSize), labelSize, STICKER_SCRIM_TEXT,
-          fitStickerText(title, STICKER_TEXT_FACE, labelSize, innerW), { maxWidth: innerW, lineBox: labelLine })
+          fitLabel(title, labelSize, innerW), { maxWidth: innerW, lineBox: labelLine })
           + (priceText
             ? emitText(pad, baseline(stripY + pad + labelLine + lineGap, labelLine, labelSize), labelSize, isDeleted ? STICKER_SCRIM_TEXT_TERTIARY : priceInk,
-              fitStickerText(priceText, STICKER_TEXT_FACE, labelSize, innerW), { maxWidth: innerW, lineBox: labelLine })
+              fitLabel(priceText, labelSize, innerW), { maxWidth: innerW, lineBox: labelLine })
             : '');
         const badge = isSold
           ? (() => {
@@ -2477,7 +2496,7 @@ export function buildStickerLayerSvg(
       const gap = 4 * u;          // LOOK_CARD.gap -> Space.xs
       const lineBox = 16 * u;     // LOOK_CARD.textLineHeight -> meta.lineHeight
       const room = Math.max(0, layerW - 2 * padX - glyphBox - gap);
-      const captionText = fitStickerText(caption, STICKER_TEXT_FACE, fs, room);
+      const captionText = fitLabel(caption, fs, room);
       const captionW = room > 0 ? Math.min(room, Math.max(roomFor(captionText, fs), 1)) : 0;
       const startX = (layerW - (glyphBox + gap + captionW)) / 2;
       const captionX = startX + glyphBox + gap;
