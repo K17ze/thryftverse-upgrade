@@ -425,17 +425,25 @@ describe('the countdown card is the one the component composes', () => {
     expect(COUNTDOWN_CARD.timeSize).toBe(TypographyV2.screenTitle.size);
     expect(COUNTDOWN_CARD.timeLineHeight).toBe(TypographyV2.screenTitle.lineHeight);
     expect(COUNTDOWN_CARD.timeTracking).toBe(0.5);
-    // The published render states the same sizes, the same tracking and the same
-    // uppercase label, which is the rare case where both sides agree exactly.
+    // The published frame reads the same numbers the component's style sheet declares, and it now reads
+    // them through the same measuring helpers the other cards use: the label is upper-cased because the
+    // style says so, the row is a 16-unit line box and the readout a 32-unit one, the tracking is the
+    // value the style publishes, the card has the floor the component names, and the interval carries the
+    // tabular setting the style asks for — which is what `timeTabular` in this table is for.
     const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
-    expect(server).toContain('const labelSize = 12 * u;');
-    expect(server).toContain('const timeSize = 24 * u;');
-    expect(server).toContain('const labelText = label.toUpperCase();');
-    expect(server).toContain('spacing: 0.3 * u');
-    expect(server).toContain('spacing: 0.5 * u');
+    expect(server).toContain('const labelSize = 12 * u; const labelLine = 16 * u; const labelTrack = 0.3 * u;');
+    expect(server).toContain('const timeSize = 24 * u; const timeLine = 32 * u; const timeTrack = 0.5 * u;');
+    expect(server).toContain('growTo(150, 10 * 2 + 16 + 2 + 32);');          // minWidth 150, insets + one row + Space.xxs + one line
+    expect(server).toContain('label.toUpperCase()');
+    expect(server).toContain('spacing: labelTrack');
+    expect(server).toContain('blockLines(timeStr, timeSize, contentW, timeTrack, timeFace, true)');
+    expect(server).toContain('spacing: timeTrack, tabular: true');
     expect(server).toMatch(/pill\(bg, 12 \* u, false\)\];\s*\/\/ Radius\.lg/);
     expect(COUNTDOWN_CARD.timeSize).toBe(24);
     expect(COUNTDOWN_CARD.radius).toBe(12);
+    expect(COUNTDOWN_CARD.timeTabular).toBe(true);
+    // And the exported file sets the same paragraph the same way, through Skia's own font-feature list.
+    expect(deviceCards).toContain("COUNTDOWN_CARD.timeTabular ? [{ name: 'tnum', value: 1 }] : undefined");
   });
 
   it('its words are painted in the ink the document carries, in the preview too', () => {

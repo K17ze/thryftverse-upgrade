@@ -1434,6 +1434,13 @@ interface StickerTextOptions {
   weight?: number;
   opacity?: number;
   spacing?: number;
+  /**
+   * The line's digits at one shared advance. `typography.v2.ts` asks for this on every price and
+   * financial quantity, `CountdownLayerContent.tsx:65` asks for it on a countdown readout, and React
+   * Native carries it into the paint as `'tnum'`. Here it reaches the markup form only; the typeset
+   * form carries it on the run, which is the path that can actually reach an OpenType feature.
+   */
+  tabular?: boolean;
 }
 
 function stickerText(
@@ -1447,6 +1454,7 @@ function stickerText(
   if (opts.weight !== undefined) attrs += ` font-weight="${opts.weight}"`;
   if (opts.opacity !== undefined) attrs += ` opacity="${opts.opacity.toFixed(3)}"`;
   if (opts.spacing !== undefined) attrs += ` letter-spacing="${opts.spacing.toFixed(2)}"`;
+  if (opts.tabular) attrs += ` font-feature-settings="'tnum' 1"`;
   return `<text ${attrs}>${escapeXml(content)}</text>`;
 }
 
@@ -1568,8 +1576,9 @@ function stickerTextWidthOr(
   size: number,
   letterSpacingPx = 0,
   face: StickerTextFace = STICKER_TEXT_FACE,
+  tabularFigures = false,
 ): number {
-  return stickerTextWidth(s, face, size, letterSpacingPx) ?? approxTextWidth(s, size);
+  return stickerTextWidth(s, face, size, letterSpacingPx, { tabularFigures }) ?? approxTextWidth(s, size);
 }
 
 /**
@@ -1970,7 +1979,7 @@ export function buildStickerLayerSvg(
     fill: string,
     content: string,
     region: { maxWidth: number; lineBox: number },
-    opts?: { anchor?: 'middle'; opacity?: number; weight?: number; spacing?: number },
+    opts?: { anchor?: 'middle'; opacity?: number; weight?: number; spacing?: number; tabular?: boolean },
   ): string => {
     const spacing = opts?.spacing ?? STICKER_META_TEXT_TRACKING * u;
     if (!textRuns) return stickerText(x, baselineY, size, fill, content, { ...opts, spacing });
@@ -1986,6 +1995,7 @@ export function buildStickerLayerSvg(
       lineBoxHeight: region.lineBox,
       opacity: opts?.opacity,
       letterSpacingPx: spacing,
+      tabularFigures: opts?.tabular,
     });
     return '';
   };
@@ -1999,8 +2009,9 @@ export function buildStickerLayerSvg(
     size: number,
     spacing = STICKER_META_TEXT_TRACKING * u,
     face: StickerTextFace = STICKER_TEXT_FACE,
+    tabularFigures = false,
   ): number =>
-    stickerTextWidthOr(content, size, spacing, face) + 0.5;
+    stickerTextWidthOr(content, size, spacing, face, tabularFigures) + 0.5;
   /**
    * The words to draw in a room the card measured, cut at the same width the drawn line will occupy
    * - the face the document carries and the tracking that style adds. A role set in another style -
@@ -2013,8 +2024,9 @@ export function buildStickerLayerSvg(
     maxWidth: number,
     spacing = STICKER_META_TEXT_TRACKING * u,
     face: StickerTextFace = STICKER_TEXT_FACE,
+    tabularFigures = false,
   ): string =>
-    fitStickerText(content, face, size, maxWidth, spacing);
+    fitStickerText(content, face, size, maxWidth, spacing, { tabularFigures });
   /**
    * The lines a block of these words needs in the room the card reserved, measured in the face and the
    * tracking the role it is set in carries. Where the face cannot be read the block stays the single
@@ -2034,8 +2046,9 @@ export function buildStickerLayerSvg(
     maxWidth: number,
     spacing: number,
     face: StickerTextFace,
+    tabularFigures = false,
   ): string[] => {
-    const wrapped = fitStickerBlock(content, face, size, maxWidth, spacing);
+    const wrapped = fitStickerBlock(content, face, size, maxWidth, spacing, { tabularFigures });
     if (wrapped) return wrapped;
     return content.trim() === '' ? [] : [content];
   };
@@ -2374,20 +2387,62 @@ export function buildStickerLayerSvg(
       const timeStr = days > 0
         ? `${days}d ${hours % 24}h ${mins}m`
         : `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-      const labelSize = 12 * u;
-      const timeSize = 24 * u;
-      const labelH = labelSize * 1.4;
-      const timeH = timeSize * 1.35;
-      const contentH = labelH + 2 * u + timeH;
-      const y = Math.max(0, (layerH - contentH) / 2);
+      /* The one card whose number changes, and the one card whose component declares its own style
+       * sheet. `CountdownLayerContent.tsx:44-66` builds it from `countdownStyles`, and
+       * `COUNTDOWN_CARD` (`stickerCardGeometry.ts:229-251`) records the same numbers for the exported
+       * file. This case had invented its own: line boxes of `size * 1.4` and `size * 1.35` where the
+       * style publishes 16 and 32, no floor where the component names `minWidth: 150`, an approximate
+       * width for the label so it could run past the card's own inset, and proportional digits on a
+       * readout the component sets in tabular ones at `:65`. */
+      const padX = 18 * u;                    // :47 paddingHorizontal: Space.md + 2
+      const padY = 10 * u;                    // :48 paddingVertical: Space.sm + 2
+      const labelSize = 12 * u; const labelLine = 16 * u; const labelTrack = 0.3 * u;   // :57-60 meta size on a meta line box, tracked 0.3
+      const timeSize = 24 * u; const timeLine = 32 * u; const timeTrack = 0.5 * u;      // :62-65 screenTitle size on its own line box, tracked 0.5
+      const labelGap = 2 * u;                 // :56 marginBottom: Space.xxs
+      const iconGap = 4 * u;                  // :54 gap: Space.xs
+      const glyphSize = 12 * u;               // :31 IconGrammar.badge
+      const labelFace: StickerTextFace = 'Inter_600SemiBold';   // :58 Typography.family.semibold
+      /* The readout is the meta family at a screen-title size. The API does not bundle a Medium 500
+       * face - `RESOLVABLE_FACES` carries 400, 600 and 700 - so it is measured and set in the closest
+       * face this renderer ships, which is the substitution `stickerTextMetrics.ts:21-27` records for
+       * every label in this frame and the same face the exported file resolves `Inter_500Medium` to. */
+      const timeFace = STICKER_WEIGHT_FACES[500] ?? STICKER_TEXT_FACE;
+      const baseline = (lineTop: number, lineBox: number, size: number): number => lineTop + lineBox / 2 + size * 0.35;
+
+      growTo(150, 10 * 2 + 16 + 2 + 32);   // :49 minWidth 150, and insets + one meta row + Space.xxs + one title line
+      const contentW = Math.max(1, layerW - padX * 2);
+
+      /* The label is upper case because the style says `textTransform: 'uppercase'` (`:58`), and the
+       * exported file upper-cases the same string (`stickerCardRenderer.ts:447`). It has no line limit,
+       * so it takes the lines it needs — the row it belongs to is as tall as its taller child, which is
+       * what `iconRow`'s `alignItems: 'center'` does. */
+      const labelRoom = Math.max(1, contentW - glyphSize - iconGap);
+      const labelLines = blockLines(label.toUpperCase(), labelSize, labelRoom, labelTrack, labelFace);
+      const labelW = Math.max(1, ...labelLines.map((line) => roomFor(line, labelSize, labelTrack, labelFace)));
+      const rowH = Math.max(labelLines.length * labelLine, glyphSize);
+      growTo(null, 10 * 2 + Math.round(rowH / u) + 2 + 32);
+
+      /* The interval is the card. It is measured with the tabular setting the component asks for, so the
+       * room reserved for `00:00:00` is the room the drawn digits need, and it is centred on the card's
+       * own axis line by line — the axis the component's `alignItems: 'center'` puts it on, the axis the
+       * export's centred paragraph lays it out on. */
+      const timeLines = blockLines(timeStr, timeSize, contentW, timeTrack, timeFace, true);
+      const contentH = rowH + labelGap + timeLines.length * timeLine;
+      growTo(null, 10 * 2 + Math.round(contentH / u));
+      const top = Math.max(0, (layerH - contentH) / 2);
+
       const parts: string[] = [pill(bg, 12 * u, false)];   // Radius.lg
-      // Icon + uppercase label row centred as a group.
-      const labelText = label.toUpperCase();
-      const labelW = approxTextWidth(labelText, labelSize) + 4 * u;
-      const groupX = layerW / 2 - (16 * u + labelW) / 2;
-      parts.push(stickerIcon('timer', groupX + 8 * u, y + labelH / 2, 12 * u, fg));
-      parts.push(stickerText(groupX + 16 * u, y + labelH * 0.72, labelSize, fg, labelText, { weight: 600, spacing: 0.3 * u }));
-      parts.push(stickerText(layerW / 2, y + labelH + 2 * u + timeH * 0.78, timeSize, fg, timeStr, { anchor: 'middle', weight: 500, spacing: 0.5 * u }));
+      const groupX = Math.max(padX, (layerW - (glyphSize + iconGap + labelW)) / 2);
+      parts.push(stickerIcon('timer', groupX + glyphSize / 2, top + rowH / 2, glyphSize, fg));
+      labelLines.forEach((line, index) => {
+        parts.push(emitText(groupX + glyphSize + iconGap, baseline(top + index * labelLine, labelLine, labelSize), labelSize,
+          fg, line, { maxWidth: labelRoom, lineBox: labelLine }, { weight: 600, spacing: labelTrack }));
+      });
+      const timeTop = top + rowH + labelGap;
+      timeLines.forEach((line, index) => {
+        parts.push(emitText(layerW / 2, baseline(timeTop + index * timeLine, timeLine, timeSize), timeSize, fg, line,
+          { maxWidth: contentW, lineBox: timeLine }, { anchor: 'middle', weight: 500, spacing: timeTrack, tabular: true }));
+      });
       content = parts.join('');
       break;
     }

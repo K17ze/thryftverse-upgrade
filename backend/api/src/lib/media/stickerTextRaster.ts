@@ -53,6 +53,17 @@ export interface StickerTextRun {
    * without it is a different line from the one the author saw.
    */
   readonly letterSpacingPx?: number;
+  /**
+   * Set the line's digits at one shared advance, the way `tnum` does it.
+   *
+   * The document asks for this on numeric text: `typography.v2.ts` marks `priceHero`, `priceList` and
+   * `numericMeta` as `tabularFigures: true` and `typographyV2Style` renders that as
+   * `fontVariant: ['tabular-nums']`, which React Native turns into `'tnum'` on the paint
+   * (`ReactTextInputManager.java:460-461` in Instagram's shipped bundle, `views/text/j.java:346-347` in
+   * Coinbase's). `CountdownLayerContent.tsx:65` sets it on the readout a countdown card ticks with.
+   * A frame that ignores it draws the same interval at a different width every second.
+   */
+  readonly tabularFigures?: boolean;
 }
 
 const faces = new Map<StickerTextFace, string>();
@@ -146,7 +157,11 @@ async function typesetRun(run: StickerTextRun): Promise<{ png: Buffer; width: nu
   const trackingAttribute = run.letterSpacingPx
     ? ` letter_spacing="${Math.round(run.letterSpacingPx * 1024)}"`
     : '';
-  const markup = `<span foreground="${color.foreground}"${alphaAttribute}${trackingAttribute}>${escapePangoMarkup(run.text)}</span>`;
+  /* `font_features` is Pango's own OpenType switch, and this is the only path in this renderer that can
+   * reach one: an SVG `<text>` element gets its face from the deployment's font configuration and
+   * nothing else. The attribute is asked for only when the document asks for the feature. */
+  const featureAttribute = run.tabularFigures ? ' font_features="tnum=1"' : '';
+  const markup = `<span foreground="${color.foreground}"${alphaAttribute}${trackingAttribute}${featureAttribute}>${escapePangoMarkup(run.text)}</span>`;
   const { data, info } = await sharp({
     text: {
       text: markup,
@@ -179,7 +194,7 @@ const typesetCache = new Map<string, Promise<{ png: Buffer; width: number; heigh
 const MAX_TYPESET_CACHE_ENTRIES = 24;
 
 function typesetRunCached(run: StickerTextRun) {
-  const key = [run.face, run.sizePx.toFixed(2), run.maxWidth.toFixed(2), run.color, run.opacity ?? '', run.letterSpacingPx ?? '', run.text].join('\u0000');
+  const key = [run.face, run.sizePx.toFixed(2), run.maxWidth.toFixed(2), run.color, run.opacity ?? '', run.letterSpacingPx ?? '', run.tabularFigures ? 'tnum' : '', run.text].join('\u0000');
   const cached = typesetCache.get(key);
   if (cached) return cached;
   const pending = typesetRun(run).catch((error: unknown) => {

@@ -36,6 +36,27 @@ export type StickerTextFace = 'Inter_400Regular' | 'Inter_600SemiBold' | 'Inter_
 /** The ellipsis every renderer of this document appends: one U+2026, never three full stops. */
 export const TEXT_ELLIPSIS = '\u2026';
 
+/**
+ * A line the document sets in tabular figures.
+ *
+ * `TypographyV2.priceHero`, `priceList` and `numericMeta` each carry `tabularFigures: true`
+ * (`typography.v2.ts:226-252`), `TABULAR_FIGURE_ROLES` names them (:279-283) and `typographyV2Style`
+ * turns the flag into `fontVariant: ['tabular-nums']` (:306-308). React Native translates that string
+ * into a font-feature setting on the paint: in the shipped bundles already decompiled in this workspace,
+ * Instagram's `com.facebook.react.views.textinput.ReactTextInputManager.java:460-461` and Coinbase's
+ * `com.facebook.react.views.text.j.java:346-347` both map `"tabular-nums"` to `"'tnum'"`.
+ * `CountdownLayerContent.tsx:65` sets it on the remaining-time readout.
+ *
+ * `hmtx` publishes a face's *default* advances, and `tnum` is reached through a GSUB substitution, so
+ * there is no tabular column in the table to read. What `tnum` guarantees is that every digit shares one
+ * advance — the widest digit the face publishes — so a measured tabular line is the same line with each
+ * digit charged at that width. That is never narrower than the proportional setting, which is the
+ * direction this file already errs in.
+ */
+export interface StickerTextOptions {
+  readonly tabularFigures?: boolean;
+}
+
 interface FaceMetrics {
   readonly unitsPerEm: number;
   readonly glyphOf: (codePoint: number) => number;
@@ -43,6 +64,19 @@ interface FaceMetrics {
 }
 
 const faces = new Map<StickerTextFace, FaceMetrics | null>();
+const tabularDigits = new Map<StickerTextFace, number>();
+
+/** The widest digit advance a face publishes, in font units: what `tnum` sets every digit to. */
+function widestDigitAdvance(face: StickerTextFace, metrics: FaceMetrics): number {
+  const cached = tabularDigits.get(face);
+  if (cached !== undefined) return cached;
+  let widest = 0;
+  for (let codePoint = 0x30; codePoint <= 0x39; codePoint += 1) {
+    widest = Math.max(widest, metrics.advanceOf(metrics.glyphOf(codePoint)));
+  }
+  tabularDigits.set(face, widest);
+  return widest;
+}
 
 function tableRecords(buffer: Buffer): Map<string, { offset: number; length: number }> {
   const numTables = buffer.readUint16BE(4);
@@ -162,15 +196,20 @@ function loadFace(face: StickerTextFace): FaceMetrics | null {
  */
 export function stickerTextWidth(
   text: string, face: StickerTextFace, sizePx: number, letterSpacingPx = 0,
+  options: StickerTextOptions = {},
 ): number | null {
   const metrics = loadFace(face);
   if (!metrics) return null;
+  const tabular = options.tabularFigures === true;
+  const digitAdvance = tabular ? widestDigitAdvance(face, metrics) : 0;
   let units = 0;
   let glyphs = 0;
   for (const character of text) {
     const codePoint = character.codePointAt(0);
     if (codePoint === undefined) continue;
-    units += metrics.advanceOf(metrics.glyphOf(codePoint));
+    units += tabular && codePoint >= 0x30 && codePoint <= 0x39
+      ? digitAdvance
+      : metrics.advanceOf(metrics.glyphOf(codePoint));
     glyphs += 1;
   }
   return (units / metrics.unitsPerEm) * sizePx + letterSpacingPx * glyphs;
@@ -184,21 +223,22 @@ export function stickerTextWidth(
  */
 export function fitStickerText(
   text: string, face: StickerTextFace, sizePx: number, maxWidth: number, letterSpacingPx = 0,
+  options: StickerTextOptions = {},
 ): string {
-  const measured = stickerTextWidth(text, face, sizePx, letterSpacingPx);
+  const measured = stickerTextWidth(text, face, sizePx, letterSpacingPx, options);
   if (measured === null || maxWidth <= 0 || measured <= maxWidth) return text;
   const words = text.split(/(\s+)/);
   let kept = '';
   for (const part of words) {
     const candidate = kept + part;
-    if (stickerTextWidth(candidate + TEXT_ELLIPSIS, face, sizePx, letterSpacingPx)! > maxWidth) break;
+    if (stickerTextWidth(candidate + TEXT_ELLIPSIS, face, sizePx, letterSpacingPx, options)! > maxWidth) break;
     kept = candidate;
   }
   if (kept.trim() === '') {
     // One word is already wider than the region: cut it the way a single long word gets cut.
     let characters = '';
     for (const character of text) {
-      if (stickerTextWidth(characters + character + TEXT_ELLIPSIS, face, sizePx, letterSpacingPx)! > maxWidth) break;
+      if (stickerTextWidth(characters + character + TEXT_ELLIPSIS, face, sizePx, letterSpacingPx, options)! > maxWidth) break;
       characters += character;
     }
     return characters + TEXT_ELLIPSIS;
@@ -223,15 +263,16 @@ export function fitStickerText(
  */
 export function fitStickerBlock(
   text: string, face: StickerTextFace, sizePx: number, maxWidth: number, letterSpacingPx = 0,
+  options: StickerTextOptions = {},
 ): string[] | null {
   if (maxWidth <= 0) return null;
   const source = text.replace(/\s+/g, ' ').trim();
   if (source === '') return null;
   const fits = (candidate: string): boolean => {
-    const width = stickerTextWidth(candidate, face, sizePx, letterSpacingPx);
+    const width = stickerTextWidth(candidate, face, sizePx, letterSpacingPx, options);
     return width !== null && width <= maxWidth;
   };
-  if (stickerTextWidth(source, face, sizePx, letterSpacingPx) === null) return null;
+  if (stickerTextWidth(source, face, sizePx, letterSpacingPx, options) === null) return null;
 
   const lines: string[] = [];
   let pending = '';

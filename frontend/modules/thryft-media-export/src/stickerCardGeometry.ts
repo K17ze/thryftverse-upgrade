@@ -217,14 +217,17 @@ export const VOTE_CARD = {
 } as const;
 
 /**
- * `CountdownLayerContent.tsx:31-38` with its own `countdownStyles` (:42-64):
- * a `Radius.lg` card of `payload.color` with `minWidth: 150`, a `time-outline`
- * at `IconGrammar.badge` in `payload.textColor` beside an uppercase semibold
- * label, and the remaining interval at the screen-title size in the meta family,
- * tabular. The published render draws the same card, the same 12px label with
- * 0.3 tracking and the same 24px readout with 0.5 tracking
- * (`compositionRenderer.ts:1870-1883`), which is the rare case where the two
- * sides agree exactly.
+ * `CountdownLayerContent.tsx` with its own `countdownStyles` (:44-66): a `Radius.lg` card of
+ * `payload.color` with `minWidth: 150`, a `time-outline` at `IconGrammar.badge` in `payload.textColor`
+ * beside an uppercase semibold label, and the remaining interval at the screen-title size in the meta
+ * family, tracked 0.5 and set in tabular figures.
+ *
+ * This is the one card whose text changes while it is on screen, so the tabular setting is not a
+ * flourish: with proportional figures the same interval is a different width every second, and a card
+ * measured for `00:00:00` is not measured for the string a renderer actually draws. The published frame
+ * reads these same numbers through `blockLines`/`roomFor` with `{ tabularFigures: true }`
+ * (`compositionRenderer.ts`, `case 'countdown'`), and the exported file through `fontFeatures` on its
+ * paragraph — both from `timeTabular` here.
  */
 export const COUNTDOWN_CARD = {
   minWidth: 150, // CountdownLayerContent.tsx:47
@@ -248,6 +251,7 @@ export const COUNTDOWN_CARD = {
   timeSize: 24, // :62 TypographyV2.screenTitle.size
   timeLineHeight: 32, // TypographyV2.screenTitle.lineHeight
   timeTracking: 0.5, // :63
+  timeTabular: true, // :64 `fontVariant: ['tabular-nums']` — the interval is one width per digit, not one per glyph
 } as const;
 
 /**

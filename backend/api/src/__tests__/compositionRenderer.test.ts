@@ -1765,14 +1765,23 @@ describe('buildStickerLayerSvg — remaining sticker chrome', () => {
   });
 
   it('renders the countdown label and remaining time', () => {
+    /* The markup form, which is what a document without a typesetter gets. It now carries the same
+     * decisions the component and the exported file make: the label upper-cased because the style sheet
+     * says so, in the semibold face at 12 on a 16 line box tracked 0.3, and the interval on the card's
+     * own axis in the declared weight, with the tabular setting named on the element. A 1080-wide canvas
+     * makes one design unit three pixels. */
     const svg = stickerSvg('countdown', {
       label: 'Drop ends',
       endDateTime: new Date(Date.now() + 90000000).toISOString(),
       color: '#C9A46A',
       textColor: '#ffffff',
     });
-    expect(svg).toContain('DROP ENDS');
-    expect(svg).toContain('d'); // day-count format "Nd Nh Nm"
+    expect(svg).toMatch(/<text[^>]*font-weight="600"[^>]*letter-spacing="0\.90">DROP ENDS<\/text>/);
+    const labelElement = svg.match(/<text[^>]*>DROP ENDS/)?.[0] ?? '';
+    expect(labelElement).not.toContain('font-feature-settings');    // a label is not a number
+    // Day-count format `Nd Nh Nm`, centred on the card's axis with the feature the component asks for.
+    expect(svg).toMatch(/<text x="270\.00"[^>]*text-anchor="middle"[^>]*font-weight="500"[^>]*letter-spacing="1\.50" font-feature-settings="'tnum' 1">\d+d \d+h \d+m<\/text>/);
+    expect(svg).toContain('fill="#C9A46A"');
   });
 
   it('renders a time sticker instead of dropping the layer', () => {
@@ -2149,8 +2158,34 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
         .then(({ data, info }) => ({ data, width: info.width, height: info.height, channels: info.channels }));
     }
 
+    /**
+     * The ink a composited image carries in one band of rows: the span between the first and last column
+     * that differs from a column the card leaves empty. The chrome these cases composite is flat inside
+     * its own edges, so what differs inside a band is the ink the run put there - measured, not inferred.
+     */
+    function inkSpan(frame: Frame, top: number, bottom: number, threshold = 40): { first: number; last: number } | null {
+      const step = frame.channels;
+      const differs = (a: number, b: number): boolean => Math.max(
+        Math.abs(frame.data[a] - frame.data[b]),
+        Math.abs(frame.data[a + 1] - frame.data[b + 1]),
+        Math.abs(frame.data[a + 2] - frame.data[b + 2]),
+      ) > threshold;
+      let first = -1;
+      let last = -1;
+      for (let x = 6; x < frame.width - 6; x += 1) {
+        for (let y = Math.max(0, top); y < Math.min(frame.height, bottom); y += 1) {
+          if (differs((y * frame.width + x) * step, (y * frame.width + 3) * step)) {
+            if (first < 0) first = x;
+            last = x;
+            break;
+          }
+        }
+      }
+      return first < 0 ? null : { first, last };
+    }
+
     async function compositeCard(
-      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote' | 'quiz' | 'question',
+      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote' | 'quiz' | 'question' | 'countdown',
       payload: Record<string, unknown>,
       over: Record<string, unknown> = {},
     ) {
@@ -2516,6 +2551,87 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       expect(outside).toEqual([]);
     });
 
+    it('sets a countdown to the interval it measured, in the figures the component asks for', async () => {
+      /* A 360-wide canvas makes one design unit one pixel, so the numbers below are the ones the
+       * layout computes and the ones `CountdownLayerContent.tsx:44-66` declares: a 150-unit floor, 10-unit
+       * insets, a 12/16 label tracked 0.3, a 2-unit gap, and a 24/32 readout tracked 0.5 in tabular
+       * figures. One hour from now the interval is `HH:MM:SS`, which is the mode the card is designed for. */
+      const { runs, before, after } = await compositeCard('countdown', {
+        label: 'Drop',
+        endDateTime: new Date(Date.now() + 3_600_000).toISOString(),
+        color: '#C9A46A',
+        textColor: '#1C1C1C',
+      }, { width: 0.2, height: 0.06 });                     // 72 x 27: under both floors the card declares
+      expect(before.width).toBe(150);                      // :49 `minWidth: 150`, which the frame used not to have
+      expect(before.height).toBe(10 * 2 + 16 + 2 + 32);   // insets, one label row, Space.xxs, one title line
+
+      const label = runs.find((run) => run.text === 'DROP');
+      const readout = runs.find((run) => /^\d{2}:\d{2}:\d{2}$/.test(run.text));
+      expect(label).toBeTruthy();
+      expect(readout).toBeTruthy();
+
+      expect(label!.sizePx).toBe(12);
+      expect(label!.lineBoxHeight).toBe(16);
+      expect(label!.letterSpacingPx).toBeCloseTo(0.3, 6);            // :60 the value the style publishes
+      expect(label!.face).toBe('Inter_600SemiBold');                // :58 Typography.family.semibold
+      expect(label!.tabularFigures).toBeUndefined();                // a label is not a number
+
+      expect(readout!.sizePx).toBe(24);
+      expect(readout!.lineBoxHeight).toBe(32);
+      expect(readout!.letterSpacingPx).toBeCloseTo(0.5, 6);         // :65
+      expect(readout!.align).toBe('center');
+      expect(readout!.x).toBe(75);                                  // the axis the card's `alignItems: 'center'` puts it on
+      expect(readout!.tabularFigures).toBe(true);                   // :64 `fontVariant: ['tabular-nums']`
+
+      const ink = inkSpan(after, readout!.lineBoxCentreY - 16, readout!.lineBoxCentreY + 16);
+      expect(ink).not.toBeNull();
+      /* What the frame reserved for the interval is at least what the interval actually measures - the
+       * room is computed with every digit at the widest advance the face publishes, which is exactly what
+       * `tnum` guarantees. */
+      const reserved = stickerTextWidth(readout!.text, 'Inter_400Regular', 24, 0.5, { tabularFigures: true })!;
+      expect(ink!.last - ink!.first + 1).toBeLessThanOrEqual(Math.ceil(reserved) + 2);
+      expect(readout!.maxWidth).toBeGreaterThanOrEqual(Math.ceil(reserved));
+
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(60);
+      expect(outside).toEqual([]);
+    });
+
+    it('the tabular figures a role asks for change the digits the typesetter sets', async () => {
+      /* The measurement that says the setting is not decoration. `font_features` is Pango's own OpenType
+       * switch and this renderer has no other way to reach one, so the proof is the width of the ink in
+       * the image the typesetter produced. Inter sets its figures proportionally - a `1` is markedly
+       * narrower than the other digits - so the same string with `tnum` on is wider by a measurable margin. */
+      const chrome = buildStickerLayerSvg(stickerLayer('hashtag', { tag: 'z' }, { width: 1, height: 1 }), 360, 450, null, []);
+      expect(chrome).not.toBeNull();
+      const digitsAt = async (tabularFigures: boolean): Promise<number> => {
+        const run: StickerTextRun = {
+          text: '11:11:11',
+          face: 'Inter_400Regular',
+          color: '#101010',
+          sizePx: 40,
+          x: 10,
+          align: 'left',
+          maxWidth: 320,
+          lineBoxCentreY: 44,
+          lineBoxHeight: 56,
+          tabularFigures,
+        };
+        const frame = await rawFrame(await compositeStickerText(chrome!, [run]));
+        const ink = inkSpan(frame, 16, 72);
+        expect(ink).not.toBeNull();
+        return ink!.last - ink!.first + 1;
+      };
+      const proportional = await digitsAt(false);
+      const tabular = await digitsAt(true);
+      expect(tabular).toBeGreaterThan(proportional + 20);
+      // And the width the frame reserves for a tabular line follows the same rule it draws with.
+      const reserved = stickerTextWidth('11:11:11', 'Inter_400Regular', 40, 0, { tabularFigures: true })!;
+      const unmeasured = stickerTextWidth('11:11:11', 'Inter_400Regular', 40)!;
+      expect(reserved).toBeGreaterThan(unmeasured + 20);
+      expect(tabular).toBeLessThanOrEqual(Math.ceil(reserved) + 2);
+    });
+
     it('gives the typesetter the tracking a role names, with its sign', async () => {
       /* A run declares `letterSpacingPx` and Pango is what sets the line. Until this frame passed the
        * value through whenever it was non-zero, a negative one - the −0.2 px the body role carries, which
@@ -2542,32 +2658,11 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
         };
         const composed = await compositeStickerText(chrome!, [run]);
         const frame = await rawFrame(composed);
-        /* Read the ink directly: each row of the run's own line box is compared against a column the
-         * card leaves empty, and the span is the distance between the first and last column that differs
-         * from it. The chrome the card draws is flat inside its own edges, so what differs is the ink. */
         const top = Math.floor(run.lineBoxCentreY - run.lineBoxHeight / 2);
         const bottom = Math.ceil(run.lineBoxCentreY + run.lineBoxHeight / 2);
-        const step = frame.channels;
-        const differs = (a: number, b: number): number => Math.max(
-          Math.abs(frame.data[a] - frame.data[b]),
-          Math.abs(frame.data[a + 1] - frame.data[b + 1]),
-          Math.abs(frame.data[a + 2] - frame.data[b + 2]),
-        );
-        let first = -1;
-        let last = -1;
-        for (let x = 6; x < frame.width - 6; x += 1) {
-          for (let y = top; y < bottom; y += 1) {
-            const here = (y * frame.width + x) * step;
-            const reference = (y * frame.width + 3) * step;
-            if (differs(here, reference) > 40) {
-              if (first < 0) first = x;
-              last = x;
-              break;
-            }
-          }
-        }
-        expect(first).toBeGreaterThan(-1);                 // something was set
-        return last - first + 1;
+        const ink = inkSpan(frame, top, bottom);
+        expect(ink).not.toBeNull();                        // something was set
+        return ink!.last - ink!.first + 1;
       };
       const tight = await inkWidth(-4);
       const plain = await inkWidth(0);

@@ -283,6 +283,14 @@ describe('a countdown states the interval as it stood when the frame was made', 
     expect(time.color).toBe('#ffffff');
     expect(time.letterSpacing).toBeCloseTo(COUNTDOWN_CARD.timeTracking * UNIT, 6);
     expect(time.heightMultiplier).toBeCloseTo(COUNTDOWN_CARD.timeLineHeight / COUNTDOWN_CARD.timeSize, 6);
+    /* The interval is set in tabular figures because the component sets it that way
+     * (`CountdownLayerContent.tsx:64`). A readout drawn with proportional figures is a different width
+     * for every digit it shows, so an exported countdown is not the same object the author watched tick,
+     * and the room the card measured for it is not the room its glyphs need. The label is text, not a
+     * number, and gets no feature. */
+    expect((time as { fontFeatures?: { name: string; value: number }[] }).fontFeatures)
+      .toEqual([{ name: 'tnum', value: 1 }]);
+    expect((label as { fontFeatures?: unknown }).fontFeatures).toBeUndefined();
     expect(styleFor('the clock mark', STICKER_GLYPH_FACE, COUNTDOWN_CARD.glyphSize).color).toBe('#ffffff');
     const card = findRRect('the countdown card', (r) => r.fill === COUNTDOWN_INK);
     const measured = state.texts.find((t) => /^\d{2}:\d{2}:\d{2}$/.test(t) || /^\d+d \d+h \d+m$/.test(t));

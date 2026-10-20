@@ -11,7 +11,7 @@
  * theme the canvas is painted with.
  */
 import { Skia, BlendMode, ClipOp, PaintStyle, TextAlign,
-  type SkCanvas, type SkImage, type SkParagraph, type SkSVG, type SkTypeface } from '@shopify/react-native-skia';
+  type SkCanvas, type SkImage, type SkParagraph, type SkSVG, type SkTextFontFeatures, type SkTypeface } from '@shopify/react-native-skia';
 import { TEXT_REFERENCE_WIDTH } from './textTypography';
 import { coverSrcRect } from './imageFitGeometry';
 import { getDrawingEmojiArtwork, emojiArtworkBounds } from './drawingEmojiArtwork';
@@ -66,6 +66,7 @@ function buildCardParagraph(
   align: 'left' | 'center',
   letterSpacing: number,
   maxLines?: number,
+  features?: SkTextFontFeatures[],
 ): SkParagraph {
   const builder = Skia.ParagraphBuilder.Make({
     textAlign: align === 'center' ? TextAlign.Center : TextAlign.Left,
@@ -78,6 +79,12 @@ function buildCardParagraph(
       heightMultiplier: lineHeight / size,
       letterSpacing: letterSpacing * unit,
       color: Skia.Color(color),
+      /* An OpenType feature the document asked for. `SkTextStyle.fontFeatures` is a list of
+       * `{ name, value }` pairs (Paragraph/TextStyle.d.ts:25-28,50) and Skia renders them as the
+       * `font-feature-settings` string React Native builds from `fontVariant: ['tabular-nums']` —
+       * the same `'tnum'` a shipped app puts on its paint. A card that sets a numeric run without it
+       * draws the same interval at a different width on the exported file than on the canvas. */
+      ...(features === undefined || features.length === 0 ? {} : { fontFeatures: features }),
     });
     builder.addText(text);
     builder.pop();
@@ -437,8 +444,10 @@ export function drawCountdownLayer(
   const buildParagraph = (
     family: string, size: number, lineHeight: number, color: string, text: string,
     width: number, align: 'left' | 'center', letterSpacing = 0,
+    features?: SkTextFontFeatures[],
   ): SkParagraph => buildCardParagraph(
     provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, letterSpacing,
+    undefined, features,
   );
 
   // The label is upper case here because the style says `textTransform:
@@ -451,8 +460,14 @@ export function drawCountdownLayer(
   const measuredLabel = Math.min(label.getMaxWidth(), contentWidth);
   const groupWidth = glyphBox + COUNTDOWN_CARD.iconGap * unit + measuredLabel;
   const labelRowHeight = Math.max(label.getHeight(), glyphBox);
+  /* The interval is set in tabular figures because the component sets it in tabular figures
+   * (`CountdownLayerContent.tsx:64`). Without it the exported file draws the same string with
+   * proportional digits — a narrower `1` than `0` — so an exported countdown reads at a different
+   * width than the one the author watched tick, and a card measured for one is not measured for the
+   * other. `COUNTDOWN_CARD.timeTabular` is the flag both renderers of this card now read. */
   const time = buildParagraph(COUNTDOWN_CARD.timeFace, COUNTDOWN_CARD.timeSize, COUNTDOWN_CARD.timeLineHeight,
-    textInk, countdownCardReadout(layer.payload, nowMs), contentWidth, 'center', COUNTDOWN_CARD.timeTracking);
+    textInk, countdownCardReadout(layer.payload, nowMs), contentWidth, 'center', COUNTDOWN_CARD.timeTracking,
+    COUNTDOWN_CARD.timeTabular ? [{ name: 'tnum', value: 1 }] : undefined);
   const contentHeight = labelRowHeight + COUNTDOWN_CARD.labelGap * unit + time.getHeight();
   const cardHeight = Math.max(paddingY * 2 + contentHeight, boxHeight);
   const x = cx - cardWidth / 2;
