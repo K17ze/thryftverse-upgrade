@@ -2126,11 +2126,14 @@ export function buildStickerLayerSvg(
       const parts: string[] = [pill(bg, pillRx, false)];
       const textX = pad + emojiSize + 8 * u;
       /* The room the card gives its words: from where the condition glyph ends to the
-       * inset on the far edge. `fitStickerText` cuts to it the way the component's two
-       * `numberOfLines={1}` texts cut - whole words, one ellipsis - and the clip below
-       * stays as the bound, because the face the deployment resolves its text in is not
-       * the one measured here. */
+       * inset on the far edge. Both lines live in the meta 12/16 the component sets
+       * (`WEATHER_CARD.mainLineHeight`, `WEATHER_CARD.locationLineHeight`), so the region they are
+       * typeset into is that line box and the room the row leaves them: `fitStickerText` cuts a
+       * long line at a word with the ellipsis the component's `numberOfLines={1}` texts get, and
+       * `stickerTextRaster.ts` sets the words that remain in the face the document carries. The
+       * clip stays for the fallback, where the words go back into markup. */
       const textRoom = layerW - pad - textX;
+      const lineBox = 16 * u;
       // The condition glyph is the same licensed artwork the composer paints and
       // the device composites, centred on the row the way both of them centre it.
       // The text form is only what a glyph outside the catalog falls back to.
@@ -2138,14 +2141,15 @@ export function buildStickerLayerSvg(
       parts.push(conditionArtwork ?? stickerText(pad, layerH / 2 + emojiSize * 0.35, emojiSize, fg, emoji));
       if (locationName) {
         parts.push(clipToRegion('weather-text', textX, textRoom, layerH,
-          stickerText(textX, layerH / 2 - 2 * u + mainSize * 0.1, mainSize, fg,
-            fitStickerText(mainLine, STICKER_TEXT_FACE, mainSize, textRoom))
-          + stickerText(textX, layerH / 2 + subSize * 1.15, subSize, fg,
-            fitStickerText(locationName, STICKER_TEXT_FACE, subSize, textRoom), { opacity: 0.7 })));
+          emitText(textX, layerH / 2 - 2 * u + mainSize * 0.1, mainSize, fg,
+            fitStickerText(mainLine, STICKER_TEXT_FACE, mainSize, textRoom), { maxWidth: textRoom, lineBox })
+          + emitText(textX, layerH / 2 + subSize * 1.15, subSize, fg,
+            fitStickerText(locationName, STICKER_TEXT_FACE, subSize, textRoom),
+            { maxWidth: textRoom, lineBox }, { opacity: 0.7 })));
       } else {
         parts.push(clipToRegion('weather-text', textX, textRoom, layerH,
-          stickerText(textX, centerY(mainSize), mainSize, fg,
-            fitStickerText(mainLine, STICKER_TEXT_FACE, mainSize, textRoom))));
+          emitText(textX, centerY(mainSize), mainSize, fg,
+            fitStickerText(mainLine, STICKER_TEXT_FACE, mainSize, textRoom), { maxWidth: textRoom, lineBox })));
       }
       content = parts.join('');
       break;
@@ -2169,13 +2173,15 @@ export function buildStickerLayerSvg(
       // The affordance is the card's, so it is where the track's words stop. Its
       // own edge, not a spacing invented here - and the words stop *short* of it,
       // cut at a word boundary with the same ellipsis the canvas and the exported
-      // file draw, rather than running through it as an unmeasured line did.
+      // file draw, then set in the face the document carries inside the meta 12/16
+      // both lines use (`MUSIC_CARD.textLineHeight`, `MUSIC_CARD.artistLineHeight`).
       const textRoom = playCx - playR - textX;
+      const lineBox = 16 * u;
       parts.push(clipToRegion('music-text', textX, textRoom, layerH,
-        stickerText(textX, layerH / 2 - (artist ? 2 * u - nameSize * 0.1 : -nameSize * 0.35), nameSize, STICKER_SCRIM_TEXT,
-          fitStickerText(track, STICKER_TEXT_FACE, nameSize, textRoom))
-        + (artist ? stickerText(textX, layerH / 2 + artistSize * 1.1, artistSize, STICKER_SCRIM_TEXT_SECONDARY,
-          fitStickerText(artist, STICKER_TEXT_FACE, artistSize, textRoom)) : '')));
+        emitText(textX, layerH / 2 - (artist ? 2 * u - nameSize * 0.1 : -nameSize * 0.35), nameSize, STICKER_SCRIM_TEXT,
+          fitStickerText(track, STICKER_TEXT_FACE, nameSize, textRoom), { maxWidth: textRoom, lineBox })
+        + (artist ? emitText(textX, layerH / 2 + artistSize * 1.1, artistSize, STICKER_SCRIM_TEXT_SECONDARY,
+          fitStickerText(artist, STICKER_TEXT_FACE, artistSize, textRoom), { maxWidth: textRoom, lineBox }) : '')));
       parts.push(`<circle cx="${playCx.toFixed(2)}" cy="${layerH / 2}" r="${playR.toFixed(2)}" fill="${STICKER_SCRIM_TEXT_TERTIARY}"/>`);
       parts.push(stickerIcon('play', playCx, layerH / 2, 12 * u, STICKER_SCRIM_TEXT));
       content = parts.join('');
@@ -2469,12 +2475,13 @@ async function renderOverlayPng(
     return renderAuthoredText(layer, width, height);
   }
   const photo = await fetchListingPhoto(layer, sourceUrls);
-  /* A listing is the one sticker whose words a shopper reads as product information, and it is
-   * the one the frame can set in the face the document carries: the chrome stays vector and each
-   * line is handed to `stickerTextRaster.ts`, typeset with the bundled face against the width the
-   * card reserved, and composited onto it. A face that cannot be read falls back to the markup
-   * path rather than publishing a listing with its price missing. */
-  if (layer.type === 'product') {
+  /* A listing is the one sticker whose words a shopper reads as product information, and a
+   * weather or music sticker carries words an author typed - a place name, a track title - that
+   * run to any length. These are the stickers the frame can set in the face the document carries:
+   * the chrome stays vector and each line is handed to `stickerTextRaster.ts`, typeset with the
+   * bundled face against the width the card reserved, and composited onto it. A face that cannot
+   * be read falls back to the markup path rather than publishing a sticker with its words missing. */
+  if (layer.type === 'product' || layer.type === 'weather' || layer.type === 'music') {
     const runs: StickerTextRun[] = [];
     const chrome = buildStickerLayerSvg(layer, width, height, photo, runs);
     if (chrome) {

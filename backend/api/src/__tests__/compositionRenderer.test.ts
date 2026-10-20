@@ -2115,5 +2115,99 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
     expect(svg).toContain('>An…</text>');
     expect(svg).toContain('>The Long…</text>');
   });
+
+  describe('a weather or music card sets its words in the face the document carries', () => {
+    /* The same contract as the listing card, on the two stickers whose words are whatever an
+     * author typed. The chrome is asked for without its words, the runs carry the regions the card
+     * reserved for them, and the composited frame may only differ from its chrome *inside* those
+     * regions: everywhere else the two images are the same pixels, which is what keeps a condition
+     * glyph or a play control exactly where the card put it. A 360-wide canvas makes one design
+     * unit one pixel, so the regions below are the numbers the layout computes. */
+    interface Frame { data: Buffer; width: number; height: number; channels: number }
+
+    function rawFrame(buffer: Buffer): Promise<Frame> {
+      return sharp(buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+        .then(({ data, info }) => ({ data, width: info.width, height: info.height, channels: info.channels }));
+    }
+
+    async function compositeCard(type: 'weather' | 'music', payload: Record<string, unknown>) {
+      const runs: StickerTextRun[] = [];
+      const chrome = buildStickerLayerSvg(stickerLayer(type, payload), 360, 450, null, runs);
+      expect(chrome).not.toBeNull();
+      const composed = await compositeStickerText(chrome!, runs);
+      const before = await rawFrame(chrome!);
+      const after = await rawFrame(composed);
+      return { runs, before, after };
+    }
+
+    function regionsOf(runs: readonly StickerTextRun[]) {
+      return runs.map((run) => ({
+        left: Math.floor(run.align === 'center' ? run.x - run.maxWidth / 2 : run.x) - 1,
+        right: Math.ceil(run.align === 'center' ? run.x + run.maxWidth / 2 : run.x + run.maxWidth) + 1,
+        top: Math.floor(run.lineBoxCentreY - run.lineBoxHeight / 2) - 1,
+        bottom: Math.ceil(run.lineBoxCentreY + run.lineBoxHeight / 2) + 1,
+      }));
+    }
+
+    function paintChanges(before: Frame, after: Frame, regions: ReturnType<typeof regionsOf>) {
+      expect(after.width).toBe(before.width);
+      expect(after.height).toBe(before.height);
+      let painted = 0;
+      const outside: { x: number; y: number }[] = [];
+      for (let y = 0; y < after.height; y += 1) {
+        for (let x = 0; x < after.width; x += 1) {
+          const i = (y * after.width + x) * after.channels;
+          const delta = Math.max(
+            Math.abs(after.data[i] - before.data[i]),
+            Math.abs(after.data[i + 1] - before.data[i + 1]),
+            Math.abs(after.data[i + 2] - before.data[i + 2]),
+          );
+          if (delta <= 1) continue;
+          painted += 1;
+          if (!regions.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) {
+            outside.push({ x, y });
+          }
+        }
+      }
+      return { painted, outside };
+    }
+
+    it('draws a weather card’s words only in the room its row leaves them', async () => {
+      const locationName = 'Bournemouth Beachfront Promenade By The Pier';
+      const { runs, before, after } = await compositeCard('weather', {
+        temperature: 21, condition: 'Sunny', emoji: '☀️', locationName,
+      });
+      expect(runs.length).toBe(2);
+      const words = runs.map((run) => run.text);
+      // The line that fits is kept whole; the line the author typed too long is cut at a word.
+      expect(words).toContain('21° Sunny');
+      expect(words.some((text) => text.startsWith('Bournemouth') && text.endsWith('…'))).toBe(true);
+      for (const run of runs) {
+        expect(run.lineBoxHeight).toBe(16);
+        // The room a line is given ends at the card's own padding, not past it.
+        expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 16);
+      }
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(40);
+      expect(outside).toEqual([]);
+    });
+
+    it('paints a track and its artist up to the play control, and nowhere else', async () => {
+      const { runs, before, after } = await compositeCard('music', {
+        trackName: 'An Impossibly Long Track Name To Fit On One Line',
+        artistName: 'The Long Way Around',
+      });
+      expect(runs.length).toBe(2);
+      // Both lines are longer than the room between the artwork tile and the control's own edge,
+      // so both are cut - and the control stays out of the regions the words were given.
+      for (const run of runs) {
+        expect(run.text.endsWith('…')).toBe(true);
+        expect(run.lineBoxHeight).toBe(16);
+      }
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(40);
+      expect(outside).toEqual([]);
+    });
+  });
 });
  
