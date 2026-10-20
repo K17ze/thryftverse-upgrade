@@ -1481,6 +1481,27 @@ function stickerEmojiArtwork(emoji: string, x: number, centerY: number, size: nu
 const STICKER_TEXT_FACE: StickerTextFace = 'Inter_400Regular';
 
 /**
+ * The tracking a chip's text carries: 0.15 per glyph, which is `CHIP_GEOMETRY.letterSpacing` in the
+ * export's chip table (`stickerChipGeometry.ts:48`) and the `meta` style the components set their
+ * chip labels in (`typography.v2.ts:184-208`). The chip renderer applies the same number scaled by
+ * the export's unit, so the frame applying it scaled by `u` is the same line, not a new one.
+ */
+const STICKER_CHIP_TRACKING = 0.15;
+
+/**
+ * The sticker layers whose words the frame can set in the face the document carries. A listing is
+ * the one whose words a shopper reads as product information; the weather, music and look cards
+ * carry a place name, a track title and a caption an author typed; the chips carry a tag, a place,
+ * a call to action and a time, and the export draws all of them in the same face with the same
+ * tracking (`stickerChipRenderer.ts:113`). For each of these the chrome stays vector and the lines
+ * are handed to `stickerTextRaster.ts`; a face that cannot be read falls back to markup rather
+ * than publishing a sticker with its words missing.
+ */
+const TYPESET_STICKER_TEXT_TYPES = new Set<string>([
+  'product', 'weather', 'music', 'look', 'location', 'hashtag', 'time', 'link',
+]);
+
+/**
  * Rough latin glyph advance for centring sticker text groups.
  *
  * A constant, not a measurement. Measured against the bundled Inter, it over-allocates a line of
@@ -1819,16 +1840,42 @@ export function buildStickerLayerSvg(
     `<rect width="${layerW}" height="${layerH}" rx="${rx.toFixed(2)}" fill="${fill}"` +
     (bordered ? ` stroke="${STICKER_BORDER}" stroke-width="${strokeW.toFixed(2)}"` : '') + '/>';
   const centerY = (fontSize: number) => layerH / 2 + fontSize * 0.35;
-  const centeredRow = (iconName: string | null, iconSize: number, label: string, fontSize: number, color: string, gap: number): string => {
-    const labelW = approxTextWidth(label, fontSize);
-    const iconW = iconName ? iconSize + gap : 0;
-    const groupX = layerW / 2 - (iconW + labelW) / 2;
-    let markup = '';
+  /**
+   * A row centred inside a pill: a glyph, if the card draws one, and one line of text, in the
+   * space the card's own insets leave them.
+   *
+   * This used to centre on `approxTextWidth` with no upper bound at all: a place name or a call to
+   * action the author typed could run out past the pill in a published frame while the composer and
+   * the exported file cut it to the insets `stickerChipGeometry.ts` names. Here the room is the
+   * layer minus the insets minus the glyph; `fitStickerText` cuts a longer label at a word with the
+   * same ellipsis; and the row is centred on the width the words actually have. `lineBox` and
+   * `spacing` are the line and the tracking the card's own style gives that text.
+   */
+  const centeredRow = (
+    iconName: string | null,
+    iconSize: number,
+    rawLabel: string,
+    fontSize: number,
+    color: string,
+    gap: number,
+    paddingX: number,
+    lineBox: number,
+    spacing: number,
+  ): string => {
+    const iconRoom = iconName ? iconSize + gap : 0;
+    const room = Math.max(0, layerW - 2 * paddingX - iconRoom);
+    const label = fitStickerText(rawLabel, STICKER_TEXT_FACE, fontSize, room);
+    const labelW = room > 0 && label ? Math.min(room, Math.max(roomFor(label, fontSize), 1)) : 0;
+    const groupX = (layerW - (iconRoom + labelW)) / 2;
+    const parts: string[] = [];
     if (iconName) {
-      markup += stickerIcon(iconName, groupX + iconSize / 2, layerH / 2, iconSize, color);
+      parts.push(stickerIcon(iconName, groupX + iconSize / 2, layerH / 2, iconSize, color));
     }
-    markup += stickerText(groupX + iconW, centerY(fontSize), fontSize, color, label);
-    return markup;
+    if (room > 0 && label) {
+      parts.push(emitText(groupX + iconRoom, centerY(fontSize), fontSize, color, label,
+        { maxWidth: layerW - paddingX - (groupX + iconRoom), lineBox }, { spacing }));
+    }
+    return parts.join('');
   };
   /**
    * A line of sticker text, in whichever form the caller asked for it.
@@ -1849,7 +1896,7 @@ export function buildStickerLayerSvg(
     fill: string,
     content: string,
     region: { maxWidth: number; lineBox: number },
-    opts?: { anchor?: 'middle'; opacity?: number; weight?: number },
+    opts?: { anchor?: 'middle'; opacity?: number; weight?: number; spacing?: number },
   ): string => {
     if (!textRuns) return stickerText(x, baselineY, size, fill, content, opts);
     textRuns.push({
@@ -1863,6 +1910,7 @@ export function buildStickerLayerSvg(
       lineBoxCentreY: baselineY - size * 0.35,
       lineBoxHeight: region.lineBox,
       opacity: opts?.opacity,
+      letterSpacingPx: opts?.spacing,
     });
     return '';
   };
@@ -2074,14 +2122,16 @@ export function buildStickerLayerSvg(
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       const fs = 12 * u;
       content = pill(bg, pillRx, false) +
-        centeredRow('link', 16 * u, cta, fs, fg, 8 * u);
+        // LINK_CHIP: `Space.md` insets, the metadata glyph, and `LinkLayerContent`'s own words.
+        centeredRow('link', 16 * u, cta, fs, fg, 8 * u, 16 * u, 16 * u, STICKER_CHIP_TRACKING * u);
       break;
     }
     case 'location': {
       const place = str(p['placeName'], 'Location');
       const fs = 12 * u;
       content = pill(STICKER_SCRIM, pillRx, false) +
-        centeredRow('pin', 16 * u, place, fs, STICKER_SCRIM_TEXT, 8 * u);
+        // LOCATION_CHIP: `Space.md` insets on the published scrim, a pin, and the place named.
+        centeredRow('pin', 16 * u, place, fs, STICKER_SCRIM_TEXT, 8 * u, 12 * u, 16 * u, STICKER_CHIP_TRACKING * u);
       break;
     }
     case 'hashtag': {
@@ -2090,7 +2140,8 @@ export function buildStickerLayerSvg(
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       const fs = 12 * u;
       content = pill(bg, pillRx, false) +
-        stickerText(layerW / 2, centerY(fs), fs, fg, tag, { anchor: 'middle' });
+        // HASHTAG_CHIP is a tag and nothing else: no glyph, so the whole row is the tag.
+        centeredRow(null, 0, tag, fs, fg, 0, 12 * u, 16 * u, STICKER_CHIP_TRACKING * u);
       break;
     }
     case 'time': {
@@ -2101,7 +2152,8 @@ export function buildStickerLayerSvg(
       const fs = 12 * u;
       const timeStr = formatTimeSticker(str(p['displayTime'], ''), str(p['format'], 'time'));
       content = pill(bg, pillRx, false) +
-        centeredRow('clock', 16 * u, timeStr, fs, fg, 8 * u);
+        // TIME_CHIP: `Space.md` insets, the metadata glyph, and the time as the sticker formats it.
+        centeredRow('clock', 16 * u, timeStr, fs, fg, 8 * u, 12 * u, 16 * u, STICKER_CHIP_TRACKING * u);
       break;
     }
     case 'weather': {
@@ -2500,14 +2552,11 @@ async function renderOverlayPng(
     return renderAuthoredText(layer, width, height);
   }
   const photo = await fetchListingPhoto(layer, sourceUrls);
-  /* A listing is the one sticker whose words a shopper reads as product information, and weather,
-   * music and look stickers carry words an author typed - a place name, a track title, a caption -
-   * that run to any length. These are the stickers the frame can set in the face the document
-   * carries: the chrome stays vector and each line is handed to `stickerTextRaster.ts`, typeset
-   * with the bundled face against the width the card reserved, and composited onto it. A face that
-   * cannot be read falls back to the markup path rather than publishing a sticker with its words
-   * missing. */
-  if (layer.type === 'product' || layer.type === 'weather' || layer.type === 'music' || layer.type === 'look') {
+  /* The chrome stays vector, and every line the card laid out is handed to `stickerTextRaster.ts`:
+   * typeset with the bundled face against the width the card reserved, and composited onto it. A
+   * face that cannot be read falls back to the markup path rather than publishing a sticker with
+   * its words missing. */
+  if (TYPESET_STICKER_TEXT_TYPES.has(layer.type)) {
     const runs: StickerTextRun[] = [];
     const chrome = buildStickerLayerSvg(layer, width, height, photo, runs);
     if (chrome) {

@@ -2116,9 +2116,10 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
     expect(svg).toContain('>The Long…</text>');
   });
 
-  describe('a card sets its words in the face the document carries', () => {
-    /* The same contract as the listing card, on the cards whose words are whatever an author typed
-     * - a place, a track, a caption. The chrome is asked for without its words, the runs carry the
+  describe('a card or chip sets its words in the face the document carries', () => {
+    /* The same contract as the listing card, on the cards and chips whose words are whatever an
+     * author typed - a place, a track, a caption, a tag, a call to action. The chrome is asked for
+     * without its words, the runs carry the
      * regions the card reserved for them, and the composited frame may only differ from its chrome
      * reserved for them, and the composited frame may only differ from its chrome *inside* those
      * regions: everywhere else the two images are the same pixels, which is what keeps a condition
@@ -2131,7 +2132,10 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
         .then(({ data, info }) => ({ data, width: info.width, height: info.height, channels: info.channels }));
     }
 
-    async function compositeCard(type: 'weather' | 'music' | 'look', payload: Record<string, unknown>) {
+    async function compositeCard(
+      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag',
+      payload: Record<string, unknown>,
+    ) {
       const runs: StickerTextRun[] = [];
       const chrome = buildStickerLayerSvg(stickerLayer(type, payload), 360, 450, null, runs);
       expect(chrome).not.toBeNull();
@@ -2224,6 +2228,41 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       // sits inside the insets and the caption may not cross the far one.
       expect(run.x).toBeGreaterThanOrEqual(8);
       expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 8);
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(40);
+      expect(outside).toEqual([]);
+    });
+
+    it('keeps a long place name inside the location chip that names it', async () => {
+      const placeName = 'Kamakura Beachside Vintage Market Annex Two';
+      const { runs, before, after } = await compositeCard('location', { placeName });
+      expect(runs.length).toBe(1);
+      const [run] = runs;
+      expect(run.text).not.toBe(placeName);
+      expect(run.text.endsWith('…')).toBe(true);
+      // The chip's own insets bound the row: the pin sits inside them and the name may not cross
+      // the far one. The tracking on the line is the one the chip's style carries, not one chosen
+      // here.
+      expect(run.x).toBeGreaterThanOrEqual(12);
+      expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 12);
+      expect(run.letterSpacingPx).toBeCloseTo(0.15, 6);
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(40);
+      expect(outside).toEqual([]);
+    });
+
+    it('draws a long tag inside a hashtag chip that has no glyph to make room for', async () => {
+      const tag = 'secondhanddenimandworkwearfromthe1990s';
+      const { runs, before, after } = await compositeCard('hashtag', { tag });
+      expect(runs.length).toBe(1);
+      const [run] = runs;
+      // One word longer than the chip is cut through the word, not left to run past the pill: the
+      // same cut the composer's Text makes and the exported chip draws.
+      expect(run.text).not.toBe(`#${tag}`);
+      expect(run.text.startsWith('#')).toBe(true);
+      expect(run.text.endsWith('…')).toBe(true);
+      expect(run.x).toBeGreaterThanOrEqual(12);
+      expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 12);
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));
       expect(painted).toBeGreaterThan(40);
       expect(outside).toEqual([]);

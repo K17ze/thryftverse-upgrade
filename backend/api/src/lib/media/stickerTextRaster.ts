@@ -47,6 +47,12 @@ export interface StickerTextRun {
   readonly lineBoxHeight: number;
   /** Ink alpha, when the card paints the line faded. */
   readonly opacity?: number;
+  /**
+   * Extra space between glyphs, in canvas pixels. A card paints some of its lines in a style that
+   * carries tracking - the chip text in `stickerChipGeometry.ts` is tracked 0.15 - and a line set
+   * without it is a different line from the one the author saw.
+   */
+  readonly letterSpacingPx?: number;
 }
 
 const faces = new Map<StickerTextFace, string>();
@@ -126,7 +132,14 @@ async function typesetRun(run: StickerTextRun): Promise<{ png: Buffer; width: nu
   const color = pangoColor(run.color, run.opacity);
   if (!color) return null;
   const alphaAttribute = color.alpha === undefined ? '' : ` alpha="${color.alpha}"`;
-  const markup = `<span foreground="${color.foreground}"${alphaAttribute}>${escapePangoMarkup(run.text)}</span>`;
+  /* Tracking is Pango's own unit - 1024 of them to the pixel - which is the conversion
+   * `creatorTextRenderer.ts:104` makes for a published text layer. Pango wraps within `width`
+   * *including* the tracking it is told to add, so a line that has been fitted to the region by
+   * `fitStickerText` on unmeasured-tracked advances can only come out shorter, never wider. */
+  const trackingAttribute = run.letterSpacingPx && run.letterSpacingPx > 0
+    ? ` letter_spacing="${Math.round(run.letterSpacingPx * 1024)}"`
+    : '';
+  const markup = `<span foreground="${color.foreground}"${alphaAttribute}${trackingAttribute}>${escapePangoMarkup(run.text)}</span>`;
   const { data, info } = await sharp({
     text: {
       text: markup,
@@ -153,7 +166,7 @@ const typesetCache = new Map<string, Promise<{ png: Buffer; width: number; heigh
 const MAX_TYPESET_CACHE_ENTRIES = 24;
 
 function typesetRunCached(run: StickerTextRun) {
-  const key = [run.face, run.sizePx.toFixed(2), run.maxWidth.toFixed(2), run.color, run.opacity ?? '', run.text].join('\u0000');
+  const key = [run.face, run.sizePx.toFixed(2), run.maxWidth.toFixed(2), run.color, run.opacity ?? '', run.letterSpacingPx ?? '', run.text].join('\u0000');
   const cached = typesetCache.get(key);
   if (cached) return cached;
   const pending = typesetRun(run).catch((error: unknown) => {
