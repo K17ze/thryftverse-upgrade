@@ -26,7 +26,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { renderAuthoredText } from './creatorTextRenderer.js';
-import { fitStickerText, stickerTextWidth, type StickerTextFace } from './stickerTextMetrics.js';
+import { fitStickerBlock, fitStickerText, stickerTextWidth, type StickerTextFace } from './stickerTextMetrics.js';
 import { compositeStickerText, type StickerTextRun } from './stickerTextRaster.js';
 import { findCreatorEmojiArtwork } from './creatorEmojiArtwork.js';
 import { renderDrawingLayer } from './drawingRenderer.js';
@@ -2157,46 +2157,105 @@ export function buildStickerLayerSvg(
       const emoji = str(p['emoji'], '🎯');
       const options = parseStickerOptions(p['options']);
       const correctId = str(p['correctOptionId'], '');
-      const pad = 8 * u;
-      const optGap = 8 * u;
-      const headGap = 12 * u;             // Space.smMd between header and list
-      const qSize = 14 * u;
-      const optSize = 12 * u;
-      const emojiSize = 16 * u;
-      const optPadV = 8 * u;
-      const optPadH = 16 * u;
-      const optH = optPadV * 2 + optSize * 1.35;
-      const qRowH = Math.max(qSize * 1.45, emojiSize);
-      const listH = options.length * optH + Math.max(0, options.length - 1) * optGap;
-      const contentH = qRowH + (options.length > 0 ? headGap + listH : 0);
-      let y = Math.max(0, (layerH - contentH) / 2);
+      /* The quiz, taken from `QUIZ_CARD`, which records `QuizLayerContent.tsx:15-40`: an `overlayPill`
+       * with a 180 minimum and `Space.smMd` between its two blocks, an emoji at the section-title size
+       * beside a question in the body role at the section-title face, and a column of `overlayOption`
+       * rows that override the option chip's 48% cap (`:28` sets `maxWidth: '100%', flex: 0`) so a quiz
+       * option spans the card. `stickerCardRenderer.ts:545-663` lays the same document out from the same
+       * fields, and it does the one thing this case could not: it asks the words how tall they came out
+       * - `question.getHeight()` at :569, a row label's height at :582 - and sizes the head row and
+       * every row from the answer. Both texts wrap in the app itself (`QuizLayerContent.tsx:20` and `:31`
+       * set no line limit). This frame set the question on one line over a fixed 20-unit row, gave every
+       * option a row of its own arithmetic, and laid the rows out through the question it had not
+       * measured. */
+      const pad = 8 * u;                            // CARD.paddingX / paddingY, inherited by QUIZ_CARD
+      const headGap = 12 * u;                       // QUIZ_CARD.headGap -> Space.smMd (`:16`)
+      const emojiGap = 8 * u;                       // QUIZ_CARD.emojiGap -> Space.sm (`:18`)
+      const emojiSize = 16 * u;                     // QUIZ_CARD.emojiSize -> TypographyV2.sectionTitle.size
+      const qSize = 14 * u;                         // QUIZ_CARD.questionSize -> TypographyV2.body.size
+      const qLine = 20 * u;                         // QUIZ_CARD.questionLineHeight -> body.lineHeight
+      const qTrack = STICKER_BODY_TEXT_TRACKING * u;        // body: -0.2 (`layerContentShared.ts:58-67`)
+      const qFace: StickerTextFace = 'Inter_600SemiBold';  // QuizLayerContent.tsx:20 -> sectionTitle face
+      const optSize = 12 * u;                       // QUIZ_CARD.optionSize -> caption.size at body's family
+      const optLine = 16 * u;                       // QUIZ_CARD.optionLineHeight -> caption.lineHeight
+      const optTrack = STICKER_CAPTION_TEXT_TRACKING * u;   // caption: 0.1 (`layerContentShared.ts:92-99`)
+      const optPadX = 16 * u;                       // QUIZ_CARD.optionPaddingX -> Space.md
+      const optPadV = 8 * u;                        // QUIZ_CARD.optionPaddingY -> Space.sm
+      const optGap = 8 * u;                         // QUIZ_CARD.optionGap -> Space.sm (`:22`)
+      const badgeBox = 18 * u;                      // QUIZ_CARD.badgeSize -> overlayCorrectBadge
       const parts: string[] = [pill(STICKER_SURFACE)];
 
-      // Header row: emoji + question (QuizLayerContent). The emoji is drawn as
-      // the artwork both surfaces use, centred on the row the way the composer
-      // centres it, so the frame carries the same glyph the author picked.
-      const headCy = y + qRowH / 2;
+      // The width floor first, because every measurement below is made against the width the card ends
+      // up having. The height floor comes after the blocks have been measured, from the same numbers.
+      growTo(180, 0);                               // QUIZ_CARD.minWidth (`QuizLayerContent.tsx:16`)
+      const contentW = Math.max(1, layerW - pad * 2);
+      const questionRoom = Math.max(1, contentW - emojiSize - emojiGap);   // stickerCardRenderer.ts:567
+
+      /* The lines a block of words needs, in the face and the tracking its role carries. Where the face
+       * cannot be read the block stays the one line the frame has always drawn, and the card reserves
+       * the line box its style publishes - a number the design system names, not a guess at the ink. A
+       * role that asks for Medium 500 (`QUIZ_CARD.correctFace`) is measured in the regular face, since
+       * that is the face it is drawn in. */
+      const linesFor = (content: string, size: number, room: number, spacing: number, face: StickerTextFace): string[] => {
+        const wrapped = fitStickerBlock(content, face, size, room, spacing);
+        if (wrapped) return wrapped;
+        return content.trim() === '' ? [] : [content];
+      };
+      const questionLines = linesFor(question, qSize, questionRoom, qTrack, qFace);
+      const questionHeight = questionLines.length * qLine;
+      const headRowHeight = Math.max(qLine, emojiSize, questionHeight);   // :564,569
+      const rows = options.map((option) => {
+        const isCorrect = correctId !== '' && option.id === correctId;
+        const labelRoom = Math.max(1, contentW - optPadX * 2 - (isCorrect ? badgeBox : 0));   // :576
+        const lines = linesFor(option.label, optSize, labelRoom, optTrack, STICKER_TEXT_FACE);
+        // The row's own insets around the line boxes its label needs (`:582`), never less than the row
+        // the style pads - in the units the card declares them in, so the floor reads the same way.
+        const designHeight = Math.max(8 * 2 + 16, lines.length * 16 + 8 * 2);
+        return { option, isCorrect, labelRoom, lines, designHeight, height: designHeight * u };
+      });
+      growTo(null, 8 * 2 + Math.max(20, 16, questionLines.length * 20)
+        + (rows.length > 0
+          ? 12 + rows.reduce((total, row) => total + row.designHeight, 0) + 8 * (rows.length - 1)
+          : 0));
+      const listHeight = rows.length === 0 ? 0
+        : rows.reduce((total, row) => total + row.height, 0) + optGap * (rows.length - 1);
+      const contentH = headRowHeight + (rows.length > 0 ? headGap + listHeight : 0);
+      let y = Math.max(0, (layerH - contentH) / 2);
+
+      // Head row: the glyph at the card's left inset, the way the export places it at `:631`
+      // (`stickerEmojiArtwork` takes the left edge and centres the artwork on `centerY`), and the
+      // question on the lines it actually needed, centred in the row the head grew to (`:635`).
+      const headCy = y + headRowHeight / 2;
       const headArtwork = stickerEmojiArtwork(emoji, pad, headCy, emojiSize);
       parts.push(headArtwork ?? stickerText(pad, headCy + emojiSize * 0.35, emojiSize, STICKER_TEXT, emoji));
-      parts.push(stickerText(pad + emojiSize + 8 * u, headCy + qSize * 0.35, qSize, STICKER_TEXT, question, { weight: 600 }));
-      y += qRowH + headGap;
-
-      // Options are full-width rows; the authored correct option takes the
-      // success treatment: tinted surface, success border + text, and the
-      // check badge the canvas pins to the row's trailing edge.
-      options.forEach((opt) => {
-        const isCorrect = correctId !== '' && opt.id === correctId;
-        parts.push(`<rect x="${pad.toFixed(2)}" y="${y.toFixed(2)}" width="${(layerW - pad * 2).toFixed(2)}" height="${optH.toFixed(2)}" rx="${pillRx.toFixed(2)}" fill="${isCorrect ? STICKER_SUCCESS_SUBTLE : STICKER_SURFACE_ALT}" stroke="${isCorrect ? STICKER_SUCCESS_BORDER : STICKER_BORDER}" stroke-width="${strokeW.toFixed(2)}"/>`);
-        parts.push(stickerText(pad + optPadH, y + optH / 2 + optSize * 0.35, optSize, isCorrect ? STICKER_SUCCESS_TEXT : STICKER_TEXT, opt.label));
-        if (isCorrect) {
-          const badgeR = 9 * u;
-          const bcx = layerW - pad - optPadH - badgeR;
-          const bcy = y + optH / 2;
-          parts.push(`<circle cx="${bcx.toFixed(2)}" cy="${bcy.toFixed(2)}" r="${badgeR.toFixed(2)}" fill="${STICKER_SUCCESS}"/>`);
-          parts.push(stickerIcon('check', bcx, bcy, 12 * u, STICKER_TEXT));
-        }
-        y += optH + optGap;
+      const questionTop = y + (headRowHeight - questionHeight) / 2;
+      const questionX = pad + emojiSize + emojiGap;
+      questionLines.forEach((line, index) => {
+        parts.push(emitText(questionX, questionTop + index * qLine + qLine / 2 + qSize * 0.35, qSize,
+          STICKER_TEXT, line, { maxWidth: questionRoom, lineBox: qLine }, { weight: 600, spacing: qTrack }));
       });
+      y += headRowHeight + headGap;
+
+      // Options are full-width rows, each one tall enough for the lines its own label took. The
+      // authored correct option takes the success treatment, with the check badge centred in the row's
+      // trailing inset the way `:650-653` centres it.
+      for (const row of rows) {
+        parts.push(`<rect x="${pad.toFixed(2)}" y="${y.toFixed(2)}" width="${contentW.toFixed(2)}" height="${row.height.toFixed(2)}" rx="${pillRx.toFixed(2)}" fill="${row.isCorrect ? STICKER_SUCCESS_SUBTLE : STICKER_SURFACE_ALT}" stroke="${row.isCorrect ? STICKER_SUCCESS_BORDER : STICKER_BORDER}" stroke-width="${strokeW.toFixed(2)}"/>`);
+        const labelTop = y + (row.height - row.lines.length * optLine) / 2;
+        row.lines.forEach((line, index) => {
+          parts.push(emitText(pad + optPadX, labelTop + index * optLine + optLine / 2 + optSize * 0.35, optSize,
+            row.isCorrect ? STICKER_SUCCESS_TEXT : STICKER_TEXT, line,
+            { maxWidth: row.labelRoom, lineBox: optLine }, { spacing: optTrack }));
+        });
+        if (row.isCorrect) {
+          const badgeR = badgeBox / 2;
+          const bcx = pad + contentW - optPadX - badgeR;
+          const bcy = y + row.height / 2;
+          parts.push(`<circle cx="${bcx.toFixed(2)}" cy="${bcy.toFixed(2)}" r="${badgeR.toFixed(2)}" fill="${STICKER_SUCCESS}"/>`);
+          parts.push(stickerIcon('check', bcx, bcy, 12 * u, STICKER_TEXT));   // QUIZ_CARD.badgeMarkSize
+        }
+        y += row.height + optGap;
+      }
       content = parts.join('');
       break;
     }

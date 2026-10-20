@@ -205,3 +205,66 @@ export function fitStickerText(
   }
   return `${kept.replace(/\s+$/, '')}${TEXT_ELLIPSIS}`;
 }
+
+/**
+ * The lines a block of words occupies inside the width a card reserved, wrapped the way a view with no
+ * line limit wraps them: whole words on the widest prefix that still fits the line, the next word
+ * starting the next line, every line measured in the face and the tracking the role is set in. A word
+ * wider than the region is broken at the glyph the region reaches and the rest of it continues on the
+ * next line - a wrapping block has no end to put an ellipsis at, and both renderers of this document
+ * continue it rather than drop it.
+ *
+ * The lines this returns are the lines the card will draw, so the room the card reserves for the block
+ * is their count times the line box the style declares. That is how a card with a long question ends
+ * up tall enough for the rows underneath it instead of drawing them through the question.
+ *
+ * Null when the face cannot be read: a block whose height nobody can measure is not a block a card can
+ * reserve room for, and the caller needs to know that rather than be handed a guess.
+ */
+export function fitStickerBlock(
+  text: string, face: StickerTextFace, sizePx: number, maxWidth: number, letterSpacingPx = 0,
+): string[] | null {
+  if (maxWidth <= 0) return null;
+  const source = text.replace(/\s+/g, ' ').trim();
+  if (source === '') return null;
+  const fits = (candidate: string): boolean => {
+    const width = stickerTextWidth(candidate, face, sizePx, letterSpacingPx);
+    return width !== null && width <= maxWidth;
+  };
+  if (stickerTextWidth(source, face, sizePx, letterSpacingPx) === null) return null;
+
+  const lines: string[] = [];
+  let pending = '';
+  for (const firstWord of source.split(' ')) {
+    let word = firstWord;
+    for (;;) {
+      const candidate = pending === '' ? word : `${pending} ${word}`;
+      if (fits(candidate)) {
+        pending = candidate;
+        break;
+      }
+      if (pending !== '') {
+        // The line is as full as it can get; the same word is retried on a fresh one.
+        lines.push(pending);
+        pending = '';
+        continue;
+      }
+      if (word.length <= 1) {
+        // A single glyph wider than the region still has to be drawn somewhere.
+        pending = word;
+        break;
+      }
+      let head = '';
+      for (const character of word) {
+        if (head !== '' && !fits(head + character)) break;
+        head += character;
+      }
+      if (head === '') head = [...word][0] ?? word;
+      lines.push(head);
+      word = word.slice(head.length);
+      if (word === '') break;
+    }
+  }
+  if (pending !== '') lines.push(pending);
+  return lines.length > 0 ? lines : null;
+}

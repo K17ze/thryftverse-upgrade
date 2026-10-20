@@ -54,16 +54,21 @@ export function createOverlayStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       fontFamily: TypographyV2.meta.fontFamily,
       fontSize: TypographyV2.meta.size,
+      // The role's own tracking, not just its face and size: `meta` publishes 0.15, and a role
+      // picked field by field drops the setting the design system says it carries.
+      letterSpacing: TypographyV2.meta.letterSpacing,
     },
     overlayBody: {
       color: colors.textPrimary,
       fontFamily: TypographyV2.body.fontFamily,
       fontSize: TypographyV2.body.size,
+      letterSpacing: TypographyV2.body.letterSpacing,
     },
     overlayBodySemibold: {
       color: colors.textPrimary,
       fontFamily: FontFamily.semibold,
       fontSize: TypographyV2.body.size,
+      letterSpacing: TypographyV2.body.letterSpacing,
     },
     overlayAccent: {
       color: colors.brand,
@@ -93,6 +98,8 @@ export function createOverlayStyles(colors: ThemeColors) {
       color: colors.textPrimary,
       fontFamily: TypographyV2.body.fontFamily,
       fontSize: TypographyV2.caption.size,
+      // The size names the role: this text is caption-sized, so it carries the caption's tracking.
+      letterSpacing: TypographyV2.caption.letterSpacing,
       flex: 1,
     },
     overlayOptionTextCorrect: {

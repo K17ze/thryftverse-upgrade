@@ -2136,7 +2136,7 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
     }
 
     async function compositeCard(
-      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote',
+      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote' | 'quiz',
       payload: Record<string, unknown>,
       over: Record<string, unknown> = {},
     ) {
@@ -2383,6 +2383,75 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       expect(lone.x + lone.maxWidth).toBeLessThanOrEqual(before.width - 24);
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));
       expect(painted).toBeGreaterThan(40);
+      expect(outside).toEqual([]);
+    });
+
+    it('grows a quiz to the height the question and its own rows need', async () => {
+      /* `QUIZ_CARD` records `QuizLayerContent.tsx:15-40`: a 180 minimum, an emoji at the section-title
+       * size beside a question in the body role at the section-title face, `Space.smMd` below that row,
+       * and option rows that span the card. Both texts wrap - `:20` and `:31` set no line limit - and
+       * `stickerCardRenderer.ts:569,582` sizes the head row and each row from the height the words came
+       * out at. The frame had a fixed 20-unit head row and one line of question, so its rows were laid
+       * out through the question. At 360 wide one design unit is one pixel. */
+      const authored = { width: 0.2, height: 0.06 };        // 72 x 27 canvas px: below the floor
+      const longLabel = 'The one with the shipping paid by the seller';
+      const options = [
+        { id: 'a', label: 'Cheaper one' },
+        { id: 'b', label: 'Paris' },
+        { id: 'c', label: longLabel },
+      ];
+      const { runs, before, after } = await compositeCard('quiz', {
+        question: 'Which of these listings is the cheapest once shipping is counted?',
+        emoji: '🎯',
+        options,
+        correctOptionId: 'b',
+      }, authored);
+      expect(before.width).toBe(180);                       // QUIZ_CARD.minWidth
+      const asked = runs.filter((run) => run.face === 'Inter_600SemiBold');
+      const answered = runs.filter((run) => run.face !== 'Inter_600SemiBold');
+      // A question longer than the row leaves it is set on several lines, on the leading its role names.
+      expect(asked.length).toBeGreaterThan(1);
+      for (const line of asked) {
+        expect(line.letterSpacingPx).toBeCloseTo(-0.2, 6);  // body: the role the question is set in
+        expect(line.maxWidth).toBeCloseTo(140, 6);          // the card less its insets, the glyph and its gap
+        expect(line.lineBoxHeight).toBe(20);                // body.lineHeight
+      }
+      const [firstAsked, secondAsked] = asked;
+      expect(secondAsked.lineBoxCentreY - firstAsked.lineBoxCentreY).toBeCloseTo(20, 6);
+      // The lines together are the question: a wrapping block drops nothing and puts no ellipsis on it.
+      expect(asked.map((line) => line.text).join(' '))
+        .toBe('Which of these listings is the cheapest once shipping is counted?');
+      // Options span the card with their own insets, in the caption role their text is set in; the row
+      // carrying the authored correct answer gives its label the room the badge the row draws takes.
+      const plain = answered.filter((run) => run.text === 'Cheaper one');
+      const withBadge = answered.filter((run) => run.text === 'Paris');
+      const wrapped = answered.filter((run) => run.text !== 'Paris' && run.text !== 'Cheaper one');
+      expect(plain.length).toBe(1);
+      expect(withBadge.length).toBe(1);
+      expect(plain[0].maxWidth).toBeCloseTo(132, 6);        // 164 less the row's 16-unit insets
+      expect(withBadge[0].maxWidth).toBeCloseTo(114, 6);    // and the 18-unit badge `overlayCorrectBadge` draws
+      for (const run of answered) {
+        expect(run.letterSpacingPx).toBeCloseTo(0.1, 6);    // caption
+        expect(run.lineBoxHeight).toBe(16);                 // caption.lineHeight
+      }
+      // An option label longer than its room wraps inside the room, the way the component's Text wraps
+      // it, rather than being cut short the way a single-line label is.
+      expect(wrapped.length).toBeGreaterThan(1);
+      for (const line of wrapped) expect(line.maxWidth).toBeCloseTo(132, 6);
+      expect(wrapped.map((line) => line.text).join(' ')).toBe(longLabel);
+      expect(wrapped.some((line) => line.text.endsWith('…'))).toBe(false);
+      // The rows start below the block the question needed, not through it: the head gap is the clearance.
+      const questionBottom = Math.max(...asked.map((line) => line.lineBoxCentreY + 10));
+      const firstRowTop = Math.min(...answered.map((line) => line.lineBoxCentreY - 8));
+      expect(firstRowTop).toBeGreaterThanOrEqual(questionBottom + 12);
+      // And the card is exactly as tall as the blocks it carries: its insets, the head row the question
+      // grew, the gap it declares, and every row's own insets around the line boxes its label needed.
+      const headDesign = Math.max(20, 16, asked.length * 20);
+      const rowsDesign = 3 * (8 * 2 + 16) + (wrapped.length - 1) * 16;
+      expect(before.height).toBe(8 * 2 + headDesign + 12 + rowsDesign + 2 * 8);
+      expect(before.height).toBeGreaterThan(8 * 2 + 20 + 12 + 3 * (8 * 2 + 16) + 2 * 8);   // taller than one-line text
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(60);
       expect(outside).toEqual([]);
     });
   });
