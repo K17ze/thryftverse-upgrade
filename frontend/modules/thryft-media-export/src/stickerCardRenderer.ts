@@ -140,7 +140,7 @@ export function drawQuestionLayer(
   const promptWidth = Math.max(1, cardWidth - paddingX * 2);
   const prompt = buildParagraph(
     QUESTION_CARD.promptFace, QUESTION_CARD.promptSize, QUESTION_CARD.promptLineHeight,
-    promptColor, texts.prompt, promptWidth, 'center',
+    promptColor, texts.prompt, promptWidth, 'center', QUESTION_CARD.promptTracking,
   );
   const promptHeight = prompt.getHeight();
   const affordanceHeight = QUESTION_CARD.affordancePaddingY * 2 * unit + QUESTION_CARD.placeholderLineHeight * unit;
@@ -272,7 +272,7 @@ export function drawVoteLayer(
   // a single row.
   const badgeLabel = texts.timerLabel
     ? buildParagraph(VOTE_CARD.timerFace, VOTE_CARD.timerLabelSize, VOTE_CARD.timerLabelLineHeight,
-      palette.textPrimary, texts.timerLabel, contentWidth, 'left')
+      palette.textPrimary, texts.timerLabel, contentWidth, 'left', VOTE_CARD.timerLabelTracking)
     : null;
   const glyphBox = VOTE_CARD.timerGlyphSize * unit;
   const badgeHeight = (VOTE_CARD.timerPaddingY * 2 + VOTE_CARD.timerLabelLineHeight) * unit;
@@ -283,7 +283,7 @@ export function drawVoteLayer(
   const titleWidth = badgeLabel ? Math.max(1, contentWidth - gap - badgeWidth) : contentWidth;
   const title = buildParagraph(
     VOTE_CARD.titleFace, VOTE_CARD.titleSize, VOTE_CARD.titleLineHeight,
-    palette.textPrimary, texts.question, titleWidth, badgeLabel ? 'left' : 'center',
+    palette.textPrimary, texts.question, titleWidth, badgeLabel ? 'left' : 'center', VOTE_CARD.titleTracking,
   );
   const titleHeight = title.getHeight();
   const titleRowHeight = Math.max(titleHeight, badgeLabel ? badgeHeight : 0);
@@ -369,7 +369,7 @@ export function drawVoteLayer(
       canvas.drawRRect(rrect, chip);
       canvas.drawRRect(rrect, chipOutline);
       const label = buildParagraph(VOTE_CARD.optionFace, VOTE_CARD.optionSize, VOTE_CARD.optionLineHeight,
-        palette.textPrimary, option.label, innerWidth, 'center', 0, 1);
+        palette.textPrimary, option.label, innerWidth, 'center', VOTE_CARD.optionTracking, 1);
       label.paint(canvas, chipX + VOTE_CARD.optionPaddingX * unit, chipY + optionHeight / 2 - label.getHeight() / 2);
     });
   } finally {
@@ -565,6 +565,7 @@ export function drawQuizLayer(
   const question = buildParagraph(
     QUIZ_CARD.questionFace, QUIZ_CARD.questionSize, QUIZ_CARD.questionLineHeight, palette.textPrimary,
     texts.question, Math.max(1, contentWidth - emojiBox.width - QUIZ_CARD.emojiGap * unit), 'left',
+    QUIZ_CARD.questionTracking,
   );
   headRowHeight = Math.max(headRowHeight, question.getHeight());
 
@@ -578,6 +579,7 @@ export function drawQuizLayer(
       isCorrect ? QUIZ_CARD.correctFace : QUIZ_CARD.optionFace,
       QUIZ_CARD.optionSize, QUIZ_CARD.optionLineHeight,
       isCorrect ? palette.successText : palette.textPrimary, option.label, innerWidth, 'left',
+      QUIZ_CARD.optionTracking,
     );
     return { isCorrect, label, height: Math.max((QUIZ_CARD.optionPaddingY * 2 + QUIZ_CARD.optionLineHeight) * unit, label.getHeight() + optionPadY * 2) };
   });
@@ -736,7 +738,7 @@ export function drawEmojiSliderLayer(
   const emojiBox = emojiArtworkBounds(artwork, EMOJISLIDER_CARD.emojiSize * unit);
   const heading = buildParagraph(
     EMOJISLIDER_CARD.headingFace, EMOJISLIDER_CARD.headingSize, EMOJISLIDER_CARD.headingLineHeight,
-    palette.textPrimary, texts.question, contentWidth, 'center',
+    palette.textPrimary, texts.question, contentWidth, 'center', EMOJISLIDER_CARD.headingTracking,
   );
   const endLabel = texts.endLabel
     ? buildParagraph(EMOJISLIDER_CARD.endLabelFace, EMOJISLIDER_CARD.endLabelSize, EMOJISLIDER_CARD.endLabelLineHeight,

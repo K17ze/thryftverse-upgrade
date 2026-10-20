@@ -2364,7 +2364,7 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       expect(title.face).toBe('Inter_600SemiBold');         // VOTE_CARD.titleFace
       expect(title.letterSpacingPx).toBeCloseTo(-0.2, 6);   // body
       for (const chip of chips) {
-        expect(chip.letterSpacingPx).toBeCloseTo(0.1, 6);   // caption: the options are another role
+        expect(chip.letterSpacingPx).toBeCloseTo(0.15, 6);  // meta: the options are `overlayLabel`, family and size overridden
         // No Medium 500 face is bundled, so the labels are measured and drawn in the regular face.
         expect(chip.face).toBe('Inter_400Regular');
         // Each chip's words are given the chip's own width less the insets the chip pads them with.

@@ -2039,7 +2039,7 @@ export function buildStickerLayerSvg(
       const titleSize = 14 * u;                    // VOTE_CARD.titleSize -> TypographyV2.body.size
       const optSize = 12 * u;                      // VOTE_CARD.optionSize -> TypographyV2.caption.size
       const titleTrack = STICKER_BODY_TEXT_TRACKING * u;    // body: -0.2
-      const optTrack = STICKER_CAPTION_TEXT_TRACKING * u;   // caption: 0.1
+      const optTrack = STICKER_META_TEXT_TRACKING * u;      // meta: 0.15 - `VoteLayerContent.tsx:39` applies `overlayLabel` with its family and size overridden; the role, and its tracking, stay
       const titleFace: StickerTextFace = 'Inter_600SemiBold';   // VOTE_CARD.titleFace
       const pad = 8 * u;                           // VOTE_CARD.paddingX / paddingY
       const gap = 8 * u;                           // VOTE_CARD.gap -> Space.sm
@@ -2048,7 +2048,8 @@ export function buildStickerLayerSvg(
       const optPadX = 16 * u;                      // VOTE_CARD.optionPaddingX -> Space.md
       const optPadV = 8 * u;                       // VOTE_CARD.optionPaddingY -> Space.sm
       const badgeH = (2 * 2 + 16) * u;             // timerPaddingY * 2 + timerLabelLineHeight
-      const badgeInset = (8 + 12 + 2) * u;         // timerPaddingX + timerGlyphSize + timerGap
+      const badgePadX = 8 * u;                      // VOTE_CARD.timerPaddingX -> Space.sm, on both sides of the label
+      const badgeInset = badgePadX + 12 * u + 2 * u; // + timerGlyphSize + timerGap: where the label starts
       const parts: string[] = [pill(svgSolidColor(p['backgroundColor'], STICKER_SURFACE))];
 
       const baseline = (lineTop: number, lineBox: number, size: number): number =>
@@ -2060,7 +2061,11 @@ export function buildStickerLayerSvg(
       const timerMs = num(p['timerMs'], 0);
       const timerLabel = timerMs > 0 ? formatTimerLabel(timerMs) : '';
       const timerRoom = timerLabel ? Math.max(1, roomFor(timerLabel, optSize)) : 0;
-      const badgeW = timerLabel ? badgeInset + timerRoom : 0;
+      /* The badge is `overlayTimerBadge`: `paddingX` on either side of a glyph, a gap and a label
+       * measured in the face and tracking the meta role declares - the same tracking the export sets
+       * this text in (`VOTE_CARD.timerLabelTracking`), so both surfaces reserve the same width for the
+       * same words and the question row is left the same room. */
+      const badgeW = timerLabel ? badgeInset + timerRoom + badgePadX : 0;
       const titleH = Math.max(titleLine, badgeH);
 
       // Result bars only when the payload actually carries vote counts.
@@ -2103,7 +2108,7 @@ export function buildStickerLayerSvg(
           { weight: 600, spacing: titleTrack }));
         const bx = groupX + titleW + gap;
         parts.push(`<rect x="${bx.toFixed(2)}" y="${(rowCy - badgeH / 2).toFixed(2)}" width="${badgeW.toFixed(2)}" height="${badgeH.toFixed(2)}" rx="${(8 * u).toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
-        parts.push(stickerIcon('timer', bx + (8 + 6) * u, rowCy, 12 * u, STICKER_TEXT));
+        parts.push(stickerIcon('timer', bx + badgePadX + 6 * u, rowCy, 12 * u, STICKER_TEXT));   // centred inside its own padding, the way `overlayTimerBadge` lays it out
         parts.push(emitText(bx + badgeInset, baseline(rowCy - optLine / 2, optLine, optSize), optSize,
           STICKER_TEXT, timerLabel, { maxWidth: timerRoom, lineBox: optLine }, { weight: 500 }));
       } else {

@@ -94,6 +94,32 @@ export const CARD = {
 } as const;
 
 /**
+ * The letter spacing each text role on these cards is set in.
+ *
+ * A role is a bundle - a family, a size, a line box and a letter spacing - and Thryftverse's overlay
+ * roles declare all four (`layerContentShared.ts` reads them straight out of `typography.v2.ts`), which
+ * is how the reference applications apply their type too. Pinterest's own components read the whole
+ * appearance from the design tokens in one go: `bg0.m` builds a body label with
+ * `setTextSize(comp_text_body_200_font_size)`, `setTypeface(REGULAR)`, `setLineHeight(sema_space_500)`,
+ * `setEllipsize(END)` and `setLetterSpacing(0.0f)` - the tracking stated explicitly even where the role
+ * wants none - and `y4.d` / `y4.e` apply tracking to a run of text as a `MetricAffectingSpan`, `y4.e`
+ * dividing a pixel value by the painted text size because Android measures tracking in ems. Snapchat
+ * does the same from the other side: `CropButtonsContainer` gives its label
+ * `setTextAppearance(<one style resource>)` and then bounds it with `setMaxWidth(<one dimension
+ * resource>)` plus `setMaxLines(2)`. A card renderer that inherits a letter-spacing default instead of
+ * naming the role's value is drawing a narrower card than the one the author was looking at, and it
+ * ellipsises at a different word.
+ *
+ * These three constants are the tracking `typography.v2.ts` publishes for the roles the sticker cards
+ * actually use. Text whose component declares no role at all - `QuestionLayerContent.tsx:26` and
+ * `EmojiSliderLayerContent.tsx:25` set family and size inline - is left untracked here, because that is
+ * what the preview renders.
+ */
+export const BODY_TEXT_TRACKING = -0.2; // typography.v2.ts:163 -> body.letterSpacing, the role `overlayBody` and `overlayBodySemibold` carry
+export const META_TEXT_TRACKING = 0.15; // typography.v2.ts:189 -> meta.letterSpacing, the role `overlayLabel` carries
+export const CAPTION_TEXT_TRACKING = 0.1; // typography.v2.ts:206 -> caption.letterSpacing, the role `overlayOptionText` carries
+
+/**
  * `QuestionLayerContent.tsx:15-24` composes the question box:
  *
  *   minWidth 180 · prompt at `bodyStrong` size over the semibold role with
@@ -112,6 +138,7 @@ export const QUESTION_CARD = {
   promptFace: 'Inter_600SemiBold', // TypographyV2.bodyStrong.fontFamily -> the published semibold face
   promptSize: 15, // TypographyV2.bodyStrong.size
   promptLineHeight: 21, // TypographyV2.bodyStrong.lineHeight
+  promptTracking: BODY_TEXT_TRACKING, // layerContentShared.ts:63-67 -> overlayBodySemibold, the role QuestionLayerContent.tsx:23 applies
   affordancePaddingX: 10, // Space.sm + 2, as `overlayInputAffordance` writes it
   affordancePaddingY: 8, // Space.sm
   affordanceGap: 6, // Space.xsSm
@@ -160,9 +187,11 @@ export const VOTE_CARD = {
   titleFace: 'Inter_600SemiBold', // layerContentShared.ts:63-67 -> FontFamily.semibold
   titleSize: 14, // layerContentShared.ts:66 -> TypographyV2.body.size
   titleLineHeight: 20, // TypographyV2.body.lineHeight
-  optionFace: 'Inter_500Medium', // VoteLayerContent.tsx:41 -> FontFamily.medium
+  titleTracking: BODY_TEXT_TRACKING, // :63-67 overlayBodySemibold is the role VoteLayerContent.tsx:28 applies
+  optionFace: 'Inter_500Medium', // VoteLayerContent.tsx:39 -> FontFamily.medium over overlayLabel
   optionSize: 12, // TypographyV2.caption.size
   optionLineHeight: 16, // TypographyV2.caption.lineHeight
+  optionTracking: META_TEXT_TRACKING, // :53-57 overlayLabel is the role VoteLayerContent.tsx:39 applies, with `numberOfLines={1}`
   optionPaddingX: 16, // layerContentShared.ts:82 -> Space.md
   optionPaddingY: 8, // layerContentShared.ts:81 -> Space.sm
   optionRadius: 8, // layerContentShared.ts:78 -> Radius.md
@@ -177,9 +206,10 @@ export const VOTE_CARD = {
   timerGap: 2, // layerContentShared.ts:113 -> Space.xxs
   timerGlyph: 'timer-outline', // VoteLayerContent.tsx:33
   timerGlyphSize: 12, // IconGrammar.badge
-  timerFace: 'Inter_400Regular', // VoteLayerContent.tsx:34 sets TypographyV2.body.fontFamily over overlayLabel
+  timerFace: 'Inter_400Regular', // VoteLayerContent.tsx:32 sets TypographyV2.body.fontFamily over overlayLabel
   timerLabelSize: 12, // layerContentShared.ts overlayLabel -> TypographyV2.meta.size
   timerLabelLineHeight: 16, // TypographyV2.meta.lineHeight
+  timerLabelTracking: META_TEXT_TRACKING, // :53-57 the label keeps overlayLabel's tracking; only its family is changed
 } as const;
 
 /**
@@ -298,6 +328,7 @@ export const QUIZ_CARD = {
   questionFace: 'Inter_600SemiBold', // :19 sets TypographyV2.sectionTitle.fontFamily over overlayBody
   questionSize: 14, // layerContentShared.ts:61 -> TypographyV2.body.size
   questionLineHeight: 20, // TypographyV2.body.lineHeight
+  questionTracking: BODY_TEXT_TRACKING, // :58-62 overlayBody is the role `:20` applies, tracking included
   optionPaddingX: 16, // layerContentShared.ts:82 -> Space.md
   optionPaddingY: 8, // :81 -> Space.sm
   optionRadius: 8, // :78 -> Radius.md
@@ -306,6 +337,7 @@ export const QUIZ_CARD = {
   optionFace: 'Inter_400Regular', // layerContentShared.ts:94 -> TypographyV2.body.fontFamily at caption size
   optionSize: 12, // :95 -> TypographyV2.caption.size
   optionLineHeight: 16, // TypographyV2.caption.lineHeight
+  optionTracking: CAPTION_TEXT_TRACKING, // :92-99 overlayOptionText is the role QuizLayerContent.tsx:31 applies
   correctFace: 'Inter_500Medium', // :100 overlayOptionTextCorrect sets TypographyV2.meta.fontFamily
   badgeSize: 18, // :102-109 overlayCorrectBadge: 18x18 at Radius.full
   badgeMarkSize: 12, // QuizLayerContent.tsx:35 -> IconGrammar.badge
@@ -374,6 +406,7 @@ export const EMOJISLIDER_CARD = {
   headingFace: 'Inter_600SemiBold', // layerContentShared.ts:65 -> FontFamily.semibold
   headingSize: 14, // :66 -> TypographyV2.body.size
   headingLineHeight: 20, // TypographyV2.body.lineHeight
+  headingTracking: BODY_TEXT_TRACKING, // :63-67 overlayBodySemibold is the role EmojiSliderLayerContent.tsx:17 applies
   trackHeight: 6, // layerContentShared.ts:145
   trackRadius: 3, // :146 -> Radius.full over a 6px box
   thumbSize: 14, // :150-151
@@ -404,15 +437,8 @@ export function emojiSliderCardTexts(payload: CardTextPayload): {
   return { question, emoji, endLabel, sliderColor: authored || EMOJISLIDER_CARD.defaultSliderColor };
 }
 
-/**
- * The letter spacing every label on these cards is set in. Each role below is drawn in
- * `overlayLabel` or a meta-sized style - the component line that applies it is cited beside the
- * face it names - and `typography.v2.ts:184-191` gives `meta` a letter spacing of 0.15. A card
- * drawn without it is a narrower card than the one the author was looking at, and its text is
- * ellipsised at a different word, so the number is declared here next to the size and line box it
- * belongs to rather than left to whichever renderer's default.
- */
-export const META_TEXT_TRACKING = 0.15; // typography.v2.ts:189 -> meta.letterSpacing
+// The tracking each role below is drawn in is declared once, in `BODY_TEXT_TRACKING`,
+// `META_TEXT_TRACKING` and `CAPTION_TEXT_TRACKING`, above the first card that uses them.
 
 /**
  * The weather sticker composes itself, not through `createOverlayStyles`

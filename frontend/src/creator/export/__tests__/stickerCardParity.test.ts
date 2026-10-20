@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { Space, Radius, Stroke, IconGrammar, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { CORE_TOKENS } from '../../../theme/coreTokens.generated';
-import { CARD, COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, QUESTION_CARD, VOTE_CARD, META_TEXT_TRACKING } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 import { STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { STICKER_INKS, stickerInkFor } from '../../surfaces/pickers/stickerInk';
@@ -35,6 +35,7 @@ const pickerShared = read('../../surfaces/pickers/pickerShared.tsx');
 const schema = read('../../core/projectStore/composition/layers.ts');
 const faces = read('../../../../modules/thryft-media-export/src/textFaces.ts');
 const fontModules = read('../../../../modules/thryft-media-export/src/textFonts.ts');
+const deviceCards = read('../../../../modules/thryft-media-export/src/stickerCardRenderer.ts');
 
 /**
  * Contrast measured with the same WCAG maths the production rule uses
@@ -327,10 +328,12 @@ describe('the poll is the shared option style', () => {
     expect(VOTE_CARD.maxOptionsPerRow).toBe(2);
     // And the document cannot offer a fifth option to overflow with.
     expect(schema).toMatch(/options: z\.array\([\s\S]*?\)\.min\(2\)\.max\(4\)/);
-    // The published render reaches this grid and says why in its own comment.
+    // The published render reaches the same grid, and it caps each chip with the component's own
+    // `maxWidth: '48%'` instead of dividing the card between columns.
     const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
-    expect(server).toContain('// The canvas wraps options at max-width 48% → two pills per row.');
     expect(server).toContain('const cols = Math.min(Math.max(options.length, 1), 2);');
+    expect(server).toContain("const optW = Math.min(0.48 * contentW, (contentW - gap * (cols - 1)) / cols);");
+    expect(server).toContain("maxWidth: '48%'");
     // A third of a wide row is inside the 48% cap, so the export cannot derive
     // the canvas's wrapping from the style alone: it takes the published grid.
     // That difference is stated in the last block of this file, not hidden.
@@ -494,40 +497,46 @@ describe('what the poll and the countdown did not close', () => {
     expect(read('../../studio/layers/VoteLayerContent.tsx')).not.toMatch(/payload\.votes/);
   });
 
-  it('the published grid and the composed row disagree about a short last row', () => {
+  it('a lone option is capped and centred the same way on both surfaces', () => {
     const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
-    expect(server).toContain('const optW = (layerW - pad * 2 - gap * (cols - 1)) / cols;');
-    // For a full row the two rules land on the same width: at any card width the
-    // share a two-column division leaves is below the 48% cap, so the cap never
-    // binds. The export takes the published grid, so the widths agree exactly.
+    // This was recorded as a gap: the published frame used to give a leftover option a whole column and
+    // leave it at the left edge while the composed row centred a capped chip. The frame now caps at the
+    // style's own `maxWidth: '48%'` and centres a row that is not full, in the same expression the
+    // export uses. The two rules are the same rule.
+    expect(server).toContain('const optW = Math.min(0.48 * contentW, (contentW - gap * (cols - 1)) / cols);');
+    expect(server).toContain('const px = (inThisRow === cols ? pad : pad + (contentW - rowW) / 2)');
+    expect(deviceCards).toContain('const rowStart = inThisRow === columns');
+    expect(deviceCards).toContain('(contentWidth - rowWidth) / 2');
     const contentWidth = 180 - VOTE_CARD.paddingX * 2; // a 540-pixel export at scale 1
     const twoColumns = (contentWidth - VOTE_CARD.optionGap) / 2;
-    expect(VOTE_CARD.optionMaxFraction * contentWidth).toBeGreaterThan(twoColumns);
-    // Where they part company is a row with one item left over - the third option
-    // of a three-option poll. The published frame gives it a whole column and
-    // leaves it at the left of the grid; the composed row centres it at its cap.
-    // The export follows the document the person edited.
-    const centredThirdWidth = Math.min(VOTE_CARD.optionMaxFraction * contentWidth, contentWidth);
-    expect(centredThirdWidth).not.toBe(twoColumns);
-    // And the canvas's own wrapping is content-based - `flex: 1` with a `minWidth`
-    // of 60 wraps only when a third of the row is narrower than the chip's floor,
-    // so a wide card with short labels would show three in a line. The export
-    // cannot know a label's width without a font, so it keeps the published two
-    // columns. Both differences are recorded in the gap registry.
+    const capped = VOTE_CARD.optionMaxFraction * contentWidth;
+    // On a full row the column split is what binds; on a leftover the cap is. Which one wins follows
+    // from the same pair of numbers on both surfaces.
+    expect(twoColumns).toBeLessThan(capped);
+    expect(Math.min(capped, contentWidth)).toBe(capped);
+    expect(capped).toBeLessThan(contentWidth);
+    // What is still open is the canvas’s own wrapping: `flex: 1` over a 60-unit floor rewraps only when
+    // a third of the row falls under that floor, which no geometry table can know without measuring a
+    // label. Both renderers keep the published two columns, and the gap registry says so.
     expect(VOTE_CARD.optionMinWidth * 3 + VOTE_CARD.optionGap * 2 + VOTE_CARD.optionPaddingX * 2 * 3)
       .toBeGreaterThan(contentWidth);
   });
 
-  it('the published badge is narrower than the badge it draws', () => {
+  it('both surfaces reserve the same badge for the same words', () => {
     const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
-    expect(server).toContain('const badgeW = timerLabel ? approxTextWidth(timerLabel, optSize) + 24 * u : 0;');
-    // That width carries the text and 24 units of padding, and the same block
-    // then draws a 12 unit stopwatch and a 2 unit gap inside it
-    // (`:1881`-equivalent in the vote case). The export reserves the icon and the
-    // gap it is told to draw (`layerContentShared.ts:110-118`), so its badge is
-    // wider than the published one for the same text.
-    const reservedForTextAndPadding = 24;
-    const reservedHere = VOTE_CARD.timerPaddingX * 2 + VOTE_CARD.timerGlyphSize + VOTE_CARD.timerGap;
-    expect(reservedHere).toBeGreaterThan(reservedForTextAndPadding);
+    // Recorded as a gap: the published frame used to size the timer badge from a rough `approxTextWidth`
+    // estimate plus 24 units, narrower than the badge the export drew for the same text. Both now take
+    // the shape `overlayTimerBadge` actually has - `paddingX` on either side of the glyph and its gap -
+    // and both measure the label in the tracking the meta role declares.
+    expect(server).toContain('const badgePadX = 8 * u;');
+    expect(server).toContain('const badgeInset = badgePadX + 12 * u + 2 * u;');
+    expect(server).toContain('const badgeW = timerLabel ? badgeInset + timerRoom + badgePadX : 0;');
+    expect(server).toContain('const timerRoom = timerLabel ? Math.max(1, roomFor(timerLabel, optSize)) : 0;');
+    const reservedByTheStyle = VOTE_CARD.timerPaddingX * 2 + VOTE_CARD.timerGlyphSize + VOTE_CARD.timerGap;
+    expect(reservedByTheStyle).toBe(8 * 2 + 12 + 2);
+    expect(VOTE_CARD.timerLabelTracking).toBe(META_TEXT_TRACKING);
+    expect(deviceCards).toContain("texts.timerLabel, contentWidth, 'left', VOTE_CARD.timerLabelTracking)");
+    // The measurement method still differs - shaped text through Skia there, the sum of glyph advances
+    // here, which is the conservative direction for a fit - and that stays in the gap registry.
   });
 });
