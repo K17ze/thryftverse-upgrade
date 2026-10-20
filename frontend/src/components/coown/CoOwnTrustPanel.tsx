@@ -2,9 +2,9 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { formatFiatAmount } from '../../utils/currency';
 
 export interface CoOwnTrustPanelProps {
   authenticityStatus?: 'unverified' | 'pending' | 'verified' | null;
@@ -38,7 +38,6 @@ export function CoOwnTrustPanel({
   legalVehicleJurisdiction,
 }: CoOwnTrustPanelProps) {
   const { colors } = useAppTheme();
-  const { currencySymbol } = useFormattedPrice();
 
   const items: Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; label: string; value: string; positive: boolean }> = [];
 
@@ -82,8 +81,19 @@ export function CoOwnTrustPanel({
   if (custodyInsured && custodyInsurer) {
     // Equity-market pattern: disclose insurer, coverage amount, and
     // policy reference — not just the boolean "insured."
+    /* The coverage figure is named by the column that carries it: custody_coverage_gbp is NUMERIC(14, 2)
+     * in 082_coown_asset_trust_profile.sql, written through roundTo(value, 2) in routes/coOwn.ts and
+     * served back as a number. So it is written in the currency it is stated in, through the app's one
+     * currency formatter, and not in whatever currency the reader has set their app to display: an
+     * insurance limit is the insurer's number, not a converted quote, and prefixing the reader's display
+     * symbol onto a sterling figure said the policy covered dollars. Minor units are kept - a coverage
+     * limit with pence is a limit with pence. eBay's shipped money type holds the same line on the value
+     * side: com.ebay.mobile.currency.CurrencyAmount carries value:java.math.BigDecimal next to
+     * currencyCode:java.lang.String, and its arithmetic (add, subtract, multiplyBy(BigDecimal), compareTo)
+     * returns CurrencyAmount - precision belongs to the money, and only the presentation layer decides how
+     * many digits to show (verified against com.ebay.mobile/base.apk through REA). */
     const coverageStr = custodyCoverageGbp != null
-      ? ` · ${currencySymbol}${custodyCoverageGbp.toLocaleString()} coverage`
+      ? ` · ${formatFiatAmount(custodyCoverageGbp, 'GBP')} coverage`
       : '';
     const policyStr = custodyPolicyRef ? ` · policy ${custodyPolicyRef}` : '';
     items.push({

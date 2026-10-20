@@ -2,7 +2,6 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type {
@@ -11,6 +10,25 @@ import type {
   CoOwnVerificationDemand,
 } from '../../services/marketApi';
 import { formatShortDate } from '../../utils/dateFormat';
+import { formatFiatAmount } from '../../utils/currency';
+
+/* What a seller is on the hook for, and what has traded under that guarantee, is stated in sterling by
+ * the columns that carry it: max_liability_gbp is NUMERIC(18,2) and total_active_liability_gbp is
+ * NUMERIC(18,2) DEFAULT 0 in 101_coown_recourse_and_verification.sql, and routes/coOwn.ts reads them back
+ * as Number(...) into maxLiabilityGbp and totalActiveLiabilityGbp. They are therefore written in the
+ * currency they are stated in - the app's one currency formatter, currency named from the field that names
+ * it - and never rounded for display. Both of those were done before: the reader's display symbol was
+ * prefixed onto a sterling figure, and the minor units were dropped, which understated a guarantee of
+ * £49,990.40 as £49,990 and overstated one of £49,990.60 as £49,991. Overstating is the direction that
+ * matters when a unit holder is reading what a seller's personal guarantee covers, and max_liability_gbp is
+ * documented as total_units * unit_price, so it routinely has pence. eBay's shipped money type keeps the
+ * same boundary from the other side: com.ebay.mobile.currency.CurrencyAmount holds value:java.math.BigDecimal
+ * beside currencyCode:java.lang.String and its arithmetic (add, subtract, multiplyBy(BigDecimal), compareTo)
+ * returns CurrencyAmount - the digits belong to the money, and only presentation decides what to show
+ * (verified against com.ebay.mobile/base.apk through REA). */
+function accountabilityMoney(amount: number): string {
+  return formatFiatAmount(amount, 'GBP');
+}
 
 export interface CoOwnRecoursePanelProps {
   recourseAgreementSigned: boolean;
@@ -40,14 +58,13 @@ export function CoOwnRecoursePanel({
   isIssuer,
 }: CoOwnRecoursePanelProps) {
   const { colors } = useAppTheme();
-  const { currencySymbol } = useFormattedPrice();
 
   const items: Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; label: string; value: string; positive: boolean; warning?: boolean }> = [];
 
   // ── Recourse agreement status ──
   if (recourseAgreementSigned && agreement) {
     const liabilityStr = agreement.maxLiabilityGbp != null
-      ? ` · ${currencySymbol}${Math.round(agreement.maxLiabilityGbp).toLocaleString()} liability`
+      ? ` · ${accountabilityMoney(agreement.maxLiabilityGbp)} liability`
       : '';
     items.push({
       icon: 'checkmark-circle',
@@ -106,7 +123,7 @@ export function CoOwnRecoursePanel({
       items.push({
         icon: 'cash-outline',
         label: 'Total seller liability',
-        value: `${currencySymbol}${Math.round(sellerLiability.totalActiveLiabilityGbp).toLocaleString()} across ${sellerLiability.activeAgreementCount} asset${sellerLiability.activeAgreementCount > 1 ? 's' : ''}`,
+        value: `${accountabilityMoney(sellerLiability.totalActiveLiabilityGbp)} across ${sellerLiability.activeAgreementCount} asset${sellerLiability.activeAgreementCount > 1 ? 's' : ''}`,
         positive: false,
       });
     }
@@ -128,7 +145,7 @@ export function CoOwnRecoursePanel({
     items.push({
       icon: 'trending-up-outline',
       label: 'Total traded value',
-      value: `${currencySymbol}${Math.round(totalTradedValueGbp).toLocaleString()} traded on this asset`,
+      value: `${accountabilityMoney(totalTradedValueGbp)} traded on this asset`,
       positive: false,
     });
   }

@@ -239,3 +239,54 @@ describe('a quote in a trading ladder is grouped the way its reader reads number
     expect(book).not.toMatch(/\$\{level\.size\} units/);
   });
 });
+
+describe('money a disclosure states in a currency is stated in that currency, to the minor units it has', () => {
+  const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+  const recoursePanel = read('../components/coown/CoOwnRecoursePanel.tsx');
+  const trustPanel = read('../components/coown/CoOwnTrustPanel.tsx');
+
+  /* A seller's personal guarantee, a custodian's insurance limit and the value traded under that guarantee
+   * are all stored as sterling with two minor units - max_liability_gbp NUMERIC(18,2) and
+   * total_active_liability_gbp NUMERIC(18,2) in 101_coown_recourse_and_verification.sql, custody_coverage_gbp
+   * NUMERIC(14,2) in 082_coown_asset_trust_profile.sql, written with roundTo(value, 2) and read back through
+   * Number(...) in routes/coOwn.ts. The accountability panels showed them two ways a disclosure should not:
+   * prefixed with the currency the reader has set their app to display, and rounded to whole pounds. A
+   * guarantee of 49,990.60 read as 49,991 - the direction that overstates what a unit holder is covered
+   * for - and a sterling limit could carry a dollar sign because of a setting on the reader's phone.
+   *
+   * The reference apps put the boundary in the same place. eBay's money value object holds
+   * value:java.math.BigDecimal alongside currencyCode:java.lang.String and every arithmetic method
+   * (add, subtract, multiplyBy, compareTo) returns CurrencyAmount, so digits belong to the money; its
+   * formatter then takes the locale as an argument (com.ebay.mobile.currency.CurrencyFormatter, 7 methods,
+   * read from com.ebay.mobile/base.apk through REA). Coinbase does the same split the other way round:
+   * the currency comes from the amount in dr.a.b(long, Currency, Locale targetLocale) and the locale only
+   * decides how the digits and the symbol are written. A policy limit is not a convertible quote. */
+  it('keeps the minor units a guarantee has, in the currency the guarantee names', () => {
+    const liability = 49990.6;
+    expect(formatFiatAmount(liability, 'GBP')).toBe('£49,990.60');
+    // The reader's display currency gives a different answer for the same number, which is exactly why it
+    // is the wrong tool for a figure the insurer and the guarantee state in their own currency.
+    expect(formatFiatAmount(liability, 'USD')).toBe('$49,990.60');
+    expect(formatFiatAmount(liability, 'USD')).not.toBe(formatFiatAmount(liability, 'GBP'));
+    // What the panels did before, expressed without any locale so the claim cannot pass by accident:
+    // the value rounded up, 40 pence added to a liability a holder is reading about.
+    expect(Math.round(liability)).toBe(49991);
+    expect(Math.round(49990.4)).toBe(49990);
+  });
+
+  it('neither accountability surface rounds money or borrows the display currency symbol', () => {
+    for (const src of [recoursePanel, trustPanel]) {
+      expect(src).toContain("import { formatFiatAmount } from '../../utils/currency'");
+      expect(src).not.toMatch(/Math\.round\(/);
+      expect(src).not.toMatch(/toLocaleString\(/);
+      expect(src).not.toContain('currencySymbol');
+      expect(src).not.toContain('useFormattedPrice');
+    }
+    // The currency is named from the field that names it, not inherited from a default the reader can change.
+    expect(recoursePanel).toContain("formatFiatAmount(amount, 'GBP')");
+    expect(recoursePanel).toContain('accountabilityMoney(agreement.maxLiabilityGbp)');
+    expect(recoursePanel).toContain('accountabilityMoney(sellerLiability.totalActiveLiabilityGbp)');
+    expect(recoursePanel).toContain('accountabilityMoney(totalTradedValueGbp)');
+    expect(trustPanel).toContain("formatFiatAmount(custodyCoverageGbp, 'GBP')");
+  });
+});
