@@ -1864,6 +1864,31 @@ function formatTimeSticker(displayTime: string, format: string): string {
 }
 
 /**
+ * A listing price written out as money, in the same rule `stickerCardGeometry.ts`'s
+ * `listingPriceText` states for the composer and the exported file - the frame is a third surface
+ * drawing the same document, so it has to arrive at the same string. The amount is GBP because the
+ * document says so (`snapshotPriceGbp`, `price_gbp NUMERIC(18,4)` in `lib/moneyFormat.ts:4`) and it
+ * carries pence (`routes/verificationRecords.test.ts:1490` holds `3.49`); the currency symbol is the
+ * one the amount is denominated in, pence are printed only when the amount has them, and the whole
+ * part is grouped as that currency groups it. Depop's shipped currency formatter is the same shape -
+ * `com.depop.ymf.a(BigDecimal, Currency, boolean)` sets the currency on the format and its third
+ * argument decides whether a trailing `.00` is removed (read out of `com.depop/base.apk` through REA,
+ * evidence ev_21400e9f0b5797f3943a1f8d7b831dbb434d9196e6a33397caddcd8ac5e420c6) - and eBay's price
+ * view state keeps `currency.currencyCode` beside the amount with a named `showCurrencySymbolAlways`
+ * flag (`platform/ui/view/common/price/PriceState.java:88`).
+ */
+function stickerListingPriceText(amount: unknown): string {
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) return '';
+  const pence = Math.round(amount * 100);
+  const whole = Math.floor(pence / 100);
+  const fraction = pence - whole * 100;
+  const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return fraction === 0
+    ? `£${grouped}`
+    : `£${grouped}.${String(fraction).padStart(2, '0')}`;
+}
+
+/**
  * The bytes of a document-owned image as the data URI an SVG `<image>` can
  * carry. The type is read from the bytes instead of assumed: a listing photo is
  * whatever its author uploaded - a JPEG out of a phone, a PNG out of a design
@@ -2796,7 +2821,7 @@ export function buildStickerLayerSvg(
       const priceSize = 15 * u;                     // `overlayAccent` is the *body* size at the meta weight (:68-72)
       const priceLine = 20 * u;                     // body leading 20 (typography.v2.ts:161,164)
       const priceText = p['snapshotPriceGbp'] !== undefined
-        ? (isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : `£${num(p['snapshotPriceGbp'], 0).toFixed(0)}`)
+        ? (isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : stickerListingPriceText(p['snapshotPriceGbp']))
         : '';
       /* The three inks the component pairs with the three availability states
        * (`ProductLayerContent.tsx:43,70,90`): brand while active, `dangerText`

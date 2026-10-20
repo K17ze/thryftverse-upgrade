@@ -796,7 +796,8 @@ export const PRODUCT_CARD = {
  * word replaces the amount when the listing is sold or deleted, which is what both renderers
  * do, and a listing with no amount shows neither - the amount check comes first in the
  * component (`:42`, `:89`) and in the frame (`:2145`), and a sold listing with no amount is
- * still a price nobody can see.
+ * still a price nobody can see. The amount itself is written by `listingPriceText` below, so
+ * the composer, this export and the published frame put the same money on the same listing.
  */
 export function productPriceText(payload: CardTextPayload): string {
   const amount = typeof payload.snapshotPriceGbp === 'number' && Number.isFinite(payload.snapshotPriceGbp)
@@ -805,7 +806,55 @@ export function productPriceText(payload: CardTextPayload): string {
   if (amount === undefined) return '';
   if (payload.availability === 'sold') return PRODUCT_CARD.soldWord;
   if (payload.availability === 'deleted') return PRODUCT_CARD.unavailableWord;
-  return `${PRODUCT_CARD.priceSymbol}${amount.toFixed(0)}`;
+  return listingPriceText(amount);
+}
+
+/**
+ * A listing price written out as money.
+ *
+ * `PRODUCT_CARD.priceSymbol` is not a style choice - it is the currency the document's amount
+ * is denominated in. `layers.ts:262` names the field `snapshotPriceGbp`, the backend stores the
+ * same column as `price_gbp NUMERIC(18,4)` (`backend/api/src/lib/moneyFormat.ts:4`), and the
+ * amounts really do have pence: `routes/orderFulfilment.test.ts:260` carries `priceGbp: 2.9`
+ * and `routes/verificationRecords.test.ts:1490` carries `3.49`. Before this, the component and
+ * the published frame both printed `amount.toFixed(0)` - a `£3.49` listing came out as `£3` -
+ * and the component prefixed it with `useFormattedPrice().currencySymbol`, the *viewer's* display
+ * currency, so a reader who had set their app to dollars saw `$3` for an amount the marketplace
+ * stores in pounds. A price drawn onto a poster is a claim about money, and a claim about money
+ * carries the currency it is denominated in.
+ *
+ * The reference apps all keep the two together. Depop's `InternationalCurrencyFormatter` is a
+ * method with the currency in its signature - read out of `com.depop/base.apk` through REA
+ * (`com.depop.ymf.a`, evidence ev_21400e9f0b5797f3943a1f8d7b831dbb434d9196e6a33397caddcd8ac5e420c6):
+ * `a(BigDecimal, Currency, boolean)` calls `numberFormat.setCurrency(currency)` and its third
+ * argument says whether the trailing `.00` is stripped from the result (`clt.r(str2,
+ * getMonetaryDecimalSeparator() + "00", "")`); its use sites pass it per surface
+ * (`PartialRefundsFragment.java:131`, `RefundFixedAmountCell.java:176`). eBay's price view state
+ * holds `currency.currencyCode` beside the amount and a named `showCurrencySymbolAlways` flag
+ * (`platform/ui/view/common/price/PriceState.java:88`), and every price field resolves through
+ * `currencyAmount.getCurrencyCode()` into `EbayCurrency.Companion.getInstance(...)`
+ * (`platform/ui/compose/common/price/PriceFieldKt.java:571`). Coinbase formats with a pattern that
+ * caps the digits rather than fixing them - `new DecimalFormat("#.##")` (`w0/f.java:21`) - and
+ * chooses the maximum by magnitude, with 2 as the floor for ordinary amounts (`p022c9/b.java:81-89`).
+ *
+ * This is the rule the app already keeps for money elsewhere - `currencyFormattingFollowsReaderLanguage.test.ts:4`
+ * ("a currency's convention belongs to the currency: GBP writes £1,234.56"), and `marketDatesFollowTheReader.test.ts:94`
+ * records the same as a decision. A sticker is the surface where that matters most: the amount is not a live quote but
+ * ink on an image, and the published frame has no reader's session and no FX bridge in front of it.
+ *
+ * So: round to the pence the amount actually has, print them only when there are any, group the
+ * whole part the way the currency's own locale groups it, and never substitute another currency's
+ * symbol for the one the amount is stored in.
+ */
+export function listingPriceText(amount: number): string {
+  if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0) return '';
+  const pence = Math.round(amount * 100);
+  const whole = Math.floor(pence / 100);
+  const fraction = pence - whole * 100;
+  const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return fraction === 0
+    ? `${PRODUCT_CARD.priceSymbol}${grouped}`
+    : `${PRODUCT_CARD.priceSymbol}${grouped}.${String(fraction).padStart(2, '0')}`;
 }
 
 /** What the product renderer has to draw, resolved once so the three shapes agree on it. */

@@ -41,7 +41,7 @@ vi.mock('@shopify/react-native-skia', () => exportHarness.skia());
 import { jsExportImage } from '../../../../modules/thryft-media-export/src';
 import { collectImageResources, unsupportedStaticLayers } from '../../../../modules/thryft-media-export/src/imageResources';
 import { getDrawingEmojiArtwork } from '../../../../modules/thryft-media-export/src/drawingEmojiArtwork';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, lookCardTexts, musicCardTexts, productPriceText, weatherCardTexts, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, lookCardTexts, listingPriceText, musicCardTexts, productPriceText, weatherCardTexts, type OverlayPalette } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { CHIP_SCRIM } from '../../../../modules/thryft-media-export/src/stickerChipGeometry';
 import { STICKER_GLYPH_FACE, STICKER_GLYPH_NAMES, stickerGlyphCharacter } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { imageSaveFailureCopy } from '../mediaExportService';
@@ -519,6 +519,21 @@ describe('the marketplace stickers are drawn instead of sent to the other render
     expect(productPriceText({ ...LISTING, availability: 'active' })).toBe('£85');
     expect(productPriceText({ ...LISTING, availability: 'sold' })).toBe(PRODUCT_CARD.soldWord);
     expect(productPriceText({ listingId: 'l', availability: 'deleted' })).toBe('');
+    /* The money itself. `snapshotPriceGbp` is GBP (`layers.ts:262`), the amounts carry pence
+     * (`backend/api/src/routes/verificationRecords.test.ts:1490` holds 3.49), and a price printed on
+     * a poster is a claim about money: it names the currency the amount is stored in, shows pence
+     * only when the amount has them, and groups the whole part the way that currency groups it.
+     * Every surface used to print `amount.toFixed(0)`, so a £3.49 listing was drawn as £3. */
+    expect(listingPriceText(3.49)).toBe('£3.49');
+    expect(listingPriceText(2.9)).toBe('£2.90');
+    expect(listingPriceText(85)).toBe('£85');
+    expect(listingPriceText(1234.75)).toBe('£1,234.75');
+    expect(listingPriceText(1234567)).toBe('£1,234,567');
+    expect(listingPriceText(0)).toBe('£0');
+    expect(listingPriceText(-4)).toBe('');
+    expect(listingPriceText(Number.NaN)).toBe('');
+    expect(productPriceText({ ...LISTING, snapshotPriceGbp: 3.49 })).toBe('£3.49');
+    expect(productPriceText({ ...LISTING, snapshotPriceGbp: -4 })).toBe('');
     expect(lookCardTexts({ snapshotCaption: '   ' }).caption).toBe(LOOK_CARD.noCaption);
   });
 
@@ -553,6 +568,11 @@ describe('the marketplace stickers are drawn instead of sent to the other render
     // both would not match the preview it is exporting.
     styleFor('the listing title', PRODUCT_CARD.titleFace, PRODUCT_CARD.titleSize);
     styleFor('the listing price', PRODUCT_CARD.priceFace, PRODUCT_CARD.priceSize);
+    // A price the document carries in pence is exported in pence. The pixels are what the author
+    // composed: `£3.49`, not the truncation the renderers used to draw.
+    await render([{ ...plainListing(), payload: { ...LISTING, snapshotPriceGbp: 3.49 } }], DARK);
+    expect(state.texts).toContain('£3.49');
+    expect(state.texts).not.toContain('£3');
     // A listing whose title was never written is still a listing: the component falls back to
     // the word 'Listing' (`:87`) and the published frame falls back to the same word
     // (`compositionRenderer.ts:2140`), so the export does too.

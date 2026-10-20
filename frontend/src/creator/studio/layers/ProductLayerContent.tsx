@@ -5,14 +5,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { Space, Radius, Stroke, IconGrammar } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { useFormattedPrice } from '../../../hooks/useFormattedPrice';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { createOverlayStyles } from './layerContentShared';
+/* The price line is the export's price line too: one rule for the money a listing shows, so the
+ * composer, the exported file and the published frame put the same number on the same listing
+ * (`modules/thryft-media-export/src/stickerCardGeometry.ts`'s `listingPriceText`; the same sharing
+ * `VoteLayerContent.tsx:11` uses for the timer label). `useFormattedPrice().currencySymbol` is the
+ * *viewer's* display currency, and this amount is GBP - `layers.ts:262` names it `snapshotPriceGbp`
+ * - so stamping that symbol here wrote the wrong currency onto somebody's price. */
+import { listingPriceText } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 
 export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { type: 'product' }> }) {
   const { payload } = layer;
   const { colors } = useAppTheme();
-  const { currencySymbol } = useFormattedPrice();
   const o = React.useMemo(() => createOverlayStyles(colors), [colors]);
   const isSold = payload.availability === 'sold';
   const isDeleted = payload.availability === 'deleted';
@@ -23,7 +28,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
     return (
       <View
         style={productImageStyles.imageContainer}
-        accessibilityLabel={`Listing layer, ${payload.snapshotTitle || 'Listing'}${payload.snapshotPriceGbp !== undefined ? `, ${currencySymbol}${payload.snapshotPriceGbp.toFixed(0)}` : ''}${isSold ? ', sold' : ''}`}
+        accessibilityLabel={`Listing layer, ${payload.snapshotTitle || 'Listing'}${payload.snapshotPriceGbp !== undefined ? `, ${listingPriceText(payload.snapshotPriceGbp)}` : ''}${isSold ? ', sold' : ''}`}
         accessibilityHint="Opens the linked listing when published"
         accessibilityRole="link"
       >
@@ -50,7 +55,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
             <Text style={[o.overlayAccent, { fontSize: TypographyV2.meta.size }, isSold && { color: colors.dangerText }, isDeleted && { color: colors.scrimTextTertiary }]}>
               {/* A listing that has been taken is described as taken, on its photo as
                 * well as in the pill (`:91`): the price alone reads as an offer. */}
-              {isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : `${currencySymbol}${payload.snapshotPriceGbp.toFixed(0)}`}
+              {isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : listingPriceText(payload.snapshotPriceGbp)}
             </Text>
           )}
         </View>
@@ -67,7 +72,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
     return (
       <View
         style={[o.overlayPill, { borderRadius: Radius.full, paddingHorizontal: Space.smMd, paddingVertical: Space.sm, gap: Space.sm }]}
-        accessibilityLabel={`Listing hotspot, ${payload.hotspotLabel}${payload.snapshotPriceGbp !== undefined ? `, ${currencySymbol}${payload.snapshotPriceGbp.toFixed(0)}` : ''}`}
+        accessibilityLabel={`Listing hotspot, ${payload.hotspotLabel}${payload.snapshotPriceGbp !== undefined ? `, ${listingPriceText(payload.snapshotPriceGbp)}` : ''}`}
         accessibilityHint="Opens the linked listing when published"
         accessibilityRole="link"
       >
@@ -77,7 +82,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
         </Text>
         {payload.snapshotPriceGbp !== undefined && !isSold && (
           <Text style={[o.overlayAccent, { fontSize: TypographyV2.meta.size }]}>
-            {currencySymbol}{payload.snapshotPriceGbp.toFixed(0)}
+            {listingPriceText(payload.snapshotPriceGbp)}
           </Text>
         )}
       </View>
@@ -87,7 +92,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
   return (
     <View
       style={o.overlayPill}
-      accessibilityLabel={`Listing layer, ${payload.snapshotTitle || 'Listing'}${payload.snapshotPriceGbp !== undefined ? `, ${currencySymbol}${payload.snapshotPriceGbp.toFixed(0)}` : ''}${isSold ? ', sold' : ''}${isDeleted ? ', unavailable' : ''}`}
+      accessibilityLabel={`Listing layer, ${payload.snapshotTitle || 'Listing'}${payload.snapshotPriceGbp !== undefined ? `, ${listingPriceText(payload.snapshotPriceGbp)}` : ''}${isSold ? ', sold' : ''}${isDeleted ? ', unavailable' : ''}`}
       accessibilityHint="Opens the linked listing when published"
       accessibilityRole="link"
     >
@@ -97,7 +102,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
       </View>
       {payload.snapshotPriceGbp !== undefined && (
         <Text style={[o.overlayAccent, isSold && { color: colors.dangerText }, isDeleted && o.overlayMuted]}>
-          {isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : `${currencySymbol}${payload.snapshotPriceGbp.toFixed(0)}`}
+          {isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : listingPriceText(payload.snapshotPriceGbp)}
         </Text>
       )}
     </View>

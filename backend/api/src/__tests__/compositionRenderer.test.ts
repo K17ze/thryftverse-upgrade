@@ -1921,6 +1921,30 @@ describe('buildStickerLayerSvg — the listing sticker', () => {
     expect(active).toMatch(/font-size="45" fill="#F4F0E8"[^>]*>£85<\/text>/);
   });
 
+  it('prices a listing in the currency the amount is stored in, pence included', () => {
+    /* `snapshotPriceGbp` is GBP - `layers.ts:262` names it, `lib/moneyFormat.ts:4` stores the column
+     * as NUMERIC(18,4) - and the amounts really do have pence (`routes/verificationRecords.test.ts:1490`
+     * holds 3.49). Until this the frame printed `amount.toFixed(0)`, so a £3.49 listing was published
+     * as £3: a price nobody recognises, on an image the author cannot go back and edit. The frame now
+     * uses the same rule the composer and the exported file use (`stickerListingPriceText` here,
+     * `listingPriceText` in `stickerCardGeometry.ts`): the currency the amount is denominated in,
+     * pence only when the amount has them, the whole part grouped as that currency groups it. */
+    const pence = listingSvg({ listingId: 'l_3', snapshotTitle: 'Ceramic mug', snapshotPriceGbp: 3.49, availability: 'active' }, null);
+    expect(pence).toContain('>£3.49</text>');
+    expect(pence).not.toContain('>£3</text>');
+    const grouped = listingSvg({ listingId: 'l_4', snapshotTitle: 'Tailored coat', snapshotPriceGbp: 1234.75, availability: 'active' }, null);
+    expect(grouped).toContain('>£1,234.75</text>');
+    const whole = listingSvg({ ...LISTING, availability: 'active' }, null);
+    expect(whole).toContain('>£85</text>');
+    expect(whole).not.toContain('£85.00');
+    // A listing with no amount, and one whose amount cannot be money, both draw nothing.
+    const none = listingSvg({ listingId: 'l_5', snapshotTitle: 'No price', availability: 'active' }, null);
+    expect(none).not.toContain('£');
+    const negative = listingSvg({ listingId: 'l_6', snapshotTitle: 'Negative', snapshotPriceGbp: -4, availability: 'active' }, null);
+    expect(negative).not.toContain('£-');
+    expect(negative).not.toContain('>£4<');
+  });
+
   it('shows no price on a sold hotspot, where the other two shapes show SOLD', () => {
     const hotspot = { listingId: 'l_2', hotspotLabel: 'the collar', snapshotPriceGbp: 85 };
     const open = listingSvg({ ...hotspot, availability: 'active' }, null);

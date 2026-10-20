@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { Space, Radius, Stroke, IconGrammar, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { CORE_TOKENS } from '../../../theme/coreTokens.generated';
-import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, META_TEXT_TRACKING } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, META_TEXT_TRACKING, listingPriceText } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 import { STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { STICKER_INKS, stickerInkFor } from '../../surfaces/pickers/stickerInk';
@@ -40,6 +40,7 @@ const deviceChips = read('../../../../modules/thryft-media-export/src/stickerChi
 const weatherSrc = read('../../studio/layers/WeatherLayerContent.tsx');
 const musicSrc = read('../../studio/layers/MusicLayerContent.tsx');
 const lookSrc = read('../../studio/layers/LookLayerContent.tsx');
+const productSrc = read('../../studio/layers/ProductLayerContent.tsx');
 
 /**
  * Contrast measured with the same WCAG maths the production rule uses
@@ -628,6 +629,64 @@ describe('the slider row is the one the component composes', () => {
    * style carries only when it differs from what the view already has, treating a null one as `0.0f`
    * (`CaptionCarouselTextView.a` and `defpackage/j5l.java:471`, read out of `snapchat-base.apk`).
    * The other half is the opposite case: a component that *applies* a role applies it whole. */
+describe('a price on a poster is the same money on every surface', () => {
+  /* `snapshotPriceGbp` names the currency the amount is stored in (`layers.ts:262`); the backend keeps
+   * that column as NUMERIC(18,4) (`lib/moneyFormat.ts:4`) and the values carry pence -
+   * `routes/verificationRecords.test.ts:1490` holds 3.49 and `routes/orderFulfilment.test.ts:260` holds 2.9.
+   * A price printed onto a poster is a claim about money, and a claim about money names the currency it is
+   * denominated in. The shipped reference apps hold it the same way: Depop’s international currency
+   * formatter takes the currency in its own signature - `com.depop.ymf.a(BigDecimal, Currency, boolean)`
+   * calls `numberFormat.setCurrency(currency)` and its third argument decides whether a trailing “.00” is
+   * removed (`clt.r(str2, getMonetaryDecimalSeparator() + "00", "")`) - read out of com.depop/base.apk
+   * through REA, evidence ev_21400e9f0b5797f3943a1f8d7b831dbb434d9196e6a33397caddcd8ac5e420c6; eBay’s
+   * price view state keeps `currency.currencyCode` beside the amount with a named `showCurrencySymbolAlways`
+   * flag (`platform/ui/view/common/price/PriceState.java:88`) and every price field resolves through
+   * `currencyAmount.getCurrencyCode()` into `EbayCurrency` (`platform/ui/compose/common/price/PriceFieldKt.java:571`);
+   * Coinbase caps the digits rather than fixing them (`new DecimalFormat("#.##")`, `w0/f.java:21`) and picks
+   * the maximum by magnitude with 2 as the floor for ordinary amounts (`p022c9/b.java:81-89`).
+   *
+   * This is the rule the app already keeps for money everywhere else: `currencyFormattingFollowsReaderLanguage.test.ts:4`
+   * states that “a currency's convention belongs to the currency: GBP writes £1,234.56”, and
+   * `marketDatesFollowTheReader.test.ts:94` records “a £ amount keeps its currency's conventions” as a decision made on
+   * purpose. The sticker was the surface that did not hold it - and it is the one surface where an amount is not a live
+   * quote but ink on an image: the published frame has no reader’s session and no FX bridge in front of it, so the only
+   * money it can print is the money the document carries. Keeping the composer on the same money is what keeps the
+   * exported pixels the document the author composed.
+   *
+   * The composer was the surface out of line. It prefixed every price with `useFormattedPrice().currencySymbol`
+   * - the display currency of whoever happened to be looking - on an amount the document stores in pounds, and
+   * every surface printed `amount.toFixed(0)`, so a £3.49 listing came out as £3. One rule now states the
+   * money in `stickerCardGeometry.ts`, and the published frame mirrors it.
+   */
+  const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+
+  it('writes the amount in the currency the document stores it in', () => {
+    expect(PRODUCT_CARD.priceSymbol).toBe('£');
+    expect(listingPriceText(85)).toBe('£85');
+    expect(listingPriceText(0)).toBe('£0');
+    expect(listingPriceText(3.49)).toBe('£3.49');
+    expect(listingPriceText(2.9)).toBe('£2.90');
+    expect(listingPriceText(1234.75)).toBe('£1,234.75');
+    expect(listingPriceText(1234567)).toBe('£1,234,567');
+    expect(listingPriceText(-4)).toBe('');
+    expect(listingPriceText(Number.POSITIVE_INFINITY)).toBe('');
+  });
+
+  it('draws the amount the document carries, not the currency of whoever is looking', () => {
+    // No hand-formatted money left in the component, and no viewer’s display currency on a
+    // document’s amount: every price line goes through the one rule the renderers use.
+    expect(productSrc).not.toContain('.snapshotPriceGbp.toFixed(');
+    expect(productSrc).not.toContain('import { useFormattedPrice }');
+    expect(productSrc.match(/listingPriceText\(/g)).toHaveLength(6);
+  });
+
+  it('leaves the published frame with the same money the export draws', () => {
+    expect(server).toContain('function stickerListingPriceText(amount: unknown): string {');
+    expect(server).toContain("stickerListingPriceText(p['snapshotPriceGbp'])");
+    expect(server).not.toContain('£${num(');
+  });
+});
+
 describe('a line built from named fields is drawn untracked; a role applied is applied whole', () => {
   it('the weather and music lines carry only the fields their components name', () => {
     for (const [name, source] of [['weather', weatherSrc], ['music', musicSrc]] as const) {
