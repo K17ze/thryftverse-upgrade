@@ -1757,14 +1757,34 @@ describe('buildStickerLayerSvg — decorative shapes', () => {
 });
 
 describe('buildStickerLayerSvg — remaining sticker chrome', () => {
-  it('renders the emoji slider track, fill and thumb', () => {
-    const svg = stickerSvg('emojiSlider', { question: 'Rate it', emoji: '😍', sliderColor: '#C9A46A' });
+  it('renders the emoji slider row at the sizes the component declares', () => {
+    /* The markup form, which is what a document without a typesetter gets. The row is the component's
+     * (`EmojiSliderLayerContent.tsx:18-26`): the emoji at the display role's size, a 6 point track rounded
+     * across its whole height, the fill at the rest position the preview authors it at, and a 14 point thumb
+     * ringed 2 points in the payload's own colour. On a 1080-wide canvas one design unit is three pixels, so
+     * the track is 18 tall with 9 corners and the thumb is 21 wide with a 6 point ring. */
+    const svg = stickerSvg('emojiSlider', { question: 'Rate it', emoji: '😍', endLabel: 'Love it', sliderColor: '#C9A46A' });
     expect(svg).toContain('Rate it');
-    expect(svg).not.toContain('😍');
-    expect(svg).toContain('<svg x="24.00" y="202.95" width="96.00" height="96.00"');
-    expect(svg).toContain('fill="#FFCC4D"'); // the artwork's own face fill, not a font glyph
-    expect(svg).toContain('fill="#C9A46A"'); // slider fill + thumb ring
-    expect(svg).toContain('<circle'); // thumb
+    expect(svg).not.toContain('😍');                                   // the artwork's glyphs, not a font glyph
+    expect(svg).toContain('fill="#FFCC4D"');                           // the artwork's own fill
+    expect(svg).toMatch(/<text[^>]*font-weight="600"[^>]*letter-spacing="-0\.60">Rate it<\/text>/);
+    expect(svg).toMatch(/<text[^>]*font-weight="700"[^>]*>Love it<\/text>/);
+    /* The relationships, not the numbers: the track is the box the style declares and it is centred in the
+     * row; the thumb sits at the fill's end, which is the track's midpoint; the artwork is the row's tallest
+     * child and shares its centre. A picture that satisfies all three is the row the component composes. */
+    const track = svg.match(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="18\.00" rx="9\.00"/);
+    expect(track).toBeTruthy();
+    const rowCentre = Number(track![2]) + 9;
+    expect(Number(track![3])).toBeGreaterThanOrEqual(20 * 3);                  // the minimum track the export allows
+    const thumb = svg.match(/<circle cx="([\d.]+)" cy="([\d.]+)" r="21\.00" fill="[^"]+" stroke="#C9A46A" stroke-width="6\.00"\/>/);
+    expect(thumb).toBeTruthy();
+    // The frame writes two decimal places, so these relationships are checked at that resolution.
+    expect(Number(thumb![1])).toBeCloseTo(Number(track![1]) + Number(track![3]) / 2, 1);   // the rest position is 50%
+    expect(Number(thumb![2])).toBeCloseTo(rowCentre, 1);
+    const artwork = svg.match(/<svg x="([\d.]+)" y="([\d.]+)" width="96\.00" height="96\.00"/);
+    expect(artwork).toBeTruthy();
+    expect(Number(artwork![2])).toBeCloseTo(rowCentre - 48, 1);                // 96 tall, centred on the row
+    expect(svg).toContain('fill="#C9A46A"');                                   // the fill and the ring, from the payload
   });
 
   it('renders the countdown label and remaining time', () => {
@@ -2188,7 +2208,7 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
     }
 
     async function compositeCard(
-      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote' | 'quiz' | 'question' | 'countdown' | 'mention',
+      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote' | 'quiz' | 'question' | 'countdown' | 'mention' | 'emojiSlider',
       payload: Record<string, unknown>,
       over: Record<string, unknown> = {},
     ) {
@@ -2659,6 +2679,55 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       expect(painted).toBeGreaterThan(120);
       // The drawn rows are the reserved rows: an unreserved third line would paint outside them.
       expect(outside).toEqual([]);
+    });
+
+    it('sets a slider question in the role it is asked in, and grows the card for the lines it needs', async () => {
+      /* EmojiSliderLayerContent.tsx:17 puts the question in `overlayBodySemibold` — the body role at the
+       * semibold family, 14 on a 20 line box with the role's own -0.2 — and sets no line limit, and :15
+       * says the card is never narrower than 200. The authored box here is 108 x 18, so every number below
+       * is the card's own: 200 wide because the component declares a floor, and as tall as the rows the
+       * question took. The frame this replaces asked for none of it: one line, an invented 1.45 line box,
+       * no tracking, no floor, and no row for the second line to arrive in. */
+      const question = 'How much do you want this pair of boots?';
+      const { runs, before, after } = await compositeCard('emojiSlider',
+        { question, emoji: '😍' }, { width: 0.3, height: 0.04 });
+      expect(before.width).toBe(200);                                        // EMOJISLIDER_CARD.minWidth
+      expect(before.height).toBe(8 * 2 + 12 + 32 + runs.length * 20);      // insets, Space.smMd, the row, the rows
+      expect(runs.length).toBeGreaterThan(1);                               // wrapped, not truncated or dropped
+      expect(runs.map((run) => run.text).join(' ')).toBe(question);
+      for (const run of runs) {
+        expect(run.face).toBe('Inter_600SemiBold');                         // FontFamily.semibold at :17
+        expect(run.sizePx).toBe(14);
+        expect(run.lineBoxHeight).toBe(20);
+        expect(run.letterSpacingPx).toBeCloseTo(-0.2, 6);                   // the role's tracking, not none
+        expect(run.align).toBe('center');                                   // textAlign: 'center' at :17
+        expect(run.x).toBe(8 + (before.width - 16) / 2);                    // the card's axis, inside its insets
+      }
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(150);
+      expect(outside).toEqual([]);                                          // every line the wrap produced is reserved
+    });
+
+    it('measures an end label before the track takes the rest of the row', async () => {
+      /* The row is a fixed emoji, a track, and an optional label, and the track is what is left over
+       * (`EmojiSliderLayerContent.tsx:18-26` with `o.overlayTrack` flexing). So the label has to be measured
+       * before the track is sized, which is the order `stickerCardRenderer.ts:785` runs in. This frame
+       * reserved `approxTextWidth` — 0.55 em a character, an estimate — and gave the track the rest anyway,
+       * so a real label in a real face landed past the edge of the card it was drawn on. Nothing here
+       * asserts the estimate is wrong; the assertion is that the drawn ink is inside the card. */
+      const { runs, before, after } = await compositeCard('emojiSlider',
+        { question: 'Rate it', emoji: '😍', endLabel: 'Obsessed with these boots' }, { width: 0.3, height: 0.04 });
+      const label = runs.find((run) => run.text === 'Obsessed with these boots');
+      expect(label).toBeTruthy();
+      expect(label!.face).toBe('Inter_700Bold');         // :25 asks for the display family at the meta size
+      expect(label!.sizePx).toBe(12);
+      expect(label!.lineBoxHeight).toBe(16);
+      expect(label!.letterSpacingPx).toBe(0);            // the style declares a family and a size, and nothing else
+      expect(label!.x).toBeGreaterThanOrEqual(8 + 32 + 12);   // never nearer the emoji than the row gap allows
+      expect(label!.x + label!.maxWidth).toBeLessThanOrEqual(before.width - 8);   // the track gave the room back
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(120);
+      expect(outside).toEqual([]);                       // the tail of a label that was never measured is what this catches
     });
 
     it('the tabular figures a role asks for change the digits the typesetter sets', async () => {

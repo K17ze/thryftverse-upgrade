@@ -2633,32 +2633,79 @@ export function buildStickerLayerSvg(
       const emoji = str(p['emoji'], '😍');
       const endLabel = str(p['endLabel'], '');
       const sliderColor = svgSolidColor(p['sliderColor'], STICKER_BRONZE);
-      const pad = 8 * u;
-      const qSize = 14 * u;
-      const emojiSize = 32 * u;
-      const labelSize = 12 * u;
-      const qH = qSize * 1.45;
-      const rowH = Math.max(emojiSize, 14 * u);
-      const contentH = qH + 12 * u + rowH;
+      /* The slider, taken from `EmojiSliderLayerContent.tsx:15-27` and the device export that already lays
+       * it out from those lines (`stickerCardRenderer.ts:764-852`). The card has a 200 point floor (`:15`);
+       * its heading is `overlayBodySemibold` — the body role at the semibold family, 14/20 with the role's
+       * own -0.2 tracking (`:17`, `layerContentShared.ts:67-72`) — with no line limit, so a long question
+       * wraps and the card gets taller. The row is a fixed emoji at the display role's size, a track that
+       * takes whatever width the row has left, and a thumb that is a declared 14 point circle, not a radius
+       * someone picked. `stickerCardRenderer.ts` measures all three: `getMaxWidth()` for what the end label
+       * reserves before the track is sized (:785), `getHeight()` for the height the heading needed (:787).
+       * This frame had none of it: `qH = qSize * 1.45` was an invented line box, `approxTextWidth` a guess,
+       * the track was measured against a card that had no floor, the heading carried no tracking, and a
+       * question longer than the box ran out of the card it was drawn in. */
+      const pad = 8 * u;                                  // CARD.paddingX / paddingY, `overlayPill` at Space.sm
+      const headingGap = 12 * u;                          // :16 marginBottom: Space.smMd
+      const rowGap = 12 * u;                              // :18 gap: Space.smMd
+      const emojiSize = 32 * u;                           // :19 -> TypographyV2.display.size
+      const headingSize = 14 * u;                         // :17 -> body.size at FontFamily.semibold
+      const headingLine = 20 * u;                         // body.lineHeight
+      const headingTrack = STICKER_BODY_TEXT_TRACKING * u;   // the body role's own tracking, -0.2
+      const headingFace: StickerTextFace = 'Inter_600SemiBold';
+      const trackHeight = 6 * u;                          // `overlayTrack` (`layerContentShared.ts:145`)
+      const trackRadius = 3 * u;                          // :146 Radius.full across a 6 point box
+      const thumbBox = 14 * u;                            // `overlayThumb` 14 at Radius.full
+      const thumbRing = 2 * u;                            // :22 border in `payload.sliderColor`
+      const endSize = 12 * u;                             // :25 -> meta.size at the display family
+      const endLine = 16 * u;                             // meta.lineHeight
+      const endFace: StickerTextFace = 'Inter_700Bold';
+
+      // The floor first: everything below is measured against the width the card ends up having.
+      growTo(200, 0);                                     // :15 minWidth: 200
+      const contentW = Math.max(1, layerW - pad * 2);
+      const headingLines = blockLines(question, headingSize, contentW, headingTrack, headingFace);
+      const headingHeight = headingLines.length * headingLine;
+      /* The end label is measured before the track is given what is left, which is the order the component
+       * runs in too: the label is a fixed child of a row whose track takes the remaining space. It carries
+       * no tracking here because `:25` declares none — the size and the family are the only fields that
+       * style asks for, and drawing it in the role's 0.15 would be a different string than the one the
+       * preview paints. */
+      const endLines = endLabel ? blockLines(endLabel, endSize, contentW, 0, endFace) : [];
+      const endW = endLines.length === 0 ? 0
+        : Math.max(...endLines.map((line) => roomFor(line, endSize, 0, endFace))) + rowGap;
+      const rowH = Math.max(emojiSize, thumbBox);        // `alignItems: 'center'` makes the row its tallest child
+      const contentH = headingLines.length === 0 ? rowH : headingHeight + headingGap + rowH;
+      growTo(null, 8 * 2 + Math.round(contentH / u));
       const y = Math.max(0, (layerH - contentH) / 2);
+      const rowTop = y + (headingLines.length === 0 ? 0 : headingHeight + headingGap);
+      const rowCentre = rowTop + rowH / 2;
+      const trackX = pad + emojiSize + rowGap;
+      const trackW = Math.max(20 * u, layerW - pad - endW - trackX);
+      const trackY = rowTop + (rowH - trackHeight) / 2;
+      const thumbR = thumbBox / 2;
+      const thumbCx = trackX + trackW * 0.5;              // the rest position the preview holds at 50%
+
       const parts: string[] = [pill(STICKER_SURFACE)];
-      parts.push(stickerText(layerW / 2, y + qSize * 1.1, qSize, STICKER_TEXT, question, { anchor: 'middle', weight: 600 }));
-      const rowCy = y + qH + 12 * u + rowH / 2;
-      const emojiX = pad;
-      const endW = endLabel ? approxTextWidth(endLabel, labelSize) + 12 * u : 0;
-      const trackX = emojiX + emojiSize + 12 * u;
-      const trackW = Math.max(20 * u, layerW - trackX - pad - endW);
-      const trackH = 6 * u;
-      const thumbR = 7 * u;
-      const emojiArtwork = stickerEmojiArtwork(emoji, emojiX, rowCy, emojiSize);
-      parts.push(emojiArtwork ?? stickerText(emojiX, rowCy + emojiSize * 0.35, emojiSize, STICKER_TEXT, emoji));
-      parts.push(`<rect x="${trackX.toFixed(2)}" y="${(rowCy - trackH / 2).toFixed(2)}" width="${trackW.toFixed(2)}" height="${trackH.toFixed(2)}" rx="${(trackH / 2).toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
-      // The canvas renders the fill at the rest position (50%).
-      parts.push(`<rect x="${trackX.toFixed(2)}" y="${(rowCy - trackH / 2).toFixed(2)}" width="${(trackW / 2).toFixed(2)}" height="${trackH.toFixed(2)}" rx="${(trackH / 2).toFixed(2)}" fill="${sliderColor}"/>`);
-      parts.push(`<circle cx="${(trackX + trackW / 2).toFixed(2)}" cy="${rowCy.toFixed(2)}" r="${thumbR.toFixed(2)}" fill="${STICKER_TEXT}" stroke="${sliderColor}" stroke-width="${(2 * u).toFixed(2)}"/>`);
-      if (endLabel) {
-        parts.push(stickerText(trackX + trackW + 12 * u, rowCy + labelSize * 0.35, labelSize, STICKER_TEXT_SECONDARY, endLabel));
-      }
+      const headingX = pad + contentW / 2;
+      headingLines.forEach((line, index) => {
+        parts.push(emitText(headingX, y + index * headingLine + headingLine / 2 + headingSize * 0.35,
+          headingSize, STICKER_TEXT, line, { maxWidth: contentW, lineBox: headingLine },
+          { anchor: 'middle', weight: 600, spacing: headingTrack }));
+      });
+      const artwork = stickerEmojiArtwork(emoji, pad, rowCentre, emojiSize);
+      parts.push(artwork ?? stickerText(pad, rowCentre + emojiSize * 0.35, emojiSize, STICKER_TEXT, emoji));
+      parts.push(`<rect x="${trackX.toFixed(2)}" y="${trackY.toFixed(2)}" width="${trackW.toFixed(2)}" height="${trackHeight.toFixed(2)}" rx="${trackRadius.toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
+      /* The published frame records the card as it was composed, so the fill and the thumb sit at the rest
+       * position the component authors them at (`:21 width: '50%'`, `:22`), not at an answer. */
+      parts.push(`<rect x="${trackX.toFixed(2)}" y="${trackY.toFixed(2)}" width="${(trackW * 0.5).toFixed(2)}" height="${trackHeight.toFixed(2)}" rx="${trackRadius.toFixed(2)}" fill="${sliderColor}"/>`);
+      parts.push(`<circle cx="${thumbCx.toFixed(2)}" cy="${rowCentre.toFixed(2)}" r="${thumbR.toFixed(2)}" fill="${STICKER_TEXT}" stroke="${sliderColor}" stroke-width="${thumbRing.toFixed(2)}"/>`);
+      endLines.forEach((line, index) => {
+        const labelX = trackX + trackW + rowGap;
+        const labelTop = rowCentre - (endLines.length * endLine) / 2;
+        parts.push(emitText(labelX, labelTop + index * endLine + endLine / 2 + endSize * 0.35, endSize,
+          STICKER_TEXT_SECONDARY, line,
+          { maxWidth: Math.max(1, layerW - pad - labelX), lineBox: endLine }, { weight: 700, spacing: 0 }));
+      });
       content = parts.join('');
       break;
     }

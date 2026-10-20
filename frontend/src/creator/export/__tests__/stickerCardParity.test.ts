@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { Space, Radius, Stroke, IconGrammar, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { CORE_TOKENS } from '../../../theme/coreTokens.generated';
-import { CARD, COUNTDOWN_CARD, MENTION_CARD, QUESTION_CARD, VOTE_CARD, META_TEXT_TRACKING } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
+import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, MENTION_CARD, QUESTION_CARD, VOTE_CARD, META_TEXT_TRACKING } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 import { STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
 import { STICKER_INKS, stickerInkFor } from '../../surfaces/pickers/stickerInk';
@@ -541,6 +541,72 @@ describe('the mention pill is the one the component composes', () => {
     expect(server).toContain('const blockW = Math.max(1, ...lines.map((line) => roomFor(line, handleSize, handleTrack, handleFace)));');
     expect(server).toContain('growTo(null, padY * 2 + Math.round(contentH / u));');   // no width floor: the component names none
     expect(server).toContain('const left = Math.max(padX, (layerW - blockW) / 2);');
+  });
+});
+
+describe('the slider row is the one the component composes', () => {
+  const slider = read('../../studio/layers/EmojiSliderLayerContent.tsx');
+  const shared = read('../../studio/layers/layerContentShared.ts');
+  const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+
+  it('its heading is the body role at the semibold weight and its row is a track that flexes', () => {
+    expect(slider).toMatch(/minWidth: 200,/);
+    expect(slider).toMatch(/marginBottom: Space\.smMd, textAlign: 'center'/);
+    expect(slider).toContain('o.overlayBodySemibold');
+    expect(slider).toMatch(/gap: Space\.smMd/);
+    expect(slider).toContain('size={TypographyV2.display.size}');
+    expect(slider).toContain('o.overlayTrack');
+    expect(slider).toContain('o.overlayThumb');
+    expect(slider).toContain('borderColor: payload.sliderColor');
+    // The row's own parts, declared in the shared sheet the component reaches for: a track that takes
+    // whatever the row has left, and a thumb that is a fixed circle sitting at half of it.
+    expect(shared).toMatch(/overlayTrack: \{\s*flex: 1,\s*height: 6,/);
+    expect(shared).toMatch(/overlayThumb: \{\s*width: 14,\s*height: 14,[\s\S]*?borderWidth: 2,[\s\S]*?left: '50%',\s*marginLeft: -7,/);
+    // The end label asks for a family and a size and nothing else. Both renderers draw it that way: a
+    // label set in the meta role's 0.15 tracking is a different string than the one this paints.
+    const endStyle = slider.match(/<Text style=\{\{([^}]*)\}\}>/);
+    expect(endStyle).toBeTruthy();
+    expect(endStyle![1]).toContain('fontFamily: TypographyV2.display.fontFamily');
+    expect(endStyle![1]).toContain('fontSize: TypographyV2.meta.size');
+    expect(endStyle![1]).not.toContain('letterSpacing');
+    expect(endStyle![1]).not.toContain('lineHeight');
+
+    expect(EMOJISLIDER_CARD.minWidth).toBe(200);
+    expect(EMOJISLIDER_CARD.headingGap).toBe(Space.smMd);
+    expect(EMOJISLIDER_CARD.rowGap).toBe(Space.smMd);
+    expect(EMOJISLIDER_CARD.emojiSize).toBe(TypographyV2.display.size);
+    expect(EMOJISLIDER_CARD.headingFace).toBe(FontFamily.semibold);
+    expect(EMOJISLIDER_CARD.headingSize).toBe(TypographyV2.body.size);
+    expect(EMOJISLIDER_CARD.headingLineHeight).toBe(TypographyV2.body.lineHeight);
+    expect(EMOJISLIDER_CARD.headingTracking).toBe(TypographyV2.body.letterSpacing);
+    expect(EMOJISLIDER_CARD.trackHeight).toBe(6);
+    expect(EMOJISLIDER_CARD.trackRadius * 2).toBe(6);            // Radius.full across the box it rounds
+    expect(EMOJISLIDER_CARD.thumbSize).toBe(14);
+    expect(EMOJISLIDER_CARD.thumbBorderWidth).toBe(2);
+    expect(EMOJISLIDER_CARD.fillFraction).toBe(0.5);
+    expect(EMOJISLIDER_CARD.endLabelFace).toBe(FontFamily.bold);
+    expect(EMOJISLIDER_CARD.endLabelSize).toBe(TypographyV2.meta.size);
+    // The line box the component does not name is the meta role's own, and both renderers use that one.
+    expect(EMOJISLIDER_CARD.endLabelLineHeight).toBe(TypographyV2.meta.lineHeight);
+  });
+
+  it('both renderers measure the label before the track is given what is left', () => {
+    expect(deviceCards).toContain('const reservedEnd = endLabel ? endLabel.getMaxWidth() + rowGap : 0;');
+    expect(deviceCards).toContain('const trackX = x + paddingX + emojiBox.width + rowGap;');
+    expect(deviceCards).toContain('const trackWidth = Math.max(20 * unit, x + cardWidth - paddingX - reservedEnd - trackX);');
+    expect(deviceCards).toContain('const rowHeight = Math.max(emojiBox.height, EMOJISLIDER_CARD.thumbSize * unit);');
+    // The frame reads the same fields through the same measuring path it uses for every other card, and
+    // grows the card for the rows a wrapped heading needs - the floor first, because the wrap is measured
+    // against the width the card ends up having.
+    expect(server).toContain('growTo(200, 0);');
+    expect(server).toContain('const headingTrack = STICKER_BODY_TEXT_TRACKING * u;');
+    expect(server).toContain('blockLines(question, headingSize, contentW, headingTrack, headingFace)');
+    expect(server).toContain('Math.max(...endLines.map((line) => roomFor(line, endSize, 0, endFace))) + rowGap');
+    expect(server).toContain('const rowH = Math.max(emojiSize, thumbBox);');
+    expect(server).toContain('const trackW = Math.max(20 * u, layerW - pad - endW - trackX);');
+    expect(server).toContain('{ weight: 700, spacing: 0 }');
+    expect(server).not.toContain('const qH = qSize * 1.45');   // no invented line box for a wrapped heading
+    expect(server).not.toContain('approxTextWidth(endLabel');  // no estimate for a fixed child of a flexing row
   });
 });
 
