@@ -2306,6 +2306,39 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       const { outside } = paintChanges(before, after, regionsOf(runs));
       expect(outside).toEqual([]);
     });
+
+    it('draws a card at least as tall as the two lines it sets, on the leading the card declares', async () => {
+      /* `WEATHER_CARD` declares every part this card draws - a 20-unit condition glyph, two meta lines
+       * in 16-unit boxes, the 2-unit gap between them, its own 12-unit vertical insets and a minimum
+       * width of 120 - and `stickerCardRenderer.ts:905-906` gives the exported card the larger of the
+       * authored box and that content. The frame took the authored box as it came, so a card shrunk in
+       * the composer was published shorter than the two lines it was already drawing, on a leading of
+       * 14.6 where the document says 18. A 360-wide canvas makes one design unit one pixel. */
+      const authored = { width: 0.1, height: 0.02 };   // 36 x 9 canvas px: below both floors
+      const { runs, before, after } = await compositeCard('weather', {
+        temperature: 21, condition: 'Sunny', locationName: 'Lisbon',
+      }, authored);
+      expect(before.width).toBe(120);                    // WEATHER_CARD.minWidth
+      expect(before.height).toBe(58);                    // 2 * paddingY + max(20, 16 + textGap 2 + 16)
+      expect(after.width).toBe(before.width);
+      expect(after.height).toBe(before.height);
+      expect(runs.length).toBe(2);
+      const [mainLine, location] = runs;
+      for (const run of runs) {
+        // The room each line is given starts after the condition glyph and ends at the card's inset.
+        expect(run.x).toBeGreaterThanOrEqual(44);
+        expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 16);
+        expect(run.lineBoxHeight).toBe(16);
+      }
+      /* The line boxes are 18 apart because the card's blocks are 16 with a 2-unit gap between them,
+       * and both of them sit inside the card's own chrome - which is exactly what the floor is for. */
+      expect(location.lineBoxCentreY - mainLine.lineBoxCentreY).toBeCloseTo(18, 6);
+      expect(mainLine.lineBoxCentreY - 8).toBeGreaterThanOrEqual(0);
+      expect(location.lineBoxCentreY + 8).toBeLessThanOrEqual(before.height);
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(40);
+      expect(outside).toEqual([]);
+    });
   });
 });
  

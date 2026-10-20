@@ -1962,8 +1962,10 @@ export function buildStickerLayerSvg(
    * compositor centres whatever the render produced on the point the author placed the layer at, as
    * `stickerChipRenderer.ts:91-92` does for the exported file.
    */
-  const growTo = (minWidth: number, minHeight: number): void => {
-    layerW = Math.max(Math.round(minWidth * u), layerW);
+  const growTo = (minWidth: number | null, minHeight: number): void => {
+    // A shape with no declared width floor - the product pill and the look pill are sized by their
+    // content, not by a number their component names - grows only in the axis its card does floor.
+    if (minWidth !== null) layerW = Math.max(Math.round(minWidth * u), layerW);
     layerH = Math.max(Math.round(minHeight * u), layerH);
   };
 
@@ -2228,6 +2230,14 @@ export function buildStickerLayerSvg(
       const condition = str(p['condition'], '');
       const mainLine = `${Number.isFinite(temp) ? Math.round(temp) : ''}° ${condition}`.trim();
       const locationName = str(p['locationName'], '');
+      /* The card's own floors. The condition glyph, the two meta lines with the gap between them,
+       * and the 120 `WeatherLayerContent.tsx:21` asks for are all declared in `WEATHER_CARD`
+       * (paddingY 12, emojiSize 20, textGap 2, mainLineHeight/locationLineHeight 16, minWidth 120),
+       * and `stickerCardRenderer.ts:905-906` builds exactly this pair from them. A card the person
+       * shrank below its own content used to be published at that smaller box: the words ran past the
+       * pill, and the composer and the exported file gave the same sticker the larger one. */
+      const textBlockHeight = locationName ? 16 + 2 + 16 : 16;
+      growTo(120, 12 * 2 + Math.max(20, textBlockHeight));
       // The card's own insets, not the other cards'. `WeatherLayerContent` pads its
       // row with `Space.md` - 16 - and the device export's table already carries that
       // (`WEATHER_CARD.paddingX`); this was the one renderer still insetting the card
@@ -2251,10 +2261,18 @@ export function buildStickerLayerSvg(
       const conditionArtwork = stickerEmojiArtwork(emoji, pad, layerH / 2, emojiSize);
       parts.push(conditionArtwork ?? stickerText(pad, layerH / 2 + emojiSize * 0.35, emojiSize, fg, emoji));
       if (locationName) {
+        /* Both lines are drawn in the 16-unit line box the meta role gives them, stacked with the
+         * 2-unit gap the card declares between them, and the block is centred on the row exactly as
+         * `stickerCardRenderer.ts:909` centres it at `contentHeight / 2`. The baselines come out of
+         * those boxes: the leading the document declares is 18, while the markup arithmetic this case
+         * inherited put the baselines 14.6 apart, so the two line boxes overlapped and the card was
+         * shorter than the text it was already drawing. */
+        const textTop = layerH / 2 - (textBlockHeight * u) / 2;
+        const lineBaseline = (lineTop: number, size: number): number => lineTop + lineBox / 2 + size * 0.35;
         parts.push(clipToRegion('weather-text', textX, textRoom, layerH,
-          emitText(textX, layerH / 2 - 2 * u + mainSize * 0.1, mainSize, fg,
+          emitText(textX, lineBaseline(textTop, mainSize), mainSize, fg,
             fitLabel(mainLine, mainSize, textRoom), { maxWidth: textRoom, lineBox })
-          + emitText(textX, layerH / 2 + subSize * 1.15, subSize, fg,
+          + emitText(textX, lineBaseline(textTop + (16 + 2) * u, subSize), subSize, fg,
             fitLabel(locationName, subSize, textRoom),
             { maxWidth: textRoom, lineBox }, { opacity: 0.7 })));
       } else {
@@ -2270,6 +2288,11 @@ export function buildStickerLayerSvg(
       // artist, and the trailing play affordance (MusicLayerContent).
       const track = str(p['trackName'], 'Track');
       const artist = str(p['artistName'], '');
+      /* The same rule as the weather card, from `MUSIC_CARD`: the artwork tile, the play control's
+       * diameter, the two meta lines and the gap between them are the tallest thing this card draws,
+       * and `stickerCardRenderer.ts:1123-1124` takes the card's height from the largest of them
+       * inside `paddingY` (12), with the 160 `MusicLayerContent.tsx:25` names as its minimum. */
+      growTo(160, 12 * 2 + Math.max(40, 22, artist ? 16 + 2 + 16 : 16));
       const pad = 12 * u;
       const tile = 40 * u;
       const nameSize = 12 * u;
@@ -2475,6 +2498,11 @@ export function buildStickerLayerSvg(
         const dotR = 3.5 * u;
         const dotD = dotR * 2;
         const gap = 8 * u;
+        /* The capsule's own floor: `PRODUCT_CARD` declares `hotspotPaddingY: 8`, `dotDiameter: 7` and
+         * a 16 line box for both the label and the price (`:70` sets the price in the same meta line
+         * the label uses), which is the height `stickerCardRenderer.ts:1490-1492` insists on before it
+         * accepts the authored box. */
+        growTo(null, 8 * 2 + Math.max(7, 16));
         /* The capsule is laid out around its words, so its words have to be measured in the face
          * they are set in: at the constant the dot and the price sat a little off the line the
          * author sees. */
@@ -2505,6 +2533,12 @@ export function buildStickerLayerSvg(
          * family with body's while keeping the label's 12. */
         const iconSize = 12 * u;                   // IconGrammar.badge (iconTokens.ts:51)
         const rowGap = 4 * u;                      // `overlayRow` gap = Space.xs (layerContentShared.ts:51)
+        /* The pill stacks two blocks, so its floor is the taller block plus the price under it,
+         * inside `pillPaddingY` (8): `stickerCardRenderer.ts:1541-1542` computes the same sum from
+         * `glyphSize`, `titleLineHeight` and `priceLineHeight` and only then takes the authored box.
+         * The photo shape does not grow at all - a listing's own photo *is* its box - and neither
+         * does this renderer. */
+        growTo(null, 8 * 2 + Math.max(12, 16) + (priceText ? 20 : 0));
         const titleRoom = roomFor(title, labelSize);
         const rowW = iconSize + rowGap + titleRoom;
         const priceRoom = priceText ? roomFor(priceText, priceSize) : 0;
@@ -2535,6 +2569,10 @@ export function buildStickerLayerSvg(
       const glyphBox = 12 * u;    // LOOK_CARD.glyphSize -> IconSize.micro
       const gap = 4 * u;          // LOOK_CARD.gap -> Space.xs
       const lineBox = 16 * u;     // LOOK_CARD.textLineHeight -> meta.lineHeight
+      /* `LOOK_CARD` declares no width floor - the pill is as wide as the row it carries - but it does
+       * declare the insets around the caption's line box, and `stickerCardRenderer.ts:1261` takes the
+       * card's height from `textLineHeight + paddingY * 2` before it accepts the authored box. */
+      growTo(null, 8 * 2 + 16);
       const room = Math.max(0, layerW - 2 * padX - glyphBox - gap);
       const captionText = fitLabel(caption, fs, room);
       const captionW = room > 0 ? Math.min(room, Math.max(roomFor(captionText, fs), 1)) : 0;
