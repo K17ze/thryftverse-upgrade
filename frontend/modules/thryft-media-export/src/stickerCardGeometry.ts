@@ -779,10 +779,19 @@ export const PRODUCT_CARD = {
   // :87 overrides only the family on `overlayLabel`; the style the title is set in - its line box
   // and its tracking - is still the meta one.
   titleTracking: META_TEXT_TRACKING,
-  priceFace: 'Inter_500Medium', // layerContentShared.ts:70 -> overlayAccent keeps the meta family
-  priceSize: 15, // :71 -> TypographyV2.body.size
+  priceFace: 'Inter_500Medium', // layerContentShared.ts:83-88 -> overlayPrice keeps the meta family
+  priceSize: 15, // :86 -> TypographyV2.body.size
   priceLineHeight: 20, // typography.v2.ts:161 -> body.lineHeight
-  priceTracking: META_TEXT_TRACKING, // :70 -> overlayAccent is built on meta, tracking included
+  priceTracking: META_TEXT_TRACKING, // :83-88 -> overlayPrice is built on meta, tracking included
+  /* The money flag, read by all three shapes wherever an amount is painted. `overlayPrice` carries
+   * `fontVariant: ['tabular-nums']` (`layerContentShared.ts:87`) because the design system makes that
+   * setting a property of every money role (`typography.v2.ts:279-283`, `:306-308`;
+   * `designTokens.ts:444-475`), and the marketplace sets it on this same listing's price on the browse
+   * card (`browseStyles.ts:295`). A title is measured once; a price is measured *per glyph* unless the
+   * digits share a column, so without this flag the exported file reserves a different width for
+   * `£1,234.75` than the composer drew, exactly the drift `COUNTDOWN_CARD.timeTabular` (:254) exists to
+   * prevent on the one other card whose text is a number. */
+  priceTabular: true,
   // The words. Both renderers say these, in the same order (`:44`, `:91` and
   // compositionRenderer.ts:2146).
   soldWord: 'SOLD',

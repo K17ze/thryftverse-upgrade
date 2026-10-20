@@ -685,6 +685,64 @@ describe('a price on a poster is the same money on every surface', () => {
     expect(server).toContain("stickerListingPriceText(p['snapshotPriceGbp'])");
     expect(server).not.toContain('£${num(');
   });
+
+  /* Naming the currency is half of being a price. The digits have to hold still.
+   *
+   * `typography.v2.ts:279-283` makes tabular figures a property of every money role this design system
+   * publishes - `priceHero`, `priceList`, `numericMeta` - and `typographyV2Style:306-308` is the one
+   * function that turns the role's flag into the style React Native actually sets. `designTokens.ts:444`
+   * states it plainly for the numeric token roles ("Inter supports tnum via fontVariant"). The
+   * marketplace already does this to the price of the very listing a sticker depicts
+   * (`browseStyles.ts:295`, `HomeDiscoveryCard.tsx:338`), as do the countdown's interval and every
+   * money figure in the wallet, the auction rail and the co-own dossier. The sticker's price was the
+   * money in this app set in proportional figures - and after the rule above it can carry pence and
+   * thousands separators, which is exactly where proportional digits move: `£1,234.75` is a different
+   * width from `£1,111.11`, and a card measured around it is measured per glyph instead of per column.
+   *
+   * The reference applications treat a price as something to be measured, not assumed. eBay's
+   * `com.ebay.mobile.platform.ui.view.common.price.PriceView` is a widget of its own: its `onDraw`
+   * measures the number it is about to paint with `Layout.getDesiredWidth(hint, getPaint())` and places
+   * the currency symbol against that measurement (`desiredWidth + getSymbolPaddingWidth()`), inside
+   * `clipBounds`, with a `symbolPaint`, a `currencySymbolTextSize` and a `getSymbolWidth()` of its own -
+   * read out of com.ebay.mobile/base.apk through REA (evidence ev_6bd96091fa7ca8578bea2fe5004c8caf8bb26305f2b45c18372541da8ba035cb,
+   * body_status available, fell_back false, overload_count 1; the class inventory behind it is
+   * ev_5947b7deacc74baabdc8a0d6f5e781ff30b4aa9661914a51fd6f9efcad482308, in
+   * .flagship/w131/rea-ebay-priceview-class.json and .flagship/w131/rea-ebay-priceview-ondraw.json).
+   * A layout that measures money cannot hold it still if the money changes width with its own digits.
+   */
+  it('sets the amount in the figures the design system gives to money', () => {
+    const roles = read('../../../theme/typography.v2.ts');
+    const tokens = read('../../../theme/designTokens.ts');
+    const browse = read('../../../components/browse/browseStyles.ts');
+    const discovery = read('../../../components/discover/HomeDiscoveryCard.tsx');
+    // The policy exists, is applied through one function, and is what the marketplace already does.
+    expect(roles).toContain('TABULAR_FIGURE_ROLES');
+    expect(roles).toContain("style.fontVariant = ['tabular-nums']");
+    expect(tokens).toContain("fontVariant: ['tabular-nums']");
+    expect(browse).toContain("priceText: { color: colors.textPrimary");
+    expect(discovery).toContain("fontVariant: ['tabular-nums']");
+    // The sticker's money role carries it too, under the name of what it paints, and the role it
+    // replaced is gone rather than left behind as a second way to write the same thing.
+    expect(shared).toContain('overlayPrice: {');
+    expect(shared).toContain("fontVariant: ['tabular-nums']");
+    expect(shared).not.toMatch(/overlayAccent\s*:\s*\{/);
+    expect(productSrc.match(/o\.overlayPrice/g)).toHaveLength(3);
+    expect(productSrc).not.toContain('o.overlayAccent');
+    expect(PRODUCT_CARD.priceTabular).toBe(true);
+  });
+
+  it('asks each renderer for the feature exactly where a number is painted', () => {
+    // The exported file: the feature is built once from the table's flag and handed to the paragraph at
+    // each of the three shapes, and only when the string is an amount rather than the word that stands
+    // in for one on a sold or taken listing.
+    expect(deviceCards).toContain("name: 'tnum', value: 1");
+    expect(deviceCards.match(/moneyFeatures\(texts\.price\)/g)).toHaveLength(3);
+    // The published frame: the measurement and the drawing take the same setting, at all three shapes,
+    // and a SOLD or UNAVAILABLE word is excluded by the same test both renderers use.
+    expect(server.match(/, isAmount\)/g)).toHaveLength(3);
+    expect(server.match(/\{ tabular: isAmount \}/g)).toHaveLength(3);
+    expect(server).toContain('const isAmount = priceText !== \'\' && !isSold && !isDeleted;');
+  });
 });
 
 describe('a line built from named fields is drawn untracked; a role applied is applied whole', () => {

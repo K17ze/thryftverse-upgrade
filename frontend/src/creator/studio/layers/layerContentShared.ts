@@ -70,10 +70,21 @@ export function createOverlayStyles(colors: ThemeColors) {
       fontSize: TypographyV2.body.size,
       letterSpacing: TypographyV2.body.letterSpacing,
     },
-    overlayAccent: {
+    /* The accent role, named for the one thing it is used to write: an amount.
+     * `typography.v2.ts:279-283` lists `priceHero`, `priceList` and `numericMeta` as the roles that
+     * "must use tabular figures (fontVariant: ['tabular-nums'])" and `typographyV2Style:306-308` turns
+     * that flag into the style React Native actually sets; `designTokens.ts:444-475` publishes the same
+     * treatment for every `Numeric` role, and the marketplace applies it to the price of this same
+     * listing on the browse card (`browseStyles.ts:295`, `HomeDiscoveryCard.tsx:338`). A price on a
+     * poster is the same number in the same face, so it is set the same way: one column per digit, so
+     * `£1,234.75` and `£1,111.11` hold the same width and the card around them is measured once
+     * instead of once per glyph. The role is renamed for what it paints; `overlayAccent` had no other
+     * consumer. */
+    overlayPrice: {
       color: colors.brand,
       fontFamily: TypographyV2.meta.fontFamily,
       fontSize: TypographyV2.body.size,
+      fontVariant: ['tabular-nums'] as ['tabular-nums'],
     },
     overlayMuted: {
       color: colors.textMuted,

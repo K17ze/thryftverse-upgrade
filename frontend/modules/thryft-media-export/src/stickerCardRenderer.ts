@@ -1436,9 +1436,21 @@ export function drawProductLayer(
   const buildParagraph = (
     family: string, size: number, lineHeight: number, color: string, text: string,
     width: number, align: 'left' | 'center', maxLines?: number, letterSpacing = 0,
+    features?: SkTextFontFeatures[],
   ): SkParagraph => buildCardParagraph(
     provider, paragraphs, unit, family, size, lineHeight, color, text, width, align, letterSpacing, maxLines,
+    features,
   );
+  /* An amount is set in tabular figures here for the same reason the countdown's interval is: the
+   * document's money role sets money that way (`layerContentShared.ts:87`), and the width the card
+   * reserves must come from the same setting the paragraph renders with. Read from
+   * `PRODUCT_CARD.priceTabular` so this renderer and `compositionRenderer.ts`'s price runs cannot drift
+   * apart. The word that stands in for an amount on a sold or taken listing is a word, and it keeps the
+   * ordinary figures the badge beside it uses. */
+  const moneyFeatures = (value: string): SkTextFontFeatures[] | undefined =>
+    PRODUCT_CARD.priceTabular && value !== PRODUCT_CARD.soldWord && value !== PRODUCT_CARD.unavailableWord
+      ? [{ name: 'tnum', value: 1 }]
+      : undefined;
 
   let cardWidth = boxWidth;
   let cardHeight = boxHeight;
@@ -1484,7 +1496,7 @@ export function drawProductLayer(
       const price = texts.price ? buildParagraph(
         PRODUCT_CARD.stripTextFace, PRODUCT_CARD.stripTextSize, PRODUCT_CARD.stripTextLineHeight,
         texts.deleted ? PRODUCT_CARD.stripMutedInk : priceColour(), texts.price, textWidth, 'left', 1,
-        PRODUCT_CARD.stripTextTracking,
+        PRODUCT_CARD.stripTextTracking, moneyFeatures(texts.price),
       ) : null;
       const stripHeight = stripPad * 2 + title.getHeight()
         + (price ? PRODUCT_CARD.stripGap * unit + price.getHeight() : 0);
@@ -1529,7 +1541,7 @@ export function drawProductLayer(
       const price = texts.price && !texts.sold
         ? buildParagraph(PRODUCT_CARD.hotspotTextFace, PRODUCT_CARD.hotspotTextSize,
           PRODUCT_CARD.hotspotTextLineHeight, priceColour(), texts.price, boxWidth, 'left', 1,
-          PRODUCT_CARD.hotspotTextTracking)
+          PRODUCT_CARD.hotspotTextTracking, moneyFeatures(texts.price))
         : null;
       // `hotspotLabel` has `flex: 1` (`:66`): it takes what the dot and the price leave.
       const label = buildParagraph(
@@ -1582,7 +1594,7 @@ export function drawProductLayer(
       const price = texts.price ? buildParagraph(
         PRODUCT_CARD.priceFace, PRODUCT_CARD.priceSize, PRODUCT_CARD.priceLineHeight,
         texts.deleted ? palette.textMuted : priceColour(), texts.price, innerWidth, 'left', undefined,
-        PRODUCT_CARD.priceTracking,
+        PRODUCT_CARD.priceTracking, moneyFeatures(texts.price),
       ) : null;
       const bag_ = buildParagraph(
         STICKER_GLYPH_FACE, PRODUCT_CARD.glyphSize, PRODUCT_CARD.glyphSize, palette.textPrimary,

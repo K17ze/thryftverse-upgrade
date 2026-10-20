@@ -1995,7 +1995,7 @@ export function buildStickerLayerSvg(
    *
    * The line is drawn with the meta role's tracking unless the caller names another: the labels that
    * go through here with no `spacing` are the ones the document sets in that style - a card title in
-   * the meta face, a price in `overlayAccent`, a look caption in `overlayLabel`. A component that
+   * the meta face, a price in `overlayPrice`, a look caption in `overlayLabel`. A component that
    * names fields on a plain style object instead of applying a role - the four sticker pills, the
    * weather card's two lines, the music card's two lines, a question's answer hint - declares no
    * tracking, and those call sites pass `spacing: 0` rather than inherit this default. The markup
@@ -2818,11 +2818,16 @@ export function buildStickerLayerSvg(
       const isDeleted = availability === 'deleted';
       const labelSize = 12 * u;                     // `overlayLabel` is meta 12 (:56)
       const labelLine = 16 * u;                     // meta leading 16 (typography.v2.ts:187,190)
-      const priceSize = 15 * u;                     // `overlayAccent` is the *body* size at the meta weight (:68-72)
+      const priceSize = 15 * u;                     // `overlayPrice` is the *body* size at the meta weight (layerContentShared.ts:83-88)
       const priceLine = 20 * u;                     // body leading 20 (typography.v2.ts:161,164)
       const priceText = p['snapshotPriceGbp'] !== undefined
         ? (isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : stickerListingPriceText(p['snapshotPriceGbp']))
         : '';
+      /* Whether this sticker is drawing money. It decides one thing: a number is set in tabular
+       * figures - the setting the document's money role carries (`layerContentShared.ts:87`) - and the
+       * word that stands in for a number when a listing is sold or taken is not, any more than the
+       * SOLD badge beside it is. */
+      const isAmount = priceText !== '' && !isSold && !isDeleted;
       /* The three inks the component pairs with the three availability states
        * (`ProductLayerContent.tsx:43,70,90`): brand while active, `dangerText`
        * once sold, muted ink once deleted. Sold and deleted are both drawn, so
@@ -2842,7 +2847,7 @@ export function buildStickerLayerSvg(
          * The strip is the block `:110-119` anchors to the bottom edge: 4 units
          * of padding on both axes, the title, 2 units, and the price or the word
          * that replaces it - the title in the label's own 12/16, the price at
-         * the same size because `:43` overrides `overlayAccent`'s 15 back to
+         * the same size because `ProductLayerContent.tsx:58` overrides `overlayPrice`'s 15 back to
          * meta's 12. Both lines are cut short the way `numberOfLines: 1` cuts them:
          * whole words inside the width the strip leaves, one ellipsis where a line ends
          * early - the same cut the canvas and the exported file make, now measured
@@ -2867,8 +2872,14 @@ export function buildStickerLayerSvg(
         const lines = emitText(pad, baseline(stripY + pad, labelLine, labelSize), labelSize, STICKER_SCRIM_TEXT,
           fitLabel(title, labelSize, innerW), { maxWidth: innerW, lineBox: labelLine })
           + (priceText
+            /* The amount is measured and drawn in tabular figures, the setting the document's money role
+             * carries (`ProductLayerContent.tsx:58` -> `layerContentShared.ts:83-88`) and the one
+             * `PRODUCT_CARD.priceTabular` gives the exported file. A price read with proportional digits
+             * measures `£1,234.75` narrower than the same string drawn with `tnum`, so the strip the card
+             * reserves and the line that lands in it are computed against different advances. */
             ? emitText(pad, baseline(stripY + pad + labelLine + lineGap, labelLine, labelSize), labelSize, isDeleted ? STICKER_SCRIM_TEXT_TERTIARY : priceInk,
-              fitLabel(priceText, labelSize, innerW), { maxWidth: innerW, lineBox: labelLine })
+              fitLabel(priceText, labelSize, innerW, STICKER_META_TEXT_TRACKING * u, STICKER_TEXT_FACE, isAmount),
+              { maxWidth: innerW, lineBox: labelLine }, { tabular: isAmount })
             : '');
         const badge = isSold
           ? (() => {
@@ -2907,7 +2918,9 @@ export function buildStickerLayerSvg(
          * `:69` gates this shape's price on `!isSold`, unlike the strip at
          * `:43` and the block at `:89`, which both replace the amount. */
         const showPrice = Boolean(priceText) && !isSold;
-        const priceRoom = showPrice ? roomFor(priceText, labelSize) : 0;
+        /* Tabular for the same reason the strip and the pill have it: this row is built around the
+         * width its words take, so the price is measured with the digit column the money role sets. */
+        const priceRoom = showPrice ? roomFor(priceText, labelSize, STICKER_META_TEXT_TRACKING * u, STICKER_TEXT_FACE, isAmount) : 0;
         const priceW = priceRoom > 0 ? priceRoom + gap : 0;
         const groupW = dotD + gap + labelW + priceW;
         const gx = layerW / 2 - groupW / 2;
@@ -2916,11 +2929,11 @@ export function buildStickerLayerSvg(
           emitText(gx + dotD + gap, baseline(layerH / 2 - labelLine / 2, labelLine, labelSize), labelSize, STICKER_TEXT, hotspot,
             { maxWidth: labelW, lineBox: labelLine }, { weight: 500 }) +
           (showPrice ? emitText(gx + dotD + gap + labelW + gap, baseline(layerH / 2 - labelLine / 2, labelLine, labelSize), labelSize, priceInk, priceText,
-            { maxWidth: priceRoom, lineBox: labelLine }) : '');
+            { maxWidth: priceRoom, lineBox: labelLine }, { tabular: isAmount }) : '');
       } else {
         /* The pill is two blocks, not one row: `:85-93` puts the bag glyph and
          * the title in an `overlayRow` - centred items, 4 units apart - and the
-         * price *under* that row at `overlayAccent`'s own 15/20, each block
+         * price *under* that row at `overlayPrice`'s own 15/20, each block
          * centred on the pill because `overlayPill` centres its children
          * (`layerContentShared.ts:45-46`). A single row carrying all three put
          * the price beside a title the author sees below it, and priced it in
@@ -2937,7 +2950,11 @@ export function buildStickerLayerSvg(
         growTo(null, 8 * 2 + Math.max(12, 16) + (priceText ? 20 : 0));
         const titleRoom = roomFor(title, labelSize);
         const rowW = iconSize + rowGap + titleRoom;
-        const priceRoom = priceText ? roomFor(priceText, priceSize) : 0;
+        /* The price block is centred on the pill, and the pill is as wide as the wider of its two
+         * blocks - so the room this amount needs is what decides the card's width. It is measured in
+         * the tabular column the money role asks for, the same setting `PRODUCT_CARD.priceTabular`
+         * hands to the paragraph in the exported file. */
+        const priceRoom = priceText ? roomFor(priceText, priceSize, STICKER_META_TEXT_TRACKING * u, STICKER_TEXT_FACE, isAmount) : 0;
         const priceW = priceRoom;
         const columnH = labelLine + (priceText ? priceLine : 0);
         const columnTop = (layerH - columnH) / 2;
@@ -2947,7 +2964,7 @@ export function buildStickerLayerSvg(
           emitText(rowX + iconSize + rowGap, baseline(columnTop, labelLine, labelSize), labelSize, STICKER_TEXT, title,
             { maxWidth: titleRoom, lineBox: labelLine }) +
           (priceText ? emitText((layerW - priceW) / 2, baseline(columnTop + labelLine, priceLine, priceSize), priceSize, priceInk, priceText,
-            { maxWidth: priceRoom, lineBox: priceLine }) : '');
+            { maxWidth: priceRoom, lineBox: priceLine }, { tabular: isAmount }) : '');
       }
       break;
     }

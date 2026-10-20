@@ -52,7 +52,10 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
             {payload.snapshotTitle || 'Listing'}
           </Text>
           {payload.snapshotPriceGbp !== undefined && (
-            <Text style={[o.overlayAccent, { fontSize: TypographyV2.meta.size }, isSold && { color: colors.dangerText }, isDeleted && { color: colors.scrimTextTertiary }]}>
+            /* `overlayPrice`, not `overlayAccent`: an amount is the one thing that role writes, and
+             * the design system sets money in tabular figures (`typography.v2.ts:279-283`,
+             * `designTokens.ts:444-475`) everywhere else this listing's price appears. */
+            <Text style={[o.overlayPrice, { fontSize: TypographyV2.meta.size }, isSold && { color: colors.dangerText }, isDeleted && { color: colors.scrimTextTertiary }]}>
               {/* A listing that has been taken is described as taken, on its photo as
                 * well as in the pill (`:91`): the price alone reads as an offer. */}
               {isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : listingPriceText(payload.snapshotPriceGbp)}
@@ -81,7 +84,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
           {payload.hotspotLabel}
         </Text>
         {payload.snapshotPriceGbp !== undefined && !isSold && (
-          <Text style={[o.overlayAccent, { fontSize: TypographyV2.meta.size }]}>
+          <Text style={[o.overlayPrice, { fontSize: TypographyV2.meta.size }]}>
             {listingPriceText(payload.snapshotPriceGbp)}
           </Text>
         )}
@@ -101,7 +104,7 @@ export function ProductLayerContent({ layer }: { layer: Extract<CreatorLayer, { 
         <Text style={[o.overlayLabel, { fontFamily: TypographyV2.body.fontFamily }]} numberOfLines={1}>{payload.snapshotTitle || 'Listing'}</Text>
       </View>
       {payload.snapshotPriceGbp !== undefined && (
-        <Text style={[o.overlayAccent, isSold && { color: colors.dangerText }, isDeleted && o.overlayMuted]}>
+        <Text style={[o.overlayPrice, isSold && { color: colors.dangerText }, isDeleted && o.overlayMuted]}>
           {isSold ? 'SOLD' : isDeleted ? 'UNAVAILABLE' : listingPriceText(payload.snapshotPriceGbp)}
         </Text>
       )}

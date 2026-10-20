@@ -1903,7 +1903,7 @@ describe('buildStickerLayerSvg — the listing sticker', () => {
     expect(title).not.toBeNull();
     expect(price).not.toBeNull();
     // `ProductLayerContent.tsx:85-93` is a column: the glyph-and-title row, then
-    // the price at `overlayAccent`'s own 15/20 — 45 canvas pt at this scale, not
+    // the price at `overlayPrice`'s own 15/20 — 45 canvas pt at this scale, not
     // the label's 36. A single row carrying all three priced the listing in the
     // wrong type and put the amount where the author sees it below the title.
     expect(price![3]).toBe('#F4F0E8');
@@ -1943,6 +1943,60 @@ describe('buildStickerLayerSvg — the listing sticker', () => {
     const negative = listingSvg({ listingId: 'l_6', snapshotTitle: 'Negative', snapshotPriceGbp: -4, availability: 'active' }, null);
     expect(negative).not.toContain('£-');
     expect(negative).not.toContain('>£4<');
+  });
+
+  it('sets its money in tabular figures and its words in ordinary ones', () => {
+    /* Tabular figures are a property of money in this design system, not a flourish: `typography.v2.ts:279-283`
+     * names `priceHero`, `priceList` and `numericMeta` as the roles that must carry
+     * `fontVariant: ['tabular-nums']`, and `layerContentShared.ts:83-88` carries that into the price the
+     * composer draws (`ProductLayerContent.tsx:58`). A frame that measures an amount with proportional
+     * advances and draws it on a digit column reserves a room the line does not need - and centring a
+     * price inside a pill is centring on the wrong width. Here the measurement and the drawing take the
+     * same setting, and a title, being a sentence rather than a quantity, keeps the ordinary figures.
+     * The countdown's readout is pinned the same way further down this file. */
+    const moneyPayload = {
+      listingId: 'l_7', snapshotTitle: 'Wool overshirt', snapshotPriceGbp: 1234.75, availability: 'active',
+    };
+
+    // The markup form carries the feature on the line itself, and only on the amount.
+    const markup = listingSvg({ ...moneyPayload }, null);
+    const price = markup.match(/<text [^>]*>£1,234\.75<\/text>/)?.[0] ?? '';
+    const titleLine = markup.match(/<text [^>]*>Wool overshirt<\/text>/)?.[0] ?? '';
+    expect(price).toContain('font-feature-settings="\'tnum\' 1"');
+    expect(titleLine).not.toContain('font-feature-settings');
+
+    // The room the price is centred in comes from the tabular measurement - every digit at the widest
+    // digit the face publishes - not from the advances these particular glyphs happen to have.
+    const tracked = 0.15 * 3;
+    const tabular = stickerTextWidth('£1,234.75', 'Inter_400Regular', 45, tracked, { tabularFigures: true });
+    const proportional = stickerTextWidth('£1,234.75', 'Inter_400Regular', 45, tracked);
+    expect(tabular).not.toBeNull();
+    expect(proportional).not.toBeNull();
+    expect(tabular!).toBeGreaterThan(proportional!);
+    // The frame centres the amount on the pill it drew, in that pill's own coordinates: the surface
+    // rect carries the width the price block decided, and the amount sits in the middle of it.
+    const surface = Number(/<rect width="([\d.]+)"[^>]*fill="#141414"/.exec(markup)?.[1] ?? '0');
+    const drawnX = Number(/<text x="([\d.]+)"[^>]*>£1,234\.75<\/text>/.exec(markup)![1]);
+    expect(surface).toBeGreaterThan(0);
+    expect(drawnX).toBeCloseTo((surface - (tabular! + 0.5)) / 2, 2);
+    // Had the room come from the proportional advances, the same centring would land elsewhere.
+    expect(drawnX).not.toBeCloseTo((surface - (proportional! + 0.5)) / 2, 2);
+
+    // The typeset form carries it on the run, which is the path that reaches a real OpenType feature.
+    const runs: StickerTextRun[] = [];
+    const typed = buildStickerLayerSvg(stickerLayer('product', { ...moneyPayload }), 1080, 1350, null, runs);
+    expect(typed).not.toBeNull();
+    const money = runs.filter((r) => r.text === '£1,234.75');
+    expect(money).toHaveLength(1);
+    expect(money[0].tabularFigures).toBe(true);
+    expect(runs.every((r) => r.text !== 'Wool overshirt' || !r.tabularFigures)).toBe(true);
+
+    // A sold listing paints the word that stands in for an amount, and a word is not money.
+    const soldRuns: StickerTextRun[] = [];
+    const sold = buildStickerLayerSvg(stickerLayer('product', { ...moneyPayload, availability: 'sold' }), 1080, 1350, null, soldRuns);
+    expect(sold).not.toBeNull();
+    expect(soldRuns.some((r) => r.text === 'SOLD')).toBe(true);
+    expect(soldRuns.some((r) => r.tabularFigures === true)).toBe(false);
   });
 
   it('shows no price on a sold hotspot, where the other two shapes show SOLD', () => {

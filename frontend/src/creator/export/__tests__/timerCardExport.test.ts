@@ -555,6 +555,51 @@ describe('the marketplace stickers are drawn instead of sent to the other render
     expect(state.fontRegister).toContain(PRODUCT_CARD.stripTextFace);
   });
 
+  it('asks Skia for tabular figures exactly where it paints a number', async () => {
+    /* The exported file asks for the numeric setting the document's money role asks React Native for
+     * (`layerContentShared.ts:83-88` -> `PRODUCT_CARD.priceTabular`), and asks for it nowhere else.
+     * Each of this card's three shapes is checked, because each of them paints money: the strip over a
+     * listing's own photo, the hotspot capsule, the pill. A listing with no amount draws no money;
+     * a sold listing draws the word that replaces the amount, and a sold hotspot draws nothing where the
+     * other two would show SOLD - none of those is a number, so none of them has a reason to ask. */
+    const tabularRequested = (): boolean => state.styles.some((style) => {
+      const features = (style as { fontFeatures?: { name: string; value: number }[] }).fontFeatures;
+      return Array.isArray(features) && features.some((f) => f.name === 'tnum' && f.value === 1);
+    });
+    // Each shape is painted on its own ground: the harness records what every render asked for, and a
+    // claim about one shape cannot be answered by what the previous shape requested.
+    const paint = async (layers: unknown[]) => {
+      exportHarness.reset();
+      await render(layers, DARK);
+    };
+
+    await paint([photoListing()]);
+    expect(state.texts).toContain('£85');
+    expect(tabularRequested()).toBe(true);
+    await paint([hotspotListing()]);
+    expect(state.texts).toContain('£85');
+    expect(tabularRequested()).toBe(true);
+    await paint([plainListing()]);
+    expect(state.texts).toContain('£85');
+    expect(tabularRequested()).toBe(true);
+
+    // A word is not money: SOLD on a sold listing, UNAVAILABLE on a taken one.
+    const sold = [{ ...photoListing(), payload: { ...LISTING, snapshotImageUrl: 'file:///listing.jpg', availability: 'sold' } }];
+    await paint(sold);
+    expect(state.texts).toContain(PRODUCT_CARD.soldWord);
+    expect(tabularRequested()).toBe(false);
+    const taken = [{ ...plainListing(), payload: { ...LISTING, availability: 'deleted' } }];
+    await paint(taken);
+    expect(state.texts).toContain(PRODUCT_CARD.unavailableWord);
+    expect(tabularRequested()).toBe(false);
+    // No amount at all: this listing has no price to set in any figures.
+    const none = [{ ...plainListing(), payload: { listingId: 'lst_9', snapshotTitle: 'Wool overshirt' } }];
+    await paint(none);
+    expect(state.texts).toContain('Wool overshirt');
+    expect(state.texts.some((t) => t.startsWith('£'))).toBe(false);
+    expect(tabularRequested()).toBe(false);
+  });
+
   it('paints the pill with the bag glyph, the title and the price under them', async () => {
     const layers = [plainListing()];
     expect(unsupportedStaticLayers(layers)).toHaveLength(0);
@@ -563,11 +608,20 @@ describe('the marketplace stickers are drawn instead of sent to the other render
     expect(state.texts).toContain('Wool overshirt');
     expect(state.texts).toContain('£85');
     expect(state.texts).toContain(stickerGlyphCharacter(STICKER_GLYPH_NAMES.bagHandleOutline) as string);
-    // `:87` sets the title in the regular face while keeping the label role's 12pt, and the
-    // price below it is `overlayAccent` at its own 15/20. A renderer that used one face for
+    // `:101` sets the title in the regular face while keeping the label role's 12pt, and the
+    // price below it is `overlayPrice` at its own 15/20. A renderer that used one face for
     // both would not match the preview it is exporting.
-    styleFor('the listing title', PRODUCT_CARD.titleFace, PRODUCT_CARD.titleSize);
-    styleFor('the listing price', PRODUCT_CARD.priceFace, PRODUCT_CARD.priceSize);
+    const titleStyle = styleFor('the listing title', PRODUCT_CARD.titleFace, PRODUCT_CARD.titleSize);
+    const priceStyle = styleFor('the listing price', PRODUCT_CARD.priceFace, PRODUCT_CARD.priceSize);
+    /* The amount carries the tabular figures the document's money role carries
+     * (`layerContentShared.ts:87` -> `PRODUCT_CARD.priceTabular` -> `stickerCardRenderer.ts`'s
+     * `moneyFeatures`), because a price drawn on proportional digits is a different width for every
+     * digit in it: the card measured for it and the paragraph laid out in it would then come from two
+     * different settings. The title is a sentence and asks for no feature. The same setting the canvas
+     * hands React Native as `fontVariant: ['tabular-nums']` is the one handed to Skia here. */
+    expect((priceStyle as { fontFeatures?: { name: string; value: number }[] }).fontFeatures)
+      .toEqual([{ name: 'tnum', value: 1 }]);
+    expect((titleStyle as { fontFeatures?: unknown }).fontFeatures).toBeUndefined();
     // A price the document carries in pence is exported in pence. The pixels are what the author
     // composed: `£3.49`, not the truncation the renderers used to draw.
     await render([{ ...plainListing(), payload: { ...LISTING, snapshotPriceGbp: 3.49 } }], DARK);
