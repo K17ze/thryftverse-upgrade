@@ -53,10 +53,23 @@ export interface RecordedCircle {
   strokeWidth?: number;
 }
 
+/**
+ * What the canvas was told to clip to. A card is allowed to be bigger than the box the author placed, so
+ * the only way to see whether a renderer cuts the card it just grew is to keep the clip it issued and
+ * compare it against the rectangle that card was drawn at.
+ */
+export interface RecordedClip {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface ExportState {
   files: Map<string, Uint8Array>;
   rrects: RecordedRRect[];
   circles: RecordedCircle[];
+  clips: RecordedClip[];
   texts: string[];
   styles: ChipStyle[];
   layouts: number[];
@@ -69,6 +82,7 @@ function newState(): ExportState {
     files: new Map(),
     rrects: [],
     circles: [],
+    clips: [],
     texts: [],
     styles: [],
     layouts: [],
@@ -149,7 +163,8 @@ export function createExportHarness(): ExportHarness {
 
   const canvas = {
     save: vi.fn(), restore: vi.fn(), rotate: vi.fn(), translate: vi.fn(),
-    clipRect: vi.fn(), saveLayer: vi.fn(), drawPaint: vi.fn(), drawImageRect: vi.fn(), drawPath: vi.fn(),
+    clipRect: (rect: { x: number; y: number; width: number; height: number }) => { state.clips.push({ ...rect }); },
+    saveLayer: vi.fn(), drawPaint: vi.fn(), drawImageRect: vi.fn(), drawPath: vi.fn(),
     /* A sticker's album cover is clipped to its tile's corners; a canvas that
      * cannot answer a rounded clip fails the code it stands in for. */
     clipRRect: vi.fn(),
@@ -169,6 +184,7 @@ export function createExportHarness(): ExportHarness {
       state.files.clear();
       state.rrects.length = 0;
       state.circles.length = 0;
+      state.clips.length = 0;
       state.texts.length = 0;
       state.styles.length = 0;
       state.layouts.length = 0;

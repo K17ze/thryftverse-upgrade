@@ -36,6 +36,7 @@ const schema = read('../../core/projectStore/composition/layers.ts');
 const faces = read('../../../../modules/thryft-media-export/src/textFaces.ts');
 const fontModules = read('../../../../modules/thryft-media-export/src/textFonts.ts');
 const deviceCards = read('../../../../modules/thryft-media-export/src/stickerCardRenderer.ts');
+const deviceChips = read('../../../../modules/thryft-media-export/src/stickerChipRenderer.ts');
 
 /**
  * Contrast measured with the same WCAG maths the production rule uses
@@ -540,6 +541,26 @@ describe('the mention pill is the one the component composes', () => {
     expect(server).toContain('const blockW = Math.max(1, ...lines.map((line) => roomFor(line, handleSize, handleTrack, handleFace)));');
     expect(server).toContain('growTo(null, padY * 2 + Math.round(contentH / u));');   // no width floor: the component names none
     expect(server).toContain('const left = Math.max(padX, (layerW - blockW) / 2);');
+  });
+});
+
+describe('no sticker surface is cut by the box it was placed in', () => {
+  const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
+
+  it('every card clips to its own rectangle, and the frame grows to that same one', () => {
+    /* A published frame sizes a card to what the card carries and hands back the whole raster. The exported
+     * file may only paint inside the area it clips to, so a card clipped to the authored box loses the rows
+     * it grew for - and because the card and the box share a centre, what it loses is the top and the
+     * bottom: the first and last lines of a wrapped prompt. Clipping to the card, widened by half the edge
+     * the card strokes, is the same shape the frame drew: a stroke sits half outside the boundary it
+     * outlines, and a clip at the boundary paints `Stroke.standard` at half its declared width. */
+    expect(server).toContain('const growTo = (minWidth: number | null, minHeight: number): void => {');
+    const clips = deviceCards.match(/clipCardArea\(canvas, \{ x, y, width: cardWidth, height: cardHeight \}/g) ?? [];
+    expect(clips).toHaveLength(10);                                  // every card renderer in the module
+    expect(deviceCards).not.toContain('cx - boxWidth / 2, y: cy - boxHeight / 2');
+    expect(deviceChips).toContain('clipCardArea(canvas, { x, y, width: chipWidth, height: chipHeight }, 0);');
+    expect(deviceChips).not.toContain('cx - boxWidth / 2, y: cy - boxHeight / 2');
+    expect(deviceCards).toContain('const pad = Math.max(0, edgeWidth) / 2;');
   });
 });
 

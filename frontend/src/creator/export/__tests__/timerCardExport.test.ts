@@ -597,3 +597,77 @@ describe('the marketplace stickers are drawn instead of sent to the other render
     expect(state.texts).not.toContain('£85');
   });
 });
+
+/**
+ * The area a card is allowed to paint in is the card, not the box it was placed in.
+ *
+ * `stickerLayer` authors 6% of the poster, and a story page is 1350 tall, so the box is 81 device pixels.
+ * The countdown the same payload draws is 210 tall — 60 of insets, a 48 point label row, a 6 point gap and
+ * a 96 point readout, every one of them a number `CountdownLayerContent.tsx` and `COUNTDOWN_CARD` publish,
+ * none of them a measured string. The card and the box share a centre, so clipping to the box cut 129
+ * pixels off the card and the label row was the first thing to go. Nothing in a call list shows that,
+ * because the renderer asked for every row to be drawn; only the clip says whether it was allowed to arrive.
+ */
+describe('a card that outgrew the box it was placed in is not cut by that box', () => {
+  const CANVAS_HEIGHT = 1350;                      // `skiaExportHarness.ts:99` -> 1080 x 1350
+  const AUTHORED_HEIGHT = 0.06 * CANVAS_HEIGHT;    // `stickerLayer` authors `height: 0.06`
+  const COUNTDOWN_CARD_HEIGHT = (COUNTDOWN_CARD.paddingY * 2
+    + COUNTDOWN_CARD.labelLineHeight + COUNTDOWN_CARD.labelGap + COUNTDOWN_CARD.timeLineHeight) * UNIT;
+
+  /** The tightest clip the canvas was told to make around a card's rectangle. A sticker layer issues its
+   * own clip; a poster may issue others, and the one that decides whether a card survives is the smallest
+   * one covering it. */
+  function clipAround(what: string, card: { x: number; y: number; width: number; height: number }) {
+    const centre = { x: card.x + card.width / 2, y: card.y + card.height / 2 };
+    const covering = state.clips
+      .filter((c) => centre.x >= c.x && centre.x <= c.x + c.width && centre.y >= c.y && centre.y <= c.y + c.height)
+      .sort((a, b) => a.width * a.height - b.width * b.height);
+    const clip = covering[0];
+    if (!clip) {
+      throw new Error(`${what} was drawn at ${card.width} x ${card.height} outside every area the canvas clipped to `
+        + `(${JSON.stringify(state.clips)})`);
+    }
+    return clip;
+  }
+
+  it('paints the whole countdown card, not the part of it that fits the box it was placed in', async () => {
+    await render([countdown()]);
+    const card = findRRect('the countdown card', (r) => r.fill === COUNTDOWN_INK).rect;
+    // The card is the height its own declared rows add up to, which is what the published frame grows to
+    // as well (`growTo(150, 10 * 2 + 16 + 2 + 32)`): 70 design units, 210 device pixels.
+    expect(card.height).toBe(COUNTDOWN_CARD_HEIGHT);
+    expect(card.height).toBeGreaterThan(AUTHORED_HEIGHT);   // against the 81 px box it was placed in
+    const clip = clipAround('the countdown card', card);
+    // The card has no edge of its own, so the area it may paint in is exactly the card.
+    expect(clip.x).toBe(card.x);
+    expect(clip.y).toBe(card.y);
+    expect(clip.width).toBe(card.width);
+    expect(clip.height).toBe(card.height);
+  });
+
+  it('leaves room for the edge it strokes, so a border is not painted at half thickness', async () => {
+    await render([poll()]);
+    const card = findRRect('the poll card', (r) => r.fill === POLL_INK).rect;
+    const half = VOTE_CARD.borderWidth * UNIT / 2;
+    const clip = clipAround('the poll card', card);
+    // A stroke sits on the boundary of the shape it outlines: half of it is outside. Clipping to the card
+    // alone draws `Stroke.standard` at half its declared width, which is a different edge than the one
+    // `VoteLayerContent` and `pill(..., bordered)` both say the card has.
+    expect(clip.x).toBeCloseTo(card.x - half, 9);
+    expect(clip.y).toBeCloseTo(card.y - half, 9);
+    expect(clip.width).toBeCloseTo(card.width + half * 2, 9);
+    expect(clip.height).toBeCloseTo(card.height + half * 2, 9);
+  });
+
+  it('does not clip a pill to the space it was dropped into', async () => {
+    const tag = stickerLayer('hashtag', 'tag_1', { tag: 'autumnwarehouse', backgroundColor: '#7a1f2b', textColor: '#ffffff' });
+    await render([tag]);
+    const pill = findRRect('the hashtag pill', (r) => r.fill === '#7a1f2b').rect;
+    expect(pill.width).toBeGreaterThan(tag.width * 1080);   // the 80 point floor the component declares
+    const clip = clipAround('the hashtag pill', pill);
+    expect(clip.x).toBe(pill.x);
+    expect(clip.y).toBe(pill.y);
+    expect(clip.width).toBe(pill.width);
+    expect(clip.height).toBe(pill.height);
+  });
+});

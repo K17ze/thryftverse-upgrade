@@ -42,6 +42,27 @@ function colour(payload: CardTextPayload, key: 'backgroundColor' | 'textColor' |
   return typeof value === 'string' && value.length > 0 ? value : fallback;
 }
 
+/**
+ * The area a card paints in. A card is allowed to be larger than the box the author placed it in: a
+ * declared minimum width is a floor, a wrapped prompt is taller than the box it was typed into, and the
+ * published frame grows the raster it hands back for the same reason (`compositionRenderer.ts`, `growTo`).
+ * A clip set to the authored box cuts the card this renderer just grew — and because the card and the box
+ * share a centre, what is cut first is the top and bottom of it, which is where the first and last lines of
+ * a wrapped question are. The clip is therefore the card's own rectangle, widened by half the edge it
+ * strokes so a chrome drawn on its boundary is not painted at half thickness. A rotated layer keeps its
+ * footprint unchanged: the clip is issued in the rotated space, after the rotation, as it always was.
+ * Shared with `stickerChipRenderer.ts`, where the same rule holds for a pill.
+ */
+export function clipCardArea(
+  canvas: SkCanvas,
+  card: { x: number; y: number; width: number; height: number },
+  edgeWidth: number,
+): void {
+  const pad = Math.max(0, edgeWidth) / 2;
+  canvas.clipRect({ x: card.x - pad, y: card.y - pad, width: card.width + pad * 2, height: card.height + pad * 2 },
+    ClipOp.Intersect, true);
+}
+
 type FontProvider = ReturnType<typeof Skia.TypefaceFontProvider.Make>;
 
 /**
@@ -182,7 +203,7 @@ export function drawQuestionLayer(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  clipCardArea(canvas, { x, y, width: cardWidth, height: cardHeight }, QUESTION_CARD.borderWidth * unit);
   canvas.saveLayer(ink);
   try {
     canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight }, rx: QUESTION_CARD.radius * unit, ry: QUESTION_CARD.radius * unit }, fill);
@@ -331,7 +352,7 @@ export function drawVoteLayer(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  clipCardArea(canvas, { x, y, width: cardWidth, height: cardHeight }, VOTE_CARD.borderWidth * unit);
   canvas.saveLayer(ink);
   try {
     const frame = { rect: { x, y, width: cardWidth, height: cardHeight }, rx: VOTE_CARD.radius * unit, ry: VOTE_CARD.radius * unit };
@@ -482,7 +503,8 @@ export function drawCountdownLayer(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  /* This card has no edge to draw, so it needs no pad beyond its own rectangle. */
+  clipCardArea(canvas, { x, y, width: cardWidth, height: cardHeight }, 0);
   canvas.saveLayer(ink);
   try {
     canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
@@ -634,7 +656,7 @@ export function drawQuizLayer(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  clipCardArea(canvas, { x, y, width: cardWidth, height: cardHeight }, QUIZ_CARD.borderWidth * unit);
   canvas.saveLayer(ink);
   try {
     canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
@@ -801,7 +823,7 @@ export function drawEmojiSliderLayer(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  clipCardArea(canvas, { x, y, width: cardWidth, height: cardHeight }, EMOJISLIDER_CARD.borderWidth * unit);
   canvas.saveLayer(ink);
   try {
     outline.setColor(Skia.Color(palette.border));
@@ -938,7 +960,8 @@ export function drawWeatherLayer(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  /* The weather row sits on the media scrim the look overlay uses, with no edge of its own. */
+  clipCardArea(canvas, { x, y, width: cardWidth, height: cardHeight }, 0);
   canvas.saveLayer(ink);
   try {
     canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
@@ -1041,7 +1064,7 @@ export function drawMentionLayer(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  clipCardArea(canvas, { x, y, width: cardWidth, height: cardHeight }, MENTION_CARD.borderWidth * unit);
   canvas.saveLayer(ink);
   try {
     canvas.drawRRect({ rect: { x, y, width: cardWidth, height: cardHeight },
@@ -1172,7 +1195,8 @@ export function drawMusicLayer(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  /* The music row is a scrim, not an outlined card: no edge, no pad. */
+  clipCardArea(canvas, { x, y, width: cardWidth, height: cardHeight }, 0);
   canvas.saveLayer(ink);
   try {
     const frame = { rect: { x, y, width: cardWidth, height: cardHeight },
@@ -1302,7 +1326,7 @@ export function drawLookLayer(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  clipCardArea(canvas, { x, y, width: cardWidth, height: cardHeight }, LOOK_CARD.borderWidth * unit);
   canvas.saveLayer(ink);
   try {
     const frame = { rect: { x, y, width: cardWidth, height: cardHeight },
@@ -1434,7 +1458,9 @@ export function drawProductLayer(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  /* This card is the size of the photo the author placed, so the clip is the card. What it fixes is the
+   * edge: a stroke centred on the boundary was being painted at half thickness by the old clip. */
+  clipCardArea(canvas, { x, y, width: cardWidth, height: cardHeight }, PRODUCT_CARD.borderWidth * unit);
   canvas.saveLayer(ink);
   try {
     if (photo && snapshot) {

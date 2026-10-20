@@ -9,9 +9,10 @@
  * publishes. This file draws them from `stickerChipGeometry.ts` so the saved
  * frame carries the pill the person composed.
  */
-import { Skia, BlendMode, ClipOp, TextAlign,
+import { Skia, BlendMode, TextAlign,
   type SkCanvas, type SkParagraph, type SkTypeface } from '@shopify/react-native-skia';
 import { TEXT_REFERENCE_WIDTH } from './textTypography';
+import { clipCardArea } from './stickerCardRenderer';
 import {
   CHIP_GEOMETRY, HASHTAG_CHIP, LOCATION_CHIP, TIME_CHIP, LINK_CHIP, CHIP_SCRIM,
   hashtagChipText, locationChipText, timeChipText, linkChipText, type ChipTextPayload,
@@ -83,9 +84,10 @@ function paintChip(
   const glyphBox = spec.glyph ? spec.glyphSize * unit : 0;
   const gap = spec.glyph ? spec.gap * unit : 0;
   const lineBox = (CHIP_GEOMETRY.lineHeight / CHIP_GEOMETRY.fontSize) * CHIP_GEOMETRY.fontSize * unit;
-  /* The pill hugs its content the way the composed View does: the layer box is
-   * the space it may occupy, `minWidth` is the floor it will not fall below, and
-   * the box clips whatever does not fit. */
+  /* The pill hugs its content the way the composed View does: the layer box is the space it was placed in,
+   * `minWidth` is the floor it will not fall below, and nothing inside it is cut. The published frame's
+   * `pill(...)` is the same shape drawn to the same measured box, so the clip is the pill's own rectangle
+   * rather than the authored one — the rule `clipCardArea` exists to state. */
   const chipWidth = Math.max(spec.minWidth * unit, boxWidth);
   const chipHeight = Math.max(paddingY * 2 + lineBox, boxHeight);
   const x = cx - chipWidth / 2;
@@ -126,7 +128,7 @@ function paintChip(
 
   canvas.save();
   if (layer.rotation) canvas.rotate(layer.rotation, cx, cy);
-  canvas.clipRect({ x: cx - boxWidth / 2, y: cy - boxHeight / 2, width: boxWidth, height: boxHeight }, ClipOp.Intersect, true);
+  clipCardArea(canvas, { x, y, width: chipWidth, height: chipHeight }, 0);
   canvas.saveLayer(foreground);
   try {
     canvas.drawRRect({ rect: { x, y, width: chipWidth, height: chipHeight }, rx: CHIP_GEOMETRY.radius * unit, ry: CHIP_GEOMETRY.radius * unit }, background);
