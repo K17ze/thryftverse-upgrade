@@ -31,6 +31,7 @@ import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { FontFamily } from '../../theme/fontFamily';
 import { formatFullCount } from '../../utils/numberFormat';
+import { groupedNumber } from '../../utils/currency';
 
 export interface CoOwnDepthLevel {
   price: number;
@@ -191,15 +192,25 @@ export function CoOwnDepthChart({
   // tree, so the whole chart collapses into one announcement covering
   // every real figure: best bid/ask + cumulative depth, mid, last trade.
   // Nothing is fabricated — every value comes from the level arrays.
+  /* Each figure the chart knows about is formatted once, and the same string is used by the labels under
+   * the canvas and by the spoken summary. The canvas is a Skia render with no a11y tree, so the summary is
+   * the only version a screen-reader user gets, and it has to say the numbers the labels show - with the
+   * unit named in the sentence, because nothing spoken carries the chart's axis labels with it. Grouping
+   * follows the reader's language (utils/currency.ts); the printed labels stay unit-free because the chart
+   * around them says what its axis is. */
+  const bestBidText = bestBid != null ? groupedNumber(bestBid) : '';
+  const bestAskText = bestAsk != null ? groupedNumber(bestAsk) : '';
+  const midPriceText = groupedNumber(mid);
+  const lastPriceText = lastPrice != null ? groupedNumber(lastPrice) : '';
   const summaryParts: string[] = [];
   if (bestBid != null && bidDepth != null) {
-    summaryParts.push(`best bid ${bestBid.toFixed(2)} with ${formatDepth(bidDepth)} units`);
+    summaryParts.push(`best bid ${bestBidText} 1ZE with ${formatDepth(bidDepth)} units`);
   }
   if (bestAsk != null && askDepth != null) {
-    summaryParts.push(`best ask ${bestAsk.toFixed(2)} with ${formatDepth(askDepth)} units`);
+    summaryParts.push(`best ask ${bestAskText} 1ZE with ${formatDepth(askDepth)} units`);
   }
-  summaryParts.push(`mid price ${mid.toFixed(2)}`);
-  if (lastPrice != null) summaryParts.push(`last trade ${lastPrice.toFixed(2)}`);
+  summaryParts.push(`mid price ${midPriceText} 1ZE`);
+  if (lastPrice != null) summaryParts.push(`last trade ${lastPriceText} 1ZE`);
   const depthSummary = `Order book depth: ${summaryParts.join(', ')}.`;
 
   return (
@@ -279,13 +290,13 @@ export function CoOwnDepthChart({
         {/* Price labels — numericMeta (13pt semibold tabular) */}
         <View style={styles.labelRow}>
           <Text style={[styles.priceLabel, { color: colors.coownUp, textAlign: 'left' }]}>
-            {!compact && bestBid != null ? bestBid.toFixed(2) : ''}
+            {!compact && bestBid != null ? bestBidText : ''}
           </Text>
           <Text style={[styles.priceLabel, styles.priceLabelMid, { color: colors.textPrimary, textAlign: 'center' }]}>
-            {mid.toFixed(2)}
+            {midPriceText}
           </Text>
           <Text style={[styles.priceLabel, { color: colors.coownDown, textAlign: 'right' }]}>
-            {!compact && bestAsk != null ? bestAsk.toFixed(2) : ''}
+            {!compact && bestAsk != null ? bestAskText : ''}
           </Text>
         </View>
         {/* Size labels — body (14pt regular tabular) */}

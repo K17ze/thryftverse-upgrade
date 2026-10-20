@@ -15,6 +15,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { DEPTH_COLORS } from '../../constants/colors';
+import { groupedNumber } from '../../utils/currency';
 
 export interface CoOwnDepthPreviewProps {
   /** Units the order would consume. */
@@ -95,7 +96,7 @@ export function CoOwnDepthPreview({
       </View>
       <Text style={[styles.caption, { color: colors.textMuted }]}>
         consumes {consumePct}% of ±2% depth
-        {midPrice > 0 && ` · mid ${midPrice.toFixed(2)}`}
+        {midPrice > 0 && ` · mid ${groupedNumber(midPrice)}`}
       </Text>
     </View>
   );

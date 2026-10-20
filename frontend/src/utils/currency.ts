@@ -29,6 +29,39 @@ function grouped(value: number, fractionDigits: number, locale: string): string 
   }).format(value);
 }
 
+/**
+ * A number in the reader's own grouping, for surfaces where the unit is written somewhere else.
+ *
+ * formatCoOwnIze and formatAuctionIze put the unit in the string because the surface has nowhere else
+ * to put it. A trading ladder is the opposite case: the order book's column header already reads
+ * "Price · 1ZE", a depth chart's price labels sit under a chart whose axis says what the numbers are,
+ * and an accessibility sentence names the unit itself. Those surfaces need the digits only - grouped,
+ * with the reader's own decimal separator, at the precision the surface quotes to - and adding a second
+ * unit into the text would put "1ZE" on every row of a ladder that already says what its rows are.
+ *
+ * eBay's shipped money API is shaped the same way: every method on `com.ebay.mobile.currency.CurrencyFormatter`
+ * (7 methods, verified against com.ebay.mobile/base.apk through REA) takes `java.util.Locale` as a required
+ * argument - `formatDisplay(CurrencyAmount, java.util.Locale, boolean, boolean)`,
+ * `formatUserInput(EbayCurrency, java.util.Locale, Number, boolean)` and the matching
+ * `parseUserInput(EbayCurrency, java.util.Locale, String)` - and Coinbase's display path is
+ * `dr.a.b(long, Currency, Locale targetLocale)`, which builds
+ * `NumberFormat.getCurrencyInstance(targetLocale)` and sets the symbol with `currency.getSymbol(targetLocale)`.
+ * In both, the reader's locale is an argument the caller supplies, and the formatting itself lives in one
+ * place the views use. `toFixed` is the other shape: dot-decimal and ungrouped whatever language the
+ * reader is reading in.
+ *
+ * This decides no national currency convention. Money that belongs to a country goes through
+ * formatFiatAmount, which takes its locale and its decimals from CURRENCIES.
+ */
+export function groupedNumber(
+  value: number,
+  fractionDigits: number = 2,
+  locale: string = readerLocale(),
+): string {
+  if (!Number.isFinite(value)) return '—';
+  return grouped(value, fractionDigits, locale);
+}
+
 export type { SupportedCurrencyCode };
 
 export type CurrencyDisplayMode = 'ize' | 'fiat' | 'both';

@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatUsd } from '../utils/currency';
+import { formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, groupedNumber, formatUsd } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
@@ -174,5 +174,68 @@ describe('money that is going back is written the way the currency writes negati
     // financial table needs: digits that hold their columns as amounts change.
     expect(feeSchedule.match(/fontVariant: \['tabular-nums'\]/g)).toBeTruthy();
     expect(distributions.match(/fontVariant: \['tabular-nums'\]/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('a quote in a trading ladder is grouped the way its reader reads numbers', () => {
+  const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+  const book = read('../components/coown/CoOwnOrderBook.tsx');
+  const depthChart = read('../components/coown/CoOwnDepthChart.tsx');
+  const depthPreview = read('../components/coown/CoOwnDepthPreview.tsx');
+
+  /* The order book, the depth chart and the depth caption all printed their prices with a fixed dot
+   * decimal, which is what a wire payload wants and what a reader does not: 1,234.50 in English,
+   * 1.234,50 in Deutsch, and the same ungrouped 1234.50 in both.
+   *
+   * The reference shape is unambiguous here. Every method on eBay's shipped money API takes the reader's
+   * locale as a required argument - formatDisplay(CurrencyAmount, java.util.Locale, boolean, boolean),
+   * formatUserInput(EbayCurrency, java.util.Locale, Number, boolean) and parseUserInput(EbayCurrency,
+   * java.util.Locale, String), 7 methods on com.ebay.mobile.currency.CurrencyFormatter read out of
+   * com.ebay.mobile/base.apk through REA (evidence file .flagship/w142/rea-ebay-currencyformatter-
+   * interface.json) - and Coinbase's display path dr.a.b(long, Currency, Locale targetLocale) builds
+   * NumberFormat.getCurrencyInstance(targetLocale) and sets the symbol through currency.getSymbol(targetLocale).
+   * Formatting lives in one place and the locale is handed to it. That is also how this app already
+   * formats counts of units on the very same order-book rows, through formatFullCount.
+   */
+  it('groups a quote in the locale it is asked for, without a unit inside the digits', () => {
+    expect(groupedNumber(1234.5, 2, 'en')).toBe('1,234.50');
+    expect(groupedNumber(1234.5, 2, 'de')).toBe('1.234,50');
+    expect(groupedNumber(1234567.891, 2, 'en')).toBe('1,234,567.89');
+    expect(groupedNumber(0.5, 2, 'en')).toBe('0.50');
+    // The unit is deliberately not part of the number: the ladder names it in the column header, and a
+    // unit inside every row would say 1ZE twice. Surfaces that have nowhere else to put it - an auction
+    // price, a balance line - already have formatCoOwnIze and formatAuctionIze for that.
+    expect(groupedNumber(1234.5, 2, 'en')).not.toContain('1ZE');
+    expect(formatCoOwnIze(1234.5)).toContain('1ZE');
+    expect(groupedNumber(Number.NaN)).toBe('—');
+    expect(groupedNumber(Number.POSITIVE_INFINITY)).toBe('—');
+  });
+
+  it('each quote in the ladder is formatted once and spoken as it is drawn', () => {
+    for (const src of [book, depthChart, depthPreview]) {
+      expect(src).toContain("import { groupedNumber } from '../../utils/currency'");
+    }
+    // No price on these three surfaces is written with a fixed dot decimal any more.
+    expect(book).not.toMatch(/(level\.price|bestBid|bestAsk|spread|lastPrice)\.toFixed\(/);
+    expect(depthChart).not.toMatch(/(bestBid|bestAsk|mid|lastPrice)\.toFixed\(/);
+    expect(depthPreview).not.toMatch(/midPrice\.toFixed\(/);
+    // One string per figure, feeding both the drawn text and the accessibility sentence: the numbers a
+    // screen reader hears are the numbers on the screen. The level row builds its price once and uses it
+    // in the row, in the stacked row and in the label that describes the row.
+    expect(book.match(/levelPriceText/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(book).toContain('levelPriceText} 1ZE');
+    expect(depthChart.match(/bestBidText/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(depthChart.match(/bestAskText/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(depthChart.match(/midPriceText/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(depthChart).toContain('best bid ${bestBidText} 1ZE');
+    // A spoken ladder has no column header, so speech names the unit; a drawn ladder does have one, so
+    // the rows do not repeat it. Both halves of that are checked, because either one alone is a defect.
+    expect(book).toContain('Price · 1ZE');
+    expect(book).not.toContain('levelPriceText} 1ZE 1ZE');
+    expect(book).toContain('1ZE, ');
+    // The units in the same sentence were ungrouped while the units on the row were grouped.
+    expect(book).toContain('${formatFullCount(level.size)} units');
+    expect(book).toContain('${formatFullCount(cumulative)} cumulative units');
+    expect(book).not.toMatch(/\$\{level\.size\} units/);
   });
 });

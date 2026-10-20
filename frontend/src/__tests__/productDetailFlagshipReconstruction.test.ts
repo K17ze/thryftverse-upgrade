@@ -299,7 +299,8 @@ describe('product-detail-flagship-reconstruction: Auction terminal dock', () => 
 // limit, and in a money surface a price truncated at 200 % font scale is a
 // missing number. CoOwnOrderBook now renders the price with no line limit
 // and repeats the exact figure in the row's accessibility label
-// (coown/CoOwnOrderBook.tsx:384-395), so the invariant asserted here is
+// (coown/CoOwnOrderBook.tsx, the LevelRow `levelPriceText` used by both the
+// row and its label), so the invariant asserted here is
 // "no clamping of any kind, and the number is spoken".
 describe('product-detail-flagship-reconstruction: Co-Own order book typography', () => {
   const src = readComponent('coown/CoOwnOrderBook.tsx');
@@ -310,7 +311,11 @@ describe('product-detail-flagship-reconstruction: Co-Own order book typography',
   });
 
   it('the exact price is carried in the row accessibility label', () => {
-    expect(src).toContain("level.price.toFixed(2)} 1ZE");
+    // The invariant is unchanged: the row speaks the exact figure it draws. It is now the same string in
+    // both places (one formatted value per level, grouped in the reader's digit grouping), so the pinned
+    // expression is the shared one rather than a per-surface call to a fixed-dot-decimal formatter.
+    expect(src).toContain('levelPriceText} 1ZE');
+    expect(src).toContain('const levelPriceText = groupedNumber(level.price, 2)');
   });
 
   it('does not use adjustsFontSizeToFit (stable typography)', () => {

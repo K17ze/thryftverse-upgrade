@@ -20,6 +20,7 @@ import { Control, ExchangeLayout, FontFamily, Radius, Space } from '../../theme/
 import { TypographyV2 } from '../../theme/typography.v2';
 import { buildDepthRows } from '../../utils/orderBookDepth';
 import { formatFullCount } from '../../utils/numberFormat';
+import { groupedNumber } from '../../utils/currency';
 
 /**
  * Order-book row height = the canonical 44pt touch target — levels are
@@ -394,7 +395,17 @@ const BookLevelRow = React.memo(function BookLevelRow({
   // Per Design.md: use coownUp/coownDown for financial truth (bid=up/buy,
   // ask=down/sell), not generic success/danger.
   const priceColor = side === 'bid' ? colors.coownUp : colors.coownDown;
-  const levelA11y = `${side === 'bid' ? 'Bid' : 'Ask'} ${level.price.toFixed(2)} 1ZE, ${level.size} units, ${cumulative} cumulative units${isYourLevel ? `, ${yourLevelA11y ?? 'includes your resting order'}` : ''}`;
+  /* One string for this level's price, used by the row and by what the row says out loud. The ladder's
+   * column header already reads "Price · 1ZE", so the number carries the reader's grouping and nothing
+   * else; the spoken label names the unit itself, because a screen reader has no column header. The
+   * units in that sentence are grouped the same way the drawn units are - the row rendered grouped counts
+   * while announcing them ungrouped, which is the same disagreement in a smaller form. Grouping follows
+   * the reader's language (utils/currency.ts), which is how eBay's shipped money API is shaped: every
+   * method on `com.ebay.mobile.currency.CurrencyFormatter` takes `java.util.Locale` as an argument
+   * (verified against com.ebay.mobile/base.apk through REA). `toFixed` produced a dot-decimal, ungrouped
+   * quote for every reader, in every language this app ships. */
+  const levelPriceText = groupedNumber(level.price, 2);
+  const levelA11y = `${side === 'bid' ? 'Bid' : 'Ask'} ${levelPriceText} 1ZE, ${formatFullCount(level.size)} units, ${formatFullCount(cumulative)} cumulative units${isYourLevel ? `, ${yourLevelA11y ?? 'includes your resting order'}` : ''}`;
 
   const depthBar = (
     <View
@@ -437,7 +448,7 @@ const BookLevelRow = React.memo(function BookLevelRow({
             {/* Exact price on its own line — no numberOfLines clamp, so a
                 long quote wraps instead of clipping at 200% text. */}
             <Text style={[styles.levelPriceStacked, { color: priceColor }]}>
-              {level.price.toFixed(2)}
+              {levelPriceText}
             </Text>
             <Text style={[styles.levelStackedMeta, { color: colors.textSecondary }]}>
               {`${formatFullCount(level.size)} units · ${formatFullCount(cumulative)} total`}
@@ -470,7 +481,7 @@ const BookLevelRow = React.memo(function BookLevelRow({
         <Text
           style={[styles.levelPrice, { color: priceColor }]}
         >
-          {level.price.toFixed(2)}
+          {levelPriceText}
         </Text>
         <Text
           style={[styles.levelSize, { color: colors.textPrimary }]}
@@ -609,14 +620,24 @@ function SpreadRow({
     : lastSide === 'sell' ? colors.coownDown
     : colors.textSecondary;
 
+  /* One string per figure, so the band's drawn numbers and its spoken label are the same numbers.
+   * The band is the one place in the book that quotes a magnitude rather than a level, and it carries no
+   * column header of its own, so the spoken form names the unit - which is what the level rows already
+   * do, and what the band's own speech left out before. `—` for an absent quote is the shape this
+   * component already draws, and utils/currency.ts returns it for a value that is not a number. */
+  const bestBidText = bestBid != null ? groupedNumber(bestBid) : '—';
+  const bestAskText = bestAsk != null ? groupedNumber(bestAsk) : '—';
+  const spreadText = spread != null ? groupedNumber(spread) : '—';
+  const lastPriceText = lastPrice != null ? groupedNumber(lastPrice) : '';
+
   return (
     <View
       style={[styles.spreadRow, { borderColor: colors.border, backgroundColor: bandColor }]}
       accessibilityRole="text"
       accessibilityLabel={
-        `Best bid ${bestBid != null ? bestBid.toFixed(2) : 'none'}, best ask ${bestAsk != null ? bestAsk.toFixed(2) : 'none'}` +
-        (spread != null ? `, spread ${spread.toFixed(2)}${spreadBps != null ? `, ${spreadBps.toFixed(0)} basis points` : ''}` : '') +
-        (lastPrice != null ? `, last trade ${lastPrice.toFixed(2)}${lastSide ? `, ${lastSide}-side` : ''}${lastAgeSeconds != null ? `, ${formatAge(lastAgeSeconds)}` : ''}` : '')
+        `Best bid ${bestBid != null ? `${bestBidText} 1ZE` : 'none'}, best ask ${bestAsk != null ? `${bestAskText} 1ZE` : 'none'}` +
+        (spread != null ? `, spread ${spreadText} 1ZE${spreadBps != null ? `, ${spreadBps.toFixed(0)} basis points` : ''}` : '') +
+        (lastPrice != null ? `, last trade ${lastPriceText} 1ZE${lastSide ? `, ${lastSide}-side` : ''}${lastAgeSeconds != null ? `, ${formatAge(lastAgeSeconds)}` : ''}` : '')
       }
     >
       {/* Bid half — continues the bid depth-bar axis (bars grow from
@@ -624,7 +645,7 @@ function SpreadRow({
       <View style={[styles.spreadSide, bestBid != null && { backgroundColor: colors.coownUpSubtle }]}>
         <Text style={[styles.spreadSideLabel, { color: colors.textMuted }]}>Bid</Text>
         <Text style={[styles.spreadSideValue, { color: bestBid != null ? colors.coownUp : colors.textMuted }]}>
-          {bestBid != null ? bestBid.toFixed(2) : '—'}
+          {bestBidText}
         </Text>
       </View>
 
@@ -633,14 +654,14 @@ function SpreadRow({
         <Text style={[styles.spreadCenterMeta, { color: colors.textMuted }]}>
           Spread{' '}
           <Text style={[styles.spreadCenterValue, { color: colors.textSecondary }]}>
-            {spread != null ? spread.toFixed(2) : '—'}
+            {spreadText}
             {spreadBps != null ? ` · ${spreadBps.toFixed(0)}bps` : ''}
           </Text>
         </Text>
         {lastPrice != null && (
           <Text style={[styles.spreadCenterMeta, { color: colors.textMuted }]}>
             Last{' '}
-            <Text style={{ color: lastColor }}>{lastPrice.toFixed(2)}</Text>
+            <Text style={{ color: lastColor }}>{lastPriceText}</Text>
             {lastAgeSeconds != null ? ` · ${formatAge(lastAgeSeconds)}` : ''}
           </Text>
         )}
@@ -651,7 +672,7 @@ function SpreadRow({
       <View style={[styles.spreadSide, styles.spreadSideRight, bestAsk != null && { backgroundColor: colors.coownDownSubtle }]}>
         <Text style={[styles.spreadSideLabel, { color: colors.textMuted }]}>Ask</Text>
         <Text style={[styles.spreadSideValue, { color: bestAsk != null ? colors.coownDown : colors.textMuted }]}>
-          {bestAsk != null ? bestAsk.toFixed(2) : '—'}
+          {bestAskText}
         </Text>
       </View>
     </View>

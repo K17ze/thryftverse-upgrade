@@ -445,7 +445,10 @@ describe('CoOwnOrderBook — responsive financial layout', () => {
       bids: [makeBookLevel(123456.78, 1234567)],
       asks: [makeBookLevel(123457.12, 9)],
     });
-    expect(hasText(renderer, '123456.78')).toBe(true);
+    // The row's price is grouped exactly the way the units on the same row are grouped (the next
+    // assertion already demanded that): an exact figure with its reader's digit grouping, never a
+    // truncated one.
+    expect(hasText(renderer, '123,456.78')).toBe(true);
     expect(hasText(renderer, '1,234,567 units · 1,234,567 total')).toBe(true);
   });
 
