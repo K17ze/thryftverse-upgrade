@@ -27,6 +27,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { renderAuthoredText } from './creatorTextRenderer.js';
 import { fitStickerText, stickerTextWidth, type StickerTextFace } from './stickerTextMetrics.js';
+import { compositeStickerText, type StickerTextRun } from './stickerTextRaster.js';
 import { findCreatorEmojiArtwork } from './creatorEmojiArtwork.js';
 import { renderDrawingLayer } from './drawingRenderer.js';
 import { svgSolidColor } from './svgSolidColor.js';
@@ -1802,6 +1803,7 @@ export function buildStickerLayerSvg(
   canvasWidth: number,
   canvasHeight: number,
   listingPhoto?: Buffer | null,
+  textRuns?: StickerTextRun[],
 ): Buffer | null {
   const layerW = Math.max(1, Math.round(layer.width * canvasWidth * layer.scale));
   const layerH = Math.max(1, Math.round(layer.height * canvasHeight * layer.scale));
@@ -1828,6 +1830,45 @@ export function buildStickerLayerSvg(
     markup += stickerText(groupX + iconW, centerY(fontSize), fontSize, color, label);
     return markup;
   };
+  /**
+   * A line of sticker text, in whichever form the caller asked for it.
+   *
+   * With no `textRuns` this is `stickerText` unchanged: markup, drawn by the frame's own
+   * rasteriser in whatever family the host resolves. With `textRuns` the markup is left out of
+   * the SVG and the line is handed over as a run for `stickerTextRaster.ts` to typeset with the
+   * face the document is authored in and composite over the chrome. The run carries the region
+   * the card reserved for the line, recovered from the same baseline the markup path would have
+   * used - `centerY` and `baseline` both place it at the line box's centre plus 0.35 of the size
+   * - so the two forms put the words on the same line by construction. `maxWidth` and `lineBox`
+   * are the region: the width the geometry leaves this line and the height the card gives it.
+   */
+  const emitText = (
+    x: number,
+    baselineY: number,
+    size: number,
+    fill: string,
+    content: string,
+    region: { maxWidth: number; lineBox: number },
+    opts?: { anchor?: 'middle'; opacity?: number; weight?: number },
+  ): string => {
+    if (!textRuns) return stickerText(x, baselineY, size, fill, content, opts);
+    textRuns.push({
+      text: content,
+      face: STICKER_TEXT_FACE,
+      color: fill,
+      sizePx: size,
+      x,
+      align: opts?.anchor === 'middle' ? 'center' : 'left',
+      maxWidth: region.maxWidth,
+      lineBoxCentreY: baselineY - size * 0.35,
+      lineBoxHeight: region.lineBox,
+      opacity: opts?.opacity,
+    });
+    return '';
+  };
+  /** The width the card's own geometry gives a line of these words in the document's face. */
+  const roomFor = (content: string, size: number): number =>
+    stickerTextWidthOr(content, size) + 0.5;
 
   let content = '';
   switch (layer.type) {
@@ -2269,7 +2310,13 @@ export function buildStickerLayerSvg(
          * meta's 12. Both lines are cut short the way `numberOfLines: 1` cuts them:
          * whole words inside the width the strip leaves, one ellipsis where a line ends
          * early - the same cut the canvas and the exported file make, now measured
-         * against the font the document is authored in instead of guessed. */
+         * against the font the document is authored in instead of guessed.
+         *
+         * The words are also *set* in that face here: each line is handed to
+         * `stickerTextRaster.ts` as a run and composited onto this chrome, because a `<text>`
+         * element in an SVG reaches only the fonts the deployment has installed - a bundled
+         * `@font-face` and a family that resolves to nothing rasterise identically. What stays
+         * vector is the chrome: the photo, the strip, the badge. */
         const coverClip = `<clipPath id="photo"><rect width="${layerW}" height="${layerH}"` +
           ` rx="${pillRx.toFixed(2)}"/></clipPath>`;
         const image = `<image x="0" y="0" width="${layerW}" height="${layerH}"` +
@@ -2281,11 +2328,11 @@ export function buildStickerLayerSvg(
         const stripY = layerH - stripH;
         const strip = `<rect x="0" y="${stripY.toFixed(2)}" width="${layerW}" height="${stripH.toFixed(2)}"` +
           ` fill="rgba(0,0,0,0.55)"/>`;
-        const lines = stickerText(pad, baseline(stripY + pad, labelLine, labelSize), labelSize, STICKER_SCRIM_TEXT,
-          fitStickerText(title, STICKER_TEXT_FACE, labelSize, innerW))
+        const lines = emitText(pad, baseline(stripY + pad, labelLine, labelSize), labelSize, STICKER_SCRIM_TEXT,
+          fitStickerText(title, STICKER_TEXT_FACE, labelSize, innerW), { maxWidth: innerW, lineBox: labelLine })
           + (priceText
-            ? stickerText(pad, baseline(stripY + pad + labelLine + lineGap, labelLine, labelSize), labelSize, isDeleted ? STICKER_SCRIM_TEXT_TERTIARY : priceInk,
-              fitStickerText(priceText, STICKER_TEXT_FACE, labelSize, innerW))
+            ? emitText(pad, baseline(stripY + pad + labelLine + lineGap, labelLine, labelSize), labelSize, isDeleted ? STICKER_SCRIM_TEXT_TERTIARY : priceInk,
+              fitStickerText(priceText, STICKER_TEXT_FACE, labelSize, innerW), { maxWidth: innerW, lineBox: labelLine })
             : '');
         const badge = isSold
           ? (() => {
@@ -2301,7 +2348,8 @@ export function buildStickerLayerSvg(
             const by = inset;
             return `<rect x="${bx.toFixed(2)}" y="${by.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"` +
               ` rx="${(4 * u).toFixed(2)}" fill="${STICKER_DANGER}"/>` +
-              stickerText(bx + padX, baseline(by + padY, labelLine, labelSize), labelSize, STICKER_SCRIM_TEXT, 'SOLD', { weight: 500 });
+              emitText(bx + padX, baseline(by + padY, labelLine, labelSize), labelSize, STICKER_SCRIM_TEXT, 'SOLD',
+                { maxWidth: w - padX * 2, lineBox: labelLine }, { weight: 500 });
           })()
           : '';
         content = `${coverClip}<g clip-path="url(#photo)">${image}${strip}${lines}${badge}</g>`;
@@ -2310,18 +2358,24 @@ export function buildStickerLayerSvg(
         const dotR = 3.5 * u;
         const dotD = dotR * 2;
         const gap = 8 * u;
-        const labelW = approxTextWidth(hotspot, labelSize);
+        /* The capsule is laid out around its words, so its words have to be measured in the face
+         * they are set in: at the constant the dot and the price sat a little off the line the
+         * author sees. */
+        const labelW = roomFor(hotspot, labelSize);
         /* A sold hotspot shows nothing where the photo and the pill show SOLD:
          * `:69` gates this shape's price on `!isSold`, unlike the strip at
          * `:43` and the block at `:89`, which both replace the amount. */
         const showPrice = Boolean(priceText) && !isSold;
-        const priceW = showPrice ? approxTextWidth(priceText, labelSize) + gap : 0;
+        const priceRoom = showPrice ? roomFor(priceText, labelSize) : 0;
+        const priceW = priceRoom > 0 ? priceRoom + gap : 0;
         const groupW = dotD + gap + labelW + priceW;
         const gx = layerW / 2 - groupW / 2;
         content = pill(STICKER_SURFACE, layerH / 2) +
           `<circle cx="${(gx + dotR).toFixed(2)}" cy="${layerH / 2}" r="${dotR.toFixed(2)}" fill="${STICKER_TEXT}" stroke="${STICKER_BRAND}" stroke-width="${strokeW.toFixed(2)}"/>` +
-          stickerText(gx + dotD + gap, baseline(layerH / 2 - labelLine / 2, labelLine, labelSize), labelSize, STICKER_TEXT, hotspot, { weight: 500 }) +
-          (showPrice ? stickerText(gx + dotD + gap + labelW + gap, baseline(layerH / 2 - labelLine / 2, labelLine, labelSize), labelSize, priceInk, priceText) : '');
+          emitText(gx + dotD + gap, baseline(layerH / 2 - labelLine / 2, labelLine, labelSize), labelSize, STICKER_TEXT, hotspot,
+            { maxWidth: labelW, lineBox: labelLine }, { weight: 500 }) +
+          (showPrice ? emitText(gx + dotD + gap + labelW + gap, baseline(layerH / 2 - labelLine / 2, labelLine, labelSize), labelSize, priceInk, priceText,
+            { maxWidth: priceRoom, lineBox: labelLine }) : '');
       } else {
         /* The pill is two blocks, not one row: `:85-93` puts the bag glyph and
          * the title in an `overlayRow` - centred items, 4 units apart - and the
@@ -2334,15 +2388,19 @@ export function buildStickerLayerSvg(
          * family with body's while keeping the label's 12. */
         const iconSize = 12 * u;                   // IconGrammar.badge (iconTokens.ts:51)
         const rowGap = 4 * u;                      // `overlayRow` gap = Space.xs (layerContentShared.ts:51)
-        const rowW = iconSize + rowGap + approxTextWidth(title, labelSize);
-        const priceW = priceText ? approxTextWidth(priceText, priceSize) : 0;
+        const titleRoom = roomFor(title, labelSize);
+        const rowW = iconSize + rowGap + titleRoom;
+        const priceRoom = priceText ? roomFor(priceText, priceSize) : 0;
+        const priceW = priceRoom;
         const columnH = labelLine + (priceText ? priceLine : 0);
         const columnTop = (layerH - columnH) / 2;
         const rowX = (layerW - rowW) / 2;
         content = pill(STICKER_SURFACE) +
           stickerIcon('bag', rowX + iconSize / 2, columnTop + labelLine / 2, iconSize, STICKER_TEXT) +
-          stickerText(rowX + iconSize + rowGap, baseline(columnTop, labelLine, labelSize), labelSize, STICKER_TEXT, title) +
-          (priceText ? stickerText((layerW - priceW) / 2, baseline(columnTop + labelLine, priceLine, priceSize), priceSize, priceInk, priceText) : '');
+          emitText(rowX + iconSize + rowGap, baseline(columnTop, labelLine, labelSize), labelSize, STICKER_TEXT, title,
+            { maxWidth: titleRoom, lineBox: labelLine }) +
+          (priceText ? emitText((layerW - priceW) / 2, baseline(columnTop + labelLine, priceLine, priceSize), priceSize, priceInk, priceText,
+            { maxWidth: priceRoom, lineBox: priceLine }) : '');
       }
       break;
     }
@@ -2411,6 +2469,23 @@ async function renderOverlayPng(
     return renderAuthoredText(layer, width, height);
   }
   const photo = await fetchListingPhoto(layer, sourceUrls);
+  /* A listing is the one sticker whose words a shopper reads as product information, and it is
+   * the one the frame can set in the face the document carries: the chrome stays vector and each
+   * line is handed to `stickerTextRaster.ts`, typeset with the bundled face against the width the
+   * card reserved, and composited onto it. A face that cannot be read falls back to the markup
+   * path rather than publishing a listing with its price missing. */
+  if (layer.type === 'product') {
+    const runs: StickerTextRun[] = [];
+    const chrome = buildStickerLayerSvg(layer, width, height, photo, runs);
+    if (chrome) {
+      try {
+        return await compositeStickerText(chrome, runs);
+      } catch (error) {
+        logger.warn({ error: String(error), layerId: layer.id, layerType: layer.type },
+          '[compositionRenderer] sticker text could not be typeset — drawing it as markup');
+      }
+    }
+  }
   const svg = buildStickerLayerSvg(layer, width, height, photo);
   return svg ? sharp(svg).png().toBuffer() : null;
 }

@@ -75,6 +75,7 @@ vi.mock('node:fs/promises', () => ({
 
 import { isCompositionNonTrivial, getVideoRenderPath, renderComposition, buildStickerLayerSvg, FILTER_PRESET_MATRICES, interpolateMatrix } from '../lib/media/compositionRenderer.js';
 import { fitStickerText, stickerTextWidth } from '../lib/media/stickerTextMetrics.js';
+import { compositeStickerText, type StickerTextRun } from '../lib/media/stickerTextRaster.js';
 import { fileURLToPath } from 'node:url';
 
 // ---------------------------------------------------------------------------
@@ -1944,6 +1945,80 @@ describe('buildStickerLayerSvg — the listing sticker', () => {
     expect(stripR).toBeLessThan(170);
     expect(stripG).toBeLessThan(40);
     expect(stripB).toBeLessThan(40);
+  });
+
+  describe('a listing sticker sets its words in the face the document carries', () => {
+    /* An SVG `<text>` element reaches a font only through the deployment's font configuration, and
+     * none of the faces this API bundles are in it - a bundled `@font-face` and a family name that
+     * resolves to nothing rasterise identically. A listing's title, its price and its SOLD badge are
+     * the words a shopper reads as product information, drawn until now in whatever the host has
+     * installed. These cases are the drawn form of that claim: the chrome is asked for without its
+     * text, the runs come back typed with the regions the card reserved, and the composited pixels
+     * have to put their ink where those regions are. */
+    const photoLayer = () => stickerLayer('product', {
+      ...LISTING,
+      availability: 'active',
+      snapshotImageUrl: 'https://cdn.example.com/listing.jpg',
+    });
+
+    it('hands its words over as runs instead of drawing them into the chrome', async () => {
+      const photo = await flatPhoto();
+      const runs: StickerTextRun[] = [];
+      const chrome = buildStickerLayerSvg(photoLayer(), 360, 450, photo, runs);
+      expect(chrome).not.toBeNull();
+      expect(chrome!.toString('utf8')).not.toContain('<text');
+      // The photo and the strip are still there; only the words moved.
+      expect(chrome!.toString('utf8')).toContain('xlink:href="data:image/png;base64,');
+      expect(chrome!.toString('utf8')).toContain('fill="rgba(0,0,0,0.55)"');
+      expect(runs.length).toBeGreaterThanOrEqual(2);
+      for (const run of runs) {
+        expect(run.maxWidth).toBeGreaterThan(0);
+        expect(run.lineBoxHeight).toBeGreaterThan(run.sizePx);
+        // A region the card allocated cannot extend past the sticker it is drawn on.
+        expect(run.x + run.maxWidth).toBeLessThanOrEqual(180);
+      }
+    });
+
+    it('draws those words inside the regions the card reserved for them', async () => {
+      const photo = await flatPhoto();
+      const runs: StickerTextRun[] = [];
+      const chrome = buildStickerLayerSvg(photoLayer(), 360, 450, photo, runs);
+      expect(chrome).not.toBeNull();
+      const composed = await compositeStickerText(chrome!, runs);
+      const meta = await sharp(composed).metadata();
+      // Setting words onto a sticker cannot make the sticker bigger.
+      expect(meta.width).toBe(180);
+      expect(meta.height).toBe(135);
+
+      const { data, info } = await sharp(composed).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const luminanceAt = (x: number, y: number): number => {
+        const i = (y * info.width + x) * info.channels;
+        return (data[i] + data[i + 1] + data[i + 2]) / 3;
+      };
+      /* This fixture is a flat red photo under a 55% black strip, so every light pixel in the
+       * result is an inked glyph. The boxes are the runs' own regions - the x the card gave the
+       * line, the width it left it, and the line box it was centred on - widened by a pixel for
+       * antialiasing. Nothing here is a coordinate this test invented. */
+      const regions = runs.map((run) => ({
+        left: Math.floor(run.align === 'center' ? run.x - run.maxWidth / 2 : run.x) - 1,
+        right: Math.ceil(run.align === 'center' ? run.x + run.maxWidth / 2 : run.x + run.maxWidth) + 1,
+        top: Math.floor(run.lineBoxCentreY - run.lineBoxHeight / 2) - 1,
+        bottom: Math.ceil(run.lineBoxCentreY + run.lineBoxHeight / 2) + 1,
+      }));
+      let inked = 0;
+      const stray: { x: number; y: number }[] = [];
+      for (let y = 0; y < info.height; y += 1) {
+        for (let x = 0; x < info.width; x += 1) {
+          if (luminanceAt(x, y) < 150) continue;
+          inked += 1;
+          if (!regions.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) {
+            stray.push({ x, y });
+          }
+        }
+      }
+      expect(inked).toBeGreaterThan(40);
+      expect(stray).toEqual([]);
+    });
   });
 });
 
