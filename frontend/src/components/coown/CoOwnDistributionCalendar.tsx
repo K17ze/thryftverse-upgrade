@@ -18,6 +18,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { formatBusinessDate } from '../../utils/dateFormat';
+import { formatFiatAmount } from '../../utils/currency';
 
 export interface CoOwnDistributionCalendarEntry {
   id: string;
@@ -54,11 +55,19 @@ const STATUS_CONFIG: Record<StatusKey, { label: string; tone: 'muted' | 'warning
   reversed: { label: 'Reversed', tone: 'danger' },
 };
 
-function formatGbp(value: number): string {
-  return `£${value.toLocaleString('en-GB', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+/* Distribution money — what a holder is paid, and what the pool paid out — is written by
+ * `utils/currency.ts`'s `formatFiatAmount`, the one place in this app that takes a currency's symbol,
+ * locale and decimals from `CURRENCIES`. The local formatter this component used before put the pound
+ * sign in a template literal in front of a number format with the locale named directly in it, so it could
+ * not produce the shape sterling actually uses for money that is going back: a reversed distribution read
+ * as `£-42.00`. Depop's
+ * shipped formatter handles exactly that case deliberately - `com.depop.ymf.a` reads
+ * `decimalFormat.getNegativePrefix()` and sets it to `getMinusSign() + currency.getSymbol()` with an empty
+ * negative suffix (evidence ev_21400e9f0b5797f3943a1f8d7b831dbb434d9196e6a33397caddcd8ac5e420c6) - and the
+ * `reversed` status in this very component's own status table is money going back. The dates on this
+ * surface stay civil calendar dates, exactly as the note below says; only the money moved. */
+function formatDistributionMoney(value: number): string {
+  return formatFiatAmount(value, 'GBP');
 }
 
 // Business-date contract: distribution record/ex/payable dates (and the
@@ -141,10 +150,10 @@ export function CoOwnDistributionCalendar({
 
         const a11yParts = [
           formatDate(entry.date),
-          `${formatGbp(entry.perUnitGbp)} per unit`,
-          `pool ${formatGbp(entry.totalPoolGbp)}`,
+          `${formatDistributionMoney(entry.perUnitGbp)} per unit`,
+          `pool ${formatDistributionMoney(entry.totalPoolGbp)}`,
           cfg.label,
-          projectedGbp != null ? `you ${formatGbp(projectedGbp)}` : '',
+          projectedGbp != null ? `you ${formatDistributionMoney(projectedGbp)}` : '',
           ...dateDetailParts,
         ].filter(Boolean);
 
@@ -178,17 +187,17 @@ export function CoOwnDistributionCalendar({
 
             <View style={styles.amountCol}>
               <Text style={[styles.perUnit, { color: colors.textPrimary }]} numberOfLines={1}>
-                {formatGbp(entry.perUnitGbp)}
+                {formatDistributionMoney(entry.perUnitGbp)}
                 <Text style={[styles.perUnitSuffix, { color: colors.textMuted }]}> /unit</Text>
               </Text>
               {showProjection && projectedGbp != null && (
                 <Text style={[styles.projection, { color: colors.coownUp }]} numberOfLines={1}>
-                  You: ~{formatGbp(projectedGbp)}
+                  You: ~{formatDistributionMoney(projectedGbp)}
                 </Text>
               )}
               {showActualPerUnit && (
                 <Text style={[styles.projection, { color: colors.textMuted }]} numberOfLines={1}>
-                  Pool {formatGbp(entry.totalPoolGbp)}
+                  Pool {formatDistributionMoney(entry.totalPoolGbp)}
                 </Text>
               )}
             </View>

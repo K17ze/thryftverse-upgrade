@@ -10,6 +10,8 @@
  * which is dot-decimal and ungrouped for every reader on every language the app ships.
  */
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatUsd } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
@@ -126,5 +128,51 @@ describe('the money a seller is paid is written by the currency table, not by a 
     expect(formatLedgerMoney(undefined)).toBe('—');
     expect(formatLedgerMoney(Number.NaN)).toBe('—');
     expect(formatLedgerMoney(-1234.5)).toBe(formatFiatAmount(-1234.5, 'GBP'));
+  });
+});
+
+describe('money that is going back is written the way the currency writes negative money', () => {
+  const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+  const feeSchedule = read('../components/coown/CoOwnFeeSchedule.tsx');
+  const distributions = read('../components/coown/CoOwnDistributionCalendar.tsx');
+
+  /* A hand-built money string can only ever take one shape: symbol, then digits. Depop's shipped
+   * formatter treats the opposite case as worth writing code for - `com.depop.ymf.a(BigDecimal, Currency,
+   * boolean)` reads `decimalFormat.getNegativePrefix()` and, when it isn't already the bare minus sign,
+   * sets it to `decimalFormatSymbols.getMinusSign() + currency.getSymbol()` and clears the negative
+   * suffix (evidence ev_21400e9f0b5797f3943a1f8d7b831dbb434d9196e6a33397caddcd8ac5e420c6), so money
+   * leaving an account reads minus-first, then the currency's symbol, with no symbol trailing it.
+   *
+   * Two portfolio surfaces in Thryftverse were building money by hand - a £ in a template literal around
+   * `toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })` - which produces
+   * `£-1,234.56`, a shape sterling does not use, on a component whose own status table includes
+   * `reversed`: a distribution being paid back to the holder. They now call `formatFiatAmount`, which is
+   * what produces the string below, and which falls back to the currency table's own symbol when a
+   * runtime cannot produce the format at all. The hand-written call had no fallback.
+   */
+  it('writes negative GBP with the sign first, as the currency does', () => {
+    expect(formatFiatAmount(-1234.5, 'GBP')).toBe('-£1,234.50');
+    expect(formatFiatAmount(-1234.5, 'GBP')).not.toContain('£-');
+    // What the hand-built version produced: a symbol in front of a minus, from a template literal.
+    expect(`£${(-1234.5).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`).toBe('£-1,234.50');
+  });
+
+  it('neither portfolio surface composes money for itself any more', () => {
+    for (const src of [feeSchedule, distributions]) {
+      expect(src).toContain("import { formatFiatAmount } from '../../utils/currency'");
+      expect(src).toContain('formatFiatAmount(');
+      expect(src).not.toMatch(/toLocaleString\(/);
+      expect(src).not.toMatch(/['"]£\$\{/);
+      // No fraction-digits or currency-style configuration is left in these files: the decimals belong
+      // to the currency, and the currency's conventions are decided in one place. (The business-date
+      // helper these files use does name a locale, and that is correct - a civil date is not money.)
+      expect(src).not.toMatch(/minimumFractionDigits|maximumFractionDigits|style: 'currency'/);
+    }
+    expect(feeSchedule).toContain('formatFee(entry.fixedGbp)');
+    expect(distributions).toContain('formatDistributionMoney(');
+    // The money on these surfaces is set in tabular figures, which is what the money line in a
+    // financial table needs: digits that hold their columns as amounts change.
+    expect(feeSchedule.match(/fontVariant: \['tabular-nums'\]/g)).toBeTruthy();
+    expect(distributions.match(/fontVariant: \['tabular-nums'\]/g)?.length).toBeGreaterThanOrEqual(2);
   });
 });

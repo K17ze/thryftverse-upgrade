@@ -15,6 +15,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { formatFiatAmount } from '../../utils/currency';
 
 export interface CoOwnFeeScheduleEntry {
   /** e.g. "Management fee". */
@@ -34,11 +35,21 @@ export interface CoOwnFeeScheduleProps {
   isEmpty?: boolean;
 }
 
-function formatGbp(value: number): string {
-  return `£${value.toLocaleString('en-GB', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+/* A fee is money, so it is written by the one function this app uses to write money
+ * (`utils/currency.ts`'s `formatFiatAmount`, which reads the symbol, the locale and the decimals out of
+ * `CURRENCIES`). This surface used to build the string itself - a pound sign in a template literal around
+ * a number format with the locale named directly in the call - which could only ever produce a positive
+ * shape: the symbol always came first, so a negative fee read as `£-150.00`, which is not how sterling
+ * writes negative money.
+ * Depop's shipped formatter is explicit about that case: `com.depop.ymf.a(BigDecimal, Currency, boolean)`
+ * reads `decimalFormat.getNegativePrefix()` and rewrites it as
+ * `decimalFormatSymbols.getMinusSign() + currency.getSymbol()` with an empty negative suffix, so a refund
+ * reads minus-then-symbol (evidence ev_21400e9f0b5797f3943a1f8d7b831dbb434d9196e6a33397caddcd8ac5e420c6).
+ * `Intl`'s currency style does the same thing, and it is guarded: `formatFiatAmount` falls back to the
+ * currency table's own symbol if the runtime cannot produce the format, where the hand-written call had
+ * no fallback at all. */
+function formatFee(amount: number): string {
+  return formatFiatAmount(amount, 'GBP');
 }
 
 function formatRate(value: number): string {
@@ -49,7 +60,7 @@ function formatRate(value: number): string {
 
 function buildAmount(entry: CoOwnFeeScheduleEntry): string | null {
   if (entry.ratePct != null) return formatRate(entry.ratePct);
-  if (entry.fixedGbp != null) return formatGbp(entry.fixedGbp);
+  if (entry.fixedGbp != null) return formatFee(entry.fixedGbp);
   return null;
 }
 
