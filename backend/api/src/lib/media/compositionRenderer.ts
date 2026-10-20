@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { renderAuthoredText } from './creatorTextRenderer.js';
+import { fitStickerText, stickerTextWidth, type StickerTextFace } from './stickerTextMetrics.js';
 import { findCreatorEmojiArtwork } from './creatorEmojiArtwork.js';
 import { renderDrawingLayer } from './drawingRenderer.js';
 import { svgSolidColor } from './svgSolidColor.js';
@@ -1467,21 +1468,46 @@ function stickerEmojiArtwork(emoji: string, x: number, centerY: number, size: nu
     `<svg x="${x.toFixed(2)}" y="${(centerY - height / 2).toFixed(2)}" width="${width.toFixed(2)}" height="${height.toFixed(2)}" `);
 }
 
-/** Rough latin glyph advance for centring sticker text groups. */
+/**
+ * The face every measured width here is reserved against. A sticker's labels are set in
+ * `overlayLabel`, which is Inter Medium 500 (`layerContentShared.ts` via `TypographyV2.meta`),
+ * and the API does not bundle 500 - `RESOLVABLE_FACES` carries 400, 600 and 700 - so 400 is
+ * the closest bundled face, and the advances it publishes sit inside the range the bundled
+ * SemiBold and Bold actually render at. `stickerTextMetrics.ts` records which way that errs: a
+ * shaped line kerns tighter than the sum of its advances, so the frame reserves a little more
+ * room than the face needs and cuts a long line early rather than drawing over the region.
+ */
+const STICKER_TEXT_FACE: StickerTextFace = 'Inter_400Regular';
+
+/**
+ * Rough latin glyph advance for centring sticker text groups.
+ *
+ * A constant, not a measurement. Measured against the bundled Inter, it over-allocates a line of
+ * lowercase words by more than a tenth of the width the renderer's own typesetter gives the same
+ * words at the same size, and under-allocates a word set in capitals, which is wider per glyph
+ * than a lowercase one (`stickerTextMetrics.ts`). It stays here for the groups it was written for
+ * - symmetric centring, where a uniform error cancels - and every decision about *whether words
+ * fit* goes through the font instead.
+ */
 function approxTextWidth(s: string, size: number): number {
   return s.length * size * 0.58;
+}
+
+/** The width of a sticker's words in the face the document is authored in, or the constant. */
+function stickerTextWidthOr(s: string, size: number): number {
+  return stickerTextWidth(s, STICKER_TEXT_FACE, size) ?? approxTextWidth(s, size);
 }
 
 /**
  * Paint a sticker's words only inside the part of the sticker its card gave them.
  *
- * This renderer has no font metrics. The advance above is a heuristic that is good
- * enough to centre a group and not good enough to say where a real font's line
- * ends, which is why the canvas and the device export - both of which do measure -
- * cut these lines to one line with an ellipsis and this one cannot pretend to. What
- * it can do is refuse to paint past the region the card allocated. Before that, a
- * track name or a place name of any length drawn by an author ran over the control
- * sitting beside it and out of the sticker, in the published frame alone.
+ * The words themselves are now cut by the font: `fitStickerText` measures the line against the
+ * face the API bundles and, when it does not fit, ends it at a word with the same ellipsis the
+ * canvas and the device export draw. This clip is what remains for the other half of the
+ * difference - the face the deployment resolves the frame's SVG text in is not the one measured,
+ * and it may be wider. Before either existed, a track name or a place name of any length drawn by
+ * an author ran over the control sitting beside it and out of the sticker, in the published frame
+ * alone.
  */
 function clipToRegion(id: string, x: number, width: number, height: number, content: string): string {
   const w = Math.max(1, width);
@@ -2058,18 +2084,27 @@ export function buildStickerLayerSvg(
       const pad = 16 * u;
       const parts: string[] = [pill(bg, pillRx, false)];
       const textX = pad + emojiSize + 8 * u;
+      /* The room the card gives its words: from where the condition glyph ends to the
+       * inset on the far edge. `fitStickerText` cuts to it the way the component's two
+       * `numberOfLines={1}` texts cut - whole words, one ellipsis - and the clip below
+       * stays as the bound, because the face the deployment resolves its text in is not
+       * the one measured here. */
+      const textRoom = layerW - pad - textX;
       // The condition glyph is the same licensed artwork the composer paints and
       // the device composites, centred on the row the way both of them centre it.
       // The text form is only what a glyph outside the catalog falls back to.
       const conditionArtwork = stickerEmojiArtwork(emoji, pad, layerH / 2, emojiSize);
       parts.push(conditionArtwork ?? stickerText(pad, layerH / 2 + emojiSize * 0.35, emojiSize, fg, emoji));
       if (locationName) {
-        parts.push(clipToRegion('weather-text', textX, layerW - pad - textX, layerH,
-          stickerText(textX, layerH / 2 - 2 * u + mainSize * 0.1, mainSize, fg, mainLine)
-          + stickerText(textX, layerH / 2 + subSize * 1.15, subSize, fg, locationName, { opacity: 0.7 })));
+        parts.push(clipToRegion('weather-text', textX, textRoom, layerH,
+          stickerText(textX, layerH / 2 - 2 * u + mainSize * 0.1, mainSize, fg,
+            fitStickerText(mainLine, STICKER_TEXT_FACE, mainSize, textRoom))
+          + stickerText(textX, layerH / 2 + subSize * 1.15, subSize, fg,
+            fitStickerText(locationName, STICKER_TEXT_FACE, subSize, textRoom), { opacity: 0.7 })));
       } else {
-        parts.push(clipToRegion('weather-text', textX, layerW - pad - textX, layerH,
-          stickerText(textX, centerY(mainSize), mainSize, fg, mainLine)));
+        parts.push(clipToRegion('weather-text', textX, textRoom, layerH,
+          stickerText(textX, centerY(mainSize), mainSize, fg,
+            fitStickerText(mainLine, STICKER_TEXT_FACE, mainSize, textRoom))));
       }
       content = parts.join('');
       break;
@@ -2091,10 +2126,15 @@ export function buildStickerLayerSvg(
       const playR = 11 * u;
       const playCx = layerW - pad - playR;
       // The affordance is the card's, so it is where the track's words stop. Its
-      // own edge, not a spacing invented here.
-      parts.push(clipToRegion('music-text', textX, playCx - playR - textX, layerH,
-        stickerText(textX, layerH / 2 - (artist ? 2 * u - nameSize * 0.1 : -nameSize * 0.35), nameSize, STICKER_SCRIM_TEXT, track)
-        + (artist ? stickerText(textX, layerH / 2 + artistSize * 1.1, artistSize, STICKER_SCRIM_TEXT_SECONDARY, artist) : '')));
+      // own edge, not a spacing invented here - and the words stop *short* of it,
+      // cut at a word boundary with the same ellipsis the canvas and the exported
+      // file draw, rather than running through it as an unmeasured line did.
+      const textRoom = playCx - playR - textX;
+      parts.push(clipToRegion('music-text', textX, textRoom, layerH,
+        stickerText(textX, layerH / 2 - (artist ? 2 * u - nameSize * 0.1 : -nameSize * 0.35), nameSize, STICKER_SCRIM_TEXT,
+          fitStickerText(track, STICKER_TEXT_FACE, nameSize, textRoom))
+        + (artist ? stickerText(textX, layerH / 2 + artistSize * 1.1, artistSize, STICKER_SCRIM_TEXT_SECONDARY,
+          fitStickerText(artist, STICKER_TEXT_FACE, artistSize, textRoom)) : '')));
       parts.push(`<circle cx="${playCx.toFixed(2)}" cy="${layerH / 2}" r="${playR.toFixed(2)}" fill="${STICKER_SCRIM_TEXT_TERTIARY}"/>`);
       parts.push(stickerIcon('play', playCx, layerH / 2, 12 * u, STICKER_SCRIM_TEXT));
       content = parts.join('');
@@ -2226,29 +2266,36 @@ export function buildStickerLayerSvg(
          * of padding on both axes, the title, 2 units, and the price or the word
          * that replaces it - the title in the label's own 12/16, the price at
          * the same size because `:43` overrides `overlayAccent`'s 15 back to
-         * meta's 12. Both lines are cut short the way `numberOfLines: 1` cuts
-         * them; SVG has no ellipsis, so what is measured here is the width the
-         * line is given and the words are those the payload carries. */
+         * meta's 12. Both lines are cut short the way `numberOfLines: 1` cuts them:
+         * whole words inside the width the strip leaves, one ellipsis where a line ends
+         * early - the same cut the canvas and the exported file make, now measured
+         * against the font the document is authored in instead of guessed. */
         const coverClip = `<clipPath id="photo"><rect width="${layerW}" height="${layerH}"` +
           ` rx="${pillRx.toFixed(2)}"/></clipPath>`;
         const image = `<image x="0" y="0" width="${layerW}" height="${layerH}"` +
           ` preserveAspectRatio="xMidYMid slice" xlink:href="${imageDataUri(listingPhoto)}"/>`;
         const pad = 4 * u;
         const lineGap = 2 * u;
+        const innerW = layerW - pad * 2;
         const stripH = pad * 2 + labelLine * (priceText ? 2 : 1) + (priceText ? lineGap : 0);
         const stripY = layerH - stripH;
         const strip = `<rect x="0" y="${stripY.toFixed(2)}" width="${layerW}" height="${stripH.toFixed(2)}"` +
           ` fill="rgba(0,0,0,0.55)"/>`;
-        const lines = stickerText(pad, baseline(stripY + pad, labelLine, labelSize), labelSize, STICKER_SCRIM_TEXT, title)
+        const lines = stickerText(pad, baseline(stripY + pad, labelLine, labelSize), labelSize, STICKER_SCRIM_TEXT,
+          fitStickerText(title, STICKER_TEXT_FACE, labelSize, innerW))
           + (priceText
-            ? stickerText(pad, baseline(stripY + pad + labelLine + lineGap, labelLine, labelSize), labelSize, isDeleted ? STICKER_SCRIM_TEXT_TERTIARY : priceInk, priceText)
+            ? stickerText(pad, baseline(stripY + pad + labelLine + lineGap, labelLine, labelSize), labelSize, isDeleted ? STICKER_SCRIM_TEXT_TERTIARY : priceInk,
+              fitStickerText(priceText, STICKER_TEXT_FACE, labelSize, innerW))
             : '');
         const badge = isSold
           ? (() => {
             const inset = 8 * u;                 // `soldBadge` top/right Space.sm (:122-123)
             const padX = 8 * u;                  // paddingX Space.sm (:125)
             const padY = 2 * u;                  // paddingY Space.xxs (:126)
-            const w = approxTextWidth('SOLD', labelSize) + padX * 2;
+            /* The badge is a box drawn around a word, so the word's own advance is
+             * what its width comes from: at the constant the box came out a tenth
+             * wider than the word it carries. */
+            const w = stickerTextWidthOr('SOLD', labelSize) + padX * 2;
             const h = labelLine + padY * 2;
             const bx = layerW - inset - w;
             const by = inset;

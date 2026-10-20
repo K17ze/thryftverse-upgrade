@@ -642,8 +642,9 @@ export function lookCardTexts(payload: CardTextPayload): { caption: string } {
  *   `overlayAccent` - the meta family at `body.size`, 15/20 - in `colors.brand`, in
  *   `colors.dangerText` when sold and `colors.textMuted` when the listing was deleted (`:90`).
  *
- * The published frame draws the second and the third (`compositionRenderer.ts:2148-2172`) and
- * never the first, because it has no image embedding for a sticker. Its price copy
+ * The published frame draws all three: `compositionRenderer.ts` reads the listing's own photo
+ * through a media receipt (`fetchListingPhoto`) and embeds it under the same strip drawn here, so
+ * the photo shape is no longer something only this module and the component know. Its price copy
  * (`:2146`) is `£` with the amount rounded to a whole unit, which is what `productPriceText`
  * below produces: the field is `snapshotPriceGbp` (`layers.ts:258`), and the preview renders
  * the same amount through the reader's own currency (`ProductLayerContent.tsx:15`,

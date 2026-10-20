@@ -74,6 +74,8 @@ vi.mock('node:fs/promises', () => ({
 }));
 
 import { isCompositionNonTrivial, getVideoRenderPath, renderComposition, buildStickerLayerSvg, FILTER_PRESET_MATRICES, interpolateMatrix } from '../lib/media/compositionRenderer.js';
+import { fitStickerText, stickerTextWidth } from '../lib/media/stickerTextMetrics.js';
+import { fileURLToPath } from 'node:url';
 
 // ---------------------------------------------------------------------------
 // Pixel helpers
@@ -1945,38 +1947,98 @@ describe('buildStickerLayerSvg — the listing sticker', () => {
   });
 });
 
+describe('the frame measures its words against the face the API ships', () => {
+  /* The parser in `stickerTextMetrics.ts` reads the advances out of the same TTF the API
+   * bundles and the same renderer typesets published text with. Pango is the judge: set the
+   * words through `sharp`'s text operator with that fontfile and the width it lays out is
+   * the width the frame must believe. If the parser were reading the wrong table, or the
+   * wrong cmap subtable, this is where it would show. */
+  const fontfile = fileURLToPath(new URL('../../assets/creator-fonts/Inter_400Regular.ttf', import.meta.url));
+
+  it('agrees with the rasteriser about how wide a line of words is', async () => {
+    const words = 'Midnight Run';
+    const size = 36;
+    const { info } = await sharp({ text: { text: words, font: 'Inter 36', fontfile, rgba: true } })
+      .png().toBuffer({ resolveWithObject: true });
+    const measured = stickerTextWidth(words, 'Inter_400Regular', size);
+    expect(measured).not.toBeNull();
+    /* The published width is the *shaped* line: the shaper applies the face's own kerning on top
+     * of the advances it publishes, and Inter kerns this string tighter than its raw advances.
+     * So the measurement reserves a little more room than the face needs - it cuts a word early
+     * rather than letting a line overflow the region the card gave it - and it is within the
+     * shaping slack of what the renderer actually lays out. The constant it replaces is not: it is
+     * 14% wider than the same line, with no measurement behind it. */
+    expect(measured!).toBeGreaterThan(info.width);
+    expect(measured! - info.width).toBeLessThanOrEqual(info.width * 0.03);
+    expect(Math.abs(words.length * size * 0.58 - info.width)).toBeGreaterThan(info.width * 0.1);
+  });
+
+  it('prices the words it draws by the face they are set in, not by their length', () => {
+    // Two strings of the same length, drawn at the same size: capitals are wider than
+    // lowercase, which no per-character constant can express.
+    const upper = stickerTextWidth('SOLD', 'Inter_400Regular', 36)!;
+    const lower = stickerTextWidth('sold', 'Inter_400Regular', 36)!;
+    expect(upper).toBeGreaterThan(lower * 1.2);
+  });
+
+  it('cuts a long line to the room a card reserves, at a word boundary, with one ellipsis', () => {
+    const text = 'Bournemouth Beachfront Promenade By The Pier';
+    const cut = fitStickerText(text, 'Inter_400Regular', 36, 360);
+    expect(cut).not.toBe(text);
+    expect(cut.endsWith('…')).toBe(true);
+    expect(cut.startsWith('Bournemouth')).toBe(true);
+    expect(cut).not.toMatch(/\s…$/); // the ellipsis is not hung on a trailing space
+    expect(stickerTextWidth(cut, 'Inter_400Regular', 36)!).toBeLessThanOrEqual(360);
+    expect(fitStickerText('Sunny', 'Inter_400Regular', 36, 360)).toBe('Sunny');
+  });
+});
+
 describe('buildStickerLayerSvg — a card keeps its words inside itself', () => {
-  // The weather card gives its two lines the space between the condition glyph's
-  // advance and the padding that closes the pill; the music card gives its two
-  // lines the space up to the play control's own edge. The frame has no font
-  // metrics, so it cannot say where a real font's line ends - the canvas and the
-  // device export can, and both cut these lines to one line with an ellipsis. What
-  // the frame can say is where the card said the words stop, and hold to it.
+  /* The weather card gives its two lines the space between the condition glyph's
+   * advance and the padding that closes the pill; the music card gives its two lines
+   * the space up to the play control's own edge. Both are now measured against the
+   * face the document is authored in, so a line that does not fit is cut the way the
+   * canvas and the device export cut it - at a word, with the same ellipsis - and the
+   * clip stays as the bound for whatever face the deployment resolves its text in.
+   */
   function regionRight(svg: string, id: string): number {
     const m = new RegExp(`<clipPath id="${id}"><rect x="([\\d.]+)" y="0\\.00" width="([\\d.]+)"`).exec(svg);
     expect(m).not.toBeNull();
     return Number(m![1]) + Number(m![2]);
   }
 
-  it('bounds a long place name by the weather card itself and throws nothing away', () => {
+  it('cuts a long place name to the weather card and says so with an ellipsis', () => {
     const locationName = 'Bournemouth Beachfront Promenade By The Pier';
     const svg = stickerSvg('weather', { temperature: 21, condition: 'Sunny', emoji: '☀️', locationName });
     expect(svg).toContain('<g clip-path="url(#weather-text)">');
     // 16 units of the card's own padding close the pill on a 540-unit card at
     // 3 units per point.
     expect(regionRight(svg, 'weather-text')).toBeLessThanOrEqual(540 - 16 * 3);
-    expect(svg).toContain(locationName);
+    // The line the author typed is longer than the card can hold, and the frame says so
+    // the way the composer does rather than sawing through a letter: the whole string is
+    // gone, the words that fit are kept, and one ellipsis closes the line.
+    expect(svg).not.toContain(locationName);
+    expect(svg).toContain('Bournemouth');
+    expect(svg).toContain('…</text>');
+    // The temperature and the condition still read in full: the short line is untouched.
+    expect(svg).toContain('21° Sunny</text>');
   });
 
-  it('bounds a long track name at the play control instead of drawing through it', () => {
+  it('stops a long track name short of the play control, at a word', () => {
     const trackName = 'An Impossibly Long Track Name To Fit On One Line';
     const svg = stickerSvg('music', { trackName, artistName: 'The Long Way Around' });
     expect(svg).toContain('<g clip-path="url(#music-text)">');
     const control = /<circle cx="([\d.]+)" cy="[\d.]+" r="([\d.]+)"/.exec(svg);
     expect(control).not.toBeNull();
     expect(regionRight(svg, 'music-text')).toBeLessThanOrEqual(Number(control![1]) - Number(control![2]));
-    expect(svg).toContain(trackName);
-    expect(svg).toContain('The Long Way Around');
+    expect(svg).not.toContain(trackName);
+    expect(svg).not.toContain('The Long Way Around');
+    // Both lines are cut, so both close with the ellipsis; neither is dropped. 'Impossibly'
+    // alone is wider than the room left beside the play control, so the card keeps the first
+    // word and says the rest is longer - which is what the composer does with the same words.
+    expect(svg.split('…</text>').length - 1).toBe(2);
+    expect(svg).toContain('>An…</text>');
+    expect(svg).toContain('>The Long…</text>');
   });
 });
  
