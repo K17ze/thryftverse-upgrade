@@ -2136,7 +2136,7 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
     }
 
     async function compositeCard(
-      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag',
+      type: 'weather' | 'music' | 'look' | 'location' | 'hashtag' | 'vote',
       payload: Record<string, unknown>,
       over: Record<string, unknown> = {},
     ) {
@@ -2335,6 +2335,52 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       expect(location.lineBoxCentreY - mainLine.lineBoxCentreY).toBeCloseTo(18, 6);
       expect(mainLine.lineBoxCentreY - 8).toBeGreaterThanOrEqual(0);
       expect(location.lineBoxCentreY + 8).toBeLessThanOrEqual(before.height);
+      const { painted, outside } = paintChanges(before, after, regionsOf(runs));
+      expect(painted).toBeGreaterThan(40);
+      expect(outside).toEqual([]);
+    });
+
+    it('lays a poll out as the poll is composed, with each role set in its own style', async () => {
+      /* `VOTE_CARD` records `VoteLayerContent.tsx:22-45`: an `overlayPill` with a 160 minimum, a
+       * question in the body role at the semibold weight, and option chips that are `flex: 1` capped at
+       * 48% with `Space.sm` between them and a centred last row when the options do not fill one.
+       * The frame sized the card by the authored box, gave the chips the whole width between the
+       * insets, left-aligned a row of one, and drew every word in markup nothing had measured. A
+       * 360-wide canvas makes one design unit one pixel. */
+      const authored = { width: 0.15, height: 0.04 };        // 54 x 9 canvas px: below the floor
+      const options = [
+        { id: 'a', label: 'Tea' },
+        { id: 'b', label: 'Coffee' },
+        { id: 'c', label: 'Irish breakfast with toast and a pot' },
+      ];
+      const { runs, before, after } = await compositeCard('vote', { question: 'Best drop?', options }, authored);
+      expect(before.width).toBe(160);                        // VOTE_CARD.minWidth
+      expect(before.height).toBe(116);                       // insets + title row + two chip rows and their gap
+      expect(after.width).toBe(before.width);
+      const [title, ...chips] = runs;
+      expect(chips.length).toBe(3);
+      // The question is short, so it is drawn whole - in the face and the tracking its role carries.
+      expect(title.text).toBe('Best drop?');
+      expect(title.face).toBe('Inter_600SemiBold');         // VOTE_CARD.titleFace
+      expect(title.letterSpacingPx).toBeCloseTo(-0.2, 6);   // body
+      for (const chip of chips) {
+        expect(chip.letterSpacingPx).toBeCloseTo(0.1, 6);   // caption: the options are another role
+        // No Medium 500 face is bundled, so the labels are measured and drawn in the regular face.
+        expect(chip.face).toBe('Inter_400Regular');
+        // Each chip's words are given the chip's own width less the insets the chip pads them with.
+        expect(chip.maxWidth).toBeCloseTo(36, 6);
+        expect(chip.x).toBeGreaterThanOrEqual(24);
+      }
+      // A row that is not full is centred inside the card's insets, not left-aligned with the row above.
+      const lone = chips[2];
+      expect(lone.x).toBeGreaterThan(chips[0].x);
+      // The room the lone chip's words are given sits centred in the card, within the slack of the
+      // measurement that centres the words inside that room. Left-aligned it is 37 units off centre.
+      expect(Math.abs((lone.x + lone.maxWidth / 2) - before.width / 2)).toBeLessThan(1);
+      // One option longer than its chip leaves room is cut, the way the component's Text cuts it.
+      expect(lone.text).not.toBe(options[2].label);
+      expect(lone.text.endsWith('…')).toBe(true);
+      expect(lone.x + lone.maxWidth).toBeLessThanOrEqual(before.width - 24);
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));
       expect(painted).toBeGreaterThan(40);
       expect(outside).toEqual([]);

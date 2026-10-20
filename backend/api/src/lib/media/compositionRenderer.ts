@@ -1492,6 +1492,34 @@ const STICKER_TEXT_FACE: StickerTextFace = 'Inter_400Regular';
 const STICKER_META_TEXT_TRACKING = 0.15;
 
 /**
+ * The tracking the *caption* role carries: `typography.v2.ts` publishes caption as 12 on a 16 line box
+ * in the regular face with `letterSpacing: 0.1`. `VOTE_CARD.optionSize` / `optionLineHeight`
+ * (`stickerCardGeometry.ts:164-165`) take a poll's option labels from that style, so a poll's options
+ * are set at 0.1 - the same card sets its question in another role with another value, and the
+ * document names both.
+ */
+const STICKER_CAPTION_TEXT_TRACKING = 0.1;
+
+/**
+ * The tracking the *body* role carries: `typography.v2.ts` body sets `letterSpacing: -0.2`.
+ * `VOTE_CARD.titleSize` / `titleLineHeight` (`:161-162`) take a poll's question from `body` at the
+ * semibold family (`layerContentShared.ts:63-67`), so the question is set at -0.2 in the 600 face.
+ */
+const STICKER_BODY_TEXT_TRACKING = -0.2;
+
+/**
+ * The face a run is drawn in for the weight the style it is set in asks for. Only 400, 600 and 700
+ * are bundled (`stickerTextMetrics.ts` reads the catalog the app ships), so a role that asks for
+ * Medium 500 is measured and drawn in the regular face - the substitution every other card in this
+ * switch already makes - and never in a face the frame cannot load.
+ */
+const STICKER_WEIGHT_FACES: Record<number, StickerTextFace> = {
+  400: STICKER_TEXT_FACE,
+  600: 'Inter_600SemiBold',
+  700: 'Inter_700Bold',
+};
+
+/**
  * The sticker layers whose words the frame can set in the face the document carries. A listing is
  * the one whose words a shopper reads as product information; the weather, music and look cards
  * carry a place name, a track title and a caption an author typed; the chips carry a tag, a place,
@@ -1535,8 +1563,13 @@ function approxTextWidth(s: string, size: number): number {
 }
 
 /** The width of a sticker's words in the face the document is authored in, or the constant. */
-function stickerTextWidthOr(s: string, size: number, letterSpacingPx = 0): number {
-  return stickerTextWidth(s, STICKER_TEXT_FACE, size, letterSpacingPx) ?? approxTextWidth(s, size);
+function stickerTextWidthOr(
+  s: string,
+  size: number,
+  letterSpacingPx = 0,
+  face: StickerTextFace = STICKER_TEXT_FACE,
+): number {
+  return stickerTextWidth(s, face, size, letterSpacingPx) ?? approxTextWidth(s, size);
 }
 
 /**
@@ -1930,7 +1963,7 @@ export function buildStickerLayerSvg(
     if (!textRuns) return stickerText(x, baselineY, size, fill, content, { ...opts, spacing });
     textRuns.push({
       text: content,
-      face: STICKER_TEXT_FACE,
+      face: STICKER_WEIGHT_FACES[opts?.weight ?? 400] ?? STICKER_TEXT_FACE,
       color: fill,
       sizePx: size,
       x,
@@ -1948,15 +1981,27 @@ export function buildStickerLayerSvg(
    * included: the label is drawn with `STICKER_META_TEXT_TRACKING`, so reserving the untracked width
    * would leave the last glyphs outside the region the card reserved.
    */
-  const roomFor = (content: string, size: number): number =>
-    stickerTextWidthOr(content, size, STICKER_META_TEXT_TRACKING * u) + 0.5;
+  const roomFor = (
+    content: string,
+    size: number,
+    spacing = STICKER_META_TEXT_TRACKING * u,
+    face: StickerTextFace = STICKER_TEXT_FACE,
+  ): number =>
+    stickerTextWidthOr(content, size, spacing, face) + 0.5;
   /**
    * The words to draw in a room the card measured, cut at the same width the drawn line will occupy
-   * - the face the document carries and the tracking that style adds, which is what every line this
-   * switch draws is set in. A role set in another style names its own tracking at its own call.
+   * - the face the document carries and the tracking that style adds. A role set in another style -
+   * a poll's question in the body role, its options in the caption one - names its own face and
+   * tracking at its own call, and the room it is given is measured in the same pair.
    */
-  const fitLabel = (content: string, size: number, maxWidth: number): string =>
-    fitStickerText(content, STICKER_TEXT_FACE, size, maxWidth, STICKER_META_TEXT_TRACKING * u);
+  const fitLabel = (
+    content: string,
+    size: number,
+    maxWidth: number,
+    spacing = STICKER_META_TEXT_TRACKING * u,
+    face: StickerTextFace = STICKER_TEXT_FACE,
+  ): string =>
+    fitStickerText(content, face, size, maxWidth, spacing);
   /**
    * Grow the drawn box to the floors this kind of sticker declares. The anchor does not move: the
    * compositor centres whatever the render produced on the point the author placed the layer at, as
@@ -1981,19 +2026,42 @@ export function buildStickerLayerSvg(
     case 'vote': {
       const question = str(p['question'], 'Vote');
       const options = parseStickerOptions(p['options']);
-      const pad = 8 * u;
-      const gap = 8 * u;
-      const titleSize = 14 * u;
-      const optSize = 12 * u;
+      /* The poll, taken from `VOTE_CARD`, which records `VoteLayerContent.tsx:22-45` and the shared
+       * overlay styles it composes: an `overlayPill` with a 160 minimum, a question in the body role
+       * at the semibold weight, a timer badge on its own insets beside it, and option chips that are
+       * `flex: 1` capped at 48% with `Space.sm` between them - which is why two and only two fit in a
+       * row whatever the document carries. `stickerCardRenderer.ts:258-374` lays the same document out
+       * from the same fields, and this case disagreed with it in four places: chips a little wider than
+       * the cap that bounds them, a last row that was not full left-aligned where
+       * `justifyContent: 'center'` centres it, an option label nothing had measured, so a long one ran
+       * out of the chip it was drawn in, and a badge whose width came from a character count instead of
+       * from the words it carries. */
+      const titleSize = 14 * u;                    // VOTE_CARD.titleSize -> TypographyV2.body.size
+      const optSize = 12 * u;                      // VOTE_CARD.optionSize -> TypographyV2.caption.size
+      const titleTrack = STICKER_BODY_TEXT_TRACKING * u;    // body: -0.2
+      const optTrack = STICKER_CAPTION_TEXT_TRACKING * u;   // caption: 0.1
+      const titleFace: StickerTextFace = 'Inter_600SemiBold';   // VOTE_CARD.titleFace
+      const pad = 8 * u;                           // VOTE_CARD.paddingX / paddingY
+      const gap = 8 * u;                           // VOTE_CARD.gap -> Space.sm
+      const titleLine = 20 * u;                    // VOTE_CARD.titleLineHeight -> body.lineHeight
+      const optLine = 16 * u;                      // VOTE_CARD.optionLineHeight -> caption.lineHeight
+      const optPadX = 16 * u;                      // VOTE_CARD.optionPaddingX -> Space.md
+      const optPadV = 8 * u;                       // VOTE_CARD.optionPaddingY -> Space.sm
+      const badgeH = (2 * 2 + 16) * u;             // timerPaddingY * 2 + timerLabelLineHeight
+      const badgeInset = (8 + 12 + 2) * u;         // timerPaddingX + timerGlyphSize + timerGap
       const parts: string[] = [pill(svgSolidColor(p['backgroundColor'], STICKER_SURFACE))];
 
-      // Optional timer badge — the canvas pins it to the right of the
-      // question inside the same row (VoteLayerContent).
+      const baseline = (lineTop: number, lineBox: number, size: number): number =>
+        lineTop + lineBox / 2 + size * 0.35;
+
+      // The badge is measured before the question is laid out, because the two are centred as one
+      // row inside the card - which is what `VoteLayerContent.tsx:29-37` does. Its label is the meta
+      // style the badge composes from, in the face that style's override names.
       const timerMs = num(p['timerMs'], 0);
       const timerLabel = timerMs > 0 ? formatTimerLabel(timerMs) : '';
-      const badgeH = 20 * u;
-      const badgeW = timerLabel ? approxTextWidth(timerLabel, optSize) + 24 * u : 0;
-      const titleH = Math.max(titleSize * 1.45, timerLabel ? badgeH : 0);
+      const timerRoom = timerLabel ? Math.max(1, roomFor(timerLabel, optSize)) : 0;
+      const badgeW = timerLabel ? badgeInset + timerRoom : 0;
+      const titleH = Math.max(titleLine, badgeH);
 
       // Result bars only when the payload actually carries vote counts.
       const votes = Array.isArray(p['votes'])
@@ -2002,30 +2070,47 @@ export function buildStickerLayerSvg(
       const hasResults = votes !== null && votes.length >= options.length && votes.some((v) => v > 0);
       const total = hasResults ? votes.slice(0, options.length).reduce((a, b) => a + b, 0) : 0;
 
-      // The canvas wraps options at max-width 48% → two pills per row.
-      const cols = Math.min(Math.max(options.length, 1), 2);
+      const cols = Math.min(Math.max(options.length, 1), 2);   // VOTE_CARD.maxOptionsPerRow
       const rows = Math.ceil(options.length / cols);
-      const optPadV = 8 * u;
-      const optPadH = 16 * u;
+      /* The card's floor first, in the units the card declares its parts in: its insets around the
+       * title row and the option grid. `stickerCardRenderer.ts:300-301` builds the same expression from
+       * the same fields; this frame adds the 9 units its own result bars need inside a chip. */
+      const optionDesign = 8 * 2 + 16 + (hasResults ? 9 : 0);   // optionPaddingY*2 + optionLineHeight
+      growTo(160, 8 * 2 + 20
+        + (options.length > 0 ? 8 + rows * optionDesign + Math.max(0, rows - 1) * 8 : 0));
+
+      const contentW = Math.max(1, layerW - pad * 2);
+      /* `optionMaxFraction` is the component's `maxWidth: '48%'` (`layerContentShared.ts:86`): the cap
+       * binds before the column split does, so two chips get 48% each and a lone option gets a 48%
+       * chip rather than the whole width of the card. */
+      const optW = Math.min(0.48 * contentW, (contentW - gap * (cols - 1)) / cols);
+      const optH = optionDesign * u;
       const barH = 5 * u;
-      const optH = optPadV * 2 + optSize * 1.35 + (hasResults ? barH + 4 * u : 0);
-      const optW = (layerW - pad * 2 - gap * (cols - 1)) / cols;
+      const barGap = 4 * u;
       const gridH = rows * optH + Math.max(0, rows - 1) * gap;
       const contentH = titleH + (options.length > 0 ? gap + gridH : 0);
       let y = Math.max(0, (layerH - contentH) / 2);
 
       // Question row (title + optional timer badge, centred as a group).
       const rowCy = y + titleH / 2;
+      const titleRoom = timerLabel ? Math.max(1, contentW - gap - badgeW) : contentW;
+      const titleText = fitLabel(question, titleSize, titleRoom, titleTrack, titleFace);
+      const titleW = Math.min(titleRoom, Math.max(roomFor(titleText, titleSize, titleTrack, titleFace), 1));
       if (timerLabel) {
-        const titleW = approxTextWidth(question, titleSize);
         const groupX = layerW / 2 - (titleW + gap + badgeW) / 2;
-        parts.push(stickerText(groupX, rowCy + titleSize * 0.35, titleSize, STICKER_TEXT, question, { weight: 600 }));
+        parts.push(emitText(groupX, baseline(rowCy - titleLine / 2, titleLine, titleSize), titleSize,
+          STICKER_TEXT, titleText, { maxWidth: titleRoom, lineBox: titleLine },
+          { weight: 600, spacing: titleTrack }));
         const bx = groupX + titleW + gap;
-        parts.push(`<rect x="${bx.toFixed(2)}" y="${(rowCy - badgeH / 2).toFixed(2)}" width="${badgeW.toFixed(2)}" height="${badgeH.toFixed(2)}" rx="${pillRx.toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
-        parts.push(stickerIcon('timer', bx + 10 * u, rowCy, 12 * u, STICKER_TEXT));
-        parts.push(stickerText(bx + 18 * u, rowCy + optSize * 0.35, optSize, STICKER_TEXT, timerLabel, { weight: 500 }));
+        parts.push(`<rect x="${bx.toFixed(2)}" y="${(rowCy - badgeH / 2).toFixed(2)}" width="${badgeW.toFixed(2)}" height="${badgeH.toFixed(2)}" rx="${(8 * u).toFixed(2)}" fill="${STICKER_SURFACE_ALT}"/>`);
+        parts.push(stickerIcon('timer', bx + (8 + 6) * u, rowCy, 12 * u, STICKER_TEXT));
+        parts.push(emitText(bx + badgeInset, baseline(rowCy - optLine / 2, optLine, optSize), optSize,
+          STICKER_TEXT, timerLabel, { maxWidth: timerRoom, lineBox: optLine }, { weight: 500 }));
       } else {
-        parts.push(stickerText(layerW / 2, rowCy + titleSize * 0.35, titleSize, STICKER_TEXT, question, { anchor: 'middle', weight: 600 }));
+        const groupX = (layerW - titleW) / 2;
+        parts.push(emitText(groupX, baseline(rowCy - titleLine / 2, titleLine, titleSize), titleSize,
+          STICKER_TEXT, titleText, { maxWidth: titleRoom, lineBox: titleLine },
+          { weight: 600, spacing: titleTrack }));
       }
       y += titleH + gap;
 
@@ -2034,22 +2119,34 @@ export function buildStickerLayerSvg(
       options.forEach((opt, i) => {
         const col = i % cols;
         const row = Math.floor(i / cols);
-        const px = pad + col * (optW + gap);
+        const inThisRow = Math.min(cols, options.length - row * cols);
+        const rowW = inThisRow * optW + Math.max(0, inThisRow - 1) * gap;
+        /* A row that is not full is centred inside the card's insets, because that is what
+         * `justifyContent: 'center'` on the wrapping row does (`stickerCardRenderer.ts:360-364`). */
+        const px = (inThisRow === cols ? pad : pad + (contentW - rowW) / 2) + col * (optW + gap);
         const py = y + row * (optH + gap);
         parts.push(`<rect x="${px.toFixed(2)}" y="${py.toFixed(2)}" width="${optW.toFixed(2)}" height="${optH.toFixed(2)}" rx="${pillRx.toFixed(2)}" fill="${STICKER_SURFACE_ALT}" stroke="${STICKER_BORDER}" stroke-width="${strokeW.toFixed(2)}"/>`);
+        const labelRoom = Math.max(1, optW - optPadX * 2);
+        const label = fitLabel(opt.label, optSize, labelRoom, optTrack);
+        const labelW = Math.min(labelRoom, Math.max(roomFor(label, optSize, optTrack), 1));
+        const labelX = px + optPadX + (labelRoom - labelW) / 2;
+        const labelTop = py + optPadV
+          + (optH - optPadV * 2 - (hasResults ? barH + barGap : 0) - optLine) / 2;
         if (hasResults) {
           const frac = total > 0 ? clamp(votes[i] ?? 0, 0, total) / total : 0;
-          const labelY = py + optPadV + optSize * 0.9;
-          parts.push(stickerText(px + optPadH, labelY, optSize, STICKER_TEXT, opt.label, { weight: 500 }));
-          parts.push(stickerText(px + optW - optPadH, labelY, optSize, STICKER_TEXT_SECONDARY, `${Math.round(frac * 100)}%`, { anchor: 'end' }));
+          parts.push(emitText(labelX, baseline(labelTop, optLine, optSize), optSize, STICKER_TEXT, label,
+            { maxWidth: labelRoom, lineBox: optLine }, { weight: 500, spacing: optTrack }));
+          parts.push(stickerText(px + optW - optPadX, baseline(labelTop, optLine, optSize), optSize,
+            STICKER_TEXT_SECONDARY, `${Math.round(frac * 100)}%`, { anchor: 'end' }));
           const barY = py + optH - optPadV - barH;
-          const barW = optW - optPadH * 2;
-          parts.push(`<rect x="${(px + optPadH).toFixed(2)}" y="${barY.toFixed(2)}" width="${barW.toFixed(2)}" height="${barH.toFixed(2)}" rx="${(barH / 2).toFixed(2)}" fill="${STICKER_SURFACE}"/>`);
+          const barW = optW - optPadX * 2;
+          parts.push(`<rect x="${(px + optPadX).toFixed(2)}" y="${barY.toFixed(2)}" width="${barW.toFixed(2)}" height="${barH.toFixed(2)}" rx="${(barH / 2).toFixed(2)}" fill="${STICKER_SURFACE}"/>`);
           if (frac > 0) {
-            parts.push(`<rect x="${(px + optPadH).toFixed(2)}" y="${barY.toFixed(2)}" width="${Math.max(barH, barW * frac).toFixed(2)}" height="${barH.toFixed(2)}" rx="${(barH / 2).toFixed(2)}" fill="${STICKER_BRAND}"/>`);
+            parts.push(`<rect x="${(px + optPadX).toFixed(2)}" y="${barY.toFixed(2)}" width="${Math.max(barH, barW * frac).toFixed(2)}" height="${barH.toFixed(2)}" rx="${(barH / 2).toFixed(2)}" fill="${STICKER_BRAND}"/>`);
           }
         } else {
-          parts.push(stickerText(px + optW / 2, py + optH / 2 + optSize * 0.35, optSize, STICKER_TEXT, opt.label, { anchor: 'middle', weight: 500 }));
+          parts.push(emitText(labelX, baseline(labelTop, optLine, optSize), optSize, STICKER_TEXT, label,
+            { maxWidth: labelRoom, lineBox: optLine }, { weight: 500, spacing: optTrack }));
         }
       });
       content = parts.join('');
