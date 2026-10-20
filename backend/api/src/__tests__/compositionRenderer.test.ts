@@ -2138,9 +2138,10 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
     async function compositeCard(
       type: 'weather' | 'music' | 'look' | 'location' | 'hashtag',
       payload: Record<string, unknown>,
+      over: Record<string, unknown> = {},
     ) {
       const runs: StickerTextRun[] = [];
-      const chrome = buildStickerLayerSvg(stickerLayer(type, payload), 360, 450, null, runs);
+      const chrome = buildStickerLayerSvg(stickerLayer(type, payload, over), 360, 450, null, runs);
       expect(chrome).not.toBeNull();
       const composed = await compositeStickerText(chrome!, runs);
       const before = await rawFrame(chrome!);
@@ -2271,6 +2272,38 @@ describe('buildStickerLayerSvg — a card keeps its words inside itself', () => 
       expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 12);
       const { painted, outside } = paintChanges(before, after, regionsOf(runs));
       expect(painted).toBeGreaterThan(40);
+      expect(outside).toEqual([]);
+    });
+
+    it('draws a chip no smaller than the insets and the line box it carries', async () => {
+      /* `HASHTAG_CHIP.minWidth: 80` is `HashtagLayerContent.tsx:19`, and the pill's height is
+       * `CHIP_GEOMETRY.paddingY` twice around the meta line box. `stickerChipRenderer.ts:89-90` applies
+       * both floors to the box the document names; the frame has to apply the same pair, or it
+       * publishes a chip smaller than the one the person placed, with the tag running past its edge.
+       * A 360-wide canvas makes one design unit one pixel. */
+      const authored = { width: 0.15, height: 0.02 };   // 54 x 9 canvas px: below both floors
+      const { runs, before, after } = await compositeCard('hashtag', { tag: 'denim' }, authored);
+      expect(before.width).toBe(80);
+      expect(before.height).toBe(32);
+      const ground = (x: number, y: number): number[] => {
+        const offset = (y * before.width + x) * before.channels;
+        return [before.data[offset], before.data[offset + 1], before.data[offset + 2]];
+      };
+      // A point past the box the document names carries the chip's own ground: the pill really is the
+      // width the frame was drawn at, which is the only way the words can be centred in it.
+      const [red, green, blue] = ground(70, 16);
+      expect(red).toBeGreaterThan(190);
+      expect(green).toBeGreaterThan(140);
+      expect(blue).toBeGreaterThan(80);
+      expect(after.width).toBe(before.width);
+      expect(after.height).toBe(before.height);
+      expect(runs.length).toBe(1);
+      const [run] = runs;
+      // The tag fits the wider chip, so it is drawn whole, inside the chip's own insets.
+      expect(run.text).toBe('#denim');
+      expect(run.x).toBeGreaterThanOrEqual(12);
+      expect(run.x + run.maxWidth).toBeLessThanOrEqual(before.width - 12);
+      const { outside } = paintChanges(before, after, regionsOf(runs));
       expect(outside).toEqual([]);
     });
   });

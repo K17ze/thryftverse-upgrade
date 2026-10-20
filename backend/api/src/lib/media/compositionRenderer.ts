@@ -1505,6 +1505,22 @@ const TYPESET_STICKER_TEXT_TYPES = new Set<string>([
 ]);
 
 /**
+ * The floor each chip is drawn at. `stickerChipGeometry.ts:82-126` records these from the components
+ * themselves - `minWidth: 80` is `HashtagLayerContent.tsx:19`, `100` is `LocationLayerContent.tsx:22`,
+ * `80` is `TimeLayerContent.tsx:28`, `120` is `LinkLayerContent.tsx:18` - and the inset each one pads
+ * its text by. `stickerChipRenderer.ts:89-90` applies both floors to the box the document names. The
+ * frame has to apply the same pair: otherwise the same sticker is published smaller than the composer
+ * drew it, the exported file and the frame disagree about its size, and the words the author typed
+ * spill past the pill they were set in.
+ */
+const CHIP_FLOORS = {
+  hashtag: { minWidth: 80, paddingY: 8 },
+  location: { minWidth: 100, paddingY: 8 },
+  time: { minWidth: 80, paddingY: 8 },
+  link: { minWidth: 120, paddingY: 12 },
+} as const;
+
+/**
  * Rough latin glyph advance for centring sticker text groups.
  *
  * A constant, not a measurement. Measured against the bundled Inter, it over-allocates a line of
@@ -1829,8 +1845,13 @@ export function buildStickerLayerSvg(
   listingPhoto?: Buffer | null,
   textRuns?: StickerTextRun[],
 ): Buffer | null {
-  const layerW = Math.max(1, Math.round(layer.width * canvasWidth * layer.scale));
-  const layerH = Math.max(1, Math.round(layer.height * canvasHeight * layer.scale));
+  // The box this sticker is drawn in. It starts at the box the document names and may only grow:
+  // a chip is never smaller than the insets and the line box its own style needs, nor below the
+  // `minWidth` the component gives it - the same two floors `stickerChipRenderer.ts:89-90` applies.
+  // The chrome, the regions and the centring below are all laid out in these two numbers, so growing
+  // them here grows the sticker and the room its words are given together.
+  let layerW = Math.max(1, Math.round(layer.width * canvasWidth * layer.scale));
+  let layerH = Math.max(1, Math.round(layer.height * canvasHeight * layer.scale));
   const p = layer.payload;
   // Both opacity fields apply: the canvas paints `payload.opacity` inside
   // the content view on top of the layer container's `layer.opacity`, and
@@ -1936,6 +1957,15 @@ export function buildStickerLayerSvg(
    */
   const fitLabel = (content: string, size: number, maxWidth: number): string =>
     fitStickerText(content, STICKER_TEXT_FACE, size, maxWidth, STICKER_META_TEXT_TRACKING * u);
+  /**
+   * Grow the drawn box to the floors this kind of sticker declares. The anchor does not move: the
+   * compositor centres whatever the render produced on the point the author placed the layer at, as
+   * `stickerChipRenderer.ts:91-92` does for the exported file.
+   */
+  const growTo = (minWidth: number, minHeight: number): void => {
+    layerW = Math.max(Math.round(minWidth * u), layerW);
+    layerH = Math.max(Math.round(minHeight * u), layerH);
+  };
 
   let content = '';
   switch (layer.type) {
@@ -2140,17 +2170,23 @@ export function buildStickerLayerSvg(
       const bg = svgSolidColor(p['backgroundColor'], STICKER_BRONZE);
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       const fs = 12 * u;
+      const lineBox = 16;                        // meta.lineHeight, the box this chip's words are drawn in
+      // The pill is not drawn smaller than the insets and the line `LinkLayerContent` gives it, which
+      // is the floor `LINK_CHIP` records and `stickerChipRenderer.ts` applies to the same document.
+      growTo(CHIP_FLOORS.link.minWidth, CHIP_FLOORS.link.paddingY * 2 + lineBox);
       content = pill(bg, pillRx, false) +
         // LINK_CHIP: `Space.md` insets, the metadata glyph, and `LinkLayerContent`'s own words.
-        centeredRow('link', 16 * u, cta, fs, fg, 8 * u, 16 * u, 16 * u);
+        centeredRow('link', 16 * u, cta, fs, fg, 8 * u, 16 * u, lineBox * u);
       break;
     }
     case 'location': {
       const place = str(p['placeName'], 'Location');
       const fs = 12 * u;
+      const lineBox = 16;
+      growTo(CHIP_FLOORS.location.minWidth, CHIP_FLOORS.location.paddingY * 2 + lineBox);
       content = pill(STICKER_SCRIM, pillRx, false) +
         // LOCATION_CHIP: `Space.md` insets on the published scrim, a pin, and the place named.
-        centeredRow('pin', 16 * u, place, fs, STICKER_SCRIM_TEXT, 8 * u, 12 * u, 16 * u);
+        centeredRow('pin', 16 * u, place, fs, STICKER_SCRIM_TEXT, 8 * u, 12 * u, lineBox * u);
       break;
     }
     case 'hashtag': {
@@ -2158,9 +2194,11 @@ export function buildStickerLayerSvg(
       const bg = svgSolidColor(p['backgroundColor'], STICKER_BRONZE);
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_TEXT));
       const fs = 12 * u;
+      const lineBox = 16;
+      growTo(CHIP_FLOORS.hashtag.minWidth, CHIP_FLOORS.hashtag.paddingY * 2 + lineBox);
       content = pill(bg, pillRx, false) +
         // HASHTAG_CHIP is a tag and nothing else: no glyph, so the whole row is the tag.
-        centeredRow(null, 0, tag, fs, fg, 0, 12 * u, 16 * u);
+        centeredRow(null, 0, tag, fs, fg, 0, 12 * u, lineBox * u);
       break;
     }
     case 'time': {
@@ -2170,9 +2208,11 @@ export function buildStickerLayerSvg(
       const fg = svgSolidColor(p['textColor'], defaultInkOn(bg, STICKER_SCRIM_TEXT));
       const fs = 12 * u;
       const timeStr = formatTimeSticker(str(p['displayTime'], ''), str(p['format'], 'time'));
+      const lineBox = 16;
+      growTo(CHIP_FLOORS.time.minWidth, CHIP_FLOORS.time.paddingY * 2 + lineBox);
       content = pill(bg, pillRx, false) +
         // TIME_CHIP: `Space.md` insets, the metadata glyph, and the time as the sticker formats it.
-        centeredRow('clock', 16 * u, timeStr, fs, fg, 8 * u, 12 * u, 16 * u);
+        centeredRow('clock', 16 * u, timeStr, fs, fg, 8 * u, 12 * u, lineBox * u);
       break;
     }
     case 'weather': {
@@ -2615,8 +2655,14 @@ async function compositeEntryForLayer(
   canvasHeight: number,
 ): Promise<CompositeLayer> {
   let input = png;
-  let boundsW = layer.width * canvasWidth * layer.scale;
-  let boundsH = layer.height * canvasHeight * layer.scale;
+  /* The box a layer occupies is the box it was drawn at. A chip or a card is never drawn smaller than
+   * its own insets and line box demand - `buildStickerLayerSvg` grows the authored box to those
+   * floors - so the bounds come from the raster the render produced, not from the box the document
+   * names. That is the reading the rotation case has always used, and what keeps a grown sticker on
+   * the point the author placed it at instead of shifting it by half the difference. */
+  const drawn = await sharp(input).metadata();
+  let boundsW = drawn.width ?? layer.width * canvasWidth * layer.scale;
+  let boundsH = drawn.height ?? layer.height * canvasHeight * layer.scale;
   if (layer.rotation % 360 !== 0) {
     input = await sharp(png)
       .rotate(layer.rotation, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
@@ -2872,8 +2918,12 @@ async function buildStaticOverlayPng(
     try {
       let png = await renderOverlayPng(layer, videoWidth, videoHeight, sourceUrls);
       if (!png) throw new Error(`Required ${layer.type} overlay could not be rendered`);
-      let boundsW = layer.width * videoWidth * layer.scale;
-      let boundsH = layer.height * videoHeight * layer.scale;
+      // The bounds are the raster's own, for the same reason `compositeEntryForLayer` reads them
+      // there: a sticker drawn at the floors its card declares is larger than the box the document
+      // names, and the overlay must stay centred on the point that box was placed at.
+      const drawn = await sharp(png).metadata();
+      let boundsW = drawn.width ?? layer.width * videoWidth * layer.scale;
+      let boundsH = drawn.height ?? layer.height * videoHeight * layer.scale;
       if (layer.rotation % 360 !== 0) {
         // Static rotation: rotate the tight PNG on a transparent field so
         // the authored angle survives export (previously dropped — the
