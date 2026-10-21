@@ -10,6 +10,7 @@ import { AppButton } from '../ui/AppButton';
 import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
 import { formatFiatAmount } from '../../utils/currency';
 import {
+  alertBasisExplanation,
   alertDirectionPhrase,
   alertTargetErrorCopy,
   isAlertTargetAlreadyMet,
@@ -131,7 +132,7 @@ export function CoOwnPriceAlertForm({
               </Text>
             </View>
             <Text style={[priceAlertStyles.priceContextNote, { color: colors.textMuted }]}>
-              Alerts are compared against the last settled trade, or the asset’s reference value while none has settled.
+              {alertBasisExplanation()}
             </Text>
           </View>
 

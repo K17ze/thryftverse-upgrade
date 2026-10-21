@@ -16,7 +16,7 @@ import { formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, gr
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
-import { alertDirectionPhrase, alertTargetErrorCopy, isAlertTargetAlreadyMet, parseAlertTargetPrice } from '../components/coown/priceAlertAuthoring';
+import { alertBasisExplanation, alertBasisNote, alertDeleteCopy, alertDenominationNote, alertDirectionPhrase, alertNeedsDenominationNote, alertRowSummary, alertTargetErrorCopy, isAlertTargetAlreadyMet, parseAlertTargetPrice } from '../components/coown/priceAlertAuthoring';
 
 describe('1ZE amounts group the way the reader reads them', () => {
   it('groups an auction amount under English conventions', () => {
@@ -491,10 +491,119 @@ describe('a price alert is stated, entered and evaluated in one currency', () =>
     expect(evaluator).toContain('COALESCE(appraisal_value_gbp, unit_price_gbp)');
     expect(evaluator).toContain("settlement_status = 'settled'");
     expect(alertForm).toContain('Last settled trade');
-    expect(alertForm).toContain('last settled trade, or the asset’s reference value');
+    expect(alertForm).toContain('alertBasisExplanation()');
     const handedToForm = assetDetail.match(/alertCurrentPriceGbp=\{[\s\S]{0,900}?\}/);
     expect(handedToForm).not.toBeNull();
     expect(handedToForm![0]).toContain('asset.appraisalValueGbp');
     expect(handedToForm![0]).toContain('asset.unitPriceGbp');
+  });
+});
+
+describe('an alert list shows each alert in the currency the alert is stored in', () => {
+  /**
+   * A list of alerts is a reader's inventory of promises they have made, and it renders them through
+   * the reader's display settings: `formatFromFiat` goes via the 1ZE bridge and respects displayMode,
+   * so the same stored target can appear as a dollar amount, as 1ZE units, or as 1ZE beside a dollar
+   * amount. None of those is the amount in the contract - `coown_price_alerts.target_price_gbp_minor`
+   * holds pence in one currency, and the evaluator compares that integer against a GBP price mark. The
+   * row used to draw the converted number and nothing else, so a reader comparing two of their own
+   * alerts was comparing figures whose unit they had to infer.
+   *
+   * The reference model states this as part of the data. The live REA read of
+   * com.ebay.mobile.businesscomponent.itemcardparts.data.Price (extracted from com.ebay.mobile's
+   * base.apk, three fields and their accessors) is `amount: String`, `currency: String`,
+   * `isConverted: boolean`: a price in that product always travels with the currency it is expressed
+   * in and a flag saying whether it was converted for display, and `WatchlistItem` aggregates it as
+   * `hasConvertedPrice`. Showing a converted amount is not the problem; showing it without saying what
+   * it was converted from is.
+   *
+   * The same read also carries the direction discipline the row was missing. eBay's watch rows derive
+   * `isPriceDrop` against a stated baseline - `WatchlistItemKt.PRICE_DROP_SINCE_WATCHED_SIGNAL_ID`
+   * numbers the drop against the price at the moment the item was watched - and the row's text is
+   * composed from those states rather than from stored enum values. Thryftverse's list spliced
+   * `alert.condition` straight into its sentences, which produced copy like "Remove the above £1,200.00
+   * alert" and a spoken label that disagreed with what the row drew.
+   */
+  const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+  const alertsScreen = read('../screens/CoOwnPriceAlertsScreen.tsx');
+  const alertRules = read('../components/coown/priceAlertAuthoring.ts');
+  const alertForm = read('../components/coown/CoOwnPriceAlertForm.tsx');
+  const patchRoute = read('../../../backend/api/src/routes/coOwn.ts');
+
+  it('a reader shown a converted or re-united amount is told what the target actually is', () => {
+    // Only a reader in fiat mode on the stored currency is seeing the amount as it is stored.
+    expect(alertNeedsDenominationNote('fiat', 'GBP')).toBe(false);
+    expect(alertNeedsDenominationNote('fiat', 'USD')).toBe(true);
+    // 1ZE units are not the currency the alert is denominated in either.
+    expect(alertNeedsDenominationNote('ize', 'GBP')).toBe(true);
+    expect(alertNeedsDenominationNote('both', 'GBP')).toBe(true);
+    const native = formatFiatAmount(1200, 'GBP');
+    expect(native).toBe('£1,200.00');
+    const note = alertDenominationNote(native);
+    expect(note).toContain('GBP');
+    expect(note).toContain('£1,200.00');
+  });
+
+  it('the row keeps the reader’s own currency for browsing and names the stored one beside it', () => {
+    // The primary amount is still the reader's display currency - browsing in one's own currency is
+    // the point of having it - and the disclosure is a separate line stating the stored currency.
+    expect(alertsScreen).toContain('formatFromFiat(minor / 100, PRICE_ALERT_DENOMINATION)');
+    expect(alertsScreen).toContain('formatFiatAmount(minor / 100, PRICE_ALERT_DENOMINATION)');
+    expect(alertsScreen).toContain('alertNeedsDenominationNote(displayMode, currencyCode)');
+    expect(alertsScreen).toContain('{showDenomination && (');
+    expect(alertsScreen).toContain('alertDenominationNote(nativePriceText)');
+    // The row does not name a currency in its own words: it uses the constant that says which one
+    // the contract stores, so the copy cannot drift from the schema.
+    expect(alertsScreen).not.toContain("'GBP'");
+  });
+
+  it('no sentence in the list is built out of a stored enum', () => {
+    expect(alertsScreen).not.toContain('${alert.condition}');
+    expect(alertsScreen).toContain('alertDirectionPhrase(alert.condition)');
+    // The basis line the rows used to print asserted a specific mark and a crossing that the
+    // evaluator's inclusive comparison does not guarantee.
+    expect(alertsScreen).not.toContain('Trigger: Last trade price');
+    expect(alertsScreen).not.toMatch(/crossed (above|below) target/);
+  });
+
+  it('the basis the list states is the basis the evaluator applies', () => {
+    expect(alertsScreen).toContain('alertBasisNote()');
+    expect(alertBasisNote()).toContain('last settled trade');
+    expect(alertBasisNote()).toContain('reference value');
+    // The authoring surface states the same fact at the length a form can carry, from the same module,
+    // rather than keeping a second sentence of its own.
+    expect(alertForm).toContain('alertBasisExplanation()');
+    expect(alertForm).not.toContain('are compared against the last settled');
+    expect(alertBasisExplanation()).toContain('last settled trade');
+    expect(alertBasisExplanation()).toContain('reference value');
+  });
+
+  it('a triggered alert can be re-armed, and the action is the one the backend already performs', () => {
+    expect(alertsScreen).toContain('toggleCoOwnPriceAlert(alert.id, true)');
+    expect(alertsScreen).toContain('accessibilityLabel="Re-arm alert"');
+    expect(alertsScreen).toContain('triggeredAt: null');
+    expect(alertsScreen).toContain('activation_seq');
+    // The client's optimistic shape mirrors what the update statement actually does.
+    expect(patchRoute).toContain('triggered_at = CASE WHEN $3 THEN NULL ELSE triggered_at END');
+    expect(patchRoute).toContain('activation_seq + 1');
+  });
+
+  it('a row says out loud what it draws, and a deletion quotes the stored amount', () => {
+    expect(alertRowSummary('above', '£1,200.00', 'Paused')).toBe('Alert: rises above £1,200.00. Paused');
+    expect(alertsScreen).toContain('alertRowSummary(alert.condition, nativePriceText, stateLine(alert, state))');
+    expect(alertDeleteCopy('below', '£1,200.00')).toContain('stop notifying');
+    expect(alertDeleteCopy('below', '£1,200.00')).toContain('drops below £1,200.00');
+    expect(alertsScreen).toContain('alertDeleteCopy(alert.condition, formatAlertTarget(alert.targetPriceGbpMinor))');
+  });
+
+  it('the row is written once, so the disclosure cannot be applied to one group and missed in another', () => {
+    // Three near-identical copies of the same markup is how this surface ended up stating its basis
+    // three times and its currency nowhere. One renderer now owns all three groups.
+    expect((alertsScreen.match(/styles\.alertPrice/g) ?? []).length).toBe(1);
+    expect((alertsScreen.match(/accessibilityRole="switch"/g) ?? []).length).toBe(1);
+    expect((alertsScreen.match(/accessibilityLabel="Delete alert"/g) ?? []).length).toBe(1);
+    expect((alertsScreen.match(/alertBasisNote\(\)/g) ?? []).length).toBe(1);
+    expect((alertsScreen.match(/alertDenominationNote\(nativePriceText\)/g) ?? []).length).toBe(1);
+    expect(alertRules).toContain('PRICE_ALERT_DENOMINATION');
   });
 });

@@ -1,10 +1,25 @@
 /**
  * CoOwnPriceAlertsScreen — manage Co-Own asset price alerts.
  *
- * A simple list of active alerts with enable/disable toggles and delete.
- * No dashboard — just the alerts themselves. Per doc 50: one dominant
- * action per row (toggle), one destructive action (delete with confirm),
- * server truth via API.
+ * A list of alerts grouped by what the user can still do with them: active ones can be paused,
+ * paused ones re-enabled, triggered ones re-armed. No dashboard — just the alerts themselves.
+ * Per doc 50: one dominant action per row, one destructive action (delete with confirm), server
+ * truth via API.
+ *
+ * Every row states the alert the way it was authored. The stored alert is a GBP amount
+ * (`coown_price_alerts.target_price_gbp_minor`, pence) and the evaluator measures it against a GBP
+ * price mark, so the row names that denomination whenever the number it draws has been converted or
+ * expressed in 1ZE for the reader's display settings; the primary amount stays in the reader's
+ * currency because browsing in one's own currency is the point of having it, and the note beside it
+ * says what the target actually is. The comparison basis is the evaluator's real precedence rather
+ * than one half of it, and the direction words come from the same helper the creation sheet and the
+ * confirmation toast use, so the list, the form and the notification cannot describe three
+ * different objects.
+ *
+ * A triggered alert is a state, not an end: routes/coOwn.ts:900-909 clears `triggered_at` when the
+ * alert is re-activated and advances `activation_seq` so the next crossing produces a new
+ * notification instead of colliding with the previous activation's deduplication keys. The API the
+ * screen already imports performs that. The row now offers it.
  */
 
 import React from 'react';
@@ -40,11 +55,170 @@ import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { CoOwnOfflineBanner } from '../components/coown';
 import { readerLocale } from '../utils/readerLocale';
+import { formatFiatAmount } from '../utils/currency';
+import {
+  alertBasisNote,
+  alertDeleteCopy,
+  alertDenominationNote,
+  alertDirectionPhrase,
+  alertNeedsDenominationNote,
+  alertRowSummary,
+  PRICE_ALERT_DENOMINATION,
+} from '../components/coown/priceAlertAuthoring';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CoOwnPriceAlerts'>;
 
+/** Which group a row is rendered in, which decides the actions it offers and what it says about itself. */
+type RowState = 'active' | 'paused' | 'triggered';
+
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(readerLocale(), { day: 'numeric', month: 'short' });
+}
+
+/**
+ * The line a row draws about its own history, and the same line it says out loud. Active rows state
+ * when the alert was created; a paused row states that it is paused; a triggered row states the day
+ * the notification went out, which is the fact the user is reading the list for.
+ */
+function stateLine(alert: CoOwnPriceAlert, state: RowState): string {
+  if (state === 'paused') return 'Paused';
+  if (state === 'triggered') {
+    return alert.triggeredAt ? `Triggered ${formatDate(alert.triggeredAt)}` : 'Triggered';
+  }
+  return `Created ${formatDate(alert.createdAt)}`;
+}
+
+/**
+ * One row in any group. The three groups differ only in what they say about the alert and which
+ * controls they offer; the amount, its currency, the direction and the comparison basis are the same
+ * statements, so they are written once here rather than three times in three copies of the markup.
+ */
+function AlertRow(props: {
+  alert: CoOwnPriceAlert;
+  state: RowState;
+  styles: ReturnType<typeof createStyles>;
+  colors: ThemeColors;
+  priceText: string;
+  nativePriceText: string;
+  showDenomination: boolean;
+  isToggling: boolean;
+  onOpenAsset: () => void;
+  onToggle: () => void;
+  onReArm: () => void;
+  onDelete: () => void;
+}) {
+  const {
+    alert,
+    state,
+    styles,
+    colors,
+    priceText,
+    nativePriceText,
+    showDenomination,
+    isToggling,
+    onOpenAsset,
+    onToggle,
+    onReArm,
+    onDelete,
+  } = props;
+
+  const isAbove = alert.condition === 'above';
+  const isTriggered = state === 'triggered';
+  const isPaused = state === 'paused';
+  const badgeColor = isTriggered
+    ? colors.warningText
+    : isPaused
+      ? colors.textMuted
+      : isAbove
+        ? colors.successText
+        : colors.dangerText;
+  const badgeBackground = isTriggered
+    ? colors.warningSubtle
+    : isPaused || !alert.active
+      ? colors.surfaceAlt
+      : badgeColor + '18';
+
+  return (
+    <View>
+      <View style={[styles.alertRow, (isPaused || isTriggered) && { opacity: isTriggered ? 0.65 : 0.6 }]}>
+        <Pressable
+          style={({ pressed }) => [styles.alertInfo, pressed && { opacity: 0.85 }]}
+          onPress={onOpenAsset}
+          accessibilityRole="button"
+          accessibilityLabel={alertRowSummary(alert.condition, nativePriceText, stateLine(alert, state))}
+          hitSlop={Control.glyphHitSlop}>
+          <View style={[styles.conditionBadge, { backgroundColor: badgeBackground }]}>
+            <Ionicons
+              name={isTriggered ? 'checkmark' : isAbove ? 'arrow-up' : 'arrow-down'}
+              size={16}
+              color={badgeColor}
+            />
+          </View>
+          <View style={styles.alertText}>
+            <Text style={styles.alertCondition}>
+              {alertDirectionPhrase(alert.condition)}
+            </Text>
+            <Text style={styles.alertPrice}>
+              {priceText}
+            </Text>
+            {/* The alert is stored in one currency. When the reader's display settings put a
+                different unit on this row, the row says which currency the target is really in and
+                what it is in that currency - the same disclosure a typed Price carries in the
+                reference model. */}
+            {showDenomination && (
+              <Text style={styles.alertDenomination}>
+                {alertDenominationNote(nativePriceText)}
+              </Text>
+            )}
+            <Text style={styles.alertDate}>{stateLine(alert, state)}</Text>
+            <Text style={styles.alertBasis}>{alertBasisNote()}</Text>
+          </View>
+        </Pressable>
+
+        {isTriggered ? (
+          /* Re-arm: the backend clears triggered_at and advances activation_seq, so the alert
+              evaluates again and its next crossing produces a new notification. */
+          <Pressable
+            style={({ pressed }) => [styles.reArmBtn, pressed && { opacity: 0.7 }]}
+            onPress={onReArm}
+            accessibilityRole="button"
+            accessibilityLabel="Re-arm alert"
+          >
+            <Text style={[styles.reArmLabel, { color: colors.brand }]}>Re-arm</Text>
+          </Pressable>
+        ) : (
+          /* Enable/disable toggle */
+          <Pressable
+            style={({ pressed }) => [styles.toggleTarget, pressed && { opacity: 0.7 }]}
+            onPress={onToggle}
+            disabled={isToggling}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: alert.active, busy: isToggling }}
+            accessibilityLabel={alert.active ? 'Pause alert' : 'Enable alert'}
+          >
+            {isToggling ? (
+              <ActivityIndicator size="small" color={colors.brand} />
+            ) : (
+              <View style={[styles.toggleTrack, { borderColor: alert.active ? colors.brand : colors.border, backgroundColor: alert.active ? colors.brandSubtle : colors.surfaceAlt }]}>
+                <View style={[styles.toggleThumb, { backgroundColor: alert.active ? colors.brand : colors.textMuted, alignSelf: alert.active ? 'flex-end' : 'flex-start' }]} />
+              </View>
+            )}
+          </Pressable>
+        )}
+
+        {/* Delete */}
+        <Pressable
+          style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.5 }]}
+          onPress={onDelete}
+          accessibilityRole="button"
+          accessibilityLabel="Delete alert"
+          hitSlop={HitSlop.around(18)}
+        >
+          <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
+        </Pressable>
+      </View>
+    </View>
+  );
 }
 
 export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
@@ -54,12 +228,21 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
   const haptic = useHaptic();
   const { show } = useToast();
   const { isOffline } = useConnectivity();
-  const { formatFromFiat, currencyCode } = useFormattedPrice();
+  const { formatFromFiat, currencyCode, displayMode } = useFormattedPrice();
 
-  const formatGbp = React.useCallback(
-    (minor: number) => formatFromFiat(minor / 100, 'GBP'),
-    [formatFromFiat, currencyCode]
+  // Browsing in one's own currency is the point of having it, so the primary amount is converted for
+  // display. The alert itself is not: it is stored in pence in one currency (routes/coOwn.ts:819,
+  // 106_user_settings_privacy.sql:56), so whenever the row draws a different unit the row names the
+  // currency the target is in and its amount there.
+  const formatAlertPrice = React.useCallback(
+    (minor: number) => formatFromFiat(minor / 100, PRICE_ALERT_DENOMINATION),
+    [formatFromFiat]
   );
+  const formatAlertTarget = React.useCallback(
+    (minor: number) => formatFiatAmount(minor / 100, PRICE_ALERT_DENOMINATION),
+    []
+  );
+  const showDenomination = alertNeedsDenominationNote(displayMode, currencyCode);
 
   const [alerts, setAlerts] = React.useState<CoOwnPriceAlert[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -93,6 +276,15 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
     void load();
   }, [load]);
 
+  const markToggling = React.useCallback((id: string, on: boolean) => {
+    setTogglingIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
   const handleToggle = React.useCallback(async (alert: CoOwnPriceAlert) => {
     if (togglingIds.has(alert.id)) return;
     const nextActive = !alert.active;
@@ -101,7 +293,7 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
     setAlerts((prev) =>
       prev.map((a) => (a.id === alert.id ? { ...a, active: nextActive } : a))
     );
-    setTogglingIds((prev) => new Set(prev).add(alert.id));
+    markToggling(alert.id, true);
     try {
       await toggleCoOwnPriceAlert(alert.id, nextActive);
       show(nextActive ? 'Alert enabled' : 'Alert paused', 'info');
@@ -112,20 +304,42 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
       );
       show('Failed to update alert. Try again.', 'error');
     } finally {
-      setTogglingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(alert.id);
-        return next;
-      });
+      markToggling(alert.id, false);
     }
-  }, [togglingIds, haptic, show]);
+  }, [togglingIds, haptic, show, markToggling]);
+
+  const handleReArm = React.useCallback(async (alert: CoOwnPriceAlert) => {
+    if (togglingIds.has(alert.id)) return;
+    haptic.light();
+    // Re-arming is what the PATCH does: active goes back to true, triggered_at clears, and
+    // activation_seq advances so the next trigger is a new notification rather than a duplicate of
+    // the last one. The row reflects that shape optimistically and rolls it back if the call fails.
+    setAlerts((prev) =>
+      prev.map((a) => (a.id === alert.id ? { ...a, active: true, triggeredAt: null } : a))
+    );
+    markToggling(alert.id, true);
+    try {
+      await toggleCoOwnPriceAlert(alert.id, true);
+      haptic.success();
+      show('Alert re-armed. It will notify again when the target is met.', 'success');
+    } catch {
+      setAlerts((prev) =>
+        prev.map((a) => (a.id === alert.id ? { ...a, active: false, triggeredAt: alert.triggeredAt } : a))
+      );
+      show('Failed to re-arm alert. Try again.', 'error');
+    } finally {
+      markToggling(alert.id, false);
+    }
+  }, [togglingIds, haptic, show, markToggling]);
 
   const handleDelete = (alert: CoOwnPriceAlert) => {
     haptic.heavy();
     setConfirmSheet({
       visible: true,
       title: 'Delete alert?',
-      message: `Remove the ${alert.condition} ${formatGbp(alert.targetPriceGbpMinor)} alert?`,
+      // The amount the alert is stored in, in the currency it is stored in: a confirmation about a
+      // deletion should quote the contract, not whichever unit the list rendered it in.
+      message: alertDeleteCopy(alert.condition, formatAlertTarget(alert.targetPriceGbpMinor)),
       confirmLabel: 'Delete',
       cancelLabel: 'Cancel',
       onConfirm: async () => {
@@ -155,6 +369,34 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
     );
   }
 
+  const active = alerts.filter((a) => a.active && !a.triggeredAt);
+  const paused = alerts.filter((a) => !a.active && !a.triggeredAt);
+  const triggered = alerts.filter((a) => a.triggeredAt);
+
+  const openAsset = (assetId: string) => {
+    haptic.light();
+    navigation.navigate('AssetDetail', { assetId });
+  };
+
+  const renderRows = (rows: CoOwnPriceAlert[], state: RowState) =>
+    rows.map((alert) => (
+      <AlertRow
+        key={alert.id}
+        alert={alert}
+        state={state}
+        styles={styles}
+        colors={colors}
+        priceText={formatAlertPrice(alert.targetPriceGbpMinor)}
+        nativePriceText={formatAlertTarget(alert.targetPriceGbpMinor)}
+        showDenomination={showDenomination}
+        isToggling={togglingIds.has(alert.id)}
+        onOpenAsset={() => openAsset(alert.assetId)}
+        onToggle={() => void handleToggle(alert)}
+        onReArm={() => void handleReArm(alert)}
+        onDelete={() => handleDelete(alert)}
+      />
+    ));
+
   return (
     <FlagshipScreen
       header={<FlagshipHeader title="Price Alerts" onBack={() => navigation.goBack()} />}
@@ -182,196 +424,24 @@ export default function CoOwnPriceAlertsScreen({ navigation }: Props) {
           />
         ) : (
           <>
-            {/* Active alerts — simple flat list with toggle + delete */}
-            {alerts.filter((a) => a.active && !a.triggeredAt).length > 0 && (
+            {active.length > 0 && (
               <View>
                 <Text style={styles.sectionTitle}>Active</Text>
-                {alerts.filter((a) => a.active && !a.triggeredAt).map((alert) => {
-                  const isAbove = alert.condition === 'above';
-                  const badgeColor = isAbove ? colors.successText : colors.dangerText;
-                  const isToggling = togglingIds.has(alert.id);
-                  return (
-                    <View key={alert.id}>
-                      <View style={styles.alertRow}>
-                        <Pressable
-                          style={({ pressed }) => [styles.alertInfo, pressed && { opacity: 0.85 }]}
-                          onPress={() => { haptic.light(); navigation.navigate('AssetDetail', { assetId: alert.assetId }); }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`View asset, alert ${alert.condition} ${formatGbp(alert.targetPriceGbpMinor)}`}
-                        
-                          hitSlop={Control.glyphHitSlop}>
-                          <View style={[styles.conditionBadge, { backgroundColor: badgeColor + '18' }]}>
-                            <Ionicons
-                              name={isAbove ? 'arrow-up' : 'arrow-down'}
-                              size={16}
-                              color={badgeColor}
-                            />
-                          </View>
-                          <View style={styles.alertText}>
-                            <Text style={styles.alertCondition}>
-                              {isAbove ? 'Above' : 'Below'}
-                            </Text>
-                            <Text style={styles.alertPrice}>
-                              {formatGbp(alert.targetPriceGbpMinor)}
-                            </Text>
-                            <Text style={styles.alertDate}>Created {formatDate(alert.createdAt)}</Text>
-                            {/* U51: Trigger basis and crossing direction */}
-                            <Text style={styles.alertBasis}>Trigger: Last trade price {isAbove ? 'rises above' : 'drops below'} target</Text>
-                          </View>
-                        </Pressable>
-
-                        {/* Enable/disable toggle */}
-                        <Pressable
-                          style={({ pressed }) => [styles.toggleTarget, pressed && { opacity: 0.7 }]}
-                          onPress={() => void handleToggle(alert)}
-                          disabled={isToggling}
-                          accessibilityRole="switch"
-                          accessibilityState={{ checked: alert.active, busy: isToggling }}
-                          accessibilityLabel={alert.active ? 'Pause alert' : 'Enable alert'}
-                        >
-                          {isToggling ? (
-                            <ActivityIndicator size="small" color={colors.brand} />
-                          ) : (
-                            <View style={[styles.toggleTrack, { borderColor: alert.active ? colors.brand : colors.border, backgroundColor: alert.active ? colors.brandSubtle : colors.surfaceAlt }]}>
-                              <View style={[styles.toggleThumb, { backgroundColor: alert.active ? colors.brand : colors.textMuted, alignSelf: alert.active ? 'flex-end' : 'flex-start' }]} />
-                            </View>
-                          )}
-                        </Pressable>
-
-                        {/* Delete */}
-                        <Pressable
-                          style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.5 }]}
-                          onPress={() => { haptic.light(); handleDelete(alert); }}
-                          accessibilityRole="button"
-                          accessibilityLabel="Delete alert"
-                          hitSlop={HitSlop.around(18)}
-                        >
-                          <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
-                        </Pressable>
-                      </View>
-                    </View>
-                  );
-                })}
+                {renderRows(active, 'active')}
               </View>
             )}
 
-            {/* Paused alerts */}
-            {alerts.filter((a) => !a.active && !a.triggeredAt).length > 0 && (
+            {paused.length > 0 && (
               <View>
                 <Text style={styles.sectionTitle}>Paused</Text>
-                {alerts.filter((a) => !a.active && !a.triggeredAt).map((alert) => {
-                  const isAbove = alert.condition === 'above';
-                  const isToggling = togglingIds.has(alert.id);
-                  return (
-                    <View key={alert.id}>
-                      <View style={[styles.alertRow, { opacity: 0.6 }]}>
-                        <Pressable
-                          style={({ pressed }) => [styles.alertInfo, pressed && { opacity: 0.85 }]}
-                          onPress={() => { haptic.light(); navigation.navigate('AssetDetail', { assetId: alert.assetId }); }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`View asset, paused alert ${alert.condition} ${formatGbp(alert.targetPriceGbpMinor)}`}
-                        
-                          hitSlop={Control.glyphHitSlop}>
-                          <View style={[styles.conditionBadge, { backgroundColor: colors.surfaceAlt }]}>
-                            <Ionicons
-                              name={isAbove ? 'arrow-up' : 'arrow-down'}
-                              size={16}
-                              color={colors.textMuted}
-                            />
-                          </View>
-                          <View style={styles.alertText}>
-                            <Text style={styles.alertCondition}>
-                              {isAbove ? 'Above' : 'Below'}
-                            </Text>
-                            <Text style={styles.alertPrice}>
-                              {formatGbp(alert.targetPriceGbpMinor)}
-                            </Text>
-                            <Text style={styles.alertDate}>Paused</Text>
-                            {/* U51: Trigger basis and crossing direction */}
-                            <Text style={styles.alertBasis}>Trigger: Last trade price {isAbove ? 'rises above' : 'drops below'} target</Text>
-                          </View>
-                        </Pressable>
-
-                        <Pressable
-                          style={({ pressed }) => [styles.toggleTarget, pressed && { opacity: 0.7 }]}
-                          onPress={() => void handleToggle(alert)}
-                          disabled={isToggling}
-                          accessibilityRole="switch"
-                          accessibilityState={{ checked: alert.active, busy: isToggling }}
-                          accessibilityLabel={alert.active ? 'Pause alert' : 'Enable alert'}
-                        >
-                          {isToggling ? (
-                            <ActivityIndicator size="small" color={colors.brand} />
-                          ) : (
-                            <View style={[styles.toggleTrack, { borderColor: alert.active ? colors.brand : colors.border, backgroundColor: alert.active ? colors.brandSubtle : colors.surfaceAlt }]}>
-                              <View style={[styles.toggleThumb, { backgroundColor: alert.active ? colors.brand : colors.textMuted, alignSelf: alert.active ? 'flex-end' : 'flex-start' }]} />
-                            </View>
-                          )}
-                        </Pressable>
-
-                        <Pressable
-                          style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.5 }]}
-                          onPress={() => { haptic.light(); handleDelete(alert); }}
-                          accessibilityRole="button"
-                          accessibilityLabel="Delete alert"
-                          hitSlop={HitSlop.around(18)}
-                        >
-                          <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
-                        </Pressable>
-                      </View>
-                    </View>
-                  );
-                })}
+                {renderRows(paused, 'paused')}
               </View>
             )}
 
-            {/* Triggered alerts */}
-            {alerts.filter((a) => a.triggeredAt).length > 0 && (
+            {triggered.length > 0 && (
               <View>
                 <Text style={styles.sectionTitle}>Triggered</Text>
-                {alerts.filter((a) => a.triggeredAt).map((alert) => {
-                  const isAbove = alert.condition === 'above';
-                  return (
-                    <View key={alert.id}>
-                      <View style={[styles.alertRow, { opacity: 0.65 }]}>
-                        <Pressable
-                          style={({ pressed }) => [styles.alertInfo, pressed && { opacity: 0.85 }]}
-                          onPress={() => { haptic.light(); navigation.navigate('AssetDetail', { assetId: alert.assetId }); }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`View asset, triggered alert ${alert.condition} ${formatGbp(alert.targetPriceGbpMinor)}`}
-                        
-                          hitSlop={Control.glyphHitSlop}>
-                          <View style={[styles.conditionBadge, { backgroundColor: colors.warningSubtle }]}>
-                            <Ionicons name="checkmark" size={16} color={colors.warningText} />
-                          </View>
-                          <View style={styles.alertText}>
-                            <Text style={styles.alertCondition}>
-                              {isAbove ? 'Above' : 'Below'}
-                            </Text>
-                            <Text style={styles.alertPrice}>
-                              {formatGbp(alert.targetPriceGbpMinor)}
-                            </Text>
-                            <Text style={styles.alertDate}>
-                              Triggered {alert.triggeredAt ? formatDate(alert.triggeredAt) : ''}
-                            </Text>
-                            {/* U51: Trigger basis and crossing direction */}
-                            <Text style={styles.alertBasis}>Trigger: Last trade price crossed {isAbove ? 'above' : 'below'} target</Text>
-                          </View>
-                        </Pressable>
-
-                        <Pressable
-                          style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.5 }]}
-                          onPress={() => { haptic.light(); handleDelete(alert); }}
-                          accessibilityRole="button"
-                          accessibilityLabel="Delete alert"
-                          hitSlop={HitSlop.around(18)}
-                        >
-                          <Ionicons name="trash-outline" size={18} color={colors.dangerText} />
-                        </Pressable>
-                      </View>
-                    </View>
-                  );
-                })}
+                {renderRows(triggered, 'triggered')}
               </View>
             )}
           </>
@@ -397,7 +467,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     scrollContent: { paddingHorizontal: Space.md, paddingBottom: Space.xl },
 
-    // U51: Trigger basis line
+    // What the alert is measured against — the evaluator's precedence, not one half of it.
     alertBasis: {
       fontSize: TypographyV2.meta.size - 1,
       fontFamily: TypographyV2.meta.fontFamily,
@@ -405,6 +475,17 @@ function createStyles(colors: ThemeColors) {
       letterSpacing: TypographyV2.meta.letterSpacing,
       lineHeight: TypographyV2.meta.lineHeight,
       marginTop: Space.xs / 2,
+    },
+
+    // Currency attribution — quieter than the amount it explains, louder than the metadata beside it.
+    alertDenomination: {
+      fontSize: TypographyV2.meta.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textSecondary,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      lineHeight: TypographyV2.meta.lineHeight,
+      marginTop: Space.xs / 2,
+      fontVariant: ['tabular-nums'],
     },
 
     // Section headers — flat, no count badge dashboard
@@ -489,6 +570,20 @@ function createStyles(colors: ThemeColors) {
       width: Space.lg - Space.xs,
       height: Space.lg - Space.xs,
       borderRadius: Radius.lg,
+    },
+
+    // Re-arm — the action a triggered row offers in the slot a live row uses for its toggle.
+    reArmBtn: {
+      minHeight: Control.row,
+      paddingHorizontal: Space.sm,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    reArmLabel: {
+      fontSize: TypographyV2.label.size,
+      fontFamily: TypographyV2.label.fontFamily,
+      letterSpacing: TypographyV2.label.letterSpacing,
+      lineHeight: TypographyV2.label.lineHeight,
     },
 
     // Delete

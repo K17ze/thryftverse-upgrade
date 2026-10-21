@@ -16,9 +16,13 @@
  * wrote as £1,234.56. "25.001" was rounded into a penny nobody entered. Rejecting with a reason either
  * keeps the number the reader wrote or tells them why it cannot be kept.
  *
- * This module has no imports and no I/O on purpose: the authoring rule has to be testable and
- * shareable without dragging the API client into either side.
+ * Imports are limited to type-only declarations from the currency layer, and the module performs no
+ * I/O on purpose: the authoring rule and the wording have to be shareable and testable without
+ * dragging the API client into either side of the feature.
  */
+
+import type { SupportedCurrencyCode } from '../../constants/currencies';
+import type { CurrencyDisplayMode } from '../../utils/currency';
 
 export type PriceAlertCondition = 'above' | 'below';
 
@@ -75,4 +79,83 @@ export function isAlertTargetAlreadyMet(
   const currentMinor = Math.round(currentPriceMajor * 100);
   if (!Number.isFinite(currentMinor) || !Number.isFinite(targetMinorUnits)) return false;
   return condition === 'above' ? currentMinor >= targetMinorUnits : currentMinor <= targetMinorUnits;
+}
+
+/* ─── What an alert says about itself ─────────────────────────────────────────
+ *
+ * A stored alert has a currency, a comparison basis and a direction, and every surface that shows one
+ * has to state all three. These helpers are the single source for those statements so the creation
+ * sheet, the alerts list and the delete confirmation cannot drift into describing three different
+ * objects. The currency is not a caller's preference: `coown_price_alerts` stores pence in
+ * `target_price_gbp_minor` and the evaluator compares that integer against a GBP price mark, so no
+ * other denomination exists anywhere in the contract.
+ *
+ * eBay's price type is the model for the disclosure. The live REA read of
+ * com.ebay.mobile.businesscomponent.itemcardparts.data.Price returns exactly three fields -
+ * `amount: String`, `currency: String` and `isConverted: boolean` - so a price in that product travels
+ * with the currency it is expressed in and a flag saying whether it was converted for display. Showing a
+ * converted amount is not wrong; showing it without saying what it was converted from is.
+ */
+
+/** The currency an alert is denominated in. It is a fact of the schema, not a display choice. */
+export const PRICE_ALERT_DENOMINATION: SupportedCurrencyCode = 'GBP';
+
+/**
+ * Whether the reader is being shown the alert in a unit other than the one it is stored in.
+ *
+ * `formatFromFiat` renders through the reader's display mode: 'ize' shows 1ZE units, 'both' shows 1ZE
+ * beside the display currency, 'fiat' shows the display currency. Only a reader in fiat mode on the
+ * alert's own denomination is seeing the stored amount as it is stored; every other reader needs the
+ * denomination named, because the number on the row is no longer the number in the contract.
+ */
+export function alertNeedsDenominationNote(
+  displayMode: CurrencyDisplayMode,
+  currencyCode: SupportedCurrencyCode,
+): boolean {
+  return !(displayMode === 'fiat' && currencyCode === PRICE_ALERT_DENOMINATION);
+}
+
+/** The meta line naming the currency the target is stored in, beside the amount in that currency. */
+export function alertDenominationNote(nativePriceText: string): string {
+  return `${PRICE_ALERT_DENOMINATION} target · ${nativePriceText}`;
+}
+
+/**
+ * The basis an alert is measured against, as the evaluator applies it: the last settled trade for the
+ * asset, falling back to the asset's reference value while none has settled
+ * (coOwnAlertEvaluatorHandler.ts:138-170). Naming only one half of that precedence - as "Last trade
+ * price" did - describes a setting the product does not offer.
+ */
+export function alertBasisNote(): string {
+  return 'Measured against its last settled trade or reference value';
+}
+
+/**
+ * The same fact at the length an authoring surface can carry. A list row states the basis in one
+ * scannable line; the sheet a user is writing the alert in spells the precedence out, because the
+ * choice they are making depends on it. Both call this module so the two cannot drift apart.
+ */
+export function alertBasisExplanation(): string {
+  return 'Alerts are compared against the last settled trade, or the asset’s reference value while none has settled.';
+}
+
+/**
+ * The confirmation for removing an alert, quoting the target in the currency the alert is stored in
+ * rather than the currency the list happened to render it in.
+ */
+export function alertDeleteCopy(condition: PriceAlertCondition, nativePriceText: string): string {
+  return `It will stop notifying you when the price ${alertDirectionPhrase(condition)} ${nativePriceText}.`;
+}
+
+/**
+ * What the row says out loud. A container's accessibility label replaces its children for a screen
+ * reader, so it carries the same content the row draws - direction, the target in its own currency, and
+ * the state - from the same strings the surface put on screen.
+ */
+export function alertRowSummary(
+  condition: PriceAlertCondition,
+  nativePriceText: string,
+  stateText: string,
+): string {
+  return `Alert: ${alertDirectionPhrase(condition)} ${nativePriceText}. ${stateText}`;
 }
