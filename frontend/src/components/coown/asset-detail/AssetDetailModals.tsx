@@ -21,6 +21,7 @@ import {
 } from '..';
 import { CoOwnAssetProspectus } from '../CoOwnAssetProspectus';
 import { formatCoOwnIze } from '../../../utils/currency';
+import { formatContractRatePercent, formatTableRatePercent } from '../assetFeeDisclosure';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 
 export interface AssetDetailModalsProps {
@@ -504,9 +505,13 @@ function CoOwnAssetDossierSheetContent({
           Boolean(asset.rights?.feeRights) ||
           hasStructuredFees;
         if (!hasAnyFee) return null;
-        const fmtPct = (v: number | null | undefined) =>
-          v == null ? 'Not published' :
-          `${(v * 100).toFixed(2).replace(/\.00$/, '')}%`;
+        // The fee schedule fields are percentage numbers, in the unit the fee columns store them in:
+        // coOwn_assets.management_fee_pct is 1.500 for a 1.5% fee and performance_fee_pct is 20.000 for a
+        // 20% one. This block multiplied them by a hundred anyway, so a 1.5% annual management fee read as
+        // "150% per year" and a 20% performance fee as "2000% of profit". The trading fee in the row above
+        // is the opposite unit - a ratio, 0.01 for 1% - so it is formatted as one, through the same module.
+        const fmtPct = (v: number | null | undefined) => formatTableRatePercent(v);
+        const fmtRatio = (v: number | null | undefined) => formatContractRatePercent(v);
         const fmtGbp = (v: number | null | undefined) =>
           v == null ? 'Not published' : formatCoOwnIze(v);
         return (
@@ -520,7 +525,7 @@ function CoOwnAssetDossierSheetContent({
                   Platform trading fee
                 </Text>
                 <Text style={[dossierStyles.feeValue, { color: colors.textPrimary }]}>
-                  {(asset.tradingFeeRate * 100).toFixed(2).replace(/\.00$/, '')}% per execution
+                  {fmtRatio(asset.tradingFeeRate)} per execution
                 </Text>
               </View>
             )}

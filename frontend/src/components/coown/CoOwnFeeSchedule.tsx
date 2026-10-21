@@ -15,12 +15,14 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { formatFiatAmount } from '../../utils/currency';
+import { formatFeeTableAmount } from './assetFeeDisclosure';
 
 export interface CoOwnFeeScheduleEntry {
   /** e.g. "Management fee". */
   label: string;
-  /** e.g. 1.5 for 1.5%. */
+  /** The rate in the unit the fee contract states it in: 1.5 means 1.5%, 20 means 20%. That is the unit
+   *  coOwn_assets.*_fee_pct stores and the asset API returns (migration 279: "Stored as percentages
+   *  (NUMERIC(6,3)) so 1.5% = 1.500"), so a caller holding an asset contract must not multiply it again. */
   ratePct?: number | null;
   /** Fixed amount in GBP. */
   fixedGbp?: number | null;
@@ -35,12 +37,17 @@ export interface CoOwnFeeScheduleProps {
   isEmpty?: boolean;
 }
 
-/* A fee is money, so it is written by the one function this app uses to write money
- * (`utils/currency.ts`'s `formatFiatAmount`, which reads the symbol, the locale and the decimals out of
- * `CURRENCIES`). This surface used to build the string itself - a pound sign in a template literal around
- * a number format with the locale named directly in the call - which could only ever produce a positive
- * shape: the symbol always came first, so a negative fee read as `£-150.00`, which is not how sterling
- * writes negative money.
+/* Every number on this surface is written by `components/coown/assetFeeDisclosure.ts`, which is now the
+ * one place a Co-Own asset's fees become text. A fixed fee is money, so it goes through
+ * `formatFiatAmount`, which reads the symbol, the locale and the decimals out of `CURRENCIES`. A rate is a
+ * rate, so it goes through the money module's percent formatter - in the reader's language, at one
+ * precision for the whole table.
+ *
+ * This surface used to do both by hand: a pound sign in a template literal around a number format with the
+ * locale named directly in the call, which could only ever produce a positive shape - the symbol always
+ * came first, so a negative fee read as `£-150.00`, which is not how sterling writes negative money - and
+ * a percentage built with `Number(value.toFixed(2))`, which is dot-decimal and ungrouped whatever language
+ * the reader is reading it in, and which drew "2" in one row and "1.37" in the next.
  * Depop's shipped formatter is explicit about that case: `com.depop.ymf.a(BigDecimal, Currency, boolean)`
  * reads `decimalFormat.getNegativePrefix()` and rewrites it as
  * `decimalFormatSymbols.getMinusSign() + currency.getSymbol()` with an empty negative suffix, so a refund
@@ -48,21 +55,6 @@ export interface CoOwnFeeScheduleProps {
  * `Intl`'s currency style does the same thing, and it is guarded: `formatFiatAmount` falls back to the
  * currency table's own symbol if the runtime cannot produce the format, where the hand-written call had
  * no fallback at all. */
-function formatFee(amount: number): string {
-  return formatFiatAmount(amount, 'GBP');
-}
-
-function formatRate(value: number): string {
-  // Avoid trailing zero noise: 1.5 -> "1.5%", 2 -> "2%", 0.75 -> "0.75%".
-  const rounded = Number(value.toFixed(2));
-  return `${rounded}%`;
-}
-
-function buildAmount(entry: CoOwnFeeScheduleEntry): string | null {
-  if (entry.ratePct != null) return formatRate(entry.ratePct);
-  if (entry.fixedGbp != null) return formatFee(entry.fixedGbp);
-  return null;
-}
 
 export function CoOwnFeeSchedule({ fees, isEmpty }: CoOwnFeeScheduleProps) {
   const { colors } = useAppTheme();
@@ -83,7 +75,7 @@ export function CoOwnFeeSchedule({ fees, isEmpty }: CoOwnFeeScheduleProps) {
 
   const summary = fees
     .map((f) => {
-      const amt = buildAmount(f);
+      const amt = formatFeeTableAmount(f);
       return `${f.label}${amt ? ` ${amt}` : ''}${f.isRecurring ? ', recurring' : ''}`;
     })
     .join('; ');
@@ -91,7 +83,7 @@ export function CoOwnFeeSchedule({ fees, isEmpty }: CoOwnFeeScheduleProps) {
   return (
     <View style={styles.root} accessibilityLabel={`Fee schedule: ${summary}`} accessibilityRole="text">
       {fees.map((entry, i) => {
-        const amount = buildAmount(entry);
+        const amount = formatFeeTableAmount(entry);
         const isLast = i === fees.length - 1;
         return (
           <View

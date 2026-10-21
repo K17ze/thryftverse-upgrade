@@ -556,12 +556,21 @@ describe('CoOwnAssetDossierSheet — structured fee schedule', () => {
   }
 
   it('renders structured fee schedule fields when present', () => {
+    // The unit here is the one the fee contract defines, not the one the component used to assume.
+    // coOwn_assets stores these as percentages - management_fee_pct NUMERIC(6,3) with the schema's own
+    // note "so 1.5% = 1.500" and the column comment "e.g. 1.500 = 1.5%", performance_fee_pct
+    // "e.g. 20.000 = 20%" (backend/api/src/db/migrations/279_coown_wave11_contracts.sql:27-45) - and the
+    // asset route passes the columns through unchanged as Number(row.management_fee_pct). This fixture
+    // previously held 0.015 and 0.20, which is a ratio, so the test only ever exercised the unit the
+    // component expected and never the one the API sends. With the contract's own values, the fee block
+    // multiplied them by a hundred on the way to the screen and drew a 1.5% management fee as
+    // "150% per year" and a 20% performance fee as "2000% of profit".
     const renderer = renderModals(
       makeAsset({
         tradingFeeRate: 0.005,
         feeSchedule: {
-          managementFeePct: 0.015,
-          performanceFeePct: 0.20,
+          managementFeePct: 1.5,
+          performanceFeePct: 20,
           platformFeePct: null as any,
           sourcingFeeGbp: 250,
         },
@@ -571,6 +580,12 @@ describe('CoOwnAssetDossierSheet — structured fee schedule', () => {
     expect(hasText(renderer, 'Management fee')).toBe(true);
     expect(hasText(renderer, 'Performance fee')).toBe(true);
     expect(hasText(renderer, 'Sourcing fee')).toBe(true);
+    // The rates are the rates the issuer published. Reading the fee block is the whole point of the
+    // block, so the numbers in it are asserted, not just the labels beside them.
+    expect(hasText(renderer, '1.50%')).toBe(true);
+    expect(hasText(renderer, '20.00%')).toBe(true);
+    expect(hasText(renderer, '150%')).toBe(false);
+    expect(hasText(renderer, '2000%')).toBe(false);
     // Platform fee is null — should be omitted (not rendered as "Not published"
     // because the issuer simply didn't publish that field)
     expect(hasText(renderer, 'Platform fee')).toBe(false);
@@ -582,6 +597,10 @@ describe('CoOwnAssetDossierSheet — structured fee schedule', () => {
     );
     expect(hasText(renderer, 'Fees')).toBe(true);
     expect(hasText(renderer, 'Platform trading fee')).toBe(true);
+    // The trading fee is the other unit this surface receives: CO_OWN_TRADE_FEE_RATE is 0.01, a ratio,
+    // and it is written as 1.00% - the same two decimals the rows below it use, so one fee table does
+    // not mix "1%" with "1.37%" as if they were different kinds of number.
+    expect(hasText(renderer, '1.00%')).toBe(true);
     expect(hasText(renderer, 'Management fee')).toBe(false);
   });
 

@@ -11,6 +11,7 @@ import { useAppTheme } from '../../../theme/ThemeContext';
 import { Space } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
+import { formatContractRatePercent } from '../assetFeeDisclosure';
 
 export interface CoOwnDossierRibbonProps {
   asset: MarketCoOwnAsset;
@@ -32,8 +33,7 @@ function buildFragments(asset: MarketCoOwnAsset): string[] {
   if (asset.custodyInsured) fragments.push('Insured');
   if (asset.authenticityStatus === 'verified') fragments.push('Authenticated');
   if (asset.tradingFeeRate != null) {
-    const pct = (asset.tradingFeeRate * 100).toFixed(2).replace(/\.00$/, '');
-    fragments.push(`${pct}% fee`);
+    fragments.push(`${formatContractRatePercent(asset.tradingFeeRate)} fee`);
   }
   return fragments;
 }
@@ -43,7 +43,7 @@ export function CoOwnDossierRibbon({ asset, onOpenDossier }: CoOwnDossierRibbonP
   const fragments = buildFragments(asset);
   const preview = [
     asset.conditionGrade ? `Condition ${asset.conditionGrade}` : null,
-    asset.tradingFeeRate != null ? `${(asset.tradingFeeRate * 100).toFixed(2).replace(/\.00$/, '')}% trading fee` : null,
+    asset.tradingFeeRate != null ? `${formatContractRatePercent(asset.tradingFeeRate)} trading fee` : null,
   ].filter(Boolean).join(' · ');
 
   // When no dossier metadata exists, render a minimal "View dossier" row

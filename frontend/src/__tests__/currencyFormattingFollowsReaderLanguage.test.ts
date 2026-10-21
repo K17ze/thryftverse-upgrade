@@ -17,6 +17,7 @@ import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
 import { alertBasisExplanation, alertBasisNote, alertDeleteCopy, alertDenominationNote, alertDirectionPhrase, alertNeedsDenominationNote, alertRowSummary, alertTargetCurrencyNote, alertTargetErrorCopy, isAlertTargetAlreadyMet, parseAlertTargetPrice } from '../components/coown/priceAlertAuthoring';
+import { formatContractRatePercent, formatFeeTableAmount, formatTableRatePercent, UNPUBLISHED_FEE } from '../components/coown/assetFeeDisclosure';
 
 describe('1ZE amounts group the way the reader reads them', () => {
   it('groups an auction amount under English conventions', () => {
@@ -159,9 +160,14 @@ describe('money that is going back is written the way the currency writes negati
   });
 
   it('neither portfolio surface composes money for itself any more', () => {
+    // The fee schedule now writes money through the module that owns this surface's fees
+    // (`assetFeeDisclosure.ts`), and the distribution calendar calls the money module directly. Either
+    // way, the file that draws the numbers does not build them.
+    expect(feeSchedule).toContain("import { formatFeeTableAmount } from './assetFeeDisclosure'");
+    expect(feeSchedule).not.toMatch(/formatFiatAmount\(/);
+    expect(distributions).toContain("import { formatFiatAmount } from '../../utils/currency'");
+    expect(distributions).toContain('formatFiatAmount(');
     for (const src of [feeSchedule, distributions]) {
-      expect(src).toContain("import { formatFiatAmount } from '../../utils/currency'");
-      expect(src).toContain('formatFiatAmount(');
       expect(src).not.toMatch(/toLocaleString\(/);
       expect(src).not.toMatch(/['"]£\$\{/);
       // No fraction-digits or currency-style configuration is left in these files: the decimals belong
@@ -169,7 +175,11 @@ describe('money that is going back is written the way the currency writes negati
       // helper these files use does name a locale, and that is correct - a civil date is not money.)
       expect(src).not.toMatch(/minimumFractionDigits|maximumFractionDigits|style: 'currency'/);
     }
-    expect(feeSchedule).toContain('formatFee(entry.fixedGbp)');
+    // The money call moved up a level, it did not disappear: a fixed fee in the fee table is still GBP
+    // money, in the currency the schema names for it, written by the one function that writes money.
+    expect(read('../components/coown/assetFeeDisclosure.ts')).toContain("formatFiatAmount(entry.fixedGbp, 'GBP')");
+    expect(feeSchedule).toContain('formatFeeTableAmount(f)');
+    expect(feeSchedule).toContain('formatFeeTableAmount(entry)');
     expect(distributions).toContain('formatDistributionMoney(');
     // The money on these surfaces is set in tabular figures, which is what the money line in a
     // financial table needs: digits that hold their columns as amounts change.
@@ -1100,6 +1110,76 @@ describe('a rate is written as a rate, in the reader’s locale', () => {
     expect(storytelling).toContain('accessible={false} accessibilityElementsHidden');
     expect(storytelling).not.toMatch(/premiumPct(!|\?)?\.toFixed\(/);
     expect(storytelling).not.toContain('toFixed(');
+  });
+});
+
+describe('a Co-Own asset states its fees in the unit its fee contract uses', () => {
+  const readSurface = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+  const stripTrailingZeros = '.replace(/\\.00$/, \'\')';
+
+  it('a percentage number from the fee columns is not multiplied again on the way to the screen', () => {
+    // coOwn_assets.management_fee_pct stores 1.500 for a 1.5% fee and performance_fee_pct stores 20.000
+    // for a 20% one - the migration states it outright ("Stored as percentages (NUMERIC(6,3)) so
+    // 1.5% = 1.500", backend/api/src/db/migrations/279_coown_wave11_contracts.sql:27) - and the route
+    // passes the column through as Number(row.management_fee_pct). The dossier fee block multiplied them
+    // anyway, so a 1.5% annual management fee was drawn as "150% per year" and a 20% performance fee as
+    // "2000% of profit", in the one block a unit-holder reads before agreeing to a position.
+    expect(formatTableRatePercent(1.5, UNPUBLISHED_FEE, { locale: 'en-GB' })).toBe('1.50%');
+    expect(formatTableRatePercent(20, UNPUBLISHED_FEE, { locale: 'en-GB' })).toBe('20.00%');
+    expect(formatTableRatePercent(0, UNPUBLISHED_FEE, { locale: 'en-GB' })).toBe('0.00%');
+    // The trading fee the same screens show is the opposite unit - a ratio, 0.01 for 1%, carried by
+    // CO_OWN_TRADE_FEE_RATE in the backend route and in the frontend's own trade math - so it is
+    // converted once, by the function that says which unit it expects.
+    expect(formatContractRatePercent(0.01, UNPUBLISHED_FEE, { locale: 'en-GB' })).toBe('1.00%');
+    expect(formatContractRatePercent(0.025, UNPUBLISHED_FEE, { locale: 'en-GB' })).toBe('2.50%');
+    // A rate in another language is still the same rate: the marker is the reader's own.
+    expect(formatTableRatePercent(1.5, UNPUBLISHED_FEE, { locale: 'fr-FR' })).toBe('1,50\u00a0%');
+    expect(formatContractRatePercent(0.015, UNPUBLISHED_FEE, { locale: 'de-DE' })).toBe('1,50\u00a0%');
+    // Absence is not zero, in either unit. The schema says "NULL = not disclosed" for every one of these
+    // columns, and eBay's percentage field passes an empty field on as null rather than 0 for the same
+    // reason (PercentageFieldKt.PercentageField, decompiled body
+    // ev_3cd0c8a9928b06810ca7f58e197490be4969ed60739d9d496dec8221695b4961).
+    expect(formatContractRatePercent(null)).toBe(UNPUBLISHED_FEE);
+    expect(formatTableRatePercent(undefined)).toBe(UNPUBLISHED_FEE);
+    expect(formatContractRatePercent(Number.NaN)).toBe(UNPUBLISHED_FEE);
+    // One entry, whichever field it carries. A rate is a rate; a fixed charge is money, in the currency
+    // the schema names for it ("One-time sourcing/acquisition fee in GBP").
+    expect(formatFeeTableAmount({ label: 'Management fee', ratePct: 1.5 })).toBe('1.50%');
+    expect(formatFeeTableAmount({ label: 'Sourcing fee', fixedGbp: 500 })).toBe('\u00a3500.00');
+    expect(formatFeeTableAmount({ label: 'Nothing disclosed' })).toBe(null);
+  });
+
+  it('the fee disclosure is written once, so one fee is not two numbers on two screens', () => {
+    const dossier = readSurface('../components/coown/asset-detail/AssetDetailModals.tsx');
+    // The exact expression that produced the hundred-times error, and the hand-built percent beside it.
+    expect(dossier).not.toContain('(v * 100).toFixed');
+    expect(dossier).not.toContain(stripTrailingZeros);
+    expect(dossier).toContain('formatTableRatePercent(v)');
+    expect(dossier).toContain('fmtRatio(asset.tradingFeeRate)');
+
+    for (const surface of [
+      '../components/coown/asset-detail/AssetOverviewDetails.tsx',
+      '../components/coown/asset-detail/CoOwnDossierRibbon.tsx',
+    ]) {
+      const src = readSurface(surface);
+      expect(src).toContain('formatContractRatePercent(asset.tradingFeeRate)');
+      expect(src).not.toContain('tradingFeeRate * 100');
+      expect(src).not.toContain(stripTrailingZeros);
+    }
+
+    const sheet = readSurface('../components/coown/CoOwnFeeSchedule.tsx');
+    expect(sheet).toContain('formatFeeTableAmount(');
+    // The three helpers that built these numbers by hand are gone from the file that draws them. (The
+    // file still explains what they did, in prose, which is why this names the declarations.)
+    expect(sheet).not.toMatch(/^function (formatRate|buildAmount|formatFee)\(/m);
+    expect(sheet).toContain("from './assetFeeDisclosure'");
+
+    // The module those four surfaces now share owns the precision, the wording for an unpublished fee,
+    // and the statement of which unit each field is in.
+    const disclosure = readSurface('../components/coown/assetFeeDisclosure.ts');
+    expect(disclosure).toContain('FEE_RATE_PERCENT_DIGITS');
+    expect(disclosure).toContain('UNPUBLISHED_FEE');
+    expect(disclosure).toContain('percentNumberToRatio');
   });
 });
 

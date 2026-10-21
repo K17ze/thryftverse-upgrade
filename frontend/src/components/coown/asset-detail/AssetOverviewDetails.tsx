@@ -6,6 +6,7 @@ import { Control, FontFamily, Radius, Space } from '../../../theme/designTokens'
 import { TypographyV2, typographyV2Style } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { formatCoOwnIze } from '../../../utils/currency';
+import { formatContractRatePercent } from '../assetFeeDisclosure';
 import type { MarketCoOwnAsset } from '../../../services/marketApi';
 import { CommerceDetailDisclosureRow, CommerceDetailMetricRow } from '../../commerce/detail';
 import type { DossierDocument } from './types';
@@ -172,7 +173,7 @@ export function AssetOverviewDetails({
         </View>
         <CommerceDetailMetricRow label="Trading fee"
           value={asset.tradingFeeRate != null
-            ? `${(asset.tradingFeeRate * 100).toFixed(2).replace(/\.00$/, '')}% per execution`
+            ? `${formatContractRatePercent(asset.tradingFeeRate)} per execution`
             : 'Not published'} />
       </View>
 
