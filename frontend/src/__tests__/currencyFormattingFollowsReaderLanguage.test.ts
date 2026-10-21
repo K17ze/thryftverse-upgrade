@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatPrice, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, parseAmountInput, currencyWriteConvention, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
+import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatFiatAmount, FEE_RATE_PERCENT_DIGITS, formatFeeRateFromBasisPoints, formatIzeAmount, formatPrice, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, parseAmountInput, percentNumberToRatio, currencyWriteConvention, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
@@ -1029,6 +1029,77 @@ describe('a rate is written as a rate, in the reader’s locale', () => {
     const row = read('../components/coown/syndicate/SyndicateRow.tsx');
     expect(row).toContain('formatRatePercent(');
     expect(row).not.toMatch(/sharePct\.toFixed\(/);
+  });
+
+  it('a fee quoted in basis points reaches the reader as the percentage they are charged', () => {
+    // Two decimals, chosen for the surface rather than derived per value, because that is the precision
+    // every integer basis-point quote is exactly representable in - a basis point is a hundredth of a
+    // percent - and a fee list that switched between "2%" and "1.37%" depending on what the last quote
+    // happened to be is showing two kinds of number. The references land on the same arrangement: a
+    // borrowing-fee UI model exposes borrowFeePercentage and formats it through a hundredth-percent
+    // formatter (UiShortPositionFeeData.getFormattedBorrowFee(), decompiled source at
+    // com/robinhood/android/acatsin/borrowingfee/UiShortPositionFeeData.java:111-113), the same formatter
+    // fills the "Borrowing fee" row string in AcatsInPartialEquityAssetFragment.java:456, and the graded
+    // family next to it - getWholeNumberPercentFormat, getTenthPercentFormat, getHundredthPercentFormat,
+    // with FormatsLocalized variants for each - is what a shipping app uses when a rate needs fewer
+    // digits. What stays in the model is the basis-point figure: Coinbase carries conversion_markup_bps as
+    // a wire field (p061uq/e.java:324 in the extracted Coinbase tree) and Robinhood fills its
+    // order-confirmation FX disclaimer from McwFxRate.getFormattedBasisPointPercentage()
+    // (MacEquityOrderState.java:635). A book may speak in basis points. A fee row should not.
+    expect(FEE_RATE_PERCENT_DIGITS).toBe(2);
+    expect(formatFeeRateFromBasisPoints(200, { locale: 'en-GB' })).toBe('2.00%');
+    expect(formatFeeRateFromBasisPoints(137, { locale: 'en-GB' })).toBe('1.37%');
+    expect(formatFeeRateFromBasisPoints(0, { locale: 'en-GB' })).toBe('0.00%');
+    // A credited fee is still a fee row. The direction belongs to the amount drawn beside it, so the rate
+    // itself stays a magnitude, the same rule every other rate row in this suite holds.
+    expect(formatFeeRateFromBasisPoints(-200, { locale: 'en-GB' })).toBe('2.00%');
+    expect(formatFeeRateFromBasisPoints(137, { locale: 'de-DE' })).toBe('1,37\u00a0%');
+    expect(formatFeeRateFromBasisPoints(Number.NaN, { locale: 'en-GB' })).toBe('—');
+    // And the two units rates arrive in are named instead of assumed. Those formatters take the ratio -
+    // Robinhood's included - and a percentage number is a hundred times a ratio.
+    expect(basisPointsToRatio(137)).toBeCloseTo(0.0137, 12);
+    expect(percentNumberToRatio(12.4)).toBeCloseTo(0.124, 12);
+    expect(formatRatePercent(percentNumberToRatio(12.4), 1, { locale: 'en-GB' })).toBe('12.4%');
+  });
+
+  it('the funding sheet and the conversion flow state a fee as the rate it is', () => {
+    const sheet = read('../components/wallet/AddMoneySheet.tsx');
+    expect(sheet).toContain('formatFeeRateFromBasisPoints(LOAD_FEE_BPS_ESTIMATE)');
+    expect(sheet).toContain('Platform fee (${formatFeeRateFromBasisPoints(cardFeeBps)})');
+    expect(sheet).toContain('Fee (${formatFeeRateFromBasisPoints(p.feeBps)})');
+    // The fee this sheet estimates and the rate it prints beside that estimate come from one number now,
+    // so the row and the label cannot disagree about what a person is being charged.
+    expect(sheet).toContain('const LOAD_FEE_RATE_ESTIMATE = basisPointsToRatio(LOAD_FEE_BPS_ESTIMATE);');
+    expect(sheet).not.toMatch(/\$\{[A-Za-z0-9_.]*[Bb]ps[A-Za-z0-9_.]*\} bps/);
+    // What did not move is the contract: the backend quote still carries feeBps, and this is a decision
+    // about what a reader is shown, not about what the service trades in.
+    expect(sheet).toContain('cardOp?.feeBps');
+    for (const surface of [
+      '../components/wallet/ConvertReviewStep.tsx',
+      '../components/wallet/ConvertReceiptStep.tsx',
+    ]) {
+      const src = read(surface);
+      expect(src).toContain('Platform fee (${formatFeeRateFromBasisPoints(');
+      expect(src).not.toMatch(/feeBps\} bps/);
+    }
+  });
+
+  it('an allocation share and a premium-of-NAV line are rates a reader can read', () => {
+    const allocation = read('../components/coown/CoOwnPortfolioAllocation.tsx');
+    expect(allocation).toContain('formatRatePercent(s.fraction, 1)');
+    expect(allocation).toContain('ratePercentSpoken(formatRatePercent(s.fraction, 1))');
+    expect(allocation).not.toContain('toFixed(');
+
+    const storytelling = read('../components/coown/CoOwnPortfolioStorytelling.tsx');
+    expect(storytelling).toContain('formatRatePercent(percentNumberToRatio(');
+    expect(storytelling).toContain('ratePercentSpoken(premiumFigure)');
+    // The premium cell carries direction three ways - sign, colour, glyph - and only one of them is a
+    // thing a screen reader should hear. The number it hears names the unit and says whether the market
+    // is above or below the valuation, which is the part the colour and the triangle are carrying.
+    expect(storytelling).toContain('accessibilityLabel={premiumSpoken}');
+    expect(storytelling).toContain('accessible={false} accessibilityElementsHidden');
+    expect(storytelling).not.toMatch(/premiumPct(!|\?)?\.toFixed\(/);
+    expect(storytelling).not.toContain('toFixed(');
   });
 });
 

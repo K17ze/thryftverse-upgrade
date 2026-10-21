@@ -4,7 +4,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { FontFamily, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
-import { formatCoOwnIze } from '../../utils/currency';
+import { formatCoOwnIze, formatRatePercent, ratePercentSpoken } from '../../utils/currency';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -173,8 +173,12 @@ export function CoOwnPortfolioAllocation({
     };
   });
 
+  // The donut is the reading; the summary sentence is the same numbers in the order they are drawn, with
+  // the unit named as a word because the ear gets neither the ring nor the legend. Both halves come from
+  // the money module, so the share a screen reader says is the share the legend shows - same rounding,
+  // same precision, in the reader's own grouping.
   const a11yParts = segments
-    .map((s) => `${s.label} ${formatCoOwnIze(s.value)}, ${((s.fraction * 100).toFixed(1))}%`)
+    .map((s) => `${s.label} ${formatCoOwnIze(s.value)}, ${ratePercentSpoken(formatRatePercent(s.fraction, 1))}`)
     .join('; ');
   const a11yLabel = `Portfolio allocation. Total ${formatCoOwnIze(effectiveTotal)}. ${a11yParts}.`;
 
@@ -251,7 +255,7 @@ export function CoOwnPortfolioAllocation({
                 style={[styles.legendPct, { color: colors.textSecondary }]}
                 numberOfLines={1}
               >
-                {(s.fraction * 100).toFixed(1)}%
+                {formatRatePercent(s.fraction, 1)}
               </Text>
             </View>
           ))}

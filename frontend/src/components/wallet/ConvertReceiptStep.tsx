@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
-import { formatIzeAmount, izeToUsd, formatUsd } from '../../utils/currency';
+import { formatFeeRateFromBasisPoints, formatIzeAmount, izeToUsd, formatUsd } from '../../utils/currency';
 import { createConvertStyles } from './convertStyles';
 import { ConvertSummaryRow } from './ConvertSummaryRow';
 import type { ConversionResult } from './convertViewModels';
@@ -44,7 +44,7 @@ export function ConvertReceiptStep({ result }: Props) {
               displayMode: 'fiat' })}
           />
           <ConvertSummaryRow
-            label={`Platform fee (${result.feeBps} bps)`}
+            label={`Platform fee (${formatFeeRateFromBasisPoints(result.feeBps)})`}
             value={`−${formatFromFiat(result.feeAmount, result.fiatCurrency as any, {
               displayMode: 'fiat' })}`}
           />

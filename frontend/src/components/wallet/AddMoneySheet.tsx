@@ -36,7 +36,7 @@ import { useConnectivity } from '../../hooks/useConnectivity';
 import { Space, Radius, Typography, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
-import { formatIzeAmount, usdToIze } from '../../utils/currency';
+import { basisPointsToRatio, formatFeeRateFromBasisPoints, formatIzeAmount, usdToIze } from '../../utils/currency';
 import { SupportedCurrencyCode } from '../../constants/currencies';
 import { convertDisplayToUsdAmount } from '../../utils/currencyAuthoringFlows';
 import { parseApiError } from '../../lib/apiClient';
@@ -68,7 +68,9 @@ type IzeMintQuoteResponse = Awaited<ReturnType<typeof createIzeMintQuote>>;
  * a clearly-labelled estimate so the user is never shown a fabricated exact fee.
  */
 const LOAD_FEE_BPS_ESTIMATE = 200;
-const LOAD_FEE_RATE_ESTIMATE = LOAD_FEE_BPS_ESTIMATE / 10_000;
+// One source for the rate. The quote is in basis points and the money module owns the conversion, so the
+// fee this sheet computes and the rate it prints beside it cannot drift apart.
+const LOAD_FEE_RATE_ESTIMATE = basisPointsToRatio(LOAD_FEE_BPS_ESTIMATE);
 
 interface AddMoneySheetProps {
   visible: boolean;
@@ -152,7 +154,11 @@ export function AddMoneySheet({
   const estimatedFeeUsd = principalUsd * LOAD_FEE_RATE_ESTIMATE;
   const estimatedTotalUsd = principalUsd + estimatedFeeUsd;
   const estimatedIzeReceived = usdToIze(principalUsd);
-  const estimateFeeRateLabel = `${LOAD_FEE_BPS_ESTIMATE} bps`;
+  // A person funding money is being asked to pay a share of what they put in, and the line beside this
+  // label is an amount in their own currency. "200 bps" cannot be checked against that number; "2%" can.
+  // The precision comes from the quote behind it, not from a fixed format: this estimate is 2%, and a
+  // backend quote of 137 bps is shown as 1.37%, never as 1.3700%.
+  const estimateFeeRateLabel = formatFeeRateFromBasisPoints(LOAD_FEE_BPS_ESTIMATE);
 
   // Backend quote breakdown for the card review (source of truth when present).
   const cardOp = cardQuote?.response.operation;
@@ -162,7 +168,7 @@ export function AddMoneySheet({
   const cardTotal = cardOp?.totalCost ?? (cardOp ? (cardPrincipal + cardFee) : estimatedTotalUsd);
   const cardIzeReceived = cardOp?.izeAmount ?? estimatedIzeReceived;
   const cardFeeLabel = cardFeeBps
-    ? `Platform fee (${cardFeeBps} bps)`
+    ? `Platform fee (${formatFeeRateFromBasisPoints(cardFeeBps)})`
     : `Platform fee (~${estimateFeeRateLabel})`;
   const cardQuoteCurrency: SupportedCurrencyCode = (cardOp?.fiatCurrency as SupportedCurrencyCode) ?? 'USD';
 
@@ -388,7 +394,7 @@ export function AddMoneySheet({
       setAmountInput('');
       setReceipt({
         title: `${formatIzeAmount(p.izeAmount)} added to your wallet`,
-        subtitle: `Paid ${formatFromFiat(p.fiatAmount, 'GBP', { displayMode: 'fiat' })} · Fee (${p.feeBps} bps) ${formatFromFiat(p.feeFiat, 'GBP', { displayMode: 'fiat' })} · 1ZE received ${formatIzeAmount(p.izeAmount)}` });
+        subtitle: `Paid ${formatFromFiat(p.fiatAmount, 'GBP', { displayMode: 'fiat' })} · Fee (${formatFeeRateFromBasisPoints(p.feeBps)}) ${formatFromFiat(p.feeFiat, 'GBP', { displayMode: 'fiat' })} · 1ZE received ${formatIzeAmount(p.izeAmount)}` });
       onCompleted();
     } catch (error) {
       const parsed = parseApiError(error, 'Unable to add 1ZE right now.');

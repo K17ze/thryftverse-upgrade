@@ -4,7 +4,7 @@ import { View, Text } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { formatIzeAmount, formatUsd } from '../../utils/currency';
+import { formatFeeRateFromBasisPoints, formatIzeAmount, formatUsd } from '../../utils/currency';
 import type { ConvertQuotePayload } from '../../services/walletApi';
 import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
 import { createConvertStyles } from './convertStyles';
@@ -62,7 +62,7 @@ export function ConvertReviewStep({
         value={formatFromFiat(quote.principalAmount, quoteCurrency, { displayMode: 'fiat' })}
       />
       <ConvertSummaryRow
-        label={`Platform fee (${quote.feeBps} bps)`}
+        label={`Platform fee (${formatFeeRateFromBasisPoints(quote.feeBps)})`}
         value={`−${formatFromFiat(quote.feeAmount, quoteCurrency, { displayMode: 'fiat' })}`}
       />
       <ConvertSummaryRow

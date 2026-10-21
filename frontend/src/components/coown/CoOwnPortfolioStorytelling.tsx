@@ -15,6 +15,7 @@ import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { formatRatePercent, percentNumberToRatio, ratePercentSpoken } from '../../utils/currency';
 
 export interface CoOwnPortfolioStorytellingProps {
   /** Premium of last/NAV percentage (positive = market above NAV). */
@@ -51,13 +52,29 @@ export function CoOwnPortfolioStorytelling({
   const isPositivePremium = (premiumPct ?? 0) > 0;
   const isNegativePremium = (premiumPct ?? 0) < 0;
 
+  // The premium is quoted as a percentage number by the API and by every other surface that draws this
+  // comparison, so it is converted here rather than at three call sites. Two renderings follow from the
+  // money module's rule about where a sign belongs: prose carries the direction in words, so the number
+  // beside it carries only its size; the cell carries no words, so there the sign is in the digits and
+  // in the colour. Both go through one formatter, which is also what makes the rate read as
+  // "1,7 %" to a reader on Nederlands instead of the English text this card used to produce for everyone.
+  const premiumMagnitude = hasPremium
+    ? formatRatePercent(percentNumberToRatio(Math.abs(premiumPct!)), 1)
+    : '';
+  const premiumFigure = hasPremium
+    ? formatRatePercent(percentNumberToRatio(premiumPct!), 1, { signed: true })
+    : '';
+  const premiumSpoken = hasPremium
+    ? `${isPositivePremium ? 'trading above' : isNegativePremium ? 'trading below' : 'trading in line with'} the latest independent valuation, ${ratePercentSpoken(premiumFigure)}`
+    : '';
+
   // Explanation text based on premium direction
   const explanation = !hasPremium
     ? 'Market price and fundamental value (NAV) are not yet available for comparison.'
     : isPositivePremium
-      ? `The market is trading ${Math.abs(premiumPct!).toFixed(1)}% above the latest independent valuation (NAV). This premium reflects market demand — it is not an appraisal gain. The NAV is the fundamental value; the last trade price is what the market is currently paying.`
+      ? `The market is trading ${premiumMagnitude} above the latest independent valuation (NAV). This premium reflects market demand — it is not an appraisal gain. The NAV is the fundamental value; the last trade price is what the market is currently paying.`
       : isNegativePremium
-        ? `The market is trading ${Math.abs(premiumPct!).toFixed(1)}% below the latest independent valuation (NAV). This discount may reflect thin liquidity or near-term uncertainty — it is not a loss in fundamental value.`
+        ? `The market is trading ${premiumMagnitude} below the latest independent valuation (NAV). This discount may reflect thin liquidity or near-term uncertainty — it is not a loss in fundamental value.`
         : `The market is trading in line with the latest independent valuation (NAV).`;
 
   return (
@@ -145,12 +162,12 @@ export function CoOwnPortfolioStorytelling({
                   ? colors.coownDown
                   : colors.textSecondary,
             },
-          ]}>
-            {isPositivePremium ? '+' : ''}{premiumPct!.toFixed(1)}%
+          ]} accessibilityLabel={premiumSpoken}>
+            {premiumFigure}
           </Text>
           <Text style={[styles.premiumGlyph, {
             color: isPositivePremium ? colors.coownUp : isNegativePremium ? colors.coownDown : colors.textSecondary,
-          }]}>
+          }]} accessible={false} accessibilityElementsHidden>
             {isPositivePremium ? '▲' : isNegativePremium ? '▼' : '−'}
           </Text>
         </View>

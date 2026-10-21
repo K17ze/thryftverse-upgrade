@@ -521,6 +521,56 @@ export function basisPointsToRatio(basisPoints: number): number {
   return basisPoints / 10_000;
 }
 
+/**
+ * A percentage number to the ratio every rate in this module takes: 12.4 becomes 0.124.
+ *
+ * Rates reach this app already multiplied - a premium against a valuation, an ownership share, a fee -
+ * and the two ways to get that wrong are to hand 12.4 to something expecting 0.124 and print a rate a
+ * hundred times too large, or to divide by 100 at the call site and lose which unit the result is in.
+ * `formatRatePercent` deliberately takes a ratio; this is the named half of that contract for callers
+ * holding the other unit.
+ */
+export function percentNumberToRatio(percent: number): number {
+  return percent / 100;
+}
+
+/**
+ * A fee quoted in basis points is shown at two decimal places.
+ *
+ * Two is not a guess and it is not a style: a basis point is a hundredth of a percent, so two decimals
+ * represents every integer-bps quote exactly - 200 bps is 2.00%, 137 bps is 1.37% - while one decimal
+ * would round a real quote and three would invent digits the quote never had. The number is a property
+ * of the surface, chosen once, not derived from each value: a history list that switched between "2%"
+ * and "1.37%" depending on what the last quote happened to be reads as a different kind of number in
+ * every row.
+ *
+ * Robinhood draws the same line. Its fee surfaces share a graded family of percent formatters -
+ * `FormatsLocalized.getWholeNumberPercentFormat()`, `getTenthPercentFormat()`, `getHundredthPercentFormat()`
+ * and `Formats.getLeadingZeroesHundredthPercentFormat()` - and a borrowing-fee row uses the hundredth one:
+ * `UiShortPositionFeeData.getFormattedBorrowFee()` (com/robinhood/android/acatsin/borrowingfee/
+ * UiShortPositionFeeData.java:111-113, decompiled from the extracted tree) returns
+ * `Formats.getLeadingZeroesHundredthPercentFormat().format(this.borrowFeePercentage)`, and the same
+ * formatter fills the string of the "Borrowing fee" row in
+ * com/robinhood/android/acatsin/partials/equity/AcatsInPartialEquityAssetFragment.java:456. Those
+ * formatters take the ratio, not the percentage number, which is why `formatRatePercent` takes a ratio
+ * too. What stays in the model on both sides is the basis-point figure: Coinbase carries
+ * `conversion_markup_bps` as a wire field (p061uq/e.java:324 in the extracted Coinbase tree) and Robinhood
+ * fills its FX-fee disclaimer from `McwFxRate.getFormattedBasisPointPercentage()`
+ * (com/robinhood/android/chart/equityadvancedchart/MacEquityOrderState.java:635). A book may speak in
+ * basis points - a spread of 0.03% is easier to say as 3 bps - a fee row and a receipt should not.
+ */
+export const FEE_RATE_PERCENT_DIGITS = 2;
+
+/**
+ * A fee rate stated in the form a person can check against the amount they are being charged.
+ */
+export function formatFeeRateFromBasisPoints(
+  basisPoints: number,
+  options: RatePercentOptions = {},
+): string {
+  return formatRatePercent(basisPointsToRatio(basisPoints), FEE_RATE_PERCENT_DIGITS, options);
+}
+
 export interface BasisPointOptions {
   /**
    * Whether the digits carry the direction. A spread is a gap and is never signed;
