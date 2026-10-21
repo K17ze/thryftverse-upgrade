@@ -91,6 +91,15 @@ export const portfolioScreenStyles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
     letterSpacing: Numeric.price.letterSpacing,
     fontVariant: ['tabular-nums'] as ['tabular-nums'] },
+  // A rate on a row — allocation shares, best/worst returns. Same 13/18 figures
+  // the surfaces drew before (Numeric.mono through CoOwnNumericText), so the
+  // change is the marker and the locale, not the type.
+  rateValue: {
+    fontSize: Numeric.mono.size,
+    lineHeight: Numeric.mono.lineHeight,
+    fontFamily: FontFamily.medium,
+    letterSpacing: Numeric.mono.letterSpacing,
+    fontVariant: ['tabular-nums'] as ['tabular-nums'] },
   // ── Allocation card — calm, professional breakdown ──
   // Per spec 11_COOWN: 24pt between sections. Hairline separator, no card
   // chrome — flat canvas with spacing communicates relationship.

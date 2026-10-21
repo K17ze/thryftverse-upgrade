@@ -3,7 +3,7 @@ import { View, Text } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import type { CoOwnPortfolioSummary } from '../../services/coOwnPortfolio';
 import { portfolioScreenStyles as styles } from './portfolioScreenStyles';
-import type { BoundCurrencyRenderer } from '../../utils/currency';
+import { formatRatePercent, type BoundCurrencyRenderer } from '../../utils/currency';
 
 export interface PortfolioSummaryCardProps {
   summary: CoOwnPortfolioSummary;
@@ -72,7 +72,10 @@ export function PortfolioSummaryCard({
           </Text>
           {todayChangePct != null && Number.isFinite(todayChangePct) && (
             <Text style={[styles.todayChangePct, { color: changeColor }]}>
-              ({todayChangePct > 0 ? '+' : ''}{todayChangePct.toFixed(2)}%)
+              {/* The service reports this as a percentage number, so the conversion
+                  to a ratio is written out rather than implied. Signed: this figure
+                  has no arrow or glyph beside it, only a signed amount. */}
+              ({formatRatePercent(todayChangePct / 100, 2, { signed: true })})
             </Text>
           )}
           <Text style={[styles.todayChangeTime, { color: colors.textSecondary }]}>Today</Text>

@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { displayDiffersFromStoredCurrency, formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, groupedNumber, formatUsd, storedCurrencyNote } from '../utils/currency';
+import { displayDiffersFromStoredCurrency, formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatRatePercent, groupedNumber, formatUsd, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
@@ -678,9 +678,11 @@ describe('a portfolio states its money in the currency the money is held in', ()
     }
     const chart = read('../components/coown/CoOwnPortfolioPerformanceChart.tsx');
     expect(chart).not.toContain('formatCoOwnIze(');
-    // A ratio between two amounts of the same money carries no currency, and is
-    // not a quote: it stays a percentage.
-    expect(chart).toContain('unit="pct"');
+    // A ratio between two amounts of the same money carries no currency, and it
+    // is not a quote: it stays a rate, now marked with the reader's own marker
+    // instead of the word "pct" bolted on after the digits.
+    expect(chart).toContain('formatRatePercent(unrealizedRatio');
+    expect(chart).not.toContain('unit="pct"');
   });
 
   it('speaks the cost-vs-value amounts it draws, from the same strings', () => {
@@ -699,5 +701,99 @@ describe('a portfolio states its money in the currency the money is held in', ()
     // The currency qualifier is prose: it must reflow rather than clamp.
     const note = sheet.slice(sheet.indexOf('currencyNote: {'));
     expect(note.slice(0, 400)).not.toContain('tabular-nums');
+  });
+});
+
+describe('a rate is written as a rate, in the reader’s locale', () => {
+  const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+  // Reference shape, from trees already in this workspace: Coinbase’s rate method
+  // (`p022c9.b` in the coinbase JADX tree) takes `NumberFormat.getPercentInstance(
+  // Locale.getDefault())`, caps the digits, formats `Math.abs(value)` and puts the
+  // direction outside the number as ▲ / ▼. eBay’s `PercentageTextFieldKt` reads the
+  // percent character out of `DecimalFormatSymbols.getPercent()` and handles the
+  // U+00A0 some locales put before it. `Intl.NumberFormat` with `style: 'percent'`
+  // is the same platform facility on this runtime, and the outputs below are what
+  // it actually produces here.
+  it('marks a share with the marker the reader’s language uses', () => {
+    expect(formatRatePercent(0.124, 1, { locale: 'en-GB' })).toBe('12.4%');
+    expect(formatRatePercent(0.124, 1, { locale: 'fr-FR' })).toBe('12,4\u00a0%');
+    expect(formatRatePercent(0.124, 1, { locale: 'de-DE' })).toBe('12,4\u00a0%');
+  });
+
+  it('keeps the digits a magnitude where the row already carries the direction', () => {
+    // The performers row has an arrow and a colour; the chart row has a colour and
+    // a signed amount beside it. Repeating the direction inside the number is how
+    // the drawn value and the spoken value stopped matching.
+    expect(formatRatePercent(-0.124, 1, { locale: 'en-GB' })).toBe('12.4%');
+    expect(formatRatePercent(0.124, 1, { locale: 'en-GB' })).toBe('12.4%');
+  });
+
+  it('signs the digits only where the number stands alone beside signed money', () => {
+    expect(formatRatePercent(-0.015, 2, { locale: 'en-GB', signed: true })).toBe('-1.50%');
+    expect(formatRatePercent(0.015, 2, { locale: 'en-GB', signed: true })).toBe('+1.50%');
+    // A rate of zero is never signed, whichever way the caller asked for it.
+    expect(formatRatePercent(0, 2, { locale: 'en-GB', signed: true })).toBe('0.00%');
+    // The sign is the locale’s own, so a rate matches the money written next to it.
+    expect(formatRatePercent(-0.015, 2, { locale: 'de-DE', signed: true })).toBe('-1,50\u00a0%');
+  });
+
+  it('says the unit as a word and keeps the digits it drew', () => {
+    expect(ratePercentSpoken(formatRatePercent(0.124, 1, { locale: 'en-GB' }))).toBe('12.4 percent');
+    expect(ratePercentSpoken(formatRatePercent(0.124, 1, { locale: 'fr-FR' }))).toBe('12,4 percent');
+    expect(ratePercentSpoken(formatRatePercent(0.015, 2, { locale: 'en-GB', signed: true }))).toBe('+1.50 percent');
+    expect(ratePercentSpoken('—')).toBe('—');
+  });
+
+  it('does not invent a rate for a value that has none', () => {
+    expect(formatRatePercent(Number.NaN, 1, { locale: 'en-GB' })).toBe('—');
+    expect(formatRatePercent(Number.POSITIVE_INFINITY, 1, { locale: 'en-GB' })).toBe('—');
+  });
+
+  it('degrades an unusable locale rather than the number', () => {
+    // The engine layer of a shipping Hermes app (Coinbase’s PlatformNumberFormatterICU)
+    // resolves an unformattable locale down to one it can serve. A surface that
+    // crashed on a bad tag would lose the figure entirely.
+    expect(formatRatePercent(0.124, 1, { locale: 'this-is-not-a-locale' })).toBe('12.4%');
+  });
+
+  it('the portfolio’s rate rows go through the shared rate formatter', () => {
+    for (const surface of [
+      '../components/portfolio/PortfolioSummaryCard.tsx',
+      '../components/portfolio/PortfolioAllocationCard.tsx',
+      '../components/portfolio/PortfolioPerformersCard.tsx',
+      '../components/coown/CoOwnPortfolioPerformanceChart.tsx',
+    ]) {
+      const src = read(surface);
+      expect(src).toContain('formatRatePercent(');
+      // Neither a unit word bolted onto the digits nor a hand-rounded string.
+      expect(src).not.toMatch(/unit="pct"/);
+      expect(src).not.toContain('toFixed(');
+    }
+  });
+
+  it('draws and speaks the same rate from one formatted string', () => {
+    const chart = read('../components/coown/CoOwnPortfolioPerformanceChart.tsx');
+    expect(chart).toContain('const unrealizedRateText = formatRatePercent(unrealizedRatio');
+    expect(chart).toContain('{unrealizedRateText}');
+    expect(chart).toContain('ratePercentSpoken(unrealizedRateText)');
+    const performers = read('../components/portfolio/PortfolioPerformersCard.tsx');
+    expect(performers).toContain('const rateText = formatRatePercent(ratio, 1);');
+    expect(performers).toContain('ratePercentSpoken(rateText)');
+    expect(performers).toContain('{rate.rateText}');
+    // A return that cannot be measured is stated as unknown, not as a number.
+    expect(performers).toContain('return unknown');
+  });
+
+  it('a rate row keeps tabular figures like the money beside it', () => {
+    const sheet = read('../components/portfolio/portfolioScreenStyles.ts');
+    const rate = sheet.slice(sheet.indexOf('rateValue: {'));
+    expect(rate.slice(0, 400)).toContain("fontVariant: ['tabular-nums']");
+    const chart = read('../components/coown/CoOwnPortfolioPerformanceChart.tsx');
+    const chartRate = chart.slice(chart.indexOf('rateValue: {'));
+    expect(chartRate.slice(0, 400)).toContain("fontVariant: ['tabular-nums']");
+    // The shares in the allocation card are figures, so they get the same stable
+    // widths; the currency qualifier above the money stays prose.
+    const allocation = read('../components/portfolio/PortfolioAllocationCard.tsx');
+    expect(allocation).toContain('styles.rateValue');
   });
 });

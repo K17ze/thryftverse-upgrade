@@ -168,4 +168,29 @@ describe('portfolio money names the currency it is drawn in', () => {
     expect(spoken).toContain('33.3 percent');
     act(() => tree.unmount());
   });
+
+  it('marks the rate on the row as the rate it is, and says the same figure aloud', () => {
+    const tree = render(
+      <CoOwnPortfolioPerformanceChart
+        positions={[{ title: 'Leather bag' } as never]}
+        totalValueGbp={1200}
+        totalCostBasisGbp={900}
+        totalRealizedGbp={-25}
+        formatAmount={formatAmount}
+      />,
+    );
+    const drawn = content(tree);
+    // 300 over a 900 basis is a third of the money. The row must read as a
+    // rate: the reader's own percent marker, not the word "pct", not a currency
+    // label, and not the bare number the earlier call site produced.
+    expect(drawn).toMatch(/33\.3\s?%/);
+    expect(drawn).not.toContain('33.3 pct');
+    expect(drawn).not.toMatch(/33\.3\s?(1ZE|GBP)/);
+    const spoken = tree.root.findAll((n) => typeof n.props.accessibilityLabel === 'string'
+      && n.props.accessibilityLabel.startsWith('Cost basis'))[0].props.accessibilityLabel as string;
+    // Same digits, same precision, unit as a word, direction as a word - because
+    // the colour that carries direction for a sighted reader is not available here.
+    expect(spoken).toContain('unrealised up 33.3 percent');
+    act(() => tree.unmount());
+  });
 });

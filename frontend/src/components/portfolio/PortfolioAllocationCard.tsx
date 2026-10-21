@@ -3,7 +3,7 @@ import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { CoOwnNumericText } from '../ui/CoOwnNumericText';
+import { formatRatePercent } from '../../utils/currency';
 import { CoOwnPortfolioAllocation } from '../coown';
 import type { CoOwnPositionVM } from '../../services/coOwnPortfolio';
 import type { AllocationBar, ClassBar, IssuerBand } from './portfolioViewModels';
@@ -84,13 +84,12 @@ export function PortfolioAllocationCard({
               <View key={bar.id} style={styles.barItem}>
                 <View style={styles.barHeader}>
                   <Text style={[styles.barLabel, { color: colors.textSecondary }]} numberOfLines={1}>{bar.title}</Text>
-                  <CoOwnNumericText
-                    value={bar.ratio * 100}
-                    unit="pct"
-                    size="mono"
-                    showUnit={false}
-                    color={colors.textMuted}
-                  />
+                  {/* A share of the portfolio, marked as one. The bar below is the
+                      same number visually; the marker is what makes the figure
+                      readable on its own, and to a screen reader. */}
+                  <Text style={[styles.rateValue, { color: colors.textMuted }]}>
+                    {formatRatePercent(bar.ratio, 1)}
+                  </Text>
                 </View>
                 <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
                   <View style={[styles.barFill, { width: `${bar.ratio * 100}%`, backgroundColor: colors.brand }]} />
@@ -108,13 +107,9 @@ export function PortfolioAllocationCard({
                   <View key={bar.id} style={styles.barItem}>
                     <View style={styles.barHeader}>
                       <Text style={[styles.barLabel, { color: colors.textSecondary }]} numberOfLines={1}>{bar.label}</Text>
-                      <CoOwnNumericText
-                        value={bar.ratio * 100}
-                        unit="pct"
-                        size="mono"
-                        showUnit={false}
-                        color={colors.textMuted}
-                      />
+                      <Text style={[styles.rateValue, { color: colors.textMuted }]}>
+                        {formatRatePercent(bar.ratio, 1)}
+                      </Text>
                     </View>
                     <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
                       <View style={[styles.barFill, { width: `${bar.ratio * 100}%`, backgroundColor: colors.textSecondary }]} />

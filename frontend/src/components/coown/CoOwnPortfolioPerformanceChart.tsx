@@ -4,8 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Numeric, Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
-import { CoOwnNumericText } from '../ui/CoOwnNumericText';
-import type { BoundCurrencyRenderer } from '../../utils/currency';
+import { formatRatePercent, ratePercentSpoken, type BoundCurrencyRenderer } from '../../utils/currency';
 import type { CoOwnPositionVM } from '../../services/coOwnPortfolio';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -48,8 +47,11 @@ export function CoOwnPortfolioPerformanceChart({
   const { colors } = useAppTheme();
 
   const unrealizedGbp = totalValueGbp - totalCostBasisGbp;
-  const unrealizedPct = useMemo(
-    () => (totalCostBasisGbp > 0 ? (unrealizedGbp / totalCostBasisGbp) * 100 : 0),
+  // A ratio, not a percentage number — the unit the rate formatter takes, so the
+  // marker and the reader's separators come from the platform instead of from a
+  // hand-rounded string built here.
+  const unrealizedRatio = useMemo(
+    () => (totalCostBasisGbp > 0 ? unrealizedGbp / totalCostBasisGbp : 0),
     [unrealizedGbp, totalCostBasisGbp],
   );
   const isUp = unrealizedGbp >= 0;
@@ -90,11 +92,16 @@ export function CoOwnPortfolioPerformanceChart({
   const markedValueText = formatAmount(totalValueGbp);
   const unrealizedText = formatAmount(unrealizedGbp);
   const realizedText = formatAmount(totalRealizedGbp);
+  // The rate is formatted once too. The row shows the magnitude — the colour of
+  // this row and the signed amount beside it carry the direction — and the
+  // spoken sentence names the direction in words and says the unit as a word,
+  // which is the only way an ear can receive a symbol.
+  const unrealizedRateText = formatRatePercent(unrealizedRatio, 1);
 
   const a11ySummary =
     `Cost basis ${costBasisText}, ` +
     `current value ${markedValueText}, ` +
-    `unrealised ${unrealizedGbp >= 0 ? 'up' : 'down'} ${Math.abs(unrealizedPct).toFixed(1)} percent` +
+    `unrealised ${unrealizedGbp >= 0 ? 'up' : 'down'} ${ratePercentSpoken(unrealizedRateText)}` +
     (totalRealizedGbp !== 0 ? `, realised ${realizedText}` : '') +
     '.';
 
@@ -139,14 +146,7 @@ export function CoOwnPortfolioPerformanceChart({
         <View style={[styles.pnlRow, { borderBottomColor: colors.border }]}>
           <Text style={[styles.pnlLabel, { color: colors.textSecondary }]} numberOfLines={1}>Unrealised</Text>
           <View style={styles.pnlRight}>
-            <CoOwnNumericText
-              value={unrealizedPct}
-              unit="pct"
-              size="mono"
-              signed
-              showGlyph={false}
-              color={pnlColor}
-            />
+            <Text style={[styles.rateValue, { color: pnlColor }]}>{unrealizedRateText}</Text>
             <Text style={[styles.pnlValue, { color: pnlColor }]}>{unrealizedText}</Text>
           </View>
         </View>
@@ -254,6 +254,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: Space.sm,
+  },
+  // A rate beside a money value: same 13/18 figures the row drew before, tabular,
+  // so the only change is that the number is now marked as a rate.
+  rateValue: {
+    fontSize: Numeric.mono.size,
+    lineHeight: Numeric.mono.lineHeight,
+    fontFamily: FontFamily.medium,
+    letterSpacing: Numeric.mono.letterSpacing,
+    fontVariant: ['tabular-nums'] as ['tabular-nums'],
   },
   // U42: Historical performance limitation note
   historicalNote: {

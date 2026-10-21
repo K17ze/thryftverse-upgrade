@@ -278,3 +278,106 @@ export function storedCurrencyNote(
       : currencyCode;
   return `Values here are held in ${storedCurrency} and converted to ${shownUnits} for display.`;
 }
+
+// ── Rates ────────────────────────────────────────────────────────────────────
+// A rate carries no currency, but it carries a locale. What the percent marker
+// is, whether a space sits before it, and where the decimal separator goes are
+// properties of the reader's language, and the platform formatter is the only
+// thing that knows them.
+//
+// Reference evidence, both from trees already extracted in this workspace:
+//   - Coinbase's portfolio/quote rate formatter (`p022c9.b` in the coinbase
+//     JADX tree) does `NumberFormat.getPercentInstance(Locale.getDefault())`,
+//     `setMaximumFractionDigits(2)`, then formats `Math.abs(value)` and prefixes
+//     U+25B2 / U+25BC (chars 8599 / 8600) for direction. The digits stay a
+//     magnitude; direction lives outside them. Its sibling method builds
+//     `NumberFormat.getCurrencyInstance(locale)` and falls back to a currency the
+//     locale can actually name.
+//   - eBay's `paymentinstruments.impl.compose.PercentageTextFieldKt` asks the
+//     same platform formatter for `DecimalFormatSymbols.getPercent()` and
+//     special-cases the U+00A0 (char 160) some locales place before the sign.
+//   - The same Coinbase dexes ship `com.facebook.hermes.intl.PlatformNumber
+//     FormatterICU`, which resolves `android.icu.text.NumberFormat` for a
+//     `ULocale` and falls back to `en` when the engine cannot serve the one it
+//     was asked for — locale fallback handled at the engine layer, on the very
+//     runtime this app runs on.
+// Verified in this environment: `Intl.NumberFormat('fr-FR', { style: 'percent' })`
+// produces "12,4 %" with U+00A0 before the sign; `en-GB` produces "12.4%";
+// `signDisplay: 'exceptZero'` gives "+12.4%" and leaves "0.0%" unsigned.
+//
+// What Thryftverse was doing instead is writing "pct" as a unit word, or
+// `toFixed(n) + '%'`, which is dot-decimal and ASCII regardless of the reader —
+// and, because the drawn string and the accessibility string were built
+// separately with different roundings, the same rate was said two different ways
+// on one row.
+
+export interface RatePercentOptions {
+  /**
+   * Whether the digits themselves carry the direction. Pass true where the number
+   * stands alone next to signed money; pass false where the surface already
+   * states direction with an arrow, a glyph or a colour, and the number should
+   * stay a magnitude — which is what Coinbase does with its ▲ / ▼ prefix.
+   * A rate of zero is never signed, either way.
+   */
+  signed?: boolean;
+  locale?: string;
+}
+
+/**
+ * Write a ratio as a rate: 0.124 is "12.4%" for an English reader and "12,4 %"
+ * for a French one, with the space that language puts before the sign. A ratio,
+ * not a percentage number — callers that hold a percentage convert explicitly, so
+ * the unit of the input is never a matter of convention at the call site.
+ */
+export function formatRatePercent(
+  ratio: number,
+  fractionDigits: number = 1,
+  options: RatePercentOptions = {},
+): string {
+  if (!Number.isFinite(ratio)) return '—';
+  const { signed = false, locale = readerLocale() } = options;
+  const magnitude = Math.abs(ratio);
+  const percentOptions: Intl.NumberFormatOptions = {
+    style: 'percent',
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  };
+
+  // An engine that cannot serve this locale, or this newer signing option, still
+  // has to produce the same reading a supported engine would: the reader's
+  // grouping, the marker, and direction only where the caller asked for it in the
+  // digits. Resolving a locale the engine cannot handle down to one it can is
+  // what Coinbase's shipped Hermes build does at the ICU layer
+  // (`PlatformNumberFormatterICU` falls back to `en` rather than failing), so a
+  // bad tag degrades the grouping, not the number.
+  function fallbackPercent(formattingLocale: string): string {
+    try {
+      return `${groupedNumber(magnitude * 100, fractionDigits, formattingLocale)}%`;
+    } catch {
+      return `${groupedNumber(magnitude * 100, fractionDigits, 'en')}%`;
+    }
+  }
+
+  try {
+    return new Intl.NumberFormat(
+      locale,
+      signed ? { ...percentOptions, signDisplay: 'exceptZero' } : percentOptions,
+    ).format(signed ? ratio : magnitude);
+  } catch {
+    const magnitudeText = fallbackPercent(locale);
+    return signed && ratio > 0 ? `+${magnitudeText}` : magnitudeText;
+  }
+}
+
+/**
+ * The same rate read aloud. A symbol is for the eye: a screen reader should give
+ * the unit as a word, and the value must be the one on the screen — same
+ * rounding, same precision, no second rounding somewhere else in the component.
+ * Surfaces use this to build their accessibility sentence from the string they
+ * just drew, which is what "unrealised up 33.3 percent" means when the row
+ * shows "33.3%": the direction is said in words because the colour and the sign
+ * are not available to the ear.
+ */
+export function ratePercentSpoken(drawnRate: string): string {
+  return drawnRate.replace('%', ' percent').replace(/\s+/g, ' ').trim();
+}
