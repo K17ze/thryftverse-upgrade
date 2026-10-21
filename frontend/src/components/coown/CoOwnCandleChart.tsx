@@ -28,7 +28,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
 import { formatFullCount } from '../../utils/numberFormat';
 import { readerLocale } from '../../utils/readerLocale';
-import { groupedNumber } from '../../utils/currency';
+import { formatRatePercent, groupedNumber, ratePercentSpoken } from '../../utils/currency';
 
 export type CoOwnCandleRange = '1D' | '1W' | '1M' | '3M' | '1Y' | 'ALL';
 
@@ -266,7 +266,7 @@ export function CoOwnCandleChart({
     const highText = groupedNumber(maxPrice, 2);
     const lowText = groupedNumber(minPrice, 2);
     const closeText = groupedNumber(last.c, 2);
-    return `1ZE ${range} chart: ${candles.length} candles, opened ${openedText}, high ${highText}, low ${lowText}, last close ${closeText}, ${direction} ${Math.abs(changePct).toFixed(1)}%, volume ${formatFullCount(totalVolume)}${agePart}.`;
+    return `1ZE ${range} chart: ${candles.length} candles, opened ${openedText}, high ${highText}, low ${lowText}, last close ${closeText}, ${direction} ${ratePercentSpoken(formatRatePercent(changePct / 100, 1))}, volume ${formatFullCount(totalVolume)}${agePart}.`;
   }, [candles, range, lastAgeSeconds, minPrice, maxPrice]);
 
   const handleRangeChange = (r: CoOwnCandleRange) => {

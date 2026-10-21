@@ -767,3 +767,52 @@ describe('CoOwnValueStrip — premium / discount rate', () => {
     expect(stripLabel(renderer)).toMatch(/Premium [\u2212-]8[.,]50 percent/);
   });
 });
+
+// ═══════════════════════════════════════════════════════════════════
+// H. CoOwnOrderBook — the spread band quotes a gap in basis points
+// ═══════════════════════════════════════════════════════════════════
+describe('CoOwnOrderBook — the spread band states a gap in basis points', () => {
+  /* Best bid 10.00 against best ask 12.40: a gap of 2.40 on a mid of 11.20, which is
+   * 2,142.86 bps. The band drew "2142bps" - no grouping, dot-decimal whatever the
+   * reader is, unit welded to the number - while its own accessibility sentence said
+   * "2142 basis points", so one gap appeared on one surface in two registers. */
+  function renderWideBook() {
+    return renderBook({
+      bids: [makeBookLevel(10.0, 100)],
+      asks: [makeBookLevel(12.4, 50)],
+    });
+  }
+
+  it('groups the basis-point figure it draws', () => {
+    const renderer = renderWideBook();
+    expect(hasText(renderer, '2,143 bps')).toBe(true);
+    expect(hasText(renderer, '2142bps')).toBe(false);
+    // The spread itself is a number like any other quote on this surface.
+    expect(hasText(renderer, '2.40')).toBe(true);
+  });
+
+  it('names the unit as a word in the band sentence, at the precision it drew', () => {
+    const renderer = renderWideBook();
+    const band = renderer.root.findAll(
+      (n) => typeof n.props.accessibilityLabel === 'string'
+        && n.props.accessibilityLabel.startsWith('Best bid'),
+    )[0];
+    expect(band).toBeDefined();
+    expect(band.props.accessibilityLabel).toContain('spread 2.40 1ZE');
+    expect(band.props.accessibilityLabel).toContain('2,143 basis points');
+    // An abbreviation is for the eye; a sentence says the unit.
+    expect(band.props.accessibilityLabel).not.toContain('bps');
+  });
+
+  it('keeps a wide book quotable rather than turning a four digit gap into a formatting failure', () => {
+    const renderer = renderBook({
+      bids: [makeBookLevel(9380.0, 100)],
+      asks: [makeBookLevel(10620.0, 50)],
+    });
+    // A gap of 1,240 on a mid of 10,000 is exactly 1,240 bps. The grouping inside
+    // that figure is the whole point of writing a gap in basis points, and it is
+    // the case `toFixed(0)` got wrong: the band drew "1240bps".
+    expect(hasText(renderer, '1,240 bps')).toBe(true);
+    expect(hasText(renderer, '1240bps')).toBe(false);
+  });
+});

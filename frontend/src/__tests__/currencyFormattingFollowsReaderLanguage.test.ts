@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { displayDiffersFromStoredCurrency, formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
+import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
@@ -214,10 +214,13 @@ describe('a quote in a trading ladder is grouped the way its reader reads number
 
   it('each quote in the ladder is formatted once and spoken as it is drawn', () => {
     for (const src of [book, depthChart, depthPreview]) {
-      expect(src).toContain("import { groupedNumber } from '../../utils/currency'");
+      // The member is what matters, not the order the names appear in on the import line.
+      expect(src).toMatch(/import \{[^}]*groupedNumber[^}]*\} from '\.\.\/\.\.\/utils\/currency'/);
     }
-    // No price on these three surfaces is written with a fixed dot decimal any more.
+    // No price on these three surfaces is written with a fixed dot decimal any more, and neither is the
+    // gap between the best bid and the best ask.
     expect(book).not.toMatch(/(level\.price|bestBid|bestAsk|spread|lastPrice)\.toFixed\(/);
+    expect(book).not.toMatch(/spreadBps\.toFixed\(/);
     expect(depthChart).not.toMatch(/(bestBid|bestAsk|mid|lastPrice)\.toFixed\(/);
     expect(depthPreview).not.toMatch(/midPrice\.toFixed\(/);
     // One string per figure, feeding both the drawn text and the accessibility sentence: the numbers a
@@ -326,7 +329,7 @@ describe('a chart says the same numbers it draws', () => {
   });
 
   it('the candle chart formats each quote once and shares it between the drawn text and the spoken one', () => {
-    expect(candleChart).toContain("import { groupedNumber } from '../../utils/currency'");
+    expect(candleChart).toMatch(/import \{[^}]*groupedNumber[^}]*\} from '\.\.\/\.\.\/utils\/currency'/);
     expect(candleChart).not.toMatch(/(maxPrice|minPrice|first\.o|last\.c|lastPrice)\.toFixed\(/);
     expect(candleChart).not.toMatch(/crosshairCandle\.[ohlc]\.toFixed\(/);
     for (const name of ['open', 'high', 'low', 'close']) {
@@ -337,12 +340,15 @@ describe('a chart says the same numbers it draws', () => {
     // Volume is said the way it is drawn, through the count formatter rather than raw.
     expect(candleChart).toContain('volume: formatFullCount(crosshairCandle.v)');
     expect(candleChart).not.toMatch(/volume \$\{candles\[crosshairIndex\]\.v\}/);
-    // A change is a rate, not a quote: it keeps its own decimals and a word for direction.
-    expect(candleChart).toContain('Math.abs(changePct).toFixed(1)}%');
+    // A change is a rate, not a quote: it keeps its own decimals, its own marker, and a word for
+    // direction. The summary is the money module's rate string with the unit said out loud, because the
+    // sentence already names direction in words and a symbol read aloud is heard as a sign.
+    expect(candleChart).toContain('ratePercentSpoken(formatRatePercent(changePct / 100, 1))');
+    expect(candleChart).not.toMatch(/changePct\.toFixed\(/);
   });
 
   it('the price chart summary matches the footer it describes', () => {
-    expect(priceChart).toContain("import { formatCoOwnIze, groupedNumber } from '../../utils/currency'");
+    expect(priceChart).toMatch(/import \{[^}]*groupedNumber[^}]*\} from '\.\.\/\.\.\/utils\/currency'/);
     expect(priceChart).not.toMatch(/unitPriceGbp\.toFixed\(/);
     // The footer values keep the formatter they already had.
     expect(priceChart).toContain('formatCoOwnIze(periodHigh)');
@@ -351,6 +357,13 @@ describe('a chart says the same numbers it draws', () => {
     expect(priceChart.match(/formatFullCount\(Math\.max\(0, tradeCount\)\)/g)!.length).toBe(2);
     expect(priceChart).not.toMatch(/\$\{Math\.max\(0, tradeCount\)\} trades/);
     expect(priceChart).toContain("1ZE last ${groupedNumber(unitPriceGbp)}");
+    // The badge beside the chart states direction three ways - the trending icon, its colour, and the
+    // caption under it - so its digits are a magnitude, and the sentence that stands in for the chart
+    // says the same figure in words rather than a symbol.
+    expect(priceChart).toContain('formatRatePercent(marketMovePct24h! / 100, 1)');
+    expect(priceChart).toContain('ratePercentSpoken(formatRatePercent(marketMovePct24h! / 100, 1))');
+    expect(priceChart).not.toMatch(/marketMovePct24h!\.toFixed\(/);
+    expect(priceChart).not.toMatch(/\{isPositive \? '\+' : ''\}/);
   });
 });
 
@@ -818,6 +831,104 @@ describe('a rate is written as a rate, in the reader’s locale', () => {
     expect(house).toContain('ratePercentSpoken(');
     // The unit word is only ever appended to a unit that is not a rate.
     expect(house).toContain("!isRate && showUnit && unit");
+
+    // The rest of the app's hand-written rates. Each of these built a rate string
+    // out of toFixed and a '%' typed into the sentence, in one fixed locale, with
+    // the direction assembled by hand beside it. Where a surface already states
+    // direction - a trend icon, the words "above"/"below", a colour - the digits
+    // are a magnitude; where the number stands beside signed money it keeps its
+    // sign. Surfaces still carrying a hand-written rate are named in the report
+    // rather than asserted here, because they are being edited in another lane.
+    const ownership = read('../components/coown/asset-detail/AssetOwnershipSection.tsx');
+    expect(ownership).toContain('formatRatePercent(');
+    expect(ownership).not.toMatch(/(unrealizedPnlPct|activeBuyoutOfferPremiumPct|distributionYieldPct)\.toFixed\(/);
+
+    const priceChart = read('../components/coown/CoOwnPriceChart.tsx');
+    expect(priceChart).not.toMatch(/marketMovePct24h!\.toFixed\(/);
+
+    const candles = read('../components/coown/CoOwnCandleChart.tsx');
+    expect(candles).not.toMatch(/changePct\.toFixed\(/);
+
+    const members = read('../components/coown/syndicate/MemberList.tsx');
+    expect(members).toContain('formatRatePercent(');
+    expect(members).not.toMatch(/sharePctOfPool\([^)]*\)\.toFixed\(/);
+
+    const row = read('../components/coown/syndicate/SyndicateRow.tsx');
+    expect(row).toContain('formatRatePercent(');
+    expect(row).not.toMatch(/sharePct\.toFixed\(/);
+  });
+});
+
+describe('an order book gap in basis points is grouped and named like any other rate', () => {
+  /* A basis point is a rate told in hundredths of a percent, and the spread band is the one surface in
+   * this app that speaks in it: best bid 10.00 against best ask 12.40 is a gap of 2.40 on a mid of 11.20,
+   * which is 2,142.86 bps. Written as `spreadBps.toFixed(0) + 'bps'` it came out "2142bps" in every
+   * language - ungrouped, dot-decimal regardless of the reader, the unit welded to the number - while the
+   * same band's accessibility sentence said "2142 basis points". The drawn band and the spoken band were
+   * describing the same gap in two different registers.
+   *
+   * Two separate questions follow, and the references answer them separately.
+   *
+   * How a rate is grouped and marked: Robinhood keeps money formatting in one place,
+   * com.robinhood.shared.common.lib.formats.currency.CurrencyFormatCacheKt, whose models cover a currency
+   * *and* a percent - `MarketCapHeatmapStateProvider` holds `Formats.getPercentDeltaWithHundredthDecimalFormat()`
+   * in a `static final NumberFormatter withSignPercentFormatter` rather than building a formatter where a
+   * number is drawn.
+   *
+   * Which unit a reader is shown: Robinhood models the fee on an international order in basis points and
+   * puts a percentage in the sentence the customer reads. `McwFxRate.getFormattedBasisPointPercentage()` is
+   * called from com/robinhood/android/chart/equityadvancedchart/MacEquityOrderState.java:635 to fill the
+   * fx_rate_with_fee_disclaimer string on the order confirmation, while the basis points stay the model.
+   * A book may speak in basis points; a receipt should not.
+   *
+   * And who owns the locale: `com.ebay.mobile.currency.CurrencyFormatter`, inspected live out of
+   * .flagship/oct13-rea/com.ebay.mobile/base.apk (JADX 0.7.1, 109,897 classes, evidence
+   * ev_f5c143a67f426b0e3304efa02a56286f1e018e25cae4b8833850889816763533), is 7 methods and 0 fields -
+   * `formatDisplay` for three currency models, `formatUserInput` and `parseUserInput` for the round trip
+   * through a text field - and every one of those signatures takes a `java.util.Locale` as an argument.
+   * It has no rate method at all: eBay builds a percent where a percent is used, in the composable. So
+   * neither a currency formatter nor a percent formatter owns the locale; the request does, which is what
+   * `numberFormatFor` and these rate functions do. */
+  const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+
+  it('groups a four digit basis point figure the way the reader groups numbers', () => {
+    const gap = 2142.857142857143;
+    expect(formatBasisPoints(gap, { locale: 'en-GB' })).toBe('2,143 bps');
+    expect(formatBasisPoints(gap, { locale: 'de-DE' })).toBe('2.143 bps');
+    const french = formatBasisPoints(gap, { locale: 'fr-FR' });
+    // French grouping is a narrow no-break space (U+202F) - a comma would be a decimal mark,
+    // and a basis-point figure has no decimals. The space before the unit is the module's own.
+    expect(french).toBe('2\u202f143 bps');
+    expect(french).not.toContain(',');
+  });
+
+  it('treats a spread as a gap, and zero as neither direction', () => {
+    expect(formatBasisPoints(-2142.857142857143, { locale: 'en-GB' })).toBe('2,143 bps');
+    expect(formatBasisPoints(0, { locale: 'en-GB' })).toBe('0 bps');
+    expect(formatBasisPoints(0, { signed: true, locale: 'en-GB' })).toBe('0 bps');
+    // A basis-point figure that is a change, standing on its own, is allowed its sign.
+    expect(formatBasisPoints(-2142.857142857143, { signed: true, locale: 'en-GB' })).toMatch(/^[\u2212-]2,143 bps$/);
+  });
+
+  it('converts to the same ratio every rate in this module takes', () => {
+    expect(basisPointsToRatio(25)).toBe(0.0025);
+    // The identical gap, told the way a receipt would tell it: the same number a
+    // book writes as 2,143 bps is what a customer is shown as a percentage.
+    expect(formatRatePercent(basisPointsToRatio(2142.857142857143), 2, { locale: 'en-GB' })).toBe('21.43%');
+  });
+
+  it('says the unit as a word and refuses a value that is not a number', () => {
+    expect(basisPointsSpoken(formatBasisPoints(2142.857142857143, { locale: 'en-GB' }))).toBe('2,143 basis points');
+    expect(formatBasisPoints(Number.NaN, { locale: 'en-GB' })).toBe('—');
+    expect(formatBasisPoints(Number.POSITIVE_INFINITY, { locale: 'en-GB' })).toBe('—');
+  });
+
+  it('the spread band draws and says one basis point figure', () => {
+    const book = read('../components/coown/CoOwnOrderBook.tsx');
+    expect(book).toMatch(/import \{[^}]*formatBasisPoints[^}]*\} from '\.\.\/\.\.\/utils\/currency'/);
+    expect(book).toContain('formatBasisPoints(spreadBps)');
+    expect(book).toContain('basisPointsSpoken(formatBasisPoints(spreadBps))');
+    expect(book).not.toMatch(/spreadBps\.toFixed\(/);
   });
 });
 

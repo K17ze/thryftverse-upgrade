@@ -471,3 +471,75 @@ export function formatRatePercent(
 export function ratePercentSpoken(drawnRate: string): string {
   return drawnRate.replace('%', ' percent').replace(/\s+/g, ' ').trim();
 }
+
+// ── Basis points ──────────────────────────────────────────────────────────────
+// A basis point is a rate told in hundredths of a percent: 1,240 bps is 12.40%.
+// It is what an order book speaks in, because a book is for gaps of a few
+// hundredths of a percent. It carries the same two problems a percent carried, and
+// the order book had both at once: the digits were not grouped in the reader's
+// language - `toFixed(0)` is ungrouped and dot-decimal whatever the reader is - and
+// the unit was welded to the number, so a 1,240-bps spread drew "1240bps" while the
+// same band's speech said "1240 basis points".
+//
+// Which unit a reader is *shown* is a separate decision, and the references answer
+// it the same way: Robinhood models the fee on an international order in basis
+// points and shows the reader a percentage. `McwFxRate.getFormattedBasisPointPercentage()`
+// is called from com/robinhood/android/chart/equityadvancedchart/MacEquityOrderState.java:635
+// to fill the FX-rate-with-fee disclaimer a customer sees before confirming an order,
+// while the basis points stay the model behind it. A book may speak in basis points;
+// a receipt should not. `basisPointsToRatio` exists so a surface can make that
+// choice at the call site instead of dividing by 10,000 inline and calling the
+// result a rate by accident.
+
+/** Basis points to the ratio every rate in this module takes: 25 bps is 0.0025. */
+export function basisPointsToRatio(basisPoints: number): number {
+  return basisPoints / 10_000;
+}
+
+export interface BasisPointOptions {
+  /**
+   * Whether the digits carry the direction. A spread is a gap and is never signed;
+   * pass true only where a basis-point figure is a change standing on its own. A
+   * value of zero is never signed either way.
+   */
+  signed?: boolean;
+  locale?: string;
+}
+
+/**
+ * "1,240 bps" for an English reader, "1 240 bps" for a French one. "bps" is a
+ * market convention rather than a locale's marker, so it stays literal; what follows
+ * the reader's language is the grouping, and the space between the number and the
+ * unit is the same one every other unit in this module puts there.
+ */
+export function formatBasisPoints(
+  basisPoints: number,
+  options: BasisPointOptions = {},
+): string {
+  if (!Number.isFinite(basisPoints)) return '—';
+  const { signed = false, locale = readerLocale() } = options;
+  const digits: Intl.NumberFormatOptions = {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  };
+  const value = signed ? basisPoints : Math.abs(basisPoints);
+  try {
+    return `${numberFormatFor(
+      locale,
+      signed ? { ...digits, signDisplay: 'exceptZero' } : digits,
+    ).format(value)} bps`;
+  } catch {
+    // Same degradation as every other rate here: a locale the engine cannot serve
+    // loses its grouping, not its value.
+    try {
+      return `${groupedNumber(value, 0, locale)} bps`;
+    } catch {
+      return `${groupedNumber(value, 0, 'en')} bps`;
+    }
+  }
+}
+
+/** The same figure read aloud, with the unit named as a word. */
+export function basisPointsSpoken(drawnBasisPoints: string): string {
+  return drawnBasisPoints.replace(' bps', ' basis points').trim();
+}

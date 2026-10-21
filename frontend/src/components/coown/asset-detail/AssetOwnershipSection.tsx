@@ -5,7 +5,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Control, Space, FontFamily, Radius, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { formatCoOwnIze } from '../../../utils/currency';
+import { formatCoOwnIze, formatRatePercent } from '../../../utils/currency';
 import type { CoOwnCorporateAction, CoOwnDistribution, MarketCoOwnAsset } from '../../../services/marketApi';
 import { CoOwnCorporateActionRow, type CoOwnCorporateActionStatus, type CoOwnCorporateActionType } from '../';
 import { CoOwnDripToggle } from '../CoOwnDripToggle';
@@ -218,7 +218,7 @@ export function AssetOwnershipSection({
                   <Text style={[styles.pnlBadgeText, { color: pnlColor }]}>
                     {pnlPositive ? '+' : pnlNegative ? '−' : ''}{formatCoOwnIze(Math.abs(unrealizedPnlGbp))}
                     {unrealizedPnlPct != null
-                      ? ` · ${unrealizedPnlPct > 0 ? '+' : unrealizedPnlPct < 0 ? '−' : ''}${Math.abs(unrealizedPnlPct).toFixed(1)}%`
+                      ? ` · ${formatRatePercent(unrealizedPnlPct / 100, 1, { signed: true })}`
                       : ''}
                   </Text>
                 </View>
@@ -376,7 +376,7 @@ export function AssetOwnershipSection({
               </Text>
               {activeBuyoutOfferPremiumPct != null && Number.isFinite(activeBuyoutOfferPremiumPct) ? (
                 <Text style={[styles.caption, { color: colors.textSecondary }]}>
-                  {Math.abs(activeBuyoutOfferPremiumPct).toFixed(1)}% {activeBuyoutOfferPremiumPct >= 0 ? 'above' : 'below'} last mark
+                  {formatRatePercent(activeBuyoutOfferPremiumPct / 100, 1)} {activeBuyoutOfferPremiumPct >= 0 ? 'above' : 'below'} last mark
                 </Text>
               ) : null}
               {Number.isFinite(expiryMs) ? (
@@ -557,7 +557,7 @@ export function AssetOwnershipSection({
             </Text>
             {distributionYieldPct != null ? (
               <Text style={[styles.caption, { color: colors.textSecondary }]}>
-                {distributionYieldPct.toFixed(1)}% yield on reference
+                {formatRatePercent(distributionYieldPct / 100, 1)} yield on reference
               </Text>
             ) : null}
             {lastDistributionAmount != null ? (

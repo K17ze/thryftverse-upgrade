@@ -10,6 +10,7 @@ import type { MarketCoOwnAsset, Syndicate } from '../../../services/marketApi';
 import { memberByUserId, pooledGbp, poolProgressPct, sharePctOfPool, targetTotalGbp } from './syndicateDomain';
 import { PoolMeter } from './PoolMeter';
 import { SyndicateStatusTag } from './SyndicateStatusTag';
+import { formatRatePercent } from '../../../utils/currency';
 
 /** One pool in a list — media thumb, name + state, the funding meter,
  * and the pooled/member facts. The whole row presses through to the
@@ -68,7 +69,7 @@ export function SyndicateRow({
         <Text style={[styles.facts, { color: colors.textMuted }]} numberOfLines={1}>
           {formatGbp(pooledGbp(syndicate))} of {formatGbp(target)} · {syndicate.members.length}/
           {syndicate.memberCap} members
-          {sharePct != null ? ` · Your share ${sharePct.toFixed(1)}%` : ''}
+          {sharePct != null ? ` · Your share ${formatRatePercent(sharePct / 100, 1)}` : ''}
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />

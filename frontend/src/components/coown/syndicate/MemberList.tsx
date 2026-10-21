@@ -7,6 +7,7 @@ import { CachedImage } from '../../CachedImage';
 import type { MarketCoOwnAsset, Syndicate } from '../../../services/marketApi';
 import { sharePctOfPool } from './syndicateDomain';
 import { readerLocale } from '../../../utils/readerLocale';
+import { formatRatePercent } from '../../../utils/currency';
 
 /** Pool members — avatar, name, commitment and share of the pooled buy.
  * Organizer first, then by contribution size. */
@@ -66,7 +67,7 @@ export function MemberList({
             <View style={styles.commitment}>
               <Text style={[styles.amount, { color: colors.textPrimary }]}>{formatGbp(m.contributionGbp)}</Text>
               <Text style={[styles.share, { color: colors.textMuted }]}>
-                {sharePctOfPool(m.contributionGbp, syndicate, asset).toFixed(1)}% of pool
+                {formatRatePercent(sharePctOfPool(m.contributionGbp, syndicate, asset) / 100, 1)} of pool
               </Text>
             </View>
           </View>

@@ -20,7 +20,7 @@ import { Control, ExchangeLayout, FontFamily, Radius, Space } from '../../theme/
 import { TypographyV2 } from '../../theme/typography.v2';
 import { buildDepthRows } from '../../utils/orderBookDepth';
 import { formatFullCount } from '../../utils/numberFormat';
-import { groupedNumber } from '../../utils/currency';
+import { basisPointsSpoken, formatBasisPoints, groupedNumber } from '../../utils/currency';
 
 /**
  * Order-book row height = the canonical 44pt touch target — levels are
@@ -624,7 +624,10 @@ function SpreadRow({
    * The band is the one place in the book that quotes a magnitude rather than a level, and it carries no
    * column header of its own, so the spoken form names the unit - which is what the level rows already
    * do, and what the band's own speech left out before. `—` for an absent quote is the shape this
-   * component already draws, and utils/currency.ts returns it for a value that is not a number. */
+   * component already draws, and utils/currency.ts returns it for a value that is not a number. The basis point figure goes through the same module: a spread
+    * is a rate, its digits group in the reader's language, and its speech is the drawn string with the unit
+    * said as a word. A spread is a gap, so it is never signed - the band's colour is what says whether the
+    * book is one-sided. */
   const bestBidText = bestBid != null ? groupedNumber(bestBid) : '—';
   const bestAskText = bestAsk != null ? groupedNumber(bestAsk) : '—';
   const spreadText = spread != null ? groupedNumber(spread) : '—';
@@ -636,7 +639,7 @@ function SpreadRow({
       accessibilityRole="text"
       accessibilityLabel={
         `Best bid ${bestBid != null ? `${bestBidText} 1ZE` : 'none'}, best ask ${bestAsk != null ? `${bestAskText} 1ZE` : 'none'}` +
-        (spread != null ? `, spread ${spreadText} 1ZE${spreadBps != null ? `, ${spreadBps.toFixed(0)} basis points` : ''}` : '') +
+        (spread != null ? `, spread ${spreadText} 1ZE${spreadBps != null ? `, ${basisPointsSpoken(formatBasisPoints(spreadBps))}` : ''}` : '') +
         (lastPrice != null ? `, last trade ${lastPriceText} 1ZE${lastSide ? `, ${lastSide}-side` : ''}${lastAgeSeconds != null ? `, ${formatAge(lastAgeSeconds)}` : ''}` : '')
       }
     >
@@ -655,7 +658,7 @@ function SpreadRow({
           Spread{' '}
           <Text style={[styles.spreadCenterValue, { color: colors.textSecondary }]}>
             {spreadText}
-            {spreadBps != null ? ` · ${spreadBps.toFixed(0)}bps` : ''}
+            {spreadBps != null ? ` · ${formatBasisPoints(spreadBps)}` : ''}
           </Text>
         </Text>
         {lastPrice != null && (

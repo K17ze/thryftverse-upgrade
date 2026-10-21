@@ -8,7 +8,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { listCoOwnExecutions, MarketCoOwnExecution } from '../../services/marketApi';
 import { haptics } from '../../utils/haptics';
-import { formatCoOwnIze, groupedNumber } from '../../utils/currency';
+import { formatCoOwnIze, formatRatePercent, groupedNumber, ratePercentSpoken } from '../../utils/currency';
 import { formatFullCount } from '../../utils/numberFormat';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -224,7 +224,7 @@ export function CoOwnPriceChart({
     const agePart = lastAgeLabel ? `, last trade ${lastAgeLabel}` : '';
     const timestampPart = change24hTimestamp ? `, as of ${change24hTimestamp}` : '';
     const movementPart = hasMovement
-      ? `, ${isPositive ? 'up' : 'down'} ${Math.abs(marketMovePct24h!).toFixed(1)}% over 24h`
+      ? `, ${isPositive ? 'up' : 'down'} ${ratePercentSpoken(formatRatePercent(marketMovePct24h! / 100, 1))} over 24h`
       : '';
     /* The sentence a screen reader gets must match the numbers on the screen: the High, Low and 24h volume
      * in the footer below already go through formatCoOwnIze, which groups in the reader's language, and the
@@ -320,7 +320,10 @@ export function CoOwnPriceChart({
               color={changeColor}
             />
             <Text style={[styles.changeText, { color: changeColor }]}>
-              {isPositive ? '+' : ''}{marketMovePct24h!.toFixed(1)}%
+              {/* The badge states direction three ways already - the trending icon, its colour, and the
+                  caption beside it - so the digits stay a magnitude. This is the shape Coinbase's own rate
+                  formatter takes: `format(Math.abs(value))` with the arrow character outside the number. */}
+              {formatRatePercent(marketMovePct24h! / 100, 1)}
             </Text>
           </View>
         )}
