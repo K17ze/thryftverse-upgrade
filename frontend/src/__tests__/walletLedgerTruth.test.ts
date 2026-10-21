@@ -181,3 +181,67 @@ describe('the convert flow shows no fabricated rate validity', () => {
     expect(wallet.convertExpiredHint).toContain('expired');
   });
 });
+
+describe('the withdrawal flow promises no settlement outcome it cannot support', () => {
+  /**
+   * payout_requests (005_payments_settlement_foundation.sql:139-152) carries an id, the user, the payout
+   * account, the amount and its currency, a status CHECK over requested / processing / paid / failed /
+   * cancelled, a provider reference, a failure reason, metadata and the two timestamps. There is no arrival
+   * estimate, no scheduled time, no duration. The timing that does exist belongs to the payout account
+   * (094_payout_scheduling.sql: payout_schedule over on_demand | weekly | biweekly | monthly, plus
+   * next_scheduled_payout_at, swept by the payout_schedule_sweep queue at lib/queuePriorities.ts:88) and is
+   * projected only to the Seller Hub (routes/sellerHub.ts:690). What moves a payout forward is the provider
+   * transfer (lib/stripePayouts.ts:39 stripe.transfers.create) and the provider's report of the bank leg,
+   * and the notification the platform sends is built when the payout is paid - the bank confirming
+   * (index.ts:11049-11057). So the withdraw surface may describe that pipeline and the one event that
+   * changes the state, and must not state an arrival window, a duration, or a review by a person. Before
+   * this change the footer printed "Estimated arrival - 1–3 business days" as a value row, typeset in
+   * tabular figures as if it were a measured quantity, while the confirmation step on the next tap said no
+   * ETA is promised and that a payout waits for the team to review it. The two could not both be true, and
+   * neither had anything behind it.
+   */
+  const withoutComments = (text: string) =>
+    text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  const footer = withoutComments(source('../components/withdraw/WithdrawFormFooter.tsx'));
+  const confirmStep = withoutComments(source('../components/withdraw/WithdrawConfirmStep.tsx'));
+  const successStep = withoutComments(source('../components/withdraw/WithdrawSuccessStep.tsx'));
+  const history = withoutComments(source('../components/withdraw/WithdrawHistorySection.tsx'));
+  const SETTLEMENT_LINE = 'Status updates when your bank confirms';
+
+  it('no invented arrival window or duration is rendered anywhere in the flow', () => {
+    for (const [name, text] of [['footer', footer], ['confirm', confirmStep], ['success', successStep]] as const) {
+      expect(text, `${name} renders an invented duration`).not.toMatch(/business days/i);
+      expect(text, `${name} renders an invented arrival estimate`).not.toMatch(/estimated arrival|\bETA\b/i);
+      expect(text, `${name} promises a typical arrival`).not.toMatch(/typically (arrive|take)/i);
+    }
+  });
+
+  it('no step claims a human reviews the payout before it is sent', () => {
+    for (const [name, text] of [['footer', footer], ['confirm', confirmStep], ['success', successStep]] as const) {
+      expect(text, `${name} claims a review that does not exist`).not.toMatch(/reviewed by our team|admin (approv|manual)/i);
+    }
+  });
+
+  it('the form and the confirmation step describe the same settlement pipeline', () => {
+    expect(footer).toContain(SETTLEMENT_LINE);
+    expect(confirmStep).toContain(SETTLEMENT_LINE);
+  });
+
+  it('what the success step promises is what the backend actually sends', () => {
+    // index.ts builds the payout notification only for a paid request - the bank confirming - so a promise
+    // keyed on "processed" would describe an event no notification is attached to.
+    expect(successStep).toContain('when your bank confirms');
+    expect(successStep).not.toMatch(/notify you when the payout is processed/i);
+  });
+
+  it('the success step states the status in the same vocabulary as the withdrawal list', () => {
+    expect(successStep).toContain("resolvePayoutStatusConfig('requested')");
+    expect(successStep).not.toContain('Pending review');
+    expect(history).toContain('resolvePayoutStatusConfig(item.status)');
+  });
+
+  it('the requested timestamp follows the reader language rather than a hardcoded locale', () => {
+    expect(successStep).toContain('toLocaleString(readerLocale()');
+    expect(successStep).not.toMatch(/toLocaleString\('en-GB'/);
+  });
+});

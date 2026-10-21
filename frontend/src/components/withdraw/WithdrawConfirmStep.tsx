@@ -86,9 +86,15 @@ export function WithdrawConfirmStep({
             <FlagshipMetricLine label="Fee" value={feeLabel} separated />
             <FlagshipMetricLine label="You receive" value={amountLabel} emphasis separated />
             <FlagshipMetricLine label="Destination" value={destinationLabel} separated />
-            {/* No ETA is promised — payout requests sit in `requested`
-                until an admin manually approves and sends them. */}
-            <FlagshipMetricLine label="Payout review" value="Reviewed by our team before it's sent" separated />
+            {/* The same settlement line as the form footer - one flow, one account of what happens next.
+                This row used to read "Reviewed by our team before it's sent". Nothing in the product works
+                that way: payout requests are created for a payout account on that account's own schedule
+                (094_payout_scheduling.sql: payout_schedule on_demand | weekly | biweekly | monthly,
+                next_scheduled_payout_at), swept by the payout_schedule_sweep queue (lib/queuePriorities.ts:88,
+                index.ts:27638 batch-creates the requests), moved to processing by the provider transfer
+                (lib/stripePayouts.ts:39) and to paid by the provider's report of the bank leg. The event that
+                changes the state is the bank, not a person, so the disclosure names the bank. */}
+            <FlagshipMetricLine label="Settlement" value="Status updates when your bank confirms" separated />
           </FlagshipFormSection>
         </View>
 

@@ -8,6 +8,8 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { WithdrawSuccessData } from './withdrawViewModels';
+import { resolvePayoutStatusConfig } from './withdrawViewModels';
+import { readerLocale } from '../../utils/readerLocale';
 
 interface Props {
   successData: WithdrawSuccessData;
@@ -15,20 +17,28 @@ interface Props {
   onClose: () => void;
 }
 
-// Success step — honest "requested" confirmation with reference, amount
-// and pending-review status. No arrival ETA is promised: payout requests
-// sit in `requested` until an admin manually approves and sends them.
+// Success step — honest "requested" confirmation with reference, amount and
+// the same status label the withdrawal history uses for the same record
+// (resolvePayoutStatusConfig, the one vocabulary the surface has). No arrival
+// window is promised, because the product has nothing to measure one with:
+// payout_requests carries no ETA, and the timing is decided by the payout
+// account's own schedule and the bank's confirmation, neither of which this
+// response reports. The notification the backend sends is built on a paid
+// payout - the bank confirming - so that is what this screen promises.
 export function WithdrawSuccessStep({ successData, onClose }: Props) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
 
   const shortRef = successData.reference.slice(0, 12).toUpperCase();
-  const formattedDate = new Date(successData.createdAt).toLocaleString('en-GB', {
+  // A civil timestamp in the language the reader chose, the same way the
+  // charts and the market section stamp their own times.
+  const formattedDate = new Date(successData.createdAt).toLocaleString(readerLocale(), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit' });
+  const requestedStatus = resolvePayoutStatusConfig('requested');
 
   return (
     <FlagshipScreen
@@ -67,7 +77,7 @@ export function WithdrawSuccessStep({ successData, onClose }: Props) {
             </Text>
           </View>
           <Text style={[styles.successSubtitle, { color: colors.textSecondary }]}>
-            {formatFromFiat(successData.amountGbp, 'GBP', { displayMode: 'fiat' })} requested — we'll notify you when it's sent
+            {formatFromFiat(successData.amountGbp, 'GBP', { displayMode: 'fiat' })} requested — we’ll notify you when your bank confirms it
           </Text>
         </View>
 
@@ -77,7 +87,7 @@ export function WithdrawSuccessStep({ successData, onClose }: Props) {
             <FlagshipMetricLine label="Amount" value={formatFromFiat(successData.amountGbp, 'GBP', { displayMode: 'fiat' })} separated />
             <FlagshipMetricLine label="Currency" value={successData.payoutCurrency} separated />
             <FlagshipMetricLine label="Requested" value={formattedDate} separated />
-            <FlagshipMetricLine label="Status" value="Pending review" separated />
+            <FlagshipMetricLine label="Status" value={requestedStatus.label} separated />
           </FlagshipFormSection>
         </View>
 
@@ -85,7 +95,7 @@ export function WithdrawSuccessStep({ successData, onClose }: Props) {
           <View style={styles.flatNote}>
             <Ionicons name="time-outline" size={16} color={colors.textMuted} />
             <Text style={[styles.flatNoteText, { color: colors.textMuted }]}>
-              We'll notify you when the payout is processed. You can track the status in your wallet activity.
+              We’ll notify you when your bank confirms the payout. You can track it in your wallet activity.
             </Text>
           </View>
         </View>
