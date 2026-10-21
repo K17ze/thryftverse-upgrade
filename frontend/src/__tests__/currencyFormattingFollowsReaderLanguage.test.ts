@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, groupedNumber, formatUsd } from '../utils/currency';
+import { displayDiffersFromStoredCurrency, formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, groupedNumber, formatUsd, storedCurrencyNote } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
@@ -605,5 +605,99 @@ describe('an alert list shows each alert in the currency the alert is stored in'
     expect((alertsScreen.match(/alertBasisNote\(\)/g) ?? []).length).toBe(1);
     expect((alertsScreen.match(/alertDenominationNote\(nativePriceText\)/g) ?? []).length).toBe(1);
     expect(alertRules).toContain('PRICE_ALERT_DENOMINATION');
+  });
+});
+
+describe('a portfolio states its money in the currency the money is held in', () => {
+  const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+
+  it('knows when a surface is about to show a value in a unit it was not stored in', () => {
+    // The reader's display settings decide whether an amount on screen is the
+    // stored amount. Only one combination is: fiat mode, on the storage currency.
+    expect(displayDiffersFromStoredCurrency('GBP', 'fiat', 'GBP')).toBe(false);
+    expect(displayDiffersFromStoredCurrency('GBP', 'fiat', 'USD')).toBe(true);
+    expect(displayDiffersFromStoredCurrency('GBP', 'fiat', 'NGN')).toBe(true);
+    expect(displayDiffersFromStoredCurrency('GBP', 'ize', 'GBP')).toBe(true);
+    expect(displayDiffersFromStoredCurrency('GBP', 'both', 'GBP')).toBe(true);
+  });
+
+  it('names what the amounts were converted from, and says nothing when nothing was converted', () => {
+    expect(storedCurrencyNote('GBP', 'fiat', 'GBP')).toBeNull();
+    const note = storedCurrencyNote('GBP', 'fiat', 'USD');
+    expect(note).toContain('held in GBP');
+    expect(note).toContain('converted to USD');
+    expect(storedCurrencyNote('GBP', 'ize', 'USD')).toContain('converted to 1ZE units');
+    expect(storedCurrencyNote('GBP', 'both', 'USD')).toContain('1ZE units and USD');
+  });
+
+  it('is one rule, not a copy per surface', () => {
+    const alertRules = read('../components/coown/priceAlertAuthoring.ts');
+    // The alert list was the first surface to need this. The portfolio now asks
+    // the money module the same question, so the two cannot drift apart.
+    expect(alertRules).toContain('displayDiffersFromStoredCurrency(PRICE_ALERT_DENOMINATION');
+    expect(alertRules).not.toContain("currencyCode === PRICE_ALERT_DENOMINATION");
+  });
+
+  it('states the storage currency the backend actually returns', () => {
+    const viewModels = read('../components/portfolio/portfolioViewModels.ts');
+    expect(viewModels).toContain("export const PORTFOLIO_RECORD_CURRENCY: SupportedCurrencyCode = 'GBP'");
+    expect(viewModels).toContain('total_value_gbp_minor');
+    // The claim is checked against the endpoint that produces the totals, not
+    // asserted from the view model alone.
+    expect(read('../../../backend/api/src/routes/coOwn.ts')).toContain('total_value_gbp_minor');
+    expect(read('../../../backend/api/src/routes/coOwn.ts')).toContain('per_unit_value_gbp_minor');
+  });
+
+  it('draws every portfolio amount through one renderer the screen binds to that currency', () => {
+    const screen = read('../screens/PortfolioScreen.tsx');
+    expect(screen).toContain('formatFromFiat(amountGbpMajor, PORTFOLIO_RECORD_CURRENCY)');
+    expect(screen).toContain('storedCurrencyNote(PORTFOLIO_RECORD_CURRENCY, displayMode, currencyCode)');
+    expect(screen).toContain('currencyNote={currencyNote}');
+    expect(screen).toContain('formatAmount={formatAmount}');
+    for (const surface of [
+      '../components/portfolio/PortfolioSummaryCard.tsx',
+      '../components/portfolio/PortfolioPnlSection.tsx',
+      '../components/portfolio/PortfolioInsightsTab.tsx',
+      '../components/coown/CoOwnPortfolioPerformanceChart.tsx',
+    ]) {
+      expect(read(surface)).toContain('formatAmount: BoundCurrencyRenderer');
+    }
+  });
+
+  it('does not put a 1ZE suffix on money that is stored in a currency', () => {
+    // 1ZE is USD-anchored at par (backend/api/src/lib/pricingEngine.ts:5). A
+    // figure from a **_gbp column is not a 1ZE figure, and relabelling it is how
+    // a total stops matching the rows under it.
+    for (const surface of [
+      '../components/portfolio/PortfolioSummaryCard.tsx',
+      '../components/portfolio/PortfolioPnlSection.tsx',
+      '../components/portfolio/PortfolioInsightsTab.tsx',
+      '../components/coown/CoOwnPortfolioPerformanceChart.tsx',
+    ]) {
+      expect(read(surface)).not.toContain('unit="1ZE"');
+    }
+    const chart = read('../components/coown/CoOwnPortfolioPerformanceChart.tsx');
+    expect(chart).not.toContain('formatCoOwnIze(');
+    // A ratio between two amounts of the same money carries no currency, and is
+    // not a quote: it stays a percentage.
+    expect(chart).toContain('unit="pct"');
+  });
+
+  it('speaks the cost-vs-value amounts it draws, from the same strings', () => {
+    const chart = read('../components/coown/CoOwnPortfolioPerformanceChart.tsx');
+    expect(chart).toContain('const costBasisText = formatAmount(totalCostBasisGbp);');
+    expect(chart).toContain('Cost basis ${costBasisText}');
+    expect(chart).toContain('current value ${markedValueText}');
+    expect(chart).toContain('{costBasisText}');
+    expect(chart).toContain('{markedValueText}');
+  });
+
+  it('money on a portfolio row is drawn with tabular figures', () => {
+    const sheet = read('../components/portfolio/portfolioScreenStyles.ts');
+    const pnlValue = sheet.slice(sheet.indexOf('pnlValue: {'));
+    expect(pnlValue.slice(0, 400)).toContain("fontVariant: ['tabular-nums']");
+    // The currency qualifier is prose: it must reflow rather than clamp.
+    const note = sheet.slice(sheet.indexOf('currencyNote: {'));
+    expect(note.slice(0, 400)).not.toContain('tabular-nums');
   });
 });

@@ -11,6 +11,7 @@ vi.mock('../components/ui/CoOwnNumericText', () => ({
 }));
 
 import { CoOwnPositionCard } from '../components/coown/CoOwnPositionCard';
+import { CoOwnPortfolioPerformanceChart } from '../components/coown/CoOwnPortfolioPerformanceChart';
 import { PortfolioSummaryCard } from '../components/portfolio/PortfolioSummaryCard';
 
 function render(element: React.ReactElement) {
@@ -28,6 +29,12 @@ const position = {
   currentValueLabel: '50 1ZE', avgEntryLabel: '8 1ZE', status: 'open' as const, sellable: true,
 };
 const summary = { totalValueGbp: 50, totalUnits: 5, totalUnrealizedGbp: 10, totalRealizedGbp: 0, positionCount: 1 };
+
+/** Stands in for the money renderer the screen binds to the stored currency. The
+ *  symbol prefix is what the money module produces for a currency, and it is the
+ *  point: a money value arrives pre-labelled, so the surface cannot relabel it. */
+const formatAmount = (amount: number) =>
+  `${amount < 0 ? '-' : ''}£${Math.abs(amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 describe('portfolio presentation', () => {
   it('omits unknown ownership ratios and keeps the per-unit entry label explicit', () => {
@@ -49,15 +56,116 @@ describe('portfolio presentation', () => {
     act(() => tree.unmount());
   });
   it('renders a measured zero daily change without inventing a missing percentage', () => {
-    const tree = render(<PortfolioSummaryCard summary={{ ...summary, todayChangeGbp: 0 }} />);
+    const tree = render(
+      <PortfolioSummaryCard summary={{ ...summary, todayChangeGbp: 0 }} formatAmount={formatAmount} currencyNote={null} />,
+    );
     expect(content(tree)).toContain('Today');
     expect(content(tree)).not.toContain('%');
     act(() => tree.unmount());
   });
   it('omits daily return when unavailable, even if a percentage exists', () => {
-    const tree = render(<PortfolioSummaryCard summary={{ ...summary, todayChangePct: 2 }} />);
+    const tree = render(
+      <PortfolioSummaryCard summary={{ ...summary, todayChangePct: 2 }} formatAmount={formatAmount} currencyNote={null} />,
+    );
     expect(content(tree)).not.toContain('Today');
     expect(content(tree)).not.toContain('2.00%');
+    act(() => tree.unmount());
+  });
+});
+
+describe('portfolio money names the currency it is drawn in', () => {
+  it('draws the portfolio total as money, never as an unlabelled figure wearing another unit', () => {
+    const tree = render(
+      <PortfolioSummaryCard summary={summary} formatAmount={formatAmount} currencyNote={null} />,
+    );
+    expect(content(tree)).toContain('£50.00');
+    // The total is GBP-stored money. A 1ZE label on it is a claim the data does
+    // not support: 1ZE is USD-anchored at par.
+    expect(content(tree)).not.toContain('1ZE');
+    act(() => tree.unmount());
+  });
+
+  it('signs a negative daily change instead of drawing it as a positive amount', () => {
+    const tree = render(
+      <PortfolioSummaryCard
+        summary={{ ...summary, todayChangeGbp: -12.5 }}
+        formatAmount={formatAmount}
+        currencyNote={null}
+      />,
+    );
+    expect(content(tree)).toContain('-£12.50');
+    act(() => tree.unmount());
+  });
+
+  it('states the currency the values are held in only when the reader is looking at converted amounts', () => {
+    const converted = render(
+      <PortfolioSummaryCard
+        summary={summary}
+        formatAmount={formatAmount}
+        currencyNote="Values here are held in GBP and converted to USD for display."
+      />,
+    );
+    expect(content(converted)).toContain('held in GBP and converted to USD');
+
+    const native = render(
+      <PortfolioSummaryCard summary={summary} formatAmount={formatAmount} currencyNote={null} />,
+    );
+    expect(content(native)).not.toContain('held in GBP');
+    act(() => converted.unmount());
+    act(() => native.unmount());
+  });
+
+  it('lets the currency qualifier reflow at large text sizes instead of clamping it', () => {
+    const note = 'Values here are held in GBP and converted to 1ZE units and USD for display.';
+    const tree = render(
+      <PortfolioSummaryCard summary={summary} formatAmount={formatAmount} currencyNote={note} />,
+    );
+    const [node] = tree.root.findAll((n) => n.props.children === note);
+    expect(node).toBeDefined();
+    expect(node.props.numberOfLines).toBeUndefined();
+    expect(node.props.ellipsizeMode).toBeUndefined();
+    act(() => tree.unmount());
+  });
+
+  it('names the same currency in the cost-vs-value bars as in the numbers beside them', () => {
+    const tree = render(
+      <CoOwnPortfolioPerformanceChart
+        positions={[{ title: 'Leather bag' } as never]}
+        totalValueGbp={1200}
+        totalCostBasisGbp={900}
+        totalRealizedGbp={-25}
+        formatAmount={formatAmount}
+      />,
+    );
+    const drawn = content(tree);
+    expect(drawn).toContain('£1,200.00');
+    expect(drawn).toContain('£900.00');
+    expect(drawn).toContain('-£25.00');
+    expect(drawn).not.toContain('1ZE');
+    act(() => tree.unmount());
+  });
+
+  it('speaks the cost-vs-value summary using the exact amounts it draws', () => {
+    const tree = render(
+      <CoOwnPortfolioPerformanceChart
+        positions={[{ title: 'Leather bag' } as never]}
+        totalValueGbp={1200}
+        totalCostBasisGbp={900}
+        totalRealizedGbp={-25}
+        formatAmount={formatAmount}
+      />,
+    );
+    const spoken = tree.root.findAll((n) => typeof n.props.accessibilityLabel === 'string'
+      && n.props.accessibilityLabel.startsWith('Cost basis'))[0].props.accessibilityLabel as string;
+    const drawn = content(tree);
+    // Every amount the chart draws is the amount it names in its summary — a
+    // screen-reader user is told the same numbers, in the same currency.
+    for (const amount of ['£900.00', '£1,200.00', '-£25.00']) {
+      expect(spoken).toContain(amount);
+      expect(drawn).toContain(amount);
+    }
+    expect(drawn).toContain('£300.00');
+    expect(spoken).toContain('33.3 percent');
     act(() => tree.unmount());
   });
 });

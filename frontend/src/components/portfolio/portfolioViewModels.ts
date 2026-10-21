@@ -11,6 +11,18 @@ import type { SupportedCurrencyCode } from '../../constants/currencies';
  *  feature uses (fiat amount + source currency → display string). */
 export type FormatFromFiat = (fiatAmount: number, sourceCurrency?: SupportedCurrencyCode) => string;
 
+/**
+ * The currency the portfolio's money is stored in. This is not a display
+ * choice: the positions endpoint returns `total_value_gbp_minor` and
+ * `per_unit_value_gbp_minor` (backend/api/src/routes/coOwn.ts:1242-1323) and
+ * every `*Gbp` field in the view model is derived from those
+ * (frontend/src/services/coOwnPortfolio.ts:194-269). 1ZE is a different unit —
+ * USD-anchored at par (backend/api/src/lib/pricingEngine.ts:5) — so a GBP
+ * figure is not a 1ZE figure, and a number carried across that boundary has to
+ * be converted and named rather than relabelled.
+ */
+export const PORTFOLIO_RECORD_CURRENCY: SupportedCurrencyCode = 'GBP';
+
 export interface AllocationBar {
   id: string;
   ratio: number;

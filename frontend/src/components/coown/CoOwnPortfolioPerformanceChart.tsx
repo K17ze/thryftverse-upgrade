@@ -1,11 +1,11 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Numeric, Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
-import { formatCoOwnIze } from '../../utils/currency';
+import type { BoundCurrencyRenderer } from '../../utils/currency';
 import type { CoOwnPositionVM } from '../../services/coOwnPortfolio';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -18,6 +18,10 @@ export interface CoOwnPortfolioPerformanceChartProps {
   totalCostBasisGbp: number;
   /** Realised P&L across all positions, if available. */
   totalRealizedGbp?: number;
+  /** Money renderer bound to the currency these figures are stored in. Cost
+   *  basis and marked value are amounts of the same money the position rows
+   *  next to them show, so they must be drawn by the same renderer. */
+  formatAmount: BoundCurrencyRenderer;
   /** When true, holdings data could not be loaded (error state). */
   unavailable?: boolean;
 }
@@ -39,6 +43,7 @@ export function CoOwnPortfolioPerformanceChart({
   totalCostBasisGbp,
   totalRealizedGbp = 0,
   unavailable = false,
+  formatAmount,
 }: CoOwnPortfolioPerformanceChartProps) {
   const { colors } = useAppTheme();
 
@@ -75,11 +80,22 @@ export function CoOwnPortfolioPerformanceChart({
   const costRatio = Math.max(0, Math.min(1, totalCostBasisGbp / maxValue));
   const valueRatio = Math.max(0, Math.min(1, totalValueGbp / maxValue));
 
+  // Every amount is formatted once and then both drawn and spoken from the same
+  // string, so a screen-reader user is given the numbers the chart actually
+  // shows. The renderer belongs to the caller and is bound to the currency these
+  // figures are stored in: this chart sits between the P&L rows above it and the
+  // position rows beside it, and all three must be in the reader's own currency
+  // or none of them can be compared.
+  const costBasisText = formatAmount(totalCostBasisGbp);
+  const markedValueText = formatAmount(totalValueGbp);
+  const unrealizedText = formatAmount(unrealizedGbp);
+  const realizedText = formatAmount(totalRealizedGbp);
+
   const a11ySummary =
-    `Cost basis ${formatCoOwnIze(totalCostBasisGbp)}, ` +
-    `current value ${formatCoOwnIze(totalValueGbp)}, ` +
+    `Cost basis ${costBasisText}, ` +
+    `current value ${markedValueText}, ` +
     `unrealised ${unrealizedGbp >= 0 ? 'up' : 'down'} ${Math.abs(unrealizedPct).toFixed(1)} percent` +
-    (totalRealizedGbp !== 0 ? `, realised ${formatCoOwnIze(totalRealizedGbp)}` : '') +
+    (totalRealizedGbp !== 0 ? `, realised ${realizedText}` : '') +
     '.';
 
   return (
@@ -102,7 +118,7 @@ export function CoOwnPortfolioPerformanceChart({
             />
           </View>
           <Text style={[styles.barValue, { color: colors.textPrimary }]}>
-            {formatCoOwnIze(totalCostBasisGbp)}
+            {costBasisText}
           </Text>
         </View>
         <View style={styles.barRow}>
@@ -113,7 +129,7 @@ export function CoOwnPortfolioPerformanceChart({
             />
           </View>
           <Text style={[styles.barValue, { color: colors.textPrimary }]}>
-            {formatCoOwnIze(totalValueGbp)}
+            {markedValueText}
           </Text>
         </View>
       </View>
@@ -131,29 +147,15 @@ export function CoOwnPortfolioPerformanceChart({
               showGlyph={false}
               color={pnlColor}
             />
-            <CoOwnNumericText
-              value={unrealizedGbp}
-              unit="1ZE"
-              size="price"
-              signed
-              showUnit={false}
-              showGlyph={false}
-              color={pnlColor}
-            />
+            <Text style={[styles.pnlValue, { color: pnlColor }]}>{unrealizedText}</Text>
           </View>
         </View>
         {totalRealizedGbp !== 0 && (
           <View style={[styles.pnlRow, { borderBottomColor: colors.border }]}>
             <Text style={[styles.pnlLabel, { color: colors.textSecondary }]} numberOfLines={1}>Realised</Text>
-            <CoOwnNumericText
-              value={totalRealizedGbp}
-              unit="1ZE"
-              size="price"
-              signed
-              showUnit={false}
-              showGlyph={false}
-              color={totalRealizedGbp >= 0 ? colors.coownUp : colors.coownDown}
-            />
+            <Text style={[styles.pnlValue, { color: totalRealizedGbp >= 0 ? colors.coownUp : colors.coownDown }]}>
+              {realizedText}
+            </Text>
           </View>
         )}
       </View>
@@ -237,6 +239,16 @@ const styles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily,
+  },
+  // A money value, in the reader's own currency: same Numeric.price preset the
+  // row drew before, with tabular figures, so only the currency the value is
+  // honest about changes — not the type.
+  pnlValue: {
+    fontSize: Numeric.price.size,
+    lineHeight: Numeric.price.lineHeight,
+    fontFamily: FontFamily.semibold,
+    letterSpacing: Numeric.price.letterSpacing,
+    fontVariant: ['tabular-nums'] as ['tabular-nums'],
   },
   pnlRight: {
     flexDirection: 'row',

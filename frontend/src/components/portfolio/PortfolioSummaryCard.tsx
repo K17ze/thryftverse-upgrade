@@ -1,20 +1,43 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import type { CoOwnPortfolioSummary } from '../../services/coOwnPortfolio';
 import { portfolioScreenStyles as styles } from './portfolioScreenStyles';
+import type { BoundCurrencyRenderer } from '../../utils/currency';
 
 export interface PortfolioSummaryCardProps {
   summary: CoOwnPortfolioSummary;
+  /**
+   * Money renderer bound to the currency these totals are stored in. The card
+   * is not allowed to format a total itself: the position rows below it already
+   * render through the reader's currency path, and a screen that draws one
+   * number in the stored currency and another in the reader's cannot be read.
+   */
+  formatAmount: BoundCurrencyRenderer;
+  /** Names the currency the amounts are held in when that is not the unit being
+   *  drawn; null when the reader is already looking at the stored currency. */
+  currencyNote: string | null;
 }
 
 /**
  * Portfolio summary — ownership surface, not a finance dashboard. The one
  * dominant panel above the fold: total value, today's change with
- * timestamp, and a data-quality note when stale marks exist.
+ * timestamp, and a qualifier when the currency or the marks need one.
+ *
+ * These totals are GBP: the positions endpoint sums `total_value_gbp_minor` and
+ * every `*Gbp` field in the view model comes from it. This card used to print
+ * that number under a 1ZE label — 1ZE is USD-anchored at par, so the label
+ * claimed a unit the data does not hold — while the rows beneath it converted
+ * the same figures into the reader's currency. Both cannot be true. The card
+ * now draws through the same money path the rows use, and whenever the reader
+ * is looking at a converted amount it says what the values are held in, above
+ * the numbers it qualifies.
  */
-export function PortfolioSummaryCard({ summary }: PortfolioSummaryCardProps) {
+export function PortfolioSummaryCard({
+  summary,
+  formatAmount,
+  currencyNote,
+}: PortfolioSummaryCardProps) {
   const { colors } = useAppTheme();
 
   // Phase 3: derived summary values with defaults (fields are optional from the service)
@@ -25,22 +48,28 @@ export function PortfolioSummaryCard({ summary }: PortfolioSummaryCardProps) {
     ? colors.textSecondary : todayChangeGbp > 0 ? colors.coownUp : colors.coownDown;
   const staleMarkCount = summary.staleMarkCount ?? 0;
 
+  const totalValueText = formatAmount(summary.totalValueGbp);
+  const todayChangeText = hasTodayChange ? formatAmount(todayChangeGbp) : '';
+
   return (
     <View style={[styles.summaryCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
-      <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>Portfolio value · 1ZE</Text>
-      <CoOwnNumericText
-        value={summary.totalValueGbp}
-        unit="1ZE"
-        size="priceLarge"
-        align="left"
-        showUnit={false}
-        color={colors.textPrimary}
-      />
+      <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>Portfolio value</Text>
+      <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>
+        {totalValueText}
+      </Text>
+
+      {/* The qualifier travels with the totals it describes, on every tab. */}
+      {currencyNote ? (
+        <Text style={[styles.currencyNote, { color: colors.textSecondary }]}>
+          {currencyNote}
+        </Text>
+      ) : null}
 
       {hasTodayChange ? (
         <View style={[styles.todayChangeRow, { flexWrap: 'wrap' }]}>
-          <CoOwnNumericText value={todayChangeGbp} unit="1ZE" size="price" signed
-            showUnit={false} showGlyph={false} color={changeColor} />
+          <Text style={[styles.todayChangeValue, { color: changeColor }]}>
+            {todayChangeText}
+          </Text>
           {todayChangePct != null && Number.isFinite(todayChangePct) && (
             <Text style={[styles.todayChangePct, { color: changeColor }]}>
               ({todayChangePct > 0 ? '+' : ''}{todayChangePct.toFixed(2)}%)

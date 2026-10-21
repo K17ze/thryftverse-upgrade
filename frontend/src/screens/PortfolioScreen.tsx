@@ -30,13 +30,14 @@ import { PortfolioTabBar } from '../components/portfolio/PortfolioTabBar';
 import { PortfolioInsightsTab } from '../components/portfolio/PortfolioInsightsTab';
 import { PortfolioPositionsHeader } from '../components/portfolio/PortfolioPositionsHeader';
 import { PortfolioPositionRow } from '../components/portfolio/PortfolioPositionRow';
-import { formatPositionStatusLabel } from '../components/portfolio/portfolioViewModels';
+import { formatPositionStatusLabel, PORTFOLIO_RECORD_CURRENCY } from '../components/portfolio/portfolioViewModels';
+import { storedCurrencyNote } from '../utils/currency';
 
 export default function PortfolioScreen() {
   useScreenCaptureProtection();
   const { colors } = useAppTheme();
   const coOwnWatchlist = useStore((state) => state.coOwnWatchlist);
-  const { formatFromFiat } = useFormattedPrice();
+  const { formatFromFiat, displayMode, currencyCode } = useFormattedPrice();
   const { width: screenWidth } = useWindowDimensions();
   const { isOffline } = useConnectivity();
 
@@ -76,6 +77,18 @@ export default function PortfolioScreen() {
 
   const [activePortfolioTab, setActivePortfolioTab] = React.useState<PortfolioTab>('positions');
   const [allocationExpanded, setAllocationExpanded] = React.useState(false);
+
+  /* One money renderer for the whole screen. The portfolio's figures are held in
+   * PORTFOLIO_RECORD_CURRENCY, and the summary card, the P&L rows and the
+   * position rows all describe the same money: if any one of them formatted it a
+   * different way, the screen would show a total a reader could not reconcile
+   * with the rows under it. The note is the same fact stated once, above the
+   * numbers, and only for a reader who is looking at converted amounts. */
+  const formatAmount = React.useCallback(
+    (amountGbpMajor: number) => formatFromFiat(amountGbpMajor, PORTFOLIO_RECORD_CURRENCY),
+    [formatFromFiat],
+  );
+  const currencyNote = storedCurrencyNote(PORTFOLIO_RECORD_CURRENCY, displayMode, currencyCode);
 
   const renderPosition = ({ item, index }: { item: CoOwnPositionVM; index: number }) => (
     <PortfolioPositionRow
@@ -169,8 +182,15 @@ export default function PortfolioScreen() {
         }
         ListHeaderComponent={
           <View>
-            {/* Portfolio summary — ownership surface, not a finance dashboard */}
-            <PortfolioSummaryCard summary={summary} />
+            {/* Portfolio summary — ownership surface, not a finance dashboard.
+                Its totals come from the same stored money as the rows under it,
+                so it draws through this screen's renderer and carries the
+                currency qualifier the whole screen shares. */}
+            <PortfolioSummaryCard
+              summary={summary}
+              formatAmount={formatAmount}
+              currencyNote={currencyNote}
+            />
 
             <PortfolioTabBar activeTab={activePortfolioTab} onSelect={setActivePortfolioTab} />
 
@@ -189,6 +209,7 @@ export default function PortfolioScreen() {
                 issuerBands={issuerBands}
                 watchlistCount={coOwnWatchlist.length}
                 formatFromFiat={formatFromFiat}
+                formatAmount={formatAmount}
                 allocationExpanded={allocationExpanded}
                 onToggleAllocation={() => setAllocationExpanded((prev) => !prev)}
                 onPositionPress={handlePositionPress}

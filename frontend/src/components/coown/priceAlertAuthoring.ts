@@ -22,7 +22,7 @@
  */
 
 import type { SupportedCurrencyCode } from '../../constants/currencies';
-import type { CurrencyDisplayMode } from '../../utils/currency';
+import { displayDiffersFromStoredCurrency, type CurrencyDisplayMode } from '../../utils/currency';
 
 export type PriceAlertCondition = 'above' | 'below';
 
@@ -112,7 +112,9 @@ export function alertNeedsDenominationNote(
   displayMode: CurrencyDisplayMode,
   currencyCode: SupportedCurrencyCode,
 ): boolean {
-  return !(displayMode === 'fiat' && currencyCode === PRICE_ALERT_DENOMINATION);
+  // The rule is not the alert's own: it is the money module's, so an alert list and a
+  // portfolio cannot disagree about when a rendered amount was translated.
+  return displayDiffersFromStoredCurrency(PRICE_ALERT_DENOMINATION, displayMode, currencyCode);
 }
 
 /** The meta line naming the currency the target is stored in, beside the amount in that currency. */

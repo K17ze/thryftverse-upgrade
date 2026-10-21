@@ -215,3 +215,66 @@ export function formatPrice({
 
   return `${formatIzeAmount(izeAmount, izeFractionDigits)} · ${fiatFormatted}`;
 }
+
+// ── Currency attribution ─────────────────────────────────────────────────────
+// A stored value keeps the conventions of the currency it is stored in. A
+// surface may convert it for browsing — into the reader's display currency, or
+// into 1ZE units — but the number behind it is still the stored one, and a
+// reader comparing two figures in the same screen has to be able to tell which
+// unit they are reading. So the rule lives here, next to the conversion, and
+// every financial surface asks the same question before it renders a value.
+//
+// Reference evidence (verified with REA against the eBay APK): item cards render
+// through `CurrencyPresentationExtsKt.formatPrice(Price, CurrencyFormatter)`,
+// which rebuilds a typed `CurrencyAmount(price.getAmount(), price.getCurrency())`
+// and calls `formatDisplay(amount, locale, price.isConverted(), …)`, appending a
+// marker only on the converted rendering. The unit travels with the number into
+// the formatter, and a converted rendering says so. Thryftverse's money module
+// is the equivalent boundary: it knows the stored currency, the display mode
+// and the display currency, so it can say when a rendered amount was translated.
+//
+// `'both'` counts as translated even when the codes match: that mode prints 1ZE
+// units alongside the currency amount, so the surface is not showing the stored
+// unit on its own.
+
+/**
+ * A money renderer the caller has already bound to the currency a set of values
+ * is stored in: it takes the stored amount in major units and returns the string
+ * the reader is shown, in the reader's own currency or 1ZE units. Surfaces take
+ * one of these as a prop instead of choosing a currency themselves, so a screen
+ * cannot draw one figure in the stored currency and another in the reader's.
+ */
+export type BoundCurrencyRenderer = (amountInStoredCurrency: number) => string;
+
+/** True when a surface is about to show a value in a unit other than the currency it is stored in. */
+export function displayDiffersFromStoredCurrency(
+  storedCurrency: SupportedCurrencyCode,
+  displayMode: CurrencyDisplayMode,
+  currencyCode: SupportedCurrencyCode,
+): boolean {
+  return !(displayMode === 'fiat' && currencyCode === storedCurrency);
+}
+
+/**
+ * The line a surface shows above converted amounts, naming the currency the
+ * values are actually held in. Returns null when no translation happens — a
+ * reader already looking at the stored currency must not be told a conversion
+ * occurred. Wording follows the app's existing disclosure voice for converted
+ * amounts ("Bids are placed in GBP and automatically converted to your local
+ * currency for display").
+ */
+export function storedCurrencyNote(
+  storedCurrency: SupportedCurrencyCode,
+  displayMode: CurrencyDisplayMode,
+  currencyCode: SupportedCurrencyCode,
+): string | null {
+  if (!displayDiffersFromStoredCurrency(storedCurrency, displayMode, currencyCode)) {
+    return null;
+  }
+  const shownUnits = displayMode === 'ize'
+    ? '1ZE units'
+    : displayMode === 'both'
+      ? `1ZE units and ${currencyCode}`
+      : currencyCode;
+  return `Values here are held in ${storedCurrency} and converted to ${shownUnits} for display.`;
+}

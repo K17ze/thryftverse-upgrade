@@ -53,6 +53,15 @@ export const portfolioScreenStyles = StyleSheet.create({
     letterSpacing: Numeric.priceLarge.letterSpacing,
     fontVariant: ['tabular-nums'] as ['tabular-nums'],
   },
+  // Qualifier for the currency the amounts on this screen are held in. Prose,
+  // not a figure: no tabular-nums, and no line clamp — it must reflow at large
+  // text sizes rather than cut the reader off mid-sentence.
+  currencyNote: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.regular,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+  },
   // ── 4-tile summary stats — total return / unrealised / realised / distrib.
   // Per Design.md: 12-16pt between data rows. Each stat has Space.sm (8px)
   // horizontal padding for breathing room. Labels use metaElevated (11/14/600)
@@ -73,6 +82,15 @@ export const portfolioScreenStyles = StyleSheet.create({
     fontSize: TypographyV2.body.size,
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: TypographyV2.body.fontFamily },
+  // A money value on a P&L row. Same Numeric.price preset the rows used before,
+  // with tabular figures, so replacing the renderer does not change the visual
+  // weight — only the currency the value is honest about.
+  pnlValue: {
+    fontSize: Numeric.price.size,
+    lineHeight: Numeric.price.lineHeight,
+    fontFamily: FontFamily.semibold,
+    letterSpacing: Numeric.price.letterSpacing,
+    fontVariant: ['tabular-nums'] as ['tabular-nums'] },
   // ── Allocation card — calm, professional breakdown ──
   // Per spec 11_COOWN: 24pt between sections. Hairline separator, no card
   // chrome — flat canvas with spacing communicates relationship.

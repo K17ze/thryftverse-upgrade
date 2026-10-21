@@ -3,7 +3,6 @@ import { View, Text } from 'react-native';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
-import { CoOwnNumericText } from '../ui/CoOwnNumericText';
 import { CoOwnPortfolioStorytelling } from '../coown';
 import type { CoOwnPositionVM, CoOwnPortfolioSummary } from '../../services/coOwnPortfolio';
 import { PortfolioPnlSection } from './PortfolioPnlSection';
@@ -16,6 +15,7 @@ import type {
   IssuerBand,
   PortfolioPerformers,
 } from './portfolioViewModels';
+import type { BoundCurrencyRenderer } from '../../utils/currency';
 import { portfolioScreenStyles as styles } from './portfolioScreenStyles';
 
 export interface PortfolioInsightsTabProps {
@@ -28,6 +28,9 @@ export interface PortfolioInsightsTabProps {
   issuerBands: IssuerBand[];
   watchlistCount: number;
   formatFromFiat: FormatFromFiat;
+  /** Money renderer bound to the currency the portfolio's figures are stored in,
+   *  the same one the summary card uses, so money on both tabs is in one unit. */
+  formatAmount: BoundCurrencyRenderer;
   allocationExpanded: boolean;
   onToggleAllocation: () => void;
   onPositionPress: (position: CoOwnPositionVM) => void;
@@ -61,6 +64,7 @@ export function PortfolioInsightsTab({
   issuerBands,
   watchlistCount,
   formatFromFiat,
+  formatAmount,
   allocationExpanded,
   onToggleAllocation,
   onPositionPress,
@@ -74,6 +78,7 @@ export function PortfolioInsightsTab({
         summary={summary}
         positions={positions}
         totalCostBasisGbp={totalCostBasisGbp}
+        formatAmount={formatAmount}
       />
 
       <PortfolioPerformersCard
@@ -96,15 +101,9 @@ export function PortfolioInsightsTab({
         <View style={[styles.realisedCard, { borderBottomColor: colors.border }]}>
           <View style={styles.realisedHeader}>
             <Text style={[styles.realisedLabel, { color: colors.textMuted }]}>Realised returns</Text>
-            <CoOwnNumericText
-              value={summary.totalRealizedGbp}
-              unit="1ZE"
-              size="price"
-              signed
-              showUnit={false}
-              showGlyph={false}
-              color={summary.totalRealizedGbp >= 0 ? colors.successText : colors.dangerText}
-            />
+            <Text style={[styles.realisedAmount, { color: summary.totalRealizedGbp >= 0 ? colors.successText : colors.dangerText }]}>
+              {formatAmount(summary.totalRealizedGbp)}
+            </Text>
           </View>
         </View>
       )}
