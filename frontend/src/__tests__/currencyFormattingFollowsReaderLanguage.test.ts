@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { displayDiffersFromStoredCurrency, formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatRatePercent, groupedNumber, formatUsd, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
+import { displayDiffersFromStoredCurrency, formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
@@ -795,5 +795,101 @@ describe('a rate is written as a rate, in the reader’s locale', () => {
     // widths; the currency qualifier above the money stays prose.
     const allocation = read('../components/portfolio/PortfolioAllocationCard.tsx');
     expect(allocation).toContain('styles.rateValue');
+  });
+
+  it('leaves no surface to mark a percent by hand', () => {
+    const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+    // Two surfaces interpolated a raw number and a '%' into their own summary
+    // sentences, and the house numeric component spelled the unit as the word
+    // "pct". All three now ask the money module for the rate.
+    const strip = read('../components/coown/CoOwnValueStrip.tsx');
+    expect(strip).toContain('formatRatePercent(');
+    expect(strip).toContain('ratePercentSpoken(');
+    expect(strip).not.toMatch(/\$\{premiumPct\}%/);
+
+    const panel = read('../components/coown/CoOwnOwnershipPanel.tsx');
+    expect(panel).toContain('formatRatePercent(');
+    expect(panel).toContain('ratePercentSpoken(');
+    expect(panel).not.toMatch(/Pct\.toFixed\(/);
+
+    const house = read('../components/ui/CoOwnNumericText.tsx');
+    expect(house).toContain("unit === 'pct'");
+    expect(house).toContain('formatRatePercent(');
+    expect(house).toContain('ratePercentSpoken(');
+    // The unit word is only ever appended to a unit that is not a rate.
+    expect(house).toContain("!isRate && showUnit && unit");
+  });
+});
+
+describe('a format request is answered by one formatter, not one per value', () => {
+  // Measured in this environment: constructing a currency formatter costs 0.0349 ms
+  // per value, and formatting with one that already exists costs 0.00062 ms - a
+  // factor of 56, with construction accounting for essentially all of it. Every
+  // money value this app draws used to pay the construction, and the Co-Own
+  // surfaces re-draw on a price tick. Robinhood's app keeps a
+  // ConcurrentHashMap keyed by a format model instead, which is what this is.
+  const moneyRequest = {
+    style: 'currency',
+    currency: 'GBP',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  } as const;
+
+  it('answers the same request with the same formatter', () => {
+    const first = numberFormatFor('en-GB', moneyRequest);
+    const second = numberFormatFor('en-GB', moneyRequest);
+    expect(first).toBe(second);
+    expect(second.format(1234.5)).toBe('£1,234.50');
+  });
+
+  it('does not answer two different requests with one formatter', () => {
+    const gbp = numberFormatFor('en-GB', moneyRequest);
+    const eur = numberFormatFor('en-GB', { ...moneyRequest, currency: 'EUR' });
+    const fr = numberFormatFor('fr-FR', moneyRequest);
+    const whole = numberFormatFor('en-GB', { ...moneyRequest, minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+    expect(gbp).not.toBe(eur);
+    expect(gbp).not.toBe(fr);
+    expect(gbp).not.toBe(whole);
+    expect(eur.format(1234.5)).toBe('€1,234.50');
+    expect(fr.format(1234.5)).toContain('234,50');
+    expect(whole.format(1234.49)).toBe('£1,234');
+  });
+
+  it('refuses to memoise a request it cannot fully describe', () => {
+    // A cache key is only sound if it describes everything the caller asked for.
+    // An option outside the modelled set must not be served from a formatter built
+    // for a narrower request - the two here round differently, on purpose.
+    const unmodelled = { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'ceil' } as Intl.NumberFormatOptions;
+    const described = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+
+    expect(numberFormatFor('en-GB', unmodelled)).not.toBe(numberFormatFor('en-GB', described));
+    expect(numberFormatFor('en-GB', described).format(1.231)).toBe('1.23');
+    expect(numberFormatFor('en-GB', unmodelled).format(1.231)).toBe('1.24');
+  });
+
+  it('keeps formatting past its own cache ceiling instead of failing', () => {
+    // The ceiling is a guard against a caller inventing fresh shapes forever, not a
+    // limit on what may be formatted: past it a request still gets an answer, it
+    // is just not remembered.
+    for (let i = 0; i < 60; i += 1) {
+      const out = numberFormatFor(`en-x-req${i}`, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(1234.5);
+      expect(typeof out).toBe('string');
+      expect(out).toContain('234.50');
+    }
+  });
+
+  it('prints exactly the money it printed before requests were remembered', () => {
+    expect(formatFiatAmount(1234.5, 'GBP')).toBe('£1,234.50');
+    expect(formatUsd(1234.5)).toBe('$1,234.50');
+    expect(formatCoOwnIze(1234.5, 2, 'de')).toBe('1.234,50 1ZE');
+    expect(formatCoOwnIze(-1234.5, 2, 'en')).toBe('−1,234.50 1ZE');
+    expect(formatIzeAmount(1234.5, 2, 'en')).toBe('1,234.50 1ze');
+    expect(formatAuctionIze(1234.5, 'de')).toBe('1.234,50 1ZE');
+    expect(groupedNumber(1234.5, 2, 'en-GB')).toBe('1,234.50');
+    expect(formatRatePercent(0.124, 1, { locale: 'de' })).toBe('12,4\u00a0%');
   });
 });

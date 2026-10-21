@@ -209,6 +209,7 @@ import { CoOwnOrderBook } from '../components/coown/CoOwnOrderBook';
 import { AssetMarketSection } from '../components/coown/asset-detail/AssetMarketSection';
 import { AssetDetailIdentity } from '../components/coown/asset-detail/AssetDetailIdentity';
 import { AssetDetailModals } from '../components/coown/asset-detail/AssetDetailModals';
+import { CoOwnValueStrip } from '../components/coown/CoOwnValueStrip';
 
 // ── Render helpers (same pattern as the existing coown suites) ──
 function renderTree(el: React.ReactElement): TestRenderer.ReactTestRenderer {
@@ -690,5 +691,79 @@ describe('Sheet titles — large-text parity (F12)', () => {
       // is a cap.
       expect(node.props.allowFontScaling).not.toBe(false);
     }
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════
+// F. CoOwnValueStrip — the premium rate: marker, direction, speech
+// ═══════════════════════════════════════════════════════════════════
+describe('CoOwnValueStrip — premium / discount rate', () => {
+  function renderStrip(premiumPct: number) {
+    return renderTree(
+      React.createElement(CoOwnValueStrip, {
+        last: { price: 120, ageSeconds: null },
+        bid: { price: 118, size: 3 },
+        ask: { price: 122, size: 2 },
+        nav: { pricePerUnit: 100, valuedAt: 'Valued 12 Oct', method: 'Independent appraisal' },
+        premiumPct,
+      })
+    );
+  }
+
+  function premiumText(renderer: TestRenderer.ReactTestRenderer, figure: RegExp) {
+    return renderer.root.findAll(
+      (n) => (n.type as unknown) === 'Text' && figure.test(findTextInstances(n).join(''))
+    )[0];
+  }
+
+  function stripLabel(renderer: TestRenderer.ReactTestRenderer): string {
+    const summary = renderer.root.findAll(
+      (n) => typeof n.props.accessibilityLabel === 'string'
+        && (n.props.accessibilityLabel as string).startsWith('Value strip.')
+    )[0];
+    return summary.props.accessibilityLabel as string;
+  }
+
+  // The digits a screen reader hears must be the digits on the screen, whichever
+  // language the harness is resolving at the time, so the figure is matched in
+  // either decimal style and then compared against itself.
+  function figureOf(text: string): string {
+    return (text.match(/\d[.,\d]+/) ?? [''])[0];
+  }
+
+  it('draws a premium as a percentage with the direction stated once', () => {
+    const renderer = renderStrip(12.345678);
+    const shown = findTextInstances(premiumText(renderer, /12[.,]35\s?%/)).join('');
+    // ▲ already states the direction, so the digits stay a magnitude. This row
+    // used to render "▲ +12.35 pct" - direction twice, unit spelled as a word.
+    expect(shown).toMatch(/^▲ 12[.,]35\s?%$/);
+    expect(shown).not.toMatch(/[+\u2212-]/);
+    expect(shown).not.toContain('pct');
+    expect(getAllText(renderer).join('')).not.toContain(' pct');
+  });
+
+  it('says the figure it drew and names the unit as a word', () => {
+    const renderer = renderStrip(12.345678);
+    const shown = findTextInstances(premiumText(renderer, /12[.,]35\s?%/)).join('');
+    const label = stripLabel(renderer);
+    // The summary sentence used to interpolate the raw property, so a value of
+    // 12.345678 was announced as "Premium 12.345678%": unbounded precision, and a
+    // symbol read out as a sign instead of a word. In a sentence there is no glyph
+    // and no colour, so the sign is what carries the direction there - the same
+    // figure the row drew, said in full.
+    expect(label).toContain(`Premium +${figureOf(shown)} percent`);
+    expect(label).not.toContain('12.345678');
+    expect(label).not.toContain('pct');
+  });
+
+  it('moves the direction into the number where nothing else states it', () => {
+    const renderer = renderStrip(-8.5);
+    const shown = findTextInstances(premiumText(renderer, /8[.,]50\s?%/)).join('');
+    // On the screen the glyph and the direction colour carry the fall.
+    expect(shown).toMatch(/^▼ 8[.,]50\s?%$/);
+    expect(shown).not.toMatch(/[\u2212-]/);
+    // A summary sentence has no glyph and no colour, so there the sign is what
+    // carries it - and the unit is still spoken as a word.
+    expect(stripLabel(renderer)).toMatch(/Premium [\u2212-]8[.,]50 percent/);
   });
 });

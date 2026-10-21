@@ -16,6 +16,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, ExchangeLayout } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
+import { formatRatePercent, ratePercentSpoken } from '../../utils/currency';
 
 export interface CoOwnValueStripProps {
   // Market column
@@ -102,6 +103,10 @@ export function CoOwnValueStrip({
 }: CoOwnValueStripProps) {
   const { colors } = useAppTheme();
 
+  // The premium rate is quoted at two decimals in the cell and in the summary
+  // sentence, from one constant, so the two cannot drift apart.
+  const premiumRatePrecision = 2;
+
   // Build a composite accessibility label for the entire strip
   const a11yParts: string[] = [];
   if (last) a11yParts.push(`Last ${last.price} 1ZE${last.ageSeconds != null ? `, ${formatAge(last.ageSeconds)}` : ''}`);
@@ -113,7 +118,16 @@ export function CoOwnValueStrip({
   if (spread != null) a11yParts.push(`Spread ${spread}`);
   if (nav) a11yParts.push(`NAV per unit ${nav.pricePerUnit}, valued ${nav.valuedAt}`);
   else a11yParts.push('NAV: not yet available');
-  if (premiumPct != null) a11yParts.push(`Premium ${premiumPct}%`);
+  // The cell states direction with a glyph and a colour; a summary sentence has
+  // neither, so there the sign belongs to the number, and the percent is spoken as
+  // a word. Before this the sentence carried the raw value with a '%' bolted on,
+  // which is how 12.3456789 became "Premium 12.3456789%".
+  if (premiumPct != null) {
+    const spokenPremium = ratePercentSpoken(
+      formatRatePercent(premiumPct / 100, premiumRatePrecision, { signed: true }),
+    );
+    a11yParts.push(`Premium ${spokenPremium}`);
+  }
   if (nextDistribution) a11yParts.push(`Next distribution ${nextDistribution}`);
   if (nextReporting) a11yParts.push(`Next reporting ${nextReporting}`);
 
@@ -241,6 +255,7 @@ export function CoOwnValueStrip({
               value={premiumPct}
               unit="pct"
               size="price"
+              precision={premiumRatePrecision}
               signed
               direction={premiumPct > 0 ? 'up' : premiumPct < 0 ? 'down' : 'flat'}
               align="left"

@@ -5,7 +5,7 @@
  */
 
 import { isTerminalStatus, normaliseOrderStatus } from '../../utils/orderDetailLogic';
-import { formatFiatAmount } from '../../utils/currency';
+import { formatFiatAmount, numberFormatFor } from '../../utils/currency';
 import { CURRENCIES, DEFAULT_CURRENCY_CODE, type SupportedCurrencyCode } from '../../constants/currencies';
 import type { CommerceUserOrder } from '../../services/commerceApi';
 import type { ListingApiItem } from '../../services/listingsApi';
@@ -60,7 +60,10 @@ export function formatLedgerMoney(
 
   const meta = CURRENCIES[currency];
   try {
-    return new Intl.NumberFormat(meta.locale, {
+    // The compact presentation is this screen's layout decision; the formatter
+    // itself is the money module's, and it is built once for the shape rather
+    // than once per row of the earnings ledger.
+    return numberFormatFor(meta.locale, {
       style: 'currency',
       currency,
       notation: 'compact',

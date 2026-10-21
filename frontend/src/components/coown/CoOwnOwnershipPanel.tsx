@@ -5,6 +5,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
+import { formatRatePercent, ratePercentSpoken } from '../../utils/currency';
 import type { CoOwnPositionState } from '../../data/coOwnModels';
 import { formatFullCount } from '../../utils/numberFormat';
 
@@ -83,11 +84,22 @@ export function CoOwnOwnershipPanel({
     ? (viewerSettled / outstandingDenom) * 100
     : viewerPct ?? 0;
 
+  // A rate inside a sentence is spoken, not punctuated: the symbol is for the eye
+  // and the unit is a word. Both figures here are quoted at the precision the
+  // ownership row uses, so the panel says exactly the numbers the panel shows.
+  const ownershipRatePrecision = 2;
+  const ownershipRateSpoken = ratePercentSpoken(
+    formatRatePercent(computedViewerPct / 100, ownershipRatePrecision),
+  );
+  const allocatedRateSpoken = ratePercentSpoken(
+    formatRatePercent(allocatedPct / 100, ownershipRatePrecision),
+  );
+
   return (
     <View
       style={[styles.root, { backgroundColor: colors.surface, borderColor: colors.border }]}
       accessibilityRole="summary"
-      accessibilityLabel={`Ownership panel. ${statusLabel}. ${allocatedPct}% allocated, ${availableUnits} units left. ${!viewerDataAvailable ? 'Your position is unavailable.' : viewerSettled > 0 ? `You own ${viewerSettled} settled units, ${computedViewerPct.toFixed(2)}% of ${formatFullCount(outstandingDenom)} outstanding.` : ''}${rightsVersion ? ` Rights version ${rightsVersion}.` : ''}`}
+      accessibilityLabel={`Ownership panel. ${statusLabel}. ${allocatedRateSpoken} allocated, ${availableUnits} units left. ${!viewerDataAvailable ? 'Your position is unavailable.' : viewerSettled > 0 ? `You own ${viewerSettled} settled units, ${ownershipRateSpoken} of ${formatFullCount(outstandingDenom)} outstanding.` : ''}${rightsVersion ? ` Rights version ${rightsVersion}.` : ''}`}
     >
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
@@ -187,7 +199,7 @@ export function CoOwnOwnershipPanel({
                   value={computedViewerPct}
                   unit="pct"
                   size="price"
-                  precision={2}
+                  precision={ownershipRatePrecision}
                   align="left"
                 />
                 <Text style={[styles.viewerDenomLabel, { color: colors.textMuted }]}>
