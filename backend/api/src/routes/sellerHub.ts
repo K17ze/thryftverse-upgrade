@@ -91,6 +91,30 @@ interface SellerOverviewV2 {
   tasks: SellerTask[];
   topTask: SellerTask | null;
   taskSummary: Record<string, number>;
+  /**
+   * The seller's own open return cases — the concrete obligations behind the
+   * `respond_return_case` task row, so a count is never the only thing a seller
+   * is given. Sourced from return_cases joined to the order and the listing the
+   * case was raised against, ordered by the response window that closes soonest.
+   * `stepInEligibleAt` is produced by the returns module's own window function
+   * (routes/returns.ts:191-199) — no consumer computes a response window.
+   * Null when the source is unavailable (unknown); [] when the seller genuinely
+   * has none. Capped at 10 deepest-stalled cases; the task count above this
+   * array comes from SQL and is not its length.
+   */
+  returnCases: {
+    returnCaseId: string;
+    orderId: string;
+    listingId: string;
+    title: string;
+    imageUrl: string | null;
+    status: ReturnCaseStatus;
+    /** What the buyer asked for. Null means they asked for the paid total. */
+    requestedAmountGbp: number | null;
+    orderTotalGbp: number;
+    openedAt: string;
+    stepInEligibleAt: string | null;
+  }[] | null;
   money: {
     currency: 'GBP';
     availableGbp: number;
@@ -645,6 +669,10 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
     // This aggregate had that shape for six obligations and none for this one:
     // `return_cases` reached the hub only as a 90-day rate, so a seller with a case
     // open against them read "All clear".
+    // Null until this source is read. Null is left in place when the table is
+    // missing or the read fails - the client renders nothing for an unknown,
+    // and only renders an empty queue when the seller genuinely has none.
+    let openReturnCases: SellerOverviewV2['returnCases'] = null;
     if (returnCasesAvailable) {
       try {
         const waitingStatuses = [...STEP_IN_WAITING_STATUSES];
@@ -666,24 +694,37 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             [sellerId, ...waitingStatuses],
           ),
           // Both queries carry the same JOIN and the same WHERE, so the number on
-          // the row and the rows themselves cannot disagree. The window is decided
-          // by the returns module, so the hub asks that owner when each case
-          // closes instead of restating 72 hours in SQL. Ordering by updated_at
-          // ascending is the order the windows close in: the stalled-longest case
-          // is the next one to escalate, and the one to answer.
+          // the row and the rows themselves cannot disagree. The item the case was
+          // raised against comes along with it - a seller triages a claim by
+          // recognising the piece they sold, not by reading a case id. The listing
+          // join is safe: orders.listing_id references listings(id) ON DELETE
+          // RESTRICT (db/migrations/003_market_commerce.sql:32), so the sold
+          // listing is still there. Ordering by updated_at ascending is the order
+          // the windows close in, because every waiting state carries the same
+          // window; the stalled-longest case is the next one to escalate, and the
+          // one to answer. Ten of them is the queue; the count above is SQL truth.
           readDb.query<{
             id: string;
             order_id: string;
+            listing_id: string;
+            title: string;
+            image_url: string | null;
             status: ReturnCaseStatus;
+            requested_amount_gbp: string | null;
+            total_gbp: string;
+            created_at: string;
             updated_at: string;
           }>(
             `
-            SELECT rc.id, rc.order_id, rc.status, rc.updated_at::text
+            SELECT rc.id, rc.order_id, rc.status, rc.requested_amount_gbp,
+                   rc.created_at::text, rc.updated_at::text,
+                   o.listing_id, o.total_gbp, l.title, l.image_url
             FROM return_cases rc
             JOIN orders o ON o.id = rc.order_id
+            JOIN listings l ON l.id = o.listing_id
             WHERE rc.seller_id = $1 AND rc.status IN (${statusPlaceholders})
             ORDER BY rc.updated_at ASC
-            LIMIT 25
+            LIMIT 10
           `,
             [sellerId, ...waitingStatuses],
           ),
@@ -691,30 +732,51 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
         const caseCount = parseInt(caseCountResult.rows[0]?.count ?? '0', 10) || 0;
         const caseAtStakeGbp = Number(caseCountResult.rows[0]?.at_stake ?? '0') || 0;
 
-        let nearest: { orderId: string; eligibleAt: string } | null = null;
-        let elapsedCount = 0;
+        // One loop, one authority: the window on each case is the returns
+        // module's own value, passed through untouched. The client renders from
+        // it and never derives a window of its own
+        // (frontend/src/utils/returnCase.ts:55-76).
+        const caseClock = new Date();
+        const openCases: NonNullable<SellerOverviewV2['returnCases']> = [];
         for (const row of caseRowsResult.rows) {
           const eligibility = computeStepInEligibility({
             status: row.status,
             referenceAt: row.updated_at,
-            now: new Date(),
+            now: caseClock,
           });
-          if (!eligibility.eligibleAt) continue;
-          if (eligibility.eligible) elapsedCount += 1;
-          if (!nearest || eligibility.eligibleAt < nearest.eligibleAt) {
-            nearest = { orderId: row.order_id, eligibleAt: eligibility.eligibleAt };
-          }
+          openCases.push({
+            returnCaseId: row.id,
+            orderId: row.order_id,
+            listingId: row.listing_id,
+            title: row.title,
+            imageUrl: row.image_url ?? null,
+            status: row.status,
+            requestedAmountGbp:
+              row.requested_amount_gbp === null ? null : Number(row.requested_amount_gbp),
+            orderTotalGbp: Number(row.total_gbp ?? 0),
+            openedAt: row.created_at,
+            stepInEligibleAt: eligibility.eligibleAt,
+          });
         }
+        openReturnCases = openCases;
+
+        // Rows are ordered by the order the windows close in, so the first case
+        // with a window is the next one due; if that one's window has passed,
+        // the buyer can already ask the platform to decide without the seller.
+        const nearest = openCases.find((entry) => entry.stepInEligibleAt !== null) ?? null;
+        const windowClosed = nearest?.stepInEligibleAt
+          ? new Date(nearest.stepInEligibleAt).getTime() <= caseClock.getTime()
+          : false;
 
         if (caseCount > 0) {
           tasks.push({
             id: `respond_return_case_${sellerId}`,
             type: 'respond_return_case',
             // A window that has already closed is the critical case: from here the
-            // buyer can ask the platform to decide without the seller.
-            priority: elapsedCount > 0 ? 'critical' : 'high',
+            // buyer can ask the platform to decide the case without the seller.
+            priority: windowClosed ? 'critical' : 'high',
             count: caseCount,
-            dueAt: nearest?.eligibleAt ?? null,
+            dueAt: nearest?.stepInEligibleAt ?? null,
             consequence: {
               kind: 'trust',
               amountGbp: caseAtStakeGbp > 0 ? caseAtStakeGbp : undefined,
@@ -723,11 +785,10 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             // surface carries the return-case card and the seller's respond /
             // confirm-receipt / propose-remedy controls (OrderDetailScreen wires
             // respondToReturnCase, confirmReturnReceipt, recordReturnInspection,
-            // proposeReturnRemedy). There is no seller case inbox in this product,
-            // so the tap opens the order whose window closes first while the row
-            // states how many are waiting. OrderDetail requires an orderId, so if
-            // no single case can be named the tap goes to the seller's own order
-            // list instead of a route that would open with nothing in it.
+            // proposeReturnRemedy). The hub queue below names the cases; this row
+            // opens the one due next. OrderDetail requires an orderId, so if no
+            // single case can be named the tap goes to the seller's own order list
+            // instead of a route that would open with nothing in it.
             actionRoute: nearest ? 'OrderDetail' : 'MyOrders',
             actionParams: nearest ? { orderId: nearest.orderId } : { tab: 'selling' },
             actionLabel: 'Answer return requests',
@@ -1122,6 +1183,7 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
       tasks,
       topTask: tasks[0] ?? null,
       taskSummary,
+      returnCases: openReturnCases,
       money,
       inventory: {
         active: parseInt(inventory.active, 10) || 0,

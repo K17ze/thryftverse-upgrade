@@ -14,6 +14,10 @@
  */
 
 import { fetchJson } from '../lib/apiClient';
+// The return-case vocabulary belongs to the returns surface. The hub queue is
+// about the same cases the order page answers, so it borrows the same types
+// rather than inventing a seller-hub dialect of them.
+import type { ReturnCaseStatus } from './returnsApi';
 
 // ── Task types ──
 // Mirrors the backend union in `routes/sellerHub.ts:48-69`. `respond_return_case`
@@ -118,6 +122,29 @@ export interface SellerHubBusinessPulse {
   ordersPrevPeriodPct: number | null;
 }
 
+/**
+ * One of the seller's own open return cases, as the hub read it. Mirrors
+ * `routes/sellerHub.ts` SellerOverviewV2.returnCases.
+ *
+ * `stepInEligibleAt` is the server's response-window value, passed through
+ * untouched: the queue reads its deadline from it through
+ * `getStepInState` (utils/returnCase.ts) exactly as the order page does, and
+ * never computes a window locally. `requestedAmountGbp` null means the buyer
+ * asked for the paid total, which is what `orderTotalGbp` states.
+ */
+export interface SellerHubOpenReturnCase {
+  returnCaseId: string;
+  orderId: string;
+  listingId: string;
+  title: string;
+  imageUrl: string | null;
+  status: ReturnCaseStatus;
+  requestedAmountGbp: number | null;
+  orderTotalGbp: number;
+  openedAt: string;
+  stepInEligibleAt: string | null;
+}
+
 export interface SellerHubOverview {
   schemaVersion: 2;
   generatedAt: string;
@@ -125,6 +152,12 @@ export interface SellerHubOverview {
   tasks: SellerHubTask[];
   topTask: SellerHubTask | null;
   taskSummary: Record<string, number>;
+  /**
+   * The obligations behind a `respond_return_case` task row. Null when the
+   * source could not be read (render nothing, same as the absent task); an
+   * empty array means the seller genuinely has no case open against them.
+   */
+  returnCases: SellerHubOpenReturnCase[] | null;
   money: SellerHubMoney | null;
   inventory: {
     active: number;

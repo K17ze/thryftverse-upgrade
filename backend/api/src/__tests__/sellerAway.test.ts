@@ -485,7 +485,15 @@ function buildSellerHubReadDb(opts: {
     status: string;
     updatedAt: string;
     orderTotalGbp: string;
+    createdAt?: string;
+    listingId?: string;
+    title?: string;
+    imageUrl?: string | null;
+    /** What the buyer asked for. Null means they asked for the paid total. */
+    requestedAmountGbp?: string | null;
   }>;
+  /** Tables this fixture reports as absent, so a source reads as unavailable. */
+  unavailableTables?: string[];
   /** Override the SQL money-at-stake aggregate when a buyer asked for a partial amount. */
   returnCaseAtStakeGbp?: string;
 }) {
@@ -497,6 +505,10 @@ function buildSellerHubReadDb(opts: {
       statements.push(normalized);
       statementParams.push(params ?? []);
       if (normalized.includes('information_schema.tables')) {
+        const probed = String((params ?? [])[0] ?? '');
+        if ((opts.unavailableTables ?? []).includes(probed)) {
+          return { rowCount: 1, rows: [{ exists: false }] };
+        }
         return { rowCount: 1, rows: [{ exists: true }] };
       }
       // Trust + away-window read (users LEFT JOIN seller_trust).
@@ -553,6 +565,12 @@ function buildSellerHubReadDb(opts: {
             order_id: c.orderId,
             status: c.status,
             updated_at: c.updatedAt,
+            created_at: c.createdAt ?? c.updatedAt,
+            listing_id: c.listingId ?? `listing_${c.id}`,
+            title: c.title ?? `Item ${c.id}`,
+            image_url: c.imageUrl ?? null,
+            total_gbp: c.orderTotalGbp,
+            requested_amount_gbp: c.requestedAmountGbp ?? null,
           })),
         };
       }
@@ -581,6 +599,18 @@ async function fetchSellerHubOverview(readDb: Pool) {
       actionRoute: string;
       actionParams?: Record<string, unknown>;
     }>;
+    returnCases: Array<{
+      returnCaseId: string;
+      orderId: string;
+      listingId: string;
+      title: string;
+      imageUrl: string | null;
+      status: string;
+      requestedAmountGbp: number | null;
+      orderTotalGbp: number;
+      openedAt: string;
+      stepInEligibleAt: string | null;
+    }> | null;
   };
 }
 
@@ -694,9 +724,25 @@ test('seller hub counts a return case the seller has not answered, on the window
       // reverse_shipped is a waiting status too — approval is not a response, it
       // is the start of the seller's work. A hub that only looked at 'requested'
       // would call this seller caught up.
-      { id: 'rc_1', orderId: 'order_1', status: 'reverse_shipped', updatedAt: stalledLong, orderTotalGbp: '40.00' },
-      { id: 'rc_2', orderId: 'order_2', status: 'requested', updatedAt: stalledRecently, orderTotalGbp: '61.50' },
-      // Not the seller's to answer any more.
+      {
+        id: 'rc_1',
+        orderId: 'order_1',
+        status: 'reverse_shipped',
+        updatedAt: stalledLong,
+        orderTotalGbp: '40.00',
+        listingId: 'listing_satchel',
+        title: 'Hand-stitched leather satchel',
+        imageUrl: 'https://cdn.thryftverse.test/satchel-1.jpg',
+      },
+      // This buyer asked for 12.50 of a 61.50 order, not the whole of it.
+      {
+        id: 'rc_2',
+        orderId: 'order_2',
+        status: 'requested',
+        updatedAt: stalledRecently,
+        orderTotalGbp: '61.50',
+        requestedAmountGbp: '12.50',
+      },
       { id: 'rc_3', orderId: 'order_3', status: 'refund_confirmed', updatedAt: stalledLong, orderTotalGbp: '10.00' },
     ],
     // SQL sums COALESCE(requested_amount_gbp, orders.total_gbp): this seller's
@@ -737,6 +783,36 @@ test('seller hub counts a return case the seller has not answered, on the window
   assert.ok(statuses.includes('requested'));
   assert.ok(statuses.includes('reverse_shipped'));
   assert.equal(statuses.includes('refund_confirmed'), false);
+
+  // A count alone is not an obligation a seller can act on. The hub names the
+  // cases behind it, joined to the order and the listing they were raised
+  // against, so the seller recognises the piece they sold.
+  assert.ok(overview.returnCases, 'the cases behind a return obligation must be named');
+  const queue = overview.returnCases!;
+  assert.equal(queue.length, 2);
+  assert.deepEqual(queue.map((c) => c.returnCaseId), ['rc_1', 'rc_2']);
+  assert.equal(queue[0]!.orderId, 'order_1');
+  assert.equal(queue[0]!.title, 'Hand-stitched leather satchel');
+  assert.equal(queue[0]!.imageUrl, 'https://cdn.thryftverse.test/satchel-1.jpg');
+  assert.equal(queue[0]!.listingId, 'listing_satchel');
+  assert.equal(queue.some((c) => c.returnCaseId === 'rc_3'), false);
+
+  // What a case is worth to the seller is what the buyer asked for; a null
+  // requested amount means the paid total, which the row states directly.
+  assert.equal(queue[0]!.requestedAmountGbp, null);
+  assert.equal(queue[0]!.orderTotalGbp, 40);
+  assert.equal(queue[1]!.requestedAmountGbp, 12.5);
+
+  // Every case carries the returns module's window unchanged, so the client has
+  // nothing to compute and no way to disagree with the order page about a
+  // deadline. The task row's dueAt is the earliest of the same values.
+  for (const entry of queue) {
+    const entered = entry.returnCaseId === 'rc_1' ? stalledLong : stalledRecently;
+    assert.equal(
+      entry.stepInEligibleAt,
+      new Date(new Date(entered).getTime() + 72 * HOUR_MS).toISOString(),
+    );
+  }
 });
 
 test('seller hub does not invent a seller obligation from a case nobody is waiting on', async () => {
@@ -758,5 +834,31 @@ test('seller hub does not invent a seller obligation from a case nobody is waiti
     'a closed or rejected case is not an open seller obligation',
   );
   // The rest of the radar is untouched by the new obligation.
+  assert.ok(overview.tasks.find((task) => task.type === 'ship_order'));
+  // And the queue is an empty list, not a null and not an invented row: the
+  // seller has no case open against them, and the hub says that by showing
+  // nothing next to a task row that is also absent.
+  assert.deepEqual(overview.returnCases, []);
+});
+
+test('seller hub treats an unreadable return-case source as unknown, not as no cases', async () => {
+  const { readDb } = buildSellerHubReadDb({
+    shipWithinDays: 2,
+    holidayModeUntil: null,
+    oldestPaid: '2026-03-20T10:00:00.000Z',
+    returnCases: [
+      { id: 'rc_11', orderId: 'order_11', status: 'requested', updatedAt: new Date().toISOString(), orderTotalGbp: '30.00' },
+    ],
+    unavailableTables: ['return_cases'],
+  });
+
+  const overview = await fetchSellerHubOverview(readDb);
+  // Unknown is not empty: null is what tells the client to render nothing for
+  // this source instead of claiming the seller has nothing open. The matching
+  // task row is absent for the same reason, so the two cannot contradict.
+  assert.equal(overview.returnCases, null);
+  assert.equal(overview.tasks.some((task) => task.type === 'respond_return_case'), false);
+  // The other obligations still work — one unreadable source does not take the
+  // rest of the radar down with it.
   assert.ok(overview.tasks.find((task) => task.type === 'ship_order'));
 });

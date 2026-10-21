@@ -824,4 +824,52 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
       expect(analyticsFile).toContain('isSparklineFailed');
     });
   });
+
+  describe('Seller Return-Case Queue', () => {
+    const sellerDirForCases = path.resolve(__dirname, '../components/seller');
+    const queueFile = fs.readFileSync(
+      path.join(sellerDirForCases, 'SellerReturnCasesModule.tsx'), 'utf8');
+    const hubScreen = fs.readFileSync(sellerHubPath, 'utf8');
+    const hubContract = fs.readFileSync(
+      path.resolve(__dirname, '../services/sellerHubApi.ts'), 'utf8');
+
+    it('composes the queue from the same overview read the task row comes from', () => {
+      // The hub screen renders the cases it already received: a second request
+      // for the same obligations is a second authority, and the two would drift.
+      expect(hubScreen).toContain('SellerReturnCasesModule');
+      expect(hubScreen).toContain('cases={returnCases}');
+      expect(queueFile).not.toMatch(/fetchJson|returnsApi|sellerHubApi'\)/);
+
+      // An unreadable source keeps the whole surface coherent: the source is
+      // named where staleness is decided, so the clear state says "may be out
+      // of date" instead of implying the seller has nothing open.
+      expect(hubScreen).toContain("'return_cases'");
+    });
+
+    it('renders nothing for an unknown source instead of an empty claim', () => {
+      // null means the server could not read return_cases; [] means there are
+      // genuinely none. The component must not turn the first into the second.
+      expect(queueFile).toMatch(/if \(!cases \|\| cases\.length === 0\) return null/);
+      expect(hubContract).toContain('returnCases: SellerHubOpenReturnCase[] | null');
+    });
+
+    it('borrows the return-case vocabulary and the server window instead of inventing either', () => {
+      // One dialect for return cases across the app: the hub queue is about the
+      // same cases the order page answers.
+      expect(hubContract).toContain("import type { ReturnCaseStatus } from './returnsApi'");
+      expect(hubContract).toContain("'respond_return_case'");
+
+      // The deadline comes from the server's stepInEligibleAt through
+      // getStepInState, exactly as OrderDetailScreen reads it. No window
+      // arithmetic in the seller surface.
+      expect(queueFile).toContain('getStepInState');
+      expect(queueFile).toContain('stepInEligibleAt');
+      expect(queueFile).not.toMatch(/72 \* 60|SELLER_RESPONSE_WINDOW|RETURN_WINDOW_DAYS/);
+
+      // Status text is the shared label map, and an unknown token is shown
+      // verbatim rather than dressed up as a state the product understands.
+      expect(queueFile).toContain('RETURN_CASE_STATUS_LABELS');
+      expect(queueFile).toContain("replace(/_/g, ' ')");
+    });
+  });
 });

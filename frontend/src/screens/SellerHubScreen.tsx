@@ -18,6 +18,7 @@ import { track } from '../analytics';
 import { SellerPillarTiles } from '../components/seller/SellerPillarTiles';
 import { SellerExecutiveHero } from '../components/seller/SellerExecutiveHero';
 import { SellerOrdersModule } from '../components/seller/SellerOrdersModule';
+import { SellerReturnCasesModule } from '../components/seller/SellerReturnCasesModule';
 import { SellerAnalyticsModule, type SellerSparklinePoint } from '../components/seller/SellerAnalyticsModule';
 import { SellerClosetModule } from '../components/seller/SellerClosetModule';
 import { SellerListingsModule } from '../components/seller/SellerListingsModule';
@@ -155,10 +156,13 @@ export default function SellerHubScreen() {
     );
   }
 
-  const { tasks, money, inventory, businessPulse, freshness, opportunities, away } =
+  const { tasks, money, inventory, businessPulse, freshness, opportunities, away, returnCases } =
     overview;
   const { pendingOrdersCount, atStakeGbp } = summarizeTriage(tasks);
-  const tasksStale = ['orders', 'offers', 'payout_holds', 'catalog_imports', 'verification_demands'].some(
+  // A source that could not be read leaves the task list incomplete, and the
+  // clear state says so. return_cases belongs in that list for the same reason
+  // the others do: an unreadable obligation source is not an absent one.
+  const tasksStale = ['orders', 'offers', 'payout_holds', 'catalog_imports', 'verification_demands', 'return_cases'].some(
     (source) => freshness[source]?.state !== 'fresh'
   );
 
@@ -237,6 +241,18 @@ export default function SellerHubScreen() {
           onOpenOrder={handleOpenOrder}
           onNavigateToTask={handleNavigateToTask}
           onViewAllOrders={handleViewAllOrders}
+        />
+
+        {/* The cases behind a return obligation. The task row above says how
+            many requests are waiting; this is the list of them, in the order
+            their response windows close, so the seller can see which to answer
+            first and open the one they are answering. Sourced from the same
+            overview read - no second request, no second authority. Renders
+            nothing when the source could not be read. */}
+        <SellerReturnCasesModule
+          cases={returnCases}
+          formatMoney={formatLedgerMoney}
+          onOpenOrder={handleOpenOrder}
         />
 
         {/* Sales summary + traffic — the "how business is moving" beat
