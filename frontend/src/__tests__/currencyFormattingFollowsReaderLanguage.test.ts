@@ -18,6 +18,8 @@ import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
 import { alertBasisExplanation, alertBasisNote, alertDeleteCopy, alertDenominationNote, alertDirectionPhrase, alertNeedsDenominationNote, alertRowSummary, alertTargetCurrencyNote, alertTargetErrorCopy, isAlertTargetAlreadyMet, parseAlertTargetPrice } from '../components/coown/priceAlertAuthoring';
 import { formatContractRatePercent, formatFeeTableAmount, formatTableRatePercent, UNPUBLISHED_FEE } from '../components/coown/assetFeeDisclosure';
+import { formatWalletBalance } from '../components/wallet/walletViewModels';
+import { setI18nLocale } from '../i18n/i18n';
 
 describe('1ZE amounts group the way the reader reads them', () => {
   it('groups an auction amount under English conventions', () => {
@@ -1180,6 +1182,40 @@ describe('a Co-Own asset states its fees in the unit its fee contract uses', () 
     expect(disclosure).toContain('FEE_RATE_PERCENT_DIGITS');
     expect(disclosure).toContain('UNPUBLISHED_FEE');
     expect(disclosure).toContain('percentNumberToRatio');
+  });
+});
+
+describe('the wallet writes its own unit the way the reader reads numbers', () => {
+  const readSurface = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+  const stripTrailingZeros = '.replace(/\\.00$/, \'\')';
+
+  it('groups a balance in the language the reader is actually reading', async () => {
+    // The figure at the top of the Wallet screen, and the number inside the "deposit pending" line. It was
+    // written with `en-GB` named inside the function, while the USD line eleven lines below it in the same
+    // file went through `formatUsd`: one file, two money lines, one of them owned. 1ZE is this platform's
+    // unit and has no national convention to inherit, so its grouping is the reader's.
+    try {
+      await setI18nLocale('de');
+      expect(formatWalletBalance(1234.5)).toBe('1.234,50');
+      await setI18nLocale('en');
+      expect(formatWalletBalance(1234.5)).toBe('1,234.50');
+    } finally {
+      await setI18nLocale('en');
+    }
+  });
+
+  it('and the confirmation receipt stops hand-building the rate and the reference currency beside it', () => {
+    const confirm = readSurface('../screens/TradeConfirmScreen.tsx');
+    expect(confirm).toContain('groupedNumber(value, 2)');
+    expect(confirm).toContain('formatRatePercent(feeRate as number, FEE_RATE_PERCENT_DIGITS)');
+    expect(confirm).toContain("formatFiatAmount(netValue, 'GBP')");
+    expect(confirm).not.toContain(stripTrailingZeros);
+    expect(confirm).not.toMatch(/toLocaleString\(['"]en-GB['"]/);
+    expect(confirm).not.toMatch(/toLocaleString\(readerLocale\(\), \{ minimumFractionDigits/);
+
+    const viewModel = readSurface('../components/wallet/walletViewModels.ts');
+    expect(viewModel).toContain('groupedNumber(value, 2)');
+    expect(viewModel).not.toMatch(/toLocaleString\(|minimumFractionDigits/);
   });
 });
 

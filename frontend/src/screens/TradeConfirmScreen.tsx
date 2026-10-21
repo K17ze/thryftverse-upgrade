@@ -17,6 +17,7 @@ import { cancelCoOwnOrderReservation, placeCoOwnOrder, lookupCoOwnOrderByIdempot
 import { parseApiError } from '../lib/apiClient';
 import { useStore } from '../store/useStore';
 import { makeStableId } from '../utils/createStableId';
+import { FEE_RATE_PERCENT_DIGITS, formatFiatAmount, formatRatePercent, groupedNumber } from '../utils/currency';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import {
   CoOwnTradeReceipt,
@@ -192,10 +193,11 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
   // Never render a non-finite amount as if it were a real figure — a
   // missing quote field reads as an em-dash placeholder, and the
   // commitment path is separately blocked by `commitBlocked`.
+  // The digits belong to the money module now - the same grouping every other surface of this app uses for
+  // the platform's own unit, resolved from the reader's language. What stays here is this screen's own
+  // rule, which the module does not own: a non-finite quote field reads as an em-dash, never as a figure.
   const format1ze = React.useCallback((value: number) => (
-    Number.isFinite(value)
-      ? `${value.toLocaleString(readerLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 1ZE`
-      : '— 1ZE'
+    Number.isFinite(value) ? `${groupedNumber(value, 2)} 1ZE` : '— 1ZE'
   ), []);
   const maxReservedLabel = isBuy
     ? format1ze(maxReserved1ze)
@@ -553,8 +555,8 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
           totalCaption={feeUnavailable
             ? 'Fee unavailable — refresh quote'
             : isBuy
-              ? `Including ${((feeRate as number) * 100).toFixed(2).replace(/\.00$/, '')}% fee`
-              : `After ${((feeRate as number) * 100).toFixed(2).replace(/\.00$/, '')}% fee`}
+              ? `Including ${formatRatePercent(feeRate as number, FEE_RATE_PERCENT_DIGITS)} fee`
+              : `After ${formatRatePercent(feeRate as number, FEE_RATE_PERCENT_DIGITS)} fee`}
           settlementLabel={settlementLabel}
           status="pending"
           timestamp={marketDataTimestamp
@@ -563,7 +565,7 @@ export default function TradeConfirmScreen({ navigation, route }: Props) {
           maxReservedLabel={maxReservedLabel}
           marketWarning={marketWarning}
           localFiatLabel={Number.isFinite(netValue)
-            ? `Reference: £${netValue.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GBP`
+            ? `Reference: ${formatFiatAmount(netValue, 'GBP')} GBP`
             : 'Reference: unavailable'}
           localFiatSource="Settlement in 1ZE"
         />

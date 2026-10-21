@@ -1,5 +1,5 @@
 import type { CoOwn1ZeBalance } from '../coown';
-import { izeToUsd, formatUsd } from '../../utils/currency';
+import { izeToUsd, formatUsd, groupedNumber } from '../../utils/currency';
 import { namespaceT } from '../../i18n';
 
 /**
@@ -8,9 +8,23 @@ import { namespaceT } from '../../i18n';
  * lifted verbatim so rendered copy and a11y strings are identical.
  */
 
-/** Tabular-nums, 2dp balance formatting for 1ZE figures. */
+/**
+ * A 1ZE balance, grouped the way the reader groups numbers, at two decimals.
+ *
+ * This is the figure at the top of the Wallet screen and the number inside the "deposit pending" line. The
+ * unit is written by the copy around it, so the function returns digits only - which is precisely what
+ * `utils/currency.ts`'s `groupedNumber` exists for, and the same reason its own doc gives: a trading
+ * ladder's column header already names the unit, and so does a balance row.
+ *
+ * Until now this function named `en-GB` inside its own call, while the USD line eleven lines below it in
+ * the same file went through `formatUsd`. One file, two money lines, one of them owned. The practical
+ * effect was that a reader on Deutsch saw their own balance as `1,234.56` when their language writes
+ * `1.234,56`. 1ZE is this platform's unit and has no national convention to inherit - `readerLocale.ts`
+ * decides its grouping - while the two decimals belong to this surface, which is why they stay an argument
+ * here rather than a default in the module.
+ */
 export function formatWalletBalance(value: number): string {
-  return value.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return groupedNumber(value, 2);
 }
 
 /** True when any non-available sub-balance is present — decides whether the

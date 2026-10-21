@@ -170,6 +170,35 @@ export function formatShortDateTime(value: string | Date | number, locale: strin
 }
 
 /**
+ * "12 Aug, 14:30" — a date and time that has to read correctly **inside a sentence**.
+ *
+ * `formatShortDateTime` puts a separator between the date and the time because it is a row value: a ledger
+ * line, a receipt row, a chart label. A deadline in prose is the opposite case — "You won. Pay by 12 Aug,
+ * 14:30." — and a middle dot in the middle of that sentence is a formatting artefact a reader can see.
+ * The year is left out on purpose: what this format is used for (a payment deadline, an auction's second
+ * chance, the moment a quote was observed) is read as "later today or in the next few days", and putting a
+ * year in that sentence implies a date years away. `formatFullDateTime` keeps the year, and a receipt uses
+ * it — a record is read later, and then the year is the point.
+ *
+ * The reference apps keep these as *named formats* rather than option lists assembled at the call site.
+ * `com.ebay.mobile.cashintheattic.impl.domain.DateFormatterImpl` exposes one method,
+ * `formatDayMonthYear$default(DateFormatterImpl, java.util.Date): String` — the caller passes the instant
+ * and nothing else, the format belongs to the implementation. `com.ebay.mobile.businesscomponent.upgpriceinsights.impl.data
+ * .PriceInsightsDateFormattingKt` holds two of them as fields, `shortMonthNoYear` and `shortMonthWithYear`,
+ * each a `java.lang.ThreadLocal<java.text.SimpleDateFormat>` — one per variant, cached per thread because a
+ * formatter is not thread-safe and rebuilding one per call is the cost — with
+ * `toShortMonthNoYear(java.util.Date): String` (class summary evidence
+ * ev_7c57a02cded0dd217aa341e4d49dee17aba94a529a23855039fc10bd1bf695d0, and the DateFormatterImpl summary
+ * recorded alongside it). Same decision, same shape: the format has a name and a reason, the caller supplies
+ * only the instant and the reader's locale, and the formatter itself is built once by this module.
+ */
+export function formatDeadlineDateTime(value: string | Date | number, locale: string = readerLocale()): string {
+  const d = toDate(value);
+  if (!d) return '';
+  return `${formatShortDate(d, locale)}, ${formatTime(d, locale)}`;
+}
+
+/**
  * "12 Aug 2026, 14:30" — full date + time.
  * Use for detailed records, receipts, and audit trails.
  */

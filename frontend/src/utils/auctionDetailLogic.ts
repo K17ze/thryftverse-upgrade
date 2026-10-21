@@ -4,6 +4,7 @@ import {
   type AuctionEffectiveState,
 } from '../hooks/useServerClock';
 import { formatFinalMinutesCountdown, type AuctionViewerState } from './auctionHomeLogic';
+import { formatDeadlineDateTime } from './dateFormat';
 import type { AuctionDetail, AuctionFulfilmentSummary } from '../services/marketApi';
 import type { ListingMediaDerivative } from '../contracts/listingMedia';
 import { DEFAULT_CURRENCY_CODE } from '../constants/currencies';
@@ -458,13 +459,11 @@ export function resolveAuctionPresentationState(
 
   // ── Awaiting payment ──
   if (effectiveState === 'awaiting_payment') {
+    // The deadline is a date in a sentence - "You won. Pay by 3 Jan, 00:00." - so it goes through the
+    // library's named deadline format instead of an option list pinned to one country. Every reader who
+    // wins an auction was previously shown this date the British way whatever language they were reading.
     const deadlineText = auction.paymentDeadlineAt
-      ? new Date(auction.paymentDeadlineAt).toLocaleString('en-GB', {
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
+      ? formatDeadlineDateTime(auction.paymentDeadlineAt)
       : 'soon';
     if (viewerState === 'won') {
       return {
@@ -546,12 +545,7 @@ export function resolveAuctionPresentationState(
   // ── Second chance offered ──
   if (effectiveState === 'second_chance_offered') {
     const deadlineText = auction.paymentDeadlineAt
-      ? new Date(auction.paymentDeadlineAt).toLocaleString('en-GB', {
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
+      ? formatDeadlineDateTime(auction.paymentDeadlineAt)
       : 'soon';
     return {
       stateLabel: 'Second chance',

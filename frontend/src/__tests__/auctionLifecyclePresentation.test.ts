@@ -121,6 +121,13 @@ describe('resolveAuctionPresentationState — new lifecycle states', () => {
         auction,
       );
       expect(state.stateLabel).toBe('Awaiting payment');
+      // The deadline is the point of this state's copy, so it is asserted: it is drawn from the shared date
+      // library in the reader's language rather than from an option list pinned to one country. A winner
+      // reading in Deutsch gets "3 Jan., 00:00" because that is how their language writes a date, and the
+      // fixture's deadline is present, so the copy must not fall back to "soon".
+      expect(state.viewerMessage).toContain('Pay by');
+      expect(state.viewerMessage).toMatch(/\d{2}:\d{2}/);
+      expect(state.viewerMessage).not.toContain('soon');
       expect(state.primaryAction.type).toBe('payNow');
       expect(state.viewerTreatment).toBe('result');
       expect(state.showBidControls).toBe(false);

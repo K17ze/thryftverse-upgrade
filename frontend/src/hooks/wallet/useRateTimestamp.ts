@@ -3,6 +3,7 @@ import React from 'react';
 import {
   formatQuoteCountdown,
   resolveQuoteRemainingMs } from '../../components/wallet/convertViewModels';
+import { formatDeadlineDateTime } from '../../utils/dateFormat';
 
 /**
  * useRateTimestamp — the "rate as of" label and quote validity countdown
@@ -41,11 +42,11 @@ export function useRateTimestamp(
     if (!source) return null;
     const date = new Date(source);
     if (!Number.isFinite(date.getTime())) return null;
-    return date.toLocaleString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit' });
+    // "21 Oct, 19:04" in the language the reader is reading. This label sat inside a hard-coded en-GB
+    // format while the convert flow's own exchange screen (WalletExchangeScreen) rendered the same kind of
+    // observation timestamp through the reader's locale — two surfaces of one flow describing the same
+    // server-issued `observedAt` in two different ways.
+    return formatDeadlineDateTime(date);
   }, [rateUpdatedAt, quote?.observedAt]);
 
   const remainingMs = hasExpiry

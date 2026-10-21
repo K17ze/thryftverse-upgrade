@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { formatFeeRateFromBasisPoints, formatIzeAmount, izeToUsd, formatUsd } from '../../utils/currency';
+import { formatFullDateTime } from '../../utils/dateFormat';
 import { createConvertStyles } from './convertStyles';
 import { ConvertSummaryRow } from './ConvertSummaryRow';
 import type { ConversionResult } from './convertViewModels';
@@ -60,9 +61,7 @@ export function ConvertReceiptStep({ result }: Props) {
           {result.timestamp ? (
             <ConvertSummaryRow
               label="Timestamp"
-              value={new Date(result.timestamp).toLocaleString('en-GB', {
-                dateStyle: 'medium',
-                timeStyle: 'short' })}
+              value={formatFullDateTime(result.timestamp)}
               total
             />
           ) : null}

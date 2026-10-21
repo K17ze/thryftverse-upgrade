@@ -14,7 +14,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   formatBusinessDate,
+  formatDeadlineDateTime,
   formatFullDate,
+  formatFullDateTime,
   formatRelativeTime,
   formatShortDate,
   formatTime,
@@ -67,6 +69,48 @@ describe('the shared library no longer carries one country as its default', () =
     expect(source).not.toMatch(/DEFAULT_LOCALE/);
     expect(source).not.toMatch(/toLocale(DateString|TimeString|String)\(['"]en-GB['"]/);
     expect(source).toMatch(/locale: string = readerLocale\(\)/);
+  });
+});
+
+describe('the wallet, convert and auction timestamps follow it too, including the files this guard did not reach', () => {
+  const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
+
+  it('has no option list pinned to one country left in them', () => {
+    for (const file of ['../hooks/wallet/useRateTimestamp.ts', '../components/wallet/ConvertReceiptStep.tsx', '../utils/auctionDetailLogic.ts'].map(path)) {
+      const text = readFileSync(file, 'utf8');
+      expect(text, file).not.toMatch(/toLocale(DateString|TimeString|String)\(['"]en-GB['"]/);
+      expect(text, file).not.toMatch(/toLocaleString\(\s*new Date\([^)]*\),\s*\{/);
+    }
+  });
+
+  it('reaches the shared library by name, so the format is one the library knows about', () => {
+    // A payment deadline appears inside a sentence - "You won. Pay by 3 Jan, 00:00." - and both halves of
+    // the auction's payment states built that sentence with their own option list. The convert flow's rate
+    // label and its receipt timestamp did the same while the exchange screen in the same flow used the
+    // reader's locale, which is how one server-issued instant ended up drawn two ways.
+    expect(readFileSync(path('../hooks/wallet/useRateTimestamp.ts'), 'utf8')).toContain('formatDeadlineDateTime(date)');
+    const auction = readFileSync(path('../utils/auctionDetailLogic.ts'), 'utf8');
+    expect(auction.match(/formatDeadlineDateTime\(auction\.paymentDeadlineAt\)/g)?.length).toBe(2);
+    expect(readFileSync(path('../components/wallet/ConvertReceiptStep.tsx'), 'utf8')).toContain('formatFullDateTime(result.timestamp)');
+  });
+
+  it('has a named format for a date inside a sentence, and a different one for a record', () => {
+    const en = formatDeadlineDateTime(INSTANT, 'en-GB');
+    // The hour itself is rendered in the runtime's own timezone, so the shape is what is asserted: the
+    // day comes first for a British reader, the time is a 24-hour one, and the two are joined by a comma
+    // because this string is read inside a sentence.
+    expect(en).toMatch(/^\d{1,2} [A-Za-z]+, \d{2}:\d{2}$/);
+    expect(en.startsWith('15 ')).toBe(true);
+    // No separator glyph and no year: a deadline is read as "later today or in the next few days", and a
+    // middle dot in the middle of "Pay by …" is a formatting artefact a reader can see.
+    expect(en).not.toContain('·');
+    expect(en).not.toContain('2026');
+    const de = formatDeadlineDateTime(INSTANT, 'de');
+    expect(de.startsWith('15.')).toBe(true);
+    expect(de, de).toContain('Okt');
+    expect(de).toMatch(/, \d{2}:\d{2}$/);
+    // A receipt is read later, and then the year is the point: the convert receipt keeps the full form.
+    expect(formatFullDateTime(INSTANT, 'en-GB')).toContain('2026');
   });
 });
 
