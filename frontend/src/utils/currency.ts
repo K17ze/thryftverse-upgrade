@@ -543,3 +543,287 @@ export function formatBasisPoints(
 export function basisPointsSpoken(drawnBasisPoints: string): string {
   return drawnBasisPoints.replace(' bps', ' basis points').trim();
 }
+
+// ── Reading an amount back ───────────────────────────────────────────────────
+// Writing money and reading money are one operation, and this module had one half of it. Every money
+// field in the app is a round trip: a screen prints an amount, the reader copies it or types it again,
+// and the app has to read what it just wrote. It could not. The price-alert form accepted only
+// `^\d{1,12}(\.\d{1,2})?$`, so an alert denominated in euros - a currency whose conventions this
+// module deliberately keeps, and whose current price that same sheet prints as 1.234,56 - refused
+// "1.234,56" and answered with "Enter the target as a decimal price, like 25.00.": a format the screen
+// was not using. The same sentence served every currency, including the ones this app draws with
+// Arabic-Indic digits it could not read back.
+//
+// eBay's money formatter carries both directions, and they are one API. `com.ebay.mobile.currency.
+// CurrencyFormatter` is 7 methods and 0 fields - no formatter state, no locale held on the object -
+// with `formatUserInput(EbayCurrency, java.util.Locale, Number, boolean)` out and `parseUserInput(
+// EbayCurrency, java.util.Locale, String): java.lang.Double` back. Verified through REA over
+// .flagship/oct13-rea/com.ebay.mobile/base.apk: the class inventory in .flagship/w156/
+// rea-ebay-currencyformatter.txt (evidence ev_f5c143a67f426b0e3304efa02a56286f1e018e25cae4b8833850889
+// 816763533) and the decompiled declaration in .flagship/w157/rea-ebay-parseuserinput.txt (evidence
+// ev_a45cf82017cc15494d6c68ab854d4df42c7f66908043afae6b794deafeb7e208):
+//
+//     @Nullable
+//     Double parseUserInput(@NotNull EbayCurrency ebayCurrency, @NotNull Locale locale, @Nullable String str);
+//
+// Three facts come from that signature, and only from the signature - it is a declaration on an
+// interface with no body, and the APK is never executed, so *which* separators any implementation
+// accepts is not established anywhere in this repository. First, the operation takes a currency and a
+// locale as arguments: parsing an amount is not string arithmetic, it is an operation on a currency in
+// a locale. Second, the currency comes first and the locale second - the currency decides what is
+// representable, the locale decides how it was written. Third, the return is `@Nullable Double` for a
+// `@Nullable String`: an unparseable amount is a value the caller has to handle, not an exception. The
+// shape below follows that, with a reason attached to the failure because a form has to say what to
+// type instead and `null` cannot.
+//
+// The separators are not hard-coded guesses. They are read back out of the same formatter that wrote
+// the text on the screen, through `formatToParts`, so "what this app prints" and "what this app can
+// read" are one fact and cannot drift. Robinhood reaches for the same objects from the other side:
+// `com/robinhood/shared/common/lib/formats/currency/CurrencyFormatCacheKt.java` assembles its prefix
+// strings from `DecimalFormatSymbols.getPlusSign()`, `getMinusSign()` and `getCurrencySymbol()` rather
+// than typing them out.
+
+export type AmountParseFailure = 'empty' | 'invalid' | 'too-precise' | 'not-positive';
+
+export type AmountParseResult =
+  | { ok: true; minorUnits: number }
+  | { ok: false; reason: AmountParseFailure };
+
+export interface AmountParseOptions {
+  /** The currency the amount is denominated in. It decides what is representable. */
+  currency?: SupportedCurrencyCode;
+  /** Override the conventions deliberately. Defaults to the currency's own locale, as the reference does. */
+  locale?: string;
+}
+
+/** The separators, the sign, the digits and the precision a currency is written in, taken from the formatter that writes it. */
+export interface CurrencyWriteConvention {
+  locale: string;
+  group: string;
+  decimal: string;
+  symbol: string;
+  /** What the formatter writes before the digits. For AED in ar-AE that is nothing; the wrap is on the other side. */
+  prefix: string;
+  /** What the formatter writes after the digits - for de-DE euros a space and €, for AED a symbol with a full stop in it. */
+  suffix: string;
+  minus: string;
+  /** The ten digit glyphs this locale actually writes, in order from zero. */
+  digitGlyphs: string[];
+  /** The precision this app writes the currency in - and therefore the precision it can read back. */
+  fractionDigits: number;
+  /** The precision the currency itself has. It does not always agree with the one above; see APP_WRITE_PRECISION. */
+  currencyFractionDigits: number;
+}
+
+// `formatFiatAmount` writes every currency this app holds with two decimal places unless a caller
+// overrides it, so two is the precision a reader is shown and must be able to type back. The currency's
+// own precision is reported beside it because the two disagree: JPY has no minor unit and this module's
+// own header says so, while the writer prints 1,234.56 for it. The reader follows the writer, which is
+// what makes the round trip hold; closing that contradiction is the writer's job, not the parser's.
+const APP_WRITE_PRECISION = 2;
+
+// A price is NUMERIC(14,2) in the column and a target is a BIGINT; twelve integer digits is where
+// those two stop agreeing, and it is the same limit the price surfaces already use.
+const MAX_INTEGER_DIGITS = 12;
+
+// The grouping a formatter prints (U+00A0, U+202F) and the space a keyboard produces are the same
+// separator to the reader who is retyping a number.
+const KEYBOARD_SPACES = /[\u00A0\u2009\u202F\u2007 ]+/g;
+
+// Directional marks an RTL currency rendering leaves beside an amount - ar-AE writes a dirham with
+// U+200F and U+061C around the digits - are not part of the number, and no trim() removes them: they
+// are Cf format characters, not whitespace.
+const BIDIRECTIONAL_MARKS = /[\u200E\u200F\u2066-\u2069\u061C\u202A-\u202E]/g;
+
+function escapeForPattern(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Directional marks are part of how a bidirectional currency is laid out, never part of the number, and
+ * no trim() removes them because they are Cf format characters rather than whitespace. They come out of
+ * the text and out of the wrap before either is compared with the other, so a mark on one side cannot
+ * make the other side look different from what the formatter wrote.
+ */
+function withoutDirectionalMarks(value: string): string {
+  return value.replace(BIDIRECTIONAL_MARKS, '');
+}
+
+function readConvention(locale: string, code: SupportedCurrencyCode): CurrencyWriteConvention {
+  // Grouping, the decimal mark and the digits come from a plain decimal formatter. The currency
+  // formatter suppresses the decimal mark entirely in a zero-decimal currency, and a reader can still
+  // type one: that is precision a currency cannot hold, which a form has to be able to tell apart from
+  // a currency that has no such thing.
+  const decimalFormatter = numberFormatFor(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const decimalParts = decimalFormatter.formatToParts(1234.56);
+  // CURRENCIES.AED is ar-AE, which writes dirham amounts with Arabic-Indic glyphs - so the app prints
+  // amounts this module could not read back. The digit set comes from the same formatter, so no table
+  // of numeral systems is needed here and none is guessed.
+  const digitGlyphs = Array.from({ length: 10 }, (_, digit) => {
+    const integer = decimalFormatter.formatToParts(digit).find((entry) => entry.type === 'integer');
+    return integer?.value ?? String(digit);
+  });
+  const currencyFormatter = numberFormatFor(locale, { style: 'currency', currency: code });
+  const currencyParts = currencyFormatter.formatToParts(-1);
+  const resolved = currencyFormatter.resolvedOptions();
+  const part = (parts: Intl.NumberFormatPart[], type: Intl.NumberFormatPartTypes): string =>
+    parts.find((entry) => entry.type === type)?.value ?? '';
+
+  // What sits around the digits is taken from a positive rendering, as the whole wrap rather than as
+  // the currency token. AED in ar-AE is why that matters: this engine renders a dirham amount as
+  // ‏1,234.56د.إ.‏ - Latin digits, Latin separators, and a currency token that carries a full stop and
+  // a directional mark inside it. Stripping the symbol alone leaves `1,234.56د.إ.` behind, which is not
+  // an amount by any rule. Stripping what the formatter actually wrote around the digits is undoing the
+  // writer's own step, and it holds for the English `£1,234.56` and the German `1.234,56 €` case too.
+  const positiveParts = currencyFormatter.formatToParts(1);
+  const numeric = new Set(['integer', 'group', 'decimal', 'fraction']);
+  const firstDigit = positiveParts.findIndex((entry) => numeric.has(entry.type));
+  let lastDigit = -1;
+  positiveParts.forEach((entry, index) => {
+    if (numeric.has(entry.type)) lastDigit = index;
+  });
+  const wrap = (from: number, to: number): string =>
+    from < 0 || to < from
+      ? ''
+      : withoutDirectionalMarks(positiveParts.slice(from, to).map((entry) => entry.value).join(''));
+
+  return {
+    locale: resolved.locale,
+    group: part(decimalParts, 'group'),
+    decimal: part(decimalParts, 'decimal'),
+    symbol: withoutDirectionalMarks(part(currencyParts, 'currency')),
+    prefix: wrap(0, firstDigit),
+    suffix: lastDigit < 0 ? '' : wrap(lastDigit + 1, positiveParts.length),
+    minus: part(currencyParts, 'minusSign') || '-',
+    digitGlyphs,
+    fractionDigits: APP_WRITE_PRECISION,
+    currencyFractionDigits: resolved.maximumFractionDigits ?? 2,
+  };
+}
+
+/**
+ * The conventions a currency is written in, for the value the reader is being shown.
+ *
+ * The locale defaults to the currency's own - the same `CURRENCIES[...].locale` the formatters use -
+ * because a value stored in a currency keeps that currency's conventions, and a field that displays
+ * pounds should read pounds back.
+ */
+export function currencyWriteConvention(
+  currency: SupportedCurrencyCode,
+  locale?: string,
+): CurrencyWriteConvention {
+  const meta = CURRENCIES[currency] ?? CURRENCIES[DEFAULT_CURRENCY_CODE];
+  const requested = locale ?? meta.locale;
+  try {
+    return readConvention(requested, meta.code);
+  } catch {
+    // Same degradation as every other path here: a locale the engine cannot serve falls back to the
+    // currency's own, and only then to a plain one. The amount survives either way.
+    try {
+      return readConvention(meta.locale, meta.code);
+    } catch {
+      return readConvention('en', meta.code);
+    }
+  }
+}
+
+/**
+ * Read an amount a person typed, in the conventions of the currency it belongs to, into the minor units
+ * the column stores it in.
+ *
+ * `formatFiatAmount` and this function are the two halves of one rule: anything the app prints for a
+ * currency, this reads back for that currency - symbol included, because a reader who copies a price
+ * copies the symbol with it, and digits included, because ar-AE writes them as something else entirely.
+ * Group separators are accepted in the currency's shape and in the spaces a keyboard actually produces.
+ * A symbol, a sign or a grouping from another convention is refused rather than silently misread, which
+ * is what a loosely-parsed money field used to do to a European-formatted 1.234,56. Extra decimal zeros
+ * are the same amount written carefully and are accepted; extra significant digits are precision the
+ * currency cannot hold, and are named as such.
+ */
+export function parseAmountInput(
+  text: string,
+  options: AmountParseOptions = {},
+): AmountParseResult {
+  const currency = options.currency ?? DEFAULT_CURRENCY_CODE;
+  const convention = currencyWriteConvention(currency, options.locale);
+  const input = (typeof text === 'string' ? text : '').trim();
+  if (!input) return { ok: false, reason: 'empty' };
+
+  // The wrap is removed as a whole, from whichever side the formatter writes it on, and only the
+  // currency token is tried after it so that a reader who typed the symbol without the spacing the
+  // formatter adds is still read.
+  const unwrap = (written: string): string => {
+    let unwrapped = withoutDirectionalMarks(written).trim();
+    for (const piece of [convention.prefix, convention.suffix, convention.symbol]) {
+      if (!piece) continue;
+      if (unwrapped.startsWith(piece)) {
+        unwrapped = unwrapped.slice(piece.length).trim();
+        break;
+      }
+      if (unwrapped.endsWith(piece)) {
+        unwrapped = unwrapped.slice(0, -piece.length).trim();
+        break;
+      }
+    }
+    return unwrapped;
+  };
+
+  let body = unwrap(input);
+
+  let negative = false;
+  for (const sign of [convention.minus, '-', '\u2212']) {
+    if (sign && body.startsWith(sign)) {
+      negative = true;
+      body = body.slice(sign.length).trim();
+      break;
+    }
+  }
+  if (body.startsWith('+')) body = body.slice(1).trim();
+  // A sign and a symbol are on opposite sides of each other in different locales - en-GB writes
+  // -£1,234.50, de-DE writes -1.234,56 € - so the wrap is removed a second time once the sign is out
+  // of the way. A reader who copies a negative amount off a screen gets to keep it as an answer, not
+  // as a format error.
+  body = unwrap(body);
+  if (convention.group) body = body.replace(KEYBOARD_SPACES, convention.group);
+  if (convention.digitGlyphs[0] !== '0') {
+    const asAscii = new Map(convention.digitGlyphs.map((glyph, digit) => [glyph, String(digit)]));
+    body = Array.from(body).map((char) => asAscii.get(char) ?? char).join('');
+  }
+  if (!body) return { ok: false, reason: 'invalid' };
+
+  const group = escapeForPattern(convention.group);
+  const decimal = escapeForPattern(convention.decimal);
+  // A grouped run has to be a grouping: the first block is one to three digits and every group after
+  // it is exactly three, which admits 1,234,567 and the lakh grouping en-IN writes for rupees, and
+  // refuses "1,234,56" - the tail of a European-formatted 1.234,56 read as if it were English, which
+  // is a different amount and the kind of error a money field must not make. An ungrouped run is the
+  // same amount written without separators and is admitted as itself.
+  const integerShape = convention.group
+    ? `(?:\\d{1,3}(?:${group}\\d{1,3})*${group}\\d{3}|\\d+)`
+    : '\\d+';
+  if (!new RegExp(`^${integerShape}(?:${decimal}\\d{1,9})?$`).test(body)) {
+    return { ok: false, reason: 'invalid' };
+  }
+
+  const markAt = convention.decimal ? body.lastIndexOf(convention.decimal) : -1;
+  const wholeDigits = (markAt >= 0 ? body.slice(0, markAt) : body).split(convention.group).join('');
+  const fraction = markAt >= 0 ? body.slice(markAt + convention.decimal.length) : '';
+
+  if (wholeDigits.length > MAX_INTEGER_DIGITS) return { ok: false, reason: 'invalid' };
+  if (
+    fraction.length > convention.fractionDigits
+    && !/^0+$/.test(fraction.slice(convention.fractionDigits))
+  ) {
+    return { ok: false, reason: 'too-precise' };
+  }
+
+  const kept = fraction.slice(0, convention.fractionDigits).padEnd(convention.fractionDigits, '0');
+  const minorUnits = Number(wholeDigits) * 10 ** convention.fractionDigits + Number(kept || '0');
+  if (negative || !Number.isSafeInteger(minorUnits) || minorUnits <= 0) {
+    return { ok: false, reason: 'not-positive' };
+  }
+  return { ok: true, minorUnits };
+}

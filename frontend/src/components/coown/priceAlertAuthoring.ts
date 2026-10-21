@@ -16,13 +16,20 @@
  * wrote as £1,234.56. "25.001" was rounded into a penny nobody entered. Rejecting with a reason either
  * keeps the number the reader wrote or tells them why it cannot be kept.
  *
- * Imports are limited to type-only declarations from the currency layer, and the module performs no
- * I/O on purpose: the authoring rule and the wording have to be shareable and testable without
- * dragging the API client into either side of the feature.
+ * Imports from the currency layer are pure functions only, and the module performs no I/O on purpose:
+ * the authoring rule and the wording have to be shareable and testable without dragging the API client
+ * or the reader's runtime language into either side of the feature. Where a rule needs to know who is
+ * reading - a target entered in the conventions of the currency the contract stores - the caller passes
+ * that locale in rather than the module reaching for it.
  */
 
-import type { SupportedCurrencyCode } from '../../constants/currencies';
-import { displayDiffersFromStoredCurrency, type CurrencyDisplayMode } from '../../utils/currency';
+import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
+import {
+  displayDiffersFromStoredCurrency,
+  formatFiatAmount,
+  parseAmountInput,
+  type CurrencyDisplayMode,
+} from '../../utils/currency';
 
 export type PriceAlertCondition = 'above' | 'below';
 
@@ -32,33 +39,69 @@ export type PriceAlertTargetParse =
   | { ok: true; minorUnits: number }
   | { ok: false; reason: PriceAlertTargetReason };
 
-const TARGET_PATTERN = /^\d{1,12}(?:\.\d{1,2})?$/;
+/**
+ * Read a target the reader typed into the minor units the column stores.
+ *
+ * The currency being parsed is not a caller's preference and it is not the reader's either: it is
+ * `PRICE_ALERT_DENOMINATION`, because that is the currency the evaluator measures the target against.
+ * A field that accepts "1.234,56" is accepting a number written in someone's conventions, and the only
+ * conventions this contract can honour are the stored currency's.
+ *
+ * What the app prints for that currency, this reads - separators, symbol, spaces a keyboard actually
+ * produces - through `parseAmountInput`, which is the same money module that drew the price above the
+ * field. A reader who writes the amount in the conventions of the language they are reading in is
+ * rescued, but only when the text is not a valid amount in the stored currency's conventions at all:
+ * text that means one thing to the field and another thing to the reader is refused rather than
+ * guessed at, because a guessed amount in a money field becomes an alert the reader did not ask for.
+ * `readerLocale` is passed in by the caller for exactly that reason - the rule stays testable without
+ * a runtime language.
+ */
+export function parseAlertTargetPrice(
+  text: string,
+  options: { readerLocale?: string } = {},
+): PriceAlertTargetParse {
+  const stored = parseAmountInput(text, { currency: PRICE_ALERT_DENOMINATION });
+  if (stored.ok || stored.reason === 'empty' || stored.reason === 'not-positive') return stored;
 
-export function parseAlertTargetPrice(text: string): PriceAlertTargetParse {
-  const trimmed = text.trim();
-  if (!trimmed) return { ok: false, reason: 'empty' };
-  // A leading minus is not a malformed number, it is a target below zero, and that deserves the
-  // answer that names it. A leading plus is the same amount written carefully, so it is accepted.
-  if (trimmed.startsWith('-')) return { ok: false, reason: 'not-positive' };
-  const unsigned = trimmed.startsWith('+') ? trimmed.slice(1) : trimmed;
-  if (TARGET_PATTERN.test(unsigned)) {
-    const value = Number(unsigned);
-    if (!Number.isFinite(value) || value <= 0) return { ok: false, reason: 'not-positive' };
-    // Exact: the pattern admits at most two decimal places, so this is the pence the reader wrote.
-    return { ok: true, minorUnits: Math.round(value * 100) };
+  if (options.readerLocale) {
+    const written = parseAmountInput(text, {
+      currency: PRICE_ALERT_DENOMINATION,
+      locale: options.readerLocale,
+    });
+    if (written.ok) return written;
   }
-  const parts = unsigned.split('.');
-  // Only a run of digits past the point is a precision problem. A comma is a different convention
-  // entirely, and the answer to that one is the format, not the number of decimal places.
-  if (parts.length === 2 && /^\d{3,}$/.test(parts[1])) return { ok: false, reason: 'too-precise' };
-  return { ok: false, reason: 'invalid' };
+  return stored;
 }
 
 /** Why a target was refused, in the words the form shows under the field. */
 export function alertTargetErrorCopy(reason: PriceAlertTargetReason): string {
-  if (reason === 'too-precise') return 'Alert targets are set to the penny, like 25.00.';
-  if (reason === 'not-positive') return 'Enter a target price above zero.';
-  return 'Enter the target as a decimal price, like 25.00.';
+  // The example in every sentence is produced by the money module for the currency the alert is
+  // stored in, not typed out here. A hint showing a format the app does not use is a hint the reader
+  // cannot copy: this one said "like 25.00" on a sheet that draws every price through the money
+  // module, and it was the same sentence whether the target was refused for its separators or its
+  // precision.
+  const example = formatFiatAmount(25, PRICE_ALERT_DENOMINATION);
+  if (reason === 'too-precise') return `Alerts are measured to the penny. Enter the target as ${example}, not finer.`;
+  if (reason === 'not-positive') return `Enter a target price above zero, like ${example}.`;
+  if (reason === 'empty') return `Enter a target price, like ${example}.`;
+  return `This alert is measured in ${CURRENCIES[PRICE_ALERT_DENOMINATION].name} (${PRICE_ALERT_DENOMINATION}). Enter the target as ${example}.`;
+}
+
+/**
+ * What the target field has to say when the sheet around it is drawn in a currency the contract
+ * cannot hold a target in.
+ *
+ * The creation sheet declares the asset's denomination, and the row list names that denomination
+ * whenever a stored amount has been translated for display. The entry field was the one place left
+ * silent: its label and the price above it were in the asset's denomination while the value it
+ * collected was stored as pence and compared against a GBP mark. A reader setting an alert on an
+ * asset priced in another currency needs to be told which currency the trigger is measured in, in the
+ * same terms the row list already uses.
+ */
+export function alertTargetCurrencyNote(declaredDenomination: string): string | null {
+  if (declaredDenomination === PRICE_ALERT_DENOMINATION) return null;
+  const stored = CURRENCIES[PRICE_ALERT_DENOMINATION];
+  return `Targets are measured in ${stored.name} (${stored.code}), the currency this alert is checked against. This asset is priced in ${declaredDenomination}.`;
 }
 
 /** The direction of an alert, phrased the same way everywhere the app describes one. */

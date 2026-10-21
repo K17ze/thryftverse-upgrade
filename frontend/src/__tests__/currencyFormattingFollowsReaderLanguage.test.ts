@@ -12,11 +12,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
+import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, parseAmountInput, currencyWriteConvention, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
-import { alertBasisExplanation, alertBasisNote, alertDeleteCopy, alertDenominationNote, alertDirectionPhrase, alertNeedsDenominationNote, alertRowSummary, alertTargetErrorCopy, isAlertTargetAlreadyMet, parseAlertTargetPrice } from '../components/coown/priceAlertAuthoring';
+import { alertBasisExplanation, alertBasisNote, alertDeleteCopy, alertDenominationNote, alertDirectionPhrase, alertNeedsDenominationNote, alertRowSummary, alertTargetCurrencyNote, alertTargetErrorCopy, isAlertTargetAlreadyMet, parseAlertTargetPrice } from '../components/coown/priceAlertAuthoring';
 
 describe('1ZE amounts group the way the reader reads them', () => {
   it('groups an auction amount under English conventions', () => {
@@ -431,10 +431,155 @@ describe('a price alert is stated, entered and evaluated in one currency', () =>
     expect(parseAlertTargetPrice('1000000000000.00')).toEqual({ ok: false, reason: 'invalid' });
   });
 
-  it('a rejected target is answered with what to type instead', () => {
+  it('a rejected target is answered with the format this app itself writes', () => {
+    // Every example used to be typed out here as "25.00" while every price on the same sheet is drawn
+    // by the money module, and the one sentence served both a target rejected for its separators and
+    // one rejected for its precision. The example now comes from the module, for the currency the
+    // alert is stored in, so the hint the reader is given is a string the field will accept.
+    const example = formatFiatAmount(25, 'GBP');
+    expect(example).toBe('£25.00');
+    expect(alertTargetErrorCopy('invalid')).toContain('British Pound');
+    expect(alertTargetErrorCopy('invalid')).toContain('GBP');
+    expect(alertTargetErrorCopy('invalid')).toContain(example);
     expect(alertTargetErrorCopy('too-precise')).toContain('penny');
+    expect(alertTargetErrorCopy('too-precise')).toContain(example);
     expect(alertTargetErrorCopy('not-positive')).toContain('above zero');
-    expect(alertTargetErrorCopy('invalid')).toMatch(/like 25\.00/);
+    expect(alertTargetErrorCopy('not-positive')).toContain(example);
+  });
+
+  /* ─── Reading an amount back ─────────────────────────────────────────────────
+   *
+   * eBay's money API has both directions, as one shape. `com.ebay.mobile.currency.CurrencyFormatter`
+   * is 7 methods and 0 fields - no locale held on the object, none inferred - with
+   * `formatUserInput(EbayCurrency, java.util.Locale, Number, boolean)` out and
+   * `parseUserInput(EbayCurrency, java.util.Locale, String): java.lang.Double` back. Read twice from
+   * .flagship/oct13-rea/com.ebay.mobile/base.apk: the class inventory in .flagship/w156 (evidence
+   * ev_f5c143a67f426b0e3304efa02a56286f1e018e25cae4b8833850889816763533) and the declared
+   * declaration itself in .flagship/w157/rea-ebay-parseuserinput.txt (evidence
+   * ev_a45cf82017cc15494d6c68ab854d4df42c7f66908043afae6b794deafeb7e208):
+   *
+   *     @Nullable
+   *     Double parseUserInput(@NotNull EbayCurrency ebayCurrency, @NotNull Locale locale, @Nullable String str);
+   *
+   * That is a declaration on an interface, with no body, from an APK that is never executed: it
+   * establishes the *shape* - currency first, locale second, a nullable value rather than a thrown
+   * exception - and it establishes nothing about which separators any implementation accepts. The
+   * tests below are the version of that shape this app has chosen, and they state the separators as
+   * facts that can be falsified rather than as intentions.
+   */
+  it('every amount the module prints for a currency, it reads back for that currency', () => {
+    // The claim a money field actually depends on: the string on the screen is a string the field can
+    // read, in every currency this app holds amounts in, to the minor unit. A reader who copies a
+    // price and pastes it into a target field is not doing anything unusual.
+    const codes = Object.keys(CURRENCIES) as (keyof typeof CURRENCIES)[];
+    expect(codes.length).toBe(9);
+    for (const code of codes) {
+      for (const major of [1234.56, 0.5, 999999.99, 7]) {
+        const printed = formatFiatAmount(major, code);
+        expect(parseAmountInput(printed, { currency: code }), `${code}: "${printed}"`).toEqual({
+          ok: true,
+          minorUnits: Math.round(major * 100),
+        });
+      }
+    }
+  });
+
+  it('the separators are the currency\u2019s, and a different convention is refused rather than guessed', () => {
+    // EUR is held in this app with de-DE conventions, and a value in euros is written that way.
+    expect(parseAmountInput('1.234,56', { currency: 'EUR' })).toEqual({ ok: true, minorUnits: 123456 });
+    expect(parseAmountInput('1,234.56', { currency: 'EUR' })).toEqual({ ok: false, reason: 'invalid' });
+    // A symbol copied from the row above the field is part of what the reader pasted, on whichever side
+    // that currency is written with it. And an amount copied off a screen with a minus on it is still a
+    // readable amount: it is refused because it is not above zero, not because it could not be read.
+    expect(parseAmountInput('\u00a31,234.56', { currency: 'GBP' })).toEqual({ ok: true, minorUnits: 123456 });
+    expect(parseAmountInput('-\u00a31,234.56', { currency: 'GBP' })).toEqual({ ok: false, reason: 'not-positive' });
+    expect(parseAmountInput('1.234,56\u00a0\u20ac', { currency: 'EUR' })).toEqual({ ok: true, minorUnits: 123456 });
+    expect(parseAmountInput('-1.234,56\u00a0\u20ac', { currency: 'EUR' })).toEqual({ ok: false, reason: 'not-positive' });
+    expect(parseAmountInput('1 234.56', { currency: 'GBP' })).toEqual({ ok: true, minorUnits: 123456 });
+    // Extra zeros are the same amount written carefully; extra digits are a precision the currency
+    // cannot hold, and the two are not the same answer.
+    expect(parseAmountInput('1,234.500', { currency: 'GBP' })).toEqual({ ok: true, minorUnits: 123450 });
+    expect(parseAmountInput('1,234.567', { currency: 'GBP' })).toEqual({ ok: false, reason: 'too-precise' });
+    // Grouping must not smuggle a wider amount past the limit the column and the market agree on.
+    expect(parseAmountInput('999,999,999,999.99', { currency: 'GBP' })).toEqual({ ok: true, minorUnits: 99999999999999 });
+    expect(parseAmountInput('1,000,000,000,000.00', { currency: 'GBP' })).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('the digits the parser knows are the digits the formatter writes', () => {
+    // CURRENCIES.AED is ar-AE, which renders dirham amounts with Arabic-Indic glyphs. The parser takes
+    // its digit set from the same formatter rather than from a table of numeral systems, so the digits
+    // the app prints are the digits the app reads whatever this engine\u2019s CLDR happens to do.
+    const convention = currencyWriteConvention('AED');
+    const digits = numberFormatFor('ar-AE', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(1234567890);
+    const readBack = Array.from(digits)
+      .filter((character) => convention.digitGlyphs.includes(character))
+      .map((character) => String(convention.digitGlyphs.indexOf(character)))
+      .join('');
+    expect(readBack).toBe('1234567890');
+    expect(convention.group.length).toBeGreaterThan(0);
+    // What this engine actually does with the dirham, recorded because it is not what the shape of the
+    // locale suggests: the digits are Latin, the separators are Latin, and the currency token is written
+    // after the amount with a full stop and a directional mark inside it. Stripping the token alone
+    // leaves that trailing full stop attached to the number. Stripping the wrap the formatter wrote is
+    // the writer's own step run backwards, and it is what makes the round trip above hold for AED.
+    expect(formatFiatAmount(1234.56, 'AED')).toContain('1,234.56');
+    expect(convention.suffix).toContain('\u062f.\u0625');
+    expect(convention.prefix).toBe('');
+  });
+
+  it('the precision the app writes a currency in is not always the precision that currency has', () => {
+    // Stated as a failing pair, not hidden: JPY has no minor unit - this module\u2019s own header says
+    // so - while formatFiatAmount writes every currency with two decimal places unless a caller says
+    // otherwise. The reader follows the writer, which is what keeps the round trip above true. Closing
+    // the contradiction is the writer\u2019s job.
+    expect(currencyWriteConvention('JPY').currencyFractionDigits).toBe(0);
+    expect(currencyWriteConvention('JPY').fractionDigits).toBe(2);
+    expect(parseAmountInput('1,234.56', { currency: 'JPY' })).toEqual({ ok: true, minorUnits: 123456 });
+    for (const code of Object.keys(CURRENCIES) as (keyof typeof CURRENCIES)[]) {
+      if (code === 'JPY') continue;
+      expect(currencyWriteConvention(code).currencyFractionDigits).toBe(2);
+    }
+  });
+
+  it('a target written in the reader\u2019s own conventions is read; one that means nothing in either is not', () => {
+    // With no reader supplied the rule is the stored currency\u2019s alone, so the assertion above stays
+    // true on any machine. With a reader, an amount that is not an amount in the stored currency at
+    // all is read in the conventions it was actually written in.
+    expect(parseAlertTargetPrice('1.234,56')).toEqual({ ok: false, reason: 'invalid' });
+    expect(parseAlertTargetPrice('1.234,56', { readerLocale: 'en-GB' })).toEqual({ ok: false, reason: 'invalid' });
+    expect(parseAlertTargetPrice('1.234,56', { readerLocale: 'de-DE' })).toEqual({ ok: true, minorUnits: 123456 });
+    expect(parseAlertTargetPrice('1 234,56', { readerLocale: 'fr-FR' })).toEqual({ ok: true, minorUnits: 123456 });
+    expect(parseAlertTargetPrice('\u00a31,234.56')).toEqual({ ok: true, minorUnits: 123456 });
+    // "1.234" is not an amount in a two-decimal currency and is a grouped one in German, so it means
+    // one thing: 1,234 pounds. An English reader still gets the precision answer for the same text.
+    expect(parseAlertTargetPrice('1.234', { readerLocale: 'de-DE' })).toEqual({ ok: true, minorUnits: 123400 });
+    expect(parseAlertTargetPrice('1.234')).toEqual({ ok: false, reason: 'too-precise' });
+    // Bad in both conventions gets the answer in the currency the alert is stored in.
+    expect(parseAlertTargetPrice('1.234,567', { readerLocale: 'de-DE' })).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('the field, the live hint and the submit handler apply one rule to one amount', () => {
+    expect(alertRules).toContain('parseAmountInput(text, { currency: PRICE_ALERT_DENOMINATION })');
+    expect(alertForm).toContain('parseAlertTargetPrice(alertTargetPrice, { readerLocale: readerLocale() })');
+    expect(alertHook).toContain('parseAlertTargetPrice(alertTargetPrice, { readerLocale: readerLocale() })');
+    expect(alertForm).toContain('import { readerLocale }');
+    // The example the placeholder offers is the module\u2019s own rendering, not a typed format.
+    expect(alertForm).toContain('const targetExample = formatFiatAmount(25, PRICE_ALERT_DENOMINATION);');
+    expect(alertForm).toContain('placeholder={`e.g. ${targetExample}`}');
+    expect(alertForm).not.toContain('"e.g. 25.00"');
+  });
+
+  it('the target field names the currency the alert is measured in when the sheet speaks another one', () => {
+    // The contract stores pence and the evaluator measures a GBP mark, while the sheet draws prices and
+    // labels the field in the asset\u2019s denomination. Where those meet, the field now says which
+    // currency the trigger is measured in - the same disclosure the alert list already makes about rows.
+    expect(alertTargetCurrencyNote('GBP')).toBeNull();
+    const note = alertTargetCurrencyNote('JPY');
+    expect(note).not.toBeNull();
+    expect(note).toContain('British Pound');
+    expect(note).toContain('GBP');
+    expect(note).toContain('JPY');
+    expect(alertForm).toContain('alertTargetCurrencyNote(denominationCode)');
   });
 
   it('the direction the form promises is the direction the confirmation reports', () => {
@@ -474,7 +619,7 @@ describe('a price alert is stated, entered and evaluated in one currency', () =>
     expect(alertHook).not.toMatch(/parseFloat/);
     expect(alertHook).not.toMatch(/£\$\{/);
     expect(alertHook).not.toMatch(/priceNum/);
-    expect(alertHook).toContain("formatFiatAmount(targetGbp, 'GBP')");
+    expect(alertHook).toContain('formatFiatAmount(targetMajor, PRICE_ALERT_DENOMINATION)');
     // The CTA cannot submit a target the shared rule has already refused.
     expect(alertForm).toContain('disabled={alertSubmitting || !targetParse.ok}');
   });

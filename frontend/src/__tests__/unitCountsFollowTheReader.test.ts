@@ -75,10 +75,26 @@ describe('the Co-Own surfaces no longer decide grouping for themselves', () => {
   it('dates and currency amounts are still formatted by their own rules, not by this one', () => {
     // The migration deliberately left these alone: a date is a moment and a currency amount carries its
     // currency's convention. Both belong to a different decision than grouping a count.
-    const withOptions = files.filter((file) => {
+    //
+    // The proof this test used was the presence of a hand-written `toLocaleString('en-GB', {…})` still
+    // sitting in a Co-Own file. That proof expired when the last of them moved: a GBP amount now goes
+    // through `utils/currency` and a date asks `readerLocale()` where the reader is, which is the
+    // outcome the migration was for. Asserting the rule rather than the residue is the same guard with
+    // a reason that cannot expire - a hand-picked country is what this test is against.
+    const handPickedCountry = files.filter((file) => {
       const source = readFileSync(file, 'utf8');
-      return /\.toLocaleString\(['"]en-GB['"], \{/.test(source);
+      return /\.toLocaleString\(['"][a-z]{2}(?:-[A-Z]{2})?['"],/.test(source);
     });
-    expect(withOptions.length).toBeGreaterThan(0);
+    expect(handPickedCountry).toEqual([]);
+
+    const datesThatAskTheReader = files.filter((file) => {
+      return /\.toLocaleString\(readerLocale\(\)/.test(readFileSync(file, 'utf8'));
+    });
+    expect(datesThatAskTheReader.length).toBeGreaterThan(0);
+
+    const amountsThatCarryTheirCurrency = files.filter((file) => {
+      return /from '[^']*utils\/currency'/.test(readFileSync(file, 'utf8'));
+    });
+    expect(amountsThatCarryTheirCurrency.length).toBeGreaterThan(0);
   });
 });

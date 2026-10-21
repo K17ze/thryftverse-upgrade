@@ -3,10 +3,12 @@ import { createCoOwnPriceAlert } from '../services/marketApi';
 import { haptics } from '../utils/haptics';
 import { useToast } from '../context/ToastContext';
 import { formatFiatAmount } from '../utils/currency';
+import { readerLocale } from '../utils/readerLocale';
 import {
   alertDirectionPhrase,
   alertTargetErrorCopy,
   parseAlertTargetPrice,
+  PRICE_ALERT_DENOMINATION,
   type PriceAlertCondition,
 } from '../components/coown/priceAlertAuthoring';
 
@@ -40,13 +42,15 @@ export function usePriceAlertForm(assetId: string | undefined): UsePriceAlertFor
 
   const handleSubmit = React.useCallback(async () => {
     if (!assetId) return;
-    const parsed = parseAlertTargetPrice(alertTargetPrice);
+    // The same rule the field is applying live, with the same reader's conventions: what the sheet
+    // accepted while typing has to be accepted on submit, or the form contradicts itself.
+    const parsed = parseAlertTargetPrice(alertTargetPrice, { readerLocale: readerLocale() });
     if (!parsed.ok) {
       show(alertTargetErrorCopy(parsed.reason), 'error');
       return;
     }
-    // The amount the reader wrote, in the pence the column stores it in.
-    const targetGbp = parsed.minorUnits / 100;
+    // The amount the reader wrote, in the minor units of the currency the alert is measured in.
+    const targetMajor = parsed.minorUnits / 100;
     setAlertSubmitting(true);
     try {
       await createCoOwnPriceAlert(assetId, alertCondition, parsed.minorUnits);
@@ -54,7 +58,7 @@ export function usePriceAlertForm(assetId: string | undefined): UsePriceAlertFor
       // The confirmation states the same number, in the same currency, the alert is stored and
       // evaluated in - grouped by the money module rather than a symbol pasted onto two decimals.
       show(
-        `Price alert set: the price ${alertDirectionPhrase(alertCondition)} ${formatFiatAmount(targetGbp, 'GBP')}`,
+        `Price alert set: the price ${alertDirectionPhrase(alertCondition)} ${formatFiatAmount(targetMajor, PRICE_ALERT_DENOMINATION)}`,
         'success',
       );
       setPriceAlertVisible(false);

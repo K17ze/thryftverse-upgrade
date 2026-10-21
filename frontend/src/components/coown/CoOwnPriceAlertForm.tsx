@@ -9,9 +9,12 @@ import { haptics } from '../../utils/haptics';
 import { AppButton } from '../ui/AppButton';
 import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
 import { formatFiatAmount } from '../../utils/currency';
+import { readerLocale } from '../../utils/readerLocale';
 import {
   alertBasisExplanation,
   alertDirectionPhrase,
+  PRICE_ALERT_DENOMINATION,
+  alertTargetCurrencyNote,
   alertTargetErrorCopy,
   isAlertTargetAlreadyMet,
   parseAlertTargetPrice,
@@ -73,10 +76,17 @@ export function CoOwnPriceAlertForm({
   const currentPriceText = currentPriceGbp != null
     ? formatFiatAmount(currentPriceGbp, denominationCode)
     : '—';
-  const targetParse = parseAlertTargetPrice(alertTargetPrice);
+  const targetParse = parseAlertTargetPrice(alertTargetPrice, { readerLocale: readerLocale() });
   const targetErrorText = !targetParse.ok && alertTargetPrice.trim().length > 0
     ? alertTargetErrorCopy(targetParse.reason)
     : null;
+  // A money field is a round trip: the example the field offers and the reason it rejects something
+  // are both produced by the same module that draws every price on this sheet, for the currency the
+  // alert is stored in. An example typed out in English decimal style is a format the app never uses.
+  const targetExample = formatFiatAmount(25, PRICE_ALERT_DENOMINATION);
+  // The sheet speaks the asset's denomination everywhere else, and the target is the one value this
+  // contract cannot hold in any currency but its own. Where those two meet, the field says so.
+  const targetCurrencyNote = alertTargetCurrencyNote(denominationCode);
   // Whether this target is already satisfied lives in the same rule the confirmation and the
   // evaluator follow: the first pass whose mark satisfies the condition is the one that notifies,
   // inclusive of equality. A target that is already met is not a mistake - it is an alert that will
@@ -175,18 +185,27 @@ export function CoOwnPriceAlertForm({
               evaluated in, with the reason a target was rejected shown where it was typed
               rather than after a submit that cannot use it. The label and the spoken label
               say the same thing: the drawn symbol on the value row above is the same
-              currency, stated once. */}
+              currency, stated once. The example under the placeholder is the money module's
+              own rendering of the same currency, so the hint the reader can copy is the one
+              the field will accept. */}
           <Text style={[priceAlertStyles.inputLabel, { color: colors.textSecondary }]}>
             Target price ({denominationCode})
           </Text>
+          {targetCurrencyNote != null && (
+            <Text style={[priceAlertStyles.fieldHint, { color: colors.textSecondary }]}>
+              {targetCurrencyNote}
+            </Text>
+          )}
           <View style={priceAlertStyles.inputBlock}>
             <TextInput
               style={[priceAlertStyles.input, { backgroundColor: colors.background, borderColor: targetErrorText != null ? colors.dangerBorder : colors.border, color: colors.textPrimary }]}
               value={alertTargetPrice}
               onChangeText={onAlertTargetPriceChange}
-              placeholder="e.g. 25.00"
+              placeholder={`e.g. ${targetExample}`}
               placeholderTextColor={colors.textMuted}
               keyboardType="decimal-pad"
+              inputMode="decimal"
+              autoComplete="off"
               accessibilityLabel={`Target price in ${denominationCode}`}
             />
             {targetErrorText != null && (
