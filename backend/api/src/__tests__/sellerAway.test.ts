@@ -8,7 +8,7 @@ import type { Pool } from 'pg';
 import { isEffectivelyAway } from '../lib/sellerAway.js';
 import { registerListingOfferRoutes } from '../routes/listingOffers.js';
 import { registerUserRoutes } from '../routes/users.js';
-import { registerSellerHubRoutes } from '../routes/sellerHub.js';
+import { registerSellerHubRoutes, returnCaseWindowBoundsDuringAway } from '../routes/sellerHub.js';
 
 /**
  * Holiday mode is a hard pause — the product tells buyers "listings are
@@ -477,6 +477,8 @@ function buildSellerHubReadDb(opts: {
   shipWithinDays: number | null;
   holidayModeUntil: string | null;
   holidayModeSince?: string | null;
+  /** holiday_mode as stored on the user row. Unset means the shop is not paused. */
+  holidayMode?: boolean;
   oldestPaid: string | null;
   /** Open return cases for this seller, oldest-stalled first. */
   returnCases?: Array<{
@@ -517,7 +519,8 @@ function buildSellerHubReadDb(opts: {
           rowCount: 1,
           rows: [{
             ship_within_days: opts.shipWithinDays,
-            holiday_mode_until: opts.holidayModeUntil,
+            holiday_mode: opts.holidayMode ?? null,
+             holiday_mode_until: opts.holidayModeUntil,
             holiday_mode_since: opts.holidayModeSince ?? null,
           }],
         };
@@ -549,12 +552,27 @@ function buildSellerHubReadDb(opts: {
         const waiting = new Set((params ?? []).slice(1).map(String));
         const cases = (opts.returnCases ?? []).filter((c) => waiting.has(c.status));
         if (normalized.startsWith('SELECT COUNT(*) AS count, COALESCE(SUM(')) {
+        // The hub hands SQL a date range derived from the returns module's
+        // response window (routes/sellerHub.ts returnCaseWindowBoundsDuringAway).
+        // Evaluating that range here — rather than returning a fixed number — is
+        // what tests the derivation: which cases the hub counts as having passed
+        // the seller during a declared absence is decided by the bounds it sent.
+        const range = (params ?? []).slice(1).map(String).filter((v) => /^\d{4}-\d{2}-\d{2}T/.test(v));
+        const fromIso = range[0];
+        const toIso = range[1];
+        const closedWhileAway = normalized.includes('closed_while_away') && fromIso && toIso
+          ? cases.filter((c) => {
+              const entered = Date.parse(c.updatedAt);
+              return entered >= Date.parse(fromIso) && entered <= Date.parse(toIso);
+            }).length
+          : null;
           return {
             rowCount: 1,
             rows: [{
               count: String(cases.length),
               at_stake: opts.returnCaseAtStakeGbp
                 ?? String(cases.reduce((sum, c) => sum + Number(c.orderTotalGbp), 0)),
+              closed_while_away: closedWhileAway === null ? undefined : String(closedWhileAway),
             }],
           };
         }
@@ -599,6 +617,12 @@ async function fetchSellerHubOverview(readDb: Pool) {
       actionRoute: string;
       actionParams?: Record<string, unknown>;
     }>;
+    away: {
+      active: boolean;
+      until: string | null;
+      message: string | null;
+      returnWindowsClosedWhileAway: number | null;
+    } | null;
     returnCases: Array<{
       returnCaseId: string;
       orderId: string;
@@ -788,6 +812,8 @@ test('seller hub counts a return case the seller has not answered, on the window
   // cases behind it, joined to the order and the listing they were raised
   // against, so the seller recognises the piece they sold.
   assert.ok(overview.returnCases, 'the cases behind a return obligation must be named');
+  // No absence was declared by this seller, so the hub makes no claim about one.
+  assert.equal(overview.away?.returnWindowsClosedWhileAway ?? null, null);
   const queue = overview.returnCases!;
   assert.equal(queue.length, 2);
   assert.deepEqual(queue.map((c) => c.returnCaseId), ['rc_1', 'rc_2']);
@@ -857,8 +883,173 @@ test('seller hub treats an unreadable return-case source as unknown, not as no c
   // this source instead of claiming the seller has nothing open. The matching
   // task row is absent for the same reason, so the two cannot contradict.
   assert.equal(overview.returnCases, null);
+  // The same rule on the absence fact: with the case source unreadable the hub
+  // has no basis to say anything passed the seller, so it says nothing.
+  assert.equal(overview.away?.returnWindowsClosedWhileAway ?? null, null);
   assert.equal(overview.tasks.some((task) => task.type === 'respond_return_case'), false);
   // The other obligations still work — one unreadable source does not take the
   // rest of the radar down with it.
   assert.ok(overview.tasks.find((task) => task.type === 'ship_order'));
+});
+
+// ── GET /seller-hub/overview — what a declared absence does to a reply window ──
+// Holiday mode pauses new orders; it does not pause a claim a buyer has already
+// opened against something the seller sold. The hub already knew the order half of
+// that (the paid_at / return-date dispatch cases above) and knew nothing of the
+// returns half, so a seller who set a return date came back to return cases that
+// had already passed them, presented as ordinary overdue work.
+// eBay models the absence as a surface that explains itself:
+// com.ebay.mobile.sellerhub.dashboard.timeawayV2.data.TimeAwayOptionDomainData is
+// a schedule option carrying label/value/selected beside an `infoText` string and a
+// TimeAwayOptionContentDomainData (confidence: observed, evidence
+// ev_950c611a1cbd631189acdb26ba273c5d64c237bf8a5688bef21aec733bdf35b6), its
+// controls are TimeAwayActions.getApply() / getEdit() (confidence: observed,
+// evidence ev_0815eb265a719cf88b900fd2f0bf485e372d0632a55ce7fac0e3d97ac48844f5),
+// and the same package holds AutoResponseDomainData and NoticeDomainData — the
+// absence is modelled with what it covers and what keeps running through it.
+// Thryftverse has the pause, the auto-response equivalent (away_message) and the
+// order extension; this is the missing half.
+
+test('a reply window that closed during a declared absence is stated while the seller is away', async () => {
+  const now = Date.now();
+  const awaySince = new Date(now - 100 * HOUR_MS).toISOString();
+  const awayUntil = new Date(now + 100 * HOUR_MS).toISOString();
+  const { readDb, statements, statementParams } = buildSellerHubReadDb({
+    shipWithinDays: 2,
+    holidayMode: true,
+    holidayModeSince: awaySince,
+    holidayModeUntil: awayUntil,
+    oldestPaid: null,
+    returnCases: [
+      // Entered 200h ago. Its window closed 128h ago — before this seller went
+      // away. They could have answered it and did not, so the absence is not
+      // what passed them, and the hub must not claim it was.
+      { id: 'rc_before', orderId: 'order_b', status: 'requested', updatedAt: new Date(now - 200 * HOUR_MS).toISOString(), orderTotalGbp: '20.00' },
+      // Entered 160h ago. Window closed 88h ago, inside the absence.
+      { id: 'rc_inside', orderId: 'order_i', status: 'requested', updatedAt: new Date(now - 160 * HOUR_MS).toISOString(), orderTotalGbp: '35.00' },
+      // Opened the moment the seller went away. Window closed 28h ago, inside the absence.
+      { id: 'rc_at_start', orderId: 'order_s', status: 'reverse_shipped', updatedAt: awaySince, orderTotalGbp: '15.00' },
+      // Opened 40h ago, during the absence, still inside its window.
+      { id: 'rc_open', orderId: 'order_o', status: 'received', updatedAt: new Date(now - 40 * HOUR_MS).toISOString(), orderTotalGbp: '25.00' },
+    ],
+  });
+
+  const overview = await fetchSellerHubOverview(readDb);
+  assert.ok(overview.away?.active, 'the fixture declares an effective absence');
+  const task = overview.tasks.find((t) => t.type === 'respond_return_case');
+  assert.ok(task);
+  // All four are waiting work; none of them stops being an obligation because
+  // the seller is away.
+  assert.equal(task!.count, 4);
+
+  const queue = overview.returnCases!;
+  assert.equal(queue.length, 4);
+  const sinceMs = Date.parse(awaySince);
+  const expected = queue
+    .filter((entry) => entry.stepInEligibleAt !== null
+      && Date.parse(entry.stepInEligibleAt) >= sinceMs
+      && Date.parse(entry.stepInEligibleAt) <= Math.min(now, Date.parse(awayUntil)))
+    .map((entry) => entry.returnCaseId)
+    .sort();
+  assert.deepEqual(expected, ['rc_at_start', 'rc_inside']);
+  // The number the seller is shown is exactly that set, derived from the same
+  // window values the queue carries — not a second calendar in the hub.
+  assert.equal(overview.away!.returnWindowsClosedWhileAway, expected.length);
+
+  // It is an aggregate, so it counts cases the ten-row queue may not carry.
+  const aggregateIndex = statements.findIndex((sql) => sql.includes('closed_while_away'));
+  assert.ok(aggregateIndex >= 0, 'the count must come from SQL over all waiting cases, not from the queued rows');
+  const aggregateSql = statements[aggregateIndex];
+  assert.doesNotMatch(aggregateSql, /interval|72 hour/i);
+  const isoParams = (statementParams[aggregateIndex] ?? []).filter(
+    (param): param is string => typeof param === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(param),
+  );
+  assert.equal(isoParams.length, 2);
+  // The bound handed to SQL is the absence shifted back by the window, which is
+  // what keeps the deadline rule in routes/returns.ts instead of duplicated here.
+  assert.equal(isoParams[0], new Date(sinceMs - 72 * HOUR_MS).toISOString());
+  assert.ok(Math.abs(Date.parse(isoParams[1]) - (now - 72 * HOUR_MS)) < 10_000);
+});
+
+test('an unreadable return-case source keeps the absence claim unknown rather than zero', async () => {
+  const now = Date.now();
+  const { readDb } = buildSellerHubReadDb({
+    shipWithinDays: 2,
+    holidayMode: true,
+    holidayModeSince: new Date(now - 100 * HOUR_MS).toISOString(),
+    holidayModeUntil: new Date(now + 100 * HOUR_MS).toISOString(),
+    oldestPaid: null,
+    returnCases: [
+      { id: 'rc_hidden', orderId: 'order_h', status: 'requested', updatedAt: new Date(now - 160 * HOUR_MS).toISOString(), orderTotalGbp: '30.00' },
+    ],
+    unavailableTables: ['return_cases'],
+  });
+
+  const overview = await fetchSellerHubOverview(readDb);
+  // The absence itself is evidenced by the user row, so the away notice still
+  // renders. What is unknown is only what passed the seller inside it.
+  assert.equal(overview.away?.active, true);
+  assert.equal(overview.returnCases, null);
+  assert.equal(overview.away!.returnWindowsClosedWhileAway, null);
+});
+
+test('the absence bound refuses to claim anything its timestamps cannot evidence', () => {
+  const since = '2026-03-01T10:00:00.000Z';
+  const until = '2026-03-10T10:00:00.000Z';
+  const now = new Date('2026-03-05T10:00:00.000Z');
+  const hour = 60 * 60 * 1000;
+
+  // Holiday mode on but the pause already expired — isEffectivelyAway says the
+  // seller is back, so no absence fact may be reported.
+  assert.equal(returnCaseWindowBoundsDuringAway({
+    awayActive: false,
+    holidayModeSince: since,
+    holidayModeUntil: '2026-03-02T10:00:00.000Z',
+    now,
+  }), null);
+  // A seller who went away before holiday_mode_since was ever recorded has no
+  // evidenced start, so nothing can honestly be counted from it.
+  assert.equal(returnCaseWindowBoundsDuringAway({
+    awayActive: true,
+    holidayModeSince: null,
+    holidayModeUntil: until,
+    now,
+  }), null);
+  assert.equal(returnCaseWindowBoundsDuringAway({
+    awayActive: true,
+    holidayModeSince: 'not a date',
+    holidayModeUntil: until,
+    now,
+  }), null);
+  // A declared return date that cannot be read is not the same as no return
+  // date: 'no date' is an open-ended pause, an unreadable one is a defect.
+  assert.equal(returnCaseWindowBoundsDuringAway({
+    awayActive: true,
+    holidayModeSince: since,
+    holidayModeUntil: 'sometime after',
+    now,
+  }), null);
+
+  // Bounded absence: the range is the absence, shifted back by the window, and
+  // capped at now so a window that has not closed yet is never counted.
+  assert.deepEqual(returnCaseWindowBoundsDuringAway({
+    awayActive: true,
+    holidayModeSince: since,
+    holidayModeUntil: until,
+    now,
+  }), {
+    fromIso: new Date(Date.parse(since) - 72 * hour).toISOString(),
+    toIso: new Date(now.getTime() - 72 * hour).toISOString(),
+  });
+  // Open-ended absence (no return date published) ends at now for the same
+  // reason: only closed windows are a fact.
+  assert.deepEqual(returnCaseWindowBoundsDuringAway({
+    awayActive: true,
+    holidayModeSince: since,
+    holidayModeUntil: null,
+    now,
+  }), {
+    fromIso: new Date(Date.parse(since) - 72 * hour).toISOString(),
+    toIso: new Date(now.getTime() - 72 * hour).toISOString(),
+  });
 });

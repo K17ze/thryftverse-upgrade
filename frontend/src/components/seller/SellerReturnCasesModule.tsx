@@ -17,6 +17,17 @@
  * windows close in. So the top row is always the one to answer first. No
  * truncation line restates a number the task row already states.
  *
+ * One line above the rows says how many of these windows closed during a
+ * declared absence. Pausing new orders does not pause a claim a buyer has
+ * already opened against something already sold, and the hub already says as
+ * much for dispatch deadlines; a seller who published a return date would
+ * otherwise come back to lapsed cases with no account of why. The figure is
+ * counted by the server, which is the only place holding both the absence the
+ * seller declared and the windows on these cases; this component renders what it
+ * is handed. No absence, or a case source the hub could not read, renders
+ * nothing. The line cannot appear on an empty queue: a closed window is itself
+ * a waiting case.
+ *
  * Nothing here computes a response window. `stepInEligibleAt` is the returns
  * module's own value (routes/returns.ts:191-199) carried through untouched,
  * read via getStepInState exactly as OrderDetailScreen reads it — the hub and
@@ -51,6 +62,14 @@ const THUMB_SIZE = 52;
 export interface SellerReturnCasesModuleProps {
   /** Null when the hub could not read return_cases; [] when there are none. */
   cases: SellerHubOpenReturnCase[] | null;
+  /**
+   * How many of these cases' reply windows closed inside a declared absence.
+   * Derived by the server from the absence interval and the case windows
+   * (routes/sellerHub.ts). Null when there is no evidenced absence or the case
+   * source could not be read - both render nothing, as does zero: a seller who
+   * is away with nothing passed them has nothing to be told.
+   */
+  windowsClosedWhileAway: number | null;
   formatMoney: (amountGbp: number) => string;
   onOpenOrder: (orderId: string) => void;
 }
@@ -93,6 +112,7 @@ function statusLine(item: SellerHubOpenReturnCase): string {
 
 export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = ({
   cases,
+  windowsClosedWhileAway,
   formatMoney,
   onOpenOrder,
 }) => {
@@ -110,6 +130,14 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
       <View style={styles.headerRow}>
         <Text style={styles.sectionTitle}>Return cases</Text>
       </View>
+      {windowsClosedWhileAway !== null && windowsClosedWhileAway > 0 ? (
+        // Outside the header block on purpose: the shared header rhythm of every
+        // hub section is untouched, and this line sits closer to the title it
+        // qualifies than to the rows it explains.
+        <Text style={styles.headerNote}>
+          {`${windowsClosedWhileAway} reply window${windowsClosedWhileAway === 1 ? '' : 's'} closed during your absence`}
+        </Text>
+      ) : null}
 
       <View style={styles.list}>
         {cases.map((item) => {
@@ -201,6 +229,17 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.bold,
       letterSpacing: TypographyV2.sectionTitle.letterSpacing,
       color: colors.textPrimary,
+    },
+    // The one line a section is allowed beneath its title: the same type step
+    // the rows use for their deadlines, in muted colour, explaining why several
+    // of the rows below already read "Buyer can escalate".
+    headerNote: {
+      marginTop: Space.xxs,
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: FontFamily.regular,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      color: colors.textMuted,
     },
 
     // ── Flat rows, hairline separated ──

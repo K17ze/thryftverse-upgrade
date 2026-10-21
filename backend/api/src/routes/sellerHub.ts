@@ -26,6 +26,7 @@ import {
 // waiting on them (routes/returns.ts:93-107, :185-215).
 import {
   STEP_IN_WAITING_STATUSES,
+  SELLER_RESPONSE_WINDOW_MS,
   computeStepInEligibility,
   type ReturnCaseStatus,
 } from './returns.js';
@@ -183,6 +184,18 @@ interface SellerOverviewV2 {
     active: boolean;
     until: string | null;
     message: string | null;
+    /**
+     * Return cases whose seller response window closed inside this declared
+     * absence. Going away pauses new orders; it does not pause a claim a buyer
+     * has already opened against a sold item, so a seller who set a return date
+     * can come back to cases that have already passed them. Counted here, in one
+     * place, because only the server holds both the absence interval
+     * (holiday_mode_since / holiday_mode_until) and the case windows
+     * (routes/returns.ts:191-199). Null when the return-case source could not be
+     * read — unknown is not "nothing passed you"; 0 means the seller is away and
+     * nothing has.
+     */
+    returnWindowsClosedWhileAway: number | null;
   } | null;
 }
 
@@ -215,6 +228,48 @@ interface BatchCommandResponse {
   appliedCount: number;
   rejectedCount: number;
   conflictCount: number;
+}
+
+/**
+ * Which reply windows close while the seller is away, expressed as a bound on
+ * `return_cases.updated_at` instead of on each case's own deadline.
+ *
+ * A case becomes escalatable at `updated_at + SELLER_RESPONSE_WINDOW_MS`, the
+ * window the returns module owns (routes/returns.ts:191-199). Asking which of
+ * those instants fall inside a declared absence is the same question shifted
+ * back by the window: `updated_at` between `holiday_mode_since - window` and
+ * `min(now, holiday_mode_until) - window`. Doing the shift here, with the
+ * window the returns module exports, is what keeps a second copy of the deadline
+ * rule out of SQL — the query below only counts rows inside a range it is given.
+ *
+ * Returns null when the fact cannot be evidenced: holiday mode off or already
+ * expired, no recorded start for the absence (a seller who went away before
+ * holiday_mode_since was recorded), an unparseable declared date, or a recorded
+ * start that post-dates the clock - a disagreement between two timestamps that
+ * no honest count can be taken from. Null is a claim of ignorance, and the hub
+ * then renders nothing about it.
+ */
+export function returnCaseWindowBoundsDuringAway(input: {
+  awayActive: boolean;
+  holidayModeSince: string | null;
+  holidayModeUntil: string | null;
+  now: Date;
+}): { fromIso: string; toIso: string } | null {
+  if (!input.awayActive) return null;
+  const sinceMs = input.holidayModeSince === null ? Number.NaN : Date.parse(input.holidayModeSince);
+  if (!Number.isFinite(sinceMs)) return null;
+  // An absent return date is an open-ended pause, not an unknown one — the
+  // seller said "away" with no date, and isEffectivelyAway treats that as
+  // ongoing (lib/sellerAway.ts:46-56). Only a date that was published and
+  // cannot be read is a defect, and only that one refuses the claim.
+  const untilMs = input.holidayModeUntil === null
+    ? Number.POSITIVE_INFINITY
+    : Date.parse(input.holidayModeUntil);
+  if (input.holidayModeUntil !== null && !Number.isFinite(untilMs)) return null;
+  const from = sinceMs - SELLER_RESPONSE_WINDOW_MS;
+  const to = Math.min(input.now.getTime(), untilMs) - SELLER_RESPONSE_WINDOW_MS;
+  if (to < from) return null;
+  return { fromIso: new Date(from).toISOString(), toIso: new Date(to).toISOString() };
 }
 
 export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDependencies) => {
@@ -299,6 +354,7 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
     let shipWithinDays: number | null = null;
     let holidayModeUntil: string | null = null;
     let holidayModeSince: string | null = null;
+    let awayActive = false;
     let away: SellerOverviewV2['away'] = null;
     if (trustAvailable) {
       try {
@@ -323,7 +379,7 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
         // sellerAway.ts) — a past return date already expired the pause, so
         // the hub never shows a stale away row. until/message are only
         // meaningful while away is active (mirrors fetchSellerAwayState).
-        const awayActive = isEffectivelyAway(
+        awayActive = isEffectivelyAway(
           trustResult.rows[0]?.holiday_mode,
           holidayModeUntil,
         );
@@ -331,6 +387,10 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
           active: awayActive,
           until: awayActive ? holidayModeUntil : null,
           message: awayActive ? (trustResult.rows[0]?.away_message ?? null) : null,
+          // Filled further down, once the case rows themselves have been read:
+          // the count needs the case windows as well as the absence interval.
+          // Left null when the case source is missing or fails.
+          returnWindowsClosedWhileAway: null,
         };
         freshness.trust = { asOf: generatedAt, state: 'fresh' };
       } catch {
@@ -677,21 +737,47 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
       try {
         const waitingStatuses = [...STEP_IN_WAITING_STATUSES];
         const statusPlaceholders = waitingStatuses.map((_s, i) => `$${i + 2}`).join(', ');
+        // Going away pauses new orders. It does not pause a claim already opened
+        // against something the seller sold, so the same absence that shifts a
+        // dispatch deadline (above, :371-375 for orders) also carries reply
+        // windows past the seller. The bound is derived here from the returns
+        // module's window; SQL only counts rows inside a range it is handed, so
+        // the deadline rule stays in one place.
+        const awayWindowBounds = returnCaseWindowBoundsDuringAway({
+          awayActive,
+          holidayModeSince,
+          holidayModeUntil,
+          now: new Date(),
+        });
+        const closedWhileAwayColumn = awayWindowBounds
+          ? `
+              ,COUNT(*) FILTER (WHERE rc.updated_at >= $${waitingStatuses.length + 2}
+                                 AND rc.updated_at <= $${waitingStatuses.length + 3}) AS closed_while_away`
+          : '';
         const [caseCountResult, caseRowsResult] = await Promise.all([
           // Count and money at stake stay in SQL, as they do for every other task
           // here. What a case is worth is the amount the buyer asked for, or the
           // paid order total when they asked for all of it — the same figure the
-          // refund cap enforces (routes/returns.ts:580-588).
-          readDb.query<{ count: string; at_stake: string | null }>(
+          // refund cap enforces (routes/returns.ts:580-588). The third figure is
+          // the subset of those cases the seller could not have answered because
+          // they had told buyers they were away, and it is deliberately an
+          // aggregate rather than a tally of the ten rows below: the queue is
+          // capped, this number is not.
+          readDb.query<{ count: string; at_stake: string | null; closed_while_away?: string }>(
             `
             SELECT
               COUNT(*) AS count,
               COALESCE(SUM(COALESCE(rc.requested_amount_gbp, o.total_gbp)), 0)::text AS at_stake
+              ${closedWhileAwayColumn}
             FROM return_cases rc
             JOIN orders o ON o.id = rc.order_id
             WHERE rc.seller_id = $1 AND rc.status IN (${statusPlaceholders})
           `,
-            [sellerId, ...waitingStatuses],
+            [
+              sellerId,
+              ...waitingStatuses,
+              ...(awayWindowBounds ? [awayWindowBounds.fromIso, awayWindowBounds.toIso] : []),
+            ],
           ),
           // Both queries carry the same JOIN and the same WHERE, so the number on
           // the row and the rows themselves cannot disagree. The item the case was
@@ -731,6 +817,12 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
         ]);
         const caseCount = parseInt(caseCountResult.rows[0]?.count ?? '0', 10) || 0;
         const caseAtStakeGbp = Number(caseCountResult.rows[0]?.at_stake ?? '0') || 0;
+        // No bounds means the absence cannot be evidenced, and the hub says
+        // nothing about it. Bounds plus a count of zero is a real answer: the
+        // seller is away and nothing has passed them yet.
+        const closedWhileAway = awayWindowBounds
+          ? parseInt(caseCountResult.rows[0]?.closed_while_away ?? '0', 10) || 0
+          : null;
 
         // One loop, one authority: the window on each case is the returns
         // module's own value, passed through untouched. The client renders from
@@ -793,6 +885,9 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             actionParams: nearest ? { orderId: nearest.orderId } : { tab: 'selling' },
             actionLabel: 'Answer return requests',
           });
+        }
+        if (away && closedWhileAway !== null) {
+          away.returnWindowsClosedWhileAway = closedWhileAway;
         }
         freshness.return_cases = { asOf: generatedAt, state: 'fresh' };
       } catch {

@@ -32,7 +32,10 @@ export type ReturnRemedy = 'full_refund' | 'partial_refund' | 'replacement' | 'r
  * window — never hard-code a different figure in UI copy.
  */
 export const SELLER_RESPONSE_WINDOW_HOURS = 72;
-const SELLER_RESPONSE_WINDOW_MS = SELLER_RESPONSE_WINDOW_HOURS * 60 * 60 * 1000;
+/** Exported alongside the hours: a surface that needs to shift a range by the
+ *  window (routes/sellerHub.ts asks which windows closed during a declared
+ *  absence) must use the same value in the same unit, not restate it. */
+export const SELLER_RESPONSE_WINDOW_MS = SELLER_RESPONSE_WINDOW_HOURS * 60 * 60 * 1000;
 
 /**
  * Return window length in days, measured from delivery (CRA 2015 short-term

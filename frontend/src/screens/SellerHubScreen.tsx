@@ -251,6 +251,7 @@ export default function SellerHubScreen() {
             nothing when the source could not be read. */}
         <SellerReturnCasesModule
           cases={returnCases}
+          windowsClosedWhileAway={away?.returnWindowsClosedWhileAway ?? null}
           formatMoney={formatLedgerMoney}
           onOpenOrder={handleOpenOrder}
         />

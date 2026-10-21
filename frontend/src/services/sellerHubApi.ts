@@ -100,6 +100,17 @@ export interface SellerHubAway {
   active: boolean;
   until: string | null;
   message: string | null;
+  /**
+   * Return cases whose seller response window closed inside this declared
+   * absence. Being away pauses new orders; it does not pause a claim a buyer
+   * has already opened against something already sold, so the obligations that
+   * ran during the pause are named here rather than discovered on return.
+   * Counted server-side (routes/sellerHub.ts) because only the server holds the
+   * absence interval and the case windows — the client never derives either.
+   * Null when the return-case source could not be read, which renders nothing;
+   * 0 means the seller is away and nothing has passed them.
+   */
+  returnWindowsClosedWhileAway: number | null;
 }
 
 export interface SellerHubBusinessPulse {

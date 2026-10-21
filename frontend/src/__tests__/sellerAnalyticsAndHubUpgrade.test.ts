@@ -871,5 +871,23 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
       expect(queueFile).toContain('RETURN_CASE_STATUS_LABELS');
       expect(queueFile).toContain("replace(/_/g, ' ')");
     });
+
+    it('accounts for what passed the seller during a declared absence', () => {
+      // Going away pauses new orders; it does not pause a claim a buyer already
+      // opened. The hub already says the order half out loud, so the returns
+      // half has to be accounted for too, beside the cases it applies to - and
+      // neither half may be estimated in the app.
+      expect(hubContract).toContain('returnWindowsClosedWhileAway: number | null');
+      expect(hubScreen).toContain('windowsClosedWhileAway={away?.returnWindowsClosedWhileAway ?? null}');
+
+      // The component states the count only when there is a count: an unevidenced
+      // absence and an unreadable case source both render nothing, and a real
+      // zero has nothing to say.
+      expect(queueFile).toMatch(/windowsClosedWhileAway !== null && windowsClosedWhileAway > 0/);
+
+      // It cannot derive the fact either: this file knows neither the absence
+      // interval nor the length of a response window. Both live server-side.
+      expect(queueFile).not.toMatch(/holiday|72 \* 60|SELLER_RESPONSE_WINDOW|Date\.parse\(/);
+    });
   });
 });
