@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatFiatAmount, FEE_RATE_PERCENT_DIGITS, formatFeeRateFromBasisPoints, formatIzeAmount, formatPrice, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, parseAmountInput, percentNumberToRatio, currencyWriteConvention, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
+import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatFiatAmount, FEE_RATE_PERCENT_DIGITS, formatFeeRateFromBasisPoints, formatIzeAmount, formatIzeBalance, formatIzeRequirement, formatPrice, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, parseAmountInput, percentNumberToRatio, currencyWriteConvention, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
@@ -1216,6 +1216,48 @@ describe('the wallet writes its own unit the way the reader reads numbers', () =
     const viewModel = readSurface('../components/wallet/walletViewModels.ts');
     expect(viewModel).toContain('groupedNumber(value, 2)');
     expect(viewModel).not.toMatch(/toLocaleString\(|minimumFractionDigits/);
+  });
+});
+
+describe('a payment row never shows a balance as more than it is, or a price as less than it costs', () => {
+  const readSurface = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+
+  it('rounds the two numbers in opposite directions, because they make opposite promises', () => {
+    // The option row used to render the balance with `maximumFractionDigits: 0`, which rounds 1,234.56 up
+    // to 1,235: the row invited the reader to pay 1,235, the server refused it, and the next message the
+    // same flow writes - the shortfall copy - said "you have 1,234". Two messages of one flow, built from
+    // one number, disagreeing because a display rounding mode decided the reader's balance.
+    expect(formatIzeBalance(1234.56)).toBe('1,234');
+    expect(formatIzeRequirement(1234.56)).toBe('1,235');
+
+    const held = Number(formatIzeBalance(1234.56).replace(/,/g, ''));
+    const cost = Number(formatIzeRequirement(1234.56).replace(/,/g, ''));
+    expect(held).toBeLessThanOrEqual(1234.56);
+    expect(cost).toBeGreaterThanOrEqual(1234.56);
+
+    // A figure that is already whole is untouched by either rule; the rule is about the fraction, not about
+    // rewriting the number.
+    expect(formatIzeBalance(1234)).toBe('1,234');
+    expect(formatIzeRequirement(1234)).toBe('1,234');
+
+    // And a missing figure stays missing: a payment row must not turn an unread value into a zero the
+    // reader could act on.
+    expect(formatIzeBalance(Number.NaN)).toBe('—');
+    expect(formatIzeRequirement(undefined as unknown as number)).toBe('—');
+  });
+
+  it('groups both of them the way the reader groups numbers', () => {
+    expect(formatIzeBalance(1234.56, 'de-DE')).toBe('1.234');
+    expect(formatIzeRequirement(1234.56, 'de-DE')).toBe('1.235');
+  });
+
+  it('the 1ZE payment option uses both, each in the direction its own number promises', () => {
+    const row = readSurface('../components/checkout/CheckoutOnezeOption.tsx');
+    expect(row).toContain('formatIzeBalance(onezeBalance)');
+    expect(row).toContain('formatIzeRequirement(neededAmount)');
+    expect(row).not.toMatch(/toLocaleString\(/);
+    expect(row).not.toMatch(/Math\.ceil\(/);
+    expect(row).not.toMatch(/maximumFractionDigits/);
   });
 });
 

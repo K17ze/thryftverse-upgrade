@@ -37,15 +37,12 @@ import {
   createBuyerProtectionClaim,
   type BuyerProtectionInfo } from '../services/commerceApi';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
+import { formatFullDate } from '../utils/dateFormat';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BuyerProtection'>;
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric' });
-}
+// The protection window's end date and a claim's date are read through utils/dateFormat.ts. Both screens
+// in this support area had the same private copy of the format with 'en-GB' typed into it.
 
 // Claim rows are support tickets — the only statuses the backend emits.
 // Anything unknown renders as the raw status token, never a wrong label.
@@ -200,7 +197,7 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
             <SettingsSection title={t('buyerProtection.coverageDetails')}>
               <SettingsRow title={t('buyerProtection.feePaid')} value={formatGbp(protection!.feeGbpMinor)} isFirst />
               <SettingsRow title={t('buyerProtection.coverageAmount')} value={formatGbp(protection!.coverageAmountGbpMinor)} />
-              <SettingsRow title={t('buyerProtection.eligibleUntil')} value={formatDate(protection!.eligibleUntil)} isLast />
+              <SettingsRow title={t('buyerProtection.eligibleUntil')} value={formatFullDate(protection!.eligibleUntil)} isLast />
             </SettingsSection>
           )}
 
@@ -222,7 +219,7 @@ export default function BuyerProtectionScreen({ navigation, route }: Props) {
                 <SettingsRow
                   key={claim.ticketId}
                   title={claim.topicLabel}
-                  subtitle={t('buyerProtection.updatedOn', { date: formatDate(claim.createdAt) })}
+                  subtitle={t('buyerProtection.updatedOn', { date: formatFullDate(claim.createdAt) })}
                   value={claimStatusLabel}
                   icon={claim.status === 'open' ? 'hourglass-outline' : claim.status === 'resolved' ? 'checkmark-circle-outline' : 'alert-circle-outline'}
                   iconColor={claim.status === 'open' ? colors.warningText : claim.status === 'resolved' ? colors.successText : colors.textMuted}

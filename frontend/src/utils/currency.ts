@@ -256,6 +256,55 @@ export function formatCoOwnIze(
   return `${sign}${value} 1ZE`;
 }
 
+/** Toward zero: the string never claims more than the number is. */
+function truncateTowardZero(value: number): number {
+  return value < 0 ? -Math.floor(-value) : Math.floor(value);
+}
+
+/** Away from zero: the string never claims less than the number is. */
+function magnitudeUp(value: number): number {
+  return value < 0 ? -Math.ceil(-value) : Math.ceil(value);
+}
+
+/**
+ * 1ZE in whole units, for the two numbers a payment choice is actually made from.
+ *
+ * A payment option row and a shortfall message put two magnitudes side by side: what the wallet holds and
+ * what the order costs. Rounding them the same way is a lie in one of the two directions, because they
+ * make opposite promises. `toLocaleString(undefined, { maximumFractionDigits: 0 })` on a balance of
+ * 1,234.56 rounds it **up** to 1,235, so the row invites the reader to pay 1,235 — the server refuses it,
+ * and the next message the same flow writes says "you have 1,234". A requirement rounded down is the
+ * mirror lie: it quotes a price lower than the order. So one of these functions truncates toward zero and
+ * the other rounds away from zero, and the reason each one does is written here rather than reconstructed
+ * at each call site — where both numbers were left to a default locale and a default rounding mode, which
+ * is a float-display accident deciding whether a reader has enough money to pay.
+ *
+ * eBay keeps the magnitude exact and treats display rounding as a separate, deliberate step. Its money type
+ * `com.ebay.mobile.currency.CurrencyAmount` holds `value` as a `java.math.BigDecimal` beside a
+ * `valueAsDouble` convenience field, is constructible from a decimal string (`<init>(java.lang.String,
+ * java.lang.String)`) or from an exact `(int, java.math.BigDecimal, java.lang.String, double)` quartet, and
+ * carries `add(CurrencyAmount)` and `compareTo(CurrencyAmount)` on the value itself — whether one amount
+ * covers another is decided by the money type, not by the rounded string a reader was shown (class summary
+ * .flagship/w162/rea-ebay-currencyamount-class.txt). Its display API takes the reader's locale as a
+ * required argument on every method (`CurrencyFormatter.formatDisplay(CurrencyAmount, java.util.Locale,
+ * boolean, boolean)` and its `$default` bridges, .flagship/w156/rea-ebay-currencyformatter.txt). Same split
+ * as this module: the reader's language decides the grouping, the money module decides the precision.
+ * Static decompiler observation; the APK is never executed.
+ *
+ * Whole units are a decision of the payment surface, not of 1ZE. 1ZE is held to `IZE_DECIMALS` and settled
+ * to the cent; nothing here changes a stored, quoted or charged amount.
+ */
+export function formatIzeBalance(value: number, locale: string = readerLocale()): string {
+  if (!Number.isFinite(value)) return '—';
+  return grouped(truncateTowardZero(value), 0, locale);
+}
+
+/** As `formatIzeBalance`, for what an order needs: never less than it actually costs. */
+export function formatIzeRequirement(value: number, locale: string = readerLocale()): string {
+  if (!Number.isFinite(value)) return '—';
+  return grouped(magnitudeUp(value), 0, locale);
+}
+
 /**
  * Write an amount in the precision its currency has.
  *

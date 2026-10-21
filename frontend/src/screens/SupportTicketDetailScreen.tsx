@@ -22,6 +22,7 @@ import { getListingCoverUri } from '../utils/media';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { formatFullDate } from '../utils/dateFormat';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SupportTicketDetail'>;
 
@@ -30,12 +31,8 @@ const STATUS_CONFIG: Record<string, { labelKey: string; tone: 'pending' | 'succe
   resolved: { labelKey: 'state.resolved', tone: 'success' },
   closed: { labelKey: 'state.closed', tone: 'neutral' } };
 
-function formatDate(ts: string | number): string {
-  return new Date(ts).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric' });
-}
+// Created and last-updated dates go through utils/dateFormat.ts. This screen had its own copy of the
+// format with 'en-GB' written into it, which is one language's date applied to a ticket opened anywhere.
 
 
 export default function SupportTicketDetailScreen({ navigation, route }: Props) {
@@ -125,8 +122,8 @@ export default function SupportTicketDetailScreen({ navigation, route }: Props) 
     );
   }
 
-  const createdDate = formatDate(ticket.createdAt);
-  const updatedDate = formatDate(ticket.updatedAt);
+  const createdDate = formatFullDate(ticket.createdAt);
+  const updatedDate = formatFullDate(ticket.updatedAt);
 
   const evidenceUrls = ticket.evidenceMediaUrls ?? [];
 

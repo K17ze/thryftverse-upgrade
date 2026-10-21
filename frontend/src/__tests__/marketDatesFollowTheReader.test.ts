@@ -76,9 +76,18 @@ describe('the wallet, convert and auction timestamps follow it too, including th
   const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
   it('has no option list pinned to one country left in them', () => {
-    for (const file of ['../hooks/wallet/useRateTimestamp.ts', '../components/wallet/ConvertReceiptStep.tsx', '../utils/auctionDetailLogic.ts'].map(path)) {
+    const covered = [
+      '../hooks/wallet/useRateTimestamp.ts',
+      '../components/wallet/ConvertReceiptStep.tsx',
+      '../utils/auctionDetailLogic.ts',
+      '../utils/orderDetailLogic.ts',
+      '../screens/SupportTicketDetailScreen.tsx',
+      '../screens/BuyerProtectionScreen.tsx',
+    ];
+    for (const file of covered.map(path)) {
       const text = readFileSync(file, 'utf8');
       expect(text, file).not.toMatch(/toLocale(DateString|TimeString|String)\(['"]en-GB['"]/);
+      expect(text, file).not.toMatch(/toLocale(DateString|TimeString|String)\(\s*undefined/);
       expect(text, file).not.toMatch(/toLocaleString\(\s*new Date\([^)]*\),\s*\{/);
     }
   });
@@ -92,6 +101,18 @@ describe('the wallet, convert and auction timestamps follow it too, including th
     const auction = readFileSync(path('../utils/auctionDetailLogic.ts'), 'utf8');
     expect(auction.match(/formatDeadlineDateTime\(auction\.paymentDeadlineAt\)/g)?.length).toBe(2);
     expect(readFileSync(path('../components/wallet/ConvertReceiptStep.tsx'), 'utf8')).toContain('formatFullDateTime(result.timestamp)');
+    // An order timeline is a trade-history row, which is the case the library's inline format is documented
+    // for; the two support screens each carried their own copy of the same full-date format, with one
+    // country named in it.
+    const order = readFileSync(path('../utils/orderDetailLogic.ts'), 'utf8');
+    expect(order).toContain('formatShortDateTime(value) || undefined');
+    expect(order).not.toMatch(/function formatTimelineDate[\s\S]{0,400}new Date\(/);
+    for (const screen of ['../screens/SupportTicketDetailScreen.tsx', '../screens/BuyerProtectionScreen.tsx']) {
+      const text = readFileSync(path(screen), 'utf8');
+      expect(text, screen).toContain("from '../utils/dateFormat'");
+      expect(text, screen).toContain('formatFullDate(');
+      expect(text, screen).not.toMatch(/^function formatDate\(/m);
+    }
   });
 
   it('has a named format for a date inside a sentence, and a different one for a record', () => {

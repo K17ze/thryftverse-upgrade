@@ -2,6 +2,7 @@ import type { ThemeColors } from '../theme/ThemeContext';
 import { t } from '../i18n';
 import type { CommerceOrder, OrderParcelEvent } from '../services/commerceApi';
 import type { TimelineEntry } from '../components/orders/OrderTrackingTimeline';
+import { formatShortDateTime } from './dateFormat';
 
 // --- Status normalisation ---
 
@@ -135,17 +136,17 @@ export function formatTimelineDate(value?: string | null): string | undefined {
     return undefined;
   }
 
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return undefined;
-  }
-
-  return parsed.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  // An order timeline is a trade-history row, which is the case utils/dateFormat.ts documents its inline
+  // timestamp format for: the reader's own language, day-first or month-first the way that language reads
+  // it, grouped the way that language groups. This function built its own option list with `undefined` as
+  // the locale, which is the device's locale rather than the language the app is being read in, and always
+  // month-first - so a buyer reading in Deutsch saw their own order history written the American way while
+  // every other history surface in the app wrote it theirs.
+  //
+  // What this function owns and the library does not is its contract: an absent or unreadable date means
+  // the row is not rendered at all. The library returns an empty string for a value it cannot read, so the
+  // empty string is converted back to undefined rather than becoming a timeline entry with no date on it.
+  return formatShortDateTime(value) || undefined;
 }
 
 // --- Terminal status check ---
