@@ -28,6 +28,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
 import { formatFullCount } from '../../utils/numberFormat';
 import { readerLocale } from '../../utils/readerLocale';
+import { groupedNumber } from '../../utils/currency';
 
 export type CoOwnCandleRange = '1D' | '1W' | '1M' | '3M' | '1Y' | 'ALL';
 
@@ -165,12 +166,20 @@ export function CoOwnCandleChart({
 
   // Price axis labels — show 3 price levels (max, mid, min) as compact text.
   // Rendered as RN Text outside the Skia canvas for accessibility and clarity.
+  /* Grouped the way the reader reads numbers, because the same quotes appear on the last-price tag, the
+   * Last row, the crosshair line and in the spoken summary below - a five- or six-figure quote written
+   * "1234567.89" here and "1,234,567.89" there reads as two different prices. The unit is written by the
+   * surrounding text and by the summary's own "1ZE" prefix, so the axis carries digits only. This is the
+   * same split the reference apps make: Coinbase reads its values through NumberFormat with the currency
+   * taken from the amount (p022c9.b.c -> NumberFormat.getCurrencyInstance(locale) then setCurrency), and
+   * eBay's com.ebay.mobile.currency.CurrencyAmount carries value:java.math.BigDecimal beside
+   * currencyCode:java.lang.String (verified through REA against the shipped artifacts). */
   const priceAxisLabels = useMemo(() => {
     if (candles.length === 0) return null;
     return {
-      top: maxPrice.toFixed(2),
-      mid: ((maxPrice + minPrice) / 2).toFixed(2),
-      bottom: minPrice.toFixed(2),
+      top: groupedNumber(maxPrice, 2),
+      mid: groupedNumber((maxPrice + minPrice) / 2, 2),
+      bottom: groupedNumber(minPrice, 2),
     };
   }, [candles.length, minPrice, maxPrice]);
 
@@ -248,7 +257,16 @@ export function CoOwnCandleChart({
     const direction = change >= 0 ? 'up' : 'down';
     const totalVolume = candles.reduce((sum, c) => sum + c.v, 0);
     const agePart = lastAgeSeconds != null ? `, last trade ${formatAge(lastAgeSeconds)}` : '';
-    return `1ZE ${range} chart: ${candles.length} candles, opened ${first.o.toFixed(2)}, high ${maxPrice.toFixed(2)}, low ${minPrice.toFixed(2)}, last close ${last.c.toFixed(2)}, ${direction} ${Math.abs(changePct).toFixed(1)}%, volume ${formatFullCount(totalVolume)}${agePart}.`;
+    /* Said and drawn are the same numbers: this sentence is the fallback for the canvas, and every quote
+     * in it is written the way it is written on the axis, the tag and the crosshair. Volume already went
+     * through formatFullCount; the prices had not, so a screen reader heard "1234567.89" while the axis
+     * showed "1,234,567.89". The percentage keeps one decimal and the direction stays a word, because a
+     * change is a rate and not a quote. */
+    const openedText = groupedNumber(first.o, 2);
+    const highText = groupedNumber(maxPrice, 2);
+    const lowText = groupedNumber(minPrice, 2);
+    const closeText = groupedNumber(last.c, 2);
+    return `1ZE ${range} chart: ${candles.length} candles, opened ${openedText}, high ${highText}, low ${lowText}, last close ${closeText}, ${direction} ${Math.abs(changePct).toFixed(1)}%, volume ${formatFullCount(totalVolume)}${agePart}.`;
   }, [candles, range, lastAgeSeconds, minPrice, maxPrice]);
 
   const handleRangeChange = (r: CoOwnCandleRange) => {
@@ -293,6 +311,24 @@ export function CoOwnCandleChart({
       </View>
     );
   }
+
+  /* A candle the reader hears must be the candle they see. The crosshair says open/high/low/close through
+   * its accessibility label and draws the same four values beside the timestamp, and the last print appears
+   * both as the tag on the price axis and as the value in the Last row. Each is formatted once, in the
+   * reader's grouping, and shared - the same rule the order book and the depth chart follow. Volume is
+   * written the way the drawn volume line writes it, through the app's count formatter, rather than raw. */
+  const crosshairCandle = crosshairIndex != null ? candles[crosshairIndex] ?? null : null;
+  const crosshairQuotes = crosshairCandle
+    ? {
+        stamp: formatCandleTimestamp(crosshairCandle.t),
+        open: groupedNumber(crosshairCandle.o, 2),
+        high: groupedNumber(crosshairCandle.h, 2),
+        low: groupedNumber(crosshairCandle.l, 2),
+        close: groupedNumber(crosshairCandle.c, 2),
+        volume: formatFullCount(crosshairCandle.v),
+      }
+    : null;
+  const lastPriceText = lastPrice != null ? groupedNumber(lastPrice, 2) : null;
 
   return (
     <View onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)} style={[styles.container, style]}>
@@ -348,7 +384,7 @@ export function CoOwnCandleChart({
                   },
                 ]}
               >
-                {lastPrice.toFixed(2)}
+                {lastPriceText}
               </Text>
             )}
           </View>
@@ -493,18 +529,18 @@ export function CoOwnCandleChart({
       )}
 
       {/* Crosshair info */}
-      {crosshairIndex != null && candles[crosshairIndex] && (
+      {crosshairQuotes != null && (
         <View
           style={[styles.crosshairInfo, { borderColor: colors.border }]}
           accessibilityRole="text"
-          accessibilityLabel={`Candle ${formatCandleTimestamp(candles[crosshairIndex].t)}. Open ${candles[crosshairIndex].o.toFixed(2)}, high ${candles[crosshairIndex].h.toFixed(2)}, low ${candles[crosshairIndex].l.toFixed(2)}, close ${candles[crosshairIndex].c.toFixed(2)}${showVolume ? `, volume ${candles[crosshairIndex].v}` : ''}.`}
+          accessibilityLabel={`Candle ${crosshairQuotes.stamp}. Open ${crosshairQuotes.open}, high ${crosshairQuotes.high}, low ${crosshairQuotes.low}, close ${crosshairQuotes.close}${showVolume ? `, volume ${crosshairQuotes.volume}` : ''}.`}
         >
           <Text style={[styles.crosshairLabel, { color: colors.textMuted }]} numberOfLines={2}>
-            {formatCandleTimestamp(candles[crosshairIndex].t)} · O {candles[crosshairIndex].o.toFixed(2)} · H {candles[crosshairIndex].h.toFixed(2)} · L {candles[crosshairIndex].l.toFixed(2)} · C {candles[crosshairIndex].c.toFixed(2)}
+            {crosshairQuotes.stamp} · O {crosshairQuotes.open} · H {crosshairQuotes.high} · L {crosshairQuotes.low} · C {crosshairQuotes.close}
           </Text>
           {showVolume && (
             <Text style={[styles.crosshairVol, { color: colors.textMuted }]}>
-              Vol {formatFullCount(candles[crosshairIndex].v)}
+              Vol {crosshairQuotes.volume}
             </Text>
           )}
         </View>
@@ -515,7 +551,7 @@ export function CoOwnCandleChart({
         <View style={styles.lastPriceRow}>
           <Text style={[styles.lastPriceLabel, { color: colors.textMuted }]}>Last</Text>
           <Text style={[styles.lastPriceValue, { color: colors.textPrimary }]}>
-            {lastPrice.toFixed(2)}
+            {lastPriceText}
           </Text>
           {lastAgeSeconds != null && (
             <Text style={[styles.lastPriceAge, { color: colors.textMuted }]}>

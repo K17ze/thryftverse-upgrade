@@ -290,3 +290,65 @@ describe('money a disclosure states in a currency is stated in that currency, to
     expect(trustPanel).toContain("formatFiatAmount(custodyCoverageGbp, 'GBP')");
   });
 });
+
+describe('a chart says the same numbers it draws', () => {
+  const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+  const candleChart = read('../components/coown/CoOwnCandleChart.tsx');
+  const priceChart = read('../components/coown/CoOwnPriceChart.tsx');
+
+  /* A candle chart is read twice: once by eye off the axis labels, the last-price tag, the crosshair line
+   * and the Last row, and once by ear through the accessibility summaries that stand in for the canvas.
+   * Every one of those used a fixed-dot string built with toFixed, so a six-figure quote was said as
+   * 1234567.89 and drawn the same way - ungrouped - while the same chart's volume already went through
+   * formatFullCount and the price chart's High / Low / 24h volume footer already grouped through
+   * formatCoOwnIze. The same number appeared two ways on one screen.
+   *
+   * Thryftverse's own shipped APK carries the runtime that decides this: REA over
+   * frontend/android/app/build/outputs/apk/debug/app-debug.apk returns
+   * com.facebook.hermes.intl.PlatformNumberFormatterICU (5 fields, 25 methods) holding
+   * mNumberFormat:android.icu.text.NumberFormat and mLocaleObject:LocaleObjectICU, with setGrouping(boolean),
+   * setFractionDigits(RoundingType, int, int) and configure(..., Notation, CompactDisplay) on it. Grouping and
+   * decimal control for Intl.NumberFormat are native in this app, so the digits are not being shaped by a
+   * string trick. The quotes themselves are two-decimal by storage - coOwn.ts reads open_gbp_minor,
+   * high_gbp_minor, low_gbp_minor, close_gbp_minor from coown_price_history and aggregates open/high/close
+   * from unit_price_gbp - which is why Coinbase's magnitude ladder (p022c9.b.c raising maximumFractionDigits
+   * to 4, 6, 8, 10 below 0.1, 0.001, 1e-5, 1e-8) is deliberately not copied: it exists for sub-cent crypto
+   * prices, which this market does not have. */
+  it('groups the quotes a chart renders instead of writing them with a fixed dot', () => {
+    const quote = 1234567.89;
+    expect(quote.toFixed(2)).toBe('1234567.89');
+    expect(groupedNumber(quote, 2, 'en')).toBe('1,234,567.89');
+    // A quote below one whole unit keeps its leading zero and its two decimals, as before.
+    expect(groupedNumber(0.5, 2, 'en')).toBe('0.50');
+    // A quote with no value is stated as unknown, not as a zero a trader would trade against.
+    expect(groupedNumber(Number.NaN, 2, 'en')).toBe('—');
+  });
+
+  it('the candle chart formats each quote once and shares it between the drawn text and the spoken one', () => {
+    expect(candleChart).toContain("import { groupedNumber } from '../../utils/currency'");
+    expect(candleChart).not.toMatch(/(maxPrice|minPrice|first\.o|last\.c|lastPrice)\.toFixed\(/);
+    expect(candleChart).not.toMatch(/crosshairCandle\.[ohlc]\.toFixed\(/);
+    for (const name of ['open', 'high', 'low', 'close']) {
+      expect(candleChart).toContain(`crosshairQuotes.${name}`);
+    }
+    // The last print is one value, drawn twice: the tag on the price axis and the Last row.
+    expect(candleChart.match(/lastPriceText/g)!.length).toBeGreaterThanOrEqual(3);
+    // Volume is said the way it is drawn, through the count formatter rather than raw.
+    expect(candleChart).toContain('volume: formatFullCount(crosshairCandle.v)');
+    expect(candleChart).not.toMatch(/volume \$\{candles\[crosshairIndex\]\.v\}/);
+    // A change is a rate, not a quote: it keeps its own decimals and a word for direction.
+    expect(candleChart).toContain('Math.abs(changePct).toFixed(1)}%');
+  });
+
+  it('the price chart summary matches the footer it describes', () => {
+    expect(priceChart).toContain("import { formatCoOwnIze, groupedNumber } from '../../utils/currency'");
+    expect(priceChart).not.toMatch(/unitPriceGbp\.toFixed\(/);
+    // The footer values keep the formatter they already had.
+    expect(priceChart).toContain('formatCoOwnIze(periodHigh)');
+    expect(priceChart).toContain('formatCoOwnIze(periodLow)');
+    // The trade count in the summary is the count drawn in the footer.
+    expect(priceChart.match(/formatFullCount\(Math\.max\(0, tradeCount\)\)/g)!.length).toBe(2);
+    expect(priceChart).not.toMatch(/\$\{Math\.max\(0, tradeCount\)\} trades/);
+    expect(priceChart).toContain("1ZE last ${groupedNumber(unitPriceGbp)}");
+  });
+});

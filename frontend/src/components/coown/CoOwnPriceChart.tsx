@@ -8,7 +8,8 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { listCoOwnExecutions, MarketCoOwnExecution } from '../../services/marketApi';
 import { haptics } from '../../utils/haptics';
-import { formatCoOwnIze } from '../../utils/currency';
+import { formatCoOwnIze, groupedNumber } from '../../utils/currency';
+import { formatFullCount } from '../../utils/numberFormat';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -225,7 +226,12 @@ export function CoOwnPriceChart({
     const movementPart = hasMovement
       ? `, ${isPositive ? 'up' : 'down'} ${Math.abs(marketMovePct24h!).toFixed(1)}% over 24h`
       : '';
-    return `1ZE last ${unitPriceGbp.toFixed(2)}${movementPart}${agePart}${timestampPart}, ${Math.max(0, tradeCount)} trades in range.`;
+    /* The sentence a screen reader gets must match the numbers on the screen: the High, Low and 24h volume
+     * in the footer below already go through formatCoOwnIze, which groups in the reader's language, and the
+     * trade count is drawn as a grouped count. This line had neither, so the same last price was said as
+     * "1234567.89" and drawn as "1,234,567.89". The unit is named once at the start of the sentence, so
+     * the digits carry no suffix. The percentage is a rate, not a quote, and keeps its own form. */
+    return `1ZE last ${groupedNumber(unitPriceGbp)}${movementPart}${agePart}${timestampPart}, ${formatFullCount(Math.max(0, tradeCount))} trades in range.`;
   }, [unitPriceGbp, marketMovePct24h, hasMovement, isPositive, lastAgeLabel, change24hTimestamp, tradeCount]);
 
   // ── Error state — compact inline with a real Retry action ──
@@ -510,7 +516,7 @@ export function CoOwnPriceChart({
           <View style={styles.footerItem}>
             <Text style={[styles.footerLabel, { color: colors.textMuted }]}>Trades</Text>
             <Text style={[styles.footerValue, { color: colors.textPrimary }]}>
-              {Math.max(0, tradeCount)}
+              {formatFullCount(Math.max(0, tradeCount))}
             </Text>
           </View>
         </View>
