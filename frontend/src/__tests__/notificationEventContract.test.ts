@@ -230,6 +230,7 @@ describe('action labels for action-gated cards', () => {
     ['order_verification_decision_required', 'OrderDetail', 'Review report'],
     ['coown_verification_demanded', 'VerificationResponse', 'Respond'],
     ['live_outbid', 'LiveStreamViewer', 'Bid again'],
+    ['support_case_opened', 'OrderDetail', 'Respond'],
   ] as const)('%s → %s reads "%s"', (eventType, screen, label) => {
     expect(resolveCardActionLabel(actionCard(eventType, screen) as Parameters<typeof resolveCardActionLabel>[0])).toBe(label);
   });
@@ -237,5 +238,54 @@ describe('action labels for action-gated cards', () => {
   it('no action label without a resolved route', () => {
     const card = { ...mapEventToCard(makeEvent('live_outbid')), requiresAction: true, route: null };
     expect(resolveCardActionLabel(card as Parameters<typeof resolveCardActionLabel>[0])).toBeUndefined();
+  });
+});
+
+describe('a case opened against an order reaches the seller as an order action', () => {
+  /**
+   * Third wave of the same drift. The backend declares `support_case_opened`
+   * in its registry and emits it to the seller when a buyer reports an item as
+   * not received (routes/support.ts), routing it to OrderDetail because no
+   * seller case inbox exists. The frontend mirror did not know the type at all,
+   * so it resolved through 'generic': system role, informational, no action
+   * owed, no Orders-filter entry — the response the notification exists to
+   * cause was invisible in the app.
+   */
+  const CASE_PAYLOAD = {
+    event: 'item_not_received_opened',
+    caseId: 'case_1',
+    orderId: 'ord_1',
+  };
+
+  it('carries the registry semantics the backend declared', () => {
+    const entry = NotificationEventRegistry.support_case_opened;
+    expect(entry.semanticRole).toBe('commerce');
+    expect(entry.attention).toBe('action');
+    expect(entry.requiresAction).toBe(true);
+  });
+
+  it('names the order the seller acts on, not the case', () => {
+    const v2 = upgradeToV2(makeEvent('support_case_opened', CASE_PAYLOAD));
+    expect(v2.objectRef?.type).toBe('order');
+    expect(v2.objectRef?.id).toBe('ord_1');
+  });
+
+  it('renders as an order card and is reachable from the orders filter', () => {
+    const card = mapEventToCard(makeEvent('support_case_opened', CASE_PAYLOAD));
+    expect(card.type).toBe('order');
+    expect(FILTER_EVENT_TYPES.order).toContain('support_case_opened');
+  });
+
+  it('aggregates repeated events about the same order into one row', () => {
+    const first = upgradeToV2(makeEvent('support_case_opened', CASE_PAYLOAD));
+    const second = upgradeToV2(
+      makeEvent('support_case_opened', { ...CASE_PAYLOAD, caseId: 'case_2' }),
+    );
+    const otherOrder = upgradeToV2(
+      makeEvent('support_case_opened', { ...CASE_PAYLOAD, orderId: 'ord_2' }),
+    );
+    expect(first.aggregationKey).toEqual(expect.any(String));
+    expect(second.aggregationKey).toBe(first.aggregationKey);
+    expect(otherOrder.aggregationKey).not.toBe(first.aggregationKey);
   });
 });

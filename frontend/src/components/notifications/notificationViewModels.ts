@@ -161,6 +161,10 @@ const EVENT_TYPE_CARD_MAP: Record<NotificationEventType, NotificationCardType> =
   live_started: 'new_item',
   dispatch_extension_proposed: 'order',
   dispatch_extension_responded: 'order',
+  // A buyer opened a case against the order. There is no seller case inbox —
+  // the seller answers on the order — so this is an order card carrying the
+  // order, not a support card carrying a case.
+  support_case_opened: 'order',
   scheduled_publication_success: 'generic',
   scheduled_publication_blocked: 'generic',
   scheduled_publication_failed: 'generic',
@@ -484,6 +488,9 @@ export const FILTER_EVENT_TYPES: Record<Exclude<NotificationFilter, 'all' | 'unr
     'payment_failed',
     'dispatch_extension_proposed',
     'dispatch_extension_responded',
+    // A case on an order is answered on the order, so it belongs in the same
+    // filter as the order it was opened against.
+    'support_case_opened',
     'offer_created',
     'offer_countered',
     'offer_accepted',
@@ -554,6 +561,10 @@ export function resolveCardActionLabel(card: NotificationCard): string | undefin
     case 'scheduled_publication_failed':
       return t('actions.review');
     case 'resolution_opened':
+      return t('actions.respond');
+    case 'support_case_opened':
+      // The seller owes the buyer a reply on the order. Naming it "View"
+      // hides the obligation the notification exists to create.
       return t('actions.respond');
     default:
       return t('actions.view');

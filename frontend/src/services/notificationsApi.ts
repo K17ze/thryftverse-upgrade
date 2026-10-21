@@ -56,6 +56,7 @@ export type NotificationEventType =
   | 'live_outbid'
   | 'dispatch_extension_proposed'
   | 'dispatch_extension_responded'
+  | 'support_case_opened'
   | 'scheduled_publication_success'
   | 'scheduled_publication_blocked'
   | 'scheduled_publication_failed'
@@ -779,6 +780,20 @@ export const NotificationEventRegistry: Record<NotificationEventType, Notificati
     semanticRole: 'commerce',
     attention: 'important',
     requiresAction: false,
+    aggregationTemplate: orderAggregation,
+    objectExtractor: orderObjectExtractor,
+  },
+  // A buyer opened an item-not-received case against the seller's order. The
+  // backend registers it as an order event and routes it to OrderDetail
+  // because the seller's surface is the order itself — no seller case inbox
+  // exists (backend routes/support.ts). The mirror has to carry the same
+  // semantics or a cached row resolves through 'generic': system role,
+  // informational, no action owed, and absent from the Orders filter — the
+  // one response the seller owes disappears from the app.
+  support_case_opened: {
+    semanticRole: 'commerce',
+    attention: 'action',
+    requiresAction: true,
     aggregationTemplate: orderAggregation,
     objectExtractor: orderObjectExtractor,
   },
