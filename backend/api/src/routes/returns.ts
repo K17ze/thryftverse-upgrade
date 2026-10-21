@@ -8,7 +8,7 @@ import type { AuthenticatedUser } from '../lib/auth.js';
 
 type ReturnBasis = 'statutory' | 'protection' | 'voluntary';
 
-type ReturnCaseStatus =
+export type ReturnCaseStatus =
   | 'requested'
   | 'evidence_review'
   | 'approved'
@@ -95,8 +95,13 @@ export function evaluateReturnRequestEligibility(input: {
  * on the seller/operator to keep moving). A case that stalls in any of
  * these states for the response window can be escalated by the buyer —
  * approval is not a response, it is the start of the seller's work.
+ *
+ * Exported because this is the definition of "the case is waiting on the
+ * seller", and the Seller Hub has to count that same obligation. Two
+ * surfaces inventing their own list of stalled states is how a seller ends
+ * up told they are caught up while a buyer is still waiting on them.
  */
-const STEP_IN_WAITING_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
+export const STEP_IN_WAITING_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
   'requested',
   'evidence_review',
   'approved',

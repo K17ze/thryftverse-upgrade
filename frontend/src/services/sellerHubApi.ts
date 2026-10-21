@@ -16,9 +16,13 @@
 import { fetchJson } from '../lib/apiClient';
 
 // ── Task types ──
+// Mirrors the backend union in `routes/sellerHub.ts:48-69`. `respond_return_case`
+// is a buyer's return case waiting on the seller's answer: the order it was opened
+// against is where that answer is given, so its actionParams carry an orderId.
 export type SellerHubTaskType =
   | 'ship_order'
   | 'respond_offer'
+  | 'respond_return_case'
   | 'listing_issue'
   | 'catalogue_awaiting'
   | 'verification_demand'

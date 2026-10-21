@@ -19,6 +19,16 @@ import {
   persistSellerMetrics,
   type ProgramQualification,
 } from '../lib/sellerPerformance.js';
+// The return-case state machine owns two things the hub must not re-derive:
+// which statuses mean "the case is waiting on the seller", and when that
+// response window closes. Importing them keeps one definition in the system —
+// the hub cannot tell a seller they are caught up while a buyer is still
+// waiting on them (routes/returns.ts:93-107, :185-215).
+import {
+  STEP_IN_WAITING_STATUSES,
+  computeStepInEligibility,
+  type ReturnCaseStatus,
+} from './returns.js';
 
 type SellerHubRouteDependencies = {
   app: FastifyInstance;
@@ -50,6 +60,7 @@ interface SellerTask {
   type:
     | 'ship_order'
     | 'respond_offer'
+    | 'respond_return_case'
     | 'listing_issue'
     | 'catalogue_awaiting'
     | 'verification_demand'
@@ -216,6 +227,7 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
       interactionsAvailable,
       importBatchesAvailable,
       verificationDemandsAvailable,
+      returnCasesAvailable,
     ] = await Promise.all([
       tableExists(readDb, 'orders'),
       tableExists(readDb, 'listing_offers'),
@@ -226,6 +238,7 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
       tableExists(readDb, 'interactions'),
       tableExists(readDb, 'catalog_import_batches'),
       tableExists(readDb, 'coown_verification_demands'),
+      tableExists(readDb, 'return_cases'),
     ]);
 
     // ── Inventory counts (real, uncapped) ──
@@ -617,6 +630,115 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
       }
     } else {
       freshness.verification_demands = { asOf: generatedAt, state: 'unavailable' };
+    }
+
+    // Task 7: Return cases the seller still owes an answer to.
+    // A case in a waiting status is work the seller has not done: the buyer cannot
+    // move it forward, and once the response window closes the buyer can ask the
+    // platform to decide without the seller (routes/returns.ts:185-215). eBay
+    // models an order-side obligation exactly this way —
+    // `com.ebay.mobile.sellerhub.lists.data.experience.model.OrderAction` pairs an
+    // `OrderActionEnum` with a `com.ebay.mobile.experience.data.type.base.CallToAction`
+    // field (evidence ev_15e81fc5d215f2ef658bbe9265b0f98d37823a9030fa575a25cb96c3a6afdcd1,
+    // confidence: observed) — so a claim waiting on the seller is its own typed
+    // action with its own call to action, never folded into the shipping count.
+    // This aggregate had that shape for six obligations and none for this one:
+    // `return_cases` reached the hub only as a 90-day rate, so a seller with a case
+    // open against them read "All clear".
+    if (returnCasesAvailable) {
+      try {
+        const waitingStatuses = [...STEP_IN_WAITING_STATUSES];
+        const statusPlaceholders = waitingStatuses.map((_s, i) => `$${i + 2}`).join(', ');
+        const [caseCountResult, caseRowsResult] = await Promise.all([
+          // Count and money at stake stay in SQL, as they do for every other task
+          // here. What a case is worth is the amount the buyer asked for, or the
+          // paid order total when they asked for all of it — the same figure the
+          // refund cap enforces (routes/returns.ts:580-588).
+          readDb.query<{ count: string; at_stake: string | null }>(
+            `
+            SELECT
+              COUNT(*) AS count,
+              COALESCE(SUM(COALESCE(rc.requested_amount_gbp, o.total_gbp)), 0)::text AS at_stake
+            FROM return_cases rc
+            JOIN orders o ON o.id = rc.order_id
+            WHERE rc.seller_id = $1 AND rc.status IN (${statusPlaceholders})
+          `,
+            [sellerId, ...waitingStatuses],
+          ),
+          // Both queries carry the same JOIN and the same WHERE, so the number on
+          // the row and the rows themselves cannot disagree. The window is decided
+          // by the returns module, so the hub asks that owner when each case
+          // closes instead of restating 72 hours in SQL. Ordering by updated_at
+          // ascending is the order the windows close in: the stalled-longest case
+          // is the next one to escalate, and the one to answer.
+          readDb.query<{
+            id: string;
+            order_id: string;
+            status: ReturnCaseStatus;
+            updated_at: string;
+          }>(
+            `
+            SELECT rc.id, rc.order_id, rc.status, rc.updated_at::text
+            FROM return_cases rc
+            JOIN orders o ON o.id = rc.order_id
+            WHERE rc.seller_id = $1 AND rc.status IN (${statusPlaceholders})
+            ORDER BY rc.updated_at ASC
+            LIMIT 25
+          `,
+            [sellerId, ...waitingStatuses],
+          ),
+        ]);
+        const caseCount = parseInt(caseCountResult.rows[0]?.count ?? '0', 10) || 0;
+        const caseAtStakeGbp = Number(caseCountResult.rows[0]?.at_stake ?? '0') || 0;
+
+        let nearest: { orderId: string; eligibleAt: string } | null = null;
+        let elapsedCount = 0;
+        for (const row of caseRowsResult.rows) {
+          const eligibility = computeStepInEligibility({
+            status: row.status,
+            referenceAt: row.updated_at,
+            now: new Date(),
+          });
+          if (!eligibility.eligibleAt) continue;
+          if (eligibility.eligible) elapsedCount += 1;
+          if (!nearest || eligibility.eligibleAt < nearest.eligibleAt) {
+            nearest = { orderId: row.order_id, eligibleAt: eligibility.eligibleAt };
+          }
+        }
+
+        if (caseCount > 0) {
+          tasks.push({
+            id: `respond_return_case_${sellerId}`,
+            type: 'respond_return_case',
+            // A window that has already closed is the critical case: from here the
+            // buyer can ask the platform to decide without the seller.
+            priority: elapsedCount > 0 ? 'critical' : 'high',
+            count: caseCount,
+            dueAt: nearest?.eligibleAt ?? null,
+            consequence: {
+              kind: 'trust',
+              amountGbp: caseAtStakeGbp > 0 ? caseAtStakeGbp : undefined,
+            },
+            // The case is answered on the order it was opened against: the order
+            // surface carries the return-case card and the seller's respond /
+            // confirm-receipt / propose-remedy controls (OrderDetailScreen wires
+            // respondToReturnCase, confirmReturnReceipt, recordReturnInspection,
+            // proposeReturnRemedy). There is no seller case inbox in this product,
+            // so the tap opens the order whose window closes first while the row
+            // states how many are waiting. OrderDetail requires an orderId, so if
+            // no single case can be named the tap goes to the seller's own order
+            // list instead of a route that would open with nothing in it.
+            actionRoute: nearest ? 'OrderDetail' : 'MyOrders',
+            actionParams: nearest ? { orderId: nearest.orderId } : { tab: 'selling' },
+            actionLabel: 'Answer return requests',
+          });
+        }
+        freshness.return_cases = { asOf: generatedAt, state: 'fresh' };
+      } catch {
+        freshness.return_cases = { asOf: generatedAt, state: 'unavailable' };
+      }
+    } else {
+      freshness.return_cases = { asOf: generatedAt, state: 'unavailable' };
     }
 
     // ── Sort tasks by priority ──

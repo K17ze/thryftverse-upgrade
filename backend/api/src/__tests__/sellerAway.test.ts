@@ -478,12 +478,24 @@ function buildSellerHubReadDb(opts: {
   holidayModeUntil: string | null;
   holidayModeSince?: string | null;
   oldestPaid: string | null;
+  /** Open return cases for this seller, oldest-stalled first. */
+  returnCases?: Array<{
+    id: string;
+    orderId: string;
+    status: string;
+    updatedAt: string;
+    orderTotalGbp: string;
+  }>;
+  /** Override the SQL money-at-stake aggregate when a buyer asked for a partial amount. */
+  returnCaseAtStakeGbp?: string;
 }) {
   const statements: string[] = [];
+  const statementParams: unknown[][] = [];
   const readDb = {
-    async query(sql: string, _params?: unknown[]) {
+    async query(sql: string, params?: unknown[]) {
       const normalized = sql.replace(/\s+/g, ' ').trim();
       statements.push(normalized);
+      statementParams.push(params ?? []);
       if (normalized.includes('information_schema.tables')) {
         return { rowCount: 1, rows: [{ exists: true }] };
       }
@@ -516,10 +528,38 @@ function buildSellerHubReadDb(opts: {
           rows: [{ active: '1', drafts: '0', paused: '0', sold: '0', active_value: '100' }],
         };
       }
+      // Open return cases: the count/money aggregate, then the stalled rows the
+      // hub hands to the returns module's own response-window function. The
+      // status filter is applied from the parameters the hub itself passed, so a
+      // status the hub does not treat as "waiting on the seller" never reaches
+      // the fixture — the shared definition is what is under test.
+      if (normalized.includes('FROM return_cases rc')) {
+        const waiting = new Set((params ?? []).slice(1).map(String));
+        const cases = (opts.returnCases ?? []).filter((c) => waiting.has(c.status));
+        if (normalized.startsWith('SELECT COUNT(*) AS count, COALESCE(SUM(')) {
+          return {
+            rowCount: 1,
+            rows: [{
+              count: String(cases.length),
+              at_stake: opts.returnCaseAtStakeGbp
+                ?? String(cases.reduce((sum, c) => sum + Number(c.orderTotalGbp), 0)),
+            }],
+          };
+        }
+        return {
+          rowCount: cases.length,
+          rows: cases.map((c) => ({
+            id: c.id,
+            order_id: c.orderId,
+            status: c.status,
+            updated_at: c.updatedAt,
+          })),
+        };
+      }
       return { rowCount: 0, rows: [] };
     },
   } as unknown as Pool;
-  return { readDb, statements };
+  return { readDb, statements, statementParams };
 }
 
 async function fetchSellerHubOverview(readDb: Pool) {
@@ -532,7 +572,15 @@ async function fetchSellerHubOverview(readDb: Pool) {
     createReply(),
   );
   return result.overview as {
-    tasks: { type: string; dueAt: string | null; priority: string }[];
+    tasks: Array<{
+      type: string;
+      dueAt: string | null;
+      priority: string;
+      count: number;
+      consequence: { kind: string; amountGbp?: number } | null;
+      actionRoute: string;
+      actionParams?: Record<string, unknown>;
+    }>;
   };
 }
 
@@ -617,4 +665,98 @@ test('seller hub keeps paid_at + handling when the return date is earlier or abs
   const shipTaskB = overviewB.tasks.find((task) => task.type === 'ship_order');
   assert.ok(shipTaskB);
   assert.equal(shipTaskB!.dueAt, '2026-03-22T10:00:00.000Z');
+});
+
+// ── GET /seller-hub/overview — the return case the seller still owes ──
+// A return case in a waiting status is unfinished seller work: the buyer cannot
+// move it forward, and once the response window closes the buyer can ask the
+// platform to decide the case without the seller (routes/returns.ts:185-215).
+// The hub must count that obligation with the returns module's own definition of
+// "waiting on the seller" and its own window, otherwise the hub tells a seller
+// they are caught up while a buyer is still blocked. eBay names these
+// obligations in the same vocabulary as its shipping actions:
+// com.ebay.mobile.sellerhub.lists.data.types.OrderActionEnum carries
+// VIEW_RETURN_CASE and VIEW_RETURN_DETAILS beside MARK_SHIPPED / MARK_PICKED /
+// PRINT_POSTAGE (evidence ev_5191ca120bde5863baf87ad454cb1205d197ed71c315cac896e4f2808182e5b8),
+// each paired with a com.ebay.mobile.experience.data.type.base.CallToAction on
+// OrderAction (evidence ev_15e81fc5d215f2ef658bbe9265b0f98d37823a9030fa575a25cb96c3a6afdcd1).
+
+const HOUR_MS = 60 * 60 * 1000;
+
+test('seller hub counts a return case the seller has not answered, on the window the returns module owns', async () => {
+  const stalledLong = new Date(Date.now() - 80 * HOUR_MS).toISOString();
+  const stalledRecently = new Date(Date.now() - 10 * HOUR_MS).toISOString();
+  const { readDb, statements, statementParams } = buildSellerHubReadDb({
+    shipWithinDays: null,
+    holidayModeUntil: null,
+    oldestPaid: null,
+    returnCases: [
+      // reverse_shipped is a waiting status too — approval is not a response, it
+      // is the start of the seller's work. A hub that only looked at 'requested'
+      // would call this seller caught up.
+      { id: 'rc_1', orderId: 'order_1', status: 'reverse_shipped', updatedAt: stalledLong, orderTotalGbp: '40.00' },
+      { id: 'rc_2', orderId: 'order_2', status: 'requested', updatedAt: stalledRecently, orderTotalGbp: '61.50' },
+      // Not the seller's to answer any more.
+      { id: 'rc_3', orderId: 'order_3', status: 'refund_confirmed', updatedAt: stalledLong, orderTotalGbp: '10.00' },
+    ],
+    // SQL sums COALESCE(requested_amount_gbp, orders.total_gbp): this seller's
+    // buyer asked for 12.50 of the 61.50 order, so the aggregate reports 52.50
+    // and the hub states that figure rather than re-deriving it.
+    returnCaseAtStakeGbp: '52.50',
+  });
+
+  const overview = await fetchSellerHubOverview(readDb);
+  const task = overview.tasks.find((t) => t.type === 'respond_return_case');
+  assert.ok(task, 'an open return case must surface as a seller obligation');
+  // Only the two waiting cases count; the confirmed refund is not seller work.
+  assert.equal(task!.count, 2);
+  // The reverse_shipped case's 72-hour window closed eight hours ago, so the
+  // buyer can escalate now — that is what critical means here.
+  assert.equal(task!.priority, 'critical');
+  // The deadline is the window that closes first, computed by the returns module
+  // from the time the case entered the stalled status — not a hub-invented SLA.
+  assert.equal(
+    task!.dueAt,
+    new Date(new Date(stalledLong).getTime() + 72 * HOUR_MS).toISOString(),
+  );
+  // Money at stake is the amount actually claimable, exactly as SQL summed it.
+  assert.equal(task!.consequence?.amountGbp, 52.5);
+  // Answered where the case lives: the order surface carries the return-case
+  // card and the seller's controls, and it is opened on the case due next.
+  assert.equal(task!.actionRoute, 'OrderDetail');
+  assert.deepEqual(task!.actionParams, { orderId: 'order_1' });
+
+  // The window is not restated in SQL, and the status set is the shared one.
+  const aggregateNeedle = 'COALESCE(SUM(COALESCE(rc.requested_amount_gbp';
+  const aggregateIndex = statements.findIndex((sql) => sql.includes(aggregateNeedle));
+  assert.ok(aggregateIndex >= 0, 'money at stake must be summed in SQL, as every other task does');
+  const aggregateSql = statements[aggregateIndex];
+  const aggregateParams = statementParams[aggregateIndex] ?? [];
+  assert.doesNotMatch(aggregateSql, /interval|72 hour/i);
+  const statuses = aggregateParams.slice(1).map(String);
+  assert.ok(statuses.includes('requested'));
+  assert.ok(statuses.includes('reverse_shipped'));
+  assert.equal(statuses.includes('refund_confirmed'), false);
+});
+
+test('seller hub does not invent a seller obligation from a case nobody is waiting on', async () => {
+  const closed = new Date(Date.now() - 200 * HOUR_MS).toISOString();
+  const { readDb } = buildSellerHubReadDb({
+    shipWithinDays: 2,
+    holidayModeUntil: null,
+    oldestPaid: '2026-03-20T10:00:00.000Z',
+    returnCases: [
+      { id: 'rc_9', orderId: 'order_9', status: 'closed', updatedAt: closed, orderTotalGbp: '20.00' },
+      { id: 'rc_10', orderId: 'order_10', status: 'rejected', updatedAt: closed, orderTotalGbp: '25.00' },
+    ],
+  });
+
+  const overview = await fetchSellerHubOverview(readDb);
+  assert.equal(
+    overview.tasks.some((task) => task.type === 'respond_return_case'),
+    false,
+    'a closed or rejected case is not an open seller obligation',
+  );
+  // The rest of the radar is untouched by the new obligation.
+  assert.ok(overview.tasks.find((task) => task.type === 'ship_order'));
 });

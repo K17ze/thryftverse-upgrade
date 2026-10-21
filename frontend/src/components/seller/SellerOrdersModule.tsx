@@ -109,9 +109,13 @@ function consequenceCopy(task: SellerHubTask): string {
   if (task.type === 'ship_order') return 'Payout held.';
   // Task-type copy where the generic kind language would misstate the risk:
   // a verification demand risks recourse, not rating; an open import batch
-  // is paused pipeline work, not restricted visibility.
+  // is paused pipeline work, not restricted visibility; a return case the
+  // seller has not answered does not quietly cost a rating - once the response
+  // window closes the buyer can ask the platform to decide it for them
+  // (backend/api/src/routes/returns.ts:185-215).
   if (task.type === 'verification_demand') return 'Recourse risk if missed.';
   if (task.type === 'catalogue_awaiting') return 'Import in progress.';
+  if (task.type === 'respond_return_case') return 'Escalates if you stay silent.';
   switch (task.consequence?.kind) {
     case 'money':
       return 'Payout held.';
