@@ -7,6 +7,7 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { PayoutRequestPayload } from '../../services/walletApi';
+import { formatFullDate } from '../../utils/dateFormat';
 import { resolvePayoutStatusConfig, type WithdrawalsLoadState } from './withdrawViewModels';
 
 interface Props {
@@ -59,10 +60,10 @@ export function WithdrawHistorySection({ withdrawals, loadState, onRetry }: Prop
               const statusConfig = resolvePayoutStatusConfig(item.status);
               const statusColor = colors[statusConfig.colorKey];
               const isLast = index === withdrawals.length - 1;
-              const formattedDate = new Date(item.createdAt).toLocaleDateString('en-GB', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric' });
+              // A withdrawal row is a money record the reader may have to quote back to support
+              // weeks later, so it carries the year — and it is written in the language the reader
+              // chose, not in one country's convention.
+              const formattedDate = formatFullDate(item.createdAt);
               return (
                 <View
                   key={item.id}

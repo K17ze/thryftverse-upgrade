@@ -9,7 +9,7 @@ import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { WithdrawSuccessData } from './withdrawViewModels';
 import { resolvePayoutStatusConfig } from './withdrawViewModels';
-import { readerLocale } from '../../utils/readerLocale';
+import { formatFullDateTime } from '../../utils/dateFormat';
 
 interface Props {
   successData: WithdrawSuccessData;
@@ -31,13 +31,10 @@ export function WithdrawSuccessStep({ successData, onClose }: Props) {
   const { formatFromFiat } = useFormattedPrice();
 
   const shortRef = successData.reference.slice(0, 12).toUpperCase();
-  // A civil timestamp in the language the reader chose, the same way the
-  // charts and the market section stamp their own times.
-  const formattedDate = new Date(successData.createdAt).toLocaleString(readerLocale(), {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit' });
+  // The record format rather than the row format: this line names a withdrawal the reader may
+  // have to quote back to support weeks later, so it carries the year — the same decision the
+  // convert receipt in the same wallet flow makes.
+  const formattedDate = formatFullDateTime(successData.createdAt);
   const requestedStatus = resolvePayoutStatusConfig('requested');
 
   return (

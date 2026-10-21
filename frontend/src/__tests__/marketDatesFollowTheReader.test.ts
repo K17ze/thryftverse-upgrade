@@ -83,6 +83,8 @@ describe('the wallet, convert and auction timestamps follow it too, including th
       '../utils/orderDetailLogic.ts',
       '../screens/SupportTicketDetailScreen.tsx',
       '../screens/BuyerProtectionScreen.tsx',
+      '../components/withdraw/WithdrawHistorySection.tsx',
+      '../components/withdraw/WithdrawSuccessStep.tsx',
     ];
     for (const file of covered.map(path)) {
       const text = readFileSync(file, 'utf8');
@@ -113,6 +115,16 @@ describe('the wallet, convert and auction timestamps follow it too, including th
       expect(text, screen).toContain('formatFullDate(');
       expect(text, screen).not.toMatch(/^function formatDate\(/m);
     }
+    // The withdrawal surface carried two of its own formatters: the history row pinned one country's
+    // convention for every reader, and the success receipt built an option list that stopped at the minute
+    // and carried no year - while the row one screen below it carried the year. Both now use the library's
+    // full-date formats, which is also what makes the two agree about the same payout.
+    const withdrawHistory = readFileSync(path('../components/withdraw/WithdrawHistorySection.tsx'), 'utf8');
+    expect(withdrawHistory).toContain('formatFullDate(item.createdAt)');
+    expect(withdrawHistory).not.toMatch(/new Date\(item\.createdAt\)/);
+    const withdrawReceipt = readFileSync(path('../components/withdraw/WithdrawSuccessStep.tsx'), 'utf8');
+    expect(withdrawReceipt).toContain('formatFullDateTime(successData.createdAt)');
+    expect(withdrawReceipt).not.toMatch(/toLocaleString\(/);
   });
 
   it('has a named format for a date inside a sentence, and a different one for a record', () => {
@@ -132,6 +144,12 @@ describe('the wallet, convert and auction timestamps follow it too, including th
     expect(de).toMatch(/, \d{2}:\d{2}$/);
     // A receipt is read later, and then the year is the point: the convert receipt keeps the full form.
     expect(formatFullDateTime(INSTANT, 'en-GB')).toContain('2026');
+    // The withdrawal row and its success receipt delegate to these two, so this is what a German reader of
+    // the wallet actually sees: the record carries the year and reads the German way.
+    const recordDe = formatFullDateTime(INSTANT, 'de');
+    expect(recordDe).toContain('2026');
+    expect(recordDe).toContain('Okt');
+    expect(recordDe.startsWith('15.')).toBe(true);
   });
 });
 

@@ -241,7 +241,15 @@ describe('the withdrawal flow promises no settlement outcome it cannot support',
   });
 
   it('the requested timestamp follows the reader language rather than a hardcoded locale', () => {
-    expect(successStep).toContain('toLocaleString(readerLocale()');
+    // Pinned as an option list before. The app has a date library with a named format for a record, and
+    // a record is what this is: a withdrawal the reader quotes back when a bank says it never arrived.
+    // Delegating to that format follows the reader the same way and carries the year, which an option
+    // list of day/month/hour/minute did not.
+    expect(successStep).toContain("from '../../utils/dateFormat'");
+    expect(successStep).toContain('formatFullDateTime(successData.createdAt)');
+    expect(successStep).not.toMatch(/toLocaleString\(/);
     expect(successStep).not.toMatch(/toLocaleString\('en-GB'/);
+    expect(history).toContain('formatFullDate(item.createdAt)');
+    expect(history).not.toMatch(/toLocale(DateString|TimeString|String)\(/);
   });
 });
