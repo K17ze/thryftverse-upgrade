@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, parseAmountInput, currencyWriteConvention, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
+import { displayDiffersFromStoredCurrency, formatAuctionIze, basisPointsSpoken, basisPointsToRatio, formatBasisPoints, formatCoOwnIze, formatFiatAmount, formatIzeAmount, formatPrice, formatRatePercent, groupedNumber, formatUsd, numberFormatFor, parseAmountInput, currencyWriteConvention, ratePercentSpoken, storedCurrencyNote } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
@@ -473,12 +473,18 @@ describe('a price alert is stated, entered and evaluated in one currency', () =>
     // price and pastes it into a target field is not doing anything unusual.
     const codes = Object.keys(CURRENCIES) as (keyof typeof CURRENCIES)[];
     expect(codes.length).toBe(9);
+    // Stated in minor units, because that is the shape every money column in this app holds - pence in
+    // target_price_gbp_minor, cents in the FX contract - and because a value with no exact
+    // representation in a currency tests nothing. 123456 is 1,234.56 in a two-decimal currency and
+    // 123,456 yen in a zero-decimal one, and both have to come back as the integer they started as.
+    const MINOR_UNITS = [123456, 50, 99999999, 700, 1];
     for (const code of codes) {
-      for (const major of [1234.56, 0.5, 999999.99, 7]) {
-        const printed = formatFiatAmount(major, code);
+      const scale = 10 ** currencyWriteConvention(code).fractionDigits;
+      for (const minorUnits of MINOR_UNITS) {
+        const printed = formatFiatAmount(minorUnits / scale, code);
         expect(parseAmountInput(printed, { currency: code }), `${code}: "${printed}"`).toEqual({
           ok: true,
-          minorUnits: Math.round(major * 100),
+          minorUnits,
         });
       }
     }
@@ -506,9 +512,9 @@ describe('a price alert is stated, entered and evaluated in one currency', () =>
   });
 
   it('the digits the parser knows are the digits the formatter writes', () => {
-    // CURRENCIES.AED is ar-AE, which renders dirham amounts with Arabic-Indic glyphs. The parser takes
-    // its digit set from the same formatter rather than from a table of numeral systems, so the digits
-    // the app prints are the digits the app reads whatever this engine\u2019s CLDR happens to do.
+    // CURRENCIES.AED is ar-AE. The parser takes its digit set from the same formatter rather than from a
+    // table of numeral systems, so whatever digits this engine writes are the digits it reads - and the
+    // assertion holds just as well on an engine that renders dirham amounts in Arabic-Indic glyphs.
     const convention = currencyWriteConvention('AED');
     const digits = numberFormatFor('ar-AE', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(1234567890);
     const readBack = Array.from(digits)
@@ -527,17 +533,39 @@ describe('a price alert is stated, entered and evaluated in one currency', () =>
     expect(convention.prefix).toBe('');
   });
 
-  it('the precision the app writes a currency in is not always the precision that currency has', () => {
-    // Stated as a failing pair, not hidden: JPY has no minor unit - this module\u2019s own header says
-    // so - while formatFiatAmount writes every currency with two decimal places unless a caller says
-    // otherwise. The reader follows the writer, which is what keeps the round trip above true. Closing
-    // the contradiction is the writer\u2019s job.
-    expect(currencyWriteConvention('JPY').currencyFractionDigits).toBe(0);
-    expect(currencyWriteConvention('JPY').fractionDigits).toBe(2);
-    expect(parseAmountInput('1,234.56', { currency: 'JPY' })).toEqual({ ok: true, minorUnits: 123456 });
+  it('a currency is written to the precision that currency has, not to two decimal places', () => {
+    // Two independent sources in this very product already said the number: the money contract carries
+    // MINOR_EXPONENT_OVERRIDES with JPY: 0 and a currencyMinorExponent() function (services/fxApi.ts),
+    // and eBay overrides both ends of a locale's formatter from java.util.Currency
+    // .getDefaultFractionDigits(). Only the display half was writing 1,234.56 yen - a price in a unit of
+    // yen that does not exist. The one currency of the nine that changes is the one that has no minor
+    // unit, and a caller that wants more precision still asks for it and still gets it.
+    const yen = currencyWriteConvention('JPY');
+    expect(yen.fractionDigits).toBe(0);
+    expect(formatFiatAmount(1234.56, 'JPY')).not.toContain(yen.decimal);
+    expect(formatFiatAmount(1234.56, 'JPY')).toContain('1,235');
+    expect(formatFiatAmount(1234.56, 'JPY', 2)).toContain('1,234.56');
+    expect(formatFiatAmount(1234.56, 'GBP')).toBe('\u00a31,234.56');
+    // The same claim through the surface an asset row actually calls rather than only the helper it uses:
+    // the dual mode renders the internal unit on one side and the display currency on the other, and the
+    // yen side of it is a yen amount. (That unit's own label is written 1ze here and 1ZE elsewhere in
+    // this app - a naming inconsistency this round left alone, recorded with the other money copy.)
+    const dual = formatPrice({ izeAmount: 100, displayMode: 'both', currencyCode: 'JPY' });
+    const [unitSide, currencySide] = dual.split(' · ');
+    expect(unitSide).toMatch(/1ze$/);
+    expect(unitSide).toContain('.00');
+    expect(currencySide).toContain(yen.symbol);
+    expect(currencySide).not.toContain(yen.decimal);
+    // And the reader follows: a yen amount is read in yen, and a yen amount written to the fen is
+    // refused for the precision it does not have rather than quietly rounded. Trailing zeros are not
+    // precision - 1,234.00 yen is 1,234 yen written carefully, and a reader who types that is not making
+    // an error the app should answer as one.
+    expect(parseAmountInput('1,234', { currency: 'JPY' })).toEqual({ ok: true, minorUnits: 1234 });
+    expect(parseAmountInput('1,234.56', { currency: 'JPY' })).toEqual({ ok: false, reason: 'too-precise' });
+    expect(parseAmountInput('1,234.00', { currency: 'JPY' })).toEqual({ ok: true, minorUnits: 1234 });
     for (const code of Object.keys(CURRENCIES) as (keyof typeof CURRENCIES)[]) {
       if (code === 'JPY') continue;
-      expect(currencyWriteConvention(code).currencyFractionDigits).toBe(2);
+      expect(currencyWriteConvention(code).fractionDigits).toBe(2);
     }
   });
 

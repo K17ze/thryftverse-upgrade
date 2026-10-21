@@ -256,22 +256,43 @@ export function formatCoOwnIze(
   return `${sign}${value} 1ZE`;
 }
 
+/**
+ * Write an amount in the precision its currency has.
+ *
+ * A currency's precision is not a display option. eBay's money type does the same thing and says why:
+ * `com.ebay.mobile.currency.EbayCurrency.getDecimalFormat(java.util.Locale)` takes a formatter built
+ * from the locale and then overrides both ends of it from the currency -
+ *
+ *     defaultFractionDigits = currency.getDefaultFractionDigits();
+ *     decimalFormat2.setMaximumFractionDigits(defaultFractionDigits);
+ *     decimalFormat2.setMinimumFractionDigits(defaultFractionDigits);
+ *
+ * with `defaultFractionDigits = 2` only on the branch where the `java.util.Currency` object is null
+ * (REA decompiled body, .flagship/w158/rea-ebay-getdecimalformat.txt; class inventory evidence
+ * ev_93d9ef8cb0544fa96fda0120f41ee871f90fdab43b3329d826f31a142d876e1c). This app already agrees with
+ * it in its money contract - `services/fxApi.ts` carries `MINOR_EXPONENT_OVERRIDES` with `JPY: 0` and
+ * `currencyMinorExponent()` - while this function wrote 1,234.56 yen beside it, a price in a unit of
+ * yen that does not exist. Both halves now read the precision from the same place. A caller that wants a
+ * different precision - a chart axis, a rate to four places - still says so, and an explicit caller
+ * beats the currency.
+ */
 export function formatFiatAmount(
   value: number,
   currencyCode: SupportedCurrencyCode,
-  fractionDigits: number = 2
+  fractionDigits?: number
 ): string {
   const meta = CURRENCIES[currencyCode];
+  const precision = fractionDigits ?? currencyWriteConvention(currencyCode).fractionDigits;
 
   try {
     return numberFormatFor(meta.locale, {
       style: 'currency',
       currency: currencyCode,
-      minimumFractionDigits: fractionDigits,
-      maximumFractionDigits: fractionDigits,
+      minimumFractionDigits: precision,
+      maximumFractionDigits: precision,
     }).format(value);
   } catch {
-    return `${meta.symbol}${value.toFixed(fractionDigits)}`;
+    return `${meta.symbol}${value.toFixed(precision)}`;
   }
 }
 
@@ -289,7 +310,11 @@ export function formatPrice({
   displayMode,
   currencyCode,
   fxRates,
-  fiatFractionDigits = 2,
+  // No default on this one, on purpose. The precision a fiat amount is written to belongs to the
+  // currency it is in, and formatFiatAmount reads it from there. A caller that wants another precision -
+  // a chart axis, a rate to four places - still says so. 1ZE keeps its own two decimals above: it is an
+  // internal unit of this app, not a currency with an ISO exponent.
+  fiatFractionDigits,
   izeFractionDigits = 2,
 }: FormatPriceParams): string {
   if (displayMode === 'ize') {
@@ -609,18 +634,18 @@ export interface CurrencyWriteConvention {
   minus: string;
   /** The ten digit glyphs this locale actually writes, in order from zero. */
   digitGlyphs: string[];
-  /** The precision this app writes the currency in - and therefore the precision it can read back. */
+  /**
+   * The precision the currency has - which is also the precision this app writes it in, and therefore
+   * the precision it can read back. Those two used to be different numbers, and the JPY row in these
+   * tests is where the difference was found.
+   */
   fractionDigits: number;
-  /** The precision the currency itself has. It does not always agree with the one above; see APP_WRITE_PRECISION. */
-  currencyFractionDigits: number;
 }
 
-// `formatFiatAmount` writes every currency this app holds with two decimal places unless a caller
-// overrides it, so two is the precision a reader is shown and must be able to type back. The currency's
-// own precision is reported beside it because the two disagree: JPY has no minor unit and this module's
-// own header says so, while the writer prints 1,234.56 for it. The reader follows the writer, which is
-// what makes the round trip hold; closing that contradiction is the writer's job, not the parser's.
-const APP_WRITE_PRECISION = 2;
+// The precision a reader may type is the precision the currency has, which is now also the precision
+// formatFiatAmount writes. Those were two different numbers here until this round: a constant 2 for the
+// reader sitting beside JPY's real 0, and the round-trip test passed only because the reader had been
+// made to follow a writer that was wrong. There is no second number to keep in step any more.
 
 // A price is NUMERIC(14,2) in the column and a target is a BIGINT; twelve integer digits is where
 // those two stop agreeing, and it is the same limit the price surfaces already use.
@@ -699,8 +724,7 @@ function readConvention(locale: string, code: SupportedCurrencyCode): CurrencyWr
     suffix: lastDigit < 0 ? '' : wrap(lastDigit + 1, positiveParts.length),
     minus: part(currencyParts, 'minusSign') || '-',
     digitGlyphs,
-    fractionDigits: APP_WRITE_PRECISION,
-    currencyFractionDigits: resolved.maximumFractionDigits ?? 2,
+    fractionDigits: resolved.maximumFractionDigits ?? 2,
   };
 }
 

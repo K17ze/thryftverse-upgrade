@@ -2,7 +2,7 @@ import React from 'react';
 import { createCoOwnPriceAlert } from '../services/marketApi';
 import { haptics } from '../utils/haptics';
 import { useToast } from '../context/ToastContext';
-import { formatFiatAmount } from '../utils/currency';
+import { currencyWriteConvention, formatFiatAmount } from '../utils/currency';
 import { readerLocale } from '../utils/readerLocale';
 import {
   alertDirectionPhrase,
@@ -49,8 +49,12 @@ export function usePriceAlertForm(assetId: string | undefined): UsePriceAlertFor
       show(alertTargetErrorCopy(parsed.reason), 'error');
       return;
     }
-    // The amount the reader wrote, in the minor units of the currency the alert is measured in.
-    const targetMajor = parsed.minorUnits / 100;
+    // The amount the reader wrote, in the minor units of the currency the alert is measured in. The
+    // scale is that currency's, not a divisor typed here: the contract column is pence and the
+    // evaluator compares a GBP mark, and both of those follow from the currency the authoring module
+    // names as the denomination. Only the copy shown to the person needs major units.
+    const targetScale = 10 ** currencyWriteConvention(PRICE_ALERT_DENOMINATION).fractionDigits;
+    const targetMajor = parsed.minorUnits / targetScale;
     setAlertSubmitting(true);
     try {
       await createCoOwnPriceAlert(assetId, alertCondition, parsed.minorUnits);
