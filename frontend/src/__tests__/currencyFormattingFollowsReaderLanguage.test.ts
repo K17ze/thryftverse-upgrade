@@ -16,6 +16,7 @@ import { formatAuctionIze, formatCoOwnIze, formatFiatAmount, formatIzeAmount, gr
 import { readerLocale } from '../utils/readerLocale';
 import { CURRENCIES } from '../constants/currencies';
 import { formatLedgerMoney } from '../components/seller/hubViewModels';
+import { alertDirectionPhrase, alertTargetErrorCopy, isAlertTargetAlreadyMet, parseAlertTargetPrice } from '../components/coown/priceAlertAuthoring';
 
 describe('1ZE amounts group the way the reader reads them', () => {
   it('groups an auction amount under English conventions', () => {
@@ -350,5 +351,150 @@ describe('a chart says the same numbers it draws', () => {
     expect(priceChart.match(/formatFullCount\(Math\.max\(0, tradeCount\)\)/g)!.length).toBe(2);
     expect(priceChart).not.toMatch(/\$\{Math\.max\(0, tradeCount\)\} trades/);
     expect(priceChart).toContain("1ZE last ${groupedNumber(unitPriceGbp)}");
+  });
+});
+
+describe('a price alert is stated, entered and evaluated in one currency', () => {
+  /**
+   * An alert is a promise about a price, so it has the same obligations a balance does.
+   *
+   * coown_price_alerts stores target_price_gbp_minor as pence, and the evaluator compares that integer
+   * against a GBP price mark scaled by 100 - the last settled trade, or COALESCE(appraisal_value_gbp,
+   * unit_price_gbp) when no trade has settled - firing when the mark already satisfies the condition,
+   * inclusive of equality. The authoring surface therefore has to state prices in that currency, keep the
+   * target in that currency's own minor units, name the mark it will be measured against, and disclose
+   * when the target is already satisfied. It used to do none of those: the current price was drawn with
+   * the reader's display symbol on an unconverted GBP number while the row above declared the
+   * denomination as GBP, the input was labelled with that same symbol and the value submitted as pence,
+   * the field text was loosely parsed so a European-formatted £1,234.56 became a £1.23 alert, and a
+   * target the current price already satisfied was created silently and notified unexplained.
+   *
+   * eBay's watch model carries the discipline this surface was missing. The decompiled
+   * com.ebay.mobile.myebay.watching.evo.WatchlistItem holds currentPrice and originalRetailPrice as
+   * typed Price values beside a Discount, an isPriceDrop boolean derived against a comparison basis, and a
+   * hasConvertedPrice flag that says out loud when the price on screen was converted for display;
+   * PRICE_DROP_SINCE_WATCHED_SIGNAL_ID numbers the drop against the price at the moment the item was
+   * watched. A price statement names its basis and its currency, or it is not a statement.
+   */
+  const read = (relative: string) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+  const alertRules = read('../components/coown/priceAlertAuthoring.ts');
+  const alertForm = read('../components/coown/CoOwnPriceAlertForm.tsx');
+  const alertHook = read('../hooks/usePriceAlertForm.ts');
+  const assetDetail = read('../screens/AssetDetailScreen.tsx');
+  // Reading the evaluator is what makes these assertions cross-layer: the frontend and the worker are
+  // checked against each other, not against each other's comments.
+  const evaluator = read('../../../backend/api/src/workers/handlers/coOwnAlertEvaluatorHandler.ts');
+
+  it('a target is kept in the pence the column stores, and refuses what it cannot keep', () => {
+    expect(parseAlertTargetPrice('25')).toEqual({ ok: true, minorUnits: 2500 });
+    expect(parseAlertTargetPrice('25.00')).toEqual({ ok: true, minorUnits: 2500 });
+    expect(parseAlertTargetPrice(' 12.34 ')).toEqual({ ok: true, minorUnits: 1234 });
+    expect(parseAlertTargetPrice('25.5')).toEqual({ ok: true, minorUnits: 2550 });
+    expect(parseAlertTargetPrice('1234.56')).toEqual({ ok: true, minorUnits: 123456 });
+
+    // The rule this replaced stopped reading "1.234,56" - £1,234.56 written the way much of the world
+    // writes it - at the comma, and the handler scaled what survived into pence: 123 of them, an alert
+    // stored at £1.23 for a target the reader wrote as £1,234.56.
+    expect(parseFloat('1.234,56')).toBe(1.234);
+    expect(Math.round(parseFloat('1.234,56') * 100)).toBe(123);
+    expect(parseAlertTargetPrice('1.234,56')).toEqual({ ok: false, reason: 'invalid' });
+    // And it rounded a target that has no place in a two-decimal currency.
+    expect(Math.round(25.001 * 100)).toBe(2500);
+    expect(parseAlertTargetPrice('25.001')).toEqual({ ok: false, reason: 'too-precise' });
+    expect(parseAlertTargetPrice('1e3')).toEqual({ ok: false, reason: 'invalid' });
+    expect(parseAlertTargetPrice('0')).toEqual({ ok: false, reason: 'not-positive' });
+    expect(parseAlertTargetPrice('-5')).toEqual({ ok: false, reason: 'not-positive' });
+    expect(parseAlertTargetPrice('-0.50')).toEqual({ ok: false, reason: 'not-positive' });
+    // The same amount written carefully is still the same amount.
+    expect(parseAlertTargetPrice('+5')).toEqual({ ok: true, minorUnits: 500 });
+    expect(parseAlertTargetPrice('   ')).toEqual({ ok: false, reason: 'empty' });
+  });
+
+  it('the widest target it accepts is the widest price this market can hold', () => {
+    // A price is NUMERIC(14,2); a target is a BIGINT. A larger target is stored happily and can never
+    // be crossed, which is a dead alert the user believes is live. Twelve integer digits is where those
+    // two facts meet.
+    expect(parseAlertTargetPrice('999999999999.99')).toMatchObject({ ok: true });
+    expect(parseAlertTargetPrice('1000000000000.00')).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('a rejected target is answered with what to type instead', () => {
+    expect(alertTargetErrorCopy('too-precise')).toContain('penny');
+    expect(alertTargetErrorCopy('not-positive')).toContain('above zero');
+    expect(alertTargetErrorCopy('invalid')).toMatch(/like 25\.00/);
+  });
+
+  it('the direction the form promises is the direction the confirmation reports', () => {
+    expect(alertDirectionPhrase('above')).toBe('rises above');
+    expect(alertDirectionPhrase('below')).toBe('drops below');
+    expect(alertForm).toContain('alertDirectionPhrase(alertCondition)');
+    expect(alertHook).toContain('alertDirectionPhrase(alertCondition)');
+  });
+
+  it('the price shown is the money module naming the denomination, not a symbol pasted on a number', () => {
+    const shown = formatFiatAmount(48, 'GBP');
+    expect(shown).toBe('£48.00');
+    // What a reader browsing in USD used to be shown: the display symbol, an unconverted GBP amount.
+    expect(shown).not.toBe(`${CURRENCIES.USD.symbol}48.00`);
+  });
+
+  it('the alert sheet states prices in the denomination it declares', () => {
+    expect(alertForm).toContain('formatFiatAmount(currentPriceGbp, denominationCode)');
+    expect(alertForm).not.toContain('currencySymbol');
+    expect(alertForm).not.toContain('useFormattedPrice');
+    expect(alertForm).not.toMatch(/currentPriceGbp\.toFixed\(/);
+    // The field names the currency the target is stored in, not the one the reader browses in,
+    // and the spoken label says the same thing the drawn one does.
+    expect(alertForm).toContain('Target price ({denominationCode})');
+    expect(alertForm).toContain('accessibilityLabel={`Target price in ${denominationCode}`}');
+    // An unsupported code still has to render a real currency rather than an undefined symbol.
+    expect(alertForm).toContain("denomination in CURRENCIES ? denomination : 'GBP'");
+  });
+
+  it('the form and the submit handler share one rule about what a target is', () => {
+    expect(alertForm).toContain("from './priceAlertAuthoring'");
+    expect(alertHook).toContain("from '../components/coown/priceAlertAuthoring'");
+    // Neither side keeps a private second opinion about what a valid target is.
+    expect(alertForm).not.toContain('TARGET_PATTERN');
+    expect(alertHook).not.toContain('TARGET_PATTERN');
+    expect(alertHook).toContain('parsed.minorUnits');
+    expect(alertHook).not.toMatch(/parseFloat/);
+    expect(alertHook).not.toMatch(/£\$\{/);
+    expect(alertHook).not.toMatch(/priceNum/);
+    expect(alertHook).toContain("formatFiatAmount(targetGbp, 'GBP')");
+    // The CTA cannot submit a target the shared rule has already refused.
+    expect(alertForm).toContain('disabled={alertSubmitting || !targetParse.ok}');
+  });
+
+  it('a target the current mark already satisfies is recognised as one, inclusive of equality', () => {
+    expect(isAlertTargetAlreadyMet('above', 4800, 48)).toBe(true);
+    expect(isAlertTargetAlreadyMet('above', 4800, 47.99)).toBe(false);
+    expect(isAlertTargetAlreadyMet('below', 4800, 48)).toBe(true);
+    expect(isAlertTargetAlreadyMet('below', 4800, 48.01)).toBe(false);
+    // A mark that is not a number is not evidence about the future.
+    expect(isAlertTargetAlreadyMet('above', 4800, Number.NaN)).toBe(false);
+  });
+
+  it('a target the current price already satisfies is disclosed before it is created', () => {
+    expect(alertForm).toContain('isAlertTargetAlreadyMet(alertCondition, targetParse.minorUnits, currentPriceGbp)');
+    expect(alertForm).toContain('already meets this target');
+    // The shared guard follows the evaluator, which is inclusive of equality: the first pass whose mark
+    // satisfies the condition is the pass that notifies.
+    expect(alertRules).toContain('currentMinor >= targetMinorUnits');
+    expect(alertRules).toContain('currentMinor <= targetMinorUnits');
+    expect(evaluator).toContain("alert.condition === 'above'");
+    expect(evaluator).toContain('currentMinor >= targetMinor');
+    expect(evaluator).toContain('currentMinor <= targetMinor');
+  });
+
+  it('the mark an alert is measured against is named, and the screen shows the same one', () => {
+    expect(evaluator).toContain('COALESCE(appraisal_value_gbp, unit_price_gbp)');
+    expect(evaluator).toContain("settlement_status = 'settled'");
+    expect(alertForm).toContain('Last settled trade');
+    expect(alertForm).toContain('last settled trade, or the asset’s reference value');
+    const handedToForm = assetDetail.match(/alertCurrentPriceGbp=\{[\s\S]{0,900}?\}/);
+    expect(handedToForm).not.toBeNull();
+    expect(handedToForm![0]).toContain('asset.appraisalValueGbp');
+    expect(handedToForm![0]).toContain('asset.unitPriceGbp');
   });
 });

@@ -2,8 +2,13 @@ import React from 'react';
 import { createCoOwnPriceAlert } from '../services/marketApi';
 import { haptics } from '../utils/haptics';
 import { useToast } from '../context/ToastContext';
-
-export type PriceAlertCondition = 'above' | 'below';
+import { formatFiatAmount } from '../utils/currency';
+import {
+  alertDirectionPhrase,
+  alertTargetErrorCopy,
+  parseAlertTargetPrice,
+  type PriceAlertCondition,
+} from '../components/coown/priceAlertAuthoring';
 
 export interface UsePriceAlertFormResult {
   priceAlertVisible: boolean;
@@ -22,6 +27,9 @@ export interface UsePriceAlertFormResult {
  * Owns the price-alert creation form state for the Co-Own asset detail
  * surface. Encapsulates visibility, target price, condition, submitting
  * flag, and the submit handler that calls the market API.
+ *
+ * What counts as a valid target lives in priceAlertAuthoring.ts, shared with the form, so the
+ * live feedback under the field and this submit handler cannot drift into two different rules.
  */
 export function usePriceAlertForm(assetId: string | undefined): UsePriceAlertFormResult {
   const { show } = useToast();
@@ -32,17 +40,23 @@ export function usePriceAlertForm(assetId: string | undefined): UsePriceAlertFor
 
   const handleSubmit = React.useCallback(async () => {
     if (!assetId) return;
-    const priceNum = parseFloat(alertTargetPrice);
-    if (!priceNum || priceNum <= 0) {
-      show('Enter a valid target price', 'error');
+    const parsed = parseAlertTargetPrice(alertTargetPrice);
+    if (!parsed.ok) {
+      show(alertTargetErrorCopy(parsed.reason), 'error');
       return;
     }
-    const priceMinor = Math.round(priceNum * 100);
+    // The amount the reader wrote, in the pence the column stores it in.
+    const targetGbp = parsed.minorUnits / 100;
     setAlertSubmitting(true);
     try {
-      await createCoOwnPriceAlert(assetId, alertCondition, priceMinor);
+      await createCoOwnPriceAlert(assetId, alertCondition, parsed.minorUnits);
       haptics.success();
-      show(`Price alert set: ${alertCondition} £${priceNum.toFixed(2)}`, 'success');
+      // The confirmation states the same number, in the same currency, the alert is stored and
+      // evaluated in - grouped by the money module rather than a symbol pasted onto two decimals.
+      show(
+        `Price alert set: the price ${alertDirectionPhrase(alertCondition)} ${formatFiatAmount(targetGbp, 'GBP')}`,
+        'success',
+      );
       setPriceAlertVisible(false);
       setAlertTargetPrice('');
     } catch (err) {

@@ -1324,7 +1324,15 @@ export default function AssetDetailScreen() {
             ? asset.marketSnapshot.lastExecutionPriceGbp
             : asset.lastTradePriceGbp != null
               ? asset.lastTradePriceGbp
-              : asset.unitPriceGbp
+              // The mark the evaluator will actually use when no trade has settled is
+              // COALESCE(appraisal_value_gbp, unit_price_gbp) (coOwnAlertEvaluatorHandler.ts:160),
+              // the same precedence the portfolio projection calls "reference"
+              // (coOwnPortfolioProjection.ts:178). Showing the offering price here while the
+              // alert compares against the reference value would put a different number in
+              // front of the user than the one their alert is measured against.
+              : asset.appraisalValueGbp != null
+                ? asset.appraisalValueGbp
+                : asset.unitPriceGbp
         }
         yourUnits={yourUnits}
         totalUnits={totalUnits}

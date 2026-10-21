@@ -7,13 +7,31 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { haptics } from '../../utils/haptics';
 import { AppButton } from '../ui/AppButton';
-import { useFormattedPrice } from '../../hooks/useFormattedPrice';
-import type { PriceAlertCondition } from '../../hooks/usePriceAlertForm';
+import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
+import { formatFiatAmount } from '../../utils/currency';
+import {
+  alertDirectionPhrase,
+  alertTargetErrorCopy,
+  isAlertTargetAlreadyMet,
+  parseAlertTargetPrice,
+  type PriceAlertCondition,
+} from './priceAlertAuthoring';
 
 /**
  * Price alert creation modal — flagship treatment with semantic condition
  * colours. Extracted verbatim from AssetDetailScreen; behaviour, props,
  * and styles are unchanged.
+ *
+ * Everything this sheet states about price is stated in the asset's denomination. An alert
+ * is authored, stored and evaluated in that currency: the target goes to
+ * `coown_price_alerts.target_price_gbp_minor` as pence (routes/coOwn.ts:819 requires a
+ * positive integer, 106_user_settings_privacy.sql:56 stores it) and the evaluator compares it
+ * against a GBP price mark scaled by 100 (coOwnAlertEvaluatorHandler.ts:170). The reader's
+ * display currency is not part of that contract. Before this change the sheet showed the
+ * current price as the display currency’s symbol pasted onto an unconverted GBP number, and
+ * labelled the input with that same symbol — a reader browsing in USD saw a dollar figure for
+ * a price that is forty-eight pounds, then typed a pound amount into a field labelled in
+ * dollars, while the row directly above it declared "Denomination GBP".
  */
 export interface CoOwnPriceAlertFormProps {
   visible: boolean;
@@ -46,7 +64,26 @@ export function CoOwnPriceAlertForm({
   currentPriceGbp = null,
 }: CoOwnPriceAlertFormProps) {
   const { colors } = useAppTheme();
-  const { currencySymbol } = useFormattedPrice();
+
+  // The denomination the caller declares is the currency the alert is denominated in.
+  // Guard it: this prop arrives from a screen, and an unsupported code must not render
+  // `undefined` where a currency symbol belongs.
+  const denominationCode = (denomination in CURRENCIES ? denomination : 'GBP') as SupportedCurrencyCode;
+  const currentPriceText = currentPriceGbp != null
+    ? formatFiatAmount(currentPriceGbp, denominationCode)
+    : '—';
+  const targetParse = parseAlertTargetPrice(alertTargetPrice);
+  const targetErrorText = !targetParse.ok && alertTargetPrice.trim().length > 0
+    ? alertTargetErrorCopy(targetParse.reason)
+    : null;
+  // Whether this target is already satisfied lives in the same rule the confirmation and the
+  // evaluator follow: the first pass whose mark satisfies the condition is the one that notifies,
+  // inclusive of equality. A target that is already met is not a mistake - it is an alert that will
+  // notify almost immediately - so the sheet says so before the alert is created, rather than
+  // letting the first notification arrive unexplained.
+  const targetAlreadyMet = targetParse.ok && currentPriceGbp != null
+    ? isAlertTargetAlreadyMet(alertCondition, targetParse.minorUnits, currentPriceGbp)
+    : false;
 
   return (
     <Modal
@@ -66,29 +103,36 @@ export function CoOwnPriceAlertForm({
             <View style={priceAlertStyles.headerText}>
               <Text style={[priceAlertStyles.sheetTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>Create price alert</Text>
               <Text style={[priceAlertStyles.sheetSubtitle, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.4}>
-                Get notified when the price {alertCondition === 'above' ? 'rises above' : 'drops below'} your target.
+                Get notified when the price {alertDirectionPhrase(alertCondition)} your target.
               </Text>
             </View>
           </View>
 
-          {/* U52: Price semantics — denomination, trigger basis, current observed price */}
+          {/* U52: Price semantics — denomination, trigger basis, current observed price.
+              The basis is not a choice the user makes: the evaluator takes the last settled
+              trade for the asset and only falls back to the reference value when no trade has
+              settled, and it prefers an appraisal over the offering price there (:138-165).
+              The copy describes that rule instead of naming one half of it as a setting. */}
           <View style={[priceAlertStyles.priceContext, { borderColor: colors.borderSubtle }]}>
             <View style={priceAlertStyles.priceContextRow}>
               <Text style={[priceAlertStyles.priceContextLabel, { color: colors.textMuted }]}>Denomination</Text>
-              <Text style={[priceAlertStyles.priceContextValue, { color: colors.textPrimary }]}>{denomination}</Text>
+              <Text style={[priceAlertStyles.priceContextValue, { color: colors.textPrimary }]}>{denominationCode}</Text>
             </View>
             <View style={priceAlertStyles.priceContextRow}>
               <Text style={[priceAlertStyles.priceContextLabel, { color: colors.textMuted }]}>Trigger basis</Text>
               <Text style={[priceAlertStyles.priceContextValue, { color: colors.textPrimary }]}>
-                {triggerBasis === 'last_trade' ? 'Last trade price' : 'Reference price'}
+                {triggerBasis === 'last_trade' ? 'Last settled trade' : 'Reference value'}
               </Text>
             </View>
             <View style={priceAlertStyles.priceContextRow}>
               <Text style={[priceAlertStyles.priceContextLabel, { color: colors.textMuted }]}>Current price</Text>
               <Text style={[priceAlertStyles.priceContextValue, { color: colors.textPrimary }]}>
-                {currentPriceGbp != null ? `${currencySymbol}${currentPriceGbp.toFixed(2)}` : '—'}
+                {currentPriceText}
               </Text>
             </View>
+            <Text style={[priceAlertStyles.priceContextNote, { color: colors.textMuted }]}>
+              Alerts are compared against the last settled trade, or the asset’s reference value while none has settled.
+            </Text>
           </View>
 
           {/* Condition selector — semantic colours */}
@@ -126,17 +170,35 @@ export function CoOwnPriceAlertForm({
             })}
           </View>
 
-          {/* Price input */}
-          <Text style={[priceAlertStyles.inputLabel, { color: colors.textSecondary }]}>Target price ({currencySymbol})</Text>
-          <TextInput
-            style={[priceAlertStyles.input, { backgroundColor: colors.background, borderColor: colors.border, color: colors.textPrimary }]}
-            value={alertTargetPrice}
-            onChangeText={onAlertTargetPriceChange}
-            placeholder="e.g. 25.00"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="decimal-pad"
-            accessibilityLabel="Target price"
-          />
+          {/* Price input — labelled in the currency the alert is actually stored and
+              evaluated in, with the reason a target was rejected shown where it was typed
+              rather than after a submit that cannot use it. The label and the spoken label
+              say the same thing: the drawn symbol on the value row above is the same
+              currency, stated once. */}
+          <Text style={[priceAlertStyles.inputLabel, { color: colors.textSecondary }]}>
+            Target price ({denominationCode})
+          </Text>
+          <View style={priceAlertStyles.inputBlock}>
+            <TextInput
+              style={[priceAlertStyles.input, { backgroundColor: colors.background, borderColor: targetErrorText != null ? colors.dangerBorder : colors.border, color: colors.textPrimary }]}
+              value={alertTargetPrice}
+              onChangeText={onAlertTargetPriceChange}
+              placeholder="e.g. 25.00"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="decimal-pad"
+              accessibilityLabel={`Target price in ${denominationCode}`}
+            />
+            {targetErrorText != null && (
+              <Text style={[priceAlertStyles.fieldHint, { color: colors.dangerText }]}>
+                {targetErrorText}
+              </Text>
+            )}
+            {targetAlreadyMet && (
+              <Text style={[priceAlertStyles.fieldHint, { color: colors.textSecondary }]}>
+                The current price already meets this target, so the alert will notify on its next evaluation run.
+              </Text>
+            )}
+          </View>
 
           <View style={priceAlertStyles.actions}>
             <AppButton
@@ -151,7 +213,7 @@ export function CoOwnPriceAlertForm({
               onPress={() => { haptics.tap(); onSubmit(); }}
               variant="primary"
               size="md"
-              disabled={alertSubmitting || !alertTargetPrice}
+              disabled={alertSubmitting || !targetParse.ok}
               style={{ flex: 1 }}
             />
           </View>
@@ -208,6 +270,14 @@ const priceAlertStyles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     letterSpacing: TypographyV2.meta.letterSpacing,
   },
+  // Basis rule — the precedence the evaluator actually applies, spelled out once.
+  priceContextNote: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.regular,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    marginTop: Space.xs,
+  },
   priceContextValue: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
@@ -257,6 +327,12 @@ const priceAlertStyles = StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
     marginBottom: Space.xs,
   },
+  // Input block carries the spacing, so a rejection reason or a caution sits directly
+  // under the field it describes instead of after the field's own margin.
+  inputBlock: {
+    marginBottom: Space.lg,
+    gap: Space.xs,
+  },
   // Price input — tabular-nums for stable numeric entry.
   input: {
     borderWidth: Stroke.standard,
@@ -267,8 +343,14 @@ const priceAlertStyles = StyleSheet.create({
     lineHeight: TypographyV2.body.lineHeight,
     fontFamily: FontFamily.regular,
     letterSpacing: TypographyV2.body.letterSpacing,
-    marginBottom: Space.lg,
     fontVariant: ['tabular-nums'] as ['tabular-nums'],
+  },
+  // Field feedback — same voice as the labels, one line, directly under the field.
+  fieldHint: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.regular,
+    letterSpacing: TypographyV2.meta.letterSpacing,
   },
   actions: {
     flexDirection: 'row',
