@@ -51,6 +51,7 @@ import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { formatShortDate } from '../../utils/dateFormat';
+import { haptics } from '../../utils/haptics';
 import {
   buyerReturnAction,
   getReturnCaseStatusLabel,
@@ -290,7 +291,13 @@ export function ReturnCaseLedgerRow({
         </Text>
         {actionControl ? (
           <Pressable
-            onPress={() => onActOnCase?.(item)}
+            onPress={() => {
+              // The haptic belongs with the control that was pressed, not with the
+              // screen that receives the callback: the same control is mounted by
+              // two surfaces, and each was answering the press differently.
+              haptics.tap();
+              onActOnCase?.(item);
+            }}
             accessibilityRole="button"
             accessibilityLabel={actionControl.accessibleLabel}
             accessibilityHint="Opens the actions available on this return"

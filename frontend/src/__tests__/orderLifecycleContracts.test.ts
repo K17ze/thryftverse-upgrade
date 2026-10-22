@@ -25,7 +25,7 @@ import {
   filterSupportTopics,
   SUPPORT_TOPIC_RULES,
 } from '../utils/supportTopics';
-import { buyerReturnAction } from '../utils/returnCase';
+import { buyerReturnAction, sellerReturnAction } from '../utils/returnCase';
 import type { ReturnCaseStatus } from '../services/returnsApi';
 
 const base: OrderCapabilityContext = {
@@ -311,5 +311,91 @@ describe('the returns ledger offers only the moves the reader actually has', () 
     for (const status of NOT_THEIRS) {
       expect(buyerReturnAction(status)).toBeNull();
     }
+  });
+});
+
+// ── A seller is told about an obligation only where they can discharge it ─────
+
+describe('the seller’s return queue states only obligations the seller can meet', () => {
+  const ALL_STATUSES: readonly ReturnCaseStatus[] = [
+    'requested',
+    'evidence_review',
+    'approved',
+    'rejected',
+    'reverse_shipped',
+    'received',
+    'inspected',
+    'remedy_proposed',
+    'remedy_accepted',
+    'appealed',
+    'refund_confirmed',
+    'closed',
+  ];
+
+  /**
+   * The six states in which the case's next move is the seller's: answer the
+   * request, supply the carrier and tracking for a label they issued, confirm the
+   * parcel arrived, record the inspection, propose the remedy. Mirrors the role
+   * gates in backend src/routes/returns.ts and the controls ReturnCaseActions
+   * renders for role 'seller'.
+   */
+  const SELLER_OWNED: readonly ReturnCaseStatus[] = [
+    'requested',
+    'evidence_review',
+    'approved',
+    'reverse_shipped',
+    'received',
+    'inspected',
+  ];
+
+  it('names the move for every case whose next step is the seller’s', () => {
+    for (const status of SELLER_OWNED) {
+      const action = sellerReturnAction(status);
+      expect(action).not.toBeNull();
+      expect(action?.label.trim() ?? '').not.toBe('');
+    }
+  });
+
+  it('offers nothing where the next step is the buyer’s, Thryft’s, or an agreed refund', () => {
+    for (const status of ALL_STATUSES) {
+      if (SELLER_OWNED.includes(status)) continue;
+      expect(sellerReturnAction(status)).toBeNull();
+    }
+  });
+
+  it('a row states an obligation exactly where the case permits a move', () => {
+    // The line and the control come from different functions and are read by the
+    // same row. Held together here: "Respond to return by Friday" above a row with
+    // no move behind it is the same lie as a control that leads nowhere.
+    const fmt = (iso: string) => iso.slice(0, 10);
+    const now = Date.parse('2026-01-01T00:00:00.000Z');
+    for (const status of ALL_STATUSES) {
+      const line = returnCaseActionLine({
+        role: 'seller',
+        awaiting: 'seller',
+        status,
+        respondBy: '2026-01-02T00:00:00.000Z',
+        now,
+        formatDate: fmt,
+      });
+      expect(line === null).toBe(sellerReturnAction(status) === null);
+    }
+  });
+
+  it('an accepted refund is not something the seller is holding up', () => {
+    // The server classifies 'remedy_accepted' as waiting on the seller because the
+    // money has not moved. Executing it requires operator or admin authority
+    // (routes/refunds.ts:712), so the seller has no move to make and must not be
+    // told they have one. The row still states the case's actual state.
+    const line = returnCaseActionLine({
+      role: 'seller',
+      awaiting: 'seller',
+      status: 'remedy_accepted',
+      respondBy: '2026-01-02T00:00:00.000Z',
+      now: Date.parse('2026-01-01T00:00:00.000Z'),
+      formatDate: (iso: string) => iso.slice(0, 10),
+    });
+    expect(line).toBeNull();
+    expect(sellerReturnAction('remedy_accepted')).toBeNull();
   });
 });

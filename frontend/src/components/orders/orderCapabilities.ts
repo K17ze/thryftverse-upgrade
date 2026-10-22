@@ -6,6 +6,8 @@ export type OrderClassification =
   | 'unknown';
 
 import type { ThemeColors } from '../../theme/ThemeContext';
+import { sellerReturnAction } from '../../utils/returnCase';
+import type { ReturnCaseStatus } from '../../services/returnsApi';
 
 export type OrderRole = 'buyer' | 'seller';
 
@@ -97,6 +99,15 @@ export function needsAction(
  * reason to answer now; the buyer is told the decision is theirs. A case
  * waiting on the other party says nothing here: "Resolution in progress"
  * already covers it, and the viewer has nothing to do.
+ *
+ * The seller's line is additionally gated by `sellerReturnAction`, the client
+ * mirror of the moves this case actually permits them. The server's
+ * `returnCaseAwaitingPartySql` counts 'remedy_accepted' as waiting on the seller,
+ * and that is true in the sense that the money has not moved - but executing the
+ * refund requires operator or admin authority (routes/refunds.ts:712), so there is
+ * nothing the seller can be told to do about it. A row that says "Return waiting
+ * on you" in a state where the reader has no move is a row blaming them for
+ * someone else's step, and the row already states the case's actual state.
  */
 export function returnCaseActionLine(input: {
   role: OrderRole;
@@ -109,6 +120,9 @@ export function returnCaseActionLine(input: {
   if (!input.awaiting || input.awaiting !== input.role) return null;
   if (input.role === 'buyer') {
     return { text: 'Return offer — accept or decline', overdue: false };
+  }
+  if (typeof input.status !== 'string' || !sellerReturnAction(input.status as ReturnCaseStatus)) {
+    return null;
   }
   const verb = input.status === 'requested' || input.status === 'evidence_review'
     ? 'Respond to return'

@@ -31,9 +31,21 @@
  * Nothing here computes a response window. `stepInEligibleAt` is the returns
  * module's own value (routes/returns.ts:191-199) carried through untouched,
  * read via getStepInState exactly as OrderDetailScreen reads it — the hub and
- * the order page cannot disagree about a deadline. A row opens the order the
- * case was raised against, because that is where the seller's answer is given:
- * respond, confirm receipt, record inspection, propose a remedy.
+ * the order page cannot disagree about a deadline.
+ *
+ * A row opens the order the case was raised against, and it also carries the one
+ * move this case legally allows the seller, named by `sellerReturnAction` — the
+ * client mirror of the server's role gates, the same gate the case's own action
+ * surface renders its controls from. A queue that says "Answer by Thursday" and
+ * then only navigates is a queue that makes the seller go and find the control;
+ * answering the queue from the queue is what a seller triaging six claims needs.
+ * The answer is given by the host, which mounts the order page's action surface,
+ * so nothing here decides what a transition costs or how it is worded.
+ *
+ * A case whose next move belongs to the buyer (an offer waiting on them), to
+ * Thryft (an appeal), or to the refund already on its way offers no control at
+ * all, and the row says what the case is instead. Offering a control in those
+ * states would tell a seller they are holding something up when they are not.
  *
  * `cases === null` renders nothing. Null means the hub could not read this
  * source, and the hub renders nothing for a thing it cannot evidence — the
@@ -42,11 +54,12 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control } from '../../theme/designTokens';
+import { Space, Radius, FontFamily, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
+import { haptics } from '../../utils/haptics';
 import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
@@ -54,6 +67,7 @@ import { formatDeadlineDateTime } from '../../utils/dateFormat';
 import {
   getStepInState,
   RETURN_CASE_STATUS_LABELS,
+  sellerReturnAction,
 } from '../../utils/returnCase';
 import type { SellerHubOpenReturnCase } from '../../services/sellerHubApi';
 
@@ -72,6 +86,13 @@ export interface SellerReturnCasesModuleProps {
   windowsClosedWhileAway: number | null;
   formatMoney: (amountGbp: number) => string;
   onOpenOrder: (orderId: string) => void;
+  /**
+   * Opens the actions this case legally allows the seller, on this case. Optional
+   * by design: a host that cannot answer a return renders the row as navigation,
+   * which is exactly what it was. The control is never offered when there is
+   * nothing behind it.
+   */
+  onActOnCase?: (item: SellerHubOpenReturnCase) => void;
 }
 
 type WindowLine = { text: string; emphasis: 'waiting' | 'lapsed' } | null;
@@ -80,16 +101,24 @@ type WindowLine = { text: string; emphasis: 'waiting' | 'lapsed' } | null;
  * The seller's remaining time, derived only from the server's window value.
  * No line is shown when the server gives no window: an absent deadline is not
  * a deadline of some default length.
+ *
+ * `canAnswer` says whether this case permits the seller a move at all. "Answer by
+ * Thursday" is a sentence about something the reader can do, so it is only said
+ * when there is something to do; a case whose next step is the platform executing
+ * a refund it has already agreed has a window and no obligation on the seller, and
+ * the row states the case instead. The lapsed line stays in both cases: "Buyer can
+ * escalate" is a fact about the other party's right, not a task this reader owes.
  */
 function describeWindow(
   item: SellerHubOpenReturnCase,
   now: Date,
+  canAnswer: boolean,
 ): WindowLine {
   const { state, eligibleAt } = getStepInState(
     { status: item.status, stepInEligibleAt: item.stepInEligibleAt },
     now,
   );
-  if (state === 'pending' && eligibleAt) {
+  if (state === 'pending' && eligibleAt && canAnswer) {
     return { text: `Answer by ${formatDeadlineDateTime(eligibleAt)}`, emphasis: 'waiting' };
   }
   if (state === 'eligible') {
@@ -115,6 +144,7 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
   windowsClosedWhileAway,
   formatMoney,
   onOpenOrder,
+  onActOnCase,
 }) => {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -141,7 +171,12 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
 
       <View style={styles.list}>
         {cases.map((item) => {
-          const window = describeWindow(item, now);
+          // Whether this case permits the seller a move at all. Two things follow
+          // from that one answer: whether the row states a deadline the seller owes,
+          // and whether it offers a control. Asked of the same gate the case's own
+          // action surface uses, so a row cannot promise a step the case refuses.
+          const canAnswer = sellerReturnAction(item.status) !== null;
+          const window = describeWindow(item, now, canAnswer);
           const lapsed = window?.emphasis === 'lapsed';
           // A null requested amount means the buyer asked for the paid total —
           // which is what orderTotalGbp is. The figure shown is therefore the
@@ -149,6 +184,9 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
           const claimableGbp = item.requestedAmountGbp ?? item.orderTotalGbp;
           const claimText = formatMoney(claimableGbp);
           const status = statusLine(item);
+          // The control only where the move exists and the host can take it. Without
+          // a host that can act the row is navigation, as it has always been.
+          const legalAction = canAnswer && onActOnCase ? sellerReturnAction(item.status) : null;
 
           return (
             <AnimatedPressable
@@ -186,6 +224,30 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
                 <Text style={styles.status} numberOfLines={1}>
                   {status}
                 </Text>
+                {legalAction ? (
+                  <Pressable
+                    onPress={() => {
+                      // The haptic belongs with the control that was pressed, not
+                      // with the screen receiving the callback: the buyer's ledger
+                      // mounts the same kind of control, and the two must answer a
+                      // press the same way.
+                      haptics.tap();
+                      onActOnCase?.(item);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${legalAction.label} on this return`}
+                    accessibilityHint="Opens the actions available on this return"
+                    hitSlop={HitSlop.around(12)}
+                    style={({ pressed }) => [
+                      styles.actionControl,
+                      pressed && styles.actionControlPressed,
+                    ]}
+                  >
+                    <Text style={styles.actionText} numberOfLines={1}>
+                      {legalAction.label}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
 
               <View style={styles.facts}>
@@ -283,6 +345,23 @@ function createStyles(colors: ThemeColors) {
       fontFamily: FontFamily.regular,
       letterSpacing: TypographyV2.meta.letterSpacing,
       color: colors.textMuted,
+    },
+    // The row's own action. The emphasis is the weight and the accent colour, not
+    // a box or a bigger type step: the row's rhythm is untouched, and the hit area
+    // comes from hit slop rather than from visible padding (§4, §13).
+    actionControl: {
+      alignSelf: 'flex-start',
+      paddingVertical: Space.xxs,
+    },
+    actionControlPressed: {
+      opacity: 0.6,
+    },
+    actionText: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight,
+      fontFamily: FontFamily.semibold,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      color: colors.brand,
     },
     facts: {
       alignItems: 'flex-end',

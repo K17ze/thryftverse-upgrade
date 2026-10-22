@@ -228,6 +228,34 @@ const BUYER_RETURN_ACTIONS: ReadonlyMap<ReturnCaseStatus, string> = new Map([
 ]);
 
 /**
+ * The statuses in which a return is waiting on the **seller**, and the words that
+ * name the move they owe. Same construction as BUYER_RETURN_ACTIONS, same source
+ * of truth: the server's transition table and the role gates in
+ * backend src/routes/returns.ts, and the controls ReturnCaseActions renders for
+ * `role: 'seller'` — approve or decline a request, supply the carrier and tracking
+ * for a label they issued, confirm the parcel arrived, record the inspection,
+ * propose the remedy.
+ *
+ * Deliberately absent: 'remedy_proposed' — an offer is the buyer's to answer, and
+ * a seller who answers it again would contradict the state they are waiting on;
+ * 'remedy_accepted' and 'refund_confirmed' — the refund is executed by the
+ * platform (confirmReturnCaseRefund records that transition as 'operator'), so a
+ * seller has nothing to do and no right to claim a control; 'appealed' — the
+ * decision is Thryft's; 'closed' — finished.
+ *
+ * A queue that offered a control in any of those states would be a queue telling a
+ * seller they are holding something up when they are not.
+ */
+const SELLER_RETURN_ACTIONS: ReadonlyMap<ReturnCaseStatus, string> = new Map([
+  ['requested', 'Approve or decline this request'],
+  ['evidence_review', 'Approve or decline this request'],
+  ['approved', 'Add return tracking'],
+  ['reverse_shipped', 'Confirm the item arrived'],
+  ['received', 'Record the inspection'],
+  ['inspected', 'Propose a remedy'],
+]);
+
+/**
  * The action a buyer is allowed to take on a case at this status, or null when
  * the case is not theirs to move. `label` is what a control in front of that
  * action should say — short, and only ever what the surface behind it can do.
@@ -236,5 +264,18 @@ export function buyerReturnAction(
   status: ReturnCaseStatus,
 ): { label: string } | null {
   const label = BUYER_RETURN_ACTIONS.get(status);
+  return label ? { label } : null;
+}
+
+/**
+ * The action a seller is allowed to take on a case at this status, or null when
+ * the case is not theirs to move. Same contract as buyerReturnAction, and the
+ * same rule about `label`: it may only ever say what the surface behind it can
+ * actually do.
+ */
+export function sellerReturnAction(
+  status: ReturnCaseStatus,
+): { label: string } | null {
+  const label = SELLER_RETURN_ACTIONS.get(status);
   return label ? { label } : null;
 }

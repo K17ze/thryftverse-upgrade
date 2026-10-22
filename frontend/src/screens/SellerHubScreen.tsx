@@ -28,6 +28,10 @@ import { SellerHubDock } from '../components/seller/SellerHubDock';
 import { SellerHubGate } from '../components/seller/SellerHubGate';
 import { SellerHubNotices } from '../components/seller/SellerHubNotices';
 import { useSellerHubTaskNavigation } from '../components/seller/useSellerHubTaskNavigation';
+import { getReturnCaseById } from '../services/returnsApi';
+import type { SellerHubOpenReturnCase } from '../services/sellerHubApi';
+import { ReturnCaseActionSheet } from '../components/returns/ReturnCaseActionSheet';
+import { useReturnCaseActionSheet } from '../hooks/useReturnCaseActionSheet';
 import {
   formatLedgerMoney,
   toOrderPreviews,
@@ -143,6 +147,36 @@ export default function SellerHubScreen() {
   // auction market itself (everyone's lots) lives on AuctionHome.
   const handleOpenAuctions = () => { navigation.navigate('SellerAuctionCentre'); };
 
+  // ── Answering a return from the queue ──────────────────────────────────────
+  // A row in the return module names the move this case legally permits the seller
+  // and opens it here, instead of sending the seller to each order to find the
+  // control. The state of that sheet — which case was chosen, what the case's own
+  // read says about it, what the server said back — belongs to
+  // useReturnCaseActionSheet, which the buyer's returns ledger drives for the same
+  // surface. This screen supplies only where a case comes from and what to re-read
+  // when the server accepts a move.
+  const loadAllRef = useRef(loadAll);
+  loadAllRef.current = loadAll;
+
+  const caseSheet = useReturnCaseActionSheet<SellerHubOpenReturnCase>({
+    caseIdOf: (item) => item.returnCaseId,
+    // The case is read by its own id, not taken from the row: the queue is a
+    // projection built for triage, and the action surface needs the case itself —
+    // the basis, the evidence on it, the remedy already offered, the history. It is
+    // also the read that says whether this case is still here.
+    loadCase: async (returnCaseId) => {
+      const read = await getReturnCaseById(returnCaseId);
+      return read?.returnCase ?? null;
+    },
+    caseGoneMessage: 'This return is no longer on your account.',
+    // An accepted transition changes the queue this screen is showing: the task
+    // count, the order the windows close in, whether this row is still open.
+    // loadAll is epoch-guarded and silent, so the hub re-derives without a flash.
+    onAccepted: () => {
+      void loadAllRef.current();
+    },
+  });
+
   // Full-surface fallback before the overview exists: skeleton → error →
   // empty. Once data is in, failures degrade per-rail, never the screen.
   if (isLoading || (loadError && !overview) || !overview) {
@@ -207,19 +241,7 @@ export default function SellerHubScreen() {
           />
         )}
 
-        {/* The money — the one dominant element: payout hero number, a
-            hairline row of sub-metrics (escrow / next payout / listed
-            value), then the net-sales + traffic sparkline beat. One
-            financial block, flat canvas, no card chrome. */}
-        <SellerExecutiveHero
-          money={money}
-          listedValueGbp={inventory.listedValueGbp}
-          formatMoney={formatLedgerMoney}
-          onOpenWallet={handleOpenWallet}
-        />
-
-        {/* The work — the to-do engine leads, eBay-style: orders to
-            dispatch (media rail with ship-by chips) then the flat task
+        {/* The work leads: orders to dispatch with readable deadlines, then the flat task
             queue (offers, listing issues, payout holds, imports). The
             first viewport answers "what needs me today". Failed fetch →
             inline retry. */}
@@ -254,6 +276,18 @@ export default function SellerHubScreen() {
           windowsClosedWhileAway={away?.returnWindowsClosedWhileAway ?? null}
           formatMoney={formatLedgerMoney}
           onOpenOrder={handleOpenOrder}
+          onActOnCase={caseSheet.open}
+        />
+
+        {/* Financial summary follows the immediate work: payout figure, a
+            hairline row of sub-metrics (escrow / next payout / listed
+            value), then the net-sales + traffic sparkline beat. One
+            financial block, flat canvas, no card chrome. */}
+        <SellerExecutiveHero
+          money={money}
+          listedValueGbp={inventory.listedValueGbp}
+          formatMoney={formatLedgerMoney}
+          onOpenWallet={handleOpenWallet}
         />
 
         {/* Sales summary + traffic — the "how business is moving" beat
@@ -338,8 +372,24 @@ export default function SellerHubScreen() {
 
       </ScrollView>
 
-      {/* Sticky bottom dock: primary action pinned outside the scroll. */}
+        {/* Listing action occupies its own layout space below the scroll. */}
       <SellerHubDock onListNewPiece={() => navigation.navigate('Sell')} />
+
+      {/* The case the queue named, answered where it was named. The same sheet the
+          buyer's returns ledger opens from the same kind of row: the case named in
+          the words the seller just pressed, its state as the case read states it,
+          then the order page's own controls, dispatched by the same hook. This
+          screen adds no action wording of its own and no state the server did not
+          return. */}
+      {caseSheet.item ? (
+        <ReturnCaseActionSheet
+          onDismiss={caseSheet.close}
+          title={caseSheet.item.title}
+          role="seller"
+          state={caseSheet}
+          formatPrice={(amountGbp) => formatLedgerMoney(amountGbp)}
+        />
+      ) : null}
     </FlagshipScreen>
   );
 }

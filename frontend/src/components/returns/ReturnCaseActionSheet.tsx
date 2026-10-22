@@ -1,0 +1,214 @@
+/**
+ * ReturnCaseActionSheet — a return case, opened for action, over the surface that
+ * named it.
+ *
+ * Two surfaces reach it: a buyer pressing the move on their returns ledger, a seller
+ * pressing the move on the queue in the Seller Hub. They press the same thing, so
+ * they get the same sheet — the case named in the words the reader just pressed, its
+ * state as the case's own read states it, and the order page's controls underneath.
+ * Those controls are components/orders/ReturnCaseActions.tsx, unchanged: it is the
+ * only place in this app that decides what a transition costs or how it is worded,
+ * and a second surface inventing its own controls is how two surfaces end up offering
+ * a reader two different sets of moves on one case.
+ *
+ * This component decides nothing about the case. It adds two sentences of its own,
+ * both of which the reader would otherwise have to infer: what the server said about
+ * the move they attempted, and when nothing further is theirs to do.
+ *
+ * It has the states the request actually has. Reading a case shows bars in the shape
+ * of the controls they are waiting for, not a spinner alone in an empty sheet. A
+ * failed read says what failed and offers the read again — and shows no state for the
+ * case, because the row's copy of it is not evidence for what the case is now. A
+ * refused transition stays above the form that can still be corrected. An accepted
+ * transition is followed by the case's next permitted move, which is why the sheet
+ * stays open: a seller who has approved a request still has to send the parcel back,
+ * and closing the sheet would only send them to the row that sent them. Nothing here
+ * re-derives state locally — the case shown after a transition is the case the server
+ * described afterwards.
+ */
+
+import React, { useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BottomSheet } from '../BottomSheet';
+import { ReturnCaseActions } from '../orders/ReturnCaseActions';
+import type { OrderRole } from '../orders/orderCapabilities';
+import {
+  getReturnCaseStatusLabel,
+  buyerReturnAction,
+  sellerReturnAction,
+} from '../../utils/returnCase';
+import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { HitSlop, Radius, Space } from '../../theme/designTokens';
+import { TypographyV2 } from '../../theme/typography.v2';
+import { FontFamily } from '../../theme/designTokens';
+import { haptics } from '../../utils/haptics';
+import type { ReturnCaseActionSheetState } from '../../hooks/useReturnCaseActionSheet';
+
+/** Fixed widths for the reading state: bars in the shape of the controls they are
+ *  waiting for, deterministic, so nothing reflows when the case arrives. */
+const READING_WIDTHS = ['62%', '86%', '44%'] as const;
+
+export interface ReturnCaseActionSheetProps<T> {
+  onDismiss: () => void;
+  /** What the row called this case. A sheet that names a case differently from the
+   *  row that opened it makes the reader wonder whether they are in the right place. */
+  title: string;
+  /** Which side of the case the reader is on. The controls and the gate follow it. */
+  role: OrderRole;
+  /** The state owned by useReturnCaseActionSheet. */
+  state: ReturnCaseActionSheetState<T>;
+  formatPrice: (amountGbp: number) => string;
+}
+
+export function ReturnCaseActionSheet<T>({
+  onDismiss,
+  title,
+  role,
+  state,
+  formatPrice,
+}: ReturnCaseActionSheetProps<T>) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const returnCase = state.returnCase;
+  // The same gate the row asked. If the case no longer permits a move for this
+  // reader — a transition just taken, or a case that moved elsewhere while the sheet
+  // was closed — the sheet says which, in one plain sentence, instead of rendering
+  // an empty panel under a title.
+  const legalMove = returnCase
+    ? (role === 'buyer' ? buyerReturnAction(returnCase.status) : sellerReturnAction(returnCase.status))
+    : null;
+
+  return (
+    <BottomSheet visible onDismiss={onDismiss} snapPoint={0.7}>
+      <View style={styles.sheet}>
+        <Text style={styles.title} numberOfLines={2}>
+          {title}
+        </Text>
+        {returnCase ? (
+          <Text style={styles.status} numberOfLines={1}>
+            {getReturnCaseStatusLabel(returnCase)}
+          </Text>
+        ) : null}
+
+        {state.outcome ? (
+          <Text style={state.outcome.tone === 'ok' ? styles.confirmation : styles.refusal}>
+            {state.outcome.text}
+          </Text>
+        ) : null}
+
+        {state.phase === 'reading' ? (
+          <View
+            style={styles.reading}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Reading this return"
+          >
+            {READING_WIDTHS.map((width) => (
+              <View key={width} style={[styles.readingLine, { width }]} />
+            ))}
+          </View>
+        ) : null}
+
+        {state.phase === 'failed' ? (
+          <>
+            <Text style={styles.refusal}>{state.readError}</Text>
+            <Pressable
+              onPress={() => {
+                haptics.tap();
+                state.retry();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Read this return again"
+              hitSlop={HitSlop.around(12)}
+              style={({ pressed }) => [
+                styles.retry,
+                pressed && styles.retryPressed,
+              ]}
+            >
+              <Text style={styles.retryText}>Try again</Text>
+            </Pressable>
+          </>
+        ) : null}
+
+        {state.phase === 'ready' && returnCase ? (
+          legalMove ? (
+            <ReturnCaseActions
+              returnCase={returnCase}
+              role={role}
+              isSubmitting={state.isSubmitting}
+              onAction={(action) => void state.run(action)}
+              formatPrice={formatPrice}
+            />
+          ) : (
+            <Text style={styles.settled}>
+              Nothing more is needed from you on this return.
+            </Text>
+          )
+        ) : null}
+      </View>
+    </BottomSheet>
+  );
+}
+
+// The sheet holds the case's own action surface, so it carries no card of its own
+// and no heading above those controls: the sheet is already the containment, and the
+// case is named by the row that was just pressed.
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  sheet: {
+    gap: Space.xs,
+  },
+  title: {
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
+    fontFamily: FontFamily.medium,
+    color: colors.textPrimary,
+  },
+  status: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.semibold,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    color: colors.textSecondary,
+  },
+  // What the server said, said in the surface that asked: the refusal above the form
+  // that can still be corrected, the confirmation above the next move.
+  refusal: {
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
+    fontFamily: FontFamily.regular,
+    color: colors.dangerText,
+  },
+  confirmation: {
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
+    fontFamily: FontFamily.medium,
+    color: colors.textSecondary,
+  },
+  settled: {
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
+    fontFamily: FontFamily.regular,
+    color: colors.textSecondary,
+  },
+  reading: {
+    gap: Space.sm,
+    paddingTop: Space.xs,
+  },
+  readingLine: {
+    height: 14,
+    borderRadius: Radius.sm,
+    backgroundColor: colors.surfaceAlt,
+  },
+  retry: {
+    alignSelf: 'flex-start',
+    paddingVertical: Space.xxs,
+  },
+  retryPressed: {
+    opacity: 0.6,
+  },
+  retryText: {
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
+    fontFamily: FontFamily.semibold,
+    color: colors.brand,
+  },
+});
