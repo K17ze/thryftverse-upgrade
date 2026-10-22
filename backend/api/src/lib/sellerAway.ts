@@ -84,11 +84,15 @@ export async function fetchSellerAwayState(
   if (!row || !isEffectivelyAway(row.holiday_mode, row.holiday_mode_until)) {
     return { away: false, awayUntil: null, awayMessage: null };
   }
+  // A stored date that cannot be parsed is handled exactly as isEffectivelyAway
+  // handles it - as an undeclared return date - rather than being echoed back as
+  // a date no consumer can render, or throwing on the way out of this function.
+  const declared = row.holiday_mode_until === null
+    ? Number.NaN
+    : Date.parse(row.holiday_mode_until);
   return {
     away: true,
-    awayUntil: row.holiday_mode_until
-      ? new Date(row.holiday_mode_until).toISOString()
-      : null,
+    awayUntil: Number.isFinite(declared) ? new Date(declared).toISOString() : null,
     awayMessage: row.away_message,
   };
 }

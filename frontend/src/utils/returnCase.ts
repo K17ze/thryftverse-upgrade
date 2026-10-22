@@ -5,6 +5,7 @@
  */
 
 import type { ReturnCase } from '../services/returnsApi';
+import { formatShortDate } from './dateFormat';
 
 export type RefundAmountError = 'required' | 'invalid' | 'exceeds_total';
 
@@ -73,6 +74,54 @@ export function getStepInState(
   return now.getTime() >= eligibleAtMs
     ? { state: 'eligible', eligibleAt: returnCase.stepInEligibleAt }
     : { state: 'pending', eligibleAt: returnCase.stepInEligibleAt };
+}
+
+/**
+ * The one line a buyer needs about the seller's declared absence.
+ *
+ * Holiday mode is a hard pause on new purchases, and it moves the seller's
+ * dispatch deadlines. It does not pause a claim the buyer has already opened and
+ * it does not move `stepInEligibleAt`, which stays authoritative for when this
+ * case can be escalated — the same rule the backend applies to the seller's own
+ * obligations (backend src/lib/sellerAway.ts, routes/sellerHub.ts). A buyer who
+ * can read "Listings are paused" on the seller's profile needs this surface to
+ * say plainly whether their request is paused with it, because the default
+ * assumption is that it is.
+ *
+ * Returns null — render nothing — when the case is not waiting on the seller,
+ * when this read did not resolve the counterparty (`sellerAway` null or absent,
+ * the same unknown-is-not-zero convention the Seller Hub uses), when the seller
+ * was read and is not away, or when the published return date cannot be read.
+ * The second clause only appears when the absence outlasts the buyer's own
+ * escalation date, which is the case where being away would otherwise change
+ * what the buyer decides to do.
+ */
+export function resolveSellerAbsenceNotice(
+  returnCase: Pick<ReturnCase, 'sellerAway' | 'stepInEligibleAt'>,
+  state: StepInState,
+): string | null {
+  const away = returnCase.sellerAway ?? null;
+  if (away?.active !== true) return null;
+  if (state !== 'pending' && state !== 'eligible') return null;
+
+  const published = away.until;
+  const backAt = published === null ? null : Date.parse(published);
+  if (published !== null && !Number.isFinite(backAt)) return null;
+
+  const fact = published === null
+    ? 'The seller has paused their shop while they are away'
+    : `The seller is away until ${formatShortDate(published)}`;
+
+  const stepInAt = returnCase.stepInEligibleAt === null
+    ? null
+    : new Date(returnCase.stepInEligibleAt).getTime();
+  const outlastsTheWindow = stepInAt !== null
+    && Number.isFinite(stepInAt)
+    && (backAt === null || backAt > stepInAt);
+
+  return outlastsTheWindow
+    ? `${fact} — you do not have to wait for them to come back.`
+    : `${fact}.`;
 }
 
 /** Human-readable label for a return case status. */

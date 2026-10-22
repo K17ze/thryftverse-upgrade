@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import type { AuthenticatedUser } from '../lib/auth.js';
+import { isEffectivelyAway } from '../lib/sellerAway.js';
 
 // ── Local types ──
 
@@ -249,6 +250,13 @@ interface ReturnCaseRow {
   operator_reason: string | null;
   created_at: string;
   updated_at: string;
+  /**
+   * Present only on the order-side case read, which joins the seller to resolve
+   * whether they have told buyers they are away. Absence of these keys is not a
+   * claim that the seller is present - see serializeReturnCase / sellerAwayOf.
+   */
+  seller_holiday_mode?: boolean | null;
+  seller_holiday_mode_until?: string | null;
 }
 
 interface ReturnCaseEventRow {
@@ -311,6 +319,39 @@ function operatorRole(role: string | undefined): boolean {
   return role === 'admin' || role === 'moderator';
 }
 
+/**
+ * The counterparty state on a case the buyer is waiting for.
+ *
+ * Holiday mode is a hard pause on new purchase intent, and it shifts the
+ * seller's dispatch deadlines (lib/sellerAway.ts:1-23, routes/sellerHub.ts) -
+ * but it has no effect on a claim a buyer has already opened: the response
+ * window in this module runs from when the case became stalled, and the buyer's
+ * step-in date is unchanged by the seller being away. A buyer who can see on the
+ * seller's profile that the shop is paused therefore needs this surface to say
+ * plainly that their request is not paused with it.
+ *
+ * null means this read did not resolve the counterparty, and clients render
+ * nothing for it - the same convention the Seller Hub uses for a source it could
+ * not read. { active: false } means the seller was read and is not away. A
+ * declared return date is only emitted when it parses and is still in the
+ * future; a date that has passed already expired the pause at read time.
+ */
+function sellerAwayOf(row: ReturnCaseRow): { active: boolean; until: string | null } | null {
+  const mode = row.seller_holiday_mode;
+  const published = row.seller_holiday_mode_until;
+  if (mode === undefined && published === undefined) {
+    return null;
+  }
+  if (!isEffectivelyAway(mode ?? null, published ?? null)) {
+    return { active: false, until: null };
+  }
+  const declared = published == null ? Number.NaN : Date.parse(published);
+  return {
+    active: true,
+    until: Number.isFinite(declared) ? new Date(declared).toISOString() : null,
+  };
+}
+
 function serializeReturnCase(row: ReturnCaseRow) {
   return {
     id: row.id,
@@ -347,6 +388,10 @@ function serializeReturnCase(row: ReturnCaseRow) {
     operatorReason: row.operator_reason,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    /** Resolved from the joined seller columns; null when this read did not
+     *  carry them. Rendered by the buyer's case card, which never forms its own
+     *  opinion about the seller's absence. */
+    sellerAway: sellerAwayOf(row),
   };
 }
 
@@ -669,18 +714,25 @@ export function registerReturnRoutes({
     const client = await db.connect();
     try {
       const result = await client.query<ReturnCaseRow>(
-        `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                reason, description, evidence_media_urls,
-                return_window_deadline::text, return_carrier, return_tracking_number,
-                return_label_url, inspection_notes, inspection_condition,
-                proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
-                resolution_notes, resolved_at::text,
-                appeal_reason, appealed_at::text,
-                operator_id, operator_reason,
-                created_at::text, updated_at::text
-         FROM return_cases
-         WHERE order_id = $1
-         ORDER BY created_at DESC
+        // The seller is joined so the counterparty's declared absence travels
+        // with the case it applies to. LEFT JOIN: the case is the object of this
+        // read, and a seller row that cannot be read must never drop it - it
+        // only means the counterparty fact is unresolved.
+        `SELECT rc.id, rc.order_id, rc.buyer_id, rc.seller_id, rc.basis, rc.status,
+                rc.reason, rc.description, rc.evidence_media_urls,
+                rc.return_window_deadline::text, rc.return_carrier, rc.return_tracking_number,
+                rc.return_label_url, rc.inspection_notes, rc.inspection_condition,
+                rc.proposed_remedy, rc.remedy_amount_gbp, rc.requested_amount_gbp,
+                rc.resolution_notes, rc.resolved_at::text,
+                rc.appeal_reason, rc.appealed_at::text,
+                rc.operator_id, rc.operator_reason,
+                rc.created_at::text, rc.updated_at::text,
+                u.holiday_mode AS seller_holiday_mode,
+                u.holiday_mode_until::text AS seller_holiday_mode_until
+         FROM return_cases rc
+         LEFT JOIN users u ON u.id = rc.seller_id
+         WHERE rc.order_id = $1
+         ORDER BY rc.created_at DESC
          LIMIT 1`,
         [orderId],
       );

@@ -70,6 +70,19 @@ export interface ReturnCase {
   operatorReason: string | null;
   createdAt: string;
   updatedAt: string;
+  /**
+   * The seller's declared absence, resolved by the server from the same
+   * predicate that pauses new purchase intent and shifts the seller's dispatch
+   * deadlines (backend src/lib/sellerAway.ts), and carried with the case it
+   * applies to. Only the order-side case read resolves the counterparty, so
+   * null/absent means "not read here" and renders nothing; { active: false }
+   * means the seller was read and is not away.
+   *
+   * It is not a change to the buyer's own timeline: `stepInEligibleAt` above
+   * remains the authority for when this case can be escalated, and being away
+   * does not extend it.
+   */
+  sellerAway?: { active: boolean; until: string | null } | null;
 }
 
 export interface ReturnCaseEvent {

@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
-import type { Pool } from 'pg';
-import { isEffectivelyAway } from '../lib/sellerAway.js';
+import type { Pool, PoolClient } from 'pg';
+import { isEffectivelyAway, fetchSellerAwayState } from '../lib/sellerAway.js';
 import { registerListingOfferRoutes } from '../routes/listingOffers.js';
 import { registerUserRoutes } from '../routes/users.js';
 import { registerSellerHubRoutes, returnCaseWindowBoundsDuringAway } from '../routes/sellerHub.js';
+import { registerReturnRoutes, SELLER_RESPONSE_WINDOW_MS } from '../routes/returns.js';
 
 /**
  * Holiday mode is a hard pause — the product tells buyers "listings are
@@ -1052,4 +1053,199 @@ test('the absence bound refuses to claim anything its timestamps cannot evidence
     fromIso: new Date(Date.parse(since) - 72 * hour).toISOString(),
     toIso: new Date(now.getTime() - 72 * hour).toISOString(),
   });
+});
+
+// ── GET /orders/:orderId/return-case — the counterparty on a claim already opened ──
+//
+// Going away is a hard pause on new purchase intent, and buyers are told about it
+// on the away seller's profile. It is not a pause on a claim the buyer has already
+// opened: the response window in routes/returns.ts runs from when the case became
+// stalled, exactly as the seller hub now states for the seller. The gap this
+// closes is the buyer's inference — a paused shop reads as a paused request. The
+// case read resolves the seller's state in the same statement that reads the
+// case, and the payload states it, so the surface can say plainly that the
+// buyer's own date is unaffected.
+
+type CaseSellerState =
+  | { resolveSeller: false }
+  | {
+      resolveSeller: true;
+      holidayMode: boolean | null;
+      holidayModeUntil: string | null;
+    };
+
+function buildReturnCaseDb(seller: CaseSellerState, stalledAt: Date) {
+  const statements: string[] = [];
+  const row: Record<string, unknown> = {
+    id: 'rc_1',
+    order_id: 'order_1',
+    buyer_id: 'buyer_1',
+    seller_id: 'seller_1',
+    basis: 'statutory',
+    status: 'requested',
+    reason: 'Not as described',
+    description: null,
+    evidence_media_urls: [],
+    return_window_deadline: null,
+    return_carrier: null,
+    return_tracking_number: null,
+    return_label_url: null,
+    inspection_notes: null,
+    inspection_condition: null,
+    proposed_remedy: null,
+    remedy_amount_gbp: null,
+    requested_amount_gbp: null,
+    resolution_notes: null,
+    resolved_at: null,
+    appeal_reason: null,
+    appealed_at: null,
+    operator_id: null,
+    operator_reason: null,
+    created_at: stalledAt.toISOString(),
+    updated_at: stalledAt.toISOString(),
+  };
+  if (seller.resolveSeller) {
+    row.seller_holiday_mode = seller.holidayMode;
+    row.seller_holiday_mode_until = seller.holidayModeUntil;
+  }
+  const client = {
+    async query(sql: string) {
+      const normalized = sql.replace(/\s+/g, ' ').trim();
+      statements.push(normalized);
+      if (normalized.includes('FROM return_case_events')) {
+        return { rowCount: 0, rows: [] };
+      }
+      if (normalized.includes('FROM return_cases')) {
+        return { rowCount: 1, rows: [row] };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+    release() {},
+  };
+  return {
+    db: { async connect() { return client; } } as unknown as Pool,
+    statements,
+  };
+}
+
+function registerReturnCaseReads(app: FastifyInstance, db: Pool) {
+  registerReturnRoutes({
+    app,
+    db,
+    resolveAuthenticatedUserId: () => 'buyer_1',
+    ensureUserExists: async () => {},
+  });
+}
+
+async function readOrderReturnCase(seller: CaseSellerState, stalledAt: Date) {
+  const { app, handlers } = createRouteHarness();
+  const built = buildReturnCaseDb(seller, stalledAt);
+  registerReturnCaseReads(app, built.db);
+  const handler = handlers.get('GET /orders/:orderId/return-case');
+  assert.ok(handler);
+  const reply = createReply();
+  const result = await handler(
+    { params: { orderId: 'order_1' } },
+    reply,
+  );
+  return { result, reply, statements: built.statements };
+}
+
+test('an away seller is named on the case read without moving the buyer\'s own date', async () => {
+  const stalledAt = new Date(Date.now() - 80 * 3_600_000);
+  const awayUntil = new Date(Date.now() + 40 * 3_600_000).toISOString();
+  const { result, reply, statements } = await readOrderReturnCase(
+    { resolveSeller: true, holidayMode: true, holidayModeUntil: awayUntil },
+    stalledAt,
+  );
+
+  assert.equal(reply.statusCode, 200);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.returnCase.sellerAway, { active: true, until: awayUntil });
+
+  // The reason the fact is safe to state: the buyer's escalation date is
+  // unchanged by the seller being away. Drift here means the pause leaked into a
+  // claim that was already opened.
+  assert.equal(
+    result.returnCase.stepInEligibleAt,
+    new Date(stalledAt.getTime() + SELLER_RESPONSE_WINDOW_MS).toISOString(),
+  );
+
+  // Resolved by the statement that already reads the case — no second lookup, and
+  // nothing the client is left to infer about a person it cannot see.
+  assert.ok(statements.some((sql) => sql.includes('LEFT JOIN users u ON u.id = rc.seller_id')));
+  assert.equal(statements.filter((sql) => sql.includes('FROM users')).length, 0);
+});
+
+test('a seller who is present is stated as present, whether the flag is off or the pause has run out', async () => {
+  const stalledAt = new Date(Date.now() - 80 * 3_600_000);
+
+  const flagOff = await readOrderReturnCase(
+    { resolveSeller: true, holidayMode: null, holidayModeUntil: null },
+    stalledAt,
+  );
+  assert.deepEqual(flagOff.result.returnCase.sellerAway, { active: false, until: null });
+
+  // A stale flag whose published date has passed is not a current absence: the
+  // shared predicate already released the shop, and the case read says the same.
+  const expired = await readOrderReturnCase(
+    { resolveSeller: true, holidayMode: true, holidayModeUntil: new Date(Date.now() - 20 * 3_600_000).toISOString() },
+    stalledAt,
+  );
+  assert.deepEqual(expired.result.returnCase.sellerAway, { active: false, until: null });
+});
+
+test('an absence with no published return date is said as that, never as a date', async () => {
+  const stalledAt = new Date(Date.now() - 80 * 3_600_000);
+
+  const openEnded = await readOrderReturnCase(
+    { resolveSeller: true, holidayMode: true, holidayModeUntil: null },
+    stalledAt,
+  );
+  assert.deepEqual(openEnded.result.returnCase.sellerAway, { active: true, until: null });
+
+  // A published date the server cannot read is the same defect the shared
+  // predicate already treats as an undeclared return date. It must not become a
+  // fabricated date, and it must not throw on the way out of either reader.
+  const unreadable = await readOrderReturnCase(
+    { resolveSeller: true, holidayMode: true, holidayModeUntil: 'sometime after' },
+    stalledAt,
+  );
+  assert.deepEqual(unreadable.result.returnCase.sellerAway, { active: true, until: null });
+
+  const client = {
+    async query() {
+      return {
+        rowCount: 1,
+        rows: [{
+          holiday_mode: true,
+          holiday_mode_until: 'sometime after',
+          away_message: 'Back soon',
+        }],
+      };
+    },
+  } as unknown as PoolClient;
+  assert.deepEqual(await fetchSellerAwayState(client, 'seller_1'), {
+    away: true,
+    awayUntil: null,
+    awayMessage: 'Back soon',
+  });
+});
+
+test('a read that does not resolve the seller leaves the absence unknown, not absent', async () => {
+  const stalledAt = new Date(Date.now() - 80 * 3_600_000);
+  const { app, handlers } = createRouteHarness();
+  const built = buildReturnCaseDb({ resolveSeller: false }, stalledAt);
+  registerReturnCaseReads(app, built.db);
+
+  const handler = handlers.get('GET /return-cases/:returnCaseId');
+  assert.ok(handler);
+  const reply = createReply();
+  const result = await handler({ params: { returnCaseId: 'rc_1' } }, reply);
+
+  assert.equal(reply.statusCode, 200);
+  assert.equal(result.returnCase.status, 'requested');
+  // Unknown is not 'the seller is present'. Defaulting this to {active:false}
+  // would let a surface assert a thing no row was read to support.
+  assert.equal(result.returnCase.sellerAway, null);
 });

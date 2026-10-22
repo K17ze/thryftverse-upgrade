@@ -4,9 +4,11 @@ import {
   validateRequestedRefundAmount,
   getStepInState,
   getReturnCaseStatusLabel,
+  resolveSellerAbsenceNotice,
   isWithinReturnWindow,
   RETURN_WINDOW_DAYS,
 } from '../utils/returnCase';
+import { formatShortDate } from '../utils/dateFormat';
 import { SELLER_RESPONSE_WINDOW_HOURS } from '../services/returnsApi';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -150,5 +152,68 @@ describe('isWithinReturnWindow', () => {
   it('defers to the server when deliveredAt is missing or unparseable', () => {
     expect(isWithinReturnWindow(null)).toBe(true);
     expect(isWithinReturnWindow('not-a-date')).toBe(true);
+  });
+});
+
+describe('resolveSellerAbsenceNotice', () => {
+  const windowMs = SELLER_RESPONSE_WINDOW_HOURS * 60 * 60 * 1000;
+  const stalledAt = new Date('2026-01-10T12:00:00.000Z');
+  const eligibleAt = new Date(stalledAt.getTime() + windowMs).toISOString();
+
+  it('renders nothing when the seller is present or the counterparty was not resolved', () => {
+    expect(
+      resolveSellerAbsenceNotice({ sellerAway: null, stepInEligibleAt: eligibleAt }, 'pending'),
+    ).toBeNull();
+    expect(
+      resolveSellerAbsenceNotice({ sellerAway: { active: false, until: null }, stepInEligibleAt: eligibleAt }, 'pending'),
+    ).toBeNull();
+    // A read that did not resolve the seller leaves the field out. Silence is the
+    // correct treatment: the alternative is asserting a presence no row supports.
+    expect(resolveSellerAbsenceNotice({ stepInEligibleAt: eligibleAt }, 'pending')).toBeNull();
+  });
+
+  it('renders nothing once the case no longer waits on the seller', () => {
+    const away = { sellerAway: { active: true, until: '2026-01-15T09:00:00.000Z' } };
+    expect(resolveSellerAbsenceNotice({ ...away, stepInEligibleAt: null }, 'not_applicable')).toBeNull();
+    expect(resolveSellerAbsenceNotice({ ...away, stepInEligibleAt: eligibleAt }, 'escalated')).toBeNull();
+  });
+
+  it('states the absence and stops there when the seller is back before the escalation date', () => {
+    const until = '2026-01-11T09:00:00.000Z';
+    expect(
+      resolveSellerAbsenceNotice({ sellerAway: { active: true, until }, stepInEligibleAt: eligibleAt }, 'pending'),
+    ).toBe(`The seller is away until ${formatShortDate(until)}.`);
+  });
+
+  it('says the buyer need not wait when the absence outlasts the seller response window', () => {
+    const until = '2026-01-20T09:00:00.000Z';
+    const expected = `The seller is away until ${formatShortDate(until)} — you do not have to wait for them to come back.`;
+    expect(
+      resolveSellerAbsenceNotice({ sellerAway: { active: true, until }, stepInEligibleAt: eligibleAt }, 'pending'),
+    ).toBe(expected);
+    // The window has already elapsed: the escalation is available now, while the
+    // seller is still away. This is the case the buyer would otherwise give up on.
+    expect(
+      resolveSellerAbsenceNotice({ sellerAway: { active: true, until }, stepInEligibleAt: eligibleAt }, 'eligible'),
+    ).toBe(expected);
+  });
+
+  it('names an absence with no published return date as one', () => {
+    expect(
+      resolveSellerAbsenceNotice(
+        { sellerAway: { active: true, until: null }, stepInEligibleAt: eligibleAt },
+        'pending',
+      ),
+    ).toBe('The seller has paused their shop while they are away — you do not have to wait for them to come back.');
+  });
+
+  it('renders nothing when the published return date cannot be read', () => {
+    // Better silent than a wrong date on a surface about someone else's plans.
+    expect(
+      resolveSellerAbsenceNotice(
+        { sellerAway: { active: true, until: 'sometime after' }, stepInEligibleAt: eligibleAt },
+        'pending',
+      ),
+    ).toBeNull();
   });
 });

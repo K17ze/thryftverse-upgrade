@@ -5,7 +5,11 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
-import { getStepInState, getReturnCaseStatusLabel } from '../../utils/returnCase';
+import {
+  getStepInState,
+  getReturnCaseStatusLabel,
+  resolveSellerAbsenceNotice,
+} from '../../utils/returnCase';
 import type { ReturnCase } from '../../services/returnsApi';
 import { ReturnCaseActions, type ReturnCaseAction } from './ReturnCaseActions';
 import { readerLocale } from '../../utils/readerLocale';
@@ -63,6 +67,15 @@ export function ReturnCaseCard({
   const stepIn = getStepInState(returnCase);
   const statusLabel = getReturnCaseStatusLabel(returnCase);
 
+  // The seller's declared absence, stated beside the request it affects. The
+  // fact and its wording come from resolveSellerAbsenceNotice, which reads only
+  // server-resolved values: this card forms no opinion of its own about whether
+  // a seller is away, and never states it to the seller, whose own surfaces
+  // already say "Away until …".
+  const sellerAbsenceLine = isBuyer
+    ? resolveSellerAbsenceNotice(returnCase, stepIn.state)
+    : null;
+
   // refund_confirmed is only reachable via a succeeded refund execution, so
   // the success checkmark there is honest. remedy_accepted with a refund
   // remedy is "approved — processing", rendered with the in-flight icon.
@@ -103,6 +116,10 @@ export function ReturnCaseCard({
           ) : null}
         </View>
       </View>
+
+      {sellerAbsenceLine ? (
+        <Text style={[styles.body, themed.body]}>{sellerAbsenceLine}</Text>
+      ) : null}
 
       {/* Platform step-in — buyer only, while the case waits on the seller */}
       {isBuyer && stepIn.state === 'pending' && stepIn.eligibleAt ? (
