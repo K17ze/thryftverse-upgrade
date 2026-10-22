@@ -61,6 +61,22 @@ vi.mock('../store/useStore', () => {
 
 import { useSellerHubResources } from '../hooks/useSellerHubResources';
 
+// ── The returns signal — a value the test flips to simulate a notice arriving ──
+// Mocked at the seam on purpose: what this file guards is that the hub re-derives
+// when a return case on the account moved elsewhere, not how the notice is read.
+// (interpretReturnCaseNotice carries its own guards in
+// __tests__/orderLifecycleContracts.test.ts.)
+type ReturnCaseNotice = {
+  returnCaseId: string;
+  orderId: string | null;
+  status: string | null;
+  requiresAction: boolean | null;
+};
+const returnsSignal = vi.hoisted(() => ({ current: null as ReturnCaseNotice | null }));
+vi.mock('../hooks/useReturnCaseActivity', () => ({
+  useReturnCaseActivity: () => returnsSignal.current,
+}));
+
 type HookValue = ReturnType<typeof useSellerHubResources>;
 
 const deferred = <T,>() => {
@@ -373,5 +389,73 @@ describe('useSellerHubResources — per-resource request epochs (R7)', () => {
       await p;
     });
     await expect(p).resolves.toBeUndefined();
+  });
+});
+
+/**
+ * The hub's returns queue, its task count and the order its response windows close
+ * in are all derived from the same overview read. A buyer accepting a remedy or
+ * withdrawing a claim from their own device changes all three while the seller is
+ * looking at them. Refresh-on-focus covers the seller who left and came back; this
+ * covers the seller who stayed.
+ */
+describe('useSellerHubResources — a return case moved elsewhere re-derives the hub', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    storeState.currentUser = { id: 'user-a' };
+    returnsSignal.current = null;
+    mocks.listUserOrders.mockResolvedValue(orderPage([]));
+    mocks.fetchUserListingsFromApi.mockResolvedValue(listingPage([]));
+    mocks.fetchDailyBreakdown.mockResolvedValue([]);
+    mocks.fetchSellerStandards.mockResolvedValue(standardsOf('std'));
+    mocks.fetchImportBatches.mockResolvedValue([]);
+    mocks.fetchSellerHubOverview.mockResolvedValue(overviewOf('ov-default'));
+    mocks.submitStandardsAppeal.mockResolvedValue({ ok: true });
+  });
+
+  it('re-reads the overview when a return case on the account moves', async () => {
+    const renderer = await mount();
+    // The hub's loads are issued by the screen on focus, not by the hook on mount —
+    // so the baseline is one deliberate loadAll, exactly as the screen issues it.
+    await act(async () => {
+      await latest.loadAll();
+    });
+    const afterInitial = mocks.fetchSellerHubOverview.mock.calls.length;
+    expect(afterInitial).toBe(1);
+
+    returnsSignal.current = {
+      returnCaseId: 'rc-1',
+      orderId: 'o-1',
+      status: 'approved',
+      requiresAction: false,
+    };
+    await act(async () => {
+      renderer.update(<Probe />);
+    });
+
+    expect(mocks.fetchSellerHubOverview.mock.calls.length).toBeGreaterThan(afterInitial);
+    expect(latest.overview).toEqual(overviewOf('ov-default'));
+
+    act(() => renderer.unmount());
+  });
+
+  it('a signal that names no case asks the hub for nothing', async () => {
+    const renderer = await mount();
+    await act(async () => {
+      await latest.loadAll();
+    });
+    const afterInitial = mocks.fetchSellerHubOverview.mock.calls.length;
+    expect(afterInitial).toBe(1);
+
+    await act(async () => {
+      returnsSignal.current = null;
+      renderer.update(<Probe />);
+      renderer.update(<Probe />);
+    });
+
+    expect(mocks.fetchSellerHubOverview.mock.calls.length).toBe(afterInitial);
+
+    act(() => renderer.unmount());
   });
 });

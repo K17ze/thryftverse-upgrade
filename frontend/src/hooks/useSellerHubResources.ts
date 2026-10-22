@@ -15,6 +15,7 @@ import {
   type SubmitStandardsAppealInput,
 } from '../services/sellerStandardsApi';
 import { fetchImportBatches, type BatchSummaryDTO } from '../services/catalogImportApi';
+import { useReturnCaseActivity } from './useReturnCaseActivity';
 
 /** Per-resource fetch lifecycle — replaces the overloaded `data === null` signal. */
 export type SellerHubResourceStatus = 'loading' | 'ready' | 'failed';
@@ -229,6 +230,23 @@ export function useSellerHubResources(): SellerHubResources {
     },
     [userId]
   );
+
+  // A return case on this account moving while the hub is on screen changes what the
+  // hub is showing: the task count, the order the response windows close in, and
+  // whether a row in the returns queue is still open at all. The signal is the notice
+  // the server already sends to the party who did not act (see
+  // useReturnCaseActivity); loadAll is sequence-guarded and silent, so the hub
+  // re-derives without blanking or flashing, and a case the seller themselves just
+  // moved never triggers this because a notice is never addressed to its author.
+  const returnCaseMoved = useReturnCaseActivity();
+  const loadAllRef = useRef(loadAll);
+  useEffect(() => {
+    loadAllRef.current = loadAll;
+  }, [loadAll]);
+  useEffect(() => {
+    if (!returnCaseMoved) return;
+    void loadAllRef.current();
+  }, [returnCaseMoved]);
 
   return {
     overview,

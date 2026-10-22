@@ -28,6 +28,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseApiError } from '../lib/apiClient';
+import { useRealtimeEvent } from '../platform/realtime/useRealtimeEvent';
 import type { ReturnCaseAction } from '../components/orders/ReturnCaseActions';
 import type { ReturnCase } from '../services/returnsApi';
 import { useReturnCaseActions } from './useReturnCaseActions';
@@ -85,6 +86,10 @@ export function useReturnCaseActionSheet<T>(
   // case's name; closing the sheet retires the token for the same reason.
   const readTokenRef = useRef(0);
   const itemRef = useRef<T | null>(null);
+  // The case currently on screen in the sheet, mirrored so a realtime arrival can
+  // be judged against what the sheet is actually describing rather than against a
+  // closure built several renders ago.
+  const caseRef = useRef<ReturnCase | null>(null);
   const optionsRef = useRef(options);
 
   useEffect(() => {
@@ -97,6 +102,10 @@ export function useReturnCaseActionSheet<T>(
   useEffect(() => {
     optionsRef.current = options;
   }, [options]);
+
+  useEffect(() => {
+    caseRef.current = returnCase;
+  }, [returnCase]);
 
   const read = useCallback(async (target: T) => {
     const token = readTokenRef.current + 1;
@@ -170,6 +179,48 @@ export function useReturnCaseActionSheet<T>(
     // actually permits instead of the one just taken.
     await read(target);
   }, [read]);
+
+  // While a case is open for action, the other party's move arrives as it happens.
+  // The server publishes every committed transition on the order's own topic
+  // (backend workers/handlers/outboxDrainHandler.ts) — the channel the order page
+  // already listens on (hooks/useReturnCase.ts); topics are lowercased, so this is
+  // too. The topic comes from the case the sheet is showing rather than from the row
+  // that opened it, because the case read is the authority on which order the case
+  // belongs to and a row is only ever a copy of one.
+  //
+  // The event is a signal, not the state: the case is read again through the same
+  // read that opened the sheet, so a dropped or reordered event cannot leave the sheet
+  // offering a move the server has already refused, or holding a status the case no
+  // longer has. That is the difference between a sheet that stays useful and one that
+  // keeps offering a button for a step somebody else already took.
+  const shownOrderId = returnCase?.orderId ?? null;
+  const otherPartyMove = useRealtimeEvent<{ returnCaseId?: string; toStatus?: string }>(
+    shownOrderId ? `order:${shownOrderId.toLowerCase()}` : '',
+    'return_case.transitioned',
+  );
+  useEffect(() => {
+    if (!otherPartyMove) return;
+    const shown = caseRef.current;
+    const target = itemRef.current;
+    if (!shown || !target) return;
+    const movedCaseId = otherPartyMove.payload?.returnCaseId;
+    if (
+      typeof movedCaseId === 'string' &&
+      movedCaseId.length > 0 &&
+      movedCaseId !== shown.id
+    ) {
+      // An order can hold a settled case and an open one. The sheet was opened on a
+      // named case; another case of the same order moving says nothing about this one.
+      return;
+    }
+    const toStatus = otherPartyMove.payload?.toStatus;
+    if (typeof toStatus === 'string' && toStatus === shown.status) {
+      // Already describing that state — usually the sheet's own re-read after a
+      // transition it just sent. Nothing to correct, and no second read to spend.
+      return;
+    }
+    void read(target);
+  }, [otherPartyMove, read]);
 
   return {
     item,

@@ -52,7 +52,7 @@
  * by offering nothing.
  */
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,6 +66,7 @@ import { OfflineBanner } from '../components/OfflineBanner';
 import { ReturnCaseLedgerRow, ReturnCaseLedgerRowSkeleton, returnCaseRowTitle } from '../components/returns/ReturnCaseLedgerRow';
 import { ReturnCaseActionSheet } from '../components/returns/ReturnCaseActionSheet';
 import { useReturnCaseActionSheet } from '../hooks/useReturnCaseActionSheet';
+import { useReturnCaseActivity } from '../hooks/useReturnCaseActivity';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { useConnectivity } from '../hooks/useConnectivity';
 import {
@@ -199,6 +200,21 @@ export default function MyReturnsScreen() {
       void load(loadedRef.current ? 'refresh' : 'initial');
     }, [load]),
   );
+
+  // A focus refresh covers the case where the reader left and came back. It says
+  // nothing about the case where they stayed: a seller approves the return on their
+  // own device while this ledger is open, and every row keeps describing the case as
+  // it was, including the move the row offers. The server has already told the buyer
+  // that happened — the notice it sends for a committed transition is published on the
+  // account's notification topic and carries the case it names — so this listens
+  // there and re-reads the ledger from the top, the same propagation an accepted move
+  // of the reader's own already triggers. Never a rewrite from the event: the event
+  // says a case changed, the read says what it is now.
+  const returnCaseMoved = useReturnCaseActivity();
+  useEffect(() => {
+    if (!returnCaseMoved) return;
+    void load('refresh');
+  }, [returnCaseMoved, load]);
 
   // The case travels with the order. A reader who picked a row picked one case,
   // and an order can hold a settled case and an open one — the destination reads

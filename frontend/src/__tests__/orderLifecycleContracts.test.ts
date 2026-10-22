@@ -12,7 +12,7 @@
  *     and status-gated (no 'not received' before shipment).
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   resolveCapabilities,
   classifyOrder,
@@ -27,6 +27,14 @@ import {
 } from '../utils/supportTopics';
 import { buyerReturnAction, sellerReturnAction } from '../utils/returnCase';
 import type { ReturnCaseStatus } from '../services/returnsApi';
+
+// The notice-reading guards below import the returns signal hook. Its subscription
+// machinery is not what is under test here, so the realtime seam is stubbed the way
+// the moodboard guards stub it.
+vi.mock('../platform/realtime/useRealtimeEvent', () => ({
+  useRealtimeEvent: () => null,
+}));
+import { interpretReturnCaseNotice } from '../hooks/useReturnCaseActivity';
 
 const base: OrderCapabilityContext = {
   status: 'created',
@@ -397,5 +405,52 @@ describe('the seller’s return queue states only obligations the seller can mee
     });
     expect(line).toBeNull();
     expect(sellerReturnAction('remedy_accepted')).toBeNull();
+  });
+});
+
+// ── A notice that a return case moved is read for what it actually names ──────
+
+describe('a moved return case reaches a surface only when the notice names it', () => {
+  it('carries the case, the order and the state the notice names', () => {
+    expect(
+      interpretReturnCaseNotice({
+        payload: {
+          kind: 'return_case',
+          returnCaseId: 'rc-1',
+          orderId: 'o-9',
+          status: 'approved',
+          requiresAction: true,
+        },
+      }),
+    ).toEqual({
+      returnCaseId: 'rc-1',
+      orderId: 'o-9',
+      status: 'approved',
+      requiresAction: true,
+    });
+  });
+
+  it('is silent about anything that is not a return case', () => {
+    expect(
+      interpretReturnCaseNotice({ payload: { kind: 'order', returnCaseId: 'rc-1', orderId: 'o-9' } }),
+    ).toBeNull();
+    expect(interpretReturnCaseNotice({ payload: undefined })).toBeNull();
+    expect(interpretReturnCaseNotice(null)).toBeNull();
+  });
+
+  it('a notice that does not say which case moved asks for nothing', () => {
+    // Re-reading a whole ledger because something may have changed is exactly the
+    // invented conclusion this surface refuses to draw elsewhere.
+    expect(interpretReturnCaseNotice({ payload: { kind: 'return_case', orderId: 'o-9' } })).toBeNull();
+    expect(interpretReturnCaseNotice({ payload: { kind: 'return_case', returnCaseId: '' } })).toBeNull();
+  });
+
+  it('keeps detail it was not given absent rather than inventing it', () => {
+    expect(interpretReturnCaseNotice({ payload: { kind: 'return_case', returnCaseId: 'rc-1' } })).toEqual({
+      returnCaseId: 'rc-1',
+      orderId: null,
+      status: null,
+      requiresAction: null,
+    });
   });
 });
