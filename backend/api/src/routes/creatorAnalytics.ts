@@ -817,16 +817,26 @@ export const registerCreatorAnalyticsRoutes = ({
         status: string;
         total_minor: string;
         entry_count: string;
+        clawback_minor: string;
+        clawback_count: string;
       }>(
-        // Gross positive sums: the negative 'payout' entry offsets its held/
-        // paid sources in the same status bucket, so an unfiltered SUM nets
-        // every payout to zero — 'paid' would display £0 forever and 'held'
-        // would stay invisible while a bank payout is in flight. Buckets are
-        // display projections of earned money; payout entries are the
-        // offsetting record, not the earnings themselves.
+        // Everything except the payout's own offsetting entry. The payout path
+        // writes a negative 'payout' row into the bucket whose sources it
+        // drained (line 1141-1188), so an unfiltered SUM would net every paid
+        // bucket to zero - 'paid' would display £0 forever and 'held' would
+        // stay invisible while a bank payout is in flight.
+        //
+        // Refund and chargeback reversals are NOT excluded, and this is the
+        // difference that matters: the payout request sums the same rows
+        // (line 952-955) before it moves money. A bucket that kept a clawback
+        // out of its total would display an available balance larger than the
+        // payout can actually pay - the seller would see money they had already
+        // given back.
         `SELECT status,
-                COALESCE(SUM(amount_minor) FILTER (WHERE amount_minor > 0), 0)::text AS total_minor,
-                COUNT(*) FILTER (WHERE amount_minor > 0)::text AS entry_count
+                COALESCE(SUM(amount_minor) FILTER (WHERE entry_type <> 'payout'), 0)::text AS total_minor,
+                COUNT(*) FILTER (WHERE amount_minor > 0)::text AS entry_count,
+                COALESCE(SUM(amount_minor) FILTER (WHERE entry_type IN ('refund_reversal', 'chargeback_reversal')), 0)::text AS clawback_minor,
+                COUNT(*) FILTER (WHERE entry_type IN ('refund_reversal', 'chargeback_reversal'))::text AS clawback_count
          FROM creator_earning_entries
          WHERE creator_id = $1
          GROUP BY status`,
@@ -861,13 +871,20 @@ export const registerCreatorAnalyticsRoutes = ({
       held: { amountMinor: 0, entryCount: 0 },
       finalized: { amountMinor: 0, entryCount: 0 },
       paid: { amountMinor: 0, entryCount: 0 },
-      reversed: { amountMinor: 0, entryCount: 0 },
     };
+    // What refunds and chargebacks have taken back, across every status. The
+    // 'reversed' group is deliberately not a displayed bucket: a fully clawed
+    // earning sits there next to the legs that clawed it, so its group total is
+    // already netted to zero - the figure a seller can act on is the money the
+    // refunds removed, which is what these rows carry.
+    const clawedBack = { amountMinor: 0, entryCount: 0 };
     for (const row of bucketResult.rows) {
       if (buckets[row.status]) {
         buckets[row.status].amountMinor = Number(row.total_minor);
         buckets[row.status].entryCount = Number(row.entry_count);
       }
+      clawedBack.amountMinor += Number(row.clawback_minor ?? 0);
+      clawedBack.entryCount += Number(row.clawback_count ?? 0);
     }
 
     // Earnings are ledger-truth, not provisional — completeness is always
@@ -883,6 +900,15 @@ export const registerCreatorAnalyticsRoutes = ({
       finalized: buckets.finalized,
       held: buckets.held,
       paid: buckets.paid,
+      /**
+       * Commission taken back by refunds and chargebacks, as the ledger states
+       * it: amountMinor is negative, entryCount is how many settled refunds
+       * took it. Every bucket above already nets these rows - this is the
+       * account, so a balance that fell has a stated reason instead of a
+       * seller working it out. Zero when nothing was ever reversed, which the
+       * client renders as nothing.
+       */
+      refundsClawedBack: clawedBack,
       asOf: now.toISOString(),
       recentEntries: recentResult.rows.map((row) => ({
         id: row.id,

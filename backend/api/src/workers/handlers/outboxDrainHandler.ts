@@ -883,37 +883,133 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
   if (event.eventType === 'order.refunded') {
     const payload = z.object({
       orderId: z.string().min(2),
-      sellerId: z.string().min(2),
-      listingId: z.string().min(2),
+      refundExecutionId: z.string().min(2),
       refundAmountGbp: z.number().nonnegative(),
+      orderTotalGbp: z.number().positive(),
+      cumulativeRefundedGbp: z.number().nonnegative(),
       refundedAt: z.string().datetime(),
     }).parse(event.payload);
 
-    // Reverse the original earned entry with a refund_reversal entry.
-    // The reversal copies attribution fields from the original earned entry
-    // so the ledger remains self-describing and auditable.
-    const originalEntryId = `ern_${payload.orderId}_${payload.sellerId}`;
-    const reversalId = `rev_${payload.orderId}_${payload.sellerId}`;
-    const refundMinor = Math.round(payload.refundAmountGbp * 100);
-
-    await db.query(
-      `INSERT INTO creator_earning_entries (
-         id, creator_id, agreement_version, entry_type, amount_minor,
-         currency, status, reversed_entry_id, related_order_id, description, created_at
-       )
-       SELECT $1, creator_id, agreement_version, 'refund_reversal', $2,
-              currency, 'reversed', id, related_order_id, $3, $4
-       FROM creator_earning_entries WHERE id = $5
-       ON CONFLICT (id) DO NOTHING`,
-      [reversalId, -refundMinor, `Refund reversal for order ${payload.orderId}`,
-       payload.refundedAt, originalEntryId],
+    // Find the earning this refund claws back. Resolve it by the order it was
+    // earned on rather than by a rebuilt `ern_<order>_<seller>` id: the
+    // earning above is attributed to the listing's content owner, which is not
+    // always the order's seller, and a rebuilt id would silently miss exactly
+    // the sales the ledger was written to credit.
+    const originalResult = await db.query<{
+      id: string;
+      creator_id: string;
+      agreement_version: string;
+      amount_minor: string;
+      currency: string;
+      status: string;
+      available_at: string | null;
+    }>(
+      `SELECT id, creator_id, agreement_version, amount_minor::text, currency, status,
+              available_at::text
+         FROM creator_earning_entries
+        WHERE related_order_id = $1 AND entry_type = 'earned'
+        ORDER BY created_at ASC
+        LIMIT 1`,
+      [payload.orderId],
     );
+    const original = originalResult.rows[0];
 
-    // Mark the original entry as reversed.
-    await db.query(
-      `UPDATE creator_earning_entries SET status = 'reversed' WHERE id = $1`,
-      [originalEntryId],
+    if (!original) {
+      // Nothing was ever earned for this order: a refund before fulfilment
+      // (the earning is created by order.fulfilled), or a sale from before the
+      // earnings ledger existed. There is no commission to take back, and
+      // writing one anyway would put money into the ledger that never was.
+      logger.info(
+        {
+          orderId: payload.orderId,
+          refundExecutionId: payload.refundExecutionId,
+          refundAmountGbp: payload.refundAmountGbp,
+          outboxEventId: event.id,
+        },
+        'Refund settled with no earning entry on the order — no clawback recorded',
+      );
+      return;
+    }
+
+    const originalMinor = Math.abs(Number(original.amount_minor));
+    const orderMinor = Math.round(payload.orderTotalGbp * 100);
+    const settledMinor = Math.round(payload.cumulativeRefundedGbp * 100);
+
+    // How much of the sale the refunds have undone, applied to the commission
+    // that sale produced. Measured against the settled total the refund-card
+    // decision uses (routes/refunds.ts), not against this one execution - so a
+    // second part refund extends the clawback instead of replacing it. Capped
+    // at the commission itself: a fully refunded order takes back the whole
+    // earning, never more than was earned.
+    const targetMinor = orderMinor > 0
+      ? Math.min(originalMinor, Math.round((originalMinor * settledMinor) / orderMinor))
+      : originalMinor;
+
+    const reversedResult = await db.query<{ reversed_minor: string }>(
+      `SELECT COALESCE(SUM(-amount_minor), 0)::text AS reversed_minor
+         FROM creator_earning_entries
+        WHERE reversed_entry_id = $1 AND amount_minor < 0`,
+      [original.id],
     );
+    const alreadyMinor = Math.max(0, Number(reversedResult.rows[0]?.reversed_minor ?? 0));
+    const deltaMinor = targetMinor - alreadyMinor;
+
+    if (deltaMinor > 0) {
+      // The offsetting leg carries the status of the entry it offsets - the same
+      // convention the payout path uses, where a negative 'payout' row sits in
+      // the bucket whose sources it drained (routes/creatorAnalytics.ts:1141-1188).
+      // Keeping the two rows in the same status is what makes the projection
+      // net: a reversal parked in a different status would leave 'available'
+      // still holding the full commission, and the payout request - which sums
+      // that status - would pay money the buyer already got back.
+      // Keyed to the refund execution: a second partial refund on the same
+      // order is a second settlement with its own clawback, and a retried
+      // event cannot record the same one twice.
+      await db.query(
+        `INSERT INTO creator_earning_entries (
+           id, creator_id, agreement_version, entry_type, amount_minor,
+           currency, status, reversed_entry_id, related_order_id, related_refund_id,
+           description, created_at, available_at
+         )
+         VALUES ($1, $2, $3, 'refund_reversal', $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          `rev_${payload.refundExecutionId}`,
+          original.creator_id,
+          original.agreement_version,
+          -deltaMinor,
+          original.currency,
+          original.status,
+          original.id,
+          payload.orderId,
+          payload.refundExecutionId,
+          `Refund reversal for order ${payload.orderId}`,
+          payload.refundedAt,
+          // The date the offsetting money itself becomes payable (migration
+          // 202:129 indexes the ledger by creator, status, available_at). A
+          // reversal that becomes usable on a different date from the earning
+          // it offsets would net against the wrong figure for a period.
+          original.available_at,
+        ],
+      );
+    }
+
+    // When the last of the commission has been taken back, the earning and the
+    // legs that took it move to 'reversed' together - one statement, same
+    // shape the payout settlement uses (lib/creatorPayoutSettlement.ts:50-64).
+    // Left in the source status they would net to a negative bucket; left
+    // apart, a fully refunded sale would still offer its commission for
+    // payout. A part-refunded order keeps the rest of its commission where it
+    // is, with each refund visible as its own leg beside it.
+    if (alreadyMinor + deltaMinor >= originalMinor) {
+      await db.query(
+        `UPDATE creator_earning_entries
+            SET status = 'reversed'
+          WHERE (id = $1 OR (reversed_entry_id = $1 AND amount_minor < 0))
+            AND status <> 'reversed'`,
+        [original.id],
+      );
+    }
     return;
   }
 

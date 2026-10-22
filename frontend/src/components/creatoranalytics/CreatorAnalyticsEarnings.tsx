@@ -69,6 +69,19 @@ export function CreatorAnalyticsEarnings({
         value={formatMoney(earnings.paid.amountMinor, ledgerCurrency)}
         separated
       />
+      {/* Commission a refund took back. Every figure above already nets it —
+          this line is the reason a balance fell, stated instead of left for
+          the seller to work out. It appears only when the ledger has actually
+          reversed money; nothing reversed renders nothing. The individual
+          reversals are each visible in Recent below. */}
+      {earnings.refundsClawedBack.entryCount > 0 && (
+        <FlagshipMetricLine
+          label="Refunds"
+          value={formatMoney(earnings.refundsClawedBack.amountMinor, ledgerCurrency)}
+          danger
+          separated
+        />
+      )}
 
       {/* Payout action — only if there's available balance */}
       {earnings.available.amountMinor > 0 && (

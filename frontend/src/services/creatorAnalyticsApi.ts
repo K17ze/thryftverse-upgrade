@@ -219,6 +219,14 @@ export interface EarningsSummary {
   finalized: EarningsBucket;
   held: EarningsBucket;
   paid: EarningsBucket;
+  /**
+   * Commission the refunds took back. amountMinor is negative and entryCount
+   * counts the settled refunds that took it; both come from the ledger's own
+   * reversal rows (backend src/routes/creatorAnalytics.ts). The buckets above
+   * already net these rows - this field is the account for a balance that
+   * fell, so zero means nothing was ever reversed and nothing is rendered.
+   */
+  refundsClawedBack: EarningsBucket;
   asOf: string;
   recentEntries: EarningsEntry[];
   metricVersion: string;

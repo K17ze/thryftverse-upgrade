@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { emitOrderCommerceCard } from '../lib/orderChatCards.js';
+import { appendDomainEvent } from '../lib/domainOutbox.js';
 import { moneyFromMinor, type Money } from '../lib/money.js';
 import { confirmReturnCaseRefund } from './returns.js';
 
@@ -324,6 +325,90 @@ export function registerRefundRoutes({
         (await sumProviderRefundsGbp(client, orderId, ['succeeded'])),
       2
     );
+
+  /**
+   * Tell the seller's earnings ledger that this refund settled.
+   *
+   * A refund moves money in three places today: the buyer's instrument or
+   * wallet, the platform's order ledger (postCommerceOrderRefundLedgerReversal),
+   * and the refund anchor. It does not reach creator_earning_entries, so the
+   * commission credited for the sale stays 'available' after the buyer has been
+   * paid back - and POST /creator/analytics/earnings/payout pays exactly that
+   * sum into the seller's wallet or bank. The seller keeps money the buyer
+   * already returned, and nothing on the platform can recover it.
+   *
+   * The ledger already models the reversal: entry_type 'refund_reversal' and
+   * the related_refund_id column exist (migration
+   * 202_creator_analytics_v2.sql:110-121), and the outbox drain has handled
+   * 'order.refunded' since it was written
+   * (workers/handlers/outboxDrainHandler.ts). What was missing is the producer.
+   * This appends it, inside the same transaction that settles the refund, so
+   * the earning cannot be paid out before its clawback exists, and keyed to the
+   * refund execution, so a replayed request or a retried event cannot claw the
+   * same money back twice.
+   *
+   * The share is measured the way the refund-card decision measures it: the
+   * settled total against the order's paid total - the same pair
+   * sumSucceededRefundsGbp and resolveRefundCardState use. The earning being
+   * clawed back came from the 'order.fulfilled' append for this same order
+   * (index.ts:38112-38126), so a refund and the commission it undoes resolve
+   * against one order and one settled total. A £30 refund on a £100 order takes
+   * back 30% of the commission on it, and a second £20 refund takes the order
+   * to 50% - not 30% then 20%.
+   *
+   * The drain that turns this into ledger rows runs on the scheduler already in
+   * place (startDomainOutboxScheduler, index.ts:11390-11404) at
+   * config.outboxDrainIntervalMs, exactly as the fulfilment event that creates
+   * the earning does. A ledger reversal is not a user-facing signal; it does
+   * not need to arrive faster than the entry it offsets.
+   */
+  const appendRefundSettlementEvent = async (
+    client: PoolClient,
+    input: {
+      orderId: string;
+      refundExecutionId: string;
+      amountGbp: number;
+      actorId: string;
+      correlationId: string | null;
+    },
+  ): Promise<void> => {
+    const orderResult = await client.query<{ total_gbp: string | number | null }>(
+      `SELECT total_gbp FROM orders WHERE id = $1 LIMIT 1`,
+      [input.orderId],
+    );
+    const orderTotalGbp = Number(orderResult.rows[0]?.total_gbp ?? NaN);
+    if (!Number.isFinite(orderTotalGbp) || orderTotalGbp <= 0) {
+      // No paid total to measure the refund against - the order row is gone or
+      // was never money. Stating a share of an unknown whole would be a guess.
+      return;
+    }
+
+    // What the buyer has now been paid back for this order in total, this
+    // execution included: the execution row was finalised earlier in this same
+    // transaction, which is what makes the cumulative reading true here.
+    const cumulativeRefundedGbp = await sumSucceededRefundsGbp(client, input.orderId);
+
+    await appendDomainEvent(client, {
+      aggregateType: 'order',
+      aggregateId: input.orderId,
+      eventType: 'order.refunded',
+      payload: {
+        orderId: input.orderId,
+        refundExecutionId: input.refundExecutionId,
+        refundAmountGbp: input.amountGbp,
+        orderTotalGbp,
+        cumulativeRefundedGbp,
+        refundedAt: new Date().toISOString(),
+      },
+      actorId: input.actorId,
+      correlationId: input.correlationId,
+      idempotencyKey: `refunded_${input.refundExecutionId}`,
+      // One settlement event per refund execution: partial refunds are separate
+      // settlements, each measured against the settled total rather than
+      // against itself alone.
+      deduplicationKey: `order.refunded:${input.refundExecutionId}`,
+    });
+  };
 
   /** Gather the abuse-signal facts for an order's buyer/seller in one round
    *  trip, then run the pure rules set. Every predicate uses an indexed
@@ -1204,6 +1289,20 @@ export function registerRefundRoutes({
         }
       }
 
+      // The commission this order earned is now owed back in proportion to what
+      // the buyer was paid. Recording it in the same transaction that settles
+      // the refund is what makes it unpayable in the meantime: the earnings
+      // payout reads the ledger, not a status flag.
+      if (executionStatus === 'succeeded') {
+        await appendRefundSettlementEvent(execClient, {
+          orderId,
+          refundExecutionId,
+          amountGbp,
+          actorId: initiatorId,
+          correlationId: request.id,
+        });
+      }
+
       await execClient.query('COMMIT');
       if (refundCardState) {
         // In-thread commerce card: refund executed (full or partial).
@@ -1530,6 +1629,19 @@ export function registerRefundRoutes({
         });
       }
 
+      // Same settlement record as the direct-execute path: a refund approved by
+      // a second pair of hands is the same money, and the seller's ledger has
+      // to know about it either way.
+      if (executionStatus === 'succeeded') {
+        await appendRefundSettlementEvent(client, {
+          orderId: execution.order_id,
+          refundExecutionId,
+          amountGbp,
+          actorId: checkerId,
+          correlationId: request.id,
+        });
+      }
+
       await client.query('COMMIT');
       if (refundCardState) {
         // In-thread commerce card: maker-check refund executed.
@@ -1823,6 +1935,15 @@ export function registerRefundRoutes({
             amountGbp: Number(execution.amount_gbp),
           });
         }
+        // The provider said the money moved. That is the point at which the
+        // seller's commission on this order stops being theirs.
+        await appendRefundSettlementEvent(client, {
+          orderId: execution.order_id,
+          refundExecutionId,
+          amountGbp: Number(execution.amount_gbp),
+          actorId: operatorId,
+          correlationId: request.id,
+        });
       }
 
       await client.query(

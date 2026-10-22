@@ -68,6 +68,16 @@ function buildHarness(options: HarnessOptions = {}) {
       : options.intent;
 
   const gatewayCalls: Array<{ metadata: Record<string, unknown> }> = [];
+  /** domain_outbox rows this request wrote — the settlement record the seller
+   *  earnings clawback is driven from. */
+  const outbox: Array<{
+    aggregateType: string;
+    aggregateId: string;
+    eventType: string;
+    payload: Record<string, unknown>;
+    idempotencyKey: string | null;
+    deduplicationKey: string;
+  }> = [];
   let gatewayResponse: { providerRefundRef: string; refundStatus: string } = {
     providerRefundRef: 're_remote_1',
     refundStatus: 'pending',
@@ -96,6 +106,24 @@ function buildHarness(options: HarnessOptions = {}) {
     }
     if (/SELECT buyer_id, seller_id, status, total_gbp FROM orders/.test(sql)) {
       return { rows: order ? [order] : [], rowCount: order ? 1 : 0 };
+    }
+    // The paid total the refund settlement is measured against.
+    if (/SELECT total_gbp FROM orders WHERE id = \$1 LIMIT 1/.test(sql)) {
+      return {
+        rows: order ? [{ total_gbp: order.total_gbp }] : [],
+        rowCount: order ? 1 : 0,
+      };
+    }
+    if (/INSERT INTO domain_outbox/.test(sql)) {
+      outbox.push({
+        aggregateType: String(params[1]),
+        aggregateId: String(params[2]),
+        eventType: String(params[3]),
+        payload: JSON.parse(String(params[5])) as Record<string, unknown>,
+        idempotencyKey: params[9] == null ? null : String(params[9]),
+        deduplicationKey: String(params[10]),
+      });
+      return { rows: [{ id: 'evt_outbox_test' }], rowCount: 1 };
     }
     // Phase-2 non-locking status re-check.
     if (/SELECT status FROM orders WHERE id = \$1 LIMIT 1/.test(sql)) {
@@ -289,6 +317,7 @@ function buildHarness(options: HarnessOptions = {}) {
     events,
     executions,
     gatewayCalls,
+    outbox,
     invoke,
     order,
     setGatewayResponse: (r: typeof gatewayResponse) => {
@@ -445,4 +474,44 @@ test('order moving to a non-refundable status between phases fails the anchor', 
   const row = [...h.executions.values()][0];
   assert.equal(row.status, 'failed');
   assert.match(row.failure_reason!, /non-refundable status/);
+});
+
+test('a settled refund states itself in the outbox; an unsettled one states nothing', async () => {
+  // Wallet-funded refund: the buyer's money moved, so the commission this order
+  // earned must stop being payable. The domain event is the only thing that
+  // carries that to the earnings ledger (workers/handlers/outboxDrainHandler.ts
+  // turns it into the reversal leg).
+  const settled = buildHarness({ orderTotalGbp: 100, intent: null });
+  const { run } = settled.invoke({ amountGbp: 40, reason: 'damaged on arrival' });
+  const res = await run();
+  assert.equal(res.status, 'succeeded');
+
+  const emitted = settled.outbox.filter((e) => e.eventType === 'order.refunded');
+  assert.equal(emitted.length, 1, 'a settled refund states itself exactly once');
+  const event = emitted[0];
+  assert.equal(event.aggregateType, 'order');
+  assert.equal(event.aggregateId, 'ord_1');
+  assert.equal(event.payload.orderId, 'ord_1');
+  assert.equal(event.payload.refundExecutionId, res.refundExecutionId);
+  assert.equal(event.payload.refundAmountGbp, 40);
+  assert.equal(event.payload.orderTotalGbp, 100);
+  // The settled total, not just this execution - a second refund on the same
+  // order reads as 70%, never as 40% then 30%.
+  assert.equal(event.payload.cumulativeRefundedGbp, 40);
+  assert.ok(typeof event.payload.refundedAt === 'string');
+  // Keyed to the execution: partial refunds are separate settlements.
+  assert.equal(event.deduplicationKey, `order.refunded:${res.refundExecutionId}`);
+  assert.equal(event.idempotencyKey, `refunded_${res.refundExecutionId}`);
+
+  // Provider only said 'pending': the buyer has been promised money, not paid
+  // it. Nothing is owed back by the seller yet, and nothing is stated.
+  const promised = buildHarness();
+  const { run: runPromised } = promised.invoke();
+  const promisedRes = await runPromised();
+  assert.equal(promisedRes.status, 'unknown');
+  assert.equal(
+    promised.outbox.filter((e) => e.eventType === 'order.refunded').length,
+    0,
+    'an unsettled refund must not claw anything back',
+  );
 });

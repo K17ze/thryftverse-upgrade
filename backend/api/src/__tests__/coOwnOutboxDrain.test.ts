@@ -88,8 +88,24 @@ interface OutboxRow {
   last_error: string | null;
 }
 
-function createFakePool(rows: OutboxRow[]) {
-  const state = { rows };
+// A creator_earning_entries row, held the way the drain reads and writes it.
+// amount_minor is signed, as it is in the table.
+interface LedgerRow {
+  id: string;
+  creator_id: string;
+  agreement_version: string;
+  entry_type: string;
+  amount_minor: number;
+  currency: string;
+  status: string;
+  reversed_entry_id: string | null;
+  related_order_id: string | null;
+  related_refund_id: string | null;
+  available_at: string | null;
+}
+
+function createFakePool(rows: OutboxRow[], ledger: LedgerRow[] = []) {
+  const state = { rows, ledger };
 
   async function query<T = Record<string, unknown>>(
     text: string,
@@ -146,6 +162,70 @@ function createFakePool(rows: OutboxRow[]) {
       return { rows: [], rowCount: row ? 1 : 0 };
     }
 
+    // Seller earnings ledger (order.refunded clawback) — find the earning the
+    // refund is measured against.
+    if (sql.includes("WHERE related_order_id = $1 AND entry_type = 'earned'")) {
+      const row = state.ledger.find(
+        (r) => r.related_order_id === values![0] && r.entry_type === 'earned',
+      );
+      if (!row) return { rows: [], rowCount: 0 };
+      return {
+        rows: [{
+          id: row.id,
+          creator_id: row.creator_id,
+          agreement_version: row.agreement_version,
+          amount_minor: String(row.amount_minor),
+          currency: row.currency,
+          status: row.status,
+          available_at: row.available_at,
+        }] as T[],
+        rowCount: 1,
+      };
+    }
+
+    // How much of that earning previous settled refunds already took back.
+    if (sql.includes('AS reversed_minor FROM creator_earning_entries WHERE reversed_entry_id = $1')) {
+      const sum = state.ledger
+        .filter((r) => r.reversed_entry_id === values![0] && r.amount_minor < 0)
+        .reduce((total, r) => total + -r.amount_minor, 0);
+      return { rows: [{ reversed_minor: String(sum) }] as T[], rowCount: 1 };
+    }
+
+    // The clawback leg itself. Identified by the entry type named in its
+    // VALUES - the only row the drain writes with that type - so the double
+    // keeps matching it when the column list changes.
+    if (sql.startsWith('INSERT INTO creator_earning_entries') && sql.includes("'refund_reversal'")) {
+      const id = String(values![0]);
+      if (!state.ledger.some((r) => r.id === id)) {
+        state.ledger.push({
+          id,
+          creator_id: String(values![1]),
+          agreement_version: String(values![2]),
+          entry_type: 'refund_reversal',
+          amount_minor: Number(values![3]),
+          currency: String(values![4]),
+          status: String(values![5]),
+          reversed_entry_id: String(values![6]),
+          related_order_id: String(values![7]),
+          related_refund_id: String(values![8]),
+          available_at: values![11] == null ? null : String(values![11]),
+        });
+      }
+      return { rows: [], rowCount: 1 };
+    }
+
+    // A completed clawback moves the earning and its legs out of the money the
+    // seller can still be paid.
+    if (sql.startsWith("UPDATE creator_earning_entries SET status = 'reversed' WHERE (id = $1 OR (reversed_entry_id = $1 AND amount_minor < 0))")) {
+      const target = String(values![0]);
+      for (const row of state.ledger) {
+        if (row.id === target || (row.reversed_entry_id === target && row.amount_minor < 0)) {
+          row.status = 'reversed';
+        }
+      }
+      return { rows: [], rowCount: 1 };
+    }
+
     throw new Error(`Unexpected query in test double: ${sql.slice(0, 140)}`);
   }
 
@@ -154,6 +234,7 @@ function createFakePool(rows: OutboxRow[]) {
     query,
     connect: async () => client,
     rows: state.rows,
+    ledger: state.ledger,
   };
 }
 
@@ -338,6 +419,224 @@ test('SEP20-FIN-14: retained_cash receipt does not claim a cash credit that was 
     assert.match(notice!.body, /not reinvested|no units were purchased|unchanged/i);
     assert.equal((notice!.payload as Record<string, unknown>).spendableUnits, 5000);
     assert.equal((notice!.payload as Record<string, unknown>).requiredUnits, 12500);
+  } finally {
+    restore();
+  }
+});
+
+// ─── Seller-earnings clawback fixtures ──────────────────────────────────────
+//
+// Invariants added with the refund settlement producer (routes/refunds.ts) and
+// the rewritten order.refunded branch:
+//
+//   RCV-1 — a refund takes back its own share of the commission, in the same
+//     status as the earning it offsets, and a replayed event adds nothing.
+//     Old behavior: the leg was the whole refunded order amount against a
+//     commission that is only a fraction of it, and the earning was flipped to
+//     'reversed' on a part refund.
+//   RCV-2 — separate settlements on one order accumulate.
+//   RCV-3 — a refund covering the order retires the earning and its legs
+//     together, so the payout request cannot pay money the buyer received.
+//   RCV-4 — a refund with no earning on the order records nothing and is not
+//     dead-lettered. A refund accepted before fulfilment is the ordinary case
+//     for it: order.fulfilled has never run, so there is no commission, and
+//     writing a reversal anyway would put money in the ledger that never was.
+
+/** The 'earned' row order.fulfilled writes for a £100 order at a 10% rate. */
+function earnedRow(overrides: {
+  orderId?: string;
+  status?: string;
+  amountMinor?: number;
+  availableAt?: string | null;
+} = {}): LedgerRow {
+  const orderId = overrides.orderId ?? 'ord_100';
+  return {
+    id: `ern_${orderId}_seller_1`,
+    creator_id: 'seller_1',
+    agreement_version: 'v3',
+    entry_type: 'earned',
+    amount_minor: overrides.amountMinor ?? 1000,
+    currency: 'GBP',
+    status: overrides.status ?? 'pending',
+    reversed_entry_id: null,
+    related_order_id: orderId,
+    related_refund_id: null,
+    // order.fulfilled sets available_at 30 days after delivery
+    // (outboxDrainHandler.ts:776) — the earning is 'pending' until then.
+    available_at: overrides.availableAt === undefined
+      ? '2026-03-31T09:00:00.000Z'
+      : overrides.availableAt,
+  };
+}
+
+function refundSettlementEvent(input: {
+  id: string;
+  executionId: string;
+  refundAmountGbp: number;
+  orderId?: string;
+  orderTotalGbp?: number;
+  cumulativeRefundedGbp?: number;
+}): OutboxRow {
+  const orderId = input.orderId ?? 'ord_100';
+  return {
+    id: input.id,
+    aggregate_type: 'order',
+    aggregate_id: orderId,
+    event_type: 'order.refunded',
+    event_version: 1,
+    payload: {
+      orderId,
+      refundExecutionId: input.executionId,
+      refundAmountGbp: input.refundAmountGbp,
+      orderTotalGbp: input.orderTotalGbp ?? 100,
+      // What the buyer has been paid back for this order in total, this
+      // execution included - the value routes/refunds.ts measures the
+      // refund-card decision with.
+      cumulativeRefundedGbp: input.cumulativeRefundedGbp ?? input.refundAmountGbp,
+      refundedAt: '2026-03-01T09:00:00.000Z',
+    },
+    actor_id: 'op_admin',
+    correlation_id: null,
+    causation_id: null,
+    idempotency_key: `refunded_${input.executionId}`,
+    status: 'pending',
+    attempts: 0,
+    last_error: null,
+  };
+}
+
+function legsFor(fake: { ledger: LedgerRow[] }, earningId: string): LedgerRow[] {
+  return fake.ledger.filter((r) => r.reversed_entry_id === earningId && r.amount_minor < 0);
+}
+
+test('RCV-1: a part refund claws back its own share of the commission, and a replay adds nothing', async () => {
+  const earning = earnedRow();
+  const fake = createFakePool(
+    [refundSettlementEvent({ id: 'evt_rv1', executionId: 'rfx_1', refundAmountGbp: 30 })],
+    [earning],
+  );
+  const restore = patchPool(fake);
+  try {
+    assert.equal(await processDomainOutboxBatch(), 1);
+    assert.equal(fake.rows[0].status, 'completed');
+
+    const legs = legsFor(fake, earning.id);
+    assert.equal(legs.length, 1, 'exactly one clawback leg per settled refund');
+    // £30 back on a £100 order whose commission was £10: 30% of the commission,
+    // not the £30 the buyer was paid.
+    assert.equal(legs[0].amount_minor, -300);
+    assert.equal(legs[0].entry_type, 'refund_reversal');
+    assert.equal(legs[0].related_refund_id, 'rfx_1');
+    assert.equal(legs[0].related_order_id, 'ord_100');
+    // Same status as the earning it offsets, so the projection nets and the
+    // payout request pays the remainder instead of the whole commission. This
+    // earning is 'pending' - order.fulfilled creates it that way with
+    // available_at thirty days out - so the clawback is pending too, and it
+    // becomes usable on the same date the money it offsets does.
+    assert.equal(legs[0].status, 'pending');
+    assert.equal(legs[0].available_at, earning.available_at);
+    // A part-refunded order still owes the seller the rest of the commission.
+    assert.equal(earning.status, 'pending');
+
+    // The drain retried the same event after a worker restart.
+    fake.rows[0].status = 'pending';
+    await processDomainOutboxBatch();
+    assert.equal(legsFor(fake, earning.id).length, 1, 'a retried settlement must not claw twice');
+    assert.equal(earning.status, 'pending');
+  } finally {
+    restore();
+  }
+});
+
+test('RCV-2: two settlements on one order accumulate instead of replacing each other', async () => {
+  // This earning is already payable money - the case where a clawback changes
+  // what the payout request is allowed to move.
+  const earning = earnedRow({ status: 'available', availableAt: null });
+  const fake = createFakePool(
+    [
+      refundSettlementEvent({ id: 'evt_rv2a', executionId: 'rfx_2', refundAmountGbp: 30 }),
+      refundSettlementEvent({
+        id: 'evt_rv2b',
+        executionId: 'rfx_3',
+        refundAmountGbp: 20,
+        cumulativeRefundedGbp: 50,
+      }),
+    ],
+    [earning],
+  );
+  const restore = patchPool(fake);
+  try {
+    assert.equal(await processDomainOutboxBatch(), 2);
+
+    const legs = legsFor(fake, earning.id).sort((a, b) => a.id.localeCompare(b.id));
+    assert.equal(legs.length, 2);
+    assert.deepEqual(legs.map((l) => l.id), ['rev_rfx_2', 'rev_rfx_3']);
+    // The second settlement extends the clawback to 50% of the commission:
+    // rev_rfx_3 takes the remaining 200, not a fresh 20% reading.
+    assert.deepEqual(legs.map((l) => l.amount_minor), [-300, -200]);
+    // Both legs sit in the same status as the money they offset. 'available' is
+    // the status POST /creator/analytics/earnings/payout sums, so a reversal
+    // placed here reduces what the seller can actually be paid - which is the
+    // entire point of recording it.
+    assert.deepEqual(legs.map((l) => l.status), ['available', 'available']);
+    assert.deepEqual(legs.map((l) => l.available_at), [null, null]);
+    // Half the order returned: half the commission accounted for, and the
+    // earning is still money the seller is owed.
+    assert.equal(legs.reduce((sum, l) => sum + l.amount_minor, 0), -500);
+    assert.equal(earning.status, 'available');
+    assert.equal(earning.amount_minor, 1000);
+  } finally {
+    restore();
+  }
+});
+
+test('RCV-3: a refund covering the order retires the earning with the legs that took it', async () => {
+  const earning = earnedRow();
+  const partial = refundSettlementEvent({ id: 'evt_rv3a', executionId: 'rfx_4', refundAmountGbp: 30 });
+  const rest = refundSettlementEvent({
+    id: 'evt_rv3b',
+    executionId: 'rfx_5',
+    refundAmountGbp: 70,
+    cumulativeRefundedGbp: 100,
+  });
+  const fake = createFakePool([partial, rest], [earning]);
+  const restore = patchPool(fake);
+  try {
+    await processDomainOutboxBatch();
+
+    assert.equal(legsFor(fake, earning.id).length, 2);
+    const total = legsFor(fake, earning.id).reduce((sum, l) => sum + l.amount_minor, 0);
+    // The whole £10 commission is accounted for - no more, which would take
+    // back money the seller kept on the part that was not refunded.
+    assert.equal(total, -1000);
+    // Out of the money the seller can be paid: the payout request sums
+    // status 'available' rows before it moves real money.
+    assert.equal(earning.status, 'reversed');
+    for (const leg of legsFor(fake, earning.id)) {
+      assert.equal(leg.status, 'reversed');
+    }
+  } finally {
+    restore();
+  }
+});
+
+test('RCV-4: a refund with no earning on the order records nothing and is not dead-lettered', async () => {
+  // A refund accepted before the order was fulfilled: order.fulfilled never
+  // ran, so there is no commission on this order to claw back.
+  const fake = createFakePool(
+    [refundSettlementEvent({
+      id: 'evt_rv4',
+      executionId: 'rfx_6',
+      orderId: 'ord_never_shipped',
+      refundAmountGbp: 40,
+    })],
+    [],
+  );
+  const restore = patchPool(fake);
+  try {
+    assert.equal(await processDomainOutboxBatch(), 1);
+    assert.equal(fake.rows[0].status, 'completed', 'no earning is not a reason to fail the event');
+    assert.equal(fake.ledger.length, 0, 'no earning, no invented reversal');
   } finally {
     restore();
   }
