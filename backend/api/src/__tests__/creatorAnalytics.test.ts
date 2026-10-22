@@ -9,7 +9,10 @@ import {
   changeRatio,
   computePeriodRange,
   computeCompleteness,
+  registerCreatorAnalyticsRoutes,
 } from '../routes/creatorAnalytics.js';
+import Fastify from 'fastify';
+import type { Pool } from 'pg';
 
 // ── computeEngagementRate ──────────────────────────────────────────────
 
@@ -242,4 +245,111 @@ test('Invariant: sum of daily views equals total views for the period', () => {
   assert.ok(summaryEngagementRate > 0);
   assert.ok(summaryEngagementRate <= 1);
   assert.ok(!Number.isNaN(summaryEngagementRate));
+});
+
+// ── GET /creator/analytics/earnings — holding period ends ─────────────
+// order.fulfilled writes commission 'pending' with available_at 30 days out
+// and the payout request pays only 'available' rows. These cases hold ledger
+// rows and evaluate the route's own statements against them, so what is
+// asserted is the money a seller sees as payable.
+
+interface LedgerRow {
+  id: string;
+  creator_id: string;
+  entry_type: string;
+  status: string;
+  amount_minor: number;
+  available_at: string | null;
+}
+
+function earningsPool(rows: LedgerRow[]) {
+  const pool = {
+    async query(sql: string, params: unknown[] = []) {
+      const text = sql.replace(/\s+/g, ' ').trim();
+      const creatorId = params[0];
+      const mine = rows.filter((r) => r.creator_id === creatorId);
+      if (text.startsWith("UPDATE creator_earning_entries SET status = 'available'")) {
+        const now = Date.parse(String(params[1]));
+        let rowCount = 0;
+        for (const r of mine) {
+          if (r.status === 'pending' && r.available_at && Date.parse(r.available_at) <= now) {
+            r.status = 'available';
+            rowCount += 1;
+          }
+        }
+        return { rows: [], rowCount };
+      }
+      if (text.startsWith('SELECT status, COALESCE(SUM(amount_minor)')) {
+        const statuses = [...new Set(mine.map((r) => r.status))];
+        return {
+          rows: statuses.map((status) => {
+            const group = mine.filter((r) => r.status === status);
+            const dated = group
+              .filter((r) => r.amount_minor > 0 && r.available_at)
+              .map((r) => r.available_at as string)
+              .sort();
+            return {
+              status,
+              total_minor: String(group.filter((r) => r.entry_type !== 'payout').reduce((s, r) => s + r.amount_minor, 0)),
+              entry_count: String(group.filter((r) => r.amount_minor > 0).length),
+              clawback_minor: '0',
+              clawback_count: '0',
+              next_release_at: dated[0] ? new Date(dated[0]) : null,
+            };
+          }),
+        };
+      }
+      if (text.startsWith('SELECT id, entry_type, amount_minor::text')) return { rows: [] };
+      if (text.startsWith('SELECT MAX(created_at) AS latest')) return { rows: [{ latest: null }] };
+      throw new Error(`Unexpected query in test double: ${text.slice(0, 120)}`);
+    },
+  };
+  return pool as unknown as Pool;
+}
+
+async function readEarnings(rows: LedgerRow[]) {
+  const app = Fastify();
+  registerCreatorAnalyticsRoutes({
+    app,
+    db: earningsPool(rows),
+    createApiError: (code, message) => Object.assign(new Error(message), { code }),
+    resolveAuthenticatedUserId: () => 'seller_1',
+  });
+  try {
+    const res = await app.inject({ method: 'GET', url: '/creator/analytics/earnings' });
+    assert.equal(res.statusCode, 200);
+    return res.json();
+  } finally {
+    await app.close();
+  }
+}
+
+test('earnings: commission past its holding period is reported as available, not estimated', async () => {
+  const past = new Date(Date.now() - 86_400_000).toISOString();
+  const future = new Date(Date.now() + 10 * 86_400_000).toISOString();
+  const rows: LedgerRow[] = [
+    { id: 'ern_old', creator_id: 'seller_1', entry_type: 'earned', status: 'pending', amount_minor: 1000, available_at: past },
+    { id: 'ern_new', creator_id: 'seller_1', entry_type: 'earned', status: 'pending', amount_minor: 800, available_at: future },
+    { id: 'ern_other', creator_id: 'seller_2', entry_type: 'earned', status: 'pending', amount_minor: 500, available_at: past },
+  ];
+  const body = await readEarnings(rows);
+
+  // Before this release step 'available' was only ever written by a failed
+  // bank payout, so this figure was £0 and the payout control never showed.
+  assert.equal(body.available.amountMinor, 1000);
+  assert.equal(body.estimated.amountMinor, 800);
+  // The date the seller is waiting for comes from the ledger row itself.
+  assert.equal(body.estimated.nextReleaseAt, future);
+  // Another creator's matured money is not touched by this creator's read.
+  assert.equal(rows.find((r) => r.id === 'ern_other')!.status, 'pending');
+});
+
+test('earnings: nothing pending states no release date', async () => {
+  const past = new Date(Date.now() - 86_400_000).toISOString();
+  const body = await readEarnings([
+    { id: 'ern_old', creator_id: 'seller_1', entry_type: 'earned', status: 'pending', amount_minor: 1000, available_at: past },
+  ]);
+  assert.equal(body.estimated.amountMinor, 0);
+  assert.equal(body.estimated.nextReleaseAt, null);
+  assert.equal(body.available.amountMinor, 1000);
 });

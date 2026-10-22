@@ -214,7 +214,13 @@ export interface EarningsEntry {
 
 export interface EarningsSummary {
   currency: string;
-  estimated: EarningsBucket;
+  /**
+   * Commission inside its holding period. nextReleaseAt is the earliest date
+   * part of it becomes payable, from the ledger's own available_at (the
+   * backend releases matured commission before answering, so it is always in
+   * the future); null when nothing pending carries a date.
+   */
+  estimated: EarningsBucket & { nextReleaseAt: string | null };
   available: EarningsBucket;
   finalized: EarningsBucket;
   held: EarningsBucket;

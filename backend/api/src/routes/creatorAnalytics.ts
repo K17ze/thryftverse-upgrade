@@ -8,6 +8,7 @@ import {
   toJsonString,
 } from '../lib/workerHelpers.js';
 import { applyWalletLedgerDelta } from '../lib/walletMoneyPath.js';
+import { releaseMaturedCreatorEarnings } from '../lib/creatorPayoutSettlement.js';
 import {
   appendLedgerEntry,
   ensureLedgerAccount,
@@ -812,6 +813,12 @@ export const registerCreatorAnalyticsRoutes = ({
     const actorUserId = resolveAuthenticatedUserId(request);
     const now = new Date();
 
+    // Commission whose holding period has passed is payable now. Release it
+    // before projecting, so 'available' here is the amount the payout request
+    // below would actually move - not money still labelled Estimated a month
+    // after its release date.
+    await releaseMaturedCreatorEarnings(db, actorUserId, now);
+
     const [bucketResult, recentResult, watermarkResult] = await Promise.all([
       db.query<{
         status: string;
@@ -819,6 +826,7 @@ export const registerCreatorAnalyticsRoutes = ({
         entry_count: string;
         clawback_minor: string;
         clawback_count: string;
+        next_release_at: Date | null;
       }>(
         // Everything except the payout's own offsetting entry. The payout path
         // writes a negative 'payout' row into the bucket whose sources it
@@ -836,7 +844,8 @@ export const registerCreatorAnalyticsRoutes = ({
                 COALESCE(SUM(amount_minor) FILTER (WHERE entry_type <> 'payout'), 0)::text AS total_minor,
                 COUNT(*) FILTER (WHERE amount_minor > 0)::text AS entry_count,
                 COALESCE(SUM(amount_minor) FILTER (WHERE entry_type IN ('refund_reversal', 'chargeback_reversal')), 0)::text AS clawback_minor,
-                COUNT(*) FILTER (WHERE entry_type IN ('refund_reversal', 'chargeback_reversal'))::text AS clawback_count
+                COUNT(*) FILTER (WHERE entry_type IN ('refund_reversal', 'chargeback_reversal'))::text AS clawback_count,
+                MIN(available_at) FILTER (WHERE amount_minor > 0) AS next_release_at
          FROM creator_earning_entries
          WHERE creator_id = $1
          GROUP BY status`,
@@ -878,10 +887,17 @@ export const registerCreatorAnalyticsRoutes = ({
     // already netted to zero - the figure a seller can act on is the money the
     // refunds removed, which is what these rows carry.
     const clawedBack = { amountMinor: 0, entryCount: 0 };
+    // When the next pending commission becomes payable. Matured rows were
+    // released above, so this is always a future date - or null when nothing
+    // is pending, or nothing pending carries a date at all.
+    let nextReleaseAt: string | null = null;
     for (const row of bucketResult.rows) {
       if (buckets[row.status]) {
         buckets[row.status].amountMinor = Number(row.total_minor);
         buckets[row.status].entryCount = Number(row.entry_count);
+      }
+      if (row.status === 'pending' && row.next_release_at) {
+        nextReleaseAt = new Date(row.next_release_at).toISOString();
       }
       clawedBack.amountMinor += Number(row.clawback_minor ?? 0);
       clawedBack.entryCount += Number(row.clawback_count ?? 0);
@@ -895,7 +911,13 @@ export const registerCreatorAnalyticsRoutes = ({
 
     return {
       currency: 'GBP',
-      estimated: buckets.pending,
+      /**
+       * Commission inside its holding period. nextReleaseAt is the earliest
+       * date on which part of it moves to available - the date the seller is
+       * actually waiting for, stated by the ledger rather than guessed by the
+       * client from a fixed thirty days.
+       */
+      estimated: { ...buckets.pending, nextReleaseAt },
       available: buckets.available,
       finalized: buckets.finalized,
       held: buckets.held,
@@ -943,6 +965,10 @@ export const registerCreatorAnalyticsRoutes = ({
     const client = await db.connect();
     try {
       await client.query('BEGIN');
+
+      // Release matured commission inside this transaction, so the rows the
+      // payout locks next include everything whose holding period has passed.
+      await releaseMaturedCreatorEarnings(client, actorUserId);
 
       // Lock available entries for this creator.
       const availableResult = await client.query<{

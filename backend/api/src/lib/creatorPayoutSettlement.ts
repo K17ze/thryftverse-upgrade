@@ -1,5 +1,49 @@
 import type { PoolClient } from 'pg';
 
+type Queryable = Pick<PoolClient, 'query'>;
+
+/**
+ * Release a creator's matured earnings: 'pending' → 'available' once the
+ * entry's available_at has passed.
+ *
+ * order.fulfilled writes every commission as 'pending' with available_at set
+ * thirty days after delivery (workers/handlers/outboxDrainHandler.ts), and
+ * POST /creator/analytics/earnings/payout pays only 'available' rows. Nothing
+ * else in the backend ever moved an earning between those two states - the
+ * only writer of 'available' was the failed-payout release below - so an
+ * ordinary commission never became payable, the earnings screen showed it as
+ * Estimated forever, and the payout control never appeared.
+ *
+ * Scoped to one creator and served by the (creator_id, status, available_at)
+ * index from migration 202, so it is cheap enough to run on the creator's own
+ * reads and inside the payout transaction - the two places that state or move
+ * this money - without a background sweep that would have to run before
+ * either of them could be truthful. Idempotent: a released row is no longer
+ * 'pending'. Rows with no available_at are left alone; there is no date on
+ * which they can be said to have matured.
+ *
+ * A refund reversal leg copies its earning's status and available_at
+ * (outboxDrainHandler 'order.refunded'), so the clawback matures in the same
+ * statement as the money it offsets and the two never sit in different
+ * buckets.
+ */
+export async function releaseMaturedCreatorEarnings(
+  client: Queryable,
+  creatorId: string,
+  now: Date = new Date()
+): Promise<number> {
+  const result = await client.query(
+    `UPDATE creator_earning_entries
+        SET status = 'available'
+      WHERE creator_id = $1
+        AND status = 'pending'
+        AND available_at IS NOT NULL
+        AND available_at <= $2`,
+    [creatorId, now.toISOString()]
+  );
+  return result.rowCount ?? 0;
+}
+
 /**
  * Creator-earnings settlement for bank-destination payouts.
  *

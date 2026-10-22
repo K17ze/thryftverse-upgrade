@@ -6,7 +6,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import type { EarningsSummary } from '../../services/creatorAnalyticsApi';
 import type { SupportedCurrencyCode } from '../../constants/currencies';
 import { createCreatorAnalyticsStyles } from './creatorAnalyticsStyles';
-import { entryTypeLabel, formatMoney } from './creatorAnalyticsFormat';
+import { entryTypeLabel, formatMoney, releaseDateLabel } from './creatorAnalyticsFormat';
 import { CURRENCIES, DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 
 // ── Earnings — flat ledger, not a dashboard card ────────────────────
@@ -45,8 +45,17 @@ export function CreatorAnalyticsEarnings({
         emphasis
         separated
       />
+      {/* Commission still in its holding period. The date is the ledger's
+          earliest available_at, so the seller sees when money actually moves
+          to Available instead of an undated figure that never changes. Only
+          shown while there is pending money to release. */}
       <FlagshipMetricLine
         label="Estimated"
+        subLabel={
+          earnings.estimated.amountMinor > 0
+            ? releaseDateLabel(earnings.estimated.nextReleaseAt) ?? undefined
+            : undefined
+        }
         value={formatMoney(earnings.estimated.amountMinor, ledgerCurrency)}
         separated
       />

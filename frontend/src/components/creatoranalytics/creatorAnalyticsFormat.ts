@@ -35,6 +35,18 @@ export function shortDate(iso: string): string {
   return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
+/**
+ * "Next release 14 Nov" for the Estimated line, from a full ISO timestamp.
+ * Returns null for anything unreadable, so the line renders without a date
+ * rather than with a wrong one.
+ */
+export function releaseDateLabel(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  return `Next release ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+}
+
 export function formatDateRange(range: { start: string; endExclusive: string }): string {
   const s = new Date(range.start);
   const e = new Date(range.endExclusive);
