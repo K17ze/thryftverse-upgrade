@@ -25,7 +25,13 @@ import {
   filterSupportTopics,
   SUPPORT_TOPIC_RULES,
 } from '../utils/supportTopics';
-import { buyerReturnAction, sellerReturnAction } from '../utils/returnCase';
+import {
+  buyerReturnAction,
+  sellerReturnAction,
+  resolveReturnCaseClaim,
+  RETURN_CASE_CLAIM_WORDS,
+  type ReturnCaseClaimBasis,
+} from '../utils/returnCase';
 import type { ReturnCaseStatus } from '../services/returnsApi';
 
 // The notice-reading guards below import the returns signal hook. Its subscription
@@ -452,5 +458,126 @@ describe('a moved return case reaches a surface only when the notice names it', 
       status: null,
       requiresAction: null,
     });
+  });
+});
+
+// ── The figure a case carries, and what that figure is ────────────────────────
+
+describe('every surface prices the same return case the same way', () => {
+  it('prices an open request that named no amount on the paid total', () => {
+    // A null requested amount is a request for the whole order (the backend prices
+    // a full refund on the order total), so the row states the total, not nothing.
+    expect(
+      resolveReturnCaseClaim(
+        {
+          status: 'requested',
+          proposedRemedy: null,
+          remedyAmountGbp: null,
+          requestedAmountGbp: null,
+        },
+        42.5,
+      ),
+    ).toEqual({ amountGbp: 42.5, basis: 'claimable' });
+  });
+
+  it('prices a request that named an amount on what was asked', () => {
+    expect(
+      resolveReturnCaseClaim(
+        {
+          status: 'requested',
+          proposedRemedy: null,
+          remedyAmountGbp: null,
+          requestedAmountGbp: 12,
+        },
+        42.5,
+      ),
+    ).toEqual({ amountGbp: 12, basis: 'claimable' });
+  });
+
+  it('prices a case the seller has answered on the figure the seller offered', () => {
+    // This is the case the seller's queue used to price on the original request, so
+    // the seller and the buyer were reading two different numbers about one claim.
+    expect(
+      resolveReturnCaseClaim(
+        {
+          status: 'remedy_proposed',
+          proposedRemedy: 'partial_refund',
+          remedyAmountGbp: 18.4,
+          requestedAmountGbp: 42.5,
+        },
+        42.5,
+      ),
+    ).toEqual({ amountGbp: 18.4, basis: 'offered' });
+  });
+
+  it('calls a remedy both sides have settled on an agreement, not an offer', () => {
+    expect(
+      resolveReturnCaseClaim(
+        {
+          status: 'remedy_accepted',
+          proposedRemedy: 'partial_refund',
+          remedyAmountGbp: 18.4,
+          requestedAmountGbp: 42.5,
+        },
+        42.5,
+      ),
+    ).toEqual({ amountGbp: 18.4, basis: 'agreed' });
+  });
+
+  it('calls a confirmed refund money that has landed', () => {
+    expect(
+      resolveReturnCaseClaim(
+        {
+          status: 'refund_confirmed',
+          proposedRemedy: 'full_refund',
+          remedyAmountGbp: 100,
+          requestedAmountGbp: null,
+        },
+        100,
+      ),
+    ).toEqual({ amountGbp: 100, basis: 'refunded' });
+  });
+
+  it('states no figure when the case carries none', () => {
+    // A replacement or a repair has no amount attached to it, and a case that has
+    // ended without money has none either. £0.00 in that column would be a number
+    // the case never carried.
+    expect(
+      resolveReturnCaseClaim(
+        { status: 'rejected', proposedRemedy: 'reject', remedyAmountGbp: null, requestedAmountGbp: 30 },
+        30,
+      ),
+    ).toBeNull();
+    expect(
+      resolveReturnCaseClaim(
+        { status: 'closed', proposedRemedy: null, remedyAmountGbp: null, requestedAmountGbp: 30 },
+        30,
+      ),
+    ).toBeNull();
+    // A confirmed refund whose figure the read could not carry says nothing rather
+    // than guessing the order total was what was paid.
+    expect(
+      resolveReturnCaseClaim(
+        { status: 'refund_confirmed', proposedRemedy: 'full_refund', remedyAmountGbp: null, requestedAmountGbp: null },
+        30,
+      ),
+    ).toBeNull();
+  });
+
+  it('prices nothing when the read could not carry the order the case belongs to', () => {
+    expect(
+      resolveReturnCaseClaim(
+        { status: 'requested', proposedRemedy: null, remedyAmountGbp: null, requestedAmountGbp: null },
+        null,
+      ),
+    ).toBeNull();
+  });
+
+  it('gives every figure it can produce a word of its own', () => {
+    // A surface says the figure and the word together. If two bases shared a word,
+    // a seller would be told an offer they made was money that had already landed.
+    const bases: ReturnCaseClaimBasis[] = ['refunded', 'agreed', 'offered', 'claimable'];
+    const words = bases.map((basis) => RETURN_CASE_CLAIM_WORDS[basis]);
+    expect(new Set(words).size).toBe(bases.length);
   });
 });

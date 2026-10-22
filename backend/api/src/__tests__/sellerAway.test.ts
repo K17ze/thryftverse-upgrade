@@ -494,6 +494,14 @@ function buildSellerHubReadDb(opts: {
     imageUrl?: string | null;
     /** What the buyer asked for. Null means they asked for the paid total. */
     requestedAmountGbp?: string | null;
+    /**
+     * What the seller offered and its figure. Both null until a remedy is recorded;
+     * a replacement or a repair carries no figure. These are what the hub's rows
+     * and its money-at-stake aggregate price a answered claim on, so a fixture that
+     * left them out could not show the agreed figure being ignored.
+     */
+    proposedRemedy?: string | null;
+    remedyAmountGbp?: string | null;
   }>;
   /** Tables this fixture reports as absent, so a source reads as unavailable. */
   unavailableTables?: string[];
@@ -571,8 +579,15 @@ function buildSellerHubReadDb(opts: {
             rowCount: 1,
             rows: [{
               count: String(cases.length),
+              // What the money-at-stake aggregate is worth follows the same rule the
+              // hub's SQL states: an agreed or offered figure first, then what the
+              // buyer asked for, then the paid total. A fixture that always summed
+              // order totals would hide a claim that has already been answered.
               at_stake: opts.returnCaseAtStakeGbp
-                ?? String(cases.reduce((sum, c) => sum + Number(c.orderTotalGbp), 0)),
+                ?? String(cases.reduce(
+                  (sum, c) => sum + Number(c.remedyAmountGbp ?? c.requestedAmountGbp ?? c.orderTotalGbp),
+                  0,
+                )),
               closed_while_away: closedWhileAway === null ? undefined : String(closedWhileAway),
             }],
           };
@@ -590,6 +605,8 @@ function buildSellerHubReadDb(opts: {
             image_url: c.imageUrl ?? null,
             total_gbp: c.orderTotalGbp,
             requested_amount_gbp: c.requestedAmountGbp ?? null,
+            proposed_remedy: c.proposedRemedy ?? null,
+            remedy_amount_gbp: c.remedyAmountGbp ?? null,
           })),
         };
       }
@@ -632,6 +649,8 @@ async function fetchSellerHubOverview(readDb: Pool) {
       imageUrl: string | null;
       status: string;
       requestedAmountGbp: number | null;
+      proposedRemedy: string | null;
+      remedyAmountGbp: number | null;
       orderTotalGbp: number;
       openedAt: string;
       stepInEligibleAt: string | null;
@@ -798,12 +817,23 @@ test('seller hub counts a return case the seller has not answered, on the window
   assert.deepEqual(task!.actionParams, { orderId: 'order_1' });
 
   // The window is not restated in SQL, and the status set is the shared one.
-  const aggregateNeedle = 'COALESCE(SUM(COALESCE(rc.requested_amount_gbp';
+  const aggregateNeedle = 'COALESCE(SUM( CASE';
   const aggregateIndex = statements.findIndex((sql) => sql.includes(aggregateNeedle));
   assert.ok(aggregateIndex >= 0, 'money at stake must be summed in SQL, as every other task does');
   const aggregateSql = statements[aggregateIndex];
   const aggregateParams = statementParams[aggregateIndex] ?? [];
   assert.doesNotMatch(aggregateSql, /interval|72 hour/i);
+  // What a case is worth is what was asked for or, when nothing was asked, the
+  // paid total — and once a figure is recorded on the case, that figure: the hub
+  // must not keep quoting a request the seller has already answered.
+  assert.ok(
+    aggregateSql.includes('COALESCE(rc.requested_amount_gbp, o.total_gbp)'),
+    'an unanswered claim is priced on the request or the paid total',
+  );
+  assert.ok(
+    aggregateSql.includes('WHEN rc.remedy_amount_gbp IS NOT NULL THEN rc.remedy_amount_gbp'),
+    'a claim with a figure recorded on it is priced on that figure',
+  );
   const statuses = aggregateParams.slice(1).map(String);
   assert.ok(statuses.includes('requested'));
   assert.ok(statuses.includes('reverse_shipped'));
@@ -840,6 +870,67 @@ test('seller hub counts a return case the seller has not answered, on the window
       new Date(new Date(entered).getTime() + 72 * HOUR_MS).toISOString(),
     );
   }
+});
+
+test('seller hub prices an answered return case on the figure recorded on it, not on the request it replaced', async () => {
+  const agreedEarlier = new Date(Date.now() - 60 * HOUR_MS).toISOString();
+  const askedLater = new Date(Date.now() - 4 * HOUR_MS).toISOString();
+  const { readDb } = buildSellerHubReadDb({
+    shipWithinDays: null,
+    holidayModeUntil: null,
+    oldestPaid: null,
+    returnCases: [
+      // The buyer asked for 60.00 of a 100.00 order; the seller offered 25.00 and
+      // the buyer accepted. What is at stake now is 25.00.
+      {
+        id: 'rc_agreed',
+        orderId: 'order_agreed',
+        status: 'remedy_accepted',
+        updatedAt: agreedEarlier,
+        orderTotalGbp: '100.00',
+        requestedAmountGbp: '60.00',
+        proposedRemedy: 'partial_refund',
+        remedyAmountGbp: '25.00',
+      },
+      // Inspected, and the seller's remedy is a replacement: a real remedy that
+      // carries no figure. The claim is still the paid total.
+      {
+        id: 'rc_replace',
+        orderId: 'order_replace',
+        status: 'inspected',
+        updatedAt: askedLater,
+        orderTotalGbp: '30.00',
+        proposedRemedy: 'replacement',
+        remedyAmountGbp: null,
+      },
+    ],
+  });
+
+  const overview = await fetchSellerHubOverview(readDb);
+  const queue = overview.returnCases;
+  assert.ok(queue, 'both cases are still open work the seller can see');
+  assert.deepEqual(queue.map((entry) => entry.returnCaseId), ['rc_agreed', 'rc_replace']);
+
+  // A seller who has already answered a claim has to be able to see what they
+  // answered with. Without the recorded remedy the hub can only repeat the request,
+  // which is how the seller's queue and the buyer's ledger came to quote different
+  // figures for one case.
+  assert.equal(queue[0]!.status, 'remedy_accepted');
+  assert.equal(queue[0]!.proposedRemedy, 'partial_refund');
+  assert.equal(queue[0]!.remedyAmountGbp, 25);
+  assert.equal(queue[0]!.requestedAmountGbp, 60);
+  // A remedy with no figure is stated as having no figure rather than as zero.
+  assert.equal(queue[1]!.proposedRemedy, 'replacement');
+  assert.equal(queue[1]!.remedyAmountGbp, null);
+  assert.equal(queue[1]!.orderTotalGbp, 30);
+
+  // The obligation states the figure SQL summed — 25.00 for the answered case plus
+  // the 30.00 still claimable on the replacement — and not a figure it derived by
+  // adding up the rows it also sends, which would have been 90.00.
+  const task = overview.tasks.find((entry) => entry.type === 'respond_return_case');
+  assert.ok(task, 'two open cases must surface as one seller obligation');
+  assert.equal(task!.count, 2);
+  assert.equal(task!.consequence?.amountGbp, 55);
 });
 
 test('seller hub does not invent a seller obligation from a case nobody is waiting on', async () => {

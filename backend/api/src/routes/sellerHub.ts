@@ -29,6 +29,7 @@ import {
   SELLER_RESPONSE_WINDOW_MS,
   computeStepInEligibility,
   type ReturnCaseStatus,
+  type ReturnRemedy,
 } from './returns.js';
 
 type SellerHubRouteDependencies = {
@@ -112,6 +113,20 @@ interface SellerOverviewV2 {
     status: ReturnCaseStatus;
     /** What the buyer asked for. Null means they asked for the paid total. */
     requestedAmountGbp: number | null;
+    /**
+     * What the seller last offered, and its figure. Both are null until a remedy
+     * is recorded on the case, and a replacement or a repair carries no figure -
+     * so a row has no money to state rather than zero.
+     *
+     * These travel with the projection because once a remedy is agreed the figure
+     * at stake is no longer what the buyer asked for: 'remedy_accepted' is still
+     * counted as waiting on the seller here, and a queue that priced it on the
+     * original request would state a number the case has already replaced. The
+     * seller's queue and the buyer's ledger price the same case the same way
+     * (frontend/src/utils/returnCase.ts: resolveReturnCaseClaim).
+     */
+    proposedRemedy: ReturnRemedy | null;
+    remedyAmountGbp: number | null;
     orderTotalGbp: number;
     openedAt: string;
     stepInEligibleAt: string | null;
@@ -758,16 +773,26 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
           // Count and money at stake stay in SQL, as they do for every other task
           // here. What a case is worth is the amount the buyer asked for, or the
           // paid order total when they asked for all of it — the same figure the
-          // refund cap enforces (routes/returns.ts:580-588). The third figure is
-          // the subset of those cases the seller could not have answered because
-          // they had told buyers they were away, and it is deliberately an
-          // aggregate rather than a tally of the ten rows below: the queue is
-          // capped, this number is not.
+          // refund cap enforces (routes/returns.ts:580-588). Once the seller has
+          // offered a figure and the buyer has accepted it, the case has replaced
+          // that request: the money still at stake is the agreed figure, and a
+          // task that went on naming the original request would overstate what the
+          // seller is exposed to. A remedy with no figure - a replacement or a
+          // repair - keeps the request/total, because what is at stake there is the
+          // item's value. The third figure is the subset of those cases the seller
+          // could not have answered because they had told buyers they were away,
+          // and it is deliberately an aggregate rather than a tally of the ten rows
+          // below: the queue is capped, this number is not.
           readDb.query<{ count: string; at_stake: string | null; closed_while_away?: string }>(
             `
             SELECT
               COUNT(*) AS count,
-              COALESCE(SUM(COALESCE(rc.requested_amount_gbp, o.total_gbp)), 0)::text AS at_stake
+              COALESCE(SUM(
+                CASE
+                  WHEN rc.remedy_amount_gbp IS NOT NULL THEN rc.remedy_amount_gbp
+                  ELSE COALESCE(rc.requested_amount_gbp, o.total_gbp)
+                END
+              ), 0)::text AS at_stake
               ${closedWhileAwayColumn}
             FROM return_cases rc
             JOIN orders o ON o.id = rc.order_id
@@ -797,12 +822,15 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             image_url: string | null;
             status: ReturnCaseStatus;
             requested_amount_gbp: string | null;
+            proposed_remedy: ReturnRemedy | null;
+            remedy_amount_gbp: string | null;
             total_gbp: string;
             created_at: string;
             updated_at: string;
           }>(
             `
             SELECT rc.id, rc.order_id, rc.status, rc.requested_amount_gbp,
+                   rc.proposed_remedy, rc.remedy_amount_gbp,
                    rc.created_at::text, rc.updated_at::text,
                    o.listing_id, o.total_gbp, l.title, l.image_url
             FROM return_cases rc
@@ -845,6 +873,9 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             status: row.status,
             requestedAmountGbp:
               row.requested_amount_gbp === null ? null : Number(row.requested_amount_gbp),
+            proposedRemedy: row.proposed_remedy,
+            remedyAmountGbp:
+              row.remedy_amount_gbp === null ? null : Number(row.remedy_amount_gbp),
             orderTotalGbp: Number(row.total_gbp ?? 0),
             openedAt: row.created_at,
             stepInEligibleAt: eligibility.eligibleAt,

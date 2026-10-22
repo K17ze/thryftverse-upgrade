@@ -4,7 +4,12 @@
  * tested without rendering.
  */
 
-import type { ReturnCase, ReturnCaseStatus } from '../services/returnsApi';
+import {
+  RETURN_CASE_CLOSED_STATUSES,
+  type ReturnCase,
+  type ReturnCaseListItem,
+  type ReturnCaseStatus,
+} from '../services/returnsApi';
 import { formatShortDate } from './dateFormat';
 
 export type RefundAmountError = 'required' | 'invalid' | 'exceeds_total';
@@ -278,4 +283,103 @@ export function sellerReturnAction(
 ): { label: string } | null {
   const label = SELLER_RETURN_ACTIONS.get(status);
   return label ? { label } : null;
+}
+
+/**
+ * Statuses where the case has an ending to report.
+ *
+ * The server's set of endings plus 'rejected'. The widening is stated rather than
+ * invented: the server still counts a declined case as open, because an appeal can
+ * change it, while a reader looking at their own history is asking a different
+ * question — does this case have an ending to show — and for that a refusal is an
+ * ending. Any surface that needs the wider grouping uses this one and says so here;
+ * it does not keep a private copy that can drift.
+ */
+export const RETURN_CASE_HAS_OUTCOME_STATUSES: ReadonlySet<ReturnCaseStatus> =
+  new Set<ReturnCaseStatus>([...RETURN_CASE_CLOSED_STATUSES, 'rejected']);
+
+/** What the figure a case carries actually is. */
+export type ReturnCaseClaimBasis = 'refunded' | 'agreed' | 'offered' | 'claimable';
+
+export interface ReturnCaseClaim {
+  amountGbp: number;
+  basis: ReturnCaseClaimBasis;
+}
+
+/** The word that goes with the figure in a sentence, for copy and for screen
+ *  readers. £25.00 is a very different fact as an offer, an agreement, a claim, or
+ *  money that has already landed, and a surface that shows the number without the
+ *  word is asking the reader to guess which one it is. */
+export const RETURN_CASE_CLAIM_WORDS: Record<ReturnCaseClaimBasis, string> = {
+  refunded: 'refunded',
+  agreed: 'agreed',
+  offered: 'offered',
+  claimable: 'claimed',
+};
+
+/**
+ * The figure a case carries, and what it is — asked the same way by every surface
+ * that prices a return.
+ *
+ * Two surfaces used to price the same case differently, which is how a seller was
+ * told one number about a claim and the buyer another. A request with no stated
+ * amount is a request for the paid total (backend routes/returns.ts prices a full
+ * refund on the order total, and resolveRemedyAmountGbp stores that figure for a
+ * full refund), so the total is stated instead of nothing. Once the seller has put
+ * a figure on the case, the figure the reader needs is that one, not the original
+ * request: an offer they are deciding, an amount both sides have settled on and the
+ * refund is being executed, or money that has already landed. A replacement or a
+ * repair carries no figure at all, and a declined return carries none either —
+ * null means *no money to state*, and a surface must render nothing rather than
+ * £0.00.
+ *
+ * `orderTotalGbp` is passed separately because the two reads carry it in different
+ * places: the buyer's list nests it in `listContext` (a case whose order could not
+ * be read has null there and prices nothing), the seller's hub queue carries it on
+ * the row. Both facts come from the server; neither is invented here.
+ */
+export function resolveReturnCaseClaim(
+  caseFacts: Pick<
+    ReturnCase,
+    'status' | 'proposedRemedy' | 'remedyAmountGbp' | 'requestedAmountGbp'
+  >,
+  orderTotalGbp: number | null,
+): ReturnCaseClaim | null {
+  if (caseFacts.status === 'refund_confirmed') {
+    // refund_confirmed is only reachable from a succeeded refund execution
+    // (confirmReturnCaseRefund), so the amount on the case is the amount paid.
+    return caseFacts.remedyAmountGbp === null
+      ? null
+      : { amountGbp: caseFacts.remedyAmountGbp, basis: 'refunded' };
+  }
+  if (
+    caseFacts.proposedRemedy !== null &&
+    REFUND_REMEDIES.has(caseFacts.proposedRemedy) &&
+    caseFacts.remedyAmountGbp !== null
+  ) {
+    // An accepted remedy is not on the table any more: the case has agreed it and
+    // the refund is being executed. Calling that an offer would understate what the
+    // reader has already done.
+    return {
+      amountGbp: caseFacts.remedyAmountGbp,
+      basis: caseFacts.status === 'remedy_accepted' ? 'agreed' : 'offered',
+    };
+  }
+  if (RETURN_CASE_HAS_OUTCOME_STATUSES.has(caseFacts.status)) return null;
+  const claimable = caseFacts.requestedAmountGbp ?? orderTotalGbp;
+  return claimable === null ? null : { amountGbp: claimable, basis: 'claimable' };
+}
+
+/**
+ * The words a case is known by on any surface that names it: the listing it came
+ * from, or the order it came from when that listing no longer exists. A deleted
+ * item is still a real case, so naming it never means inventing a title. Shared
+ * because the surface that acts on a case has to name the same case the row named,
+ * in the same words.
+ */
+export function returnCaseRowTitle(
+  item: Pick<ReturnCaseListItem, 'orderId' | 'listContext'>,
+): string {
+  const orderRef = item.orderId.slice(0, 8).toUpperCase();
+  return item.listContext.itemTitle ?? `Return on order #${orderRef}`;
 }

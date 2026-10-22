@@ -17,7 +17,7 @@ import { fetchJson } from '../lib/apiClient';
 // The return-case vocabulary belongs to the returns surface. The hub queue is
 // about the same cases the order page answers, so it borrows the same types
 // rather than inventing a seller-hub dialect of them.
-import type { ReturnCaseStatus } from './returnsApi';
+import type { ReturnCaseStatus, ReturnRemedy } from './returnsApi';
 
 // ── Task types ──
 // Mirrors the backend union in `routes/sellerHub.ts:48-69`. `respond_return_case`
@@ -142,6 +142,12 @@ export interface SellerHubBusinessPulse {
  * `getStepInState` (utils/returnCase.ts) exactly as the order page does, and
  * never computes a window locally. `requestedAmountGbp` null means the buyer
  * asked for the paid total, which is what `orderTotalGbp` states.
+ *
+ * `proposedRemedy` / `remedyAmountGbp` are what the seller last put on the case
+ * and its figure, both null until a remedy is recorded. They are here so the
+ * seller's queue can price the case the way the buyer's ledger prices it — with
+ * `resolveReturnCaseClaim` (utils/returnCase.ts) — rather than quoting the
+ * original request at a claim that has already moved past it.
  */
 export interface SellerHubOpenReturnCase {
   returnCaseId: string;
@@ -151,6 +157,8 @@ export interface SellerHubOpenReturnCase {
   imageUrl: string | null;
   status: ReturnCaseStatus;
   requestedAmountGbp: number | null;
+  proposedRemedy: ReturnRemedy | null;
+  remedyAmountGbp: number | null;
   orderTotalGbp: number;
   openedAt: string;
   stepInEligibleAt: string | null;

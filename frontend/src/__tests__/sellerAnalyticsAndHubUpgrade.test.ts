@@ -855,8 +855,10 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
 
     it('borrows the return-case vocabulary and the server window instead of inventing either', () => {
       // One dialect for return cases across the app: the hub queue is about the
-      // same cases the order page answers.
-      expect(hubContract).toContain("import type { ReturnCaseStatus } from './returnsApi'");
+      // same cases the order page answers, and it carries the same fields,
+      // including the remedy the seller recorded on a case.
+      expect(hubContract).toContain("import type { ReturnCaseStatus, ReturnRemedy } from './returnsApi'");
+      expect(hubContract).toContain('remedyAmountGbp: number | null');
       expect(hubContract).toContain("'respond_return_case'");
 
       // The deadline comes from the server's stepInEligibleAt through
@@ -865,6 +867,12 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
       expect(queueFile).toContain('getStepInState');
       expect(queueFile).toContain('stepInEligibleAt');
       expect(queueFile).not.toMatch(/72 \* 60|SELLER_RESPONSE_WINDOW|RETURN_WINDOW_DAYS/);
+
+      // The figure a case is worth comes from the same resolver the buyer's ledger
+      // uses. A queue that did its own arithmetic is how a seller was quoted the
+      // original request at a claim they had already answered.
+      expect(queueFile).toContain('resolveReturnCaseClaim');
+      expect(queueFile).not.toMatch(/item\.requestedAmountGbp \?\? item\.orderTotalGbp/);
 
       // Status text is the shared label map, and an unknown token is shown
       // verbatim rather than dressed up as a state the product understands.

@@ -66,7 +66,9 @@ import { IconSize } from '../../theme/iconTokens';
 import { formatDeadlineDateTime } from '../../utils/dateFormat';
 import {
   getStepInState,
+  RETURN_CASE_CLAIM_WORDS,
   RETURN_CASE_STATUS_LABELS,
+  resolveReturnCaseClaim,
   sellerReturnAction,
 } from '../../utils/returnCase';
 import type { SellerHubOpenReturnCase } from '../../services/sellerHubApi';
@@ -178,11 +180,19 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
           const canAnswer = sellerReturnAction(item.status) !== null;
           const window = describeWindow(item, now, canAnswer);
           const lapsed = window?.emphasis === 'lapsed';
-          // A null requested amount means the buyer asked for the paid total —
-          // which is what orderTotalGbp is. The figure shown is therefore the
-          // amount actually claimable, the same basis the task row prices.
-          const claimableGbp = item.requestedAmountGbp ?? item.orderTotalGbp;
-          const claimText = formatMoney(claimableGbp);
+          // Priced by the same function the buyer's ledger prices this case with.
+          // What the row states is the figure the case actually carries: what was
+          // asked for while nothing has been offered; the figure the seller offered
+          // and the buyer has not answered; the figure both sides agreed and the
+          // platform is now executing. Quoting the original request at a claim the
+          // seller has already answered is how two surfaces end up naming different
+          // numbers for the same case. A replacement or a repair carries no figure,
+          // and this row shows none rather than a number that means nothing.
+          const claim = resolveReturnCaseClaim(item, item.orderTotalGbp);
+          const claimText = claim === null ? null : formatMoney(claim.amountGbp);
+          const claimWord = claim === null
+            ? null
+            : RETURN_CASE_CLAIM_WORDS[claim.basis];
           const status = statusLine(item);
           // The control only where the move exists and the host can take it. Without
           // a host that can act the row is navigation, as it has always been.
@@ -197,10 +207,16 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
               scaleValue={0.985}
               hapticFeedback="light"
               accessibilityRole="button"
-              accessibilityLabel={
-                `${item.title}. ${status}. ${claimText} claimable.` +
-                (window ? ` ${window.text}.` : '')
-              }
+              accessibilityLabel={[
+                item.title,
+                status,
+                // The word, not just the figure. £25 the buyer asked for, £25 the
+                // seller offered, £25 both sides agreed, and £25 already paid are
+                // four different facts about the same number, and a screen reader
+                // is not shown the colour or the column that distinguishes them.
+                claimText && claimWord ? `${claimText} ${claimWord}` : null,
+                window?.text,
+              ].filter(Boolean).join('. ')}
             >
               <View style={styles.thumbWrap}>
                 {item.imageUrl ? (
@@ -251,7 +267,11 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
               </View>
 
               <View style={styles.facts}>
-                <Text style={styles.amount}>{claimText}</Text>
+                {claimText ? (
+                  <Text style={styles.amount} numberOfLines={1}>
+                    {claimText}
+                  </Text>
+                ) : null}
                 {window ? (
                   <Text
                     style={[
