@@ -496,3 +496,32 @@ test("unknown event types resolve to generic semantics", () => {
   assert.equal(upgraded.aggregationKey, null);
   assert.equal(upgraded.objectRef, undefined);
 });
+
+test("a producer can raise one event to an action, but never quieten an action type", () => {
+  // A return offer is a resolution_status_changed the buyer must answer.
+  const offer = upgradeNotificationEventV2({
+    id: "notif_offer",
+    eventType: "resolution_status_changed",
+    payload: { orderId: "ord_1", requiresAction: true },
+  });
+  assert.equal(offer.requiresAction, true);
+  assert.equal(offer.attention, "action");
+
+  // The same type with nothing to do stays informational.
+  const fyi = upgradeNotificationEventV2({
+    id: "notif_fyi",
+    eventType: "resolution_status_changed",
+    payload: { orderId: "ord_1", requiresAction: false },
+  });
+  assert.equal(fyi.requiresAction, false);
+  assert.equal(fyi.attention, "important");
+
+  // A payload cannot demote a type the registry declares an action.
+  const opened = upgradeNotificationEventV2({
+    id: "notif_open",
+    eventType: "resolution_opened",
+    payload: { orderId: "ord_1", requiresAction: false },
+  });
+  assert.equal(opened.requiresAction, true);
+  assert.equal(opened.attention, "action");
+});

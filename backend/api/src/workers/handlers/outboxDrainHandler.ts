@@ -17,6 +17,7 @@ import {
   failDomainOutboxEvent,
 } from '../../lib/domainOutbox.js';
 import { evaluatePriceAlertsForListing } from '../../routes/priceAlerts.js';
+import { describeReturnCaseNotice, type ReturnCaseStatus } from '../../routes/returns.js';
 import { formatGbpAmount } from '../../lib/workerHelpers.js';
 import { queueUserNotification } from '../../lib/workerRuntime.js';
 import { emitOfferChatCard, syncOfferChatCardStatus } from '../../lib/offerChatCards.js';
@@ -1010,6 +1011,90 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
         [original.id],
       );
     }
+    return;
+  }
+
+  // A return case moved. The routes write one event per timeline row
+  // (routes/returns.ts recordTransition), inside the transaction that moved
+  // the case; describeReturnCaseNotice decides who is waiting on the move and
+  // what they are told. Recipients are read from the case row, never from the
+  // payload, so a notice can only ever reach the case's own buyer and seller.
+  if (event.eventType === 'return_case.transitioned') {
+    const payload = z.object({
+      returnCaseId: z.string().min(2),
+      transitionId: z.string().min(2),
+      fromStatus: z.string().nullable(),
+      toStatus: z.string().min(2),
+      actorId: z.string().min(1),
+      actorRole: z.string().min(1),
+      remedy: z.string().nullable().optional(),
+      amountGbp: z.number().nullable().optional(),
+    }).parse(event.payload);
+
+    const notice = describeReturnCaseNotice({
+      fromStatus: payload.fromStatus as ReturnCaseStatus | null,
+      toStatus: payload.toStatus as ReturnCaseStatus,
+      actorRole: payload.actorRole,
+      remedy: payload.remedy ?? null,
+      amountGbp: payload.amountGbp ?? null,
+    });
+    if (!notice) return;
+
+    const caseResult = await db.query<{ order_id: string; buyer_id: string; seller_id: string }>(
+      `SELECT order_id, buyer_id, seller_id FROM return_cases WHERE id = $1 LIMIT 1`,
+      [payload.returnCaseId],
+    );
+    const returnCase = caseResult.rows[0];
+    // A case that no longer exists has nobody left to tell; completing the
+    // event is correct, dead-lettering it would only page someone.
+    if (!returnCase) return;
+
+    const recipients = new Set<string>();
+    if (notice.audience !== 'seller') recipients.add(returnCase.buyer_id);
+    if (notice.audience !== 'buyer') recipients.add(returnCase.seller_id);
+    // Whoever made the move is never told about it, whatever role they acted in.
+    recipients.delete(payload.actorId);
+
+    for (const userId of recipients) {
+      const delivery = {
+        userId,
+        title: notice.title,
+        body: notice.body,
+        actorUserId: payload.actorId,
+        payload: {
+          event: notice.eventType,
+          kind: 'return_case',
+          returnCaseId: payload.returnCaseId,
+          orderId: returnCase.order_id,
+          status: payload.toStatus,
+          requiresAction: notice.requiresAction,
+        },
+        // The return case is read and acted on from the order it belongs to
+        // (OrderDetail loads it through GET /orders/:orderId/return-case).
+        route: { screen: 'OrderDetail', params: { orderId: returnCase.order_id } },
+        idempotencyKey: `return_case_${payload.transitionId}_${userId}`,
+        metadata: { outboxEventId: event.id, source: 'return_case' },
+      };
+      // Two literal emits rather than one with a computed type: the
+      // notification contract audits every emit site by its eventType literal
+      // (__tests__/notificationContract.test.ts), and a computed type would be
+      // invisible to it.
+      if (notice.eventType === 'resolution_opened') {
+        await queueUserNotification({ ...delivery, eventType: 'resolution_opened' });
+      } else {
+        await queueUserNotification({ ...delivery, eventType: 'resolution_status_changed' });
+      }
+    }
+    publishRealtimeEvent({
+      topic: `order:${returnCase.order_id}`,
+      type: 'return_case.transitioned',
+      payload: {
+        returnCaseId: payload.returnCaseId,
+        orderId: returnCase.order_id,
+        fromStatus: payload.fromStatus,
+        toStatus: payload.toStatus,
+      },
+    });
     return;
   }
 

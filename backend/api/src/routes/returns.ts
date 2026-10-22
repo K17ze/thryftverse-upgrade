@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import type { AuthenticatedUser } from '../lib/auth.js';
 import { isEffectivelyAway } from '../lib/sellerAway.js';
+import { appendDomainEvent } from '../lib/domainOutbox.js';
 
 // ── Local types ──
 
@@ -300,6 +301,170 @@ export function validateTransition(from: ReturnCaseStatus, to: ReturnCaseStatus)
   return allowed ? allowed.includes(to) : false;
 }
 
+export type ReturnCaseNoticeAudience = 'buyer' | 'seller' | 'both';
+
+export interface ReturnCaseNotice {
+  audience: ReturnCaseNoticeAudience;
+  /** 'resolution_opened' only when a new obligation opens for the recipient. */
+  eventType: 'resolution_opened' | 'resolution_status_changed';
+  title: string;
+  body: string;
+  /** The recipient has something to do, not just something to know. */
+  requiresAction: boolean;
+}
+
+function gbp(amount: number): string {
+  return `£${(Math.round(amount * 100) / 100).toFixed(2)}`;
+}
+
+/**
+ * Who hears about a return-case transition, and what they are told.
+ *
+ * The party that made the move is never the audience - they just did it. The
+ * notice goes to the party whose next step it is, and the copy names that step
+ * instead of a status code: a seller is told the window they have to answer in;
+ * a buyer is told what was offered and that they choose. Transitions nobody is
+ * waiting on return null instead of a notice for the sake of one.
+ *
+ * Pure, so the policy is testable without a database and the outbox drain
+ * stays a delivery step.
+ */
+export function describeReturnCaseNotice(input: {
+  fromStatus: ReturnCaseStatus | null;
+  toStatus: ReturnCaseStatus;
+  actorRole: string;
+  remedy?: string | null;
+  amountGbp?: number | null;
+}): ReturnCaseNotice | null {
+  const { fromStatus, toStatus, actorRole } = input;
+  // Closing is the one move either side (or an operator) can make: the other
+  // party hears, and an operator acts for neither, so both do.
+  const other: ReturnCaseNoticeAudience =
+    actorRole === 'buyer' ? 'seller' : actorRole === 'seller' ? 'buyer' : 'both';
+
+  switch (toStatus) {
+    case 'requested':
+      return {
+        audience: 'seller',
+        eventType: 'resolution_opened',
+        title: 'Return requested',
+        body: `A buyer asked to return an order. Respond within ${SELLER_RESPONSE_WINDOW_HOURS} hours, or they can ask us to step in.`,
+        requiresAction: true,
+      };
+    case 'evidence_review':
+      // The first upload moves requested -> evidence_review; later uploads
+      // stay put. Either way the seller has new evidence to read.
+      return {
+        audience: 'seller',
+        eventType: 'resolution_status_changed',
+        title: 'New return evidence',
+        body: 'The buyer added photos to their return request.',
+        requiresAction: true,
+      };
+    // A decision is made by the seller or an operator, and it is the buyer's
+    // next step either way - the copy is written to the buyer and names no
+    // decider, because an operator decision is not the seller's.
+    case 'approved':
+      return {
+        audience: 'buyer',
+        eventType: 'resolution_status_changed',
+        title: 'Return approved',
+        body: 'Your return was approved. Send the item back and add the tracking number.',
+        requiresAction: true,
+      };
+    case 'rejected':
+      return {
+        audience: 'buyer',
+        eventType: 'resolution_status_changed',
+        title: 'Return declined',
+        body: 'Your return was declined. You can ask us to review it.',
+        requiresAction: true,
+      };
+    case 'reverse_shipped':
+      // The route lets either party record the shipment; the seller recording
+      // it already knows, so only a buyer or operator entry is news to them.
+      if (actorRole === 'seller') return null;
+      return {
+        audience: 'seller',
+        eventType: 'resolution_status_changed',
+        title: 'Return on its way',
+        body: 'The buyer sent the item back. Confirm when it arrives.',
+        requiresAction: true,
+      };
+    case 'received':
+      return {
+        audience: 'buyer',
+        eventType: 'resolution_status_changed',
+        title: 'Return received',
+        body: 'The seller has your returned item and will inspect it.',
+        requiresAction: false,
+      };
+    case 'inspected':
+      // Inspection is the seller's internal step; the buyer hears when it
+      // produces a remedy, which follows it.
+      return null;
+    case 'remedy_proposed': {
+      const remedy = input.remedy ?? null;
+      const amount = typeof input.amountGbp === 'number' && input.amountGbp > 0 ? input.amountGbp : null;
+      const offer =
+        remedy === 'full_refund' ? 'a full refund'
+          : remedy === 'partial_refund' && amount != null ? `a ${gbp(amount)} refund`
+            : remedy === 'partial_refund' ? 'a partial refund'
+              : remedy === 'replacement' ? 'a replacement'
+                : remedy === 'repair' ? 'a repair'
+                  : null;
+      return {
+        audience: 'buyer',
+        eventType: 'resolution_status_changed',
+        title: remedy === 'reject' ? 'Return outcome' : 'Return offer',
+        body: offer
+          ? `You've been offered ${offer}. Accept it or decline and ask us to review.`
+          : 'The seller made no refund after inspection. Accept the outcome or ask us to review.',
+        requiresAction: true,
+      };
+    }
+    case 'remedy_accepted':
+      return {
+        audience: 'seller',
+        eventType: 'resolution_status_changed',
+        title: 'Return offer accepted',
+        body: 'The buyer accepted your offer. The refund is being processed.',
+        requiresAction: false,
+      };
+    case 'refund_confirmed':
+      return {
+        audience: 'both',
+        eventType: 'resolution_status_changed',
+        title: 'Return refunded',
+        body: 'The return refund has been paid.',
+        requiresAction: false,
+      };
+    case 'appealed':
+      // Step-in after the seller's silence, a rejected decision appealed, or a
+      // remedy declined: in every case the platform now holds the case and the
+      // seller is the one who needs to know.
+      return {
+        audience: 'seller',
+        eventType: 'resolution_opened',
+        title: 'Return escalated',
+        body: fromStatus === 'remedy_proposed'
+          ? 'The buyer declined your offer and asked us to review the return.'
+          : 'The buyer asked us to review their return. We may contact you for details.',
+        requiresAction: false,
+      };
+    case 'closed':
+      return {
+        audience: other,
+        eventType: 'resolution_status_changed',
+        title: 'Return closed',
+        body: 'This return case is closed.',
+        requiresAction: false,
+      };
+    default:
+      return null;
+  }
+}
+
 // ── Dependency injection ──
 
 interface ReturnRouteDependencies {
@@ -419,12 +584,13 @@ async function recordTransition(
   reason?: string,
   metadata?: Record<string, unknown>,
 ): Promise<void> {
+  const transitionId = `rce_${crypto.randomUUID()}`;
   await client.query(
     `INSERT INTO return_case_events
        (id, return_case_id, from_status, to_status, actor_id, actor_role, reason, metadata)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [
-      `rce_${crypto.randomUUID()}`,
+      transitionId,
       returnCaseId,
       fromStatus,
       toStatus,
@@ -434,6 +600,32 @@ async function recordTransition(
       JSON.stringify(metadata ?? {}),
     ],
   );
+  // Every transition is a move by one party that the other is waiting on: a
+  // request opens the seller's 72-hour window, a decision or a remedy is the
+  // buyer's next step, a step-in tells the seller the platform now holds the
+  // case. Before this the timeline row was the only record, so the other party
+  // learned of it only by reopening the order. The event is written in the
+  // caller's transaction - a rolled-back transition notifies nobody, and a
+  // committed one cannot be lost - and the outbox drain decides who to tell
+  // (workers/handlers/outboxDrainHandler.ts, 'return_case.transitioned').
+  await appendDomainEvent(client, {
+    aggregateType: 'return_case',
+    aggregateId: returnCaseId,
+    eventType: 'return_case.transitioned',
+    actorId,
+    idempotencyKey: `return_case_transitioned_${transitionId}`,
+    deduplicationKey: `return_case.transitioned:${transitionId}`,
+    payload: {
+      returnCaseId,
+      transitionId,
+      fromStatus,
+      toStatus,
+      actorId,
+      actorRole,
+      remedy: typeof metadata?.remedy === 'string' ? metadata.remedy : null,
+      amountGbp: typeof metadata?.amountGbp === 'number' ? metadata.amountGbp : null,
+    },
+  });
 }
 
 /**

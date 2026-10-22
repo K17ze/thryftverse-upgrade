@@ -888,11 +888,17 @@ export function upgradeNotificationEventV2<
 } {
   const metadata = resolveNotificationEventMetadata(event.eventType);
   const payload = event.payload ?? {};
+  // The registry states what a type usually asks of its reader. A producer
+  // that knows this particular event asks more - a return-case status change
+  // that is an offer the buyer must accept or decline - says so with
+  // payload.requiresAction = true, and the event is raised to an action. It can
+  // only raise: a type registered as an action cannot be quietened by payload.
+  const raisedToAction = payload.requiresAction === true && !metadata.requiresAction;
   return {
     ...event,
     semanticRole: metadata.semanticRole,
-    attention: metadata.attention,
-    requiresAction: metadata.requiresAction,
+    attention: raisedToAction ? "action" : metadata.attention,
+    requiresAction: metadata.requiresAction || raisedToAction,
     aggregationKey: metadata.aggregationTemplate(payload),
     objectRef: metadata.objectExtractor(payload),
   };

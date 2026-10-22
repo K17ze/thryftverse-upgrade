@@ -25,6 +25,7 @@ import {
   computeStepInEligibility,
   computeStepInEligibleAt,
   confirmReturnCaseRefund,
+  describeReturnCaseNotice,
   evaluateReturnRequestEligibility,
   isRefundAmountWithinPaidTotal,
   resolveRemedyAmountGbp,
@@ -274,6 +275,10 @@ function mockClientWithCaseStatus(status: string | null) {
       if (sql.includes('FROM return_cases')) {
         return { rows: status === null ? [] : [{ status }], rowCount: status === null ? 0 : 1 };
       }
+      // appendDomainEvent reads back the row it wrote.
+      if (sql.includes('INSERT INTO domain_outbox')) {
+        return { rows: [{ id: params?.[0] }], rowCount: 1 };
+      }
       return { rows: [], rowCount: 0 };
     },
     release: () => undefined,
@@ -292,6 +297,67 @@ test('confirmReturnCaseRefund: advances a remedy_accepted case to refund_confirm
   const event = queries.find((q) => q.sql.includes('INSERT INTO return_case_events'));
   assert.ok(event, 'expected a transition event to be recorded');
   assert.equal(event.params[3], 'refund_confirmed');
+  // The same transaction writes the outbox event that tells both parties,
+  // keyed by the timeline row so a replayed drain cannot notify twice.
+  const outbox = queries.find((q) => q.sql.includes('INSERT INTO domain_outbox'));
+  assert.ok(outbox, 'a transition must write its notification event in the same transaction');
+  assert.equal(outbox.params[3], 'return_case.transitioned');
+  const outboxPayload = JSON.parse(String(outbox.params[5]));
+  assert.equal(outboxPayload.transitionId, event.params[0]);
+  assert.equal(outboxPayload.toStatus, 'refund_confirmed');
+  assert.equal(outbox.params[10], `return_case.transitioned:${event.params[0]}`);
+});
+
+test('return notices: each move reaches the party waiting on it, never the mover', () => {
+  // A request opens the seller's window and says how long it is.
+  const opened = describeReturnCaseNotice({ fromStatus: null, toStatus: 'requested', actorRole: 'buyer' });
+  assert.equal(opened?.audience, 'seller');
+  assert.equal(opened?.eventType, 'resolution_opened');
+  assert.equal(opened?.requiresAction, true);
+  assert.ok(opened?.body.includes(`${SELLER_RESPONSE_WINDOW_HOURS} hours`));
+
+  // A seller's or operator's decision is the buyer's next step.
+  for (const actorRole of ['seller', 'operator']) {
+    assert.equal(describeReturnCaseNotice({ fromStatus: 'requested', toStatus: 'approved', actorRole })?.audience, 'buyer');
+    assert.equal(describeReturnCaseNotice({ fromStatus: 'requested', toStatus: 'rejected', actorRole })?.audience, 'buyer');
+  }
+
+  // Shipment recorded by the buyer is news to the seller; recorded by the
+  // seller it is news to nobody.
+  assert.equal(describeReturnCaseNotice({ fromStatus: 'approved', toStatus: 'reverse_shipped', actorRole: 'buyer' })?.audience, 'seller');
+  assert.equal(describeReturnCaseNotice({ fromStatus: 'approved', toStatus: 'reverse_shipped', actorRole: 'seller' }), null);
+
+  // Inspection is internal - the remedy that follows is what the buyer hears.
+  assert.equal(describeReturnCaseNotice({ fromStatus: 'received', toStatus: 'inspected', actorRole: 'seller' }), null);
+
+  // Escalation always reaches the seller, with the reason it happened.
+  const declined = describeReturnCaseNotice({ fromStatus: 'remedy_proposed', toStatus: 'appealed', actorRole: 'buyer' });
+  assert.equal(declined?.audience, 'seller');
+  assert.match(declined!.body, /declined your offer/);
+
+  // Closing reaches whoever did not close it; an operator closing reaches both.
+  assert.equal(describeReturnCaseNotice({ fromStatus: 'remedy_proposed', toStatus: 'closed', actorRole: 'buyer' })?.audience, 'seller');
+  assert.equal(describeReturnCaseNotice({ fromStatus: 'appealed', toStatus: 'closed', actorRole: 'operator' })?.audience, 'both');
+  assert.equal(describeReturnCaseNotice({ fromStatus: 'remedy_accepted', toStatus: 'refund_confirmed', actorRole: 'operator' })?.audience, 'both');
+});
+
+test('return notices: an offer states what is offered, in money when it is money', () => {
+  const partial = describeReturnCaseNotice({
+    fromStatus: 'inspected', toStatus: 'remedy_proposed', actorRole: 'seller',
+    remedy: 'partial_refund', amountGbp: 12.5,
+  });
+  assert.equal(partial?.audience, 'buyer');
+  assert.equal(partial?.requiresAction, true);
+  assert.match(partial!.body, /£12\.50 refund/);
+
+  assert.match(
+    describeReturnCaseNotice({ fromStatus: 'inspected', toStatus: 'remedy_proposed', actorRole: 'seller', remedy: 'full_refund' })!.body,
+    /a full refund/,
+  );
+  // A 'reject' remedy is not dressed up as an offer.
+  const reject = describeReturnCaseNotice({ fromStatus: 'inspected', toStatus: 'remedy_proposed', actorRole: 'seller', remedy: 'reject' });
+  assert.equal(reject?.title, 'Return outcome');
+  assert.doesNotMatch(reject!.body, /offered/);
 });
 
 test('confirmReturnCaseRefund: refuses to confirm from any other status', async () => {

@@ -104,8 +104,14 @@ interface LedgerRow {
   available_at: string | null;
 }
 
+interface ReturnCaseParties {
+  order_id: string;
+  buyer_id: string;
+  seller_id: string;
+}
+
 function createFakePool(rows: OutboxRow[], ledger: LedgerRow[] = []) {
-  const state = { rows, ledger };
+  const state = { rows, ledger, returnCases: {} as Record<string, ReturnCaseParties> };
 
   async function query<T = Record<string, unknown>>(
     text: string,
@@ -226,6 +232,12 @@ function createFakePool(rows: OutboxRow[], ledger: LedgerRow[] = []) {
       return { rows: [], rowCount: 1 };
     }
 
+    // return_case.transitioned - the parties are read from the case row.
+    if (sql.startsWith('SELECT order_id, buyer_id, seller_id FROM return_cases WHERE id = $1')) {
+      const found = state.returnCases[String(values![0])];
+      return { rows: (found ? [found] : []) as T[], rowCount: found ? 1 : 0 };
+    }
+
     throw new Error(`Unexpected query in test double: ${sql.slice(0, 140)}`);
   }
 
@@ -235,7 +247,15 @@ function createFakePool(rows: OutboxRow[], ledger: LedgerRow[] = []) {
     connect: async () => client,
     rows: state.rows,
     ledger: state.ledger,
+    returnCases: state.returnCases,
   };
+}
+
+function setReturnCases(
+  fake: { returnCases: Record<string, ReturnCaseParties> },
+  cases: Record<string, ReturnCaseParties>,
+): void {
+  Object.assign(fake.returnCases, cases);
 }
 
 function patchPool(fake: { query: unknown; connect: unknown }) {
@@ -678,6 +698,117 @@ test('DRIP reinvested receipt still delivers', async () => {
     assert.equal(notice!.title, 'Distribution reinvested');
     assert.match(notice!.body, /5 units/);
     assert.equal((notice!.payload as Record<string, unknown>).tradeId, 'trade_88');
+  } finally {
+    restore();
+  }
+});
+
+// ─── Return-case transitions reach the other party ─────────────────────────
+// routes/returns.ts writes one 'return_case.transitioned' event per timeline
+// row. The drain must tell the party waiting on the move - read from the case
+// row, not the payload - and never the party who made it.
+
+function returnTransitionEvent(input: {
+  id: string;
+  transitionId: string;
+  returnCaseId?: string;
+  fromStatus: string | null;
+  toStatus: string;
+  actorId: string;
+  actorRole: string;
+  remedy?: string | null;
+  amountGbp?: number | null;
+}): OutboxRow {
+  const returnCaseId = input.returnCaseId ?? 'rc_1';
+  return {
+    id: input.id,
+    aggregate_type: 'return_case',
+    aggregate_id: returnCaseId,
+    event_type: 'return_case.transitioned',
+    event_version: 1,
+    payload: {
+      returnCaseId,
+      transitionId: input.transitionId,
+      fromStatus: input.fromStatus,
+      toStatus: input.toStatus,
+      actorId: input.actorId,
+      actorRole: input.actorRole,
+      remedy: input.remedy ?? null,
+      amountGbp: input.amountGbp ?? null,
+    },
+    actor_id: input.actorId,
+    correlation_id: null,
+    causation_id: null,
+    idempotency_key: `return_case_transitioned_${input.transitionId}`,
+    status: 'pending',
+    attempts: 0,
+    last_error: null,
+  };
+}
+
+test('RTN-1: a return request tells the seller, with the response window, and deep-links to the order', async () => {
+  notifSink().length = 0;
+  const fake = createFakePool([
+    returnTransitionEvent({ id: 'evt_r1', transitionId: 'rce_1', fromStatus: null, toStatus: 'requested', actorId: 'buyer_1', actorRole: 'buyer' }),
+  ]);
+  setReturnCases(fake, { rc_1: { order_id: 'order_1', buyer_id: 'buyer_1', seller_id: 'seller_1' } });
+  const restore = patchPool(fake);
+  try {
+    assert.equal(await processDomainOutboxBatch(), 1);
+    const sent = notifSink().filter((n) => n.payload?.kind === 'return_case');
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].userId, 'seller_1');
+    assert.equal(sent[0].eventType, 'resolution_opened');
+    assert.match(sent[0].body, /72 hours/);
+    assert.deepEqual(sent[0].route, { screen: 'OrderDetail', params: { orderId: 'order_1' } });
+    assert.equal(sent[0].idempotencyKey, 'return_case_rce_1_seller_1');
+    assert.equal(fake.rows[0].status, 'completed');
+  } finally {
+    restore();
+  }
+});
+
+test('RTN-2: an offer reaches the buyer as an action, stating the money; an operator close reaches both', async () => {
+  notifSink().length = 0;
+  const fake = createFakePool([
+    returnTransitionEvent({
+      id: 'evt_r2', transitionId: 'rce_2', fromStatus: 'inspected', toStatus: 'remedy_proposed',
+      actorId: 'seller_1', actorRole: 'seller', remedy: 'partial_refund', amountGbp: 12.5,
+    }),
+    returnTransitionEvent({
+      id: 'evt_r3', transitionId: 'rce_3', fromStatus: 'appealed', toStatus: 'closed',
+      actorId: 'op_1', actorRole: 'operator',
+    }),
+  ]);
+  setReturnCases(fake, { rc_1: { order_id: 'order_1', buyer_id: 'buyer_1', seller_id: 'seller_1' } });
+  const restore = patchPool(fake);
+  try {
+    assert.equal(await processDomainOutboxBatch(), 2);
+    const offer = notifSink().filter((n) => n.payload?.status === 'remedy_proposed');
+    assert.deepEqual(offer.map((n) => n.userId), ['buyer_1']);
+    assert.equal(offer[0].eventType, 'resolution_status_changed');
+    assert.equal(offer[0].payload?.requiresAction, true);
+    assert.match(offer[0].body, /£12\.50 refund/);
+
+    const closed = notifSink().filter((n) => n.payload?.status === 'closed');
+    assert.deepEqual(closed.map((n) => n.userId).sort(), ['buyer_1', 'seller_1']);
+  } finally {
+    restore();
+  }
+});
+
+test('RTN-3: a seller recording their own shipment, or a vanished case, notifies nobody and completes', async () => {
+  notifSink().length = 0;
+  const fake = createFakePool([
+    returnTransitionEvent({ id: 'evt_r4', transitionId: 'rce_4', fromStatus: 'approved', toStatus: 'reverse_shipped', actorId: 'seller_1', actorRole: 'seller' }),
+    returnTransitionEvent({ id: 'evt_r5', transitionId: 'rce_5', returnCaseId: 'rc_gone', fromStatus: null, toStatus: 'requested', actorId: 'buyer_1', actorRole: 'buyer' }),
+  ]);
+  setReturnCases(fake, { rc_1: { order_id: 'order_1', buyer_id: 'buyer_1', seller_id: 'seller_1' } });
+  const restore = patchPool(fake);
+  try {
+    assert.equal(await processDomainOutboxBatch(), 2);
+    assert.equal(notifSink().filter((n) => n.payload?.kind === 'return_case').length, 0);
+    assert.deepEqual(fake.rows.map((r) => r.status), ['completed', 'completed']);
   } finally {
     restore();
   }

@@ -562,6 +562,11 @@ export function resolveCardActionLabel(card: NotificationCard): string | undefin
       return t('actions.review');
     case 'resolution_opened':
       return t('actions.respond');
+    case 'resolution_status_changed':
+      // Only reached when the server raised this change to an action - a
+      // return offer to accept or decline, an approval that asks for the
+      // item back. "View" would hide that the next move is the reader's.
+      return t('actions.respond');
     case 'support_case_opened':
       // The seller owes the buyer a reply on the order. Naming it "View"
       // hides the obligation the notification exists to create.
