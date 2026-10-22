@@ -1311,10 +1311,14 @@ function buildReturnCaseListRow(
 
 function buildReturnCaseListDb(rows: Record<string, unknown>[]) {
   const statements: string[] = [];
+  // Parameters are recorded alongside each statement: whether a page read asks
+  // for one row more than it returns is only visible in what it binds.
+  const paramSets: unknown[][] = [];
   const client = {
-    async query(sql: string) {
+    async query(sql: string, params?: unknown[]) {
       const normalized = sql.replace(/\s+/g, ' ').trim();
       statements.push(normalized);
+      paramSets.push(params ?? []);
       if (normalized.includes('COUNT(*)::text AS count')) {
         return {
           rowCount: 1,
@@ -1335,7 +1339,18 @@ function buildReturnCaseListDb(rows: Record<string, unknown>[]) {
   return {
     db: { async connect() { return client; } } as unknown as Pool,
     statements,
+    paramSets,
   };
+}
+
+/** The parameters bound to the list read — the only place a page's fetch size
+ *  is visible, since the SQL itself carries placeholders. */
+function listParamsOf(statements: string[], paramSets: unknown[][]): unknown[] {
+  const index = statements.findIndex(
+    (s) => s.includes('FROM return_cases rc') && !s.includes('COUNT(*)::text AS count'),
+  );
+  assert.ok(index >= 0, 'expected the list statement');
+  return paramSets[index] ?? [];
 }
 
 function listSqlOf(statements: string[]): string {
@@ -1352,7 +1367,7 @@ async function readReturnsList(query: Record<string, unknown>, rows: Record<stri
   assert.ok(handler);
   const reply = createReply();
   const result = await handler({ params: {}, query }, reply);
-  return { result, reply, statements: built.statements };
+  return { result, reply, statements: built.statements, paramSets: built.paramSets };
 }
 
 test('the returns list carries the item, the counterparty and the away seller the case already named', async () => {
@@ -1437,4 +1452,32 @@ test('the returns list states only the counts it counted, and none for a side it
   );
   const unscopedCount = unscoped.statements.find((s) => s.includes('COUNT(*)::text AS count'));
   assert.ok(unscopedCount && !unscopedCount.includes('awaiting_viewer_count'));
+});
+
+test('the returns list answers its own continuation instead of leaving the reader to find the end', async () => {
+  const stalledAt = new Date(Date.now() - 80 * 3_600_000);
+  const rows = ['rc_1', 'rc_2', 'rc_3'].map((id) =>
+    buildReturnCaseListRow(stalledAt, { id, order_id: `order_${id}` }),
+  );
+
+  const page = await readReturnsList({ role: 'buyer', limit: 2 }, rows);
+  const bound = listParamsOf(page.statements, page.paramSets);
+  // The read asks for one row past the page and binds that as its limit. The
+  // extra row is the evidence that more exists and is never handed to the
+  // reader, so 'hasMore' comes from the read rather than from a count the
+  // caller would have to trust.
+  assert.ok(
+    bound.includes(3) && bound.includes(0),
+    'the page read must fetch limit + 1 from the offset it was given',
+  );
+  assert.equal(page.result.items.length, 2, 'the probe row must not reach the reader');
+  assert.equal(page.result.hasMore, true);
+  assert.equal(page.result.nextOffset, 2, 'continuation is the next offset, not a guess');
+
+  // At the end of the list there is nothing to continue to, and the read says
+  // so: a load-more control must not appear above a list whose end is unknown.
+  const last = await readReturnsList({ role: 'buyer', limit: 2, offset: 2 }, [rows[2]]);
+  assert.equal(last.result.items.length, 1);
+  assert.equal(last.result.hasMore, false);
+  assert.equal(last.result.nextOffset, null);
 });

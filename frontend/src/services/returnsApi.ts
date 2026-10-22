@@ -177,6 +177,11 @@ interface ReturnCaseListResponse {
   /** How many are waiting on the side the request asked as. Null when the
    *  request was not role-scoped — the server declines to guess a side. */
   awaitingViewerCount: number | null;
+  /** Answered by the read itself (limit+1 probing), not derived from `total`.
+   *  Optional because the field post-dates some deployed builds; an absent
+   *  answer is treated as "no further page confirmed", never as "more exists". */
+  hasMore?: boolean;
+  nextOffset?: number | null;
   limit: number;
   offset: number;
 }
@@ -260,6 +265,8 @@ export async function listReturnCases(input: {
   total: number;
   openTotal: number;
   awaitingViewerCount: number | null;
+  hasMore: boolean;
+  nextOffset: number | null;
 }> {
   const params = new URLSearchParams();
   if (input.role) params.set('role', input.role);
@@ -275,6 +282,11 @@ export async function listReturnCases(input: {
     total: payload.total,
     openTotal: payload.openTotal,
     awaitingViewerCount: payload.awaitingViewerCount ?? null,
+    // Fail-closed: a server that does not answer the continuation question is
+    // read as "there is nothing more", so no load-more control is offered on a
+    // list whose end the server has not actually confirmed.
+    hasMore: payload.hasMore ?? false,
+    nextOffset: payload.nextOffset ?? null,
   };
 }
 

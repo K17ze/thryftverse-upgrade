@@ -18,6 +18,14 @@
  * predicates the orders list uses to decide what "needs attention" means, which
  * is why the number on this line and the number on that one cannot disagree.
  *
+ * Past the first page the list continues instead of stopping. The server answers
+ * hasMore/nextOffset from the read itself rather than from the total, the foot
+ * of the list offers the next page, and while it is on its way what appears is
+ * the rows that are coming rather than a spinner. When the server says there is
+ * nothing further, the list says so and stops. A page boundary and the end of a
+ * list are different states and are rendered differently, because a reader who
+ * cannot tell them apart cannot tell whether to keep scrolling.
+ *
  * Nothing here is inferred locally. Status wording comes from the same helper
  * the order page uses, including "Refund approved — processing" for an accepted
  * refund whose money has not moved yet; the action line on a row is the same
@@ -46,10 +54,10 @@ import { ReturnCaseLedgerRow, ReturnCaseLedgerRowSkeleton } from '../components/
 import { useConnectivity } from '../hooks/useConnectivity';
 import { listReturnCases, type ReturnCaseListItem } from '../services/returnsApi';
 
-/** The read's ceiling is the server's own page limit. Asking for it means the
- *  common account gets its whole history in one pass, and the remainder case is
- *  stated instead of silently cut. */
-const PAGE_SIZE = 100;
+/** A page is the number of cases a person can actually read at once, not the
+ *  server's ceiling. What is beyond it is reached by continuing the list, so a
+ *  long returns history is walkable instead of being cut at a fixed line. */
+const PAGE_SIZE = 20;
 
 export default function MyReturnsScreen() {
   const navigation = useNavigation<any>();
@@ -66,6 +74,14 @@ export default function MyReturnsScreen() {
     openTotal: number;
     awaitingViewerCount: number | null;
   } | null>(null);
+  // Continuation belongs to the server's answer, never to a local guess about
+  // how many rows are on screen. It is not rendered, so it lives in a ref: a
+  // page boundary must not re-render the list it is guarding.
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // A failed page is its own state: the rows already loaded stay, and the
+  // footer offers the retry on the page that failed, not a whole-screen error.
+  const [paginationError, setPaginationError] = useState<string | null>(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -73,6 +89,16 @@ export default function MyReturnsScreen() {
   // not an empty one: say so, and keep the rows.
   const [refreshFailed, setRefreshFailed] = useState(false);
   const loadedRef = useRef(false);
+  // The scroll callback fires from a closure built several renders ago, so the
+  // continuation guards read refs as well as state: a load-more in flight must
+  // not be re-entrant, and a failed page must not be silently no-op'd by a
+  // stale hasMore. Same reason the orders list carries these in refs.
+  const nextOffsetRef = useRef<number | null>(null);
+  const isLoadingMoreRef = useRef(false);
+  const setIsLoadingMoreSynced = useCallback((value: boolean) => {
+    isLoadingMoreRef.current = value;
+    setIsLoadingMore(value);
+  }, []);
 
   const load = useCallback(async (mode: 'initial' | 'refresh') => {
     if (mode === 'initial') {
@@ -82,14 +108,20 @@ export default function MyReturnsScreen() {
       setIsRefreshing(true);
       setRefreshFailed(false);
     }
+    // Reading from the top invalidates any page in flight or already failed: the
+    // rows it would have appended are being replaced by this read.
+    setIsLoadingMoreSynced(false);
+    setPaginationError(null);
     try {
-      const result = await listReturnCases({ role: 'buyer', limit: PAGE_SIZE });
+      const result = await listReturnCases({ role: 'buyer', limit: PAGE_SIZE, offset: 0 });
       setItems(result.items);
       setCounts({
         total: result.total,
         openTotal: result.openTotal,
         awaitingViewerCount: result.awaitingViewerCount,
       });
+      nextOffsetRef.current = result.nextOffset;
+      setHasMore(result.hasMore);
       setLoadFailed(false);
       loadedRef.current = true;
     } catch {
@@ -99,7 +131,44 @@ export default function MyReturnsScreen() {
       setIsInitialLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [setIsLoadingMoreSynced]);
+
+  const loadMore = useCallback(async () => {
+    const offset = nextOffsetRef.current;
+    if (offset === null || isLoadingMoreRef.current) return;
+    setIsLoadingMoreSynced(true);
+    setPaginationError(null);
+    try {
+      const result = await listReturnCases({ role: 'buyer', limit: PAGE_SIZE, offset });
+      // Offset paging over an ordering that can move — a case stops being
+      // waiting-on-you while the next page is in flight — can hand back a row
+      // that is already on screen. Dropped here rather than duplicated. The
+      // window a stale offset can widen is closed by the focus refresh below,
+      // which re-reads from the top instead of trusting a page boundary.
+      setItems((current) => {
+        const alreadyShown = new Set(current.map((item) => item.id));
+        return [...current, ...result.items.filter((item) => !alreadyShown.has(item.id))];
+      });
+      setCounts({
+        total: result.total,
+        openTotal: result.openTotal,
+        awaitingViewerCount: result.awaitingViewerCount,
+      });
+      nextOffsetRef.current = result.nextOffset;
+      setHasMore(result.hasMore);
+    } catch {
+      // The rows already loaded stay on screen. What failed is one page, and it
+      // is stated as one page, where the reader would ask for it again.
+      setPaginationError('Couldn’t load more returns.');
+    } finally {
+      setIsLoadingMoreSynced(false);
+    }
+  }, [setIsLoadingMoreSynced]);
+
+  const handleLoadMore = useCallback(() => {
+    if (!hasMore) return;
+    void loadMore();
+  }, [hasMore, loadMore]);
 
   // Loading on focus is the propagation this surface needs: accept or decline a
   // remedy on the order page and come back, and the rows change underneath you.
@@ -140,6 +209,56 @@ export default function MyReturnsScreen() {
       />
     );
   }, [load, loadFailed, navigation]);
+
+  const renderListFooter = useCallback(() => {
+    if (isLoadingMore) {
+      // Loading more looks like the rows that are coming. A spinner at the foot
+      // of a list reads as the list having stopped.
+      return <ReturnCaseLedgerRowSkeleton count={2} />;
+    }
+    if (paginationError) {
+      return (
+        <View style={styles.footerError}>
+          <Text style={styles.footerErrorText}>{paginationError}</Text>
+          <Pressable
+            onPress={() => void loadMore()}
+            hitSlop={HitSlop.around(12)}
+            accessibilityRole="button"
+            accessibilityLabel="Try loading more returns"
+            accessibilityHint="Repeats the page of returns that failed to load"
+          >
+            <Text style={styles.staleRetry}>Retry</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    if (hasMore && items.length > 0) {
+      // A page boundary the reader can act on, rather than an automatic fetch
+      // they cannot tell apart from the end of the list.
+      return (
+        <Pressable
+          style={({ pressed }) => [styles.loadMoreRow, pressed && styles.loadMoreRowPressed]}
+          onPress={() => void loadMore()}
+          accessibilityRole="button"
+          accessibilityLabel="Load more returns"
+          accessibilityHint={`Adds the next ${PAGE_SIZE} returns to this list`}
+        >
+          <Text style={styles.loadMoreText}>Load more returns</Text>
+        </Pressable>
+      );
+    }
+    if (items.length > 0) {
+      // The end, said plainly: a hairline and muted type, no card and no
+      // illustration, and no figure the header line above already answers
+      // better.
+      return (
+        <View style={styles.footerEnd}>
+          <Text style={styles.footerEndText}>That’s every return on this account.</Text>
+        </View>
+      );
+    }
+    return null;
+  }, [hasMore, isLoadingMore, items.length, loadMore, paginationError, styles]);
 
   return (
     <View style={styles.container}>
@@ -196,13 +315,12 @@ export default function MyReturnsScreen() {
         ListEmptyComponent={
           isInitialLoading ? <ReturnCaseLedgerRowSkeleton /> : renderEmpty
         }
-        ListFooterComponent={
-          counts && items.length > 0 && counts.total > items.length ? (
-            <Text style={styles.terminal}>
-              Showing the {items.length} most recent of {counts.total}
-            </Text>
-          ) : null
-        }
+        ListFooterComponent={renderListFooter}
+        // Reaching the bottom asks for the next page. The threshold matches the
+        // orders list this screen is entered from, so the two behave the same
+        // under the thumb.
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={0.3}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -265,10 +383,48 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   listContent: {
     paddingBottom: Space.xl,
   },
-  // Honest terminal state, not a spinner or a truncated list.
-  terminal: {
-    paddingTop: Space.md,
+  // The page boundary and the end of the list, in the same quiet grammar as the
+  // stale-refresh line above this list: flat canvas, muted type, brand-coloured
+  // action. No card and no illustration at either end.
+  loadMoreRow: {
+    alignItems: 'center',
+    paddingVertical: Space.sm,
+  },
+  loadMoreRowPressed: {
+    opacity: 0.7,
+  },
+  loadMoreText: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    color: colors.brand,
+  },
+  footerError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Space.sm,
     paddingHorizontal: Space.md,
+    paddingVertical: Space.sm,
+  },
+  footerErrorText: {
+    flex: 1,
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    color: colors.textMuted,
+  },
+  // The rows above already separate with hairlines, so the terminal marker is
+  // quiet type after breathing room rather than a second rule stacked under the
+  // last row.
+  footerEnd: {
+    paddingTop: Space.md,
+    paddingBottom: Space.xl,
+    paddingHorizontal: Space.md,
+  },
+  footerEndText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,
     fontFamily: TypographyV2.meta.fontFamily,

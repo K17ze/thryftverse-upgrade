@@ -2646,6 +2646,7 @@ export function registerReturnRoutes({
   // item and both parties with each case, and putting the cases waiting on the
   // requesting side first. A buyer with three open returns and one settled one
   // should see the three first, in the same order the orders list counts them.
+  // Paged: limit+1 probing answers hasMore/nextOffset from the read itself.
   app.get('/users/me/return-cases', async (request, reply) => {
     const authUserId = resolveAuthenticatedUserId(request);
     if (!authUserId) {
@@ -2729,7 +2730,7 @@ export function registerReturnRoutes({
       );
       const total = Number(countResult.rows[0]?.count ?? 0);
 
-      const listParams = [...params, query.limit, query.offset];
+      const listParams = [...params, query.limit + 1, query.offset];
       const result = await client.query<ReturnCaseListRow>(
         `SELECT rc.id, rc.order_id, rc.buyer_id, rc.seller_id, rc.basis, rc.status,
                 rc.reason, rc.description, rc.evidence_media_urls,
@@ -2754,13 +2755,29 @@ export function registerReturnRoutes({
          LEFT JOIN users su ON su.id = rc.seller_id
          WHERE ${whereClause}
          ${orderClause}
+         -- limit + 1: the extra row exists only to answer 'is there more', and
+         -- is never returned.
          LIMIT $${paramIndex++} OFFSET $${paramIndex++}`,
         listParams,
       );
 
+      /**
+       * Continuation is by offset here, not by keyset cursor, and the reason is
+       * the ordering this list commits to above: it ranks by two computed
+       * booleans with NULLS LAST before it ranks by time. A Postgres row-value
+       * comparison has no NULLS LAST behaviour, so a cursor taken from the last
+       * row would skip or repeat cases exactly at the open/settled boundary —
+       * the boundary this list exists to make visible. Paging a fixed ordering is
+       * the honest form of continuation for this read, and it is the same
+       * { items, hasMore, nextOffset } shape the moodboard and support lists
+       * already answer with.
+       */
+      const hasMore = result.rows.length > query.limit;
+      const pageRows = hasMore ? result.rows.slice(0, query.limit) : result.rows;
+
       return {
         ok: true,
-        items: result.rows.map((row) => ({
+        items: pageRows.map((row) => ({
           ...serializeReturnCase(row),
           // A case on its own is not recognisable in a list: the buyer sees a
           // case number, not the item they asked to send back. These fields
@@ -2791,6 +2808,11 @@ export function registerReturnRoutes({
         awaitingViewerCount: viewerSide
           ? Number(countResult.rows[0]?.awaiting_viewer_count ?? 0)
           : null,
+        // Continuation, stated by the read itself rather than derived from the
+        // total. nextOffset is null when there is nothing further, so a
+        // 'load more' control cannot appear above a list that has ended.
+        hasMore,
+        nextOffset: hasMore ? query.offset + pageRows.length : null,
         limit: query.limit,
         offset: query.offset,
       };
