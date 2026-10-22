@@ -222,7 +222,13 @@ export interface EarningsSummary {
    */
   estimated: EarningsBucket & { nextReleaseAt: string | null };
   available: EarningsBucket;
-  finalized: EarningsBucket;
+  /**
+   * Money parked in an in-flight bank payout, and money genuinely paid out.
+   * Together with estimated and available these are the states the ledger holds
+   * money in (backend/api/src/domain/creatorAnalyticsContracts.ts). The contract
+   * carries no 'finalized' bucket: no writer produces that status, so a row for
+   * it could only ever read zero.
+   */
   held: EarningsBucket;
   paid: EarningsBucket;
   /**

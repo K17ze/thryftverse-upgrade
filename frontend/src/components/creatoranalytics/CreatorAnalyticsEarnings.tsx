@@ -59,11 +59,6 @@ export function CreatorAnalyticsEarnings({
         value={formatMoney(earnings.estimated.amountMinor, ledgerCurrency)}
         separated
       />
-      <FlagshipMetricLine
-        label="Finalized"
-        value={formatMoney(earnings.finalized.amountMinor, ledgerCurrency)}
-        separated
-      />
       {/* Held — money parked in an in-flight bank payout. Without this line
           Available silently drops to zero after a payout request. */}
       {earnings.held.amountMinor > 0 && (
@@ -73,11 +68,18 @@ export function CreatorAnalyticsEarnings({
           separated
         />
       )}
-      <FlagshipMetricLine
-        label="Paid"
-        value={formatMoney(earnings.paid.amountMinor, ledgerCurrency)}
-        separated
-      />
+      {/* What has actually reached the seller: a wallet credit, or a bank
+          payout the rail confirmed. It appears only when the ledger holds paid
+          entries — before the first payout there is no paid history to state,
+          and '£0.00' would be a figure the seller could mistake for a record.
+          Each payout is individually visible in Recent below. */}
+      {earnings.paid.entryCount > 0 && (
+        <FlagshipMetricLine
+          label="Paid"
+          value={formatMoney(earnings.paid.amountMinor, ledgerCurrency)}
+          separated
+        />
+      )}
       {/* Commission a refund took back. Every figure above already nets it —
           this line is the reason a balance fell, stated instead of left for
           the seller to work out. It appears only when the ledger has actually

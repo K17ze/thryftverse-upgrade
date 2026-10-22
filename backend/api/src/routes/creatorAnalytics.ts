@@ -874,11 +874,20 @@ export const registerCreatorAnalyticsRoutes = ({
       ),
     ]);
 
+    // One bucket per state the ledger can hold money in. 'pending' is the
+    // stored status; it is reported as 'estimated' because that is what the
+    // money is to the seller while it is inside its holding period.
+    //
+    // The migration's status check also allows 'finalized'. Nothing writes it:
+    // releaseMaturedCreatorEarnings moves pending → available, a wallet payout
+    // writes paid, a bank payout writes held and settleCreatorEarningEntries
+    // moves held → paid or back to available. A bucket for a state no writer
+    // produces would render £0 on every read, so the projection does not
+    // offer one - the same reason the clients render no row for it.
     const buckets: Record<string, { amountMinor: number; entryCount: number }> = {
       pending: { amountMinor: 0, entryCount: 0 },
       available: { amountMinor: 0, entryCount: 0 },
       held: { amountMinor: 0, entryCount: 0 },
-      finalized: { amountMinor: 0, entryCount: 0 },
       paid: { amountMinor: 0, entryCount: 0 },
     };
     // What refunds and chargebacks have taken back, across every status. The
@@ -919,7 +928,6 @@ export const registerCreatorAnalyticsRoutes = ({
        */
       estimated: { ...buckets.pending, nextReleaseAt },
       available: buckets.available,
-      finalized: buckets.finalized,
       held: buckets.held,
       paid: buckets.paid,
       /**

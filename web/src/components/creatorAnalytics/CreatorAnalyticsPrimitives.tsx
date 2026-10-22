@@ -81,11 +81,14 @@ export function MetricLine({
   label,
   value,
   emphasis,
+  danger,
   last,
 }: {
   label: string;
   value: string;
   emphasis?: boolean;
+  /** Money that left the balance (a clawback). The tone carries direction. */
+  danger?: boolean;
   last?: boolean;
 }) {
   return (
@@ -97,9 +100,11 @@ export function MetricLine({
       <span className="text-body text-text-secondary">{label}</span>
       <span
         className={`tnum text-right ${
-          emphasis
-            ? 'text-body font-semibold text-text-primary'
-            : 'text-body text-text-primary'
+          danger
+            ? 'text-body text-danger-text'
+            : emphasis
+              ? 'text-body font-semibold text-text-primary'
+              : 'text-body text-text-primary'
         }`}
       >
         {value}

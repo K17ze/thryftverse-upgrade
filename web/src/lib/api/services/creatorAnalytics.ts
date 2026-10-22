@@ -235,11 +235,21 @@ export interface EarningsEntry {
 
 export interface EarningsSummary {
   currency: string;
+  // The states the earnings ledger can actually hold money in. There is no
+  // 'finalized' bucket: the backend never writes that status, so a bucket for
+  // it is a figure that reads zero on every read.
   estimated: EarningsBucket;
   available: EarningsBucket;
-  finalized: EarningsBucket;
   held: EarningsBucket;
   paid: EarningsBucket;
+  /**
+   * Commission the refunds and chargebacks took back, straight from the
+   * ledger's reversal rows: amountMinor is negative, entryCount counts the
+   * settled refunds that took it. The buckets above already net these rows, so
+   * this is the account that explains a balance which fell - and zero means
+   * nothing was ever reversed, which renders as nothing.
+   */
+  refundsClawedBack: EarningsBucket;
   asOf: string;
   recentEntries: EarningsEntry[];
   metricVersion: string;

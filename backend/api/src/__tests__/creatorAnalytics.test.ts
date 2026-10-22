@@ -353,3 +353,31 @@ test('earnings: nothing pending states no release date', async () => {
   assert.equal(body.estimated.nextReleaseAt, null);
   assert.equal(body.available.amountMinor, 1000);
 });
+
+test('earnings: the projection states only the states the payout rail produces', async () => {
+  const past = new Date(Date.now() - 86_400_000).toISOString();
+  const rows: LedgerRow[] = [
+    { id: 'ern_avail', creator_id: 'seller_1', entry_type: 'earned', status: 'available', amount_minor: 1200, available_at: past },
+    // A bank payout in flight: the sources moved to 'held' next to the negative
+    // payout leg that reverses them, and settleCreatorEarningEntries will later
+    // move both to 'paid' or release them back to 'available'.
+    { id: 'ern_held', creator_id: 'seller_1', entry_type: 'earned', status: 'held', amount_minor: 900, available_at: past },
+    { id: 'pay_held', creator_id: 'seller_1', entry_type: 'payout', status: 'held', amount_minor: -900, available_at: null },
+    // A wallet payout the ledger settled on the spot.
+    { id: 'ern_paid', creator_id: 'seller_1', entry_type: 'earned', status: 'paid', amount_minor: 4000, available_at: past },
+    { id: 'pay_paid', creator_id: 'seller_1', entry_type: 'payout', status: 'paid', amount_minor: -4000, available_at: null },
+  ];
+  const body = await readEarnings(rows);
+
+  // Money in an in-flight payout is stated as Processing and settled money as
+  // Paid; the payout legs are netted out of the totals so a bucket never shows
+  // money twice, or nets itself to zero.
+  assert.deepEqual(body.available, { amountMinor: 1200, entryCount: 1 });
+  assert.deepEqual(body.held, { amountMinor: 900, entryCount: 1 });
+  assert.deepEqual(body.paid, { amountMinor: 4000, entryCount: 1 });
+
+  // Migration 202 permits a 'finalized' status that no writer in the backend
+  // produces. A bucket for it is a figure that reads zero on every read, so the
+  // payload carries no such field and no screen can render a row for it.
+  assert.equal(Object.hasOwn(body, 'finalized'), false);
+});

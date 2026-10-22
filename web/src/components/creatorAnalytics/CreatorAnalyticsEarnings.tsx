@@ -25,38 +25,63 @@ export function CreatorAnalyticsEarnings({
 }: CreatorAnalyticsEarningsProps) {
   if (!earnings) return null;
 
+  // One line per state the earnings ledger can actually hold money in. There is
+  // no 'Finalized' line because no writer in the backend produces that status -
+  // a row that can only ever read zero is a figure a seller would misread as a
+  // record. Paid and Refunds render only when the ledger holds the entries that
+  // prove them, and Processing only while a bank payout is in flight.
+  const lines: {
+    key: string;
+    label: string;
+    amountMinor: number;
+    emphasis?: boolean;
+    danger?: boolean;
+  }[] = [
+    {
+      key: 'available',
+      label: 'Available',
+      amountMinor: earnings.available.amountMinor,
+      emphasis: true,
+    },
+    { key: 'estimated', label: 'Estimated', amountMinor: earnings.estimated.amountMinor },
+  ];
+  if (earnings.held.amountMinor > 0) {
+    lines.push({ key: 'held', label: 'Processing', amountMinor: earnings.held.amountMinor });
+  }
+  if (earnings.paid.entryCount > 0) {
+    lines.push({ key: 'paid', label: 'Paid', amountMinor: earnings.paid.amountMinor });
+  }
+  if (earnings.refundsClawedBack.entryCount > 0) {
+    lines.push({
+      key: 'refunds',
+      label: 'Refunds',
+      amountMinor: earnings.refundsClawedBack.amountMinor,
+      danger: true,
+    });
+  }
+  const canRequestPayout = earnings.available.amountMinor > 0;
+
   return (
     <section className="mt-8" aria-label="Earnings">
       <SectionLabel>Earnings</SectionLabel>
       <div className="mt-1">
-        <MetricLine
-          label="Available"
-          value={formatPrice(earnings.available.amountMinor / 100, earnings.currency)}
-          emphasis
-        />
-        <MetricLine
-          label="Estimated"
-          value={formatPrice(earnings.estimated.amountMinor / 100, earnings.currency)}
-        />
-        <MetricLine
-          label="Finalized"
-          value={formatPrice(earnings.finalized.amountMinor / 100, earnings.currency)}
-        />
-        {/* Held — money parked in an in-flight bank payout */}
-        {earnings.held.amountMinor > 0 ? (
+        {lines.map((line, index) => (
           <MetricLine
-            label="Processing"
-            value={formatPrice(earnings.held.amountMinor / 100, earnings.currency)}
+            key={line.key}
+            label={line.label}
+            value={formatPrice(line.amountMinor / 100, earnings.currency)}
+            emphasis={line.emphasis}
+            danger={line.danger}
+            last={
+              index === lines.length - 1 &&
+              !canRequestPayout &&
+              earnings.recentEntries.length === 0
+            }
           />
-        ) : null}
-        <MetricLine
-          label="Paid"
-          value={formatPrice(earnings.paid.amountMinor / 100, earnings.currency)}
-          last={earnings.available.amountMinor <= 0 && earnings.recentEntries.length === 0}
-        />
+        ))}
       </div>
 
-      {earnings.available.amountMinor > 0 ? (
+      {canRequestPayout ? (
         <div className="mt-4">
           <Button
             variant="primary"

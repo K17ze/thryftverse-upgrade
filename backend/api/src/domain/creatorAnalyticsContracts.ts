@@ -206,9 +206,16 @@ export const EarningsEntrySchema = z.object({
 
 export const EarningsSummaryResponseSchema = z.object({
   currency: z.string(),
+  /**
+   * The buckets are the states `creator_earning_entries` can actually be in.
+   * The payout rail moves money pending → available → held → paid, and releases
+   * or claws money back into reversed; 'estimated' is 'pending' under the name
+   * a seller reads. Migration 202 also permits a 'finalized' status, but no
+   * writer in the backend produces one, so a bucket for it is a figure that
+   * reads zero on every read - a claim the ledger never makes.
+   */
   estimated: EarningsBucketSchema,
   available: EarningsBucketSchema,
-  finalized: EarningsBucketSchema,
   held: EarningsBucketSchema,
   paid: EarningsBucketSchema,
   asOf: z.string().datetime(),
