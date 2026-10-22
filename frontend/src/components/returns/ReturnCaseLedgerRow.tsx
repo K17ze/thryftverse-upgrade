@@ -28,12 +28,22 @@
  * canvas, hairline separators, the item image as the only containment, tabular
  * figures on money and dates, one forward glyph as the affordance. No card, no
  * badge, no second heading. Same object, same language, on both surfaces.
+ *
+ * Pressing a row opens the case. That is not the same thing as doing what the
+ * case is waiting for. Where a case still has a move the reader is allowed to
+ * make, the row carries that move as a control of its own, gated by
+ * `buyerReturnAction` — the client mirror of the server's transition table that
+ * the case's own action surface renders its controls from — so a row never shows
+ * a control with nothing behind it, and a case the reader cannot move describes
+ * itself and offers nothing to press. Where the row already states the step the
+ * reader owes, that statement *is* the control: the same words, now pressable,
+ * shown once.
  */
 
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control, FontFamily } from '../../theme/designTokens';
+import { Space, Radius, Control, FontFamily, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
@@ -42,6 +52,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { formatShortDate } from '../../utils/dateFormat';
 import {
+  buyerReturnAction,
   getReturnCaseStatusLabel,
   getStepInState,
   resolveSellerAbsenceNotice,
@@ -110,6 +121,18 @@ const CLAIM_WORDS: Record<ReturnCaseClaimBasis, string> = {
   claimable: 'claimed',
 };
 
+/**
+ * The words a case is known by on any surface that names it: the listing it came
+ * from, or the order it came from when that listing no longer exists. A deleted
+ * item is still a real case, so naming it never means inventing a title.
+ * Exported because the surface that acts on a case has to name the same case the
+ * row named, in the same words.
+ */
+export function returnCaseRowTitle(item: ReturnCaseListItem): string {
+  const orderRef = item.orderId.slice(0, 8).toUpperCase();
+  return item.listContext.itemTitle ?? `Return on order #${orderRef}`;
+}
+
 export interface ReturnCaseLedgerRowProps {
   item: ReturnCaseListItem;
   /** Which side the reader is on for this list. Decides whose action the row
@@ -119,12 +142,17 @@ export interface ReturnCaseLedgerRowProps {
    *  order can hold a settled case and an open one, so naming the row is naming
    *  one of them and the destination has to know which. */
   onOpenOrder: (orderId: string, returnCaseId: string) => void;
+  /** Takes the reader to the move this case legally allows them, from the row.
+   *  Offered only where `buyerReturnAction` names an action. A caller that only
+   *  navigates does not pass it, and the row describes the case as before. */
+  onActOnCase?: (item: ReturnCaseListItem) => void;
 }
 
 export function ReturnCaseLedgerRow({
   item,
   viewerRole,
   onOpenOrder,
+  onActOnCase,
 }: ReturnCaseLedgerRowProps) {
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
@@ -135,11 +163,9 @@ export function ReturnCaseLedgerRow({
   const settled = SETTLED_STATUSES.has(item.status);
 
   const status = getReturnCaseStatusLabel(item);
-  const orderRef = item.orderId.slice(0, 8).toUpperCase();
-  // The listing can be gone by the time a case is read — a deleted item is a
-  // real case, so the row says which order it came from instead of inventing
-  // a title for a purchase that no longer has one.
-  const title = context.itemTitle ?? `Return on order #${orderRef}`;
+  // Named by the same helper the surface that acts on this row uses, so the row
+  // and the sheet cannot end up describing the same case with different words.
+  const title = returnCaseRowTitle(item);
 
   const counterparty = viewerRole === 'buyer' ? context.sellerUsername : context.buyerUsername;
   const date = formatShortDate(item.createdAt);
@@ -157,6 +183,30 @@ export function ReturnCaseLedgerRow({
     respondBy: item.stepInEligibleAt,
     formatDate: formatShortDate,
   });
+
+  // Whether the reader still has a move to make on this case, and what that move
+  // is called. This is the gate the case's own action surface renders its
+  // controls from (utils/returnCase.ts): a row may only offer a control the
+  // surface behind it can honour, and a case whose next move belongs to somebody
+  // else — the seller opening a parcel, Thryft deciding an appeal, money already
+  // on its way — offers none.
+  const legalAction = viewerRole === 'buyer' ? buyerReturnAction(item.status) : null;
+
+  // Where the row already states the step the reader owes — the line the order
+  // row prints for the same case — that statement becomes the control, so the
+  // promise and the press are one thing and the words are not shown twice.
+  // Where the row states no step and a move is still legal, because the case is
+  // waiting on the other side while the reader can still add evidence, post the
+  // item back, or step out of the claim, the control names what it does.
+  const actionControl = legalAction && onActOnCase
+    ? {
+        label: actionLine?.text ?? legalAction.label,
+        accessibleLabel: actionLine
+          ? `${actionLine.text}. Opens the actions on this return`
+          : `${legalAction.label} on this return`,
+        overdue: actionLine?.overdue ?? false,
+      }
+    : null;
 
   // The escalation window, read from the server's timestamp exactly as the
   // order page reads it — the two surfaces cannot disagree about a deadline.
@@ -195,7 +245,10 @@ export function ReturnCaseLedgerRow({
     status,
     contextLine,
     claimSpoken,
-    actionLine?.text ?? null,
+    // Where the row carries the step as a control, the control says it. The row
+    // does not also say it — the same sentence read out twice is not more
+    // information, it is the same information announced by two elements.
+    actionControl ? null : actionLine?.text ?? null,
     settledLine,
     sellerAwayLine,
   ].filter(Boolean).join('. ');
@@ -235,7 +288,35 @@ export function ReturnCaseLedgerRow({
         <Text style={styles.context} numberOfLines={1}>
           {contextLine}
         </Text>
-        {actionLine ? (
+        {actionControl ? (
+          <Pressable
+            onPress={() => onActOnCase?.(item)}
+            accessibilityRole="button"
+            accessibilityLabel={actionControl.accessibleLabel}
+            accessibilityHint="Opens the actions available on this return"
+            hitSlop={HitSlop.around(12)}
+            style={({ pressed }) => [
+              styles.actionControl,
+              pressed && styles.actionControlPressed,
+            ]}
+          >
+            <AppIcon
+              name={actionControl.overdue ? 'alert-circle' : 'return-down-back-outline'}
+              size={IconSize.micro}
+              color={actionControl.overdue ? 'dangerText' : 'warningText'}
+              accessible={false}
+            />
+            <Text
+              style={[
+                styles.meta,
+                { color: actionControl.overdue ? colors.dangerText : colors.brand },
+              ]}
+              numberOfLines={1}
+            >
+              {actionControl.label}
+            </Text>
+          </Pressable>
+        ) : actionLine ? (
           <View style={styles.metaRow}>
             <AppIcon
               name={actionLine.overdue ? 'alert-circle' : 'return-down-back-outline'}
@@ -358,6 +439,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     letterSpacing: TypographyV2.meta.letterSpacing,
     fontVariant: ['tabular-nums'],
     color: colors.textMuted,
+  },
+  // The action a row can carry is text in the same slot the descriptive line
+  // occupies, in brand colour, with the same leading glyph: no box drawn around
+  // it, no pill, no second row. Its 44pt target comes from the hit slop on the
+  // text, not from a visible grey control (§4 separate hit area).
+  actionControl: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xs,
+    alignSelf: 'flex-start',
+    paddingVertical: Space.xxs,
+  },
+  actionControlPressed: {
+    opacity: 0.6,
   },
   facts: {
     alignItems: 'flex-end',

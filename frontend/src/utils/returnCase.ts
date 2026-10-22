@@ -4,7 +4,7 @@
  * tested without rendering.
  */
 
-import type { ReturnCase } from '../services/returnsApi';
+import type { ReturnCase, ReturnCaseStatus } from '../services/returnsApi';
 import { formatShortDate } from './dateFormat';
 
 export type RefundAmountError = 'required' | 'invalid' | 'exceeds_total';
@@ -200,4 +200,41 @@ export function isWithinReturnWindow(
   if (!Number.isFinite(delivered)) return true;
   const deadline = delivered + RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000;
   return now.getTime() <= deadline;
+}
+
+/**
+ * The statuses in which a return still has a move the buyer can make, and the
+ * words that name that move.
+ *
+ * This is the client mirror of the server's transition table
+ * (backend src/routes/returns.ts: VALID_TRANSITIONS) restricted to buyer-side
+ * moves, and it is the same gate ReturnCaseActions renders its controls from:
+ * every entry here names a control that surface actually offers, and a list row
+ * asks this function before it offers one. A row that offers a control with
+ * nothing behind it is the same lie as a button that only shows a toast.
+ *
+ * Deliberately absent: 'reverse_shipped', 'received' and 'inspected' — the
+ * parcel is the other side's to open; 'appealed' — the decision is Thryft's;
+ * 'remedy_accepted' and 'refund_confirmed' — the outcome is agreed and the money
+ * is on its way; 'closed' — a case the buyer already ended. For those the row
+ * says what the case is, and offers nothing to press.
+ */
+const BUYER_RETURN_ACTIONS: ReadonlyMap<ReturnCaseStatus, string> = new Map([
+  ['requested', 'Add evidence or withdraw'],
+  ['evidence_review', 'Add evidence or withdraw'],
+  ['approved', 'Add tracking or withdraw'],
+  ['remedy_proposed', 'Accept or decline this offer'],
+  ['rejected', 'Appeal this decision'],
+]);
+
+/**
+ * The action a buyer is allowed to take on a case at this status, or null when
+ * the case is not theirs to move. `label` is what a control in front of that
+ * action should say — short, and only ever what the surface behind it can do.
+ */
+export function buyerReturnAction(
+  status: ReturnCaseStatus,
+): { label: string } | null {
+  const label = BUYER_RETURN_ACTIONS.get(status);
+  return label ? { label } : null;
 }

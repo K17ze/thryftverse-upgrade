@@ -33,6 +33,7 @@ import { OrderSupportSection } from '../components/orders/OrderSupportSection';
 import { OrderAuthenticationSection } from '../components/orders/OrderAuthenticationSection';
 import { ReturnCaseCard } from '../components/orders/ReturnCaseCard';
 import { useReturnCase } from '../hooks/useReturnCase';
+import { useReturnCaseActions } from '../hooks/useReturnCaseActions';
 import { OrderSaleReceiptSection } from '../components/orders/OrderSaleReceiptSection';
 import { useOrderSaleReceipt } from '../hooks/orderdetail/useOrderSaleReceipt';
 import {
@@ -40,18 +41,10 @@ import {
   DEFAULT_CURRENCY_CODE,
   type SupportedCurrencyCode,
 } from '../constants/currencies';
-import {
-  requestReturnStepIn,
-  respondToReturnCase,
-  provideReturnShipment,
-  confirmReturnReceipt,
-  recordReturnInspection,
-  proposeReturnRemedy,
-  acceptReturnRemedy,
-  rejectReturnRemedy,
-  appealReturnCase,
-  withdrawReturnCase,
-} from '../services/returnsApi';
+// Only step-in is called from here: it is confirmed in a dialog of its own on
+// this page. The transitions the case card renders belong to
+// hooks/useReturnCaseActions.ts, the shared owner of those transitions.
+import { requestReturnStepIn } from '../services/returnsApi';
 import type { ReturnCaseAction } from '../components/orders/ReturnCaseActions';
 import { parseApiError } from '../lib/apiClient';
 import { useToast } from '../context/ToastContext';
@@ -90,7 +83,12 @@ export default function OrderDetailScreen() {
   // the section mounts nothing then, so the read is free for plain orders.
   const { receipt: saleReceipt } = useOrderSaleReceipt(orderId);
   const [isStepInSubmitting, setIsStepInSubmitting] = React.useState(false);
-  const [isReturnActionSubmitting, setIsReturnActionSubmitting] = React.useState(false);
+  // The busy state of the case card's transition controls belongs to the owner of
+  // those transitions, not to this page. Whatever the server accepted, this page
+  // re-reads the case it acted on so the card renders its next legal moves.
+  const returnCaseActions = useReturnCaseActions({
+    onAccepted: () => refreshReturnCase(),
+  });
 
   // Theme-aware color overrides for the static styles. The static
   // StyleSheet contains only non-color properties; colors are applied
@@ -163,71 +161,15 @@ export default function OrderDetailScreen() {
       } });
   };
 
-  // Return-case state machine — dispatches the legal transition the card
-  // surfaces. The server re-validates role + transition; on success the
-  // case is refreshed so the card re-renders its next legal moves.
+  // Each legal transition the card surfaces is dispatched by the shared owner of
+  // those transitions (hooks/useReturnCaseActions.ts) — the same one the returns
+  // list uses. This page supplies the case it is looking at, says what the server
+  // said, and leaves the wording to the dispatcher rather than restating it.
   const handleReturnCaseAction = async (action: ReturnCaseAction) => {
-    if (!returnCase || isReturnActionSubmitting) return;
+    if (!returnCase) return;
     haptics.tap();
-    setIsReturnActionSubmitting(true);
-    try {
-      switch (action.type) {
-        case 'decision':
-          await respondToReturnCase(returnCase.id, { decision: action.decision, reason: action.reason });
-          show(action.decision === 'approved' ? 'Return approved.' : 'Return declined.', 'success');
-          break;
-        case 'reverse_shipment':
-          await provideReturnShipment(returnCase.id, {
-            carrier: action.carrier,
-            trackingNumber: action.trackingNumber,
-            labelUrl: action.labelUrl,
-          });
-          show('Return tracking added.', 'success');
-          break;
-        case 'receipt':
-          await confirmReturnReceipt(returnCase.id);
-          show('Return marked as received.', 'success');
-          break;
-        case 'inspection':
-          await recordReturnInspection(returnCase.id, { notes: action.notes, condition: action.condition });
-          show('Inspection recorded.', 'success');
-          break;
-        case 'remedy':
-          await proposeReturnRemedy(returnCase.id, {
-            remedy: action.remedy,
-            amountGbp: action.amountGbp,
-            notes: action.notes,
-          });
-          show('Remedy proposed to the buyer.', 'success');
-          break;
-        case 'remedy_accept':
-          await acceptReturnRemedy(returnCase.id);
-          show('Remedy accepted.', 'success');
-          break;
-        case 'remedy_reject':
-          await rejectReturnRemedy(returnCase.id, action.reason);
-          show('Declined — Thryft will review this case.', 'success');
-          break;
-        case 'appeal':
-          await appealReturnCase(returnCase.id, action.reason);
-          show('Appeal submitted — Thryft will review this case.', 'success');
-          break;
-        case 'withdraw':
-          // The buyer ending their own request. On success the case is closed
-          // and the seller has been told; on refusal the server's own wording is
-          // what shows (a case whose item is already on its way back is not the
-          // buyer's to end), so this surface never explains a rule it did not
-          // decide.
-          await withdrawReturnCase(returnCase.id, action.reason, action.note);
-          show('Return withdrawn. The seller has been told.', 'success');
-          break;
-      }
-      await refreshReturnCase();
-    } catch (error) {
-      show(parseApiError(error).message, 'error');
-    } finally {
-      if (isMountedRef.current) setIsReturnActionSubmitting(false);
-    }
+    const outcome = await returnCaseActions.run(returnCase.id, action);
+    show(outcome.message, outcome.ok ? 'success' : 'error');
   };
 
   // --- Interaction handlers + footer/overflow action configs ---
@@ -528,7 +470,7 @@ export default function OrderDetailScreen() {
               onOpenLabel={(url) => { void handleOpenShippingLabel(url); }}
               formatPrice={(amountGbp) => formatFromFiat(amountGbp, 'GBP', fiatOpts)}
               onAction={(action) => void handleReturnCaseAction(action)}
-              isActionSubmitting={isReturnActionSubmitting}
+              isActionSubmitting={returnCaseActions.isSubmitting}
             />
             <View style={[styles.sectionDivider, themed.sectionDivider]} />
           </>
@@ -573,7 +515,7 @@ export default function OrderDetailScreen() {
         onSelectIssue={handleIssueCategorySelect}
         onCloseIssueSelector={() => setIssueSelectorVisible(false)}
         confirmSheet={confirmSheet}
-        confirmSheetBusy={orderMutation != null || isStepInSubmitting || isReturnActionSubmitting}
+        confirmSheetBusy={orderMutation != null || isStepInSubmitting || returnCaseActions.isSubmitting}
         onDismissConfirmSheet={dismissConfirmSheet}
       />
     </OrderDetailChrome>

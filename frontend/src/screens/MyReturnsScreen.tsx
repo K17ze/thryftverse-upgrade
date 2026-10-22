@@ -37,6 +37,17 @@
  * return obligation sits beside the shipping and dispatch obligations it
  * competes with. This is the buyer's surface, and the read asks for the buyer's
  * side so the server can order and count it relative to them.
+ *
+ * A row already states what a case is waiting for, and stating it was only half
+ * of it: answering it meant opening the order. Where the server says a case still
+ * has a move this reader is allowed to make, the row carries that move, and
+ * pressing it opens the case's own action surface here — the same
+ * ReturnCaseActions controls the order page mounts, dispatched by the same hook
+ * that owns those transitions — and the ledger is then re-read, because a case
+ * that has been acted on is no longer the same case in the same place in a list
+ * ordered by what is open. A case whose next move belongs to the seller opening a
+ * parcel, to Thryft deciding an appeal, or to money already on its way offers no
+ * control, and says so by offering nothing.
  */
 
 import React, { useCallback, useRef, useState } from 'react';
@@ -45,12 +56,18 @@ import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, HitSlop } from '../theme/designTokens';
+import { Space, HitSlop, FontFamily } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { EmptyState } from '../components/EmptyState';
 import { OfflineBanner } from '../components/OfflineBanner';
-import { ReturnCaseLedgerRow, ReturnCaseLedgerRowSkeleton } from '../components/returns/ReturnCaseLedgerRow';
+import { ReturnCaseLedgerRow, ReturnCaseLedgerRowSkeleton, returnCaseRowTitle } from '../components/returns/ReturnCaseLedgerRow';
+import { ReturnCaseActions, type ReturnCaseAction } from '../components/orders/ReturnCaseActions';
+import { BottomSheet } from '../components/BottomSheet';
+import { useReturnCaseActions } from '../hooks/useReturnCaseActions';
+import { useFormattedPrice } from '../hooks/useFormattedPrice';
+import { getReturnCaseStatusLabel } from '../utils/returnCase';
+import { haptics } from '../utils/haptics';
 import { useConnectivity } from '../hooks/useConnectivity';
 import { listReturnCases, type ReturnCaseListItem } from '../services/returnsApi';
 
@@ -88,6 +105,12 @@ export default function MyReturnsScreen() {
   // A refresh that failed while a list is already on screen is a partial state,
   // not an empty one: say so, and keep the rows.
   const [refreshFailed, setRefreshFailed] = useState(false);
+  // The case the reader is acting on from a row, and the reason an attempt was
+  // refused. This state belongs to the surface, not to the case: the sheet is
+  // this screen asking the server to change a case, and the server's answer is
+  // what the sheet shows.
+  const [actingCase, setActingCase] = useState<ReturnCaseListItem | null>(null);
+  const [actionRefusal, setActionRefusal] = useState<string | null>(null);
   const loadedRef = useRef(false);
   // The scroll callback fires from a closure built several renders ago, so the
   // continuation guards read refs as well as state: a load-more in flight must
@@ -186,6 +209,44 @@ export default function MyReturnsScreen() {
   const openOrder = useCallback((orderId: string, returnCaseId: string) => {
     navigation.navigate('OrderDetail', { orderId, returnCaseId });
   }, [navigation]);
+
+  // Acting on a case from the list goes through the same owner the order page
+  // goes through (hooks/useReturnCaseActions.ts) — the transitions themselves,
+  // what each one says when the server accepts it, and what it says when the
+  // server refuses. This screen's half of the job is what happens after: the
+  // ledger is re-read from the top, because a case that has been acted on is no
+  // longer the same case in the same place in a list ordered by what is open.
+  const returnCaseActions = useReturnCaseActions({
+    onAccepted: () => load('refresh'),
+  });
+  const { formatFromFiat } = useFormattedPrice();
+
+  const openCaseActions = useCallback((item: ReturnCaseListItem) => {
+    haptics.tap();
+    setActionRefusal(null);
+    setActingCase(item);
+  }, []);
+
+  const closeCaseActions = useCallback(() => {
+    setActingCase(null);
+    setActionRefusal(null);
+  }, []);
+
+  const runCaseAction = useCallback(async (action: ReturnCaseAction) => {
+    if (!actingCase) return;
+    const outcome = await returnCaseActions.run(actingCase.id, action);
+    if (outcome.ok) {
+      // The row this sheet was acting on has just become a different row. The
+      // surface closes and the re-read says what the case is now; nothing here
+      // describes a new state before the server has returned it.
+      setActingCase(null);
+      setActionRefusal(null);
+      return;
+    }
+    // A refusal stays in front of the reader in the server's own wording, with
+    // the form still there to correct. It does not become a toast behind a sheet.
+    setActionRefusal(outcome.message);
+  }, [actingCase, returnCaseActions]);
 
   const renderEmpty = useCallback(() => {
     if (loadFailed) {
@@ -313,7 +374,12 @@ export default function MyReturnsScreen() {
         data={items}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <ReturnCaseLedgerRow item={item} viewerRole="buyer" onOpenOrder={openOrder} />
+          <ReturnCaseLedgerRow
+            item={item}
+            viewerRole="buyer"
+            onOpenOrder={openOrder}
+            onActOnCase={openCaseActions}
+          />
         )}
         ListEmptyComponent={
           isInitialLoading ? <ReturnCaseLedgerRowSkeleton /> : renderEmpty
@@ -335,6 +401,39 @@ export default function MyReturnsScreen() {
           />
         }
       />
+
+      {/* The case's own actions, opened from the row that named them. These are
+          the controls the order page mounts, from the same component and gated by
+          the same transition table — which is the point: one case cannot end up
+          with two surfaces offering it two different sets of moves. */}
+      <BottomSheet
+        visible={actingCase !== null}
+        onDismiss={closeCaseActions}
+        snapPoint={0.7}
+      >
+        {actingCase ? (
+          <View style={styles.actionSheet}>
+            {/* Named with the row's own helper: the sheet has to say which case
+                it is acting on, in the words the reader just pressed. */}
+            <Text style={styles.actionSheetTitle} numberOfLines={2}>
+              {returnCaseRowTitle(actingCase)}
+            </Text>
+            <Text style={styles.actionSheetStatus} numberOfLines={1}>
+              {getReturnCaseStatusLabel(actingCase)}
+            </Text>
+            {actionRefusal ? (
+              <Text style={styles.actionRefusalText}>{actionRefusal}</Text>
+            ) : null}
+            <ReturnCaseActions
+              returnCase={actingCase}
+              role="buyer"
+              isSubmitting={returnCaseActions.isSubmitting}
+              onAction={(action) => void runCaseAction(action)}
+              formatPrice={(amountGbp) => formatFromFiat(amountGbp, 'GBP')}
+            />
+          </View>
+        ) : null}
+      </BottomSheet>
     </View>
   );
 }
@@ -422,6 +521,33 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   // The rows above already separate with hairlines, so the terminal marker is
   // quiet type after breathing room rather than a second rule stacked under the
   // last row.
+  // The action sheet: the case named, its state named, then the controls. No
+  // card inside the sheet, no heading above the controls — the sheet is already
+  // the containment.
+  actionSheet: {
+    gap: Space.xs,
+  },
+  actionSheetTitle: {
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
+    fontFamily: FontFamily.medium,
+    color: colors.textPrimary,
+  },
+  actionSheetStatus: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: FontFamily.semibold,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    color: colors.textSecondary,
+  },
+  // The server's own refusal, in the sheet that asked, above the form that can
+  // still be corrected. Not a toast behind the sheet the reader is looking at.
+  actionRefusalText: {
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
+    fontFamily: FontFamily.regular,
+    color: colors.dangerText,
+  },
   footerEnd: {
     paddingTop: Space.md,
     paddingBottom: Space.xl,

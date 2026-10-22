@@ -25,6 +25,8 @@ import {
   filterSupportTopics,
   SUPPORT_TOPIC_RULES,
 } from '../utils/supportTopics';
+import { buyerReturnAction } from '../utils/returnCase';
+import type { ReturnCaseStatus } from '../services/returnsApi';
 
 const base: OrderCapabilityContext = {
   status: 'created',
@@ -245,5 +247,69 @@ describe('a return case waiting on the viewer is needs-action work', () => {
   it('a case waiting on the other party, or on nobody, gives the viewer no action line', () => {
     expect(returnCaseActionLine({ role: 'buyer', awaiting: 'seller', status: 'requested', respondBy: null, now, formatDate: fmt })).toBeNull();
     expect(returnCaseActionLine({ role: 'seller', awaiting: null, status: 'appealed', respondBy: null, now, formatDate: fmt })).toBeNull();
+  });
+});
+
+// ── A row that promises a step has the step on it ────────────────────────────
+
+describe('the returns ledger offers only the moves the reader actually has', () => {
+  /**
+   * A returns row states the step a case is waiting for — the same line the order
+   * row prints — and, since this round, offers that step as a control. Those come
+   * from two functions, so they are held together here: a promise with nothing
+   * behind it is a control that lies, and a control offered for a case whose next
+   * move belongs to the seller opening a parcel, to Thryft deciding an appeal, or
+   * to money already on its way is the same defect from the other side.
+   *
+   * `buyerReturnAction` is the client mirror of the server's transition table
+   * (backend src/routes/returns.ts: BUYER_WITHDRAWABLE_STATUSES, the
+   * remedy-acceptance routes, and the appeal route from 'rejected'). The server
+   * answers 409 for anything outside it, so offering more would be offering a
+   * control the server is entitled to refuse.
+   */
+  const BUYER_OWNED: readonly ReturnCaseStatus[] = [
+    'requested',
+    'evidence_review',
+    'approved',
+    'remedy_proposed',
+    'rejected',
+  ];
+
+  const NOT_THEIRS: readonly ReturnCaseStatus[] = [
+    'reverse_shipped',
+    'received',
+    'inspected',
+    'remedy_accepted',
+    'refund_confirmed',
+    'appealed',
+    'closed',
+  ];
+
+  it('names a move for a case the reader owns, in words that say what it does', () => {
+    for (const status of BUYER_OWNED) {
+      const action = buyerReturnAction(status);
+      expect(action).not.toBeNull();
+      expect(action?.label.trim() ?? '').not.toBe('');
+    }
+  });
+
+  it('the step a row promises on a return offer is the step the row can take', () => {
+    // 'remedy_proposed' is the only state the server classifies as waiting on the
+    // buyer, so it is the only state in which a row promises a buyer's step.
+    const promised = returnCaseActionLine({
+      role: 'buyer',
+      awaiting: 'buyer',
+      status: 'remedy_proposed',
+      respondBy: null,
+      formatDate: (iso: string) => iso.slice(0, 10),
+    });
+    expect(promised).not.toBeNull();
+    expect(buyerReturnAction('remedy_proposed')?.label).toContain('Accept or decline');
+  });
+
+  it('offers nothing for a case the reader cannot move', () => {
+    for (const status of NOT_THEIRS) {
+      expect(buyerReturnAction(status)).toBeNull();
+    }
   });
 });
