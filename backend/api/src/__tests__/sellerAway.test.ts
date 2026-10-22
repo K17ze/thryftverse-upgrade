@@ -1151,6 +1151,17 @@ async function readOrderReturnCase(seller: CaseSellerState, stalledAt: Date) {
   return { result, reply, statements: built.statements };
 }
 
+async function readReturnCaseById(seller: CaseSellerState, stalledAt: Date) {
+  const { app, handlers } = createRouteHarness();
+  const built = buildReturnCaseDb(seller, stalledAt);
+  registerReturnCaseReads(app, built.db);
+  const handler = handlers.get('GET /return-cases/:returnCaseId');
+  assert.ok(handler);
+  const reply = createReply();
+  const result = await handler({ params: { returnCaseId: 'rc_1' } }, reply);
+  return { result, reply, statements: built.statements };
+}
+
 test('an away seller is named on the case read without moving the buyer\'s own date', async () => {
   const stalledAt = new Date(Date.now() - 80 * 3_600_000);
   const awayUntil = new Date(Date.now() + 40 * 3_600_000).toISOString();
@@ -1248,6 +1259,45 @@ test('a read that does not resolve the seller leaves the absence unknown, not ab
   // Unknown is not 'the seller is present'. Defaulting this to {active:false}
   // would let a surface assert a thing no row was read to support.
   assert.equal(result.returnCase.sellerAway, null);
+});
+
+test('the case read carries the seller absence the order read already carries', async () => {
+  const stalledAt = new Date(Date.now() - 80 * 3_600_000);
+  const awayUntil = new Date(Date.now() + 40 * 3_600_000).toISOString();
+  const sellerState = { resolveSeller: true, holidayMode: true, holidayModeUntil: awayUntil };
+
+  const byId = await readReturnCaseById(sellerState, stalledAt);
+  const byOrder = await readOrderReturnCase(sellerState, stalledAt);
+
+  assert.equal(byId.reply.statusCode, 200);
+  // Same case, same sentence about the person it is waiting on. Reaching a case
+  // through its order must not explain it better than reaching it directly - the
+  // reader who arrives from their own list of returns is the one least able to
+  // infer why a claim has stalled.
+  assert.deepEqual(byId.result.returnCase.sellerAway, { active: true, until: awayUntil });
+  assert.deepEqual(byId.result.returnCase.sellerAway, byOrder.result.returnCase.sellerAway);
+  assert.ok(
+    byId.statements.some((sql) => sql.includes('LEFT JOIN users u ON u.id = rc.seller_id')),
+    'the absence is resolved by the statement that already reads the case',
+  );
+  // And the history belongs to the case itself, not to whichever case the order
+  // happens to point at today.
+  assert.ok(Array.isArray(byId.result.events));
+  assert.equal(byId.result.returnCase.id, 'rc_1');
+});
+
+test('the order case read answers the case with consequences, not merely the newest', async () => {
+  const stalledAt = new Date(Date.now() - 80 * 3_600_000);
+  const { statements } = await readOrderReturnCase({ resolveSeller: false }, stalledAt);
+  const sql = statements.find((s) => s.includes('rc.order_id = $1'));
+  assert.ok(sql, 'expected the order-side case read');
+  // A withdrawn request frees the order's return slot (returnCaseOccupiesOrderSql),
+  // so an order can hold a settled case and an open one. Whichever a reader came
+  // for, the one still in front of both parties is the one the order page shows.
+  assert.ok(
+    sql.includes(`ORDER BY ${returnCaseOpenSql('rc')} DESC NULLS LAST, rc.created_at DESC`),
+    'a settled case must not displace an open one on the same order',
+  );
 });
 
 // ── GET /users/me/return-cases — the buyer's own list, same facts as the case ──

@@ -115,7 +115,10 @@ export interface ReturnCaseLedgerRowProps {
   /** Which side the reader is on for this list. Decides whose action the row
    *  names and which counterparty it names. */
   viewerRole: 'buyer' | 'seller';
-  onOpenOrder: (orderId: string) => void;
+  /** Opens the order this case came from, carrying which case was chosen. An
+   *  order can hold a settled case and an open one, so naming the row is naming
+   *  one of them and the destination has to know which. */
+  onOpenOrder: (orderId: string, returnCaseId: string) => void;
 }
 
 export function ReturnCaseLedgerRow({
@@ -200,7 +203,7 @@ export function ReturnCaseLedgerRow({
   return (
     <AnimatedPressable
       style={styles.row}
-      onPress={() => onOpenOrder(item.orderId)}
+      onPress={() => onOpenOrder(item.orderId, item.id)}
       activeOpacity={0.7}
       scaleValue={0.985}
       hapticFeedback="light"

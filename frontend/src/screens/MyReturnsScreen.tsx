@@ -180,8 +180,11 @@ export default function MyReturnsScreen() {
     }, [load]),
   );
 
-  const openOrder = useCallback((orderId: string) => {
-    navigation.navigate('OrderDetail', { orderId });
+  // The case travels with the order. A reader who picked a row picked one case,
+  // and an order can hold a settled case and an open one — the destination reads
+  // the case it was pointed at, not whichever case the order points at today.
+  const openOrder = useCallback((orderId: string, returnCaseId: string) => {
+    navigation.navigate('OrderDetail', { orderId, returnCaseId });
   }, [navigation]);
 
   const renderEmpty = useCallback(() => {

@@ -248,6 +248,34 @@ export async function getOrderReturnCase(
 }
 
 /**
+ * One return case by its own id, with the history the server recorded for it.
+ *
+ * GET /orders/:orderId/return-case answers whichever case the order is currently
+ * pointing at, which is not the same question as "this case": an order can hold
+ * a settled case and an open one, and a reader who chose a case off their returns
+ * list asked about that one. The server answers both reads with the same case
+ * shape and the same events, including the seller's declared absence, so a case
+ * is explained the same way whichever way it was reached. 404 maps to null — a
+ * case that is not there is a state a caller can render, not an error to invent
+ * a fallback for.
+ */
+export async function getReturnCaseById(
+  returnCaseId: string,
+): Promise<{ returnCase: ReturnCase; events: ReturnCaseEvent[] } | null> {
+  try {
+    const payload = await fetchJson<OrderReturnCaseResponse>(
+      `/return-cases/${encodeURIComponent(returnCaseId)}`,
+    );
+    return { returnCase: payload.returnCase, events: payload.events };
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
  * The reader's own return cases, newest first with the ones waiting on them at
  * the top. `role` says which side the reader is asking as: 'buyer' is the
  * returns the reader raised, 'seller' is the returns raised against them, and

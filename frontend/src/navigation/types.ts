@@ -283,7 +283,13 @@ export type RootStackParamList = {
   AddBankAccount: undefined;
   HelpSupport: undefined;
   // Phase 18 new screens
-  OrderDetail: { orderId: string };
+  OrderDetail: {
+    orderId: string;
+    /** Which case of this order to open, when the reader came from their own
+     *  returns list. An order can hold a settled case and an open one, so the
+     *  row that was picked is named instead of left to the destination. */
+    returnCaseId?: string;
+  };
   SellerFulfilment: { orderId: string };
   OrderReceipt: { orderId: string };
   // Phase 19 new screens

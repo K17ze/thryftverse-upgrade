@@ -1128,7 +1128,13 @@ export function registerReturnRoutes({
          FROM return_cases rc
          LEFT JOIN users u ON u.id = rc.seller_id
          WHERE rc.order_id = $1
-         ORDER BY rc.created_at DESC
+         -- An order can hold more than one case: a request the buyer withdrew
+         -- frees the slot for another one (returnCaseOccupiesOrderSql). The case
+         -- that still has consequences comes first; when every case on the order
+         -- is settled, the most recent one is the history worth showing. Without
+         -- this, a page that reached an older case through the order would
+         -- silently display a different one.
+         ORDER BY ${returnCaseOpenSql('rc')} DESC NULLS LAST, rc.created_at DESC
          LIMIT 1`,
         [orderId],
       );
@@ -2597,18 +2603,27 @@ export function registerReturnRoutes({
     const client = await db.connect();
     try {
       const result = await client.query<ReturnCaseRow>(
-        `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                reason, description, evidence_media_urls,
-                return_window_deadline::text, return_carrier, return_tracking_number,
-                return_label_url, inspection_notes, inspection_condition,
-                proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
-                resolution_notes, resolved_at::text,
-                appeal_reason, appealed_at::text,
-                withdrawn_at::text, withdrawal_reason,
-                operator_id, operator_reason,
-                created_at::text, updated_at::text
-         FROM return_cases
-         WHERE id = $1
+        // The same facts the order-keyed case read carries, including the
+        // seller's declared absence. One case must not be explainable on the
+        // page that reaches it through the order and unexplained on the page
+        // that reaches it directly: the absence line exists to say why a
+        // stalled return is stalled, and a reader arriving from the returns list
+        // is the reader most in need of that sentence.
+        `SELECT rc.id, rc.order_id, rc.buyer_id, rc.seller_id, rc.basis, rc.status,
+                rc.reason, rc.description, rc.evidence_media_urls,
+                rc.return_window_deadline::text, rc.return_carrier, rc.return_tracking_number,
+                rc.return_label_url, rc.inspection_notes, rc.inspection_condition,
+                rc.proposed_remedy, rc.remedy_amount_gbp, rc.requested_amount_gbp,
+                rc.resolution_notes, rc.resolved_at::text,
+                rc.appeal_reason, rc.appealed_at::text,
+                rc.withdrawn_at::text, rc.withdrawal_reason,
+                rc.operator_id, rc.operator_reason,
+                rc.created_at::text, rc.updated_at::text,
+                u.holiday_mode AS seller_holiday_mode,
+                u.holiday_mode_until::text AS seller_holiday_mode_until
+         FROM return_cases rc
+         LEFT JOIN users u ON u.id = rc.seller_id
+         WHERE rc.id = $1
          LIMIT 1`,
         [returnCaseId],
       );

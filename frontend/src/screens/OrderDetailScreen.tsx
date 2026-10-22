@@ -78,12 +78,14 @@ export default function OrderDetailScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteT>();
   const { formatFromFiat } = useFormattedPrice();
-  const { orderId } = route.params ?? {};
+  const { orderId, returnCaseId } = route.params ?? {};
   const { colors } = useAppTheme();
   const { show } = useToast();
 
-  // Active return/refund case for this order (null when none exists).
-  const { returnCase, refresh: refreshReturnCase } = useReturnCase(orderId);
+  // The return case this screen is about: the exact case the reader was pointed
+  // at when they came from their own list of returns, otherwise the order's
+  // current one. Null when neither exists.
+  const { returnCase, refresh: refreshReturnCase } = useReturnCase(orderId, returnCaseId);
   // Live-sale receipt (W28-A) — null is the verdict for a non-live order;
   // the section mounts nothing then, so the read is free for plain orders.
   const { receipt: saleReceipt } = useOrderSaleReceipt(orderId);
