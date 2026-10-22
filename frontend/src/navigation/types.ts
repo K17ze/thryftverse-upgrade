@@ -250,6 +250,12 @@ export type RootStackParamList = {
       }
     | undefined;
 
+  /**
+   * The reader's own returns, as the buyer who raised them. No parameters: the
+   * surface has one scope, and the seller's queue lives in the Seller Hub.
+   */
+  MyReturns: undefined;
+
   // ── Settings & Account ──
   Personalisation: { fromOnboarding?: boolean } | undefined;
   Settings: undefined;
@@ -641,6 +647,7 @@ export const ROOT_STACK_ROUTES = [
   'WalletExchange',
   'WalletHistory',
   'MyOrders',
+  'MyReturns',
   'Personalisation',
   'Settings',
   'EditProfile',

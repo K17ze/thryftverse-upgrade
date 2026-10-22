@@ -613,19 +613,32 @@ export default function MyOrdersScreen() {
           borderBottomWidth: StyleSheet.hairlineWidth,
           borderBottomColor: colors.border }}
         rightAction={
-          <Pressable
-            onPress={() => setFilterSheetVisible(true)}
-            hitSlop={HitSlop.around(22)}
-            accessibilityRole="button"
-            accessibilityLabel={`Filter orders${filterSummary ? `, current filter: ${filterSummary}` : ''}`}
-          >
-            <Ionicons
-              name={hasActiveFilter ? 'filter' : 'filter-outline'}
-              size={22}
-              color={hasActiveFilter ? colors.brand : colors.textPrimary}
-              accessible={false}
-            />
-          </Pressable>
+          <View style={styles.headerActions}>
+            {/* Returns is where a buyer sees what they asked to send back. It is
+                a control, not a hint: it opens the list the orders screen
+                cannot show, because a return is a case, not another order. */}
+            <Pressable
+              onPress={() => navigation.navigate('MyReturns')}
+              hitSlop={HitSlop.around(22)}
+              accessibilityRole="button"
+              accessibilityLabel="Your returns"
+            >
+              <Ionicons name="return-down-back-outline" size={22} color={colors.textPrimary} accessible={false} />
+            </Pressable>
+            <Pressable
+              onPress={() => setFilterSheetVisible(true)}
+              hitSlop={HitSlop.around(22)}
+              accessibilityRole="button"
+              accessibilityLabel={`Filter orders${filterSummary ? `, current filter: ${filterSummary}` : ''}`}
+            >
+              <Ionicons
+                name={hasActiveFilter ? 'filter' : 'filter-outline'}
+                size={22}
+                color={hasActiveFilter ? colors.brand : colors.textPrimary}
+                accessible={false}
+              />
+            </Pressable>
+          </View>
         }
       />
 
@@ -756,6 +769,11 @@ function createStyles(colors: ThemeColors) {
   container: {
     flex: 1,
     backgroundColor: colors.background },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.sm,
+  },
   needsActionBanner: {
     flexDirection: 'row',
     alignItems: 'center',

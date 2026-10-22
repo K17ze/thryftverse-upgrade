@@ -1249,3 +1249,182 @@ test('a read that does not resolve the seller leaves the absence unknown, not ab
   // would let a surface assert a thing no row was read to support.
   assert.equal(result.returnCase.sellerAway, null);
 });
+
+// ── GET /users/me/return-cases — the buyer's own list, same facts as the case ──
+//
+// A buyer could always open the one case attached to one order. What no surface
+// read was the set: which of their purchases is in a returns process, where each
+// stands, and which of them is waiting on the buyer. The list read is the owner
+// of that answer, and it has to carry the same two facts the single-case read
+// already resolves — the item the claim came from, and whether the seller has
+// told buyers they are away. A list that names neither would be a list of
+// case IDs, and a list that shows an away seller on the order page but not on
+// the list would be two surfaces describing one case differently.
+//
+// Ordering and counting come from the same expression the orders list classifies
+// with (returnCaseAwaitingPartySql). Where the reader's side is known, the
+// cases waiting on them come first, then open cases, then settled ones. Where it
+// is not, the read declines to invent a side and says nothing about waiting.
+
+function buildReturnCaseListRow(
+  stalledAt: Date,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id: 'rc_1',
+    order_id: 'order_1',
+    buyer_id: 'buyer_1',
+    seller_id: 'seller_1',
+    basis: 'statutory',
+    status: 'requested',
+    reason: 'not_as_described',
+    description: null,
+    evidence_media_urls: [],
+    return_window_deadline: null,
+    return_carrier: null,
+    return_tracking_number: null,
+    return_label_url: null,
+    inspection_notes: null,
+    inspection_condition: null,
+    proposed_remedy: null,
+    remedy_amount_gbp: null,
+    requested_amount_gbp: null,
+    resolution_notes: null,
+    resolved_at: null,
+    appeal_reason: null,
+    appealed_at: null,
+    operator_id: null,
+    operator_reason: null,
+    created_at: stalledAt.toISOString(),
+    updated_at: stalledAt.toISOString(),
+    item_title: 'Danish Leather Chelsea Boot',
+    item_image_url: 'https://cdn.test/boot.jpg',
+    order_total_gbp: '56.70',
+    buyer_username: 'buyer_1',
+    seller_username: 'northline',
+    awaiting: 'seller',
+    seller_holiday_mode: true,
+    seller_holiday_mode_until: new Date(Date.now() + 40 * 3_600_000).toISOString(),
+    ...overrides,
+  };
+}
+
+function buildReturnCaseListDb(rows: Record<string, unknown>[]) {
+  const statements: string[] = [];
+  const client = {
+    async query(sql: string) {
+      const normalized = sql.replace(/\s+/g, ' ').trim();
+      statements.push(normalized);
+      if (normalized.includes('COUNT(*)::text AS count')) {
+        return {
+          rowCount: 1,
+          rows: [{
+            count: String(rows.length),
+            open_count: '2',
+            awaiting_viewer_count: '1',
+          }],
+        };
+      }
+      if (normalized.includes('FROM return_cases rc')) {
+        return { rowCount: rows.length, rows };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+    release() {},
+  };
+  return {
+    db: { async connect() { return client; } } as unknown as Pool,
+    statements,
+  };
+}
+
+function listSqlOf(statements: string[]): string {
+  const sql = statements.find((s) => s.includes('FROM return_cases rc') && !s.includes('COUNT(*)::text AS count'));
+  assert.ok(sql, 'expected the list statement');
+  return sql;
+}
+
+async function readReturnsList(query: Record<string, unknown>, rows: Record<string, unknown>[]) {
+  const { app, handlers } = createRouteHarness();
+  const built = buildReturnCaseListDb(rows);
+  registerReturnCaseReads(app, built.db);
+  const handler = handlers.get('GET /users/me/return-cases');
+  assert.ok(handler);
+  const reply = createReply();
+  const result = await handler({ params: {}, query }, reply);
+  return { result, reply, statements: built.statements };
+}
+
+test('the returns list carries the item, the counterparty and the away seller the case already named', async () => {
+  const stalledAt = new Date(Date.now() - 80 * 3_600_000);
+  const row = buildReturnCaseListRow(stalledAt);
+  const { result, reply, statements } = await readReturnsList({ role: 'buyer' }, [row]);
+
+  assert.equal(reply.statusCode, 200);
+  assert.equal(result.items.length, 1);
+  const item = result.items[0];
+
+  // Recognisability, not decoration: without the item and the other party these
+  // are case IDs, and a buyer with claims on two orders cannot tell them apart.
+  assert.deepEqual(item.listContext, {
+    itemTitle: 'Danish Leather Chelsea Boot',
+    itemImageUrl: 'https://cdn.test/boot.jpg',
+    orderTotalGbp: 56.7,
+    awaiting: 'seller',
+    buyerUsername: 'buyer_1',
+    sellerUsername: 'northline',
+  });
+
+  // The same fact the order-side case read states, resolved by the same
+  // predicate in the same statement that reads the case. A buyer who is told
+  // the seller is away on one surface and not the other has to work out which
+  // one to believe.
+  assert.deepEqual(item.sellerAway, { active: true, until: row.seller_holiday_mode_until });
+
+  // The buyer's own escalation window travels with the row, so the list and the
+  // order page state one deadline for one case.
+  assert.equal(
+    item.stepInEligibleAt,
+    new Date(stalledAt.getTime() + SELLER_RESPONSE_WINDOW_MS).toISOString(),
+  );
+
+  const listSql = listSqlOf(statements);
+  // The reader's side first, using the very expression the orders list counts
+  // needs_action with; then open before settled, so history reads as history.
+  assert.ok(
+    listSql.includes("= 'buyer' DESC NULLS LAST"),
+    'cases waiting on the reader must sort first',
+  );
+  assert.ok(
+    listSql.includes("rc.status NOT IN ('closed', 'refund_confirmed') DESC NULLS LAST"),
+    'open cases must sort before settled ones',
+  );
+  assert.ok(listSql.includes('rc.buyer_id = $1'), 'the role filter must scope to the reader as buyer');
+  assert.ok(listSql.includes('LEFT JOIN listings'), 'the row must carry the listing it came from');
+});
+
+test('the returns list states only the counts it counted, and none for a side it was not told', async () => {
+  const stalledAt = new Date(Date.now() - 80 * 3_600_000);
+  const scoped = await readReturnsList({ role: 'seller' }, [
+    buildReturnCaseListRow(stalledAt, { awaiting: 'buyer' }),
+  ]);
+  assert.equal(scoped.result.openTotal, 2);
+  assert.equal(scoped.result.awaitingViewerCount, 1);
+  const scopedList = listSqlOf(scoped.statements);
+  assert.ok(scopedList.includes('rc.seller_id = $1'), 'role=seller must scope to the reader as seller');
+  assert.ok(scopedList.includes("= 'seller' DESC NULLS LAST"), 'the ordering must follow the side asked for');
+
+  // No role, no side: the read keeps plain open-then-recent order and reports
+  // no 'waiting on you' figure rather than assuming the caller is one party.
+  const unscoped = await readReturnsList({}, [buildReturnCaseListRow(stalledAt)]);
+  assert.equal(unscoped.result.awaitingViewerCount, null);
+  const unscopedList = listSqlOf(unscoped.statements);
+  assert.ok(!unscopedList.includes("= 'buyer' DESC") && !unscopedList.includes("= 'seller' DESC"));
+  assert.ok(
+    unscopedList.includes("rc.status NOT IN ('closed', 'refund_confirmed') DESC NULLS LAST"),
+  );
+  const countSql = scoped.statements.find((s) => s.includes('COUNT(*)::text AS count'));
+  assert.ok(countSql?.includes('awaiting_viewer_count'));
+  const unscopedCount = unscoped.statements.find((s) => s.includes('COUNT(*)::text AS count'));
+  assert.ok(unscopedCount && !unscopedCount.includes('awaiting_viewer_count'));
+});

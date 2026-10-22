@@ -121,6 +121,39 @@ interface OrderReturnCaseResponse {
   events: ReturnCaseEvent[];
 }
 
+interface ReturnCaseListResponse {
+  ok: true;
+  items: ReturnCaseListItem[];
+  total: number;
+  /** How many of those cases are still open (not closed, not refunded). */
+  openTotal: number;
+  /** How many are waiting on the side the request asked as. Null when the
+   *  request was not role-scoped — the server declines to guess a side. */
+  awaitingViewerCount: number | null;
+  limit: number;
+  offset: number;
+}
+
+/** What a case looks like as a row: the item it was raised against, both
+ *  parties, and which side the case is waiting on. Supplied by the list read
+ *  only. A null field means the list could not read it — a listing deleted
+ *  after the order completed — not that the case has no item. */
+export interface ReturnCaseListContext {
+  itemTitle: string | null;
+  itemImageUrl: string | null;
+  /** The paid order total, so a request with no stated amount can still be
+   *  priced: a null `requestedAmountGbp` is a request for this figure. Null
+   *  only when the list could not read the order the case belongs to. */
+  orderTotalGbp: number | null;
+  awaiting: 'seller' | 'buyer' | null;
+  buyerUsername: string | null;
+  sellerUsername: string | null;
+}
+
+export interface ReturnCaseListItem extends ReturnCase {
+  listContext: ReturnCaseListContext;
+}
+
 interface StepInResponse {
   ok: true;
   returnCaseId: string;
@@ -160,6 +193,42 @@ export async function getOrderReturnCase(
     }
     throw error;
   }
+}
+
+/**
+ * The reader's own return cases, newest first with the ones waiting on them at
+ * the top. `role` says which side the reader is asking as: 'buyer' is the
+ * returns the reader raised, 'seller' is the returns raised against them, and
+ * both are what the server orders and counts relative to. A seller already has
+ * their queue in the Seller Hub; this read is what makes a buyer's open returns
+ * visible in one place.
+ */
+export async function listReturnCases(input: {
+  role?: 'buyer' | 'seller';
+  status?: ReturnCaseStatus;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<{
+  items: ReturnCaseListItem[];
+  total: number;
+  openTotal: number;
+  awaitingViewerCount: number | null;
+}> {
+  const params = new URLSearchParams();
+  if (input.role) params.set('role', input.role);
+  if (input.status) params.set('status', input.status);
+  if (input.limit !== undefined) params.set('limit', String(input.limit));
+  if (input.offset !== undefined) params.set('offset', String(input.offset));
+  const query = params.toString();
+  const payload = await fetchJson<ReturnCaseListResponse>(
+    `/users/me/return-cases${query ? `?${query}` : ''}`,
+  );
+  return {
+    items: payload.items,
+    total: payload.total,
+    openTotal: payload.openTotal,
+    awaitingViewerCount: payload.awaitingViewerCount ?? null,
+  };
 }
 
 /** Buyer asks the platform to step in after the seller response window.

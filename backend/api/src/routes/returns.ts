@@ -322,6 +322,23 @@ interface ReturnCaseRow {
   seller_holiday_mode_until?: string | null;
 }
 
+/**
+ * A return case read together with the facts that make it recognisable as a
+ * purchase: the listing it came from, both parties' usernames, and which side
+ * the case is currently waiting on. Produced only by GET /users/me/return-cases,
+ * which is the one read that answers "what is happening with my returns".
+ * The case fields themselves are unchanged - this is the list's extra context,
+ * not a different case.
+ */
+type ReturnCaseListRow = ReturnCaseRow & {
+  item_title: string | null;
+  item_image_url: string | null;
+  order_total_gbp: string | null;
+  buyer_username: string | null;
+  seller_username: string | null;
+  awaiting: string | null;
+};
+
 interface ReturnCaseEventRow {
   id: string;
   return_case_id: string;
@@ -2341,7 +2358,10 @@ export function registerReturnRoutes({
   });
 
   // GET /users/me/return-cases
-  // Lists return cases for the current user (as buyer or seller).
+  // Lists return cases for the current user (as buyer or seller), carrying the
+  // item and both parties with each case, and putting the cases waiting on the
+  // requesting side first. A buyer with three open returns and one settled one
+  // should see the three first, in the same order the orders list counts them.
   app.get('/users/me/return-cases', async (request, reply) => {
     const authUserId = resolveAuthenticatedUserId(request);
     if (!authUserId) {
@@ -2379,53 +2399,113 @@ export function registerReturnRoutes({
       const params: unknown[] = [];
       let paramIndex = 1;
 
+      // rc.* everywhere: the read below joins the order, the listing and both
+      // parties, and an unqualified column would resolve against those too.
       if (query.role === 'buyer') {
-        conditions.push(`buyer_id = $${paramIndex++}`);
+        conditions.push(`rc.buyer_id = $${paramIndex++}`);
         params.push(authUserId);
       } else if (query.role === 'seller') {
-        conditions.push(`seller_id = $${paramIndex++}`);
+        conditions.push(`rc.seller_id = $${paramIndex++}`);
         params.push(authUserId);
       } else {
-        conditions.push(`(buyer_id = $${paramIndex} OR seller_id = $${paramIndex})`);
+        conditions.push(`(rc.buyer_id = $${paramIndex} OR rc.seller_id = $${paramIndex})`);
         paramIndex++;
         params.push(authUserId);
       }
 
       if (query.status) {
-        conditions.push(`status = $${paramIndex++}`);
+        conditions.push(`rc.status = $${paramIndex++}`);
         params.push(query.status);
       }
 
       const whereClause = conditions.join(' AND ');
 
-      const countResult = await client.query<{ count: string }>(
-        `SELECT COUNT(*)::text AS count FROM return_cases WHERE ${whereClause}`,
+      // Which side of the case the requester is on, from the role they asked
+      // with. Only a role-scoped read can put the cases waiting on the reader
+      // first; an unscoped one (an operator, or a caller that did not say)
+      // keeps plain newest-first order instead of guessing a side.
+      const viewerSide =
+        query.role === 'buyer' ? 'buyer' : query.role === 'seller' ? 'seller' : null;
+      const orderClause = viewerSide
+        ? // The same expression the orders list classifies with, so the top of
+          // this list and the 'needs action' count can never disagree. Then open
+          // cases before settled ones: a settled case reads as history, and the
+          // two must not interleave by date alone.
+          `ORDER BY (${returnCaseAwaitingPartySql('rc')}) = '${viewerSide}' DESC NULLS LAST, rc.status NOT IN ('closed', 'refund_confirmed') DESC NULLS LAST, rc.created_at DESC, rc.id DESC`
+        : `ORDER BY rc.status NOT IN ('closed', 'refund_confirmed') DESC NULLS LAST, rc.created_at DESC, rc.id DESC`;
+
+      const countResult = await client.query<{ count: string; open_count: string } & Record<string, string>>(
+        `SELECT COUNT(*)::text AS count,
+                COUNT(*) FILTER (WHERE rc.status NOT IN ('closed', 'refund_confirmed'))::text AS open_count
+                ${viewerSide
+                  ? `,\n                COUNT(*) FILTER (WHERE (${returnCaseAwaitingPartySql('rc')}) = '${viewerSide}')::text AS awaiting_viewer_count`
+                  : ''}
+         FROM return_cases rc WHERE ${whereClause}`,
         params,
       );
       const total = Number(countResult.rows[0]?.count ?? 0);
 
       const listParams = [...params, query.limit, query.offset];
-      const result = await client.query<ReturnCaseRow>(
-        `SELECT id, order_id, buyer_id, seller_id, basis, status,
-                reason, description, evidence_media_urls,
-                return_window_deadline::text, return_carrier, return_tracking_number,
-                return_label_url, inspection_notes, inspection_condition,
-                proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
-                resolution_notes, resolved_at::text,
-                appeal_reason, appealed_at::text,
-                operator_id, operator_reason,
-                created_at::text, updated_at::text
-         FROM return_cases
+      const result = await client.query<ReturnCaseListRow>(
+        `SELECT rc.id, rc.order_id, rc.buyer_id, rc.seller_id, rc.basis, rc.status,
+                rc.reason, rc.description, rc.evidence_media_urls,
+                rc.return_window_deadline::text, rc.return_carrier, rc.return_tracking_number,
+                rc.return_label_url, rc.inspection_notes, rc.inspection_condition,
+                rc.proposed_remedy, rc.remedy_amount_gbp, rc.requested_amount_gbp,
+                rc.resolution_notes, rc.resolved_at::text,
+                rc.appeal_reason, rc.appealed_at::text,
+                rc.operator_id, rc.operator_reason,
+                rc.created_at::text, rc.updated_at::text,
+                l.title AS item_title, l.image_url AS item_image_url,
+                o.total_gbp AS order_total_gbp,
+                bu.username AS buyer_username, su.username AS seller_username,
+                su.holiday_mode AS seller_holiday_mode,
+                su.holiday_mode_until::text AS seller_holiday_mode_until,
+                ${returnCaseAwaitingPartySql('rc')} AS awaiting
+         FROM return_cases rc
+         LEFT JOIN orders o ON o.id = rc.order_id
+         LEFT JOIN listings l ON l.id = o.listing_id
+         LEFT JOIN users bu ON bu.id = rc.buyer_id
+         LEFT JOIN users su ON su.id = rc.seller_id
          WHERE ${whereClause}
-         ORDER BY created_at DESC
+         ${orderClause}
          LIMIT $${paramIndex++} OFFSET $${paramIndex++}`,
         listParams,
       );
 
       return {
         ok: true,
-        items: result.rows.map(serializeReturnCase),
+        items: result.rows.map((row) => ({
+          ...serializeReturnCase(row),
+          // A case on its own is not recognisable in a list: the buyer sees a
+          // case number, not the item they asked to send back. These fields
+          // carry the item, both parties' names, and which side the case is
+          // waiting on - the same facts the order row states for the same case.
+          // The seller's absence comes from the same predicate the case card
+          // uses, so a stalled return says why it is stalled.
+          listContext: {
+            itemTitle: row.item_title ?? null,
+            itemImageUrl: row.item_image_url ?? null,
+            /** The paid order total. A null `requested_amount_gbp` on the case
+             *  means the buyer asked for this figure, so the list carries it and
+             *  both parties can be told what is actually claimable — the same
+             *  basis the Seller Hub prices its return queue on. */
+            orderTotalGbp: row.order_total_gbp === null ? null : Number(row.order_total_gbp),
+            awaiting: row.awaiting === 'seller' || row.awaiting === 'buyer' ? row.awaiting : null,
+            buyerUsername: row.buyer_username ?? null,
+            sellerUsername: row.seller_username ?? null,
+          },
+        })),
         total,
+        // Counts the reader can act on: how many of these cases are still open,
+        // and how many are waiting on the reader's own side. Both come from the
+        // same predicates this list orders by and the orders list counts by, so
+        // a header line here cannot disagree with either surface. Null when the
+        // read was not role-scoped — 'waiting on you' means nothing then.
+        openTotal: Number(countResult.rows[0]?.open_count ?? 0),
+        awaitingViewerCount: viewerSide
+          ? Number(countResult.rows[0]?.awaiting_viewer_count ?? 0)
+          : null,
         limit: query.limit,
         offset: query.offset,
       };

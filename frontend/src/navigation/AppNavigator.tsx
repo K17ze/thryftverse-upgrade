@@ -372,6 +372,7 @@ export default function AppNavigator() {
       <Stack.Screen name="WalletExchange" getComponent={() => require('../screens/WalletExchangeScreen').default} />
       <Stack.Screen name="WalletHistory" getComponent={() => require('../screens/WalletHistoryScreen').default} />
       <Stack.Screen name="MyOrders" getComponent={() => require('../screens/MyOrdersScreen').default} />
+      <Stack.Screen name="MyReturns" getComponent={() => require('../screens/MyReturnsScreen').default} />
 
       {/* ── Commerce ── (orders, offers, checkout, listings) */}
       {/* new screens */}
