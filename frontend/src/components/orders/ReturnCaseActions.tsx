@@ -7,6 +7,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AppInput } from '../ui/AppInput';
 import { haptics } from '../../utils/haptics';
 import type { ReturnCase, ReturnCaseStatus, ReturnRemedy } from '../../services/returnsApi';
+import { RETURN_WITHDRAWAL_OPTIONS, type ReturnWithdrawalReason } from '../../services/returnsApi';
 import type { OrderRole } from './orderCapabilities';
 import { useSupportEvidenceFiles } from '../../hooks/support/useSupportEvidenceFiles';
 import { SupportEvidenceFileList } from '../support/SupportEvidenceFileList';
@@ -27,6 +28,10 @@ export type ReturnCaseAction =
   | { type: 'remedy_accept' }
   | { type: 'remedy_reject'; reason: string }
   | { type: 'appeal'; reason: string }
+  /** Buyer ends their own request — POST /return-cases/:id/withdraw. Legal only
+   *  while the item is still with the buyer; the server answers 409 with its own
+   *  wording otherwise, and that wording is what the caller shows. */
+  | { type: 'withdraw'; reason: ReturnWithdrawalReason; note?: string }
   /** Buyer evidence append — POST /return-cases/:id/evidence. The server
    *  only accepts verified upload URLs while the case is in
    *  'requested'/'evidence_review'. */
@@ -40,6 +45,7 @@ type FormKind =
   | 'remedy'
   | 'appeal'
   | 'remedy_reject'
+  | 'withdraw'
   | 'evidence';
 
 const REMEDY_OPTIONS: { remedy: ReturnRemedy; label: string }[] = [
@@ -49,6 +55,20 @@ const REMEDY_OPTIONS: { remedy: ReturnRemedy; label: string }[] = [
   { remedy: 'repair', label: 'Repair' },
   { remedy: 'reject', label: 'No refund' },
 ];
+
+/**
+ * The states in which a return is still the buyer's to end — the client mirror
+ * of the server's BUYER_WITHDRAWABLE_STATUSES (backend src/routes/returns.ts).
+ * From 'reverse_shipped' on, the return is a parcel the seller is expecting, so
+ * ending it is no longer a one-sided decision and this surface offers no control
+ * for it: the route out of that state is the escalation the card already offers.
+ * The server re-checks it and answers 409 with its own wording.
+ */
+const BUYER_WITHDRAWABLE_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
+  'requested',
+  'evidence_review',
+  'approved',
+]);
 
 function remedyLabel(remedy: ReturnRemedy | null): string {
   switch (remedy) {
@@ -166,6 +186,8 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
   const [notesText, setNotesText] = useState('');
   const [remedyChoice, setRemedyChoice] = useState<ReturnRemedy>('full_refund');
   const [remedyAmountText, setRemedyAmountText] = useState('');
+  const [withdrawReason, setWithdrawReason] = useState<ReturnWithdrawalReason>('keeping_item');
+  const [withdrawNote, setWithdrawNote] = useState('');
 
   const styles = useMemo(() => createStyles(), []);
   const status: ReturnCaseStatus = returnCase.status;
@@ -429,6 +451,73 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
         />
       )}
 
+      {/* Ending a return you started. Until now the only way out of an
+          unanswered request belonged to somebody else — the seller decided, the
+          buyer escalated, an operator closed it — so a buyer who no longer wanted
+          a return had no way to say so, and the case kept the seller's response
+          obligation open. Placed after the actions that move a case forward:
+          this one steps out of it. */}
+      {BUYER_WITHDRAWABLE_STATUSES.has(status) && activeForm !== 'withdraw' && (
+        <ActionRow
+          label="Withdraw this request"
+          icon="close-circle-outline"
+          danger
+          onPress={() => openForm('withdraw')}
+        />
+      )}
+      {activeForm === 'withdraw' ? (
+        <FormShell
+          submitLabel="Withdraw request"
+          submitDisabled={withdrawReason === 'other' && withdrawNote.trim().length === 0}
+          onSubmit={() =>
+            submit({
+              type: 'withdraw',
+              reason: withdrawReason,
+              note: withdrawNote.trim() || undefined,
+            })
+          }
+        >
+          <Text style={[styles.formNote, { color: colors.textSecondary }]}>
+            The return ends and the seller is told. If your return window is still open you can open another request.
+          </Text>
+          <View
+            style={styles.remedyChips}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Why are you withdrawing the request?"
+          >
+            {RETURN_WITHDRAWAL_OPTIONS.map((option) => {
+              const selected = withdrawReason === option.code;
+              return (
+                <Pressable
+                  key={option.code}
+                  onPress={() => { haptics.tap(); setWithdrawReason(option.code); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={option.label}
+                  accessibilityState={{ selected }}
+                  style={({ pressed }) => [
+                    styles.remedyChip,
+                    { borderColor: selected ? colors.brand : colors.border },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={[styles.remedyChipText, { color: selected ? colors.brand : colors.textSecondary }]}>
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <AppInput
+            appearance="outline"
+            placeholder={withdrawReason === 'other' ? 'What happened? (required)' : 'Add a note (optional)'}
+            value={withdrawNote}
+            onChangeText={setWithdrawNote}
+            maxLength={1000}
+            multiline
+          />
+        </FormShell>
+      ) : null}
+
       {activeForm === 'evidence' ? (
         <ReturnEvidenceForm
           isSubmitting={isSubmitting}
@@ -484,6 +573,11 @@ const createStyles = () => StyleSheet.create({
   form: {
     gap: Space.sm,
     paddingTop: Space.xs,
+  },
+  formNote: {
+    fontSize: TypographyV2.caption.size,
+    lineHeight: TypographyV2.caption.lineHeight,
+    fontFamily: TypographyV2.caption.fontFamily,
   },
   formActions: {
     flexDirection: 'row',

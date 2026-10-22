@@ -154,9 +154,16 @@ const REFUND_REMEDIES: ReadonlySet<ReturnCase['proposedRemedy']> = new Set([
  * copy reads "approved, processing" rather than implying the refund landed.
  * `refund_confirmed` is only reachable from a succeeded refund execution, so
  * its label stays "Refund confirmed".
+ *
+ * A case the buyer ended themselves is also `closed`, and reading it as "Case
+ * closed" tells both parties the wrong story: the buyer hears their own decision
+ * as something that happened to them, and the seller cannot tell whether they
+ * were refused or released. `withdrawnAt` is only ever set by the buyer's own
+ * withdraw route, so where a read carries it the label says who ended it. The
+ * wording stays neutral about the viewer because both parties read this label.
  */
 export function getReturnCaseStatusLabel(
-  returnCase: Pick<ReturnCase, 'status' | 'proposedRemedy'>,
+  returnCase: Pick<ReturnCase, 'status' | 'proposedRemedy'> & Pick<ReturnCase, 'withdrawnAt'>,
 ): string {
   if (
     returnCase.status === 'remedy_accepted' &&
@@ -164,6 +171,9 @@ export function getReturnCaseStatusLabel(
     REFUND_REMEDIES.has(returnCase.proposedRemedy)
   ) {
     return 'Refund approved — processing';
+  }
+  if (returnCase.status === 'closed' && returnCase.withdrawnAt) {
+    return 'Return withdrawn';
   }
   return RETURN_CASE_STATUS_LABELS[returnCase.status] ?? returnCase.status;
 }

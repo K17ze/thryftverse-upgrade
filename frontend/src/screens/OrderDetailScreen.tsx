@@ -50,6 +50,7 @@ import {
   acceptReturnRemedy,
   rejectReturnRemedy,
   appealReturnCase,
+  withdrawReturnCase,
 } from '../services/returnsApi';
 import type { ReturnCaseAction } from '../components/orders/ReturnCaseActions';
 import { parseApiError } from '../lib/apiClient';
@@ -208,6 +209,15 @@ export default function OrderDetailScreen() {
         case 'appeal':
           await appealReturnCase(returnCase.id, action.reason);
           show('Appeal submitted — Thryft will review this case.', 'success');
+          break;
+        case 'withdraw':
+          // The buyer ending their own request. On success the case is closed
+          // and the seller has been told; on refusal the server's own wording is
+          // what shows (a case whose item is already on its way back is not the
+          // buyer's to end), so this surface never explains a rule it did not
+          // decide.
+          await withdrawReturnCase(returnCase.id, action.reason, action.note);
+          show('Return withdrawn. The seller has been told.', 'success');
           break;
       }
       await refreshReturnCase();

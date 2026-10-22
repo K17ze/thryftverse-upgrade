@@ -22,6 +22,7 @@ import type { PoolClient } from 'pg';
 import {
   RETURN_WINDOW_DAYS,
   SELLER_RESPONSE_WINDOW_HOURS,
+  BUYER_WITHDRAWABLE_STATUSES,
   computeStepInEligibility,
   computeStepInEligibleAt,
   confirmReturnCaseRefund,
@@ -147,6 +148,33 @@ test('state machine: appealed is not reachable from resolved/terminal states', (
   // remedy_accepted CAN appeal — an accepted replacement/repair that never
   // arrives must be escalable, and a stalled refund needs a platform path.
   assert.equal(validateTransition('remedy_accepted', 'appealed'), true);
+});
+
+// ── State machine: the buyer's own exit ──
+
+test('state machine: a buyer can end a return while the item is still with them, and not after', () => {
+  // The request, the evidence stage, and the approved-but-not-yet-posted state
+  // are all cases the buyer started and can still unilaterally end.
+  for (const status of ['requested', 'evidence_review', 'approved'] as const) {
+    assert.equal(validateTransition(status, 'closed'), true, `${status} must reach closed`);
+    assert.equal(BUYER_WITHDRAWABLE_STATUSES.includes(status), true, `${status} must be withdrawable`);
+  }
+
+  // From 'reverse_shipped' on, the return is a parcel the seller is expecting,
+  // so ending it is no longer one-sided: the state table does not offer it as a
+  // buyer exit, and the route answers 409 with its own wording.
+  for (const status of ['reverse_shipped', 'received', 'inspected', 'remedy_proposed', 'remedy_accepted'] as const) {
+    assert.equal(BUYER_WITHDRAWABLE_STATUSES.includes(status), false, `${status} must not be withdrawable`);
+  }
+  assert.equal(validateTransition('reverse_shipped', 'closed'), false);
+  assert.equal(validateTransition('received', 'closed'), false);
+  assert.equal(validateTransition('inspected', 'closed'), false);
+
+  // Withdrawal is not a reopen button: 'closed' is still terminal, so a case
+  // the buyer ended cannot be moved back by a transition — a second request is a
+  // new case, which is what the duplicate guard on return creation allows.
+  assert.equal(validateTransition('closed', 'requested'), false);
+  assert.equal(validateTransition('closed', 'evidence_review'), false);
 });
 
 // ── Return-request eligibility (order status + return window) ──
@@ -342,6 +370,25 @@ test('return notices: each move reaches the party waiting on it, never the mover
   assert.equal(describeReturnCaseNotice({ fromStatus: 'remedy_proposed', toStatus: 'closed', actorRole: 'buyer' })?.audience, 'seller');
   assert.equal(describeReturnCaseNotice({ fromStatus: 'appealed', toStatus: 'closed', actorRole: 'operator' })?.audience, 'both');
   assert.equal(describeReturnCaseNotice({ fromStatus: 'remedy_accepted', toStatus: 'refund_confirmed', actorRole: 'operator' })?.audience, 'both');
+
+  // A buyer ending their own request is a different ending, and the seller has
+  // to be able to tell: they are released from an obligation they were still
+  // holding, not refused. The notice is derived from the state machine itself
+  // (a buyer moving a pre-shipment case to closed), not from a flag the caller
+  // has to remember to pass.
+  for (const fromStatus of ['requested', 'evidence_review', 'approved'] as const) {
+    const withdrawn = describeReturnCaseNotice({ fromStatus, toStatus: 'closed', actorRole: 'buyer' });
+    assert.equal(withdrawn?.audience, 'seller', `${fromStatus} withdrawal must reach the seller`);
+    assert.equal(withdrawn?.title, 'Return withdrawn');
+    assert.match(withdrawn!.body, /withdrew their return request/);
+    assert.equal(withdrawn?.requiresAction, false);
+  }
+  // The same target status from the same actor role is not a withdrawal when the
+  // case had already been decided — that keeps the generic closure wording.
+  const afterDecision = describeReturnCaseNotice({ fromStatus: 'remedy_proposed', toStatus: 'closed', actorRole: 'buyer' });
+  assert.equal(afterDecision?.title, 'Return closed');
+  const operatorClosed = describeReturnCaseNotice({ fromStatus: 'requested', toStatus: 'closed', actorRole: 'operator' });
+  assert.equal(operatorClosed?.title, 'Return closed');
 });
 
 test('orders list: a case waiting on the seller carries their response deadline; one waiting on the buyer carries none', () => {

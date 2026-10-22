@@ -37,6 +37,27 @@ export type ReturnRemedy =
   | 'repair'
   | 'reject';
 
+/**
+ * Why a buyer ended a return they started — a code, with the note kept separate
+ * in the request. This mirrors the server's vocabulary
+ * (backend src/routes/returns.ts: RETURN_WITHDRAWAL_REASONS) and the shape the
+ * reference apps use for the same act: eBay's ReturnCloseRequestParams carries a
+ * `close_reason` code plus free-text `comments`, so the counterparty is told
+ * why an obligation ended without anyone reading a paragraph.
+ *
+ * The server validates the code and rejects anything else; this list is the
+ * rendering contract for the one form that offers it, so no screen invents its
+ * own reason wording and a withdrawal never becomes a free-text shrug.
+ */
+export const RETURN_WITHDRAWAL_OPTIONS = [
+  { code: 'keeping_item', label: 'I’ve decided to keep the item' },
+  { code: 'arranged_with_seller', label: 'I’m sorting it out with the seller' },
+  { code: 'mistake', label: 'The request was a mistake' },
+  { code: 'other', label: 'Something else' },
+] as const;
+
+export type ReturnWithdrawalReason = (typeof RETURN_WITHDRAWAL_OPTIONS)[number]['code'];
+
 export interface ReturnCase {
   id: string;
   orderId: string;
@@ -66,6 +87,16 @@ export interface ReturnCase {
   resolvedAt: string | null;
   appealReason: string | null;
   appealedAt: string | null;
+  /**
+   * Set only when the buyer ended their own request
+   * (POST /return-cases/:id/withdraw). The case is a closed case either way —
+   * these two fields are what lets a surface say "return withdrawn" instead of
+   * "case closed", and what tells a buyer they may open another request while
+   * their return window is still open. Absent on a read that did not carry them,
+   * which renders nothing rather than a claim about how the case ended.
+   */
+  withdrawnAt?: string | null;
+  withdrawalReason?: ReturnWithdrawalReason | null;
   operatorId: string | null;
   operatorReason: string | null;
   createdAt: string;
@@ -399,6 +430,36 @@ export async function appealReturnCase(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ reason }),
+    },
+  );
+}
+
+/**
+ * Buyer withdraws a return they opened (POST /return-cases/:id/withdraw). The
+ * case becomes a closed case and the seller is told their obligation ended.
+ *
+ * The server accepts this only while the item is still with the buyer —
+ * 'requested', 'evidence_review' or 'approved' — and answers 409 with its own
+ * reason once the item is on its way back, so the caller must surface the
+ * server's wording rather than assume the move was legal.
+ */
+export async function withdrawReturnCase(
+  returnCaseId: string,
+  reason: ReturnWithdrawalReason,
+  note?: string,
+): Promise<{
+  ok: true;
+  returnCaseId: string;
+  status: ReturnCaseStatus;
+  withdrawnAt: string;
+  withdrawalReason: ReturnWithdrawalReason;
+}> {
+  return fetchJson(
+    `/return-cases/${encodeURIComponent(returnCaseId)}/withdraw`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason, note: note?.trim() || undefined }),
     },
   );
 }

@@ -309,6 +309,15 @@ interface ReturnCaseRow {
   resolved_at: string | null;
   appeal_reason: string | null;
   appealed_at: string | null;
+  /**
+   * Present when the buyer ended their own request (migration 379). The case
+   * still reaches the terminal 'closed' status - these two columns say who
+   * closed it and why, in machine-readable terms, so a surface never reads a
+   * withdrawal as a refusal. Absence of the keys means this read did not
+   * select them, not that the case was not withdrawn.
+   */
+  withdrawn_at: string | null;
+  withdrawal_reason: string | null;
   operator_id: string | null;
   operator_reason: string | null;
   created_at: string;
@@ -359,9 +368,17 @@ const VALID_TRANSITIONS: Record<ReturnCaseStatus, ReturnCaseStatus[]> = {
   // (the endpoint enforces the timing). It is reachable from every state
   // that is still waiting on the seller — an approved case whose seller
   // goes silent must not dead-end the buyer.
-  requested: ['evidence_review', 'approved', 'rejected', 'appealed'],
-  evidence_review: ['approved', 'rejected', 'appealed'],
-  approved: ['reverse_shipped', 'appealed'],
+  //
+  // 'closed' from the three states before the item is on its way back is the
+  // buyer ending a return they started (POST /return-cases/:id/withdraw). It
+  // stays a terminal 'closed' case, so every surface that already treats closed
+  // as settled drops it unchanged — orders classification, the returns list, the
+  // seller hub queue, and the duplicate-request guard, which blocks a new case
+  // only while one is active. The state table permits the move; only the route
+  // decides who may take it, and only while the buyer still has the item.
+  requested: ['evidence_review', 'approved', 'rejected', 'appealed', 'closed'],
+  evidence_review: ['approved', 'rejected', 'appealed', 'closed'],
+  approved: ['reverse_shipped', 'appealed', 'closed'],
   rejected: ['appealed'],
   reverse_shipped: ['received', 'appealed'],
   received: ['inspected', 'appealed'],
@@ -379,6 +396,45 @@ export function validateTransition(from: ReturnCaseStatus, to: ReturnCaseStatus)
   const allowed = VALID_TRANSITIONS[from];
   return allowed ? allowed.includes(to) : false;
 }
+
+/**
+ * The states in which a return is still the buyer's to end: the request has been
+ * made, and the item is still in the buyer's hands. Once the case reaches
+ * 'reverse_shipped' the return is about a parcel in motion — the seller is
+ * expecting a delivery they approved — so ending it is no longer a one-sided
+ * decision and the buyer's route refuses with a stated reason.
+ */
+export const BUYER_WITHDRAWABLE_STATUSES: readonly ReturnCaseStatus[] = [
+  'requested',
+  'evidence_review',
+  'approved',
+];
+
+/**
+ * Why a buyer ended their own request, as a code rather than a paragraph — the
+ * shape eBay's buyer-initiated close uses (ReturnCloseRequestParams carries a
+ * `close_reason` code and separate `comments`). The seller is told why their
+ * obligation ended without anyone reading free text, and the code is what any
+ * later count of abandoned returns would have to be built from.
+ *
+ * 'other' requires a note, so the vocabulary never becomes a way of filing a
+ * case with nothing said about it.
+ */
+export const RETURN_WITHDRAWAL_REASONS = [
+  'keeping_item',
+  'arranged_with_seller',
+  'mistake',
+  'other',
+] as const;
+
+export type ReturnWithdrawalReason = typeof RETURN_WITHDRAWAL_REASONS[number];
+
+export const WITHDRAWAL_REASON_LABELS: Record<ReturnWithdrawalReason, string> = {
+  keeping_item: 'Decided to keep the item',
+  arranged_with_seller: 'Sorting it out with the seller',
+  mistake: 'The request was a mistake',
+  other: 'Something else',
+};
 
 export type ReturnCaseNoticeAudience = 'buyer' | 'seller' | 'both';
 
@@ -531,7 +587,25 @@ export function describeReturnCaseNotice(input: {
           : 'The buyer asked us to review their return. We may contact you for details.',
         requiresAction: false,
       };
-    case 'closed':
+    case 'closed': {
+      // A buyer who ends their own request releases the seller from an
+      // obligation they were still holding. That is news the seller needs, and
+      // it has to be said plainly: nothing further is expected of them, and this
+      // is not a refusal of the return. A 'closed' reached after a declined
+      // remedy keeps the generic wording — different ending, different facts.
+      const withdrawnByTheBuyer =
+        input.actorRole === 'buyer'
+        && input.fromStatus !== null
+        && BUYER_WITHDRAWABLE_STATUSES.includes(input.fromStatus);
+      if (withdrawnByTheBuyer) {
+        return {
+          audience: 'seller',
+          eventType: 'resolution_status_changed',
+          title: 'Return withdrawn',
+          body: 'The buyer withdrew their return request. Nothing further is needed from you.',
+          requiresAction: false,
+        };
+      }
       return {
         audience: other,
         eventType: 'resolution_status_changed',
@@ -539,6 +613,7 @@ export function describeReturnCaseNotice(input: {
         body: 'This return case is closed.',
         requiresAction: false,
       };
+    }
     default:
       return null;
   }
@@ -628,6 +703,11 @@ function serializeReturnCase(row: ReturnCaseRow) {
     resolvedAt: row.resolved_at,
     appealReason: row.appeal_reason,
     appealedAt: row.appealed_at,
+    /** Set only by POST /return-cases/:id/withdraw. A surface that reads this
+     *  states "withdrawn by you"; a case read that did not select the columns
+     *  yields null and the surface says nothing about how it ended. */
+    withdrawnAt: row.withdrawn_at ?? null,
+    withdrawalReason: row.withdrawal_reason ?? null,
     operatorId: row.operator_id,
     operatorReason: row.operator_reason,
     createdAt: row.created_at,
@@ -996,6 +1076,7 @@ export function registerReturnRoutes({
                 rc.proposed_remedy, rc.remedy_amount_gbp, rc.requested_amount_gbp,
                 rc.resolution_notes, rc.resolved_at::text,
                 rc.appeal_reason, rc.appealed_at::text,
+                rc.withdrawn_at::text, rc.withdrawal_reason,
                 rc.operator_id, rc.operator_reason,
                 rc.created_at::text, rc.updated_at::text,
                 u.holiday_mode AS seller_holiday_mode,
@@ -1066,6 +1147,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -1178,6 +1260,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -1316,6 +1399,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -1427,6 +1511,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -1544,6 +1629,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -1642,6 +1728,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -1751,6 +1838,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -1884,6 +1972,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -2030,6 +2119,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -2126,6 +2216,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -2192,6 +2283,153 @@ export function registerReturnRoutes({
     }
   });
 
+  // POST /return-cases/:returnCaseId/withdraw
+  //
+  // The buyer ends a return they started. Until now the only way out of an
+  // unanswered request belonged to somebody else: the seller decided, the buyer
+  // escalated, or an operator closed it. A request the buyer no longer wanted
+  // therefore kept a seller obligation open, and the buyer's own returns list
+  // showed a case they had no way to clear.
+  //
+  // The case still reaches the terminal 'closed' status, so the state machine,
+  // the `return_case_status` enum and every surface that already treats closed as
+  // settled — orders classification, the returns list, the seller hub queue, the
+  // duplicate-request guard — need no change. `withdrawn_at` and
+  // `withdrawal_reason` say who ended it and why, which is what stops a
+  // withdrawal being read as a refusal. The reason is a code and the note is
+  // separate, the shape eBay's buyer-initiated close uses
+  // (ReturnCloseRequestParams: return_id + close_reason + comments).
+  //
+  // Allowed only while the buyer still has the item. From 'reverse_shipped'
+  // onward the return is a parcel the seller is expecting, so ending it is not a
+  // one-sided decision and the answer names that instead of a bare 409. Because
+  // the duplicate guard blocks a new case only while one is active, a buyer who
+  // withdraws inside their return window can open another one — the client states
+  // that and nothing more.
+  app.post('/return-cases/:returnCaseId/withdraw', async (request, reply) => {
+    const authUserId = resolveAuthenticatedUserId(request);
+    if (!authUserId) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const paramsSchema = z.object({ returnCaseId: z.string().min(4).max(64) });
+    const bodySchema = z
+      .object({
+        reason: z.enum(RETURN_WITHDRAWAL_REASONS),
+        note: z.string().max(1000).optional(),
+      })
+      .refine(
+        (value) => value.reason !== 'other' || (value.note ?? '').trim().length > 0,
+        { message: 'note is required when the reason is other', path: ['note'] },
+      );
+
+    const { returnCaseId } = paramsSchema.parse(request.params);
+    const payload = bodySchema.parse(request.body ?? {});
+    const note = payload.note?.trim() || null;
+
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+
+      const result = await client.query<ReturnCaseRow>(
+        `SELECT id, order_id, buyer_id, seller_id, basis, status,
+                  reason, description, evidence_media_urls,
+                  return_window_deadline::text, return_carrier, return_tracking_number,
+                  return_label_url, inspection_notes, inspection_condition,
+                  proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
+                  resolution_notes, resolved_at::text,
+                  appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
+                  operator_id, operator_reason,
+                  created_at::text, updated_at::text
+         FROM return_cases
+         WHERE id = $1
+         LIMIT 1
+         FOR UPDATE`,
+        [returnCaseId],
+      );
+
+      if (!result.rowCount) {
+        await client.query('ROLLBACK');
+        reply.code(404);
+        return { ok: false, error: 'Return case not found' };
+      }
+
+      const returnCase = result.rows[0];
+
+      if (returnCase.buyer_id !== authUserId) {
+        await client.query('ROLLBACK');
+        reply.code(403);
+        return { ok: false, error: 'Only the buyer can withdraw their own return request' };
+      }
+
+      const previousStatus = returnCase.status;
+      const targetStatus: ReturnCaseStatus = 'closed';
+
+      if (!BUYER_WITHDRAWABLE_STATUSES.includes(previousStatus)) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: previousStatus === 'reverse_shipped'
+            || previousStatus === 'received'
+            || previousStatus === 'inspected'
+            ? 'The item is already on its way back — ask Thryft to review the return instead'
+            : 'This return has already been settled and cannot be withdrawn',
+          status: previousStatus,
+        };
+      }
+
+      if (!validateTransition(previousStatus, targetStatus)) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: `Cannot transition from '${previousStatus}' to '${targetStatus}'`,
+        };
+      }
+
+      await client.query(
+        `UPDATE return_cases
+         SET status = $2,
+             withdrawn_at = NOW(),
+             withdrawal_reason = $3,
+             resolution_notes = COALESCE($4, resolution_notes),
+             resolved_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1`,
+        [returnCaseId, targetStatus, payload.reason, note],
+      );
+
+      await recordTransition(
+        client,
+        returnCaseId,
+        previousStatus,
+        targetStatus,
+        authUserId,
+        'buyer',
+        payload.reason,
+        { withdrawalReason: payload.reason, note },
+      );
+
+      await client.query('COMMIT');
+
+      return {
+        ok: true,
+        returnCaseId,
+        status: targetStatus,
+        withdrawnAt: new Date().toISOString(),
+        withdrawalReason: payload.reason,
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
   // POST /return-cases/:returnCaseId/close
   // Operator closes the case (terminal).
   app.post('/return-cases/:returnCaseId/close', async (request, reply) => {
@@ -2230,6 +2468,7 @@ export function registerReturnRoutes({
                   proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                   resolution_notes, resolved_at::text,
                   appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
                   operator_id, operator_reason,
                   created_at::text, updated_at::text
          FROM return_cases
@@ -2321,6 +2560,7 @@ export function registerReturnRoutes({
                 proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
                 resolution_notes, resolved_at::text,
                 appeal_reason, appealed_at::text,
+                withdrawn_at::text, withdrawal_reason,
                 operator_id, operator_reason,
                 created_at::text, updated_at::text
          FROM return_cases
@@ -2454,6 +2694,7 @@ export function registerReturnRoutes({
                 rc.proposed_remedy, rc.remedy_amount_gbp, rc.requested_amount_gbp,
                 rc.resolution_notes, rc.resolved_at::text,
                 rc.appeal_reason, rc.appealed_at::text,
+                rc.withdrawn_at::text, rc.withdrawal_reason,
                 rc.operator_id, rc.operator_reason,
                 rc.created_at::text, rc.updated_at::text,
                 l.title AS item_title, l.image_url AS item_image_url,

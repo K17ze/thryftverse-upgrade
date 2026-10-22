@@ -159,9 +159,18 @@ export function ReturnCaseLedgerRow({
     ? resolveSellerAbsenceNotice(item, stepIn.state)
     : null;
 
-  const settledLine = settled && item.resolvedAt
-    ? `${item.status === 'rejected' ? 'Declined' : 'Resolved'} ${formatShortDate(item.resolvedAt)}`
-    : null;
+  // How a case ended has to be said correctly, because the three endings mean
+  // different things to the two people reading this row. A case the buyer ended
+  // reads "Withdrawn", never "Resolved": the seller was released rather than
+  // answered, and the buyer's own decision is not something that happened to
+  // them. `withdrawnAt` is only ever set by the buyer's own withdraw route, and
+  // a case read that did not carry it says nothing about how it ended.
+  const withdrawalDate = item.status === 'closed' ? item.withdrawnAt ?? null : null;
+  const settledLine = withdrawalDate
+    ? `Withdrawn ${formatShortDate(withdrawalDate)}`
+    : settled && item.resolvedAt
+      ? `${item.status === 'rejected' ? 'Declined' : 'Resolved'} ${formatShortDate(item.resolvedAt)}`
+      : null;
 
   const claim = resolveReturnCaseClaim(item);
   const claimText = claim === null ? null : formatFromFiat(claim.amountGbp, 'GBP');
