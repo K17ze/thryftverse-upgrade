@@ -83,6 +83,33 @@ test('realtime authorization allows live session topics for authenticated viewer
   assert.deepEqual(seen[0]?.params, ['stream_1', 'viewer_1']);
 });
 
+test('realtime authorization lets only the buyer and seller follow an order', async () => {
+  const seen: { text: string; params: unknown[] }[] = [];
+  // The order 'ord_abc' belongs to buyer_1 and seller_1.
+  const db = {
+    query: async (text: string, params?: unknown[]) => {
+      seen.push({ text, params: params ?? [] });
+      const [orderId, userId] = params ?? [];
+      const party = userId === 'buyer_1' || userId === 'seller_1';
+      return { rows: [{ allowed: orderId === 'ord_abc' && party }] };
+    },
+  };
+
+  assert.equal(await canUserSubscribeToRealtimeTopic(db, 'buyer_1', 'order:ord_abc'), true);
+  assert.equal(await canUserSubscribeToRealtimeTopic(db, 'seller_1', 'order:ord_abc'), true);
+  assert.equal(await canUserSubscribeToRealtimeTopic(db, 'stranger_1', 'order:ord_abc'), false);
+  // Topics are lowercased on the way in; the lookup scopes to the
+  // subscriber's own orders and compares the id case-insensitively.
+  assert.equal(await canUserSubscribeToRealtimeTopic(db, 'buyer_1', 'ORDER:ORD_ABC'), true);
+  assert.deepEqual(seen.at(-1)?.params, ['ord_abc', 'buyer_1']);
+  assert.match(seen[0]?.text ?? '', /buyer_id = \$2 OR seller_id = \$2/);
+  // Order ids never become public topics, and malformed ids never reach the database.
+  assert.equal(isPublicRealtimeTopic('order:ord_abc'), false);
+  const before = seen.length;
+  assert.equal(await canUserSubscribeToRealtimeTopic(db, 'buyer_1', 'order:ord abc;--'), false);
+  assert.equal(seen.length, before);
+});
+
 test('realtime authorization rejects live session topics for ended or missing sessions', async () => {
   const db = {
     query: async () => ({ rows: [{ allowed: false }] }),

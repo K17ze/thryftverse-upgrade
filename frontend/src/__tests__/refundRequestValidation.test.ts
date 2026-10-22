@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
 import {
   parseRefundAmountInput,
   validateRequestedRefundAmount,
@@ -10,6 +12,33 @@ import {
 } from '../utils/returnCase';
 import { formatShortDate } from '../utils/dateFormat';
 import { SELLER_RESPONSE_WINDOW_HOURS } from '../services/returnsApi';
+import { useReturnCase } from '../hooks/useReturnCase';
+
+// ── Realtime + service boundary for the live return-case hook ───────────────
+type Envelope = { type: string; payload: unknown; timestamp: string };
+const realtime = vi.hoisted(() => {
+  const handlers = new Map<string, Array<(e: Envelope) => void>>();
+  return {
+    handlers,
+    client: {
+      subscribe: vi.fn(),
+      unsubscribe: vi.fn(),
+      on: (topic: string, handler: (e: Envelope) => void) => {
+        handlers.set(topic, [...(handlers.get(topic) ?? []), handler]);
+        return () => handlers.set(topic, (handlers.get(topic) ?? []).filter((h) => h !== handler));
+      },
+    },
+  };
+});
+const getOrderReturnCaseMock = vi.hoisted(() => vi.fn());
+vi.mock('../platform/realtime/RealtimeProvider', () => ({
+  useRealtimeSafe: () => ({ client: realtime.client, connectionState: 'connected' }),
+}));
+vi.mock('@react-navigation/native', () => ({ useFocusEffect: () => {} }));
+vi.mock('../services/returnsApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/returnsApi')>()),
+  getOrderReturnCase: (orderId: string) => getOrderReturnCaseMock(orderId),
+}));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Refund depth — client-side validation for partial refund requests and the
@@ -215,5 +244,54 @@ describe('resolveSellerAbsenceNotice', () => {
         'pending',
       ),
     ).toBeNull();
+  });
+});
+
+describe('useReturnCase — the other party\'s move arrives while the order is open', () => {
+  const emit = (topic: string, type: string) =>
+    (realtime.handlers.get(topic) ?? []).forEach((h) =>
+      h({ type, payload: { returnCaseId: 'rc_1', toStatus: 'approved' }, timestamp: '2026-10-22T00:00:00.000Z' }));
+  const flush = () => act(async () => { await Promise.resolve(); });
+
+  let latest: ReturnType<typeof useReturnCase> | null = null;
+  const Probe = ({ orderId }: { orderId?: string }) => {
+    latest = useReturnCase(orderId);
+    return null;
+  };
+
+  beforeEach(() => {
+    realtime.handlers.clear();
+    realtime.client.subscribe.mockClear();
+    getOrderReturnCaseMock.mockReset();
+    latest = null;
+  });
+
+  it('refetches the case from the server on a transition for this order, and only then', async () => {
+    getOrderReturnCaseMock.mockResolvedValueOnce({ returnCase: { id: 'rc_1', status: 'requested' }, events: [] });
+    await act(async () => { TestRenderer.create(React.createElement(Probe, { orderId: 'ORD_Mixed' })); });
+    await flush();
+    expect(getOrderReturnCaseMock).toHaveBeenCalledTimes(1);
+    // The server lowercases topics, so the subscription matches what it publishes on.
+    expect(realtime.client.subscribe).toHaveBeenCalledWith(['order:ord_mixed']);
+
+    // Other traffic on the order topic, and other orders, change nothing.
+    emit('order:ord_mixed', 'order.dispatch_extension_proposed');
+    emit('order:ord_other', 'return_case.transitioned');
+    await flush();
+    expect(getOrderReturnCaseMock).toHaveBeenCalledTimes(1);
+
+    // The event is a signal: the card shows what the server returns, not the frame.
+    getOrderReturnCaseMock.mockResolvedValueOnce({ returnCase: { id: 'rc_1', status: 'approved' }, events: [] });
+    emit('order:ord_mixed', 'return_case.transitioned');
+    await flush();
+    await flush();
+    expect(getOrderReturnCaseMock).toHaveBeenCalledTimes(2);
+    expect(latest?.returnCase?.status).toBe('approved');
+  });
+
+  it('subscribes to nothing until the order is known', async () => {
+    await act(async () => { TestRenderer.create(React.createElement(Probe, {})); });
+    expect(realtime.client.subscribe).not.toHaveBeenCalled();
+    expect(getOrderReturnCaseMock).not.toHaveBeenCalled();
   });
 });

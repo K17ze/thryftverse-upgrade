@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { getOrderReturnCase } from '../services/returnsApi';
+import { useRealtimeEvent } from '../platform/realtime/useRealtimeEvent';
 import type { ReturnCase, ReturnCaseEvent } from '../services/returnsApi';
 
 export interface UseReturnCaseResult {
@@ -58,6 +59,20 @@ export function useReturnCase(orderId: string | undefined): UseReturnCaseResult 
       void refresh();
     }, [refresh]),
   );
+
+  // While the order is open, the other party's move arrives as it happens:
+  // the server publishes each committed transition on the order's topic
+  // (buyer and seller only). The event is a signal, not the state - the case
+  // is refetched from GET /orders/:id/return-case, so a dropped or reordered
+  // event can never leave the card showing a status the server does not hold.
+  // Topics are lowercased server-side, so the subscription is too.
+  const transition = useRealtimeEvent<{ returnCaseId: string; toStatus: string }>(
+    orderId ? `order:${orderId.toLowerCase()}` : '',
+    'return_case.transitioned',
+  );
+  useEffect(() => {
+    if (transition) void refresh();
+  }, [transition, refresh]);
 
   return { returnCase, events, isLoading, refresh };
 }

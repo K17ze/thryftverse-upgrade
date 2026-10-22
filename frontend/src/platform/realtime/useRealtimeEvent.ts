@@ -43,7 +43,11 @@ export function useRealtimeEvent<TPayload = Record<string, unknown>>(
   typeRef.current = eventType;
 
   useEffect(() => {
-    if (!client) return;
+    // Callers pass '' while the entity id is still unknown (no order or
+    // auction loaded yet). That means "not yet", not a topic: never subscribe
+    // to it - the server would refuse it, and the client would keep it in its
+    // desired set and resend it on every reconnect.
+    if (!client || !topic) return;
     // Subscribe to the topic on the client.
     client.subscribe([topic]);
 
@@ -81,7 +85,7 @@ export function useRealtimeEventHistory<TPayload = Record<string, unknown>>(
   const [events, setEvents] = useState<RealtimeEnvelope<TPayload>[]>([]);
 
   useEffect(() => {
-    if (!client) return;
+    if (!client || !topic) return;
     client.subscribe([topic]);
 
     const unsubscribe = client.on<TPayload>(topic, (event) => {

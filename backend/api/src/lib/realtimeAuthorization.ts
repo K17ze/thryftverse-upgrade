@@ -110,6 +110,30 @@ export async function canUserSubscribeToRealtimeTopic(
     return Boolean(sessionRow?.allowed);
   }
 
+  // Per-order topics (`order:{orderId}`) carry return-case transitions and
+  // dispatch-extension proposals and responses (workers/handlers/
+  // outboxDrainHandler.ts). Publishers wrote to them, but every subscription
+  // fell through to `false` below, so the open order screen never heard any of
+  // it. They are the two parties' business only: the buyer and the seller.
+  // Topics arrive lowercased, so the id is compared case-insensitively, scoped
+  // to the subscriber's own orders so the comparison never scans the table.
+  const orderMatch = normalized.match(/^order:([a-z0-9_-]{2,160})$/);
+  if (orderMatch) {
+    const orderResult = await client.query(
+      `
+        SELECT EXISTS (
+          SELECT 1
+          FROM orders
+          WHERE (buyer_id = $2 OR seller_id = $2)
+            AND LOWER(id) = $1
+        ) AS allowed
+      `,
+      [orderMatch[1], userId]
+    );
+    const orderRow = orderResult.rows[0] as { allowed?: unknown } | undefined;
+    return Boolean(orderRow?.allowed);
+  }
+
   const chatMatch = normalized.match(/^chat\.conversation:([a-z0-9_-]{2,160})$/);
   if (!chatMatch) {
     return false;
