@@ -9,7 +9,7 @@ import { isEffectivelyAway, fetchSellerAwayState } from '../lib/sellerAway.js';
 import { registerListingOfferRoutes } from '../routes/listingOffers.js';
 import { registerUserRoutes } from '../routes/users.js';
 import { registerSellerHubRoutes, returnCaseWindowBoundsDuringAway } from '../routes/sellerHub.js';
-import { registerReturnRoutes, SELLER_RESPONSE_WINDOW_MS } from '../routes/returns.js';
+import { registerReturnRoutes, SELLER_RESPONSE_WINDOW_MS, returnCaseOpenSql } from '../routes/returns.js';
 
 /**
  * Holiday mode is a hard pause — the product tells buyers "listings are
@@ -1395,9 +1395,12 @@ test('the returns list carries the item, the counterparty and the away seller th
     listSql.includes("= 'buyer' DESC NULLS LAST"),
     'cases waiting on the reader must sort first',
   );
+  // The expectation is the shared predicate itself, not a transcription of it:
+  // if the returns list and the definition of an open case ever drift apart, this
+  // fails instead of two surfaces quietly disagreeing about one case.
   assert.ok(
-    listSql.includes("rc.status NOT IN ('closed', 'refund_confirmed') DESC NULLS LAST"),
-    'open cases must sort before settled ones',
+    listSql.includes(`${returnCaseOpenSql('rc')} DESC NULLS LAST`),
+    'open cases must sort before settled ones, with the same predicate the orders list counts with',
   );
   assert.ok(listSql.includes('rc.buyer_id = $1'), 'the role filter must scope to the reader as buyer');
   assert.ok(listSql.includes('LEFT JOIN listings'), 'the row must carry the listing it came from');
@@ -1421,10 +1424,17 @@ test('the returns list states only the counts it counted, and none for a side it
   const unscopedList = listSqlOf(unscoped.statements);
   assert.ok(!unscopedList.includes("= 'buyer' DESC") && !unscopedList.includes("= 'seller' DESC"));
   assert.ok(
-    unscopedList.includes("rc.status NOT IN ('closed', 'refund_confirmed') DESC NULLS LAST"),
+    unscopedList.includes(`${returnCaseOpenSql('rc')} DESC NULLS LAST`),
+    'the ordering without a role still uses the shared open predicate',
   );
   const countSql = scoped.statements.find((s) => s.includes('COUNT(*)::text AS count'));
   assert.ok(countSql?.includes('awaiting_viewer_count'));
+  // The header's open figure and the list it counts must be built from one
+  // definition, or the screen says "3 open" above a list that renders four.
+  assert.ok(
+    countSql?.includes(`COUNT(*) FILTER (WHERE ${returnCaseOpenSql('rc')})::text AS open_count`),
+    'the open count must use the same predicate the list is ordered by',
+  );
   const unscopedCount = unscoped.statements.find((s) => s.includes('COUNT(*)::text AS count'));
   assert.ok(unscopedCount && !unscopedCount.includes('awaiting_viewer_count'));
 });

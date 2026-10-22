@@ -461,6 +461,7 @@ import { registerMediaEnhancementRoutes } from './routes/mediaEnhancement.js';
 import {
   registerReturnRoutes,
   returnCaseAwaitingPartySql,
+  returnCaseOpenSql,
   summariseOrderReturnCase,
 } from './routes/returns.js';
 import { registerRefundRoutes } from './routes/refunds.js';
@@ -14454,7 +14455,7 @@ app.post('/ops/escrow/release-sweep', async (request, reply) => {
       const openReturn = await client.query<{ exists: boolean }>(
         `SELECT EXISTS (
            SELECT 1 FROM return_cases
-           WHERE order_id = $1 AND status NOT IN ('closed', 'refund_confirmed')
+           WHERE order_id = $1 AND ${returnCaseOpenSql('return_cases')}
          ) AS exists`,
         [order.id]
       );
@@ -17590,12 +17591,17 @@ app.delete('/users/me', async (request, reply) => {
                 )`,
       },
       {
+        // An operational count of cases somebody is still expected to act on.
+        // It starts from the shared open predicate and additionally sets
+        // 'rejected' aside: a declined return is open in the sense that it can
+        // still be appealed and can still block an escrow release, but it is not
+        // work anyone is expected to do until the buyer chooses to appeal it.
         key: 'open_return_cases',
         table: 'return_cases',
         sql: `SELECT COUNT(*)::text AS n FROM return_cases rc
               JOIN orders o ON o.id = rc.order_id
               WHERE (o.buyer_id = $1 OR o.seller_id = $1)
-                AND rc.status::text NOT IN ('closed', 'refund_confirmed', 'rejected')`,
+                AND ${returnCaseOpenSql('rc')} AND rc.status::text <> 'rejected'`,
       },
       {
         key: 'pending_payouts',
@@ -36689,7 +36695,7 @@ app.get('/orders/:orderId', async (request, reply) => {
           )
           OR EXISTS (
             SELECT 1 FROM return_cases rc
-            WHERE rc.order_id = o.id AND rc.status NOT IN ('closed', 'refund_confirmed')
+            WHERE rc.order_id = o.id AND ${returnCaseOpenSql('rc')}
           )
         ) AS has_open_resolution
       FROM orders o
@@ -37320,7 +37326,7 @@ app.get('/users/:userId/orders', async (request) => {
           )
           OR EXISTS (
             SELECT 1 FROM return_cases rc
-            WHERE rc.order_id = o.id AND rc.status NOT IN ('closed', 'refund_confirmed')
+            WHERE rc.order_id = o.id AND ${returnCaseOpenSql('rc')}
           )
         ) AS has_open_resolution
       FROM orders o
@@ -37339,7 +37345,7 @@ app.get('/users/:userId/orders', async (request) => {
                ${awaitingParty} AS awaiting
         FROM return_cases rc_wait
         WHERE rc_wait.order_id = o.id
-          AND rc_wait.status NOT IN ('closed', 'refund_confirmed')
+          AND ${returnCaseOpenSql('rc_wait')}
         ORDER BY rc_wait.created_at DESC
         LIMIT 1
       ) open_case ON TRUE
@@ -38012,12 +38018,13 @@ app.post('/orders/:orderId/deliver', async (request, reply) => {
     const hasOpenBlockingDispute = blockingTicketsResult.rows.length > 0;
 
     // Return cases: an open case means a refund/remedy path is still live —
-    // escrow must not release underneath it. 'closed'/'refund_confirmed' are
-    // the only states that can no longer move money.
+    // escrow must not release underneath it. Which statuses end a case is
+    // decided once, in routes/returns.ts RETURN_CASE_CLOSED_STATUSES; a declined
+    // case counts as open here precisely because an appeal can still move money.
     const openReturnCase = await client.query<{ exists: boolean }>(
       `SELECT EXISTS (
          SELECT 1 FROM return_cases
-         WHERE order_id = $1 AND status NOT IN ('closed', 'refund_confirmed')
+         WHERE order_id = $1 AND ${returnCaseOpenSql('return_cases')}
        ) AS exists`,
       [orderId]
     );

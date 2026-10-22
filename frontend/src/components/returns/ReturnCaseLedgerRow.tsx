@@ -48,6 +48,7 @@ import {
 } from '../../utils/returnCase';
 import { returnCaseActionLine, type ReturnCaseAwaiting } from '../orders/orderCapabilities';
 import type { ReturnCaseListItem } from '../../services/returnsApi';
+import { RETURN_CASE_CLOSED_STATUSES, type ReturnCaseStatus } from '../../services/returnsApi';
 import { SkeletonLoader } from '../SkeletonLoader';
 
 const THUMB_SIZE = 52;
@@ -57,11 +58,17 @@ const REFUND_REMEDIES: ReadonlySet<ReturnCaseListItem['proposedRemedy']> = new S
   'partial_refund',
 ]);
 
-/** States where the case has reached an outcome. Its own line says what
- *  happened and when; nothing about it is still open. */
-const SETTLED_STATUSES: ReadonlySet<ReturnCaseListItem['status']> = new Set([
-  'closed',
-  'refund_confirmed',
+/**
+ * States where the case has reached an outcome: its own line says what happened
+ * and when, and nothing about it is still open.
+ *
+ * This is the server's set of endings plus 'rejected'. The widening is stated
+ * rather than invented: the server still counts a declined case as open, because
+ * an appeal can change it, while this ledger is asking a different question — has
+ * this case an ending to report — and for that a refusal is an ending.
+ */
+const SETTLED_STATUSES: ReadonlySet<ReturnCaseListItem['status']> = new Set<ReturnCaseStatus>([
+  ...RETURN_CASE_CLOSED_STATUSES,
   'rejected',
 ]);
 

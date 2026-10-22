@@ -134,6 +134,48 @@ function sqlStatusList(statuses: ReadonlySet<ReturnCaseStatus>): string {
 }
 
 /**
+ * The states a return case can no longer leave: a closure (by an operator, or
+ * after a decision was accepted) and a confirmed refund. Both have finished the
+ * case's work, and neither can move money again.
+ *
+ * 'rejected' is deliberately not here — a declined return is still appealable, so
+ * it can still change an outcome, still holds the buyer's option open, and still
+ * blocks an escrow release. This set is the only place that decides which
+ * statuses end a case.
+ */
+export const RETURN_CASE_CLOSED_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
+  'closed',
+  'refund_confirmed',
+]);
+
+/**
+ * SQL for "this return case is still open". The orders list uses it to classify
+ * and count needs-action rows, the escrow release guards use it to refuse to pay
+ * out underneath a live case, and the buyer's returns list uses it to order
+ * settled cases behind live ones.
+ *
+ * Those surfaces are one question asked four times. Written out separately in
+ * each query, they drift: a badge appears on the order row while the returns
+ * screen calls the same case settled. Written from here, they cannot.
+ */
+export function returnCaseOpenSql(caseAlias: string): string {
+  return `${caseAlias}.status NOT IN (${sqlStatusList(RETURN_CASE_CLOSED_STATUSES)})`;
+}
+
+/**
+ * SQL for "this order's return is still spoken for" — the guard that stops a
+ * second request being opened against the same order.
+ *
+ * Narrower than the open predicate on purpose, and the difference is a decision
+ * rather than an accident: a confirmed refund is settled money, and a settled
+ * order does not get a second return. A case the buyer withdrew is 'closed', so
+ * it does free the slot — which is exactly what the withdrawal copy promises.
+ */
+export function returnCaseOccupiesOrderSql(caseAlias: string): string {
+  return `${caseAlias}.status <> 'closed'`;
+}
+
+/**
  * SQL for "which party is an open return case waiting on": 'seller', 'buyer'
  * or NULL. The order list classifies, counts and labels with this one
  * expression so a row cannot be counted as needing action and then render
@@ -942,11 +984,13 @@ export function registerReturnRoutes({
         };
       }
 
-      // Prevent duplicate active return cases for the same order.
+      // A return case occupies its order until it is closed. A confirmed refund
+      // is settled money and does not reopen the slot; a case the buyer
+      // withdrew does — see returnCaseOccupiesOrderSql.
       const existingResult = await client.query<{ id: string; status: ReturnCaseStatus }>(
         `SELECT id, status
          FROM return_cases
-         WHERE order_id = $1 AND status <> 'closed'
+         WHERE order_id = $1 AND ${returnCaseOccupiesOrderSql('return_cases')}
          LIMIT 1`,
         [orderId],
       );
@@ -2671,12 +2715,12 @@ export function registerReturnRoutes({
           // this list and the 'needs action' count can never disagree. Then open
           // cases before settled ones: a settled case reads as history, and the
           // two must not interleave by date alone.
-          `ORDER BY (${returnCaseAwaitingPartySql('rc')}) = '${viewerSide}' DESC NULLS LAST, rc.status NOT IN ('closed', 'refund_confirmed') DESC NULLS LAST, rc.created_at DESC, rc.id DESC`
-        : `ORDER BY rc.status NOT IN ('closed', 'refund_confirmed') DESC NULLS LAST, rc.created_at DESC, rc.id DESC`;
+          `ORDER BY (${returnCaseAwaitingPartySql('rc')}) = '${viewerSide}' DESC NULLS LAST, ${returnCaseOpenSql('rc')} DESC NULLS LAST, rc.created_at DESC, rc.id DESC`
+        : `ORDER BY ${returnCaseOpenSql('rc')} DESC NULLS LAST, rc.created_at DESC, rc.id DESC`;
 
       const countResult = await client.query<{ count: string; open_count: string } & Record<string, string>>(
         `SELECT COUNT(*)::text AS count,
-                COUNT(*) FILTER (WHERE rc.status NOT IN ('closed', 'refund_confirmed'))::text AS open_count
+                COUNT(*) FILTER (WHERE ${returnCaseOpenSql('rc')})::text AS open_count
                 ${viewerSide
                   ? `,\n                COUNT(*) FILTER (WHERE (${returnCaseAwaitingPartySql('rc')}) = '${viewerSide}')::text AS awaiting_viewer_count`
                   : ''}

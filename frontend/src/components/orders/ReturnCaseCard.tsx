@@ -11,6 +11,7 @@ import {
   resolveSellerAbsenceNotice,
 } from '../../utils/returnCase';
 import type { ReturnCase } from '../../services/returnsApi';
+import { RETURN_CASE_CLOSED_STATUSES } from '../../services/returnsApi';
 import { ReturnCaseActions, type ReturnCaseAction } from './ReturnCaseActions';
 import { readerLocale } from '../../utils/readerLocale';
 
@@ -76,24 +77,38 @@ export function ReturnCaseCard({
     ? resolveSellerAbsenceNotice(returnCase, stepIn.state)
     : null;
 
-  // refund_confirmed is only reachable via a succeeded refund execution, so
-  // the success checkmark there is honest. remedy_accepted with a refund
-  // remedy is "approved — processing", rendered with the in-flight icon.
-  const isTerminal = returnCase.status === 'closed' || returnCase.status === 'refund_confirmed';
-  const statusIcon = isTerminal
+  // The outcome treatment has to follow what actually happened, not merely that
+  // something happened.
+  //
+  // refund_confirmed is the one status the server reaches only from a succeeded
+  // refund execution, so a success mark there is honest. 'closed' says a case
+  // ended, not how: an operator closing it, a buyer withdrawing their own
+  // request, and a closure after an accepted remedy all arrive at the same
+  // status — and a green tick on a return the buyer cancelled is a fabricated
+  // success. An ended case is therefore rendered as ended, in the muted end
+  // treatment, with the label — which reads "Return withdrawn" when the case
+  // carries withdrawnAt — naming how it ended. 'rejected' keeps its own
+  // treatment because it is the one ending the buyer can still act on.
+  const isRefunded = returnCase.status === 'refund_confirmed';
+  const isEnded = RETURN_CASE_CLOSED_STATUSES.has(returnCase.status);
+  const isDeclined = returnCase.status === 'rejected';
+  const isEscalated = returnCase.status === 'appealed';
+  const statusIcon = isRefunded
     ? 'checkmark-circle-outline'
-    : returnCase.status === 'rejected'
+    : isEnded || isDeclined
       ? 'close-circle-outline'
-      : returnCase.status === 'appealed'
+      : isEscalated
         ? 'shield-outline'
         : 'time-outline';
-  const statusColor = isTerminal
+  const statusColor = isRefunded
     ? colors.successText
-    : returnCase.status === 'rejected'
-      ? colors.dangerText
-      : returnCase.status === 'appealed'
-        ? colors.warningText
-        : colors.brand;
+    : isEnded
+      ? colors.textMuted
+      : isDeclined
+        ? colors.dangerText
+        : isEscalated
+          ? colors.warningText
+          : colors.brand;
 
   return (
     <View style={styles.section}>

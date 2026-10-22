@@ -58,6 +58,22 @@ export const RETURN_WITHDRAWAL_OPTIONS = [
 
 export type ReturnWithdrawalReason = (typeof RETURN_WITHDRAWAL_OPTIONS)[number]['code'];
 
+/**
+ * The statuses that end a return case. Mirror of the server's
+ * RETURN_CASE_CLOSED_STATUSES (backend src/routes/returns.ts), where the decision
+ * actually lives; the client cannot import that module, so this is the one place
+ * a surface is allowed to restate it.
+ *
+ * 'rejected' is deliberately absent — a declined return is still appealable, so
+ * the server still counts the case as open. Where a surface needs a wider
+ * "does this case have an outcome to report" grouping, it extends this set in
+ * the open instead of replacing it.
+ */
+export const RETURN_CASE_CLOSED_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set<ReturnCaseStatus>([
+  'closed',
+  'refund_confirmed',
+]);
+
 export interface ReturnCase {
   id: string;
   orderId: string;
