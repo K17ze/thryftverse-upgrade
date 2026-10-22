@@ -27,6 +27,9 @@ import {
   confirmReturnCaseRefund,
   describeReturnCaseNotice,
   evaluateReturnRequestEligibility,
+  returnCaseAwaitingPartySql,
+  summariseOrderReturnCase,
+  STEP_IN_WAITING_STATUSES,
   isRefundAmountWithinPaidTotal,
   resolveRemedyAmountGbp,
   validateTransition,
@@ -339,6 +342,42 @@ test('return notices: each move reaches the party waiting on it, never the mover
   assert.equal(describeReturnCaseNotice({ fromStatus: 'remedy_proposed', toStatus: 'closed', actorRole: 'buyer' })?.audience, 'seller');
   assert.equal(describeReturnCaseNotice({ fromStatus: 'appealed', toStatus: 'closed', actorRole: 'operator' })?.audience, 'both');
   assert.equal(describeReturnCaseNotice({ fromStatus: 'remedy_accepted', toStatus: 'refund_confirmed', actorRole: 'operator' })?.audience, 'both');
+});
+
+test('orders list: a case waiting on the seller carries their response deadline; one waiting on the buyer carries none', () => {
+  const updatedAt = '2026-10-01T10:00:00.000Z';
+  const sellerSide = summariseOrderReturnCase({ id: 'rc_1', status: 'requested', awaiting: 'seller', updatedAt });
+  assert.deepEqual(sellerSide, {
+    id: 'rc_1',
+    status: 'requested',
+    awaiting: 'seller',
+    respondBy: new Date(Date.parse(updatedAt) + SELLER_RESPONSE_WINDOW_HOURS * 3_600_000).toISOString(),
+  });
+
+  const buyerSide = summariseOrderReturnCase({ id: 'rc_2', status: 'remedy_proposed', awaiting: 'buyer', updatedAt });
+  assert.equal(buyerSide?.awaiting, 'buyer');
+  assert.equal(buyerSide?.respondBy, null);
+
+  // Waiting on nobody (an appeal the platform holds) is still a case, with no actor.
+  const held = summariseOrderReturnCase({ id: 'rc_3', status: 'appealed', awaiting: null, updatedAt });
+  assert.equal(held?.awaiting, null);
+  assert.equal(held?.respondBy, null);
+
+  // No case on the order → no field, not an empty object.
+  assert.equal(summariseOrderReturnCase({ id: null, status: null, awaiting: null, updatedAt: null }), null);
+});
+
+test('orders list: the awaiting-party SQL names every seller-waiting state and the buyer decision', () => {
+  const sql = returnCaseAwaitingPartySql('rc');
+  for (const status of STEP_IN_WAITING_STATUSES) {
+    assert.ok(sql.includes(`'${status}'`), `seller-waiting state ${status} missing from the needs-action SQL`);
+  }
+  assert.match(sql, /'remedy_proposed'\) THEN 'buyer'/);
+  // Settled and platform-held states are nobody's to-do.
+  for (const status of ['closed', 'refund_confirmed', 'appealed', 'rejected']) {
+    assert.ok(!sql.includes(`'${status}'`), `${status} must not put an order in needs action`);
+  }
+  assert.ok(sql.startsWith('CASE') && sql.trim().endsWith('END'));
 });
 
 test('return notices: an offer states what is offered, in money when it is money', () => {

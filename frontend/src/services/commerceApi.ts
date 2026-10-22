@@ -393,6 +393,21 @@ export interface CommerceUserOrder {
   /** Server-derived: an open protection claim / return / support ticket
    *  is attached to this order. Drives the dispute badge in list rows. */
   hasOpenResolution?: boolean;
+  /** The order's open return case and who it is waiting on. Null when there
+   *  is none; absent from older backends. */
+  returnCase?: OrderReturnCaseSummary | null;
+}
+
+/**
+ * Mirrors OrderReturnCaseSummary in backend routes/returns.ts. `respondBy` is
+ * the seller's response window (after it the buyer can ask for a step-in);
+ * it is null whenever the case is not waiting on the seller.
+ */
+export interface OrderReturnCaseSummary {
+  id: string;
+  status: string;
+  awaiting: 'seller' | 'buyer' | null;
+  respondBy: string | null;
 }
 
 export interface OrderParcelEvent {

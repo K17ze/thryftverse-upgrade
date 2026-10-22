@@ -14,7 +14,9 @@ import {
   isTerminalStatus,
   isCancelledStatus,
   needsAction,
+  returnCaseActionLine,
   type OrderRole,
+  type ReturnCaseAwaiting,
 } from './orderCapabilities';
 import { formatShortDate, formatTime } from '../../utils/dateFormat';
 import { resolveOrderHoldNotice } from '../../utils/orderDetailLogic';
@@ -55,6 +57,11 @@ export interface OrderViewModel {
    */
   checkoutExpiresAt?: string | null;
   reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
+  /** Server-derived open return case: who it waits on, its status, and the
+   *  seller's response deadline. Absent or null when there is none. */
+  returnCaseAwaiting?: ReturnCaseAwaiting;
+  returnCaseStatus?: string | null;
+  returnCaseRespondBy?: string | null;
 }
 
 
@@ -75,7 +82,17 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
   const dateLabel = formatShortDate(order.createdAt);
   // Capability-resolved at the parent — the row never reinterprets status.
   const nextAction = order.nextActionLabel ?? null;
-  const isNeedsAction = needsAction(order.status, order.role);
+  const returnCaseAwaiting = order.returnCaseAwaiting ?? null;
+  const isNeedsAction = needsAction(order.status, order.role, returnCaseAwaiting);
+  // A return case waiting on the viewer replaces the generic "Resolution in
+  // progress" line with what they have to do and by when.
+  const returnLine = returnCaseActionLine({
+    role: order.role,
+    awaiting: returnCaseAwaiting,
+    status: order.returnCaseStatus ?? null,
+    respondBy: order.returnCaseRespondBy ?? null,
+    formatDate: formatShortDate,
+  });
 
   // Ship-by deadline urgency (seller view, paid status)
   const shipByDaysLeft = order.shipByDate
@@ -123,7 +140,7 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
   // Short order number for scannable reference — first 8 chars uppercased
   const shortOrderNumber = order.id.slice(0, 8).toUpperCase();
 
-  const accessibilityLabel = `Order ${shortOrderNumber}, ${order.title}, ${statusLabel}, ${formattedTotal}, ${contextLine}${evidenceLine ? `, ${evidenceLine}` : ''}${nextAction ? `, Next: ${nextAction}` : ''}${showDeadlineBadge ? `, Ship by ${formatShortDate(order.shipByDate!)}` : ''}${order.hasOpenResolution ? ', Resolution in progress' : ''}`;
+  const accessibilityLabel = `Order ${shortOrderNumber}, ${order.title}, ${statusLabel}, ${formattedTotal}, ${contextLine}${evidenceLine ? `, ${evidenceLine}` : ''}${nextAction ? `, Next: ${nextAction}` : ''}${showDeadlineBadge ? `, Ship by ${formatShortDate(order.shipByDate!)}` : ''}${returnLine ? `, ${returnLine.text}` : order.hasOpenResolution ? ', Resolution in progress' : ''}`;
 
   return (
     <Pressable
@@ -223,7 +240,22 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
         {/* Open resolution — a protection claim, return, or dispute is in
             flight on this order. A single muted line, not a badge: it's a
             state signal, not an action. */}
-        {order.hasOpenResolution && (
+        {returnLine ? (
+          <View style={styles.inlineMetaRow}>
+            <AppIcon
+              name={returnLine.overdue ? 'alert-circle' : 'return-down-back-outline'}
+              size={IconSize.micro}
+              color={returnLine.overdue ? 'dangerText' : 'warningText'}
+              accessible={false}
+            />
+            <Text
+              style={[styles.tracking, { color: returnLine.overdue ? colors.dangerText : colors.warningText }]}
+              numberOfLines={1}
+            >
+              {returnLine.text}
+            </Text>
+          </View>
+        ) : order.hasOpenResolution && (
           <View style={styles.inlineMetaRow}>
             <AppIcon name="shield-half-outline" size={IconSize.micro} color="warningText" accessible={false} />
             <Text style={[styles.tracking, { color: colors.warningText }]} numberOfLines={1}>

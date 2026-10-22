@@ -17,6 +17,8 @@ import {
   resolveCapabilities,
   classifyOrder,
   getStatusTone,
+  needsAction,
+  returnCaseActionLine,
   type OrderCapabilityContext,
 } from '../components/orders/orderCapabilities';
 import {
@@ -200,5 +202,48 @@ describe('support topics are role- and status-aware', () => {
       .toContain('return');
     expect(topicIds({ orderStatus: 'paid', viewerIsBuyer: true, orderLoaded: true, deliveredAt: recent }))
       .not.toContain('return');
+  });
+});
+
+// ── Return cases are needs-action work for the party they wait on ───────────
+
+describe('a return case waiting on the viewer is needs-action work', () => {
+  it('a delivered order with a case waiting on the seller needs the seller, not the buyer', () => {
+    expect(needsAction('delivered', 'seller', 'seller')).toBe(true);
+    expect(needsAction('delivered', 'buyer', 'seller')).toBe(false);
+    // No case: delivered is nobody's to-do, exactly as before.
+    expect(needsAction('delivered', 'seller')).toBe(false);
+  });
+
+  it('a return offer needs the buyer', () => {
+    expect(needsAction('delivered', 'buyer', 'buyer')).toBe(true);
+    expect(needsAction('delivered', 'seller', 'buyer')).toBe(false);
+  });
+
+  const fmt = (iso: string) => iso.slice(0, 10);
+  const now = Date.parse('2026-10-02T12:00:00.000Z');
+
+  it('the seller is told the date the buyer can escalate, and when it has passed', () => {
+    expect(returnCaseActionLine({
+      role: 'seller', awaiting: 'seller', status: 'requested',
+      respondBy: '2026-10-04T10:00:00.000Z', now, formatDate: fmt,
+    })).toEqual({ text: 'Respond to return by 2026-10-04', overdue: false });
+
+    expect(returnCaseActionLine({
+      role: 'seller', awaiting: 'seller', status: 'reverse_shipped',
+      respondBy: '2026-10-01T10:00:00.000Z', now, formatDate: fmt,
+    })).toEqual({ text: 'Return waiting on you — buyer can escalate now', overdue: true });
+  });
+
+  it('the buyer is told the decision is theirs, with no invented deadline', () => {
+    expect(returnCaseActionLine({
+      role: 'buyer', awaiting: 'buyer', status: 'remedy_proposed',
+      respondBy: null, now, formatDate: fmt,
+    })).toEqual({ text: 'Return offer — accept or decline', overdue: false });
+  });
+
+  it('a case waiting on the other party, or on nobody, gives the viewer no action line', () => {
+    expect(returnCaseActionLine({ role: 'buyer', awaiting: 'seller', status: 'requested', respondBy: null, now, formatDate: fmt })).toBeNull();
+    expect(returnCaseActionLine({ role: 'seller', awaiting: null, status: 'appealed', respondBy: null, now, formatDate: fmt })).toBeNull();
   });
 });

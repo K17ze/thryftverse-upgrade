@@ -74,13 +74,52 @@ export function needsSellerAction(status: string): boolean {
   return NEEDS_ACTION_SELLER_STATUSES.has(normaliseOrderStatus(status));
 }
 
+/** Who an open return case on the order is waiting on (server-derived). */
+export type ReturnCaseAwaiting = 'seller' | 'buyer' | null;
+
 export function needsAction(
   status: string,
-  role: OrderRole
+  role: OrderRole,
+  returnCaseAwaiting: ReturnCaseAwaiting = null,
 ): boolean {
+  // A return case waiting on the viewer is their work whatever the order's
+  // own status - mirrors the backend needs_action predicate, so a page-scoped
+  // fallback count agrees with the server count.
+  if (returnCaseAwaiting === role) return true;
   return role === 'buyer'
     ? needsBuyerAction(status)
     : needsSellerAction(status);
+}
+
+/**
+ * The one line a list row says about a return case that is waiting on the
+ * viewer. The seller is told when the buyer can escalate - the date is the
+ * reason to answer now; the buyer is told the decision is theirs. A case
+ * waiting on the other party says nothing here: "Resolution in progress"
+ * already covers it, and the viewer has nothing to do.
+ */
+export function returnCaseActionLine(input: {
+  role: OrderRole;
+  awaiting: ReturnCaseAwaiting;
+  status: string | null;
+  respondBy: string | null;
+  now?: number;
+  formatDate: (iso: string) => string;
+}): { text: string; overdue: boolean } | null {
+  if (!input.awaiting || input.awaiting !== input.role) return null;
+  if (input.role === 'buyer') {
+    return { text: 'Return offer — accept or decline', overdue: false };
+  }
+  const verb = input.status === 'requested' || input.status === 'evidence_review'
+    ? 'Respond to return'
+    : 'Return waiting on you';
+  if (!input.respondBy) return { text: verb, overdue: false };
+  const due = new Date(input.respondBy).getTime();
+  if (!Number.isFinite(due)) return { text: verb, overdue: false };
+  if ((input.now ?? Date.now()) >= due) {
+    return { text: `${verb} — buyer can escalate now`, overdue: true };
+  }
+  return { text: `${verb} by ${input.formatDate(input.respondBy)}`, overdue: false };
 }
 
 const STATUS_LABELS: Record<string, string> = {

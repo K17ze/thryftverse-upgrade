@@ -458,7 +458,11 @@ import { registerCatalogImportRoutes } from './routes/catalogImports.js';
 import { registerModelArtifactRoutes } from './routes/modelArtifacts.js';
 import { registerMediaEmbeddingRoutes } from './routes/mediaEmbeddings.js';
 import { registerMediaEnhancementRoutes } from './routes/mediaEnhancement.js';
-import { registerReturnRoutes } from './routes/returns.js';
+import {
+  registerReturnRoutes,
+  returnCaseAwaitingPartySql,
+  summariseOrderReturnCase,
+} from './routes/returns.js';
 import { registerRefundRoutes } from './routes/refunds.js';
 import { registerExceptionQueueRoutes } from './routes/exceptionQueue.js';
 import { registerImporterExtractionRoutes } from './routes/importerExtraction.js';
@@ -37117,15 +37121,25 @@ app.get('/users/:userId/orders', async (request) => {
   // (dispatch). Under role=all each row qualifies only via the viewer's role
   // on that order. The 'active' set mirrors the client ACTIVE_STATUSES —
   // transit statuses must not vanish from the Active filter.
+  // A return case waiting on someone is that party's work as surely as an
+  // unpaid or undispatched order. A delivered order stopped counting the
+  // moment it was delivered, so a seller with a request open against them, or
+  // a buyer with an offer to answer, was told "nothing needs your attention".
+  // The rule for who a case waits on lives with the state machine.
+  const awaitingParty = returnCaseAwaitingPartySql('rc_wait');
+  const returnCaseAwaits = (party: 'buyer' | 'seller', orderAlias: string) => `EXISTS (
+    SELECT 1 FROM return_cases rc_wait
+    WHERE rc_wait.order_id = ${orderAlias}.id AND ${awaitingParty} = '${party}'
+  )`;
   if (classification === 'needs_action') {
     if (role === 'buyer') {
-      conditions.push(`LOWER(o.status) = 'created'`);
+      conditions.push(`(LOWER(o.status) = 'created' OR ${returnCaseAwaits('buyer', 'o')})`);
     } else if (role === 'seller') {
-      conditions.push(`LOWER(o.status) = 'paid'`);
+      conditions.push(`(LOWER(o.status) = 'paid' OR ${returnCaseAwaits('seller', 'o')})`);
     } else {
       conditions.push(`(
-        (o.buyer_id = $${paramIdx} AND LOWER(o.status) = 'created')
-        OR (o.seller_id = $${paramIdx} AND LOWER(o.status) = 'paid')
+        (o.buyer_id = $${paramIdx} AND (LOWER(o.status) = 'created' OR ${returnCaseAwaits('buyer', 'o')}))
+        OR (o.seller_id = $${paramIdx} AND (LOWER(o.status) = 'paid' OR ${returnCaseAwaits('seller', 'o')}))
       )`);
       paramIdx++;
       params.push(userId);
@@ -37249,6 +37263,10 @@ app.get('/users/:userId/orders', async (request) => {
     reservation_id: string | null;
     reservation_status: string | null;
     reservation_expires_at: string | null;
+    return_case_id: string | null;
+    return_case_status: string | null;
+    return_case_awaiting: string | null;
+    return_case_updated_at: string | null;
   }>(
     `
       SELECT
@@ -37273,6 +37291,10 @@ app.get('/users/:userId/orders', async (request) => {
         o.shipping_quote_id,
         o.shipping_carrier_id,
         o.checkout_expires_at::text,
+        open_case.id AS return_case_id,
+        open_case.status AS return_case_status,
+        open_case.awaiting AS return_case_awaiting,
+        open_case.updated_at::text AS return_case_updated_at,
         reservation.id AS reservation_id,
         reservation.status AS reservation_status,
         reservation.expires_at::text AS reservation_expires_at,
@@ -37309,6 +37331,18 @@ app.get('/users/:userId/orders', async (request) => {
       LEFT JOIN order_seller_rights_snapshot srs ON srs.order_id = o.id
       LEFT JOIN listing_checkout_reservations reservation
         ON reservation.order_id = o.id
+      -- The order's open return case, if any, and who it is waiting on. A
+      -- row in needs_action because of a case says so, rather than showing a
+      -- 'Delivered' badge on a row the banner just counted.
+      LEFT JOIN LATERAL (
+        SELECT rc_wait.id, rc_wait.status, rc_wait.updated_at,
+               ${awaitingParty} AS awaiting
+        FROM return_cases rc_wait
+        WHERE rc_wait.order_id = o.id
+          AND rc_wait.status NOT IN ('closed', 'refund_confirmed')
+        ORDER BY rc_wait.created_at DESC
+        LIMIT 1
+      ) open_case ON TRUE
       ${extensionJoin}
       WHERE ${whereClause}
       ORDER BY o.created_at DESC, o.id DESC
@@ -37327,18 +37361,22 @@ app.get('/users/:userId/orders', async (request) => {
   // under-report once the user has >1 page of orders. It honors the same
   // `role` scope as the list: 'created' needs the buyer to pay, 'paid'
   // needs the seller to dispatch.
+  // The same predicates as the needs_action filter above, so the banner count
+  // and the filtered list cannot disagree.
   const needsActionResult = role === 'buyer'
     ? await db.query<{ n: string }>(
         `SELECT COUNT(*)::text AS n
          FROM orders o
-         WHERE o.buyer_id = $1 AND LOWER(o.status) = 'created'`,
+         WHERE o.buyer_id = $1
+           AND (LOWER(o.status) = 'created' OR ${returnCaseAwaits('buyer', 'o')})`,
         [userId],
       )
     : role === 'seller'
       ? await db.query<{ n: string }>(
           `SELECT COUNT(*)::text AS n
            FROM orders o
-           WHERE o.seller_id = $1 AND LOWER(o.status) = 'paid'`,
+           WHERE o.seller_id = $1
+             AND (LOWER(o.status) = 'paid' OR ${returnCaseAwaits('seller', 'o')})`,
           [userId],
         )
       : await db.query<{ n: string }>(
@@ -37346,8 +37384,8 @@ app.get('/users/:userId/orders', async (request) => {
            FROM orders o
            WHERE (o.buyer_id = $1 OR o.seller_id = $2)
              AND (
-               (o.buyer_id = $1 AND LOWER(o.status) = 'created')
-               OR (o.seller_id = $2 AND LOWER(o.status) = 'paid')
+               (o.buyer_id = $1 AND (LOWER(o.status) = 'created' OR ${returnCaseAwaits('buyer', 'o')}))
+               OR (o.seller_id = $2 AND (LOWER(o.status) = 'paid' OR ${returnCaseAwaits('seller', 'o')}))
              )`,
           [userId, userId],
         );
@@ -37419,6 +37457,12 @@ app.get('/users/:userId/orders', async (request) => {
         sellerUsername: row.seller_username,
         hasReview: row.has_review === true,
         hasOpenResolution: row.has_open_resolution === true,
+        returnCase: summariseOrderReturnCase({
+          id: row.return_case_id,
+          status: row.return_case_status,
+          awaiting: row.return_case_awaiting,
+          updatedAt: row.return_case_updated_at,
+        }),
         // Server-derived ship-by deadline (SLA snapshot or accepted extension).
         shipByDate,
         fulfilmentSnapshot: hasFulfilmentEvidence

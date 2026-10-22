@@ -116,6 +116,68 @@ export const STEP_IN_WAITING_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
   'remedy_accepted',
 ]);
 
+/**
+ * States in which the case is waiting on the buyer: an offer (or a no-refund
+ * outcome) they have to accept or decline. Nothing else stalls on the buyer -
+ * shipping the item back after approval is still counted as the seller's
+ * open obligation above, and a declined case is the buyer's to appeal or not.
+ */
+export const BUYER_DECISION_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
+  'remedy_proposed',
+]);
+
+function sqlStatusList(statuses: ReadonlySet<ReturnCaseStatus>): string {
+  // Values come from the two constant sets above, never from a request, so
+  // they are inlined as literals rather than threaded through every caller's
+  // positional parameters.
+  return [...statuses].map((status) => `'${status}'`).join(', ');
+}
+
+/**
+ * SQL for "which party is an open return case waiting on": 'seller', 'buyer'
+ * or NULL. The order list classifies, counts and labels with this one
+ * expression so a row cannot be counted as needing action and then render
+ * without saying why. `caseAlias` is the return_cases alias in the query.
+ */
+export function returnCaseAwaitingPartySql(caseAlias: string): string {
+  return `CASE
+    WHEN ${caseAlias}.status IN (${sqlStatusList(STEP_IN_WAITING_STATUSES)}) THEN 'seller'
+    WHEN ${caseAlias}.status IN (${sqlStatusList(BUYER_DECISION_STATUSES)}) THEN 'buyer'
+    ELSE NULL
+  END`;
+}
+
+/**
+ * The per-order fact the orders list carries about a return case. `respondBy`
+ * is the seller's window - after it the buyer can ask us to step in - and is
+ * null when the case is waiting on the buyer, who has no deadline to miss.
+ */
+export interface OrderReturnCaseSummary {
+  id: string;
+  status: ReturnCaseStatus;
+  awaiting: 'seller' | 'buyer' | null;
+  respondBy: string | null;
+}
+
+export function summariseOrderReturnCase(row: {
+  id: string | null;
+  status: string | null;
+  awaiting: string | null;
+  updatedAt: string | null;
+}): OrderReturnCaseSummary | null {
+  if (!row.id || !row.status) return null;
+  const status = row.status as ReturnCaseStatus;
+  const awaiting = row.awaiting === 'seller' || row.awaiting === 'buyer' ? row.awaiting : null;
+  return {
+    id: row.id,
+    status,
+    awaiting,
+    respondBy: awaiting === 'seller' && row.updatedAt
+      ? computeStepInEligibleAt(status, row.updatedAt)
+      : null,
+  };
+}
+
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
