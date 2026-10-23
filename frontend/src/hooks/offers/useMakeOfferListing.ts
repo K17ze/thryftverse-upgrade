@@ -7,7 +7,10 @@ import {
   type Dispatch,
   type MutableRefObject,
   type SetStateAction } from 'react';
-import { fetchListingByIdFromApi } from '../../services/listingsApi';
+import {
+  fetchListingByIdFromApi,
+  type ListingApiItem,
+  type ListingSeller } from '../../services/listingsApi';
 import {
   calculateOfferSummaryFromDisplay,
   convertGbpToDisplayAmount } from '../../utils/currencyAuthoringFlows';
@@ -16,7 +19,16 @@ import { useToast } from '../../context/ToastContext';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface MakeOfferListingResult {
-  listing: any;
+  /** The fetched listing detail, exactly as the server returned it. Typed, so the
+   *  counterparty fields the detail route already emits are visible to the screen
+   *  instead of being reached through an untyped object. */
+  listing: ListingApiItem | null;
+  /** The listing's seller as the detail route states it — id, name, avatar, and whatever
+   *  standing the listing read carries. Null until the listing is fetched, and null when
+   *  the row has no seller to name. The offer flow composes its counterparty from here:
+   *  an offer is an agreement with a person, and the record names that person. */
+  sellerId: string | null;
+  seller: ListingSeller | null;
   isLoading: boolean;
   offerPrice: string;
   setOfferPrice: Dispatch<SetStateAction<string>>;
@@ -50,7 +62,7 @@ export function useMakeOfferListing(params: {
   const { t } = useAppTranslation('offers');
   const { show } = useToast();
   const [offerPrice, setOfferPriceState] = useState('');
-  const [listing, setListing] = useState<any>(null);
+  const [listing, setListing] = useState<ListingApiItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const isMountedRef = useRef(true);
   // True once the user has typed/tapped an amount — the live-price reseed
@@ -78,6 +90,16 @@ export function useMakeOfferListing(params: {
       .finally(() => { if (mounted) setIsLoading(false); });
     return () => { mounted = false; };
   }, [itemId, show, t]);
+
+  // The counterparty of an offer is a person, and the listing row names one: `seller_id`
+  // is a column on the row and GET /listings/:id joins the account beside it. Read from the
+  // fetched listing, never from the navigation payload — a route param carries whatever was
+  // true when the buyer tapped, and a seller's name, avatar and standing are the seller's
+  // own record to state. Null is the honest value while the detail read is in flight or when
+  // the row has no seller account joined: the offer surface then says nothing about the
+  // counterparty rather than inventing one (§11).
+  const sellerId = listing?.sellerId ?? null;
+  const seller = listing?.seller ?? null;
 
   // Live listing price wins over the navigation payload — the param can be
   // stale by minutes (price drop between PDP tap and sheet submit).
@@ -111,10 +133,12 @@ export function useMakeOfferListing(params: {
   }, [livePriceGbp, numericOfferGbp]);
 
   // Item image — use listing image if available, fall back to icon
-  const itemImageUri = listing?.images?.[0] ?? listing?.imageUrl;
+  const itemImageUri = listing?.images?.[0] ?? listing?.imageUrl ?? undefined;
 
   return {
     listing,
+    sellerId,
+    seller,
     isLoading,
     offerPrice,
     setOfferPrice,

@@ -7,6 +7,7 @@ import { AppIcon } from '../common/AppIcon';
 import { AppButton } from '../ui/AppButton';
 import { MakeOfferErrorBlock } from './MakeOfferErrorBlock';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { describeSellerStanding, type SellerStandingFacts } from '../../utils/sellerStanding';
 import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
 
 export interface MakeOfferReviewSheetProps {
@@ -21,14 +22,23 @@ export interface MakeOfferReviewSheetProps {
   expiryHours: number;
   errorMsg: string;
   isSubmitting: boolean;
+  /** The counterparty this offer is addressed to, stated at the moment of commitment:
+   *  the handle the listing row carries, the standing the seller endpoint states, and the
+   *  pause line when their own record says they are away. Each part renders only when its
+   *  record states it; the sheet never names a person it has not been given. */
+  counterpartyHandle: string | null;
+  counterpartyStanding: SellerStandingFacts | null;
+  counterpartyPauseLine: string | null;
+  onMessageSeller: () => void;
   onDismiss: () => void;
   onRetry: () => void;
   onConfirm: () => void | Promise<void>;
 }
 
 /** Full-screen confirmation step shown before the offer is submitted.
- *  Displays the offer amount, listing, and seller so the user can verify
- *  before committing. One dominant action (Confirm), one cancel (Back). */
+ *  Displays the offer amount, the listing, and the seller the offer goes to, so the
+ *  buyer can verify both sides of the agreement before committing. One dominant
+ *  action (Confirm), one cancel (Back). */
 export function MakeOfferReviewSheet({
   isCounterOffer,
   previousOffer,
@@ -41,6 +51,10 @@ export function MakeOfferReviewSheet({
   expiryHours,
   errorMsg,
   isSubmitting,
+  counterpartyHandle,
+  counterpartyStanding,
+  counterpartyPauseLine,
+  onMessageSeller,
   onDismiss,
   onRetry,
   onConfirm,
@@ -48,6 +62,19 @@ export function MakeOfferReviewSheet({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
+  const standing = describeSellerStanding(counterpartyStanding);
+  // The review sheet is the point of commitment, so it states who the commitment is to in
+  // the same breath as what it is for — the item, the amount, and the person on the other
+  // side of it. The standing phrase is the shared reading, so it is the same text the item
+  // detail and this sheet's own summary rows would use for the same record.
+  const counterpartyText = counterpartyHandle != null
+    ? [
+        isCounterOffer
+          ? t('offers:make.review.toSellerCounter', { handle: counterpartyHandle })
+          : t('offers:make.review.toSeller', { handle: counterpartyHandle }),
+        standing?.phrase,
+      ].filter(Boolean).join(' — ')
+    : null;
 
   return (
     <View style={styles.reviewOverlay}>
@@ -85,6 +112,16 @@ export function MakeOfferReviewSheet({
             <Text style={[styles.reviewItemPrice, { color: colors.textSecondary }]}>
               {t('offers:make.item.listedAt', { amount: formatFromFiat(price, 'GBP') })}
             </Text>
+            {counterpartyText ? (
+              <Text style={[styles.counterpartyDetail, { color: colors.textSecondary }]} numberOfLines={2}>
+                {counterpartyText}
+              </Text>
+            ) : null}
+            {counterpartyPauseLine ? (
+              <Text style={[styles.counterpartyDetail, { color: colors.textMuted }]} numberOfLines={2}>
+                {counterpartyPauseLine}
+              </Text>
+            ) : null}
           </View>
         </View>
 
@@ -140,9 +177,18 @@ export function MakeOfferReviewSheet({
           </Text>
         </View>
 
-        {/* Error within review */}
+        {/* Error within review. When the failure is a paused counterparty, the recovery is
+            the conversation, not another send: the same request would be refused again. */}
         {!!errorMsg && (
-          <MakeOfferErrorBlock message={errorMsg} onRetry={onRetry} />
+          <MakeOfferErrorBlock
+            message={errorMsg}
+            onRetry={onRetry}
+            alternativeAction={counterpartyPauseLine ? {
+              label: t('offers:make.action.messageSeller'),
+              onPress: onMessageSeller,
+              accessibilityLabel: t('offers:make.a11y.messageSellerPaused'),
+            } : undefined}
+          />
         )}
 
         {/* Commitment disclosure — the real contract: sending an offer is

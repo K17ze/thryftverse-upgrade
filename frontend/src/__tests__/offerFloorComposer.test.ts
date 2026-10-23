@@ -12,6 +12,18 @@
  *  - the listing mapper carries minOfferPct / offerFloorGbp from the
  *    detail payload so the composer has a pre-quote floor
  *  - the offers i18n namespace carries the floor copy the composer renders
+ *
+ * and for the counterparty the composer is addressing (an offer is an agreement with a
+ * named person, and this surface used to compose one without ever naming them):
+ *
+ *  - the listing mapper carries the seller the detail route joins, with a malformed
+ *    standing normalised to null rather than to a number
+ *  - sellerAwayFromError unwraps the 409 SELLER_AWAY contract a rejected offer or counter
+ *    carries (the seller's published return instant and their own away message), which is
+ *    what turns "Couldn't send your offer. Try again." into the reason the server gave
+ *  - describeSellerStanding reads a seller's standing out of the record and says nothing
+ *    when the record says nothing — one grammar for the whole app, count and score alike
+ *  - the counterparty copy and the shared away-mode group the composer's notice comes from
  */
 
 import { describe, it, expect, vi, beforeAll } from 'vitest';
@@ -21,7 +33,9 @@ import { ApiRequestError } from '../lib/apiClient';
 import {
   fetchOfferQuote,
   offerBelowFloorFromError,
+  sellerAwayFromError,
 } from '../services/listingOffersApi';
+import { describeSellerStanding } from '../utils/sellerStanding';
 import { mapBackendListingToListing } from '../services/listingMapper';
 
 vi.mock('../lib/apiClient', async (importOriginal) => {
@@ -177,5 +191,144 @@ describe('offer floor copy', () => {
     expect(translate('offers:make.error.belowFloor')).toContain('seller');
     // The reroute CTA reuses the existing action copy.
     expect(translate('offers:make.action.messageSeller')).toBe('Message seller');
+  });
+});
+
+// ── The counterparty the offer is addressed to ──────────────────────
+
+const listingRow = (extra: Record<string, unknown> = {}) => ({
+  id: 'lst_9',
+  sellerId: 'seller_1',
+  title: 'Vintage jacket',
+  description: 'A genuinely vintage jacket in great condition',
+  priceGbp: 100,
+  condition: 'Used - Excellent',
+  category: 'Fashion',
+  createdAt: '2026-10-14T12:00:00.000Z',
+  ...extra,
+});
+
+describe('the seller the listing detail hands the composer', () => {
+  it('keeps the account the detail route joins beside the item', () => {
+    const listing = mapBackendListingToListing(listingRow({
+      seller: {
+        id: 'seller_1',
+        username: 'vintage_leeds',
+        avatar: 'https://cdn/leeds.jpg',
+        rating: 4.8,
+        reviewCount: 12,
+      },
+    }));
+    expect(listing.sellerId).toBe('seller_1');
+    expect(listing.seller?.username).toBe('vintage_leeds');
+    expect(listing.seller?.rating).toBe(4.8);
+    expect(listing.seller?.reviewCount).toBe(12);
+  });
+
+  it('normalises a malformed standing to null, never to a number the client invented', () => {
+    const listing = mapBackendListingToListing(listingRow({
+      seller: {
+        id: 'seller_1',
+        username: '   ',
+        rating: 'four point eight',
+        reviewCount: undefined,
+      },
+    }));
+    expect(listing.seller?.username).toBeNull();
+    expect(listing.seller?.rating).toBeNull();
+    expect(listing.seller?.reviewCount).toBeNull();
+  });
+
+  it('maps a row with no seller account to no counterparty at all', () => {
+    const listing = mapBackendListingToListing(listingRow({ seller: null }));
+    expect(listing.seller ?? null).toBeNull();
+  });
+});
+
+describe('sellerAwayFromError', () => {
+  it('unwraps the SELLER_AWAY payload a refused offer carries', () => {
+    const error = new ApiRequestError('Request failed (409)', 409, {
+      ok: false,
+      error: 'This seller is away — their listings are paused until they return',
+      code: 'SELLER_AWAY',
+      sellerAwayUntil: '2026-11-02T00:00:00.000Z',
+      awayMessage: 'On a road trip — back on 2 November',
+    });
+    expect(sellerAwayFromError(error)).toEqual({
+      awayUntil: '2026-11-02T00:00:00.000Z',
+      awayMessage: 'On a road trip — back on 2 November',
+    });
+  });
+
+  it('reports no message when the seller published a blank one', () => {
+    const error = new ApiRequestError('Request failed (409)', 409, {
+      code: 'SELLER_AWAY',
+      sellerAwayUntil: null,
+      awayMessage: '   ',
+    });
+    expect(sellerAwayFromError(error)).toEqual({ awayUntil: null, awayMessage: null });
+  });
+
+  it('ignores other statuses, codes and failures', () => {
+    expect(sellerAwayFromError(new Error('boom'))).toBeNull();
+    expect(sellerAwayFromError(new ApiRequestError('x', 422, { code: 'SELLER_AWAY' }))).toBeNull();
+    expect(sellerAwayFromError(new ApiRequestError('x', 409, { code: 'OFFER_BELOW_FLOOR' }))).toBeNull();
+    expect(sellerAwayFromError(new ApiRequestError('x', 500, { code: 'SELLER_AWAY' }))).toBeNull();
+  });
+});
+
+describe('describeSellerStanding', () => {
+  it('states the score and the count, because the count is what makes a score mean anything', () => {
+    const reading = describeSellerStanding({ rating: 4.6, reviewCount: 3400 });
+    expect(reading?.phrase).toBe('4.6 · 3.4K reviews');
+    expect(reading?.spoken).toMatch(/4\.6 out of 5/);
+    expect(reading?.spoken).toMatch(/3,?400 reviews/);
+  });
+
+  it('never invents the half a record does not carry', () => {
+    expect(describeSellerStanding({ rating: 4.8 })?.phrase).toBe('4.8 seller rating');
+    expect(describeSellerStanding({ reviewCount: 12 })?.phrase).toBe('12 reviews');
+  });
+
+  it('says nothing when the record says nothing', () => {
+    expect(describeSellerStanding(null)).toBeNull();
+    expect(describeSellerStanding({})).toBeNull();
+    // order_reviews.rating is CHECK (rating >= 1 AND rating <= 5): a zero average is not a
+    // low score, it is the absence of reviews. A "0.0" on a row would be a client-invented
+    // number, which §11 treats as the same class of lie as a fabricated success state.
+    expect(describeSellerStanding({ rating: 0, reviewCount: 0 })).toBeNull();
+    expect(describeSellerStanding({ rating: 5.4 })).toBeNull();
+    expect(describeSellerStanding({ rating: Number.NaN, reviewCount: -3 })).toBeNull();
+  });
+
+  it('one review reads as one review', () => {
+    const reading = describeSellerStanding({ rating: 5, reviewCount: 1 });
+    expect(reading?.phrase).toBe('5.0 · 1 review');
+    expect(reading?.spoken).toContain('1 review');
+  });
+
+  it('keeps a compact visible count an exact spoken one', () => {
+    const reading = describeSellerStanding({ rating: 4.8, reviewCount: 1234 });
+    expect(reading?.reviewText).toBe('1.2K reviews');
+    expect(reading?.spoken).toMatch(/1,?234 reviews/);
+  });
+});
+
+describe('counterparty copy', () => {
+  it('names the counterparty in the row that reaches them and in the review step', () => {
+    expect(translate('offers:make.counterparty.handle', { handle: 'vintage_leeds' }))
+      .toBe('@vintage_leeds');
+    expect(translate('offers:make.review.toSeller', { handle: 'vintage_leeds' }))
+      .toContain('@vintage_leeds');
+    expect(translate('offers:make.review.toSellerCounter', { handle: 'vintage_leeds' }))
+      .toContain('@vintage_leeds');
+    expect(translate('offers:make.a11y.messageSellerNamed', { handle: 'vintage_leeds' }))
+      .toContain('vintage_leeds');
+  });
+
+  it('labels the paused reroute as the reroute it is', () => {
+    const label = translate('offers:make.a11y.messageSellerPaused');
+    expect(label).not.toBe('offers:make.a11y.messageSellerPaused');
+    expect(label.toLowerCase()).toContain('paused');
   });
 });

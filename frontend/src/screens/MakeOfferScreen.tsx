@@ -19,6 +19,7 @@ import {
 import {
   useMakeOfferListing,
   useMakeOfferSubmission } from '../hooks/offers';
+import { useSellerTrust } from '../platform/product/useListingQueries';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MakeOffer'>;
@@ -41,6 +42,8 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
 
   const {
     listing,
+    sellerId,
+    seller,
     isLoading,
     offerPrice,
     setOfferPrice,
@@ -57,6 +60,29 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
     isCounterOffer,
     previousOffer });
 
+  // ── The counterparty ──
+  // An offer is an agreement with a named person, and this screen composes and submits one
+  // without ever resolving who. The listing row already carries the seller's identity — the
+  // detail route joins the account beside the item — and the app has one owner for a
+  // seller's standing on a trading surface, GET /sellers/:id behind useSellerTrust, which
+  // the item detail, the checkout dock, the auction page, the conversation info sheet and
+  // the asset detail all go through. This surface is the money surface that did not. It now
+  // reads the counterparty the same way, off the same cached query the buyer arrived with,
+  // and every fact it can show about that person comes from those two server records.
+  const { data: sellerTrust } = useSellerTrust(sellerId ?? undefined);
+  const counterpartyHandle = sellerTrust?.username ?? seller?.username ?? null;
+  const counterpartyStanding = sellerTrust
+    ? { rating: sellerTrust.rating ?? null, reviewCount: sellerTrust.reviewCount ?? null }
+    : null;
+  // Holiday mode is the counterparty's own stated pause, and the seller endpoint applies
+  // lib/sellerAway's effective-away definition to it: a declared return date that has
+  // already passed is not a pause. Nothing here infers absence from silence.
+  const counterpartyPauseFacts = sellerTrust?.holidayMode === true
+    ? {
+        awayUntil: sellerTrust.holidayModeUntil ?? null,
+        awayMessage: sellerTrust.awayMessage ?? null }
+    : null;
+
   const {
     errorMsg,
     setErrorMsg,
@@ -71,7 +97,9 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
     handleSendOffer,
     handleMessageSeller,
     offerFloorGbp,
-    isOfferBelowFloor } = useMakeOfferSubmission({
+    isOfferBelowFloor,
+    sellerPauseLine,
+    isOfferBlockedBySellerPause } = useMakeOfferSubmission({
     navigation,
     itemId,
     // Live fetched price wins over the (possibly stale) route param for
@@ -84,6 +112,7 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
     parentOfferId,
     routeConversationId,
     listing,
+    sellerPause: counterpartyPauseFacts,
     isMountedRef,
     numericOffer,
     numericOfferGbp,
@@ -112,6 +141,9 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           price={livePriceGbp}
           itemImageUri={itemImageUri}
           onMessageSeller={handleMessageSeller}
+          counterpartyHandle={counterpartyHandle}
+          counterpartyStanding={counterpartyStanding}
+          counterpartyPauseLine={sellerPauseLine}
         />
 
         <MakeOfferPriceSection
@@ -149,14 +181,22 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
               setErrorMsg('');
               handleReviewOffer();
             }}
+            // A send refused because the counterparty is away is refused again by the same
+            // request, so the recovery this block offers is the conversation.
+            alternativeAction={sellerPauseLine ? {
+              label: t('offers:make.action.messageSeller'),
+              onPress: handleMessageSeller,
+              accessibilityLabel: t('offers:make.a11y.messageSellerPaused'),
+            } : undefined}
           />
         )}
       </ScrollView>
 
       {/* ── Review overlay ──
             Full-screen confirmation step shown before the offer is
-            submitted. Displays the offer amount, listing, and seller
-            so the user can verify before committing. One dominant
+            submitted. Displays the offer amount, the listing, and the
+            seller the offer goes to, so the user can verify both sides of
+            the agreement before committing. One dominant
             action (Confirm), one cancel (Back). */}
       {showReview && (
         <MakeOfferReviewSheet
@@ -171,6 +211,10 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           expiryHours={expiryHours}
           errorMsg={errorMsg}
           isSubmitting={isSubmitting}
+          counterpartyHandle={counterpartyHandle}
+          counterpartyStanding={counterpartyStanding}
+          counterpartyPauseLine={sellerPauseLine}
+          onMessageSeller={handleMessageSeller}
           onDismiss={() => { if (!isSubmitting) setShowReview(false); }}
           onRetry={() => { setErrorMsg(''); void handleSendOffer(); }}
           onConfirm={handleSendOffer}
@@ -192,6 +236,7 @@ export default function MakeOfferScreen({ navigation, route }: Props) {
           title={title}
           isSubmitting={isSubmitting}
           isOfferBelowFloor={isOfferBelowFloor}
+          isSellerPaused={isOfferBlockedBySellerPause}
           onReview={handleReviewOffer}
           onMessageSeller={handleMessageSeller}
         />

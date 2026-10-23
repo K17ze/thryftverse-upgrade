@@ -2151,9 +2151,14 @@
         "platformCharge": "Buyer protection fee",
         "total": "Total"
       },
+      "counterparty": {
+        "handle": "@{{handle}}"
+      },
       "review": {
         "title": "Review your offer",
         "counterTitle": "Review your counter",
+        "toSeller": "Offer to @{{handle}}",
+        "toSellerCounter": "Counter to @{{handle}}",
         "offerAmount": "Your offer",
         "counterAmount": "Your counter",
         "previous": "Previous",
@@ -2207,6 +2212,8 @@
         "confirmOffer": "Confirm and send {{type}}",
         "retrySubmitting": "Retry sending the offer",
         "messageSeller": "Message the seller",
+        "messageSellerNamed": "Message {{handle}}",
+        "messageSellerPaused": "Message the seller — their listings are paused until they return",
         "opensChatSeller": "Opens a chat with the seller",
         "offerValidFor": "Offer valid for {{hours}} hours"
       },

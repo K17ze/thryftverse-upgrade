@@ -28,12 +28,15 @@ const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.met
 
 const en = JSON.parse(read('../i18n/locales/en.json'));
 
-// The three surfaces a buyer actually reads. These are the files this change moved onto the shared group, so
-// the assertions below hold from the commit that made them.
+// The surfaces a buyer actually reads, and the one hook that composes a buyer-facing notice
+// for a surface (the make-offer composer states the counterparty's pause beside their name).
+// These are the files this change moved onto the shared group, so the assertions below hold
+// from the commit that made them.
 const BUYER_SURFACES = [
   { file: '../components/userprofile/UserProfileHeader.tsx', label: 'the public seller profile banner' },
   { file: '../components/commerce/detail/CommerceActionDock.tsx', label: 'the item-detail purchase dock' },
   { file: '../components/commerce/detail/CommerceTrustDossier.tsx', label: 'the trust dossier row' },
+  { file: '../hooks/offers/useMakeOfferSubmission.ts', label: 'the make-offer composer' },
 ];
 
 const SURFACES = BUYER_SURFACES;
@@ -106,8 +109,9 @@ describe('away-mode copy ownership', () => {
       .filter(([key]) => !resolves(key))
       .map(([key, where]) => `${key} asked for by ${[...new Set(where)].join(', ')}`);
     expect(unresolvable).toEqual([]);
-    // A guard with nothing in it is not yet a guard: these files really do ask. The eight calls below are the
-    // three buyer surfaces' own lookups, which this change put there.
+    // A guard with nothing in it is not yet a guard: these files really do ask. These are the
+    // buyer surfaces' own lookups plus the make-offer composer's, which is where this change
+    // put them.
     expect(asked.size).toBeGreaterThanOrEqual(8);
   });
 

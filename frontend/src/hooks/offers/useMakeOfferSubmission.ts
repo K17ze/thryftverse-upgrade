@@ -10,6 +10,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../platform/server/queryKeys';
 import { RootStackParamList } from '../../navigation/types';
+import type { ListingApiItem } from '../../services/listingsApi';
 import { useFormattedPrice } from '../useFormattedPrice';
 import { useConnectivity } from '../useConnectivity';
 import { useCurrencyContext } from '../../context/CurrencyContext';
@@ -17,13 +18,16 @@ import { useToast } from '../../context/ToastContext';
 import {
   convertGbpToDisplayAmount,
   sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
+import { formatShortDate } from '../../utils/dateFormat';
 import {
   counterListingOfferOnApi,
   createListingOfferOnApi,
   fetchOfferQuote,
   lookupOfferByIdempotencyKey,
   offerBelowFloorFromError,
-  type ListingOffer } from '../../services/listingOffersApi';
+  sellerAwayFromError,
+  type ListingOffer,
+  type SellerPauseFacts } from '../../services/listingOffersApi';
 import { haptics } from '../../utils/haptics';
 import { createStableId } from '../../utils/createStableId';
 import { useUnknownOutcomeReconciliation } from '../useUnknownOutcomeReconciliation';
@@ -43,7 +47,16 @@ export interface UseMakeOfferSubmissionParams {
   counterRound: number;
   parentOfferId: string | undefined;
   routeConversationId: string | undefined;
-  listing: any;
+  /** The fetched listing detail — the source of the offer floor seed and of the
+   *  counterparty id the create/counter call and the conversation resolution both need. */
+  listing: ListingApiItem | null;
+  /** The pause the counterparty's own record states (GET /sellers/:id — holidayMode,
+   *  holidayModeUntil, awayMessage), or null when nothing says they are away. Applied to a
+   *  new offer only, the same boundary `isOfferBelowFloor` uses: opening an offer asks the
+   *  listing's seller to answer, and an away seller cannot. A buyer's counter is left to the
+   *  server's own answer, which refuses a buyer-authored counter against an away seller and
+   *  allows one authored by that seller (listingOffers.ts:777-793). */
+  sellerPause: SellerPauseFacts | null;
   isMountedRef: MutableRefObject<boolean>;
   numericOffer: number;
   numericOfferGbp: number;
@@ -68,6 +81,22 @@ export interface MakeOfferSubmissionResult {
   /** True when the entered amount is under the floor — the composer shows
    *  the floor + Message seller path instead of a doomed submit. */
   isOfferBelowFloor: boolean;
+  /** What the app can state, from a server record, about the party who would have to
+   *  answer this offer being away: their published return instant and their own away
+   *  message when they wrote one. Null when nothing says they are away. It comes from
+   *  the counterparty's own record for a new offer, and from the server's own 409
+   *  SELLER_AWAY answer after a refused submit on either path. The offer surface renders
+   *  it beside the counterparty's name; nothing here is inferred from silence. */
+  sellerPauseStated: SellerPauseFacts | null;
+  /** The same fact as the sentence the app uses for a paused seller everywhere else — the
+   *  seller's own published message when they wrote one, otherwise the shared away copy
+   *  with their published return date. Null when no record says they are away. */
+  sellerPauseLine: string | null;
+  /** True when submitting here would only be refused: a new offer toward a recorded-paused
+   *  seller. Mirrors isOfferBelowFloor's boundary — a buyer-authored counter against an
+   *  away seller is also refused server-side, but only the server can tell whether the
+   *  counter's author is the away seller themselves, which it allows. */
+  isOfferBlockedBySellerPause: boolean;
 }
 
 /**
@@ -88,6 +117,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     parentOfferId,
     routeConversationId,
     listing,
+    sellerPause,
     isMountedRef,
     numericOffer,
     numericOfferGbp,
@@ -112,6 +142,10 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   // offer-quote read while the buyer types; the listing payload's
   // offerFloorGbp is the seed. The floor itself is server-owned.
   const [quotedFloorGbp, setQuotedFloorGbp] = useState<number | null>(null);
+  // The server's own answer, kept after a refused submit: what it said about the party
+  // who would have to answer being away. Held in state because the refusal is an event,
+  // and the composer must keep stating it rather than let it scroll away as a toast.
+  const [refusedPause, setRefusedPause] = useState<SellerPauseFacts | null>(null);
 
   // Advisory price-quote check — debounced on the entered GBP amount.
   // The floor governs OPENING offers only: counter rounds negotiate
@@ -145,6 +179,34 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
   const isOfferBelowFloor =
     !isCounterOffer && offerFloorGbp != null && numericOfferGbp > 0 && numericOfferGbp < offerFloorGbp;
 
+  // What may be said about the counterparty being away, and where it came from.
+  // A new offer asks the listing's seller to answer, so their recorded pause
+  // (GET /sellers/:id → holidayMode, from lib/sellerAway's effective-away definition)
+  // blocks it before it is written. A counter is left to the server's own answer:
+  // POST /offers/:id/counter refuses a buyer-authored counter against an away seller and
+  // allows one authored by that seller (listingOffers.ts:777-793), and this screen cannot
+  // tell which of the two it is. Either way, what the app states is what a server said.
+  const statedPause = isCounterOffer ? null : sellerPause;
+  const sellerPauseStated = statedPause ?? refusedPause;
+  const isOfferBlockedBySellerPause = !isCounterOffer && sellerPauseStated != null;
+
+  /** The pause in the buyer's language, in the app's one wording for it. A seller's own
+   *  published message wins over generated copy — the same precedence the item detail's
+   *  trust dossier uses (components/commerce/detail/CommerceTrustDossier.tsx:57-67) — and a
+   *  published return date is the only reason a date appears. */
+  const describeSellerPause = useCallback((pause: SellerPauseFacts): string => {
+    if (pause.awayMessage) return pause.awayMessage;
+    if (pause.awayUntil) {
+      return t('common:awayMode.dossierPausedWithDate', { date: formatShortDate(pause.awayUntil) });
+    }
+    return t('common:awayMode.dossierPausedNoDate');
+  }, [t]);
+
+  // One composition of the pause sentence for the whole surface: the row that names the
+  // counterparty and the block that reports a refused send say the same thing in the same
+  // words, because they are the same fact from the same record.
+  const sellerPauseLine = sellerPauseStated ? describeSellerPause(sellerPauseStated) : null;
+
   const handleOfferChange = (value: string) => {
     setOfferPrice(sanitizeDecimalInput(value));
     if (errorMsg) setErrorMsg('');
@@ -175,6 +237,9 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     // shows the honest floor + Message seller CTA instead of advancing to
     // a doomed review step.
     if (isOfferBelowFloor) return;
+    // The same shape for a recorded pause: the submit would be a 409 SELLER_AWAY, and the
+    // composer already names the counterparty as away beside their name.
+    if (isOfferBlockedBySellerPause) return;
     const validationError = validateOffer();
     if (validationError) {
       setErrorMsg(validationError);
@@ -183,7 +248,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     haptics.tap();
     setErrorMsg('');
     setShowReview(true);
-  }, [isOfferBelowFloor, validateOffer, haptics]);
+  }, [isOfferBelowFloor, isOfferBlockedBySellerPause, validateOffer, haptics]);
 
   // Resolve a real DM conversation via the backend before navigating to Chat.
   // Replaces fabricated IDs like `offer_${sellerId}_${itemId}`.
@@ -268,6 +333,10 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
             originalPriceGbp: price,
             source: 'initial' } });
 
+      // The offer went through: whatever the last attempt reported about the counterparty
+      // being away is no longer what this composer should be stating.
+      setRefusedPause(null);
+
       // The listing's active-offer count changed — mark its cached detail
       // stale so the item-detail social-proof line and manage-listing
       // metrics refetch rather than serving the pre-offer count.
@@ -280,7 +349,9 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
         : t('offers:make.chat.offerText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title, hours: expiryHours });
 
       await resolveAndOpenOfferConversation(
-        listing.sellerId,
+        // The offer record the server just returned names both parties, so the conversation
+        // is resolved against the parties this negotiation actually has.
+        offer.sellerId,
         offerText,
         {
           offerId: offer.id,
@@ -313,6 +384,21 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
         );
         return;
       }
+      // The counterparty is away, and the server said so with the reason attached: the
+      // published return instant and the message the seller left in their place. Adopt
+      // what it said rather than describe the failure generically — "Couldn't send your
+      // offer. Try again." invites a retry of something that will be refused again, and
+      // §11 forbids a failure with no recovery. Like a refused floor, this is a
+      // deterministic rejection: the idempotency key is regenerated so an edited retry
+      // cannot meet IDEMPOTENCY_PAYLOAD_MISMATCH.
+      const refusedPauseResult = sellerAwayFromError(err);
+      if (refusedPauseResult) {
+        setRefusedPause(refusedPauseResult);
+        idempotencyKeyRef.current = null;
+        setShowReview(false);
+        setErrorMsg(describeSellerPause(refusedPauseResult));
+        return;
+      }
       const isNetworkError = isOffline || (err instanceof Error && /network|fetch|timeout/i.test(err.message));
 
       if (isNetworkError && idempotencyKeyRef.current) {
@@ -330,7 +416,7 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
               ? t('offers:make.chat.counterOfferText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), previousAmount: formatFromFiat(previousOffer ?? 0, 'GBP'), hours: expiryHours })
               : t('offers:make.chat.offerText', { amount: formatFromFiat(numericOfferGbp, 'GBP'), title, hours: expiryHours });
             await resolveAndOpenOfferConversation(
-              listing.sellerId,
+              offer.sellerId,
               offerText,
               {
                 offerId: offer.id,
@@ -402,5 +488,8 @@ export function useMakeOfferSubmission(params: UseMakeOfferSubmissionParams): Ma
     handleSendOffer,
     handleMessageSeller,
     offerFloorGbp,
-    isOfferBelowFloor };
+    isOfferBelowFloor,
+    sellerPauseStated,
+    sellerPauseLine,
+    isOfferBlockedBySellerPause };
 }

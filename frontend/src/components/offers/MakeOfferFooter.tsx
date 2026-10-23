@@ -19,6 +19,11 @@ export interface MakeOfferFooterProps {
    *  from "Review offer" to "Message seller" so the primary action is a
    *  viable path, never a doomed submit. */
   isOfferBelowFloor: boolean;
+  /** The counterparty's own record says they are away, so a new offer would be refused
+   *  with 409 SELLER_AWAY. Same treatment as the floor: the primary action becomes the
+   *  path that is actually open, and the composer never offers a submit that can only be
+   *  rejected (§11 — no failure without a recovery, and no doomed CTA). */
+  isSellerPaused: boolean;
   onReview: () => void;
   onMessageSeller: () => void;
 }
@@ -36,12 +41,18 @@ export function MakeOfferFooter({
   title,
   isSubmitting,
   isOfferBelowFloor,
+  isSellerPaused,
   onReview,
   onMessageSeller,
 }: MakeOfferFooterProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
+  // The reroute is the same action for two different reasons, and a screen reader is told
+  // which reason it is being rerouted for.
+  const rerouteLabel = isSellerPaused
+    ? t('offers:make.a11y.messageSellerPaused')
+    : t('offers:make.floor.a11yMessageSeller');
 
   return (
     <View style={[styles.footer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
@@ -52,10 +63,12 @@ export function MakeOfferFooter({
             {t('offers:make.footer.loading')}
           </Text>
         </View>
-      ) : isOfferBelowFloor ? (
-        /* Below the seller's floor the offer cannot be sent — the primary
-           action becomes the messaging reroute the server signals via
-           OFFER_BELOW_FLOOR / offer-quote. */
+      ) : isOfferBelowFloor || isSellerPaused ? (
+        /* The offer cannot be sent as written — it is below the seller's floor, or the
+           seller's own record says they are away and a new offer needs them to answer it.
+           In both cases the primary action becomes the path that is genuinely open: the
+           messaging reroute the server signals through OFFER_BELOW_FLOOR / offer-quote, or
+           through the 409 SELLER_AWAY pause that GET /sellers/:id already states. */
         <AppButton
           style={styles.sendBtn}
           title={t('offers:make.action.messageSeller')}
@@ -63,7 +76,7 @@ export function MakeOfferFooter({
           variant="primary"
           size="lg"
           onPress={onMessageSeller}
-          accessibilityLabel={t('offers:make.floor.a11yMessageSeller')}
+          accessibilityLabel={rerouteLabel}
           accessibilityHint={t('offers:make.a11y.opensChatSeller')}
         />
       ) : (

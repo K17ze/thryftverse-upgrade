@@ -195,6 +195,42 @@ export function offerBelowFloorFromError(
   };
 }
 
+/**
+ * Extracts the SELLER_AWAY payload from a rejected offer submit.
+ *
+ * Holiday mode is a hard pause: POST /listings/:id/offers and POST /offers/:id/counter both
+ * answer 409 with `code: 'SELLER_AWAY'` when the party who would have to answer the offer is
+ * away, and both carry the seller's published return instant and their own away message
+ * alongside it (backend/api/src/routes/listingOffers.ts:457-467 and :781-793).
+ * `lib/sellerAway.ts` owns the effective-away definition, so a declared return date that has
+ * already passed ends the pause at read time and never reaches here.
+ *
+ * Before this, the only thing the offer composer could say about a refusal it understood was
+ * its generic "Couldn't send your offer. Try again." — an invitation to retry something that
+ * will be refused again, with no reason given. Returns null for any other failure.
+ */
+/** What any source in this app knows about a party being away: the published return
+ *  instant if there is one, and the away message the party wrote if they wrote one. Both are
+ *  server-stated (GET /sellers/:id and the 409 SELLER_AWAY body); nothing here is inferred. */
+export interface SellerPauseFacts {
+  awayUntil: string | null;
+  awayMessage: string | null;
+}
+
+export function sellerAwayFromError(
+  error: unknown,
+): SellerPauseFacts | null {
+  if (!(error instanceof ApiRequestError) || error.status !== 409) return null;
+  const details = error.details;
+  if (!isRecord(details) || details.code !== 'SELLER_AWAY') return null;
+  return {
+    awayUntil: typeof details.sellerAwayUntil === 'string' ? details.sellerAwayUntil : null,
+    awayMessage: typeof details.awayMessage === 'string' && details.awayMessage.trim()
+      ? details.awayMessage.trim()
+      : null,
+  };
+}
+
 export async function fetchListingOffersFromApi(
   listingId: string,
   options?: { status?: ListingOfferStatus; limit?: number }

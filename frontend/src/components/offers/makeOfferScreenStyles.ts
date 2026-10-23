@@ -50,6 +50,22 @@ export const makeOfferScreenStyles = StyleSheet.create({
     fontSize: TypographyV2.bodyStrong.size,
     lineHeight: TypographyV2.bodyStrong.lineHeight,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
+  // ── Counterparty named beside the action ──
+  // Same row, same 44pt target, same type scale as the item row above it: the handle at
+  // bodyStrong (the weight the action label already had) and what the record says about
+  // them at meta (the weight the listed-price line already has). No new primitive, no
+  // second row — the person is stated inside the action that reaches them.
+  counterpartyInfo: {
+    flex: 1,
+    gap: Space.xs },
+  counterpartyName: {
+    fontSize: TypographyV2.bodyStrong.size,
+    lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily },
+  counterpartyDetail: {
+    fontSize: TypographyV2.meta.size,
+    lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily },
   // ── Price input section ──
   priceSection: {
     paddingTop: Space.lg,

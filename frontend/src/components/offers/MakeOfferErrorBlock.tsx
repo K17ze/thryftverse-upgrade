@@ -9,13 +9,26 @@ import { makeOfferScreenStyles as styles } from './makeOfferScreenStyles';
 export interface MakeOfferErrorBlockProps {
   message: string;
   onRetry: () => void;
+  /** For a failure whose next step is not trying again. An offer refused because the
+   *  counterparty is away is refused again by the same request, so a Retry button here is
+   *  a dead control: the block offers the step that is actually open instead (§11). */
+  alternativeAction?: {
+    label: string;
+    onPress: () => void;
+    accessibilityLabel: string;
+  };
 }
 
-/** Inline error + retry row for MakeOfferScreen — shared between the
- *  compose phase and the review sheet. */
-export function MakeOfferErrorBlock({ message, onRetry }: MakeOfferErrorBlockProps) {
+/** Inline error + recovery row for MakeOfferScreen — shared between the
+ *  compose phase and the review sheet. The recovery is whatever the failure
+ *  actually allows: a retry for a failure that may have been a network, or the
+ *  alternative the server's own refusal points at. */
+export function MakeOfferErrorBlock({ message, onRetry, alternativeAction }: MakeOfferErrorBlockProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
+  const retry = !alternativeAction;
+  const icon = retry ? 'refresh-outline' : 'chatbubble-ellipses-outline';
+  const actionColor = retry ? colors.dangerText : colors.textSecondary;
 
   return (
     <View style={styles.errorBlock}>
@@ -25,17 +38,17 @@ export function MakeOfferErrorBlock({ message, onRetry }: MakeOfferErrorBlockPro
       <Pressable
         style={({ pressed }) => [
           styles.retryBtn,
-          { borderColor: colors.danger },
+          { borderColor: retry ? colors.danger : colors.border },
           pressed && { opacity: 0.7 },
         ]}
-        onPress={onRetry}
+        onPress={alternativeAction ? alternativeAction.onPress : onRetry}
         hitSlop={HitSlop.around(16)}
         accessibilityRole="button"
-        accessibilityLabel={t('offers:make.a11y.retrySubmitting')}
+        accessibilityLabel={alternativeAction ? alternativeAction.accessibilityLabel : t('offers:make.a11y.retrySubmitting')}
       >
-        <AppIcon name="refresh-outline" size="sm" color="dangerText" accessible={false} />
-        <Text style={[styles.retryBtnText, { color: colors.dangerText }]}>
-          {t('offers:make.action.retry')}
+        <AppIcon name={icon} size="sm" color={retry ? 'dangerText' : 'textSecondary'} accessible={false} />
+        <Text style={[styles.retryBtnText, { color: actionColor }]}>
+          {alternativeAction ? alternativeAction.label : t('offers:make.action.retry')}
         </Text>
       </Pressable>
     </View>
