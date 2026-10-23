@@ -1766,20 +1766,13 @@ export function useConversationMessages({
         conversationId,
         outgoing.text ?? '',
         {
+          // The reference is all this client is entitled to assert. The card the
+          // other person sees is built from the listing row and the seller's
+          // review aggregate (lib/listingChatCardFacts.ts); this device's copy
+          // above is display data for the sender's own screen until the server's
+          // message comes back through chat.message.created.
           listingShare: {
             listingId: listing.id,
-            title: listing.title,
-            price: listing.price,
-            originalPrice: listing.originalPrice ?? undefined,
-            image: image ?? undefined,
-            brand: listing.brand ?? undefined,
-            size: listing.size ?? undefined,
-            condition: listing.condition ?? undefined,
-            sellerId: listing.sellerId ?? undefined,
-            sellerUsername: listing.sellerUsername ?? undefined,
-            sellerRating: listing.sellerRating ?? undefined,
-            sellerReviewCount: listing.sellerReviewCount ?? undefined,
-            isSold: listing.isSold === true,
           },
         },
         clientMessageId,

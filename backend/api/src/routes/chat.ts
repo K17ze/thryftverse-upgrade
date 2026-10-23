@@ -20,6 +20,12 @@ import { checkFraudNonBlocking } from '../lib/fraudDetection.js';
 import { evaluateRisk, recordExecution } from '../lib/riskDecision.js';
 import { scanMessageForScamPatterns } from '../lib/messageScamScanner.js';
 import { recordConsumerReport } from '../lib/safetyCaseService.js';
+import {
+  listingShareNeedsFacts,
+  readListingShareReference,
+  resolveListingShareFacts,
+  type ListingShareFacts,
+} from '../lib/listingChatCardFacts.js';
 
 // ── Local types ──
 
@@ -870,12 +876,42 @@ async function serializeChatMessageRows(
     }
   }
 
+  // Shared-listing cards written before the server owned their facts carry the
+  // sender's copy of the item and its seller. Resolve the trading facts for those
+  // rows in one batch — the same treatment the poster backfill above gets — so a
+  // card in an older conversation states what the item and the seller are now,
+  // rather than what one app once chose to write about them.
+  const legacyListingIds = rows
+    .map((r) => {
+      const share = (r.metadata ?? {}).listingShare;
+      return listingShareNeedsFacts(share) ? readListingShareReference(share) : null;
+    })
+    .filter((reference): reference is { listingId: string } => reference !== null)
+    .map((reference) => reference.listingId);
+  const listingFacts = new Map<string, ListingShareFacts>();
+  if (legacyListingIds.length > 0) {
+    try {
+      for (const [listingId, facts] of await resolveListingShareFacts(db, legacyListingIds)) {
+        listingFacts.set(listingId, facts);
+      }
+    } catch {
+      // listing_images or the review lifecycle tables may be absent on older
+      // schemas. The card keeps the copy both people were shown instead of
+      // vanishing from a conversation it is part of.
+    }
+  }
+
   return rows.map((row) => {
     const readBy = readByMessage.get(row.id) ?? [];
     const metadata = { ...(row.metadata ?? {}) } as Record<string, unknown>;
     const resolvedPoster = posterByMessage.get(row.id);
     if (resolvedPoster && typeof metadata.posterUri !== 'string') {
       metadata.posterUri = resolvedPoster;
+    }
+    if (listingShareNeedsFacts(metadata.listingShare)) {
+      const reference = readListingShareReference(metadata.listingShare);
+      const facts = reference ? listingFacts.get(reference.listingId) : undefined;
+      if (facts) metadata.listingShare = { ...(metadata.listingShare as Record<string, unknown>), ...facts };
     }
     const baseReturn: Record<string, unknown> = {
       id: row.id,
@@ -2641,8 +2677,13 @@ app.post('/chat/conversations/:conversationId/messages', {
   // `mediaType`, `posterUri`, `documentUri`, `voiceMessage` are bound below
   // from the verified media asset — a client-supplied `mediaUri` on a text
   // message would poison the shared-media tab with an arbitrary URL.
+  // `listingShare` joins that list for the same reason: a title, a price and a
+  // star rating written by the sending app are not evidence about a real item,
+  // and both people in the conversation read the card as such. Only the listing
+  // id is taken from the client; the card's facts are looked up, the way the
+  // order and offer card emitters look theirs up.
   const CLIENT_METADATA_DENYLIST = new Set([
-    'commerceState', 'offerPayload', 'offerCard', 'commerceCard',
+    'commerceState', 'offerPayload', 'offerCard', 'commerceCard', 'listingShare',
     'event', 'scamWarning', 'scamPatterns', 'moderationState',
     'mediaUri', 'mediaType', 'posterUri', 'documentUri', 'voiceMessage',
   ]);
@@ -2650,8 +2691,27 @@ app.post('/chat/conversations/:conversationId/messages', {
   for (const [key, value] of Object.entries(payload.metadata ?? {})) {
     if (!CLIENT_METADATA_DENYLIST.has(key)) clientMetadata[key] = value;
   }
+  const sharedListing = readListingShareReference(payload.metadata?.listingShare);
+  let listingShareMetadata: Record<string, unknown> | null = null;
+  if (sharedListing) {
+    try {
+      const facts = await resolveListingShareFacts(db, [sharedListing.listingId]);
+      const resolved = facts.get(sharedListing.listingId);
+      // No row means there is no such listing to describe: the message stays a
+      // plain message rather than a card asserting an item the ledger has never
+      // heard of.
+      if (resolved) listingShareMetadata = { ...resolved };
+    } catch {
+      // Same rule the read path follows: when the facts cannot be read at all
+      // (an older schema without listing_images or the review lifecycle tables),
+      // keep what the sender shared instead of erasing a card from a real
+      // conversation. The copy stays unverified and is re-resolved on read.
+      listingShareMetadata = { ...(payload.metadata?.listingShare as Record<string, unknown>) };
+    }
+  }
   const mergedMetadata: Record<string, unknown> = {
     ...clientMetadata,
+    ...(listingShareMetadata ? { listingShare: listingShareMetadata } : {}),
     ...(isMediaMessage
       ? { mediaUri: payload.mediaUri, mediaType: payload.type }
       : {}),

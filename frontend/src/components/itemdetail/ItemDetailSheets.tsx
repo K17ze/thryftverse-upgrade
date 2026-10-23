@@ -129,17 +129,6 @@ export function ItemDetailSheets({
       await sendListingShareMessage(conversationId, {
         id: item.id,
         title: item.title ?? displayTitle,
-        price: item.price ?? 0,
-        originalPrice: item.originalPrice ?? null,
-        image: item.images?.[0] ?? null,
-        brand: item.brand ?? null,
-        size: item.size ?? null,
-        condition: item.condition ?? null,
-        sellerId: item.sellerId ?? null,
-        sellerUsername: item.seller?.username ?? null,
-        sellerRating: item.seller?.rating ?? null,
-        sellerReviewCount: item.seller?.reviewCount ?? null,
-        isSold: item.isSold === true,
       }, currentUserId);
       show('Sent to chat', 'success');
     } catch {

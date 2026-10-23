@@ -1,5 +1,6 @@
 /**
- * Chat media poster contract — the 3-URL video artifact rule applied to chat.
+ * Chat message metadata is written by the server — media posters and shared
+ * listings.
  *
  * Registers the real `registerChatRoutes` module against a minimal Fastify
  * app with a fake `pg.Pool`, exercising the actual route logic:
@@ -17,6 +18,13 @@
  *  - voice messages reject non-audio assets;
  *  - legacy video messages without `posterUri` are backfilled via
  *    chat_message_attachments → media_assets on both read paths.
+ *
+ * The second contract is the same rule applied to the shared-listing card
+ * (lib/listingChatCardFacts.ts):
+ *  - a send that names a listing stores the title, price, sold state, cover and
+ *    seller standing the database holds, not the values the sending app claimed;
+ *  - a card stored before that contract existed is resolved on read, in one
+ *    batch, exactly as a missing poster is.
  */
 
 import assert from "node:assert/strict";
@@ -35,6 +43,30 @@ const VIDEO_URI = "https://cdn.test/media/asset-video-1/master.m3u8";
 const POSTER_URL = "https://cdn.test/media/asset-video-1/poster.jpg";
 const AUDIO_URI = "https://cdn.test/media/asset-video-1/audio.m4a";
 
+const LISTING_ID = "listing-1";
+const SELLER_NAME = "vintage_leeds";
+/**
+ * What the listings table actually holds for the item the test shares: £42.00,
+ * sold, cover on a video poster, 12 published reviews averaging 4.6. The send in
+ * test 7 claims a different title, price, sold state and standing; the point of
+ * the test is that the claimed values are not what gets stored.
+ */
+const LISTING_ROW = {
+  id: LISTING_ID,
+  title: "Carhartt WIP Chase Collar Chore Jacket",
+  price_gbp: "42.00",
+  original_price_gbp: "180.00",
+  brand: "Carhartt WIP",
+  size: "M",
+  condition: "Used — Excellent",
+  status: "sold",
+  seller_id: OTHER,
+  seller_username: SELLER_NAME,
+  cover_image: "https://cdn.test/listing-1/cover.jpg",
+  avg_rating: "4.60",
+  review_count: "12",
+};
+
 interface FakeAsset {
   id: string;
   owner_id: string;
@@ -51,12 +83,15 @@ interface FakeDbOptions {
   attachmentPosters?: Map<string, string>;
   /** Live attachments visible to a user: `${messageId}|${assetId}|${userId}`. */
   forwardableAttachments?: Set<string>;
+  /** Listings keyed by id — drives the shared-listing card fact lookup. */
+  listings?: Map<string, Record<string, unknown>>;
 }
 
 function fakeDb(options: FakeDbOptions = {}) {
   const calls: Array<{ text: string; params?: unknown[] }> = [];
   const assets = options.assets ?? new Map<string, FakeAsset>();
   const attachmentPosters = options.attachmentPosters ?? new Map<string, string>();
+  const listings = options.listings ?? new Map<string, Record<string, unknown>>();
   const members = new Set([ME, OTHER]);
   const messages = new Map<string, Record<string, unknown>>();
 
@@ -148,6 +183,15 @@ function fakeDb(options: FakeDbOptions = {}) {
           .filter((id) => attachmentPosters.has(id))
           .map((id) => ({ message_id: id, poster_url: attachmentPosters.get(id)! }));
         return ok(rows);
+      }
+
+      // ── Shared-listing card facts (lib/listingChatCardFacts) ──
+      if (/FROM listings l\s+LEFT JOIN users u/i.test(text)) {
+        const ids = (params?.[0] as string[]) ?? [];
+        const resolved = ids
+          .map((id) => listings.get(id))
+          .filter((row): row is Record<string, unknown> => Boolean(row));
+        return ok(resolved);
       }
 
       return ok([]);
@@ -489,6 +533,172 @@ test("GET .../media returns posterUri for video items via attachment backfill", 
     assert.ok(item, "expected the video message in shared media");
     assert.equal(item!.mediaType, "video");
     assert.equal(item!.posterUri, POSTER_URL);
+  } finally {
+    await app.close();
+  }
+});
+
+// ── 7. Shared-listing send: the card's facts are read, not claimed ──
+
+test("POST messages with a listingShare stores the listing's own facts, not the sender's", async () => {
+  const { app, db } = await buildApp({ listings: new Map([[LISTING_ID, LISTING_ROW]]) });
+  try {
+    const res = await app.inject({
+      method: "POST",
+      url: `/chat/conversations/${CONV}/messages`,
+      headers: { ...auth, "content-type": "application/json" },
+      payload: {
+        text: "Shared a listing: a title the sender typed",
+        metadata: {
+          listingShare: {
+            listingId: LISTING_ID,
+            title: "A title the sender typed",
+            price: 1,
+            originalPrice: 9999,
+            image: "https://cdn.test/sender-claim.jpg",
+            brand: "A brand that is not on this item",
+            size: "XL",
+            condition: "New with tags",
+            sellerUsername: "someone_else",
+            sellerRating: 5.0,
+            sellerReviewCount: 1,
+            isSold: false,
+          },
+        },
+      },
+    });
+    assert.notEqual(res.statusCode, 401, res.body);
+    assert.notEqual(res.statusCode, 403, res.body);
+
+    const factsCall = db.calls.findIndex((c) => /FROM listings l\s+LEFT JOIN users u/i.test(c.text));
+    const insertIndex = db.calls.findIndex((c) => /INSERT INTO chat_messages\b/i.test(c.text));
+    assert.ok(insertIndex >= 0, "expected chat_messages INSERT");
+    // Same rule as the video asset lookup: the facts are resolved before the row
+    // is written, so no message is stored describing an item nobody checked.
+    assert.ok(factsCall >= 0 && factsCall < insertIndex, "facts resolved before the INSERT");
+    assert.deepEqual(db.calls[factsCall]!.params?.[0], [LISTING_ID]);
+
+    const insert = db.calls[insertIndex]!;
+    const stored = JSON.parse(String(insert.params?.[6])) as {
+      listingShare?: Record<string, unknown>;
+    };
+    const share = stored.listingShare;
+    assert.ok(share, "expected the server to author the shared-listing card");
+    assert.equal(share!.listingId, LISTING_ID);
+    assert.equal(share!.title, LISTING_ROW.title);
+    assert.equal(share!.price, 4200);
+    assert.equal(share!.originalPrice, 18000);
+    assert.equal(share!.image, LISTING_ROW.cover_image);
+    assert.equal(share!.brand, LISTING_ROW.brand);
+    assert.equal(share!.size, LISTING_ROW.size);
+    assert.equal(share!.condition, LISTING_ROW.condition);
+    assert.equal(share!.sellerId, OTHER);
+    assert.equal(share!.sellerUsername, SELLER_NAME);
+    assert.equal(share!.sellerRating, 4.6);
+    assert.equal(share!.sellerReviewCount, 12);
+    assert.equal(share!.isSold, true);
+    // Replaced, not merged: a card carries one version of this item, and it is
+    // the one the listings table holds.
+    assert.notEqual(share!.title, "A title the sender typed");
+    assert.notEqual(share!.sellerRating, 5.0);
+    assert.notEqual(share!.sellerReviewCount, 1);
+  } finally {
+    await app.close();
+  }
+});
+
+test("POST messages with an unknown listingId stores no card rather than an unverifiable one", async () => {
+  const { app, db } = await buildApp({ listings: new Map([[LISTING_ID, LISTING_ROW]]) });
+  try {
+    const res = await app.inject({
+      method: "POST",
+      url: `/chat/conversations/${CONV}/messages`,
+      headers: { ...auth, "content-type": "application/json" },
+      payload: {
+        text: "Look at this one",
+        metadata: { listingShare: { listingId: "listing-never-listed" } },
+      },
+    });
+    assert.notEqual(res.statusCode, 401, res.body);
+    const insert = db.calls.find((c) => /INSERT INTO chat_messages\b/i.test(c.text));
+    assert.ok(insert, "expected chat_messages INSERT");
+    const stored = JSON.parse(String(insert!.params?.[6])) as Record<string, unknown>;
+    assert.equal(stored.listingShare, undefined);
+    // The message itself survives: what the sender said is their own, and needs
+    // no listing to be true.
+    assert.equal(stored.text ?? insert!.params?.[3], "Look at this one");
+  } finally {
+    await app.close();
+  }
+});
+
+// ── 8. Legacy listing cards are resolved on read, in one batch ──
+
+test("GET messages resolves listing cards stored before the server owned their facts", async () => {
+  const { app, db } = await buildApp({ listings: new Map([[LISTING_ID, LISTING_ROW]]) });
+  const seed = (id: string, listingShare: Record<string, unknown>) => {
+    db.messages.set(id, {
+      id,
+      conversation_id: CONV,
+      sender_type: "user",
+      sender_user_id: OTHER,
+      sender_bot_id: null,
+      body: "Shared a listing",
+      body_ciphertext: null,
+      key_version: null,
+      metadata: { listingShare },
+      created_at: "2026-01-03T00:00:00.000Z",
+      client_message_id: null,
+      reply_to_message_id: null,
+      deleted_for_everyone_at: null,
+      edit_version: 0,
+      edited_at: null,
+    });
+  };
+  try {
+    seed("msg-share-legacy", {
+      listingId: LISTING_ID,
+      title: "A title one client wrote",
+      price: 1,
+      sellerRating: 5.0,
+      sellerReviewCount: 1,
+    });
+    seed("msg-share-owned", {
+      listingId: LISTING_ID,
+      title: LISTING_ROW.title,
+      price: 4200,
+      sellerId: OTHER,
+      sellerUsername: SELLER_NAME,
+      sellerRating: 4.6,
+      sellerReviewCount: 12,
+      isSold: true,
+    });
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/chat/conversations/${CONV}/messages`,
+      headers: auth,
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const body = res.json() as {
+      ok: boolean;
+      items: Array<{ id: string; metadata?: Record<string, unknown> }>;
+    };
+    const legacy = body.items.find((i) => i.id === "msg-share-legacy");
+    assert.ok(legacy, "expected the legacy shared card in the list");
+    const share = legacy!.metadata?.listingShare as Record<string, unknown>;
+    assert.equal(share.title, LISTING_ROW.title);
+    assert.equal(share.price, 4200);
+    assert.equal(share.sellerId, OTHER);
+    assert.equal(share.sellerRating, 4.6);
+    assert.equal(share.sellerReviewCount, 12);
+    assert.equal(share.isSold, true);
+
+    // A card the server already authored is left alone, and two rows asking for
+    // the same facts cost one lookup.
+    const factsCalls = db.calls.filter((c) => /FROM listings l\s+LEFT JOIN users u/i.test(c.text));
+    assert.equal(factsCalls.length, 1);
+    assert.deepEqual(factsCalls[0]!.params?.[0], [LISTING_ID]);
   } finally {
     await app.close();
   }

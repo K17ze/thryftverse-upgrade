@@ -593,49 +593,26 @@ export async function sendConversationMessageOnApi(
 }
 
 /**
- * Send a listing-share card into a conversation. The display snapshot rides
- * in `metadata.listingShare` (round-trips verbatim — no backend schema
- * change); `text` carries the title so push previews and legacy clients
- * still show something meaningful.
+ * Send a listing-share card into a conversation.
+ *
+ * The client asserts only which listing it means. The card's facts — title,
+ * price, sold state, cover, seller standing — are looked up by the server
+ * (backend/api/src/lib/listingChatCardFacts.ts) and stored in
+ * `metadata.listingShare`, so both people read the item as the marketplace knows
+ * it instead of as one device happened to describe it. `text` stays the sender's
+ * own line at the moment they sent it, the way a quoted message is what the
+ * sender said then rather than a second copy of the card.
  */
 export async function sendListingShareMessage(
   conversationId: string,
-  listing: {
-    id: string;
-    title: string;
-    price: number;
-    originalPrice?: number | null;
-    image?: string | null;
-    brand?: string | null;
-    size?: string | null;
-    condition?: string | null;
-    sellerId?: string | null;
-    sellerUsername?: string | null;
-    sellerRating?: number | null;
-    sellerReviewCount?: number | null;
-    isSold?: boolean;
-  },
+  listing: { id: string; title: string },
   currentUserId?: string,
 ): Promise<Message> {
   return sendConversationMessageOnApi(
     conversationId,
     `Shared a listing: ${listing.title}`,
     {
-      listingShare: {
-        listingId: listing.id,
-        title: listing.title,
-        price: listing.price,
-        originalPrice: listing.originalPrice ?? undefined,
-        image: listing.image ?? undefined,
-        brand: listing.brand ?? undefined,
-        size: listing.size ?? undefined,
-        condition: listing.condition ?? undefined,
-        sellerId: listing.sellerId ?? undefined,
-        sellerUsername: listing.sellerUsername ?? undefined,
-        sellerRating: listing.sellerRating ?? undefined,
-        sellerReviewCount: listing.sellerReviewCount ?? undefined,
-        isSold: listing.isSold === true,
-      },
+      listingShare: { listingId: listing.id },
     },
     undefined,
     undefined,

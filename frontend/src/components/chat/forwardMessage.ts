@@ -81,20 +81,7 @@ export async function forwardMessageToConversation(
   if (msg.listing?.id) {
     await sendListingShareMessage(
       targetConversationId,
-      {
-        id: msg.listing.id,
-        title: msg.listing.title,
-        price: msg.listing.price,
-        originalPrice: msg.listing.originalPrice ?? null,
-        image: msg.listing.image ?? msg.listing.images?.[0] ?? null,
-        brand: msg.listing.brand ?? null,
-        size: msg.listing.size ?? null,
-        condition: msg.listing.condition ?? null,
-        sellerId: msg.listing.sellerId ?? null,
-        sellerUsername: msg.listing.sellerUsername ?? null,
-        sellerRating: msg.listing.sellerRating ?? null,
-        sellerReviewCount: msg.listing.sellerReviewCount ?? null,
-        isSold: msg.listing.isSold === true },
+      { id: msg.listing.id, title: msg.listing.title },
       currentUserId,
     );
     return;

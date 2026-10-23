@@ -1,0 +1,180 @@
+import type { QueryResultRow } from 'pg';
+import type { DbQueryable } from './workerHelpers.js';
+
+/**
+ * Shared-listing card facts — the server's reading of the item a chat message
+ * points at.
+ *
+ * A shared listing is a record inside a conversation: both people read the title,
+ * the price and the seller's standing as facts about a real item. Until this pass
+ * `chat_messages.metadata.listingShare` was the only card on the message surface
+ * whose content the sending app wrote. The send path denies server-owned keys
+ * (`commerceState`, `offerCard`, `event`, `scamWarning`, `mediaUri`, …) but not
+ * this one, so a client could put any price, any title and any star rating into a
+ * card the other party had no way to question.
+ *
+ * Two precedents in this repository already draw the line being closed here:
+ *  - `lib/orderChatCards.ts` re-reads the order and listing snapshot because
+ *    "the emit is always derived from durable state, never from caller-supplied
+ *    claims", including the cover-media LATERAL grammar reused below.
+ *  - The review aggregate below is the published/restored filter
+ *    `routes/sellers.ts` uses for the public seller profile: the average excludes
+ *    `is_auto` rows so an automated 5★ never moves a score, while the count
+ *    includes them because they render in the review list the reader sees.
+ *
+ * Reference evidence, verified against the shipped eBay APK
+ * (.flagship/oct13-rea/com.ebay.mobile/base.apk, traces in .flagship/w194/):
+ *  - `memberchat.inbox.chat.conversation.domain.ItemCard`
+ *    ev_aad2b09010170033689b7826d64314f4bcadb5da4c97c5be75047a4318432127 —
+ *    13 fields: itemTitle, itemPrice, imageUrl, imageZoomGuid, orderNumber,
+ *    buyerProtection and the card's actions, all held as data values.
+ *  - `memberchat.inbox.chat.itemcard.ui.ItemCardUxState`
+ *    ev_847ec336b33a25f301621ab08191547964bc0064c5b50e4a1ae78a9956b5005a —
+ *    9 fields, each one a display string or an authored SpanText list.
+ *  - `memberchat.inbox.chat.itemcard.ui.ItemCardState`
+ *    ev_902d0311fac29a00e9eb703a9ebb56dee73b9bc03e756ccb16adcb43bcd65bc5 —
+ *    the UxState plus click events, and nothing else.
+ * The card's content is authored upstream and mapped into a UI state; the renderer
+ * composes none of it. Thryftverse already keeps that boundary for order cards
+ * and offer cards — this moves the shared-listing card to the same side of it.
+ */
+
+export interface ListingShareFacts {
+  listingId: string;
+  title: string;
+  /** Minor units, matching every other money field on the chat surface. */
+  price: number;
+  originalPrice: number | null;
+  image: string | null;
+  brand: string | null;
+  size: string | null;
+  condition: string | null;
+  sellerId: string;
+  sellerUsername: string | null;
+  /** null when the seller has no scored review — never a fabricated 0.0. */
+  sellerRating: number | null;
+  sellerReviewCount: number;
+  isSold: boolean;
+}
+
+/**
+ * The one thing a client may assert about a shared listing: which listing it means.
+ * Everything else on the card is looked up. A reference without an id is not a
+ * listing card at all.
+ */
+export function readListingShareReference(value: unknown): { listingId: string } | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const listingId = (value as Record<string, unknown>).listingId;
+  if (typeof listingId !== 'string' || listingId.trim() === '') return null;
+  return { listingId: listingId.trim() };
+}
+
+/**
+ * True when a stored card predates this contract: it carries the sender's copy of
+ * the seller without the server's `sellerId`, so its facts still need resolving.
+ */
+export function listingShareNeedsFacts(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const share = value as Record<string, unknown>;
+  return typeof share.listingId === 'string' && typeof share.sellerId !== 'string';
+}
+
+interface ListingFactRow extends QueryResultRow {
+  id: string;
+  title: string;
+  price_gbp: string | number;
+  original_price_gbp: string | number | null;
+  cover_image: string | null;
+  brand: string | null;
+  size: string | null;
+  condition: string | null;
+  status: string;
+  seller_id: string;
+  seller_username: string | null;
+  avg_rating: string | number | null;
+  review_count: string | number | null;
+}
+
+const MINOR_UNITS = 100;
+
+/**
+ * Resolve the trading facts for a batch of listing ids in one query. A throw means
+ * the facts could not be read at all (an older schema without the review
+ * lifecycle tables, for instance); callers decide what an unreadable fact is worth
+ * to the conversation, and no caller may invent one.
+ */
+export async function resolveListingShareFacts(
+  client: DbQueryable,
+  listingIds: readonly string[],
+): Promise<Map<string, ListingShareFacts>> {
+  const unique = Array.from(new Set(listingIds.filter((id) => typeof id === 'string' && id.trim() !== '')));
+  const facts = new Map<string, ListingShareFacts>();
+  if (unique.length === 0) return facts;
+
+  const result = await client.query<ListingFactRow>(
+    `SELECT
+        l.id, l.title, l.price_gbp, l.original_price_gbp, l.brand, l.size, l.condition,
+        l.status, l.seller_id, u.username AS seller_username,
+        COALESCE(
+          CASE WHEN cover_media.media_type = 'video' THEN cover_media.poster_url END,
+          l.image_url
+        ) AS cover_image,
+        (
+          SELECT AVG(r.rating) FILTER (WHERE NOT r.is_auto)::numeric(3,2)
+            FROM order_reviews r
+            LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+           WHERE r.seller_id = l.seller_id
+             AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+        ) AS avg_rating,
+        (
+          SELECT COUNT(*)::text
+            FROM order_reviews r
+            LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+           WHERE r.seller_id = l.seller_id
+             AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+        ) AS review_count
+      FROM listings l
+      LEFT JOIN users u ON u.id = l.seller_id
+      LEFT JOIN LATERAL (
+        SELECT li.media_type, li.poster_url
+        FROM listing_images li
+        WHERE li.listing_id = l.id
+        ORDER BY li.sort_order, li.created_at
+        LIMIT 1
+      ) cover_media ON true
+      WHERE l.id = ANY($1::text[])`,
+    [unique],
+  );
+
+  for (const row of result.rows) {
+    const priceGbp = Number(row.price_gbp);
+    const originalPriceGbp = row.original_price_gbp === null ? null : Number(row.original_price_gbp);
+    const avgRating = row.avg_rating === null ? null : Number(row.avg_rating);
+    facts.set(row.id, {
+      listingId: row.id,
+      title: row.title,
+      price: Number.isFinite(priceGbp) ? Math.round(priceGbp * MINOR_UNITS) : 0,
+      originalPrice:
+        originalPriceGbp !== null && Number.isFinite(originalPriceGbp)
+          ? Math.round(originalPriceGbp * MINOR_UNITS)
+          : null,
+      image: row.cover_image ?? null,
+      brand: row.brand ?? null,
+      size: row.size ?? null,
+      condition: row.condition ?? null,
+      // `sold` is the only status the card renders as closed; a listing that was
+      // deleted or never published stays what the conversation last saw, and a
+      // "Sold" label on it would be invented.
+      isSold: row.status === 'sold',
+      sellerId: row.seller_id,
+      sellerUsername: row.seller_username ?? null,
+      // Fail-closed: no scored review means no rating, and no rating means the
+      // surface says nothing about a score. A 0.0 here would be a number the
+      // server made up — order_reviews.rating is CHECK (rating >= 1 AND rating <= 5).
+      sellerRating: avgRating !== null && Number.isFinite(avgRating) ? avgRating : null,
+      sellerReviewCount: Number(row.review_count ?? 0) || 0,
+    });
+  }
+
+  return facts;
+}
