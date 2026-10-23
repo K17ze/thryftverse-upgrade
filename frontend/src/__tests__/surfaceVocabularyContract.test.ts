@@ -17,6 +17,15 @@ import { readFileSync } from 'node:fs';
  * reachability of each call is measured by that gate, which reads the source; this file
  * measures the copy.
  *
+ * The last group is the other direction of the same defect: copy that belongs to the
+ * catalogue was being written by the *caller* of a shared component. `CommerceDetailSellerRow`
+ * took a finished sentence from each surface that used it, so the auction PDP said "12 sales ·
+ * 92.4% response" and the Co-Own asset detail said "4.8★", in English, on a screen whose
+ * every other word was translated. The strings those two callers were hand-writing are
+ * authored here (`listing.detail.offerResponseRate`, the unnamed-row names, the message
+ * control's label and its pending state), and the guard checks that neither caller writes a
+ * trust sentence, a role label or a tier name in a literal any more.
+ *
  * The interpolation contract in INTERPOLATION is not invented here: each parameter name is
  * the one the component passes (SellerInfoCard passes `date`, ProfileHero passes
  * `rating`/`count`/`label`/`date`, SearchAutocomplete passes `term`, BidSheet passes `time`
@@ -73,6 +82,12 @@ const AUTHORED = [
   'agents.groupMgmt.connectA11y',
   'agents.groupMgmt.removeA11y',
   'agents.builder.publish.action',
+  'listing.detail.offerResponseRate',
+  'listing.detail.unnamedSellerProfile',
+  'listing.detail.unnamedIssuerProfile',
+  'listing.detail.messageSeller',
+  'listing.detail.messageSellerPending',
+  'coOwn.detail.issuerProfileHint',
 ];
 
 const INTERPOLATION: Record<string, string[]> = {
@@ -89,6 +104,7 @@ const INTERPOLATION: Record<string, string[]> = {
   'commerce.auction.biddingExtendedWithTime': ['time'],
   'agents.groupMgmt.connectA11y': ['name'],
   'agents.groupMgmt.removeA11y': ['name'],
+  'listing.detail.offerResponseRate': ['percent'],
 };
 
 const render = (path: string, params: Record<string, string>) =>
@@ -305,6 +321,105 @@ describe("the bot builder's publish action", () => {
     // An already-published agent keeps its own, different label - saving and publishing are
     // two things the user can do to a live agent.
     expect(action).not.toBe(text('agents.builder.publishAgain'));
+  });
+});
+
+describe('the seller row and the surfaces that call it', () => {
+  // The rendered behaviour of this primitive is asserted in
+  // src/__tests__/sellerRowTrustFacts.test.tsx, which mounts it. What is guarded here is the
+  // contract at the call sites: a shared component that accepts a finished sentence invites
+  // every caller to write its own, and that is how one app ends up saying the same fact four
+  // ways - the same defect utils/sellerStanding.ts documents for the rating line, arriving a
+  // second time through the props of the row that renders it.
+  const readSource = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const row = readSource('../components/commerce/detail/CommerceDetailSellerRow.tsx');
+  const auctionCaller = readSource('../components/auctiondetail/AuctionDetailSellerSection.tsx');
+  const issuerCaller = readSource('../components/coown/asset-detail/AssetDetailIdentity.tsx');
+
+  it('takes facts and a tier from its callers, and no pre-written trust sentence', () => {
+    expect(row).toContain('facts?: CommerceDetailSellerRowFacts');
+    expect(row).toContain('tierLine?: string');
+    // The two prop declarations that let a caller hand the row a finished sentence. (The
+    // names still appear in the file's own explanation of what the contract replaced.)
+    expect(row).not.toMatch(/\bratingLine\??\s*:/);
+    expect(row).not.toMatch(/\bstatsLine\??\s*:/);
+    // And the literals those sentences used to carry.
+    expect(row).not.toContain("'Verified issuer'");
+    expect(row).not.toContain("roleLabel ?? 'Seller'");
+  });
+
+  it("says what the response rate is, in the backend's own terms, with no invented window", () => {
+    // backend/api/src/lib/sellerPerformance.ts:350-371 defines response_rate as the share of
+    // the seller's offers in the last 90 days the seller acted on. The figure was being
+    // printed as "92.4% response", which reads like message replies and is not what was
+    // measured.
+    const line = text('listing.detail.offerResponseRate');
+    expect(line.toLowerCase()).toContain('offers');
+    expect(line.toLowerCase()).not.toContain('messages');
+    expect(line.toLowerCase()).not.toContain('response rate');
+    // No part of the app's copy states the window today; inventing one in a row label would
+    // be a claim no surface here has computed.
+    expect(line).not.toMatch(/\b(90|30|7)\s*(day|week|month)/i);
+    expect(placeholdersIn(line)).toEqual(['percent']);
+  });
+
+  it('names the message control and its pending state as the listing already names follow', () => {
+    const label = text('listing.detail.messageSeller');
+    expect(label).toBe('Message');
+    // The accessible name is the action with the person in it; the visible label is not.
+    expect(label).not.toBe(text('listing.detail.messageSellerA11y'));
+    expect(placeholdersIn(text('listing.detail.messageSellerA11y'))).toEqual(['name']);
+    // "Starting…" is the conversation being created, not a spinner on a done action.
+    expect(text('listing.detail.messageSellerPending')).not.toBe(label);
+    expect(text('listing.detail.messageSellerPending')).not.toContain('Message');
+  });
+
+  it('names an unnamed row from the catalogue, in words another language can reorder', () => {
+    for (const path of ['listing.detail.unnamedSellerProfile', 'listing.detail.unnamedIssuerProfile']) {
+      expect(placeholdersIn(text(path))).toEqual([]);
+    }
+    expect(text('listing.detail.unnamedSellerProfile')).not.toBe(text('listing.detail.unnamedIssuerProfile'));
+    expect(text('listing.detail.unnamedSellerProfile').toLowerCase()).toContain('seller');
+    expect(text('listing.detail.unnamedIssuerProfile').toLowerCase()).toContain('issuer');
+  });
+
+  it('leaves the auction caller passing numbers, not a stats line, and its labels in the catalogue', () => {
+    expect(auctionCaller).toContain('responseRatePct:');
+    expect(auctionCaller).toContain("tt('detail.follow')");
+    expect(auctionCaller).toContain("tt('detail.following')");
+    expect(auctionCaller).toContain("tt('detail.followPending')");
+    expect(auctionCaller).toContain("tt('detail.messageSellerA11y'");
+    expect(auctionCaller).not.toContain("'Following…'");
+    expect(auctionCaller).not.toContain("'Starting…'");
+    expect(auctionCaller).not.toMatch(/%\s*response/);
+    expect(auctionCaller).not.toMatch(/sales`/);
+  });
+
+  it('reads the issuer tier from the verification copy every other surface uses', () => {
+    expect(issuerCaller).toContain("'settings:verification.trustedSeller'");
+    expect(issuerCaller).toContain("'settings:verification.idVerified'");
+    expect(issuerCaller).toContain("'verification:steps.emailTitle'");
+    expect(issuerCaller).toContain("tt('detail.issuerTrust')");
+    expect(issuerCaller).not.toContain("'Trusted Seller'");
+    expect(issuerCaller).not.toContain("'ID Verified'");
+    expect(issuerCaller).not.toContain("'Email verified'");
+    // A star glyph in a text line is not this app's star grammar: the row draws the icon.
+    expect(issuerCaller).not.toContain('★');
+  });
+
+  it('tells a screen reader what pressing the row does, in the words of the surface that owns the destination', () => {
+    // The row names the control; only the caller knows where it goes. A labelled pressable in
+    // React Native replaces its children, so a row with a name and no hint is a control whose
+    // destination is a guess.
+    expect(row).toContain('accessibilityHint?: string');
+    expect(row.match(/accessibilityLabel=\{spokenName\}\s*\n\s*accessibilityHint=\{accessibilityHint\}/g)?.length).toBe(2);
+    expect(auctionCaller).toContain("tt('detail.viewShopHint')");
+    expect(issuerCaller).toContain("tt('detail.issuerProfileHint')");
+    // Two destinations and two truths: an issuer's profile is not a seller's shop, and one
+    // hint reused across both would be the same lie in a different namespace.
+    expect(text('coOwn.detail.issuerProfileHint')).not.toBe(text('listing.detail.viewShopHint'));
+    expect(text('coOwn.detail.issuerProfileHint').toLowerCase()).toContain('issuer');
+    expect(text('listing.detail.viewShopHint').toLowerCase()).toContain('shop');
   });
 });
 

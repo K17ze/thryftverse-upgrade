@@ -32,6 +32,7 @@ import type { SellerTrustSummary } from '../../../platform/product';
 import type { AssetLifecycleState } from './types';
 import { formatFullCount } from '../../../utils/numberFormat';
 import { readerLocale } from '../../../utils/readerLocale';
+import { useAppTranslation } from '../../../i18n/useAppTranslation';
 
 export interface AssetDetailIdentityProps {
   asset: MarketCoOwnAsset;
@@ -66,6 +67,17 @@ export function AssetDetailIdentity({
   onPressIssuer,
 }: AssetDetailIdentityProps) {
   const { colors } = useAppTheme();
+  // The issuer's role label and verification tier are the surface's own claim about this
+  // issuer, so they are stated from the catalogues here; the numbers on the issuer's record
+  // go to the row as facts and the row words them.
+  const { t: tt } = useAppTranslation('coOwn');
+  const issuerTierLine = asset.issuerVerification?.tier === 'seller'
+    ? tt('settings:verification.trustedSeller')
+    : asset.issuerVerification?.tier === 'id'
+      ? tt('settings:verification.idVerified')
+      : asset.issuerVerification?.tier === 'email'
+        ? tt('verification:steps.emailTitle')
+        : undefined;
 
   // ── Price basis (U09 + U11) ──
   // The identity header must not silently present a reference price as
@@ -197,30 +209,20 @@ export function AssetDetailIdentity({
           visible without consuming the former multi-line block. */}
       <View style={styles.issuerWrap}>
         <CommerceDetailSellerRow
-          roleLabel="Issuer"
+          roleLabel={tt('detail.issuerTrust')}
           institutional
           variant="compact"
           avatarUri={asset.issuer?.avatar ?? undefined}
           name={issuerUsername}
           verified={asset.issuerVerification?.tier === 'id' || asset.issuerVerification?.tier === 'seller'}
-          ratingLine={
-            asset.issuerVerification?.tier === 'seller'
-              ? 'Trusted Seller'
-              : asset.issuerVerification?.tier === 'id'
-                ? 'ID Verified'
-                : asset.issuerVerification?.tier === 'email'
-                  ? 'Email verified'
-                  : undefined
-          }
+          tierLine={issuerTierLine}
+          facts={{
+            rating: issuerTrust?.rating,
+            reviewCount: issuerTrust?.reviewCount,
+            completedSales: issuerTrust?.completedSales,
+          }}
           locationLine={issuerTrust?.location ?? asset.issuer?.location ?? undefined}
-          statsLine={
-            issuerTrust
-              ? [
-                  issuerTrust.completedSales != null ? `${issuerTrust.completedSales} sales` : null,
-                  issuerTrust.rating != null ? `${issuerTrust.rating.toFixed(1)}★` : null,
-                ].filter(Boolean).join(' · ') || undefined
-              : undefined
-          }
+          accessibilityHint={tt('detail.issuerProfileHint')}
           onPress={onPressIssuer}
         />
       </View>

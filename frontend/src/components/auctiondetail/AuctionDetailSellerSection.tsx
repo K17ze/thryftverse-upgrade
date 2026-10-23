@@ -12,7 +12,6 @@ import { useToast } from '../../context/ToastContext';
 import { useSignupWall } from '../../hooks/useSignupWall';
 import { useStore } from '../../store/useStore';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { describeSellerStanding } from '../../utils/sellerStanding';
 import { createDmConversationOnApi } from '../../services/chatApi';
 import { useSellerTrust, useSellerFollow } from '../../platform/product';
 import type { AuctionDetail } from '../../services/marketApi';
@@ -57,14 +56,12 @@ export function AuctionDetailSellerSection({
   const [isResolvingConversation, setIsResolvingConversation] = React.useState(false);
   const { data: sellerTrustData } = useSellerTrust(auction.seller.id);
   const sellerFollowMutation = useSellerFollow(auction.seller.id);
-  // The standing on the auction row is the same reading every other trading surface gives
-  // (utils/sellerStanding.ts): the score with the count behind it, the score named as a
-  // score when no count exists, and nothing at all when the record carries neither.
   const { t: tt } = useAppTranslation('listing');
-  const sellerStanding = describeSellerStanding(tt, {
-    rating: sellerTrustData?.rating,
-    reviewCount: sellerTrustData?.reviewCount,
-  });
+  // One name for the seller across the row, its accessible labels and its actions. The
+  // standing itself is read inside CommerceDetailSellerRow - the same
+  // utils/sellerStanding.ts reading every other trading surface gives, from the numbers this
+  // screen was already fetching.
+  const sellerDisplayName = auction.seller.displayName ?? auction.seller.username;
 
   return (
     <>
@@ -72,23 +69,26 @@ export function AuctionDetailSellerSection({
         <CommerceDetailSellerRow
           variant="rich"
           avatarUri={sellerTrustData?.avatar ?? auction.seller.avatarUrl ?? undefined}
-          name={auction.seller.displayName ?? auction.seller.username}
+          name={sellerDisplayName}
           verified={sellerTrustData?.verified}
-          ratingLine={sellerStanding?.phrase}
-          statsLine={
-            sellerTrustData
-              ? [
-                  sellerTrustData.completedSales != null ? `${sellerTrustData.completedSales} sales` : null,
-                  sellerTrustData.responseRate != null ? `${sellerTrustData.responseRate}% response` : null,
-                ].filter(Boolean).join(' · ') || undefined
-              : undefined
-          }
+          facts={{
+            rating: sellerTrustData?.rating,
+            reviewCount: sellerTrustData?.reviewCount,
+            completedSales: sellerTrustData?.completedSales,
+            // This surface renders no trust module of its own - AuctionDetailScreen's only
+            // seller-confidence surface is this row - so the offer-response rate belongs here,
+            // as a number the row words (CommerceDetailSellerRow).
+            responseRatePct: sellerTrustData?.responseRate,
+          }}
           locationLine={sellerTrustData?.location ?? undefined}
+          accessibilityHint={tt('detail.viewShopHint')}
           onPress={() => openProfile(navigation, auction.seller.id, currentUser?.id)}
           primaryAction={
             !isSeller
               ? {
-                  label: isResolvingConversation ? 'Starting…' : 'Message',
+                  label: isResolvingConversation ? tt('detail.messageSellerPending') : tt('detail.messageSeller'),
+                  accessibilityLabel: tt('detail.messageSellerA11y', { name: sellerDisplayName }),
+                  accessibilityHint: tt('detail.messageSellerHint'),
                   onPress: async () => {
                     if (!requireAuth('message_seller')) return;
                     if (isResolvingConversation) return;
@@ -118,7 +118,17 @@ export function AuctionDetailSellerSection({
           secondaryAction={
             !isSeller
               ? {
-                  label: sellerFollowMutation.isPending ? 'Following…' : (sellerTrustData?.isFollowing ? 'Following' : 'Follow'),
+                  label: sellerFollowMutation.isPending
+                    ? tt('detail.followPending')
+                    : sellerTrustData?.isFollowing
+                      ? tt('detail.following')
+                      : tt('detail.follow'),
+                  accessibilityLabel: sellerTrustData?.isFollowing
+                    ? tt('detail.unfollowSellerA11y', { name: sellerDisplayName })
+                    : tt('detail.followSellerA11y', { name: sellerDisplayName }),
+                  accessibilityHint: sellerTrustData?.isFollowing
+                    ? tt('detail.followStateHintOn')
+                    : tt('detail.followStateHintOff'),
                   onPress: () => {
                     if (!requireAuth('follow_seller')) return;
                     sellerFollowMutation.mutate(!(sellerTrustData?.isFollowing ?? false), {

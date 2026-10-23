@@ -39,6 +39,7 @@ export { CommerceDetailSection } from './CommerceDetailSection';
 export { CommerceSpecTable, CommerceSpecRow } from './CommerceSpecTable';
 export type { CommerceSpecTableProps, CommerceSpecRowProps, CommerceSpecRowItem } from './CommerceSpecTable';
 export { CommerceDetailSellerRow } from './CommerceDetailSellerRow';
+export type { CommerceDetailSellerRowProps, CommerceDetailSellerRowFacts } from './CommerceDetailSellerRow';
 export { CommerceDetailUnavailableInline } from './CommerceDetailUnavailableInline';
 export { CommerceDetailStateDock } from './CommerceDetailStateDock';
 export { CommerceDetailMediaRail } from './CommerceDetailMediaRail';
