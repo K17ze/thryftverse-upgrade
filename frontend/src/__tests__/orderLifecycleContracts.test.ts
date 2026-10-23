@@ -29,6 +29,7 @@ import {
   buyerReturnAction,
   sellerReturnAction,
   resolveReturnCaseClaim,
+  describeReturnCaseShipment,
   RETURN_CASE_CLAIM_WORDS,
   type ReturnCaseClaimBasis,
 } from '../utils/returnCase';
@@ -579,5 +580,85 @@ describe('every surface prices the same return case the same way', () => {
     const bases: ReturnCaseClaimBasis[] = ['refunded', 'agreed', 'offered', 'claimable'];
     const words = bases.map((basis) => RETURN_CASE_CLAIM_WORDS[basis]);
     expect(new Set(words).size).toBe(bases.length);
+  });
+});
+
+describe('a return’s parcel is stated the same way on both sides of it', () => {
+  it('states the delivery a seller is being asked to confirm', () => {
+    // 'reverse_shipped' is a state the seller's queue holds, and what the row is
+    // asking them to do about it is confirm a delivery. The buyer's ledger states
+    // the same case's parcel in these same words, so the two sides of one case
+    // describe the same parcel.
+    const line = describeReturnCaseShipment({
+      status: 'reverse_shipped',
+      returnCarrier: 'Royal Mail',
+      returnTrackingNumber: 'RM123456789GB',
+    });
+    expect(line?.text).toBe('Sent with Royal Mail · RM123456789GB');
+    expect(line?.spoken).toContain('Royal Mail');
+    expect(line?.spoken).toContain('RM123456789GB');
+  });
+
+  it('names the tracking alone when no carrier was recorded', () => {
+    // The endpoint asks for a carrier and a reference together, but a row only ever
+    // has what it has. Naming a carrier the case never recorded would put a company
+    // on the record that the record does not carry.
+    const line = describeReturnCaseShipment({
+      status: 'received',
+      returnCarrier: null,
+      returnTrackingNumber: 'XM0011223344GB',
+    });
+    expect(line?.text).toBe('Sent · XM0011223344GB');
+    expect(line?.text).not.toMatch(/ [A-Z][A-Za-z]+ ·/);
+  });
+
+  it('states a reference complete', () => {
+    // A tracking number is only useful for the thing it is read out for: quoting a
+    // part of one is a number the reader cannot use.
+    const reference = 'ZX987654321012GB';
+    const line = describeReturnCaseShipment({
+      status: 'inspected',
+      returnCarrier: 'DPD',
+      returnTrackingNumber: reference,
+    });
+    expect(line?.text.endsWith(reference)).toBe(true);
+  });
+
+  it('does not say a parcel was sent from a state that cannot have one on its way', () => {
+    // A tracking recorded on a case whose item is still with the buyer is a label
+    // someone arranged. 'appealed' and 'closed' are reachable from both sides of
+    // that boundary — a buyer stepping in over a silent seller, or ending a return
+    // they started — so neither state proves a delivery, and neither is allowed to
+    // claim one.
+    const notPosted: ReturnCaseStatus[] = [
+      'requested', 'evidence_review', 'approved', 'rejected', 'appealed', 'closed',
+    ];
+    for (const status of notPosted) {
+      const line = describeReturnCaseShipment({
+        status,
+        returnCarrier: 'DPD',
+        returnTrackingNumber: 'ZX111111111GB',
+      });
+      expect(line?.text.startsWith('Return tracking')).toBe(true);
+    }
+  });
+
+  it('says nothing about a parcel the case does not record', () => {
+    // Nothing is rendered in that case on every surface. A line that names no
+    // carrier and no reference is still a statement that a return has a parcel.
+    expect(
+      describeReturnCaseShipment({
+        status: 'requested',
+        returnCarrier: null,
+        returnTrackingNumber: null,
+      }),
+    ).toBeNull();
+    expect(
+      describeReturnCaseShipment({
+        status: 'reverse_shipped',
+        returnCarrier: '   ',
+        returnTrackingNumber: '',
+      }),
+    ).toBeNull();
   });
 });

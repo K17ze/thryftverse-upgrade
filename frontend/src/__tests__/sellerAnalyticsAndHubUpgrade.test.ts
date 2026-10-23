@@ -880,6 +880,32 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
       expect(queueFile).toContain("replace(/_/g, ' ')");
     });
 
+    it('states the parcel a case records in the shared words, not its own', () => {
+      // Every status this queue holds from 'reverse_shipped' onward is a row about
+      // a delivery: confirm an item arrived, inspect it. A row that asks a seller
+      // about a delivery without naming it sends them to the order to find the
+      // tracking the buyer already recorded, so the hub read carries the columns
+      // and the queue renders them through the returns owners rather than phrasing
+      // them here.
+      expect(queueFile).toContain('ReturnCaseShipmentFacts');
+      expect(queueFile).toContain('describeReturnCaseShipment');
+      expect(queueFile).not.toMatch(/item\.returnTrackingNumber|item\.returnCarrier/);
+      expect(hubContract).toContain('returnTrackingNumber: string | null');
+      expect(hubContract).toContain('returnLabelUrl: string | null');
+
+      // And the buyer's side of one case says the same thing about its parcel:
+      // the ledger row and the order page's card mount the same component, and
+      // neither keeps a sentence of its own about a carrier or a reference.
+      const ledgerRow = fs.readFileSync(
+        path.resolve(__dirname, '../components/returns/ReturnCaseLedgerRow.tsx'), 'utf8');
+      const caseCard = fs.readFileSync(
+        path.resolve(__dirname, '../components/orders/ReturnCaseCard.tsx'), 'utf8');
+      for (const surface of [ledgerRow, caseCard]) {
+        expect(surface).toContain('ReturnCaseShipmentFacts');
+        expect(surface).not.toMatch(/\{[^}]*returnTrackingNumber[^}]*\}/);
+      }
+    });
+
     it('accounts for what passed the seller during a declared absence', () => {
       // Going away pauses new orders; it does not pause a claim a buyer already
       // opened. The hub already says the order half out loud, so the returns

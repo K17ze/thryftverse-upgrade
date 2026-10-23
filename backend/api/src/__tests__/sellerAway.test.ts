@@ -502,6 +502,15 @@ function buildSellerHubReadDb(opts: {
      */
     proposedRemedy?: string | null;
     remedyAmountGbp?: string | null;
+    /**
+     * What this case records about the parcel that carries the item back. The hub's
+     * list read selects these columns because its queue holds the states a seller
+     * acts on a delivery in, so a fixture that left them out could not show the
+     * tracking reaching the row that asks about that delivery.
+     */
+    returnCarrier?: string | null;
+    returnTrackingNumber?: string | null;
+    returnLabelUrl?: string | null;
   }>;
   /** Tables this fixture reports as absent, so a source reads as unavailable. */
   unavailableTables?: string[];
@@ -607,6 +616,9 @@ function buildSellerHubReadDb(opts: {
             requested_amount_gbp: c.requestedAmountGbp ?? null,
             proposed_remedy: c.proposedRemedy ?? null,
             remedy_amount_gbp: c.remedyAmountGbp ?? null,
+            return_carrier: c.returnCarrier ?? null,
+            return_tracking_number: c.returnTrackingNumber ?? null,
+            return_label_url: c.returnLabelUrl ?? null,
           })),
         };
       }
@@ -654,6 +666,9 @@ async function fetchSellerHubOverview(readDb: Pool) {
       orderTotalGbp: number;
       openedAt: string;
       stepInEligibleAt: string | null;
+      returnCarrier: string | null;
+      returnTrackingNumber: string | null;
+      returnLabelUrl: string | null;
     }> | null;
   };
 }
@@ -931,6 +946,73 @@ test('seller hub prices an answered return case on the figure recorded on it, no
   assert.ok(task, 'two open cases must surface as one seller obligation');
   assert.equal(task!.count, 2);
   assert.equal(task!.consequence?.amountGbp, 55);
+});
+
+test('the seller hub carries the parcel a return case records', async () => {
+  const { readDb, statements } = buildSellerHubReadDb({
+    shipWithinDays: null,
+    holidayModeUntil: null,
+    oldestPaid: null,
+    returnCases: [
+      // Approved, then posted back with a carrier and a reference: the case whose
+      // next step is the seller confirming that a specific delivery arrived.
+      {
+        id: 'rc_shipped',
+        orderId: 'order_shipped',
+        status: 'reverse_shipped',
+        updatedAt: new Date(Date.now() - 20 * HOUR_MS).toISOString(),
+        orderTotalGbp: '48.00',
+        requestedAmountGbp: '48.00',
+        returnCarrier: 'Royal Mail',
+        returnTrackingNumber: 'RM123456789GB',
+        returnLabelUrl: 'https://cdn.test/return-label.pdf',
+      },
+      // Opened and not yet sent: the record carries no parcel, and the queue has
+      // to be able to say nothing rather than imply one.
+      {
+        id: 'rc_nothing',
+        orderId: 'order_nothing',
+        status: 'requested',
+        updatedAt: new Date(Date.now() - 60 * HOUR_MS).toISOString(),
+        orderTotalGbp: '20.00',
+      },
+    ],
+  });
+
+  const overview = await fetchSellerHubOverview(readDb);
+  const queue = overview.returnCases;
+  assert.ok(queue);
+  const shipped = queue.find((entry) => entry.returnCaseId === 'rc_shipped');
+  const nothing = queue.find((entry) => entry.returnCaseId === 'rc_nothing');
+  assert.ok(shipped && nothing, 'both cases are open work the seller can see');
+
+  // Carried in the same shape every buyer-side read of the same case carries them
+  // in. The hub does not reword a carrier or a reference and does not decide what
+  // the state means — that is the returns vocabulary's job — so the seller's queue
+  // and the buyer's ledger describe one parcel one way.
+  assert.equal(shipped!.returnCarrier, 'Royal Mail');
+  assert.equal(shipped!.returnTrackingNumber, 'RM123456789GB');
+  assert.equal(shipped!.returnLabelUrl, 'https://cdn.test/return-label.pdf');
+  assert.equal(nothing!.returnCarrier, null);
+  assert.equal(nothing!.returnTrackingNumber, null);
+  assert.equal(nothing!.returnLabelUrl, null);
+
+  // Read from the columns, not assembled from something else the row already
+  // carries: a queue holding only the order total could not name the delivery it
+  // is asking the seller to confirm. This is the hub's own list read — the
+  // aggregate that sums the money beside it is a different statement, and mixing
+  // them up is how a guard passes while the row itself stopped carrying a column.
+  const listSql = (statements.find(
+    (sql) => sql.includes('FROM return_cases rc') && sql.includes('ORDER BY rc.updated_at ASC'),
+  ) ?? '').replace(/\s+/g, ' ');
+  assert.ok(listSql.length > 0, 'the queue must read its cases from return_cases');
+  for (const column of [
+    'rc.return_carrier',
+    'rc.return_tracking_number',
+    'rc.return_label_url',
+  ]) {
+    assert.ok(listSql.includes(column), `the queue read must select ${column}`);
+  }
 });
 
 test('seller hub does not invent a seller obligation from a case nobody is waiting on', async () => {

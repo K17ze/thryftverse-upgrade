@@ -162,6 +162,20 @@ export interface SellerHubOpenReturnCase {
   orderTotalGbp: number;
   openedAt: string;
   stepInEligibleAt: string | null;
+  /**
+   * What the case records about the parcel that carries the item back.
+   *
+   * The queue asks a seller to confirm an arrival or inspect an item, and both
+   * are judgements about a delivery. The carrier and reference the buyer recorded
+   * have to travel with the row that asks, or the seller has to leave the queue to
+   * find them. Rendered through describeReturnCaseShipment, the same function the
+   * buyer's ledger renders them with, so the two sides of one case describe its
+   * parcel the same way. Nulls mean the case records nothing, and the row states
+   * nothing rather than an empty claim about a parcel.
+   */
+  returnCarrier: string | null;
+  returnTrackingNumber: string | null;
+  returnLabelUrl: string | null;
 }
 
 export interface SellerHubOverview {

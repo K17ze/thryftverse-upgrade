@@ -130,6 +130,26 @@ interface SellerOverviewV2 {
     orderTotalGbp: number;
     openedAt: string;
     stepInEligibleAt: string | null;
+    /**
+     * What this case records about the parcel that carries the item back.
+     *
+     * The queue asks a seller to confirm an item arrived, to inspect it, or to
+     * answer a claim about it. A seller doing that is dealing with a delivery, and
+     * the carrier and reference the buyer recorded are the only facts in the
+     * record that say which delivery. Every buyer-side read of a case already
+     * carries these columns (frontend/src/services/returnsApi.ts ReturnCase); the
+     * hub was the one read that did not, so the seller's side could not state
+     * what the buyer's side already states, and confirming an arrival meant
+     * leaving the queue to find the tracking.
+     *
+     * A case with no parcel recorded carries nulls, and the row renders nothing:
+     * a reference recorded on a case whose item has not been posted back is not a
+     * parcel in motion (frontend/src/utils/returnCase.ts
+     * describeReturnCaseShipment decides which verb each state permits).
+     */
+    returnCarrier: string | null;
+    returnTrackingNumber: string | null;
+    returnLabelUrl: string | null;
   }[] | null;
   money: {
     currency: 'GBP';
@@ -824,6 +844,9 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             requested_amount_gbp: string | null;
             proposed_remedy: ReturnRemedy | null;
             remedy_amount_gbp: string | null;
+            return_carrier: string | null;
+            return_tracking_number: string | null;
+            return_label_url: string | null;
             total_gbp: string;
             created_at: string;
             updated_at: string;
@@ -831,6 +854,7 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             `
             SELECT rc.id, rc.order_id, rc.status, rc.requested_amount_gbp,
                    rc.proposed_remedy, rc.remedy_amount_gbp,
+                   rc.return_carrier, rc.return_tracking_number, rc.return_label_url,
                    rc.created_at::text, rc.updated_at::text,
                    o.listing_id, o.total_gbp, l.title, l.image_url
             FROM return_cases rc
@@ -879,6 +903,13 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             orderTotalGbp: Number(row.total_gbp ?? 0),
             openedAt: row.created_at,
             stepInEligibleAt: eligibility.eligibleAt,
+            // Passed through as the record states them. The hub does not reword a
+            // carrier or a reference, and it does not decide which verb a state
+            // permits - that belongs to the returns vocabulary
+            // (frontend/src/utils/returnCase.ts describeReturnCaseShipment).
+            returnCarrier: row.return_carrier,
+            returnTrackingNumber: row.return_tracking_number,
+            returnLabelUrl: row.return_label_url,
           });
         }
         openReturnCases = openCases;

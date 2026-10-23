@@ -31,6 +31,7 @@ import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { ReturnCaseActions } from '../orders/ReturnCaseActions';
+import { ReturnCaseShipmentFacts } from './ReturnCaseShipmentFacts';
 import type { OrderRole } from '../orders/orderCapabilities';
 import {
   getReturnCaseStatusLabel,
@@ -88,6 +89,14 @@ export function ReturnCaseActionSheet<T>({
           <Text style={styles.status} numberOfLines={1}>
             {getReturnCaseStatusLabel(returnCase)}
           </Text>
+        ) : null}
+
+        {returnCase ? (
+          // The parcel this case is about, stated above the controls that act on
+          // it. A seller confirming an arrival, or a reader checking what has been
+          // sent, is told which delivery the record already names — the same
+          // sentence the queue row and the ledger row state.
+          <ReturnCaseShipmentFacts caseFacts={returnCase} tone="case" />
         ) : null}
 
         {state.outcome ? (

@@ -13,6 +13,7 @@ import {
 import type { ReturnCase } from '../../services/returnsApi';
 import { RETURN_CASE_CLOSED_STATUSES } from '../../services/returnsApi';
 import { ReturnCaseActions, type ReturnCaseAction } from './ReturnCaseActions';
+import { ReturnCaseShipmentFacts } from '../returns/ReturnCaseShipmentFacts';
 import { readerLocale } from '../../utils/readerLocale';
 
 interface Props {
@@ -62,8 +63,7 @@ export function ReturnCaseCard({
     sub: { color: colors.textMuted },
     body: { color: colors.textSecondary },
     divider: { borderTopColor: colors.borderSubtle },
-    stepInText: { color: colors.brand },
-    labelText: { color: colors.brand } }), [colors]);
+    stepInText: { color: colors.brand } }), [colors]);
 
   const stepIn = getStepInState(returnCase);
   const statusLabel = getReturnCaseStatusLabel(returnCase);
@@ -164,27 +164,14 @@ export function ReturnCaseCard({
         </Text>
       ) : null}
 
-      {/* Return label — rendered only when the backend provides a URL. */}
-      {returnCase.returnLabelUrl ? (
-        <Pressable
-          style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
-          onPress={() => { haptics.tap(); onOpenLabel(returnCase.returnLabelUrl!); }}
-          accessibilityRole="link"
-          accessibilityLabel="Open return shipping label"
-        >
-          <Ionicons name="pricetag-outline" size={16} color={colors.brand} aria-hidden={true} />
-          <Text style={[styles.linkText, themed.labelText]}>Return shipping label</Text>
-          <Ionicons name="open-outline" size={14} color={colors.textMuted} aria-hidden={true} />
-        </Pressable>
-      ) : null}
-
-      {/* Return tracking — when the reverse shipment exists */}
-      {returnCase.returnTrackingNumber ? (
-        <Text style={[styles.body, themed.body]} numberOfLines={1}>
-          {returnCase.returnCarrier ? `${returnCase.returnCarrier} · ` : ''}
-          {returnCase.returnTrackingNumber}
-        </Text>
-      ) : null}
+      {/* What this return records about its parcel — the same sentence the
+          seller's queue and the buyer's ledger state, from one owner. The label
+          is offered here because this is the surface that can open it. */}
+      <ReturnCaseShipmentFacts
+        caseFacts={returnCase}
+        tone="case"
+        onOpenLabel={onOpenLabel}
+      />
 
       {/* Role/state-legal transitions — the server still re-validates; the
           card only surfaces moves the current status permits. */}
@@ -233,16 +220,6 @@ const styles = StyleSheet.create({
     paddingVertical: Space.xs,
     minHeight: Control.row },
   stepInText: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.xs + 2,
-    paddingVertical: Space.xs,
-    minHeight: Control.row },
-  linkText: {
-    flex: 1,
     fontSize: TypographyV2.bodyStrong.size,
     fontFamily: TypographyV2.bodyStrong.fontFamily },
   pressed: {

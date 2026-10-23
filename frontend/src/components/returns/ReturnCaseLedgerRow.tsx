@@ -60,8 +60,10 @@ import {
   returnCaseRowTitle,
   RETURN_CASE_CLAIM_WORDS,
   RETURN_CASE_HAS_OUTCOME_STATUSES,
+  describeReturnCaseShipment,
 } from '../../utils/returnCase';
 import { returnCaseActionLine, type ReturnCaseAwaiting } from '../orders/orderCapabilities';
+import { ReturnCaseShipmentFacts } from './ReturnCaseShipmentFacts';
 import type { ReturnCaseListItem } from '../../services/returnsApi';
 import { SkeletonLoader } from '../SkeletonLoader';
 import {
@@ -183,12 +185,17 @@ export function ReturnCaseLedgerRow({
   const claimSpoken = claim === null || claimText === null
     ? null
     : `${claimText} ${RETURN_CASE_CLAIM_WORDS[claim.basis]}`;
+  // What the buyer sent back. A buyer who posted a parcel and recorded a
+  // tracking reference has never been shown it again anywhere in this app; this
+  // row is where they come to check whether their return is moving.
+  const parcel = describeReturnCaseShipment(item);
 
   const accessibilityLabel = [
     title,
     status,
     contextLine,
     claimSpoken,
+    parcel?.spoken ?? null,
     // Where the row carries the step as a control, the control says it. The row
     // does not also say it â€” the same sentence read out twice is not more
     // information, it is the same information announced by two elements.
@@ -232,6 +239,11 @@ export function ReturnCaseLedgerRow({
         <Text style={styles.context} numberOfLines={1}>
           {contextLine}
         </Text>
+        {/* What this case records about its parcel, in the same words the case's
+            own card and the seller's queue use. A buyer checking whether their
+            return is moving is checking a tracking reference; a buyer who posted
+            the parcel themselves recorded it and has never been shown it again. */}
+        <ReturnCaseShipmentFacts caseFacts={item} />
         {actionControl ? (
           <Pressable
             onPress={() => {

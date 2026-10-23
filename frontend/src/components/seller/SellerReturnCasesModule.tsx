@@ -54,10 +54,9 @@
  */
 
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control, HitSlop } from '../../theme/designTokens';
-import { TypographyV2 } from '../../theme/typography.v2';
+import { View, Text, Pressable } from 'react-native';
+import { useAppTheme } from '../../theme/ThemeContext';
+import { HitSlop } from '../../theme/designTokens';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { haptics } from '../../utils/haptics';
 import { AppIcon } from '../common/AppIcon';
@@ -68,12 +67,16 @@ import {
   getStepInState,
   RETURN_CASE_CLAIM_WORDS,
   RETURN_CASE_STATUS_LABELS,
+  describeReturnCaseShipment,
   resolveReturnCaseClaim,
   sellerReturnAction,
 } from '../../utils/returnCase';
 import type { SellerHubOpenReturnCase } from '../../services/sellerHubApi';
-
-const THUMB_SIZE = 52;
+import { ReturnCaseShipmentFacts } from '../returns/ReturnCaseShipmentFacts';
+import {
+  createSellerReturnCasesModuleStyles,
+  THUMB_SIZE,
+} from './sellerReturnCasesModuleStyles';
 
 export interface SellerReturnCasesModuleProps {
   /** Null when the hub could not read return_cases; [] when there are none. */
@@ -149,7 +152,10 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
   onActOnCase,
 }) => {
   const { colors } = useAppTheme();
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
+  const styles = React.useMemo(
+    () => createSellerReturnCasesModuleStyles(colors),
+    [colors],
+  );
 
   if (!cases || cases.length === 0) return null;
 
@@ -194,8 +200,13 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
             ? null
             : RETURN_CASE_CLAIM_WORDS[claim.basis];
           const status = statusLine(item);
-          // The control only where the move exists and the host can take it. Without
-          // a host that can act the row is navigation, as it has always been.
+          // What the case says about the parcel that carries the item back. Every
+          // status this queue holds is one the seller is working on, and from
+          // 'reverse_shipped' onward what they are working on is a delivery: the
+          // row asking a seller to confirm an item arrived is the one place they
+          // would want the tracking the buyer recorded, and the hub read now
+          // carries it for exactly that reason.
+          const parcel = describeReturnCaseShipment(item);
           const legalAction = canAnswer && onActOnCase ? sellerReturnAction(item.status) : null;
 
           return (
@@ -215,6 +226,7 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
                 // four different facts about the same number, and a screen reader
                 // is not shown the colour or the column that distinguishes them.
                 claimText && claimWord ? `${claimText} ${claimWord}` : null,
+                parcel?.spoken ?? null,
                 window?.text,
               ].filter(Boolean).join('. ')}
             >
@@ -240,6 +252,12 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
                 <Text style={styles.status} numberOfLines={1}>
                   {status}
                 </Text>
+                {parcel === null ? null : (
+                  // The delivery this row is asking the seller to act on. Said in
+                  // the same words the buyer's ledger row and the order page say
+                  // it in, from one owner.
+                  <ReturnCaseShipmentFacts caseFacts={item} />
+                )}
                 {legalAction ? (
                   <Pressable
                     onPress={() => {
@@ -293,112 +311,3 @@ export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = (
     </View>
   );
 };
-
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    container: {
-      marginTop: Space.lg,
-    },
-
-    // Same header grammar as every other hub section.
-    headerRow: {
-      paddingHorizontal: Space.md,
-      marginBottom: Space.xxs,
-    },
-    sectionTitle: {
-      fontSize: TypographyV2.sectionTitle.size,
-      lineHeight: TypographyV2.sectionTitle.lineHeight,
-      fontFamily: FontFamily.bold,
-      letterSpacing: TypographyV2.sectionTitle.letterSpacing,
-      color: colors.textPrimary,
-    },
-    // The one line a section is allowed beneath its title: the same type step
-    // the rows use for their deadlines, in muted colour, explaining why several
-    // of the rows below already read "Buyer can escalate".
-    headerNote: {
-      marginTop: Space.xxs,
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      fontFamily: FontFamily.regular,
-      letterSpacing: TypographyV2.meta.letterSpacing,
-      color: colors.textMuted,
-    },
-
-    // ── Flat rows, hairline separated ──
-    list: {
-      paddingHorizontal: Space.md,
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.sm,
-      paddingVertical: Space.sm,
-      minHeight: Control.row,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.borderSubtle,
-    },
-    thumbWrap: {
-      width: THUMB_SIZE,
-      height: THUMB_SIZE,
-    },
-    thumb: {
-      width: THUMB_SIZE,
-      height: THUMB_SIZE,
-      borderRadius: Radius.md,
-    },
-    thumbEmpty: {
-      backgroundColor: colors.surfaceAlt,
-    },
-    info: {
-      flex: 1,
-      gap: Space.xxs,
-    },
-    title: {
-      fontSize: TypographyV2.caption.size,
-      lineHeight: TypographyV2.caption.lineHeight,
-      fontFamily: FontFamily.medium,
-      color: colors.textPrimary,
-    },
-    status: {
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      fontFamily: FontFamily.regular,
-      letterSpacing: TypographyV2.meta.letterSpacing,
-      color: colors.textMuted,
-    },
-    // The row's own action. The emphasis is the weight and the accent colour, not
-    // a box or a bigger type step: the row's rhythm is untouched, and the hit area
-    // comes from hit slop rather than from visible padding (§4, §13).
-    actionControl: {
-      alignSelf: 'flex-start',
-      paddingVertical: Space.xxs,
-    },
-    actionControlPressed: {
-      opacity: 0.6,
-    },
-    actionText: {
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      fontFamily: FontFamily.semibold,
-      letterSpacing: TypographyV2.meta.letterSpacing,
-      color: colors.brand,
-    },
-    facts: {
-      alignItems: 'flex-end',
-      gap: Space.xxs,
-    },
-    amount: {
-      fontSize: TypographyV2.caption.size,
-      lineHeight: TypographyV2.caption.lineHeight,
-      fontFamily: FontFamily.semibold,
-      fontVariant: ['tabular-nums'],
-      color: colors.textPrimary,
-    },
-    window: {
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      fontFamily: FontFamily.semibold,
-      fontVariant: ['tabular-nums'],
-    },
-  });
-}

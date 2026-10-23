@@ -383,3 +383,90 @@ export function returnCaseRowTitle(
   const orderRef = item.orderId.slice(0, 8).toUpperCase();
   return item.listContext.itemTitle ?? `Return on order #${orderRef}`;
 }
+
+/**
+ * The states whose existence proves the item was posted back.
+ *
+ * These are the only states the server's own state table can reach after a
+ * reverse shipment has been recorded (backend src/routes/returns.ts
+ * VALID_TRANSITIONS: reverse_shipped → received → inspected → remedy_proposed →
+ * remedy_accepted → refund_confirmed). 'appealed' and 'closed' are deliberately
+ * absent: both are reachable from states before the item is on its way —
+ * a buyer stepping in over a silent seller, or a buyer ending a return they
+ * started — so those two states carry no promise about a parcel, and a surface
+ * must not make one.
+ */
+export const RETURN_CASE_POSTED_STATUSES: ReadonlySet<ReturnCaseStatus> =
+  new Set<ReturnCaseStatus>([
+    'reverse_shipped',
+    'received',
+    'inspected',
+    'remedy_proposed',
+    'remedy_accepted',
+    'refund_confirmed',
+  ]);
+
+/** One line about the parcel a return case records. */
+export interface ReturnCaseShipmentLine {
+  /** What a surface renders. The reference is stated complete: a tracking number
+   *  that is cut short is not usable for the thing it is read out for. */
+  text: string;
+  /** The same line as speech, for the reader who is not shown it. */
+  spoken: string;
+}
+
+/**
+ * What this case says about the parcel that carries the item back.
+ *
+ * A return is a delivery before it is a refund. `return_carrier` and
+ * `return_tracking_number` are written by POST /return-cases/:id/reverse-shipment
+ * — which a buyer, a seller or an operator may post — and every read of a case
+ * carries them, but only the order page has ever said anything about them. A
+ * seller whose queue asks them to confirm an item arrived had no way to see the
+ * tracking the buyer recorded without leaving the queue, and a buyer checking
+ * whether their return is moving could not see what they sent.
+ *
+ * Three things are held apart here. A carrier and a reference are different
+ * facts: a case that records a reference with no carrier states the reference
+ * alone, and never invents a carrier to make the sentence read better. Whether
+ * the parcel has been *sent* is a fact about the state, not about the columns —
+ * a reference recorded on an approved case is a label someone arranged, not a
+ * parcel in motion, so the verb follows RETURN_CASE_POSTED_STATUSES. And a case
+ * that records nothing returns null, which is what every surface reads as
+ * "render nothing": an empty line about a parcel is a claim about a parcel.
+ *
+ * The line never says who sent it. The row records a shipment, not which party
+ * posted it, and a sentence naming a sender on the other party's own surface is
+ * a guess about a person.
+ */
+export function describeReturnCaseShipment(
+  caseFacts: Pick<ReturnCase, 'status' | 'returnCarrier' | 'returnTrackingNumber'>,
+): ReturnCaseShipmentLine | null {
+  const carrier = caseFacts.returnCarrier?.trim() ?? '';
+  const reference = caseFacts.returnTrackingNumber?.trim() ?? '';
+  if (!carrier && !reference) return null;
+
+  const posted = RETURN_CASE_POSTED_STATUSES.has(caseFacts.status);
+  if (posted) {
+    return {
+      text: carrier
+        ? `Sent with ${carrier} · ${reference}`
+        : `Sent · ${reference}`,
+      spoken: carrier
+        ? `Return sent with ${carrier}, tracking ${reference}`
+        : `Return sent, tracking ${reference}`,
+    };
+  }
+  // Nothing in this app's state table puts a parcel on its way before
+  // 'reverse_shipped', so this branch is defensive: a reference that reached a
+  // case whose item is still in the reader's hands is stated as a reference,
+  // which is all the row can evidence.
+  return {
+    text: carrier
+      ? `Return tracking ${reference} (${carrier})`
+      : `Return tracking ${reference}`,
+    spoken: carrier
+      ? `Return tracking ${reference}, carrier ${carrier}`
+      : `Return tracking ${reference}`,
+  };
+}
