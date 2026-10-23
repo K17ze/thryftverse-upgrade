@@ -38,6 +38,8 @@ yarn-error.*
 .env
 .env*.local
 backend/.env
+.env.local-run
+*.env.local-run
 
 # backend build output
 backend/api/dist/
