@@ -219,6 +219,7 @@ export function ChatCommerceCard({
             condition: listing.condition ?? undefined,
             sellerUsername: listing.sellerUsername ?? undefined,
             sellerRating: listing.sellerRating ?? undefined,
+            sellerReviewCount: listing.sellerReviewCount ?? undefined,
             isSold: listing.isSold === true }}
           formattedPrice={formatFromFiat(listing.price, 'GBP', { displayMode: "fiat" })}
           onViewListing={() =>

@@ -1724,6 +1724,7 @@ export function useConversationMessages({
       sellerId?: string | null;
       sellerUsername?: string | null;
       sellerRating?: number | null;
+      sellerReviewCount?: number | null;
       isSold?: boolean;
     }) => {
       if (!conversationId) return;
@@ -1750,6 +1751,7 @@ export function useConversationMessages({
           sellerId: listing.sellerId ?? undefined,
           sellerUsername: listing.sellerUsername ?? undefined,
           sellerRating: listing.sellerRating ?? undefined,
+          sellerReviewCount: listing.sellerReviewCount ?? undefined,
           isSold: listing.isSold === true,
         },
         status: 'sending',
@@ -1776,6 +1778,7 @@ export function useConversationMessages({
             sellerId: listing.sellerId ?? undefined,
             sellerUsername: listing.sellerUsername ?? undefined,
             sellerRating: listing.sellerRating ?? undefined,
+            sellerReviewCount: listing.sellerReviewCount ?? undefined,
             isSold: listing.isSold === true,
           },
         },

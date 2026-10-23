@@ -10,27 +10,37 @@
  *
  *   `${rating.toFixed(1)} · ${reviewCount} reviews`  components/commerce/detail/CommerceTrustDossier.tsx:77
  *   `${rating.toFixed(1)} (${reviewCount})`           components/commerce/detail/SellerInfoCard.tsx:88
- *   `${avgRating.toFixed(1)} ★ (${reviewCount} reviews)` components/seller/analytics/AnalyticsPortfolio.tsx:164
  *   `listing.sellerRating.toFixed(1)` - no count at all  components/chat/MarketplaceChatCard.tsx:501
+ *   `${user.rating?.toFixed(1) ?? '0.0'} · ${user.reviewCount ?? 0} reviews`  components/settings/IdentityCard.tsx:24
  *
  * Four grammars for one fact is what §4 calls "no one owned the system": a buyer who saw a
- * seller's standing in one place could not recognise it in another, and the fourth form
- * dropped the part that makes a score mean anything. This is the owner. Surfaces ask it for
- * the phrase and for the reading a screen reader gets, and they render what it returns.
+ * seller's standing in one place could not recognise it in another, the fourth form dropped
+ * the part that makes a score mean anything, and the last one invented both of its numbers
+ * when the record had neither. This is the owner. Surfaces hand it the facts they were given
+ * and render what it returns.
+ *
+ * The wording is not here. It is in the catalogue, under the copy the checkout item card has
+ * always rendered (`commerce.checkout.sellerRating` / `sellerRatingOnly` -
+ * components/checkout/CheckoutItemSummary.tsx:43-51, tracked by
+ * src/__tests__/pluralFormCompleteness.test.ts). What this file owns is which facts the
+ * record actually carries and which of those strings that implies - the boundary the app
+ * already keeps everywhere else, where the system that holds the data words it and the
+ * surface only decides what to show.
  *
  * Fail-closed, per §11: a number the record does not carry is not rendered, and nothing is
  * rendered when the record carries neither. `order_reviews.rating` is bounded
  * `CHECK (rating >= 1 AND rating <= 5)` (backend/api/src/db/migrations/042_order_reviews.sql:6),
- * so an average can never legitimately be zero - a zero or an absent count both mean the
- * same thing, which is that no one has said anything about this seller yet. A "0.0" or a
- * "0 reviews" on a row would be a number invented by the client, and a client-invented number
- * on a trust signal is the same class of lie as a fabricated success state.
+ * so an average can never legitimately be zero - a zero rating and an absent rating mean the
+ * same thing, which is that no one has said anything about this seller yet. A "0.0" on a row
+ * is a number invented by the client, and a client-invented number on a trust signal is the
+ * same class of lie as a fabricated success state.
  *
- * The visible text is compact and the spoken text is exact, because that is how every other
- * count in this app is already read (utils/numberFormat.ts, and the identity row on the
- * seller's own profile at components/profile/MyProfileIdentityHero.tsx:281-286).
+ * Counts are passed to the catalogue as numbers, not as pre-formatted strings, so i18next
+ * picks the plural form the reader's language requires - a compact "1.2K reviews" cannot be
+ * plural-selected at all in a language with one/two/few/many/other forms, and a wrong plural
+ * on a trust signal is a visible error. Exactness is the safe form for a number that has to
+ * be read out in thirteen languages.
  */
-import { formatCompactCount, formatFullCount } from './numberFormat';
 
 /** The lowest and highest rating a review row can hold - the database's own bound. */
 const RATING_MIN = 1;
@@ -42,15 +52,17 @@ export interface SellerStandingFacts {
 }
 
 export interface SellerStandingReading {
-  /** "4.8" - null when the record states no rating. */
+  /** "4.8" - null when the record states no rating. A surface draws a star glyph for a
+   *  stated rating only, so this is the fact it needs rather than the whole phrase. */
   ratingText: string | null;
-  /** "12 reviews" / "1.2K reviews" - compact, null when the record states no count. */
-  reviewText: string | null;
-  /** The whole phrase, joining only the parts that exist. Never empty. */
+  /** The phrase the surface shows. Composed only from the facts the record carries. */
   phrase: string;
-  /** What a screen reader hears: the exact count and what the number is a rating of. */
+  /** What a screen reader hears: what the number is a rating of, and out of what. */
   spoken: string;
 }
+
+/** The surface's translate function. Keys are addressed across namespaces, as elsewhere. */
+export type SellerStandingTranslate = (key: string, options?: Record<string, unknown>) => string;
 
 const ratingOf = (value: number | null | undefined): number | null => {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
@@ -69,6 +81,7 @@ const countOf = (value: number | null | undefined): number | null => {
  * fact - in which case a surface says nothing, which is the truthful rendering (§11).
  */
 export function describeSellerStanding(
+  t: SellerStandingTranslate,
   facts: SellerStandingFacts | null | undefined,
 ): SellerStandingReading | null {
   const rating = ratingOf(facts?.rating);
@@ -76,25 +89,29 @@ export function describeSellerStanding(
   if (rating == null && reviewCount == null) return null;
 
   const ratingText = rating == null ? null : rating.toFixed(1);
-  const reviewText = reviewCount == null ? null :
-    `${formatCompactCount(reviewCount)} ${reviewCount === 1 ? 'review' : 'reviews'}`;
 
-  // The wordings below are not new. They are the ones the app already shows for each of
-  // these three cases - the dossier row ("4.8 seller rating"), the listing row's
-  // count-only branch ("12 reviews"), and the joined form used on the auction and PDP rows.
-  const phrase = ratingText != null && reviewText != null
-    ? `${ratingText} · ${reviewText}`
-    : ratingText != null
-      ? `${ratingText} seller rating`
-      : (reviewText as string);
+  if (ratingText != null && reviewCount != null) {
+    return {
+      ratingText,
+      phrase: t('commerce:checkout.sellerRating', { rating: ratingText, count: reviewCount }),
+      spoken: t('commerce:checkout.sellerRatingA11y', { rating: ratingText, count: reviewCount }),
+    };
+  }
 
-  const spoken = ratingText != null && reviewCount != null
-    ? `Rated ${ratingText} out of 5 from ${formatFullCount(reviewCount)} ${reviewCount === 1 ? 'review' : 'reviews'}`
-    : ratingText != null
-      ? `Seller rating ${ratingText} out of 5, no published review count`
-      : `${formatFullCount(reviewCount as number)} ${
-          (reviewCount as number) === 1 ? 'review' : 'reviews'
-        }`;
+  if (ratingText != null) {
+    return {
+      ratingText,
+      phrase: t('commerce:checkout.sellerRatingOnly', { rating: ratingText }),
+      spoken: t('commerce:checkout.sellerRatingOnlyA11y', { rating: ratingText }),
+    };
+  }
 
-  return { ratingText, reviewText, phrase, spoken };
+  // A count on its own is possible only on a partial read - every order_reviews row carries
+  // a rating, so a real aggregate never returns one without the other. It is rendered as the
+  // count it is, with no score attached, because inventing a score beside it is the lie.
+  return {
+    ratingText: null,
+    phrase: t('commerce:checkout.sellerReviewCount', { count: reviewCount as number }),
+    spoken: t('commerce:checkout.sellerReviewCount', { count: reviewCount as number }),
+  };
 }

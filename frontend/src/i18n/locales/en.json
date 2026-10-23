@@ -2413,7 +2413,12 @@
       "reservationLapsed": "Your hold on this item may be released — complete checkout soon",
       "sellerRatingOnly": "{{rating}} seller rating",
       "sellerRating_one": "{{rating}} · {{count}} review",
-      "sellerRating_other": "{{rating}} · {{count}} reviews"
+      "sellerRating_other": "{{rating}} · {{count}} reviews",
+      "sellerRatingA11y_one": "Rated {{rating}} out of 5 from {{count}} review",
+      "sellerRatingA11y_other": "Rated {{rating}} out of 5 from {{count}} reviews",
+      "sellerRatingOnlyA11y": "Seller rating {{rating}} out of 5, no published review count",
+      "sellerReviewCount_one": "{{count}} review",
+      "sellerReviewCount_other": "{{count}} reviews"
     },
     "offer": {
       "makeOffer": "Make an offer",

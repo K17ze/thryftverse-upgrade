@@ -524,6 +524,7 @@ export default function ChatScreen({ navigation, route }: Props) {
       sellerId: linkedListing.sellerId ?? null,
       sellerUsername: linkedListing.seller?.username ?? null,
       sellerRating: linkedListing.seller?.rating ?? null,
+      sellerReviewCount: linkedListing.seller?.reviewCount ?? null,
       isSold: linkedListing.isSold === true,
     });
   }, [linkedListing, sendListingShare]);

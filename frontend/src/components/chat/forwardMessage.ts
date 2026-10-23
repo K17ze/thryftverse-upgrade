@@ -93,6 +93,7 @@ export async function forwardMessageToConversation(
         sellerId: msg.listing.sellerId ?? null,
         sellerUsername: msg.listing.sellerUsername ?? null,
         sellerRating: msg.listing.sellerRating ?? null,
+        sellerReviewCount: msg.listing.sellerReviewCount ?? null,
         isSold: msg.listing.isSold === true },
       currentUserId,
     );

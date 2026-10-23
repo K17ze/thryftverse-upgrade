@@ -41,6 +41,7 @@ import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { formatShortDate } from '../../../utils/dateFormat';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { describeSellerStanding } from '../../../utils/sellerStanding';
 import type { SellerTrustSummary } from '../../../platform/product';
 
 export interface SellerInfoCardProps {
@@ -81,12 +82,15 @@ export function SellerInfoCard({
   //    restating them inside the strip is duplication, not signal.
   //    When neither reputation fact exists the subline falls back to
   //    location; with neither, the row carries the name alone. ──
-  const rating = seller.rating != null && seller.rating > 0 ? seller.rating : null;
+  const standing = describeSellerStanding(tt, {
+    rating: seller.rating,
+    reviewCount: seller.reviewCount,
+  });
   const reputationParts: string[] = [];
-  if (rating != null) {
-    reputationParts.push(
-      `${rating.toFixed(1)}${seller.reviewCount != null && seller.reviewCount > 0 ? ` (${seller.reviewCount})` : ''}`,
-    );
+  if (standing) {
+    // The phrase is the one every other trading surface renders, from the catalogue the
+    // checkout item card has always used. This strip used to write its own "4.8 (12)".
+    reputationParts.push(standing.phrase);
   }
   if (seller.completedSales != null && seller.completedSales > 0) {
     reputationParts.push(
@@ -165,7 +169,7 @@ export function SellerInfoCard({
             </View>
             {subline ? (
               <View style={styles.sublineRow}>
-                {rating != null ? (
+                {standing?.ratingText != null ? (
                   <AppIcon
                     name="star"
                     size={IconSize.micro}

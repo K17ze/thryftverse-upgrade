@@ -22,7 +22,8 @@
  *    carries (the seller's published return instant and their own away message), which is
  *    what turns "Couldn't send your offer. Try again." into the reason the server gave
  *  - describeSellerStanding reads a seller's standing out of the record and says nothing
- *    when the record says nothing — one grammar for the whole app, count and score alike
+ *    when the record says nothing — one reading for the whole app, count and score alike,
+ *    with the wording resolved from the catalogue the trading surfaces already render
  *  - the counterparty copy and the shared away-mode group the composer's notice comes from
  */
 
@@ -278,39 +279,53 @@ describe('sellerAwayFromError', () => {
 });
 
 describe('describeSellerStanding', () => {
-  it('states the score and the count, because the count is what makes a score mean anything', () => {
-    const reading = describeSellerStanding({ rating: 4.6, reviewCount: 3400 });
-    expect(reading?.phrase).toBe('4.6 · 3.4K reviews');
-    expect(reading?.spoken).toMatch(/4\.6 out of 5/);
-    expect(reading?.spoken).toMatch(/3,?400 reviews/);
+  it('reads the standing out of the catalogue the trading surfaces already render', () => {
+    const reading = describeSellerStanding(translate, { rating: 4.6, reviewCount: 3400 });
+    // Not a parallel wording: the phrase is the copy the checkout item card has always
+    // resolved, so every surface that shows a seller's standing shows the same one.
+    expect(reading?.phrase).toBe(
+      translate('commerce:checkout.sellerRating', { rating: '4.6', count: 3400 }),
+    );
+    expect(reading?.phrase).toMatch(/^4\.6 · 3,?400 reviews$/);
+    expect(reading?.spoken).toMatch(/^Rated 4\.6 out of 5 from 3,?400 reviews$/);
   });
 
   it('never invents the half a record does not carry', () => {
-    expect(describeSellerStanding({ rating: 4.8 })?.phrase).toBe('4.8 seller rating');
-    expect(describeSellerStanding({ reviewCount: 12 })?.phrase).toBe('12 reviews');
+    expect(describeSellerStanding(translate, { rating: 4.8 })?.phrase).toBe('4.8 seller rating');
+    expect(describeSellerStanding(translate, { rating: 4.8 })?.spoken)
+      .toBe('Seller rating 4.8 out of 5, no published review count');
+    expect(describeSellerStanding(translate, { reviewCount: 12 })?.phrase).toBe('12 reviews');
+  });
+
+  it('a star glyph follows a stated rating, never a count on its own', () => {
+    expect(describeSellerStanding(translate, { rating: 4.8 })?.ratingText).toBe('4.8');
+    expect(describeSellerStanding(translate, { reviewCount: 12 })?.ratingText).toBeNull();
   });
 
   it('says nothing when the record says nothing', () => {
-    expect(describeSellerStanding(null)).toBeNull();
-    expect(describeSellerStanding({})).toBeNull();
+    expect(describeSellerStanding(translate, null)).toBeNull();
+    expect(describeSellerStanding(translate, {})).toBeNull();
     // order_reviews.rating is CHECK (rating >= 1 AND rating <= 5): a zero average is not a
     // low score, it is the absence of reviews. A "0.0" on a row would be a client-invented
     // number, which §11 treats as the same class of lie as a fabricated success state.
-    expect(describeSellerStanding({ rating: 0, reviewCount: 0 })).toBeNull();
-    expect(describeSellerStanding({ rating: 5.4 })).toBeNull();
-    expect(describeSellerStanding({ rating: Number.NaN, reviewCount: -3 })).toBeNull();
+    expect(describeSellerStanding(translate, { rating: 0, reviewCount: 0 })).toBeNull();
+    expect(describeSellerStanding(translate, { rating: 5.4 })).toBeNull();
+    expect(describeSellerStanding(translate, { rating: Number.NaN, reviewCount: -3 })).toBeNull();
   });
 
   it('one review reads as one review', () => {
-    const reading = describeSellerStanding({ rating: 5, reviewCount: 1 });
+    const reading = describeSellerStanding(translate, { rating: 5, reviewCount: 1 });
     expect(reading?.phrase).toBe('5.0 · 1 review');
-    expect(reading?.spoken).toContain('1 review');
+    expect(reading?.spoken).toBe('Rated 5.0 out of 5 from 1 review');
   });
 
-  it('keeps a compact visible count an exact spoken one', () => {
-    const reading = describeSellerStanding({ rating: 4.8, reviewCount: 1234 });
-    expect(reading?.reviewText).toBe('1.2K reviews');
-    expect(reading?.spoken).toMatch(/1,?234 reviews/);
+  it('passes the count as a number so the plural form is the reader’s language’s', () => {
+    const reading = describeSellerStanding(translate, { rating: 4.8, reviewCount: 1234 });
+    // A pre-formatted "1.2K" cannot be plural-selected in a language with
+    // one/two/few/many/other forms, and a wrong plural on a trust signal is a visible error.
+    expect(reading?.phrase).not.toMatch(/1\.2K/);
+    expect(reading?.phrase).toMatch(/1,?234 reviews$/);
+    expect(reading?.spoken).toMatch(/1,?234 reviews$/);
   });
 });
 

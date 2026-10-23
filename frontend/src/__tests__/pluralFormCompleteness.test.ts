@@ -104,6 +104,12 @@ const AWAITING_THEIR_SCREEN = [
   // until that pass lands.
   'commerce.auction.activity.bids',
   'commerce.checkout.sellerRating',
+  // The accessible reading of a seller's standing, and the count-only form the standing
+  // resolver can fall back to on a partial read, arrived with the one owner that reads
+  // those facts (src/utils/sellerStanding.ts) and are English-only with it, waiting on the
+  // same translation pass as the seller-rating phrase they sit beside.
+  'commerce.checkout.sellerRatingA11y',
+  'commerce.checkout.sellerReviewCount',
   'creator.camera.toolsPhotosSelected',
   'inventory.bulkEdit.apply',
   'inventory.bulkEdit.resultFailed',

@@ -41,7 +41,7 @@ export function MakeOfferItemSummary({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
-  const standing = describeSellerStanding(counterpartyStanding);
+  const standing = describeSellerStanding(t, counterpartyStanding);
   const named = counterpartyHandle != null;
   // The label says who the control reaches and what the reader would see beside the name —
   // the exact rating and the exact review count, not the compact form a sighted reader gets.

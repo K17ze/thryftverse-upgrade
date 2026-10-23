@@ -10,6 +10,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { CommerceStateCard, CommerceStateType } from './CommerceStateCard';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { describeSellerStanding } from '../../utils/sellerStanding';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -42,6 +43,8 @@ export interface ListingShareData {
   condition?: string;
   sellerUsername?: string;
   sellerRating?: number;
+  /** The seller's published review count, when the shared listing carries one. */
+  sellerReviewCount?: number;
   isSold?: boolean;
 }
 
@@ -176,6 +179,13 @@ export function MarketplaceChatCard({
 }: MarketplaceChatCardProps) {
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('messaging');
+  // A shared-listing card is a trading surface: the seller it points at is part of what the
+  // buyer is deciding about (§36.3). The card used to show a bare score with no count, which
+  // is the half of a trust signal that carries no meaning on its own.
+  const sellerStanding = describeSellerStanding(t, {
+    rating: listing?.sellerRating,
+    reviewCount: listing?.sellerReviewCount,
+  });
   const { currencySymbol } = useFormattedPrice();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
@@ -495,12 +505,19 @@ export function MarketplaceChatCard({
             <View style={styles.shareSellerRow}>
               <AppIcon name="person-circle-outline" size={IconSize.xs} color={colors.textSecondary} />
               <Text style={styles.shareSellerText}>@{listing.sellerUsername}</Text>
-              {listing.sellerRating && (
-                <View style={styles.shareRatingChip}>
+              {sellerStanding ? (
+                <View style={styles.shareRatingRow}>
                   <AppIcon name="star" variant="filled" size={IconSize.micro} color={colors.warningText} />
-                  <Text style={styles.shareRatingText}>{listing.sellerRating.toFixed(1)}</Text>
+                  <Text
+                    style={styles.shareRatingText}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={2}
+                    accessibilityLabel={sellerStanding.spoken}
+                  >
+                    {sellerStanding.phrase}
+                  </Text>
                 </View>
-              )}
+              ) : null}
             </View>
           )}
 
@@ -966,15 +983,18 @@ const createStyles = (colors: ThemeColors) =>
       fontFamily: TypographyV2.meta.fontFamily,
       color: colors.textSecondary,
     },
-    shareRatingChip: {
+    shareRatingRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.xxs,
     },
+    // The standing reads as the rest of the seller row — same type and colour as the handle
+    // beside it. It used to be a bold primary number, which competed with the item's price
+    // for a fact that is metadata about the person selling it.
     shareRatingText: {
-      fontSize: TypographyV2.meta.size,
-      fontFamily: FontFamily.bold,
-      color: colors.textPrimary,
+      fontSize: TypographyV2.caption.size,
+      fontFamily: TypographyV2.meta.fontFamily,
+      color: colors.textSecondary,
     },
     shareActions: {
       flexDirection: 'row',

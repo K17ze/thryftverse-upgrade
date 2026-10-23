@@ -138,6 +138,7 @@ export function ItemDetailSheets({
         sellerId: item.sellerId ?? null,
         sellerUsername: item.seller?.username ?? null,
         sellerRating: item.seller?.rating ?? null,
+        sellerReviewCount: item.seller?.reviewCount ?? null,
         isSold: item.isSold === true,
       }, currentUserId);
       show('Sent to chat', 'success');

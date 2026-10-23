@@ -9,6 +9,7 @@ import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { formatShortDate } from '../../../utils/dateFormat';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
+import { describeSellerStanding } from '../../../utils/sellerStanding';
 import { SELLER_COVERED_POSTAGE_LABEL } from '../../../utils/checkoutFlow';
 import type { SellerTrustSummary, ListingCommerceContext } from '../../../platform/product/listingDetailContract';
 
@@ -69,14 +70,14 @@ export function CommerceTrustDossier({
         // 2. Seller rating — the trust signal the removed identity row
         // used to carry; kept as a fact row so the first viewport still
         // shows reputation without duplicating the Zone E seller card.
-        if (seller?.rating != null && seller.rating > 0) {
-          trustRows.push({
-            icon: 'star',
-            label:
-              seller.reviewCount != null && seller.reviewCount > 0
-                ? `${seller.rating.toFixed(1)} · ${seller.reviewCount} ${seller.reviewCount === 1 ? 'review' : 'reviews'}`
-                : `${seller.rating.toFixed(1)} seller rating`,
-          });
+        // The phrase is the shared reading of the record (utils/sellerStanding.ts);
+        // this row used to compose its own "4.8 · 12 reviews".
+        const standing = describeSellerStanding(tt, {
+          rating: seller?.rating,
+          reviewCount: seller?.reviewCount,
+        });
+        if (standing) {
+          trustRows.push({ icon: 'star', label: standing.phrase });
         }
         // 3. Delivery — when will it arrive? Only the seller's dispatch
         // promise or the emitted shipping method qualify; the contract's

@@ -11,6 +11,8 @@ import { openProfile } from '../../navigation/openProfile';
 import { useToast } from '../../context/ToastContext';
 import { useSignupWall } from '../../hooks/useSignupWall';
 import { useStore } from '../../store/useStore';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { describeSellerStanding } from '../../utils/sellerStanding';
 import { createDmConversationOnApi } from '../../services/chatApi';
 import { useSellerTrust, useSellerFollow } from '../../platform/product';
 import type { AuctionDetail } from '../../services/marketApi';
@@ -55,6 +57,14 @@ export function AuctionDetailSellerSection({
   const [isResolvingConversation, setIsResolvingConversation] = React.useState(false);
   const { data: sellerTrustData } = useSellerTrust(auction.seller.id);
   const sellerFollowMutation = useSellerFollow(auction.seller.id);
+  // The standing on the auction row is the same reading every other trading surface gives
+  // (utils/sellerStanding.ts): the score with the count behind it, the score named as a
+  // score when no count exists, and nothing at all when the record carries neither.
+  const { t: tt } = useAppTranslation('listing');
+  const sellerStanding = describeSellerStanding(tt, {
+    rating: sellerTrustData?.rating,
+    reviewCount: sellerTrustData?.reviewCount,
+  });
 
   return (
     <>
@@ -64,11 +74,7 @@ export function AuctionDetailSellerSection({
           avatarUri={sellerTrustData?.avatar ?? auction.seller.avatarUrl ?? undefined}
           name={auction.seller.displayName ?? auction.seller.username}
           verified={sellerTrustData?.verified}
-          ratingLine={
-            sellerTrustData?.rating != null
-              ? `${sellerTrustData.rating.toFixed(1)}${sellerTrustData?.reviewCount != null ? ` · ${sellerTrustData.reviewCount} reviews` : ''}`
-              : undefined
-          }
+          ratingLine={sellerStanding?.phrase}
           statsLine={
             sellerTrustData
               ? [

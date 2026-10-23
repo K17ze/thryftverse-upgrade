@@ -452,6 +452,7 @@ export function realtimePayloadToMessage(
           sellerId: typeof listingShare.sellerId === 'string' ? listingShare.sellerId : null,
           sellerUsername: typeof listingShare.sellerUsername === 'string' ? listingShare.sellerUsername : undefined,
           sellerRating: typeof listingShare.sellerRating === 'number' ? listingShare.sellerRating : undefined,
+          sellerReviewCount: typeof listingShare.sellerReviewCount === 'number' ? listingShare.sellerReviewCount : undefined,
           isSold: listingShare.isSold === true,
         }
       : undefined,

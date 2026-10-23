@@ -2,6 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { describeSellerStanding } from '../../utils/sellerStanding';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
@@ -16,13 +18,18 @@ export interface IdentityCardProps {
 
 export function IdentityCard({ user, onPress, variant = 'default' }: IdentityCardProps) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const avatarUri = user?.avatar || null;
   const displayName = user?.username ?? 'Not signed in';
   const handle = user?.handle ?? user?.username ?? '';
-  const hasRealReputation = user != null && (user.rating != null || user.reviewCount != null);
-  const reputationLabel = hasRealReputation
-    ? `${user.rating?.toFixed(1) ?? '0.0'} · ${user.reviewCount ?? 0} reviews`
-    : null;
+  // The account's own standing, read out of the record the app holds for it. The row used to
+  // fall back to `0.0 · 0 reviews` whenever either fact was missing, which put two numbers on
+  // a person's own profile that no review row says (§11) - the standing owner returns nothing
+  // in that case, and the row says what the screen is instead.
+  const standing = describeSellerStanding(t, {
+    rating: user?.rating,
+    reviewCount: user?.reviewCount,
+  });
   const isCommanding = variant === 'commanding';
 
   return (
@@ -47,8 +54,14 @@ export function IdentityCard({ user, onPress, variant = 'default' }: IdentityCar
           {isCommanding && handle ? (
             <Text style={[styles.handle, { color: colors.textMuted }]}>@{handle}</Text>
           ) : null}
-          {reputationLabel ? (
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>{reputationLabel}</Text>
+          {standing ? (
+            <Text
+              style={[styles.meta, { color: colors.textSecondary }]}
+              numberOfLines={1}
+              accessibilityLabel={standing.spoken}
+            >
+              {standing.phrase}
+            </Text>
           ) : (
             <Text style={[styles.meta, { color: colors.textSecondary }]}>{isCommanding ? 'Tap to edit your profile' : 'Account details, privacy and security'}</Text>
           )}

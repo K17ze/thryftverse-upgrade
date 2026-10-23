@@ -36,6 +36,9 @@ export interface Message {
     condition?: string;
     sellerUsername?: string;
     sellerRating?: number;
+    /** The seller's published review count, carried with the rating so a shared-listing
+     *  card states the score and the record behind it together (§36.3). */
+    sellerReviewCount?: number;
     isSold?: boolean;
   };
   documentUri?: string;

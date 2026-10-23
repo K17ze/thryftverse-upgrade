@@ -62,7 +62,7 @@ export function MakeOfferReviewSheet({
   const { colors } = useAppTheme();
   const { t } = useAppTranslation('offers');
   const { formatFromFiat } = useFormattedPrice();
-  const standing = describeSellerStanding(counterpartyStanding);
+  const standing = describeSellerStanding(t, counterpartyStanding);
   // The review sheet is the point of commitment, so it states who the commitment is to in
   // the same breath as what it is for — the item, the amount, and the person on the other
   // side of it. The standing phrase is the shared reading, so it is the same text the item

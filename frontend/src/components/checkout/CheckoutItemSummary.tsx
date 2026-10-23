@@ -6,6 +6,7 @@ import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { describeSellerStanding } from '../../utils/sellerStanding';
 
 interface SellerInfo {
   id: string;
@@ -38,17 +39,14 @@ function CheckoutItemSummaryBase({
   const sellerName = seller.username ?? (seller.id ? seller.id.slice(0, 8) : 'Seller');
   // eBay `mco_impl_item_card_seller_feedback` ("%s positive feedback"):
   // the checkout item card carries the seller's record so the buyer sees
-  // who they're paying before committing. Omitted entirely when the
-  // trust read carries no rating — never rendered as a placeholder.
-  const sellerFeedbackLabel =
-    seller.rating != null && seller.rating > 0
-      ? seller.reviewCount != null && seller.reviewCount > 0
-        ? t('checkout.sellerRating', {
-            rating: seller.rating.toFixed(1),
-            count: seller.reviewCount,
-          })
-        : t('checkout.sellerRatingOnly', { rating: seller.rating.toFixed(1) })
-      : null;
+  // who they're paying before committing. The reading itself is the shared
+  // one (utils/sellerStanding.ts): omitted entirely when the trust read
+  // carries no rating — never rendered as a placeholder.
+  const standing = describeSellerStanding(t, {
+    rating: seller.rating,
+    reviewCount: seller.reviewCount,
+  });
+  const sellerFeedbackLabel = standing?.phrase ?? null;
 
   return (
     <View style={styles.container}>

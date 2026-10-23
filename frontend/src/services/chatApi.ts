@@ -329,6 +329,7 @@ export function mapApiMessageToConversationMessage(
           sellerId: typeof listingShare.sellerId === 'string' ? listingShare.sellerId : null,
           sellerUsername: typeof listingShare.sellerUsername === 'string' ? listingShare.sellerUsername : undefined,
           sellerRating: typeof listingShare.sellerRating === 'number' ? listingShare.sellerRating : undefined,
+          sellerReviewCount: typeof listingShare.sellerReviewCount === 'number' ? listingShare.sellerReviewCount : undefined,
           isSold: listingShare.isSold === true,
         }
       : undefined,
@@ -611,6 +612,7 @@ export async function sendListingShareMessage(
     sellerId?: string | null;
     sellerUsername?: string | null;
     sellerRating?: number | null;
+    sellerReviewCount?: number | null;
     isSold?: boolean;
   },
   currentUserId?: string,
@@ -631,6 +633,7 @@ export async function sendListingShareMessage(
         sellerId: listing.sellerId ?? undefined,
         sellerUsername: listing.sellerUsername ?? undefined,
         sellerRating: listing.sellerRating ?? undefined,
+        sellerReviewCount: listing.sellerReviewCount ?? undefined,
         isSold: listing.isSold === true,
       },
     },
