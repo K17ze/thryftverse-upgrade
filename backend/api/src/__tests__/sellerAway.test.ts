@@ -511,6 +511,13 @@ function buildSellerHubReadDb(opts: {
     returnCarrier?: string | null;
     returnTrackingNumber?: string | null;
     returnLabelUrl?: string | null;
+    /**
+     * Whether the read says a request for more evidence stands on this case unanswered. The hub
+     * computes it with the shared predicate rather than receiving it as a column, so a fixture that
+     * left it out could not show the seller's queue describing a paused case as a case quietly
+     * awaiting a decision.
+     */
+    evidenceRequested?: boolean;
   }>;
   /** Tables this fixture reports as absent, so a source reads as unavailable. */
   unavailableTables?: string[];
@@ -619,6 +626,7 @@ function buildSellerHubReadDb(opts: {
             return_carrier: c.returnCarrier ?? null,
             return_tracking_number: c.returnTrackingNumber ?? null,
             return_label_url: c.returnLabelUrl ?? null,
+            evidence_ask_open: c.evidenceRequested === true,
           })),
         };
       }
@@ -669,6 +677,7 @@ async function fetchSellerHubOverview(readDb: Pool) {
       returnCarrier: string | null;
       returnTrackingNumber: string | null;
       returnLabelUrl: string | null;
+      evidenceRequested: boolean;
     }> | null;
   };
 }
@@ -885,6 +894,66 @@ test('seller hub counts a return case the seller has not answered, on the window
       new Date(new Date(entered).getTime() + 72 * HOUR_MS).toISOString(),
     );
   }
+});
+
+// A seller who has asked for a photograph has paused the case they were asked to answer. The hub is
+// the surface they triage their selling from, so a row there has to say what it is waiting on - and
+// saying it must not move the decision or stop the clock on it.
+
+test('the seller hub states a case it asked about as waiting on the buyer, with the seller’s window intact', async () => {
+  const askedAt = new Date(Date.now() - 30 * HOUR_MS).toISOString();
+  const untouched = new Date(Date.now() - 5 * HOUR_MS).toISOString();
+  const { readDb, statements } = buildSellerHubReadDb({
+    shipWithinDays: null,
+    holidayModeUntil: null,
+    oldestPaid: null,
+    returnCases: [
+      {
+        id: 'rc_asked',
+        orderId: 'order_asked',
+        status: 'evidence_review',
+        updatedAt: askedAt,
+        orderTotalGbp: '40.00',
+        // The read says the request stands unanswered on this case.
+        evidenceRequested: true,
+      },
+      {
+        id: 'rc_plain',
+        orderId: 'order_plain',
+        status: 'requested',
+        updatedAt: untouched,
+        orderTotalGbp: '20.00',
+      },
+    ],
+  });
+
+  const overview = await fetchSellerHubOverview(readDb);
+  const queue = overview.returnCases;
+  assert.ok(queue, 'both cases are open work the seller can see');
+  const asked = queue.find((entry) => entry.returnCaseId === 'rc_asked');
+  const plain = queue.find((entry) => entry.returnCaseId === 'rc_plain');
+  assert.ok(asked && plain);
+
+  // The row carries the server's answer, from the same expression the seller's own returns ledger
+  // ranks and counts with. And it carries it beside the unchanged decision window: the seller who
+  // asked is still the party with a deadline to miss, and the buyer's right to escalate is still
+  // running on them.
+  assert.equal(asked.evidenceRequested, true);
+  assert.equal(asked.stepInEligibleAt, new Date(Date.parse(askedAt) + 72 * HOUR_MS).toISOString());
+  assert.equal(plain.evidenceRequested, false);
+
+  const rowsSql = statements.find((s) => s.includes('FROM return_cases rc') && s.includes('LIMIT 10'));
+  assert.ok(rowsSql, 'expected the hub case-row statement');
+  assert.ok(
+    rowsSql.includes(oneLine(returnCaseEvidenceAskOpenSql('rc'))),
+    'the hub must ask the shared question rather than invent its own reading of a paused case',
+  );
+
+  // A paused case is still the seller's obligation. Counting it away is how a hub tells a seller
+  // they are caught up while a claim is open against something they sold.
+  const task = overview.tasks.find((entry) => entry.type === 'respond_return_case');
+  assert.ok(task, 'the paused case must still surface as a seller obligation');
+  assert.equal(task.count, 2);
 });
 
 test('seller hub prices an answered return case on the figure recorded on it, not on the request it replaced', async () => {

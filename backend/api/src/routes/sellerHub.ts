@@ -28,6 +28,11 @@ import {
   STEP_IN_WAITING_STATUSES,
   SELLER_RESPONSE_WINDOW_MS,
   computeStepInEligibility,
+  // The hub does not derive this either. Whether a request for more evidence is still standing on
+  // a case unanswered is the returns module's predicate (returnCaseEvidenceAskOpenSql), read on the
+  // same row this queue ranks and counts, so the seller's hub and the seller's own returns ledger
+  // describe one case the same way.
+  returnCaseEvidenceAskOpenSql,
   type ReturnCaseStatus,
   type ReturnRemedy,
 } from './returns.js';
@@ -150,6 +155,17 @@ interface SellerOverviewV2 {
     returnCarrier: string | null;
     returnTrackingNumber: string | null;
     returnLabelUrl: string | null;
+    /**
+     * Whether a request for more evidence is standing on this case, unanswered.
+     *
+     * Computed by returnCaseEvidenceAskOpenSql on the same read that ranks this queue, so the
+     * count above it and the rows below it are answering one question. It is not a party and it is
+     * not a status: every status this queue holds is still the seller's to decide, and their
+     * response window is still running. What it changes is what a row may honestly say — a case the
+     * seller paused to wait for a photograph reads as that, rather than as a case quietly awaiting
+     * a decision.
+     */
+    evidenceRequested: boolean;
   }[] | null;
   money: {
     currency: 'GBP';
@@ -847,6 +863,10 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             return_carrier: string | null;
             return_tracking_number: string | null;
             return_label_url: string | null;
+            /** The boolean returnCaseEvidenceAskOpenSql computes for this case. Read on the row
+             *  this queue ranks and counts, so a case the hub counts as the seller's obligation and
+             *  the row that describes it answer the same question. */
+            evidence_ask_open: boolean;
             total_gbp: string;
             created_at: string;
             updated_at: string;
@@ -856,7 +876,8 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
                    rc.proposed_remedy, rc.remedy_amount_gbp,
                    rc.return_carrier, rc.return_tracking_number, rc.return_label_url,
                    rc.created_at::text, rc.updated_at::text,
-                   o.listing_id, o.total_gbp, l.title, l.image_url
+                   o.listing_id, o.total_gbp, l.title, l.image_url,
+                   ${returnCaseEvidenceAskOpenSql('rc')} AS evidence_ask_open
             FROM return_cases rc
             JOIN orders o ON o.id = rc.order_id
             JOIN listings l ON l.id = o.listing_id
@@ -910,6 +931,12 @@ export const registerSellerHubRoutes = ({ app, readDb, db }: SellerHubRouteDepen
             returnCarrier: row.return_carrier,
             returnTrackingNumber: row.return_tracking_number,
             returnLabelUrl: row.return_label_url,
+            // Whether this case is waiting on an attachment the buyer owes. It says nothing about
+            // the decision — every status this queue holds is still the seller's to make, and their
+            // window is still running — and the row is not reworded because of it: the seller who
+            // asked is told what they are waiting on, which is the only thing a queue can honestly
+            // say about a case it has paused.
+            evidenceRequested: row.evidence_ask_open === true,
           });
         }
         openReturnCases = openCases;

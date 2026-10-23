@@ -176,6 +176,17 @@ export interface SellerHubOpenReturnCase {
   returnCarrier: string | null;
   returnTrackingNumber: string | null;
   returnLabelUrl: string | null;
+  /**
+   * Whether a request for more evidence is standing on this case, unanswered.
+   *
+   * Computed by the returns module's own predicate on the read that ranks this queue
+   * (backend/api/src/routes/sellerHub.ts, returnCaseEvidenceAskOpenSql), which is the same
+   * expression the seller's returns ledger is ranked and counted with - so the two surfaces the
+   * same seller uses cannot describe one case differently. It is not a status and not a party: the
+   * decision on the case is still the seller's, and `stepInEligibleAt` above is still running on
+   * it. What it changes is only what a row may honestly say about what it is waiting on.
+   */
+  evidenceRequested: boolean;
 }
 
 export interface SellerHubOverview {

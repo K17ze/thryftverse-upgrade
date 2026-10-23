@@ -874,10 +874,18 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
       expect(queueFile).toContain('resolveReturnCaseClaim');
       expect(queueFile).not.toMatch(/item\.requestedAmountGbp \?\? item\.orderTotalGbp/);
 
-      // Status text is the shared label map, and an unknown token is shown
-      // verbatim rather than dressed up as a state the product understands.
-      expect(queueFile).toContain('RETURN_CASE_STATUS_LABELS');
-      expect(queueFile).toContain("replace(/_/g, ' ')");
+      // Status text is resolved by the same function every other return-case surface resolves it
+      // with. The queue used to read the label table itself, which is how one case came to read as
+      // "Return under review" on the hub and "Return waiting on the buyer's evidence" in the same
+      // seller's returns ledger. An unknown token still reaches the user verbatim.
+      expect(queueFile).toContain('getReturnCaseStatusLabel');
+      expect(queueFile).not.toMatch(/RETURN_CASE_STATUS_LABELS\s*\[/);
+
+      // What a case is waiting on is part of the contract, not something the queue works out: the
+      // hub read answers it with the returns module's own predicate, and the row renders from the
+      // answer it was given.
+      expect(hubContract).toContain('evidenceRequested: boolean');
+      expect(queueFile).toContain('stated: item.evidenceRequested');
     });
 
     it('states the parcel a case records in the shared words, not its own', () => {

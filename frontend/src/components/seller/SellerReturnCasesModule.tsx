@@ -64,9 +64,9 @@ import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
 import { formatDeadlineDateTime } from '../../utils/dateFormat';
 import {
+  getReturnCaseStatusLabel,
   getStepInState,
   RETURN_CASE_CLAIM_WORDS,
-  RETURN_CASE_STATUS_LABELS,
   describeReturnCaseShipment,
   resolveReturnCaseClaim,
   sellerReturnAction,
@@ -136,12 +136,21 @@ function describeWindow(
 }
 
 /**
- * Status text for a case. An unknown status token is rendered verbatim rather
- * than dressed up as a known state — the same rule the order page and the
- * Resolution Centre follow, and the reason a seller can trust either surface.
+ * Status text for a case, resolved by the one function every other surface resolves it with.
+ *
+ * This module used to read the label table directly. That was a second vocabulary in the same
+ * product: the buyer's ledger, the order page and the case's own account all go through
+ * getReturnCaseStatusLabel, which also knows the two things a status code cannot say - that a
+ * refund remedy accepted is money still being paid, not money paid, and that a case waiting on an
+ * attachment the buyer owes is not a case quietly awaiting a decision. A seller who read "Return
+ * under review" here and "Return waiting on the buyer's evidence" in their own returns ledger had
+ * to work out which surface was describing the case they were looking at.
+ *
+ * An unknown status token still comes back verbatim rather than dressed up as a known state - the
+ * same rule every other surface follows, and the reason a seller can trust any of them.
  */
 function statusLine(item: SellerHubOpenReturnCase): string {
-  return RETURN_CASE_STATUS_LABELS[item.status] ?? item.status.replace(/_/g, ' ');
+  return getReturnCaseStatusLabel(item, { stated: item.evidenceRequested });
 }
 
 export const SellerReturnCasesModule: React.FC<SellerReturnCasesModuleProps> = ({
