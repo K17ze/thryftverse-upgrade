@@ -2,22 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 /**
- * The contract behind the vocabulary authored for four surfaces whose copy calls already
- * existed but had no strings: the item-detail trust rows, the seller's away state on the
- * seller card, the public profile's rating/response/member-since lines, and the search
- * suggestion sheet's own rows, hints and states.
+ * The contract behind the vocabulary authored for surfaces whose copy calls already existed
+ * but had no strings: the item-detail trust rows, the seller's away state on the seller card,
+ * the public profile's rating/response/member-since lines, the search suggestion sheet's own
+ * rows, hints and states, the bid sheet's extended-bidding notice, the group agent's
+ * connect/remove controls, and the bot builder's publish action.
  *
- * Those four surfaces were showing their key names - to a sighted user on the screen and
- * to a screen reader - because `t()` returns the key when no catalogue provides the value.
- * This test is what keeps the strings, their interpolation contract and the deliberate
- * *non*-additions in place. The namespace reachability of each call is measured by
- * `npm run check:i18n-usage`, which reads the source; this file measures the copy.
+ * Those surfaces were showing their key names - to a sighted user on the screen and to a
+ * screen reader - because `t()` returns the key when no catalogue provides the value. For the
+ * last three that is exactly what `npm run i18n:check` reported: seven calls under
+ * "dead - no namespace in scope resolves it, and the call has no fallback", one of them a
+ * call at a copy *group* rather than a leaf. This test is what keeps the strings, their
+ * interpolation contract and the deliberate *non*-additions in place. The namespace
+ * reachability of each call is measured by that gate, which reads the source; this file
+ * measures the copy.
  *
  * The interpolation contract in INTERPOLATION is not invented here: each parameter name is
  * the one the component passes (SellerInfoCard passes `date`, ProfileHero passes
- * `rating`/`count`/`label`/`date`, SearchAutocomplete passes `term`). A key authored with
- * the wrong parameter name renders its own placeholder to the user, which is the failure
- * mode this exists to catch.
+ * `rating`/`count`/`label`/`date`, SearchAutocomplete passes `term`, BidSheet passes `time`
+ * with the extended close its own bid response carried, GroupBotManagementScreen passes
+ * `name`). A key authored with the wrong parameter name renders its own placeholder to the
+ * user, which is the failure mode this exists to catch.
  */
 
 const CATALOGUE = JSON.parse(
@@ -62,6 +67,12 @@ const AUTHORED = [
   'search.autocomplete.demo',
   'search.autocomplete.loading',
   'search.errors.syncUnavailable',
+  'commerce.auction.extendedBidding',
+  'commerce.auction.finalWindowNotice',
+  'commerce.auction.biddingExtendedWithTime',
+  'agents.groupMgmt.connectA11y',
+  'agents.groupMgmt.removeA11y',
+  'agents.builder.publish.action',
 ];
 
 const INTERPOLATION: Record<string, string[]> = {
@@ -75,6 +86,9 @@ const INTERPOLATION: Record<string, string[]> = {
   'search.autocomplete.recentA11y': ['term'],
   'search.autocomplete.trendingA11y': ['term'],
   'search.autocomplete.categoryA11y': ['term'],
+  'commerce.auction.biddingExtendedWithTime': ['time'],
+  'agents.groupMgmt.connectA11y': ['name'],
+  'agents.groupMgmt.removeA11y': ['name'],
 };
 
 const render = (path: string, params: Record<string, string>) =>
@@ -204,6 +218,93 @@ describe('the strings this round deliberately did not write', () => {
     expect(text('search.typeahead.searchFor')).toContain('{{query}}');
     expect(text('search.placeholder')).not.toHaveLength(0);
     expect(text('search.filters.openSheetHint')).toContain('filter');
+  });
+});
+
+describe("the bid sheet's extended-bidding notice", () => {
+  // The states these strings describe are defined in the app already
+  // (src/utils/auctionDetailLogic.ts:934-968: 'may_extend' means a bid placed now will push
+  // the end out, 'extended' means a committed bid already moved it), and so is the mechanic
+  // (backend/api/src/config.ts:636-642, applied at bid time in routes/auctions.ts). The
+  // short-form vocabulary was there - `mayExtend`, `extended`, used by AuctionCountdownBar -
+  // and the sentence was not, so the sheet asked for four keys no catalogue provided and a
+  // bidder about to commit a binding amount read the key names instead.
+  it('states each state once, under the name the rest of the app already uses', () => {
+    // The four dead calls included two names for a state this catalogue already had. A second
+    // name is how the same fact arrives on screen twice in two different words.
+    expect(at('commerce.auction.biddingExtended')).toBeUndefined();
+    expect(at('commerce.auction.finalWindowNotice')).toBeDefined();
+    expect(text('commerce.auction.extended')).toBe('Bidding extended');
+    expect(text('commerce.auction.mayExtend')).toBe('May extend');
+  });
+
+  it('names the mechanic as a row label, distinct from the states that row carries', () => {
+    const label = text('commerce.auction.extendedBidding');
+    expect(label).toBe('Extended bidding');
+    expect(label).not.toBe(text('commerce.auction.extended'));
+    expect(label.toLowerCase()).not.toBe(text('commerce.auction.mayExtend').toLowerCase());
+  });
+
+  it("says what bidding now does, without naming a duration no lot's copy has computed", () => {
+    const notice = text('commerce.auction.finalWindowNotice');
+    expect(notice.toLowerCase()).toContain('extend');
+    // The trigger window and the extension step are per-auction values carried on the auction
+    // row (backend/api/src/routes/auctionBidTerms.ts:22, 256-258; applied at bid time in
+    // backend/api/src/index.ts:40666-40692). Copy that says "5 minutes" would be a guess
+    // about somebody else's lot - and the extension is capped, which a sentence about a
+    // single bid cannot promise either.
+    expect(notice).not.toMatch(/\d+\s*(second|minute|sec|min|hour|hr)/i);
+    expect(notice).not.toMatch(/always|guaranteed|indefinitely/i);
+  });
+
+  it('gives the new close when the bid response proves one, in the same words as the short form', () => {
+    const withTime = text('commerce.auction.biddingExtendedWithTime');
+    expect(withTime.startsWith(text('commerce.auction.extended'))).toBe(true);
+    expect(render('commerce.auction.biddingExtendedWithTime', { time: '21:40' })).toContain('21:40');
+  });
+});
+
+describe('the group agent connect and remove controls', () => {
+  // One icon-only control (+ / −) whose whole meaning lives in its accessible name. The name
+  // it asked for existed in no catalogue, so a screen reader heard "groupMgmt.connectA11y"
+  // where a sighted user saw a plus sign (§13: no icon-only control without a label).
+  it('names the agent the control acts on, in the verbs this namespace already uses', () => {
+    expect(render('agents.groupMgmt.connectA11y', { name: 'Parcel concierge' })).toBe(
+      'Connect Parcel concierge to this chat',
+    );
+    expect(render('agents.groupMgmt.removeA11y', { name: 'Parcel concierge' })).toBe(
+      'Remove Parcel concierge from this chat',
+    );
+    expect(text('agents.groupMgmt.agentConnected').toLowerCase()).toContain('connect');
+    expect(text('agents.groupMgmt.agentRemoved').toLowerCase()).toContain('remove');
+  });
+
+  it('describes the two states of one control as two different actions', () => {
+    expect(text('agents.groupMgmt.connectA11y')).not.toBe(text('agents.groupMgmt.removeA11y'));
+    expect(text('agents.groupMgmt.connectA11y').toLowerCase()).not.toContain('remove');
+    expect(text('agents.groupMgmt.removeA11y').toLowerCase()).not.toContain('connect');
+  });
+});
+
+describe("the bot builder's publish action", () => {
+  // `agents.builder.publish` is the publish step's copy group - a namespace with leaves
+  // inside it (ready, validate, saveDraft). The primary button pointed at the group, so the
+  // lookup returned an object, i18next fell back to the key, and the control a user presses
+  // to publish read "builder.publish".
+  it('is a leaf the call can reach, not the group the call was pointing at', () => {
+    expect(typeof at('agents.builder.publish')).toBe('object');
+    expect(typeof at('agents.builder.publish.action')).toBe('string');
+  });
+
+  it('says publish, and does not borrow the wording of the other actions in the step', () => {
+    const action = text('agents.builder.publish.action');
+    expect(action.toLowerCase()).toBe('publish');
+    expect(action).not.toBe(text('agents.builder.publish.saveDraft'));
+    expect(action).not.toBe(text('agents.builder.publish.saveDraftOnly'));
+    expect(action).not.toBe(text('agents.builder.publish.validate'));
+    // An already-published agent keeps its own, different label - saving and publishing are
+    // two things the user can do to a live agent.
+    expect(action).not.toBe(text('agents.builder.publishAgain'));
   });
 });
 

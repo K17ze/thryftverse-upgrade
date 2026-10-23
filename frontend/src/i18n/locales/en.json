@@ -2295,6 +2295,9 @@
       },
       "mayExtend": "May extend",
       "extended": "Bidding extended",
+      "extendedBidding": "Extended bidding",
+      "finalWindowNotice": "Bidding now will extend this auction's close.",
+      "biddingExtendedWithTime": "Bidding extended — this auction now closes at {{time}}",
       "timeRemainingA11y": "Time left {{remaining}}",
       "timeRemainingExtendedA11y": "Time left {{remaining}}. {{state}}",
       "startsInA11y": "Starts in {{remaining}}",
@@ -6676,7 +6679,8 @@
         "validateA11y": "Run preflight validation",
         "revalidate": "Re-validate",
         "saveDraft": "Save draft",
-        "saveDraftOnly": "Save as draft"
+        "saveDraftOnly": "Save as draft",
+        "action": "Publish"
       },
       "publishAgain": "Save & publish",
       "published": "Agent published",
@@ -6896,6 +6900,8 @@
       "sectionAvailable": "Available",
       "agentConnected": "Agent connected",
       "agentRemoved": "Agent removed",
+      "connectA11y": "Connect {{name}} to this chat",
+      "removeA11y": "Remove {{name}} from this chat",
       "changeNotApplied": "The change was not applied. Try again.",
       "changeUnknown": "Could not confirm the change. Reload agents to check the result.",
       "removeMessage": "Remove this agent from the chat?",

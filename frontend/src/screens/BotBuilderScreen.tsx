@@ -154,7 +154,7 @@ export default function BotBuilderScreen({ navigation, route }: Props) {
             validationResult={form.validationResult}
             onValidate={() => void form.runValidation()}
             isSaving={form.isSaving}
-            publishTitle={form.existingBot?.isDraft === false ? t('builder.publishAgain') : t('builder.publish')}
+            publishTitle={form.existingBot?.isDraft === false ? t('builder.publishAgain') : t('builder.publish.action')}
             onSaveDraft={() => void form.handleSave(true)}
             onPublish={() => void form.handleSave(false)}
             colors={colors}

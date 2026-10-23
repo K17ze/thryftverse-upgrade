@@ -579,7 +579,7 @@ export function BidSheet({
                 <AppIcon name="time-outline" size={IconSize.xs} color={themed.textSecondary} accessible={false} />
                 <Text style={styles.extensionNoticeText}>
                   {auction.extensionState === 'extended'
-                    ? t('auction.biddingExtended')
+                    ? t('auction.extended')
                     : t('auction.finalWindowNotice')}
                 </Text>
               </View>
@@ -880,7 +880,7 @@ export function BidSheet({
                 <Text style={styles.extensionSuccessText}>
                   {bidExtension.endsAt
                     ? t('auction.biddingExtendedWithTime', { time: formatTime(bidExtension.endsAt) })
-                    : t('auction.biddingExtended')}
+                    : t('auction.extended')}
                 </Text>
               </View>
             )}
