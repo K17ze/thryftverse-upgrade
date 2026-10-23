@@ -256,8 +256,21 @@ describe('the files that show these states reach the maintained catalogues', () 
     }
   });
 
-  it('namespaceT is reached through the public entry point, so a plain module can import it', async () => {
-    const src = await read('src/i18n/index.ts');
-    expect(src).toMatch(/export \{[\s\S]*?namespaceT,[\s\S]*?\} from '\.\/i18n';/);
+  it('a plain module reaches namespaceT from the runtime module, and the catalogue no longer forwards it', async () => {
+    // This view model cannot hold a translation hook, so it imports the bound
+    // translator directly - which is what the case above proves still answers in the
+    // language the app is in, at the moment the sentence is built.
+    //
+    // It used to be able to get namespaceT from src/i18n/index.ts, because that file
+    // re-exported the runtime. That is also what made the two halves of the copy
+    // system import each other, and src/i18n/i18n.ts assembles its i18next resources
+    // the first time it is loaded: with a cycle between them, the resources are
+    // assembled from whatever the catalogue had assigned by then. The runtime is
+    // imported directly now, and the flat catalogue does not forward it.
+    const viewModel = await read('src/components/wallet/walletViewModels.ts');
+    expect(viewModel).toMatch(/import \{ namespaceT \} from '\.\.\/\.\.\/i18n\/i18n';/);
+
+    const catalogue = await read('src/i18n/index.ts');
+    expect(catalogue).not.toMatch(/\} from '\.\/i18n';/);
   });
 });

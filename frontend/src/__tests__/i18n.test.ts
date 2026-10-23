@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getI18nLocale, mapLanguageOptionToLocale, setI18nLocale, t } from '../i18n';
+import { namespaceT, setI18nLocale as setActiveLanguage, t as runtimeT } from '../i18n/i18n';
 
 describe('i18n helper', () => {
   it('returns english strings for known keys', () => {
@@ -67,7 +68,12 @@ describe('i18n helper', () => {
     setI18nLocale('es');
 
     expect(getI18nLocale()).toBe('es');
-    expect(t('settings.header.title')).toBe('Configuracion');
+    // This used to assert "Configuracion" - this table's own Spanish, typed without
+    // its accent, while the settings namespace held "Ajustes", the word every
+    // Settings screen built on the maintained catalogue already showed. A label the
+    // app maintains in the reader's language is the one the flat table now uses, so
+    // the two halves of the copy system say the same thing to the same person.
+    expect(t('settings.header.title')).toBe('Ajustes');
     expect(t('checkout.section.delivery')).toBe('Entrega');
 
     setI18nLocale('fr');
@@ -79,6 +85,31 @@ describe('i18n helper', () => {
     setI18nLocale('es');
     // Now fully translated (was previously falling back to EN)
     expect(t('tradeHub.header.title')).toBe('Centro de Intercambio');
+  });
+
+  it('a language applied the way Settings applies it answers in both halves', async () => {
+    // SettingsPreferencesContext applies a chosen language to the flat catalogue and
+    // to the i18next runtime, in that order, because the two keep their own reader
+    // state. Driving them the same way here is the only way to compare the two paths
+    // honestly: setting one alone leaves the other on the previous language, which is
+    // how a screen written against the flat table used to end up in Spanish next to a
+    // screen written against the namespaces still in English.
+    setI18nLocale('es');
+    await setActiveLanguage('es');
+
+    expect(t('settings.header.title')).toBe('Ajustes');
+    expect(namespaceT('settings')('header.title')).toBe('Ajustes');
+    expect(namespaceT('settings')('header.title')).toBe(t('settings.header.title'));
+
+    // 'tradeHub.header.title' exists in the flat table and in no namespace, which is
+    // the case ChatCommerceCard's useTranslation() depends on: the copy reaches
+    // i18next's default namespace through the same assembly, so a component using the
+    // hook and a module using the legacy function read one language.
+    expect(t('tradeHub.header.title')).toBe('Centro de Intercambio');
+    expect(runtimeT('tradeHub.header.title')).toBe('Centro de Intercambio');
+
+    await setActiveLanguage('en');
+    setI18nLocale('en');
   });
 
   it('tracks the active locale', () => {

@@ -15,7 +15,12 @@ import {
   setStoredSettingsPreferences,
   SupportedLanguageOption,
 } from '../preferences/settingsPreferences';
-import { mapLanguageOptionToLocale, mapLocaleToLanguageOption, setI18nLocale, hydratePersistedLocale } from '../i18n';
+import { mapLanguageOptionToLocale, setI18nLocale } from '../i18n';
+import {
+  hydratePersistedLocale,
+  mapLocaleToLanguageOption,
+  setI18nLocale as setActiveLanguage,
+} from '../i18n/i18n';
 import { setAnalyticsOptOut as setTelemetryOptOut } from '../lib/telemetry';
 import { setAnalyticsOptOut as setGateOptOut } from '../analytics/analyticsGate';
 import { fetchPrivacyConsent, patchPrivacyConsent } from '../services/consentApi';
@@ -201,7 +206,16 @@ export function SettingsPreferencesProvider({ children }: { children: React.Reac
 
   React.useEffect(() => {
     const locale = mapLanguageOptionToLocale(language);
+    // Both halves of the copy system need the language this person chose. The flat
+    // catalogue keeps its own reader state and the i18next runtime keeps its own, so
+    // this is the one place in the app that has to set them together. Until now it
+    // set only the flat one: a language change moved the screens written against
+    // src/i18n/index.ts and left every screen written against the namespaces on the
+    // previous language until the next launch re-hydrated it through
+    // hydratePersistedLocale. The catalogue is set first because it is synchronous,
+    // and any re-render i18next causes should already be reading the right table.
     setI18nLocale(locale);
+    void setActiveLanguage(locale);
     // Best-effort server sync — PATCH /users/me/locale persists the choice to
     // the account so other devices render the same language. Only fires after
     // hydration so the mount-time default doesn't write 'en' over a stored

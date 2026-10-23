@@ -1,3 +1,5 @@
+import { localeResources, type AppNamespace } from './locales';
+
 export const EN_TRANSLATIONS = {
   'tradeHub.header.title': 'Trade Hub',
   'tradeHub.ledger.label': 'Ledger',
@@ -3291,22 +3293,112 @@ export const DE_TRANSLATION_PATCH: Partial<Record<TranslationKey, string>> = {
   'commerce.order.statusRefunded': 'Erstattet',
 };
 
+/**
+ * One lookup order for the two catalogues this app carries.
+ *
+ * This file holds a flat table whose key names already name a namespace -
+ * 'listing.create.brand'. src/i18n/locales/*.json hold the same strings under that
+ * namespace and key. Both resolve; they are not equally written. Measured across the
+ * whole pair, not sampled:
+ *
+ *   - this table: 2,198 English keys, and real copy for three locales only (335 in
+ *     Spanish, 334 French, 335 German). For the other nine it is English verbatim.
+ *   - the namespaced catalogues: written in all thirteen.
+ *   - 2,228 to 2,334 keys per locale exist in this table as English while the
+ *     namespace that names them holds that reader's language - a reader in Osaka
+ *     gets "Photos are locked while editing" where 編集中は写真がロックされています is
+ *     already in the app.
+ *   - 64 (es), 73 (fr), 66 (de) keys exist in both tables as *different* real
+ *     translations, and in every sampled case the maintained one is the correct one:
+ *     `Iniciar sesion` here against `Iniciar sesión` there, `Methode de paiement`
+ *     against `Moyen de paiement`, `Abhebebetrag` against `Auszahlungsbetrag`. The
+ *     three locale patches below were typed without their diacritics.
+ *
+ * So the same string asks twice and gets two answers, and which one a reader sees
+ * depends on which half of the system a file was written against. This is the part
+ * of the rule that decides what a reader gets: the copy this app holds in the
+ * reader's language is used, whichever table wrote it. English is used only where
+ * nothing in that language exists. A translation that is genuinely written in that
+ * language is never overwritten by a copy from the other table - which is why the
+ * 64/73/66 disagreements resolve towards the namespaces, and why nothing here
+ * changes a string a reader in that language would already have been served well.
+ *
+ * The direction is deliberate. The namespaced catalogues are the ones written in
+ * thirteen languages and translated against; this table is the half being retired
+ * (see the note under `t` below), and its three patches are measurably the weaker
+ * copy of the two. Plural forms are not carried across: this table's `t` substitutes
+ * `{token}` by hand and has no plural suffixes to move.
+ */
+type LegacyOverrides = Record<string, string>;
+
+function maintainedCopyInLanguage(
+  locale: SupportedLocale,
+  legacyKey: string,
+): string | undefined {
+  const dot = legacyKey.indexOf('.');
+  if (dot <= 0) return undefined;
+  const namespace = legacyKey.slice(0, dot) as AppNamespace;
+  const rest = legacyKey.slice(dot + 1);
+  const englishTable = localeResources.en?.[namespace];
+  if (!englishTable) return undefined;
+  const english = englishTable[rest];
+  if (english === undefined) return undefined;
+  const value = localeResources[locale]?.[namespace]?.[rest];
+  // localeResources fills every gap with the English value, so a value equal to
+  // English is not a translation in this language - it is the absence of one.
+  if (value === undefined || value === english) return undefined;
+  return value;
+}
+
+const overrideCache = new Map<SupportedLocale, LegacyOverrides>();
+
+/**
+ * The copy the maintained catalogues hold for keys this table answers in English.
+ * Read it once per locale; it is derived from data that does not change at runtime.
+ * Exported because src/i18n/i18n.ts builds the same table a second time as the
+ * i18next `translation` namespace, and both halves have to agree.
+ */
+export function maintainedOverridesFor(locale: SupportedLocale): LegacyOverrides {
+  if (locale === 'en') return {};
+  const cached = overrideCache.get(locale);
+  if (cached) return cached;
+  const overrides: LegacyOverrides = {};
+  for (const key of Object.keys(EN_TRANSLATIONS)) {
+    const value = maintainedCopyInLanguage(locale, key);
+    if (value !== undefined) overrides[key] = value;
+  }
+  overrideCache.set(locale, overrides);
+  return overrides;
+}
+
+function legacyTableFor(
+  locale: SupportedLocale,
+  patch: Partial<Record<string, string>>,
+): Record<TranslationKey, string> {
+  return { ...EN_TRANSLATIONS, ...patch, ...maintainedOverridesFor(locale) } as Record<
+    TranslationKey,
+    string
+  >;
+}
+
 const LOCALE_TRANSLATIONS: Record<SupportedLocale, Record<TranslationKey, string>> = {
   en: EN_TRANSLATIONS,
-  es: { ...EN_TRANSLATIONS, ...ES_TRANSLATION_PATCH },
-  fr: { ...EN_TRANSLATIONS, ...FR_TRANSLATION_PATCH },
-  de: { ...EN_TRANSLATIONS, ...DE_TRANSLATION_PATCH },
-  // New locales use English fallback for legacy keys; structured namespaces
-  // are loaded from JSON files via localeResources in i18n.ts.
-  ar: EN_TRANSLATIONS,
-  hi: EN_TRANSLATIONS,
-  zh: EN_TRANSLATIONS,
-  pt: EN_TRANSLATIONS,
-  ja: EN_TRANSLATIONS,
-  ru: EN_TRANSLATIONS,
-  tr: EN_TRANSLATIONS,
-  ko: EN_TRANSLATIONS,
-  id: EN_TRANSLATIONS,
+  es: legacyTableFor('es', ES_TRANSLATION_PATCH),
+  fr: legacyTableFor('fr', FR_TRANSLATION_PATCH),
+  de: legacyTableFor('de', DE_TRANSLATION_PATCH),
+  // Every other locale had nothing but English in this table. The structured
+  // namespaces are loaded from JSON via localeResources in i18n.ts, and the copy
+  // they hold in these languages is what legacyTableFor now brings back here, so a
+  // file still reading this table is not silently serving English.
+  ar: legacyTableFor('ar', {}),
+  hi: legacyTableFor('hi', {}),
+  zh: legacyTableFor('zh', {}),
+  pt: legacyTableFor('pt', {}),
+  ja: legacyTableFor('ja', {}),
+  ru: legacyTableFor('ru', {}),
+  tr: legacyTableFor('tr', {}),
+  ko: legacyTableFor('ko', {}),
+  id: legacyTableFor('id', {}),
 };
 
 const LANGUAGE_TO_LOCALE_MAP: Record<string, SupportedLocale> = {
@@ -3352,26 +3444,27 @@ export function t(key: TranslationKey, params?: TranslationParams): string {
   });
 }
 
-// ── i18next-backed exports ─────────────────────────────────────────
-// The following re-exports provide the i18next-backed implementation
-// alongside the legacy functions above. Consumers that import `t` from
-// '../i18n' will get the legacy function for now; new code should import
-// from '../i18n/i18n' to use the i18next-backed version with ICU plurals,
-// device locale detection, and RTL support.
+// ── What this module is, and what it is not ───────────────────────
+// This file is the legacy flat catalogue: the table, the locale patches, the
+// activeLocale state and the `t` above. It does not re-export the i18next runtime
+// in src/i18n/i18n.ts, and that is a correctness constraint, not tidiness.
 //
-// The legacy `t` function is kept for backward compatibility — it's used
-// by 8 files that haven't been migrated yet. Once all consumers are
-// updated to import from './i18n', the legacy function and the
-// LOCALE_TRANSLATIONS/activeLocale state above can be removed.
-export {
-  initI18n,
-  detectDeviceLocale,
-  isRTL,
-  setI18nLocale as setI18nLocaleV2,
-  getI18nLocale as getI18nLocaleV2,
-  hydratePersistedLocale,
-  LOCALE_STORAGE_KEY,
-  useTranslation,
-  namespaceT,
-  mapLocaleToLanguageOption,
-} from './i18n';
+// Until now this file ended with `export { initI18n, namespaceT, useTranslation,
+// hydratePersistedLocale, ... } from './i18n'`, which made the two halves of the
+// copy system import each other: the catalogue pulled the runtime in, and the
+// runtime read the catalogue. That makes the answer depend on which half a file
+// happened to import first. src/i18n/i18n.ts builds its i18next resources at module
+// scope; run it while this file is still mid-initialisation and its imports of
+// EN_TRANSLATIONS and the three locale patches are unassigned, and the resource
+// build does not throw - spreading an undefined value is legal - it produces an
+// empty `translation` namespace. This change proved the ordering is real rather than
+// theoretical: the four test graphs that import this module before the runtime
+// (creatorToolCopy, publishReviewCopy, walletStateFamilyWired, i18n.test.ts) are
+// exactly the four that reached the resource build with an undefined patch.
+//
+// So the runtime half is imported directly from './i18n' by the files that need it.
+// 30 files already side-effect-import src/i18n/i18n.ts to bring i18next up, and
+// useAppTranslation, namespaceT, isRTL, detectDeviceLocale, hydratePersistedLocale
+// and LOCALE_STORAGE_KEY come from that module. The legacy `t` above is still what
+// the files `npm run i18n:check` reports as legacy-catalogue-only call; when those
+// are moved, this file and the activeLocale state can go with them.

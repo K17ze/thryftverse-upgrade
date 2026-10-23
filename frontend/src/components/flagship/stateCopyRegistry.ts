@@ -26,7 +26,7 @@
  * `stateCopy.variants.*` / `stateCopy.actions.*`, so every language the app
  * ships renders its own state copy. Only the icon concepts live here.
  */
-import { namespaceT } from '../../i18n';
+import { namespaceT } from '../../i18n/i18n';
 export type StateVariant =
   | 'loading'
   | 'empty'

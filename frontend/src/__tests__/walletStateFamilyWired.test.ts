@@ -18,8 +18,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { namespaceT } from '../i18n';
-import { setI18nLocale } from '../i18n/i18n';
+import { namespaceT, setI18nLocale } from '../i18n/i18n';
 
 const FRONTEND = fileURLToPath(new URL('../../', import.meta.url));
 const CODES = ['en', 'es', 'fr', 'de', 'ar', 'hi', 'zh', 'pt', 'ja', 'ru', 'tr', 'ko', 'id'] as const;

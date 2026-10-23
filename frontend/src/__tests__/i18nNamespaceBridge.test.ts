@@ -4,20 +4,26 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { setI18nLocale, t } from '../i18n/i18n';
+import { setI18nLocale as setCatalogueLocale, t as catalogueT } from '../i18n';
 
 /**
  * The two copy systems in this app held the same strings twice.
  *
  * src/i18n/index.ts keeps a flat table whose key names already carry a namespace -
  * 'listing.create.brand' - and src/i18n/locales/*.json keep the same copy under the
- * namespace and key it names (listing / create.brand). Both resolve. They are not
- * the same text in every language: the flat table is written for three locales and
- * is English in the other ten, while the namespaced catalogue is written in all
- * thirteen.
+ * namespace and key it names (listing / create.brand). Both resolve. They were not
+ * written to the same depth: the flat table was written for three locales and is
+ * English in the other ten, while the namespaced catalogue is written in all
+ * thirteen - and in the other direction, a handful of strings were written in three
+ * languages only in the flat table.
  *
- * So t('listing.create.brand') and t('listing:create.brand') are the same lookup in
- * English and a different one everywhere else. This is the acceptance test for
- * moving a file from the first form to the second.
+ * A reader should not find out which half of the system a file happened to be
+ * written against. t('listing.create.brand') and t('listing:create.brand') are now
+ * the same lookup in every language this app ships: the copy held in the reader's
+ * language is used, whichever table wrote it, and a translation genuinely written in
+ * that language is never overwritten. That completion is built once, where the
+ * resources are assembled (src/i18n/index.ts, src/i18n/i18n.ts). This file is the
+ * acceptance test for it, and for moving a file from the first form to the second.
  */
 
 // The legacy helper's parameter type is the union of the keys in the flat table, so
@@ -55,15 +61,22 @@ describe('a translation written as namespace:key', () => {
     await setI18nLocale('en');
   });
 
-  it('is the difference between the copy that is translated and the copy that is not', async () => {
-    // The same string reached through the flat table. It resolves - that is why
-    // these files never looked broken - but this table has no Japanese.
+  it('answers the flat-table ask in the reader’s language too', async () => {
+    // This case used to assert the opposite: that t('listing.create.brand') in
+    // Japanese returned "Brand" while t('listing:create.brand') returned ブランド,
+    // because the flat table has no Japanese of its own. That gap is closed at
+    // src/i18n/index.ts - a key the flat table answers in English while the
+    // namespace named in its own name holds the reader's language now takes the
+    // reader's language. What this file exists to prove has not changed: the
+    // namespaced form is the maintained one, and a file still written against the
+    // flat table is no longer serving a different product to the same reader.
     await setI18nLocale('ja');
-    expect(t('listing.create.brand')).toBe('Brand');
     expect(translate('listing:create.brand')).toBe('ブランド');
+    expect(t('listing.create.brand')).toBe('ブランド');
+    expect(translate('listing:create.category')).toBe('カテゴリー');
+    expect(t('listing.create.category')).toBe('カテゴリー');
 
-    // German is written into the flat table for a small part of it, which is why
-    // the defect is invisible in the locales it happens to cover.
+    // Where both halves were written in the same language, nothing moved.
     await setI18nLocale('de');
     expect(t('listing.create.brand')).toBe('Marke');
     expect(translate('listing:create.brand')).toBe('Marke');
@@ -93,20 +106,40 @@ describe('the edit-listing files that were moved', () => {
  * while the app already holds 注文用に予約済み in the commerce catalogue.
  */
 describe('the wallet balance labels', () => {
-  it('come from the catalogue that is translated, not the half that is English', async () => {
+  it('come from the catalogue that is translated, on both paths', async () => {
     await setI18nLocale('ja');
 
-    // What the file used to ask. It resolves - and resolves to English.
-    expect(t('commerce.wallet.withdrawable')).toBe('Withdrawable');
-    expect(t('commerce.wallet.reservedForOrders')).toBe('Reserved for orders');
-
-    // The same wording, asked where it is maintained in thirteen languages.
+    // The namespaced ask, which is where this copy is maintained in thirteen
+    // languages.
     expect(translate('commerce:wallet.withdrawable')).toBe('出金可能');
     expect(translate('commerce:wallet.reservedForOrders')).toBe('注文用に予約済み');
+
+    // And the flat-table ask the file used to make. It used to resolve to English -
+    // "Withdrawable" over a Japanese reader's own balance - which is what this case
+    // was written to record. The completion in src/i18n/index.ts is the fix; the
+    // migration of the file is still what removes the second path for good.
+    expect(t('commerce.wallet.withdrawable')).toBe('出金可能');
+    expect(t('commerce.wallet.reservedForOrders')).toBe('注文用に予約済み');
 
     await setI18nLocale('de');
     expect(translate('commerce:wallet.withdrawable')).toBe('Abhebbar');
     expect(translate('commerce:wallet.reservedForOrders')).toBe('Für Bestellungen reserviert');
+  });
+
+  it('takes the maintained wording where the two catalogues disagree in the same language', async () => {
+    // 'commerce.wallet.withdrawAmount' is written in German by both halves of the
+    // system, and they do not say the same thing: the flat patch says
+    // "Abhebebetrag", the commerce namespace says "Auszahlungsbetrag". The same
+    // shape appears on 64 keys in Spanish, 73 in French and 66 in German, and every
+    // sampled pair is the flat patch missing its diacritics or inventing a shorter
+    // word - "Iniciar sesion" against "Iniciar sesión", "Methode de paiement"
+    // against "Moyen de paiement". The maintained copy wins, on both paths.
+    await setI18nLocale('de');
+    expect(translate('commerce:wallet.withdrawAmount')).toBe('Auszahlungsbetrag');
+    expect(t('commerce.wallet.withdrawAmount')).toBe('Auszahlungsbetrag');
+
+    await setI18nLocale('en');
+    expect(t('commerce.wallet.withdrawAmount')).toBe('Withdrawal amount');
   });
 
   it('is written against the commerce namespace and not the flat table', () => {
@@ -137,6 +170,118 @@ const MID_MIGRATION = [
  * translation, not the rename. The rename is what makes the missing translation visible.
  */
 const LEFT_MID_MIGRATION = ['src/components/wallet/WalletActivitySection.tsx'];
+
+/**
+ * The same split seen from the side that was not fixed before, because it looked
+ * fine from here.
+ *
+ * t('messaging:conversation.messageDeleted') resolves in every language. In Spanish
+ * it resolves to "This message was deleted", because localeResources fills a key a
+ * locale has not translated with the English value, and i18next asks namespaces
+ * before languages (its Translator.resolve walks namespaces outer, the language
+ * hierarchy inner), so the English value it found is a valid lookup and nothing
+ * else is consulted. Meanwhile src/i18n/index.ts - the half of the system that was
+ * written for three locales - has held 'Este mensaje fue eliminado' in Spanish,
+ * 'Ce message a été supprimé' in French and 'Diese Nachricht wurde gelöscht' in
+ * German the whole time, unreachable from the key the chat screen asks.
+ *
+ * Seventeen of those were the copy a reader was being shown in English while the
+ * app already had their language: the deleted-message tombstone, its "you deleted"
+ * variant, 'edited' / 'editMessage', and the listing subcategory labels, in three
+ * languages. They are completed where the resources are built - src/i18n/i18n.ts -
+ * and only where a namespace's value for a locale is the inherited English: a
+ * translation genuinely written in that language is left exactly as written, which
+ * is why 'Message…' in the French composer is still the namespace's own ellipsis
+ * and not the flat patch's three full stops.
+ */
+describe('the strings only the flat table has in a reader’s language', () => {
+  it('reaches the reader who was being served English', async () => {
+    await setI18nLocale('es');
+    expect(translate('messaging:conversation.messageDeleted')).toBe('Este mensaje fue eliminado');
+    expect(translate('messaging:conversation.youDeletedMessage')).toBe('Eliminaste este mensaje');
+
+    await setI18nLocale('fr');
+    expect(translate('messaging:conversation.editMessage')).toBe('Modifier le message');
+
+    await setI18nLocale('de');
+    expect(translate('messaging:conversation.messageDeleted')).toBe('Diese Nachricht wurde gelöscht');
+
+    await setI18nLocale('en');
+  });
+
+  it('does not overwrite a translation this app already wrote in that language', async () => {
+    // The flat French patch holds 'messaging.compose.placeholder' as "Message..."
+    // with three full stops; the messaging namespace holds the typographic ellipsis.
+    // The gap-fill sees a value that is not the English one and leaves it alone.
+    await setI18nLocale('fr');
+    expect(translate('messaging:compose.placeholder')).toBe('Message…');
+
+    await setI18nLocale('en');
+  });
+
+  it('leaves English where no part of the system has the reader’s language', async () => {
+    // 'offers.action.withdraw' has no Japanese anywhere - not in the flat table,
+    // not in the offers namespace. Inventing one here would be the same lie as
+    // inventing a translation, so the answer stays English and stays honest.
+    await setI18nLocale('ja');
+    expect(translate('offers:action.withdraw')).toBe('Withdraw');
+
+    await setI18nLocale('en');
+    expect(translate('offers:action.withdraw')).toBe('Withdraw');
+  });
+});
+/**
+ * The half the unmigrated files read.
+ *
+ * `t` imported above from src/i18n/i18n.ts is the i18next-backed one. The files the
+ * audit reports as legacy-catalogue-only call the function in src/i18n/index.ts,
+ * which answers from its own reader state and its own table. Measured on the same
+ * pair of catalogues, in the opposite direction from the case above: 2,228 to 2,334
+ * keys per locale sit in that table as English while the namespace named by their
+ * own key holds the reader's language. A Japanese reader of the listing editor and
+ * the wallet balance sections was shown "Brand", "Withdrawal amount" and "Reserved
+ * for orders" where ブランド, 出金額 and 注文用に予約済み were already in the app.
+ *
+ * The completion is in how that table is built, not in the call sites, because the
+ * point of it is that no file has to know which half it is standing in.
+ */
+describe('the flat table the unmigrated files read', () => {
+  it('answers in the language the reader chose', () => {
+    setCatalogueLocale('ja');
+    expect(catalogueT('listing.create.brand')).toBe('ブランド');
+    expect(catalogueT('commerce.wallet.withdrawAmount')).toBe('出金額');
+    expect(catalogueT('commerce.wallet.reservedForOrders')).toBe('注文用に予約済み');
+
+    // 'offers.action.withdraw' is written in no language but English here - not in
+    // this table's Japanese, not in the offers namespace - so the answer stays
+    // English instead of inventing a translation.
+    expect(catalogueT('offers.action.withdraw')).toBe('Withdraw');
+
+    // Where the flat table was written in the reader's language, it is still used.
+    setCatalogueLocale('de');
+    expect(catalogueT('listing.create.brand')).toBe('Marke');
+
+    setCatalogueLocale('en');
+    expect(catalogueT('listing.create.brand')).toBe('Brand');
+  });
+
+  it('moves with the i18next runtime when a language is chosen', async () => {
+    // SettingsPreferencesContext applies a chosen language to both halves, in that
+    // order: the table first because it is synchronous, then the runtime whose
+    // language change re-renders the namespaced screens. A file still reading the
+    // flat table and a file reading the namespace then show the same language.
+    setCatalogueLocale('de');
+    await setI18nLocale('de');
+    expect(catalogueT('messaging.conversation.messageDeleted')).toBe(
+      'Diese Nachricht wurde gelöscht',
+    );
+    expect(t('messaging.conversation.messageDeleted')).toBe('Diese Nachricht wurde gelöscht');
+    expect(translate('messaging:conversation.messageDeleted')).toBe('Diese Nachricht wurde gelöscht');
+
+    await setI18nLocale('en');
+    setCatalogueLocale('en');
+  });
+});
 
 describe('files part-way onto the maintained catalogues', () => {
   it('marks every call still reading the flat table', () => {

@@ -7,7 +7,7 @@ import { MarketplaceChatCard } from "./MarketplaceChatCard";
 import { useAppTheme } from "../../theme/ThemeContext";
 import { Space } from "../../theme/designTokens";
 import { useStore } from "../../store/useStore";
-import { useTranslation } from "../../i18n";
+import { useTranslation } from "../../i18n/i18n";
 
 import {
   isTrustedSystemMessage,

@@ -40,10 +40,11 @@ import {
   ES_TRANSLATION_PATCH,
   FR_TRANSLATION_PATCH,
   DE_TRANSLATION_PATCH,
+  maintainedOverridesFor,
   type SupportedLocale,
   type TranslationKey,
 } from './index';
-import { localeResources, type AppNamespace } from './locales';
+import { localeResources, flattenedResources, type AppNamespace } from './locales';
 
 // ── Locale constants ───────────────────────────────────────────────
 
@@ -65,28 +66,97 @@ export const LOCALE_STORAGE_KEY = 'thryftverse:locale:v1';
  * Merge the English base with a locale patch, producing a complete
  * translation resource for the legacy `translation` namespace.
  * Missing keys fall through to English.
+ *
+ * `maintainedOverridesFor` is applied last on purpose. A key this namespace answers
+ * in English while the namespace named in its own name holds that reader's language
+ * gets the reader's language here too, so the half of the app still calling
+ * `t('listing.create.brand')` and the half calling `t('listing:create.brand')` are
+ * not two different products. See the note over `LOCALE_TRANSLATIONS` in ./index.ts
+ * for the measured case and the precedence rule.
  */
 function buildLegacyResource(
   patch: Partial<Record<TranslationKey, string>>,
+  localeCode: string,
 ): Record<string, string> {
-  return { ...EN_TRANSLATIONS, ...patch };
+  return {
+    ...EN_TRANSLATIONS,
+    ...patch,
+    ...maintainedOverridesFor(localeCode as SupportedLocale),
+  };
+}
+
+type FlattenedNamespace = Record<string, Record<string, string>>;
+
+/**
+ * Fill a namespace's gaps in one language from copy this app already holds in that
+ * language.
+ *
+ * `localeResources` fills every key a locale has not translated with the English
+ * value, so `t('messaging:conversation.messageDeleted')` in Spanish finds a *valid
+ * lookup* - the English one - and i18next never looks anywhere else. i18next cannot
+ * be configured out of this: its `Translator.resolve` iterates namespaces outer and
+ * the language hierarchy inner (`namespaces.forEach` → `codes.forEach`), so
+ * `fallbackNS` would only add another namespace after `messaging` had already
+ * returned its English copy. The ordering has to be fixed where the resources are
+ * built, which is here.
+ *
+ * Only gaps are filled, and only from a copy that is actually in this language: a
+ * value equal to the English one is the absence of a translation, and a namespace
+ * that holds a real translation of its own is left exactly as it was written. The
+ * 335 Spanish, 334 French and 335 German strings in the legacy table disagree with
+ * the maintained catalogues on 64, 73 and 66 keys where both are real translations;
+ * none of those 203 are touched. The 17 that are - `messaging:conversation
+ * .messageDeleted`, `.youDeletedMessage`, `.edited`, `.editMessage` and
+ * `listing:create.subcategory` / `.selectSubcategory` in those three languages -
+ * were showing a Spanish, French and German reader English while the app already
+ * held their language in the other half of the same system.
+ */
+function seedNamespacedFromLegacy(
+  namespaced: FlattenedNamespace,
+  patch: Partial<Record<TranslationKey, string>>,
+): FlattenedNamespace {
+  const seeded: FlattenedNamespace = { ...namespaced };
+  for (const [flatKey, value] of Object.entries(patch)) {
+    const dot = flatKey.indexOf('.');
+    if (dot <= 0) continue;
+    const namespace = flatKey.slice(0, dot);
+    const rest = flatKey.slice(dot + 1);
+    const table = seeded[namespace];
+    // A key whose prefix is not a namespace belongs to this namespace, not to one.
+    if (!table) continue;
+    const english = flattenedResources[namespace as AppNamespace]?.[rest];
+    // The namespace does not hold this string in any language: not the same copy
+    // written twice, so not a gap this can fill.
+    if (english === undefined) continue;
+    if (value === english) continue;
+    const current = table[rest];
+    if (current !== undefined && current !== english) continue;
+    seeded[namespace] = { ...table, [rest]: value };
+  }
+  return seeded;
 }
 
 /**
  * Build the full resource bundle for a locale. Combines:
- *   - The legacy `translation` namespace (flat keys from index.ts)
- *   - The structured namespaces (common, home, search, etc. from locale JSON)
+ *   - The legacy `translation` namespace (flat keys from index.ts, completed with
+ *     the copy the maintained catalogues hold in this language)
+ *   - The structured namespaces (common, home, search, etc. from locale JSON),
+ *     completed the other way round from the legacy table's copy in this language
  *
  * Non-English locales get per-key fallback to English via `localeResources`
- * (which merges locale JSON over the English base at the flattened-key level).
+ * (which merges locale JSON over the English base at the flattened-key level) -
+ * but only for a string no part of this system has in the reader's language.
  */
 function buildLocaleResources(
   legacyPatch: Partial<Record<TranslationKey, string>>,
   localeCode: string,
 ): Record<string, Record<string, string>> {
-  const namespaced = localeResources[localeCode] ?? localeResources.en;
+  const namespaced = seedNamespacedFromLegacy(
+    (localeResources[localeCode] ?? localeResources.en) as FlattenedNamespace,
+    legacyPatch,
+  );
   return {
-    translation: buildLegacyResource(legacyPatch),
+    translation: buildLegacyResource(legacyPatch, localeCode),
     ...namespaced,
   };
 }

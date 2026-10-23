@@ -1,6 +1,6 @@
 import type { CoOwn1ZeBalance } from '../coown';
 import { izeToUsd, formatUsd, groupedNumber } from '../../utils/currency';
-import { namespaceT } from '../../i18n';
+import { namespaceT } from '../../i18n/i18n';
 
 /**
  * Pure derivation/formatting view-models for the Wallet surface.
