@@ -5,11 +5,25 @@ import { STAGE_LABELS } from '../../utils/checkoutFlow';
 import { isPaymentMethodAllowed } from '../../utils/capabilityPolicy';
 import type { UserCountryCapabilities } from '../../services/capabilitiesApi';
 import { parseServerDate } from '../../utils/dateFormat';
+import type { SellerPolicySnapshot } from '../../services/storefrontApi';
 
 // Pure derivations for the checkout screen — keeps the orchestrator thin.
 // Mirrors components/seller/hubViewModels.ts.
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
+
+/** Resolve the immutable policy snapshot owned by the currently selected checkout artifact. */
+export function resolveCheckoutSellerPolicyReview(
+  selectedQuoteId: string | null | undefined,
+  quotes: readonly { quoteId: string | null; sellerPolicySnapshot?: SellerPolicySnapshot | null }[],
+  boundOrder?: { sellerPolicySnapshot?: SellerPolicySnapshot | null } | null,
+): { snapshot: SellerPolicySnapshot | null; source: 'quote' | 'order' } {
+  if (selectedQuoteId != null) {
+    const selectedQuote = quotes.find((quote) => quote.quoteId === selectedQuoteId);
+    return { snapshot: selectedQuote?.sellerPolicySnapshot ?? null, source: 'quote' };
+  }
+  return { snapshot: boundOrder?.sellerPolicySnapshot ?? null, source: 'order' };
+}
 
 // The store's SavedAddress shape is not exported — structural mirrors of
 // the fields each derivation reads.

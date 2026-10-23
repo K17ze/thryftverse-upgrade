@@ -272,10 +272,17 @@ export const LayerRenderer = React.memo(function LayerRenderer({
     rotationSV,
   });
 
+  // Resolved on the JS thread and captured by value. `layerScalesContent` is a
+  // plain module function, so calling it inside the worklet below is a
+  // synchronous remote call from the UI runtime: Worklets throws FATAL
+  // "Tried to synchronously call a Remote Function" on the first frame and
+  // the editor canvas goes down (observed on emulator-5554, Android 15).
+  const layerScales = layerScalesContent(layer);
+
   const animatedStyle = useAnimatedStyle(() => {
     const baseWidth = layer.width * canvasWidth;
     const baseHeight = layer.height * canvasHeight;
-    const scalesContent = layerScalesContent(layer);
+    const scalesContent = layerScales;
     const w = baseWidth * (scalesContent ? 1 : scaleSV.value);
     const h = baseHeight * (scalesContent ? 1 : scaleSV.value);
     const lift = liftSV.value;

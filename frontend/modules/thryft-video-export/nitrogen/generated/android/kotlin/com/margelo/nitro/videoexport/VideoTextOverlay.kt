@@ -56,7 +56,13 @@ data class VideoTextOverlay(
   val backgroundColor: String?,
   @DoNotStrip
   @Keep
-  val alignment: VideoTextAlignment?
+  val alignment: VideoTextAlignment?,
+  @DoNotStrip
+  @Keep
+  val startMs: Double?,
+  @DoNotStrip
+  @Keep
+  val endMs: Double?
 ) {
   /* primary constructor */
 
@@ -76,6 +82,8 @@ data class VideoTextOverlay(
       && Objects.deepEquals(this.textColor, other.textColor)
       && Objects.deepEquals(this.backgroundColor, other.backgroundColor)
       && Objects.deepEquals(this.alignment, other.alignment)
+      && Objects.deepEquals(this.startMs, other.startMs)
+      && Objects.deepEquals(this.endMs, other.endMs)
   }
 
   override fun hashCode(): Int {
@@ -92,7 +100,9 @@ data class VideoTextOverlay(
       fontSize,
       textColor,
       backgroundColor,
-      alignment
+      alignment,
+      startMs,
+      endMs
     ).contentDeepHashCode()
   }
 
@@ -104,8 +114,8 @@ data class VideoTextOverlay(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(id: String, kind: VideoOverlayKind, x: Double, y: Double, width: Double, height: Double, rotationDeg: Double, opacity: Double, text: String, fontSize: Double, textColor: String, backgroundColor: String?, alignment: VideoTextAlignment?): VideoTextOverlay {
-      return VideoTextOverlay(id, kind, x, y, width, height, rotationDeg, opacity, text, fontSize, textColor, backgroundColor, alignment)
+    private fun fromCpp(id: String, kind: VideoOverlayKind, x: Double, y: Double, width: Double, height: Double, rotationDeg: Double, opacity: Double, text: String, fontSize: Double, textColor: String, backgroundColor: String?, alignment: VideoTextAlignment?, startMs: Double?, endMs: Double?): VideoTextOverlay {
+      return VideoTextOverlay(id, kind, x, y, width, height, rotationDeg, opacity, text, fontSize, textColor, backgroundColor, alignment, startMs, endMs)
     }
   }
 }

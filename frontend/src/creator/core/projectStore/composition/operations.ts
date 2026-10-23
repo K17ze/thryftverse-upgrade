@@ -177,40 +177,27 @@ export function reorderLayerZ(
   layerId: string,
   direction: 'front' | 'forward' | 'backward' | 'back',
 ): CreatorDocument {
+  const page = doc.pages[pageIndex];
+  if (!page) return doc;
+  const sorted = getAllLayersSorted(page);
+  const index = sorted.findIndex((layer) => layer.id === layerId);
+  const target = direction === 'front' ? sorted.length - 1 : direction === 'back' ? 0
+    : index + (direction === 'forward' ? 1 : -1);
+  return moveLayerToIndex(doc, pageIndex, layerId, target);
+}
+
+/** Move directly in canvas draw order (back to front), preserving one edit. */
+export function moveLayerToIndex(doc: CreatorDocument, pageIndex: number, layerId: string, targetIndex: number): CreatorDocument {
+  const page = doc.pages[pageIndex];
+  if (!page || !Number.isFinite(targetIndex)) return doc;
+  const sorted = getAllLayersSorted(page);
+  const index = sorted.findIndex((layer) => layer.id === layerId);
+  const target = Math.max(0, Math.min(sorted.length - 1, Math.trunc(targetIndex)));
+  if (index < 0 || index === target || sorted[index].locked) return doc;
+  const [moved] = sorted.splice(index, 1);
+  sorted.splice(target, 0, moved);
   const pages = [...doc.pages];
-  const page = { ...pages[pageIndex] };
-  const sorted = [...page.layers].sort((a, b) => a.zIndex - b.zIndex);
-
-  const idx = sorted.findIndex((l) => l.id === layerId);
-  if (idx === -1) return doc;
-
-  switch (direction) {
-    case 'front': {
-      const [moved] = sorted.splice(idx, 1);
-      sorted.push(moved);
-      break;
-    }
-    case 'back': {
-      const [moved] = sorted.splice(idx, 1);
-      sorted.unshift(moved);
-      break;
-    }
-    case 'forward': {
-      if (idx < sorted.length - 1) {
-        [sorted[idx], sorted[idx + 1]] = [sorted[idx + 1], sorted[idx]];
-      }
-      break;
-    }
-    case 'backward': {
-      if (idx > 0) {
-        [sorted[idx], sorted[idx - 1]] = [sorted[idx - 1], sorted[idx]];
-      }
-      break;
-    }
-  }
-
-  page.layers = sorted.map((l, i) => ({ ...l, zIndex: i }));
-  pages[pageIndex] = page;
+  pages[pageIndex] = { ...page, layers: sorted.map((layer, zIndex) => ({ ...layer, zIndex })) };
   return { ...doc, pages, updatedAt: new Date().toISOString() };
 }
 

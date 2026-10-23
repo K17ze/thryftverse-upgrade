@@ -327,7 +327,6 @@ export function AccessibilityMoveSheet({
               accessibilityLabel="Apply position"
               accessibilityHint="Moves the object to the entered X and Y values"
               accessibilityRole="button"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Text style={[styles.applyBtnText, { color: colors.textPrimary }]}>
                 Apply Position
@@ -341,7 +340,6 @@ export function AccessibilityMoveSheet({
               accessibilityLabel="Center on canvas"
               accessibilityHint="Moves the object to the center of the canvas"
               accessibilityRole="button"
-              hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 8, right: 8 }}
             >
               <AppIcon name="locate-outline" size={IconSize.md} color="textInverse" opticalCenter={true} accessible={false} />
               <Text style={[styles.centerBtnText, { color: colors.textInverse }]}>

@@ -118,9 +118,9 @@ function ReducedMotionHeart({ x, y }: { x: number; y: number }) {
   const scale = useSharedValue(0.8);
 
   React.useEffect(() => {
-    scale.value = withTiming(1, { duration: 0 });
+    scale.value = withTiming(1, { duration: Motion.duration.instant });
     const timer = setTimeout(() => {
-      opacity.value = withTiming(0, { duration: 0 });
+      opacity.value = withTiming(0, { duration: Motion.duration.instant });
     }, 200);
     return () => clearTimeout(timer);
   }, [scale, opacity]);

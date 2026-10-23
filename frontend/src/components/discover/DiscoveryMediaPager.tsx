@@ -9,7 +9,9 @@ import { Space } from '../../theme/designTokens';
 
 type Media = DiscoveryPhoto;
 interface Props {
-  media: Media[]; width: number; height: number; title: string; onOpen: () => void;
+  media: Media[]; width: number; height: number; title: string;
+  /** Identifies the inspected photo so detail can preserve the selection. */
+  onOpen: (mediaUri?: string) => void;
   onLongPress?: () => void;
   onCoverLoad?: (event: { source: { width: number; height: number } }) => void;
 }
@@ -19,6 +21,7 @@ export function DiscoveryMediaPager({ media, width, height, title, onOpen, onLon
   const { colors } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const [page, setPage] = React.useState(0);
+  const openAtCurrent = React.useCallback(() => onOpen(media[page]?.uri), [onOpen, media, page]);
   const ref = React.useRef<FlatList<Media>>(null);
   const viewabilityConfig = React.useRef({ itemVisiblePercentThreshold: 90 }).current;
   const onViewableItemsChanged = React.useRef(({ viewableItems }: { viewableItems: Array<{ index: number | null; isViewable: boolean }> }) => {
@@ -40,7 +43,7 @@ export function DiscoveryMediaPager({ media, width, height, title, onOpen, onLon
         keyExtractor={(item) => item.uri}
         getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
         viewabilityConfig={viewabilityConfig} onViewableItemsChanged={onViewableItemsChanged}
-        accessible onAccessibilityTap={onOpen}
+        accessible onAccessibilityTap={openAtCurrent}
         accessibilityRole="adjustable" accessibilityLabel={`${title}, photo ${page + 1} of ${media.length}`}
         accessibilityHint="Swipe to inspect photos. Activate to open item details."
         accessibilityValue={{ min: 1, max: media.length, now: page + 1 }}
@@ -48,7 +51,7 @@ export function DiscoveryMediaPager({ media, width, height, title, onOpen, onLon
           { name: 'activate', label: 'Open item details' },
           ...(onLongPress ? [{ name: 'longpress' as const, label: 'Listing actions' }] : [])]}
         onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === 'activate') onOpen();
+          if (event.nativeEvent.actionName === 'activate') openAtCurrent();
           if (event.nativeEvent.actionName === 'increment') changePage(page + 1);
           if (event.nativeEvent.actionName === 'decrement') changePage(page - 1);
           if (event.nativeEvent.actionName === 'longpress') onLongPress?.();
@@ -56,7 +59,7 @@ export function DiscoveryMediaPager({ media, width, height, title, onOpen, onLon
         onScrollToIndexFailed={({ index }) => ref.current?.scrollToOffset({ offset: width * index, animated: false })}
         renderItem={({ item, index }) => (
           <Pressable style={({ pressed }) => [{ width, height }, pressed && styles.pressed]} accessible={false}
-            onPress={(event) => { event.stopPropagation(); onOpen(); }}
+            onPress={(event) => { event.stopPropagation(); onOpen(item.uri); }}
             onLongPress={onLongPress ? (event) => { event.stopPropagation(); onLongPress(); } : undefined}
             delayLongPress={350}>
             <MediaPreview uri={item.uri} blurhash={item.blurhash}

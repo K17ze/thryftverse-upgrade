@@ -52,14 +52,16 @@ export function buildLayerFloatingMenuActions({
   const actions: LayerFloatingMenuAction[] = [
     {
       id: 'front',
-      icon: 'arrow-up-circle-outline',
+      icon: 'arrow-up-outline',
       label: 'Bring to front',
+      disabled: selectedLayer?.locked,
       onPress: () => { reorderLayer(selectedLayerId, 'front'); haptic.light(); },
     },
     {
       id: 'back',
-      icon: 'arrow-down-circle-outline',
+      icon: 'arrow-down-outline',
       label: 'Send to back',
+      disabled: selectedLayer?.locked,
       onPress: () => { reorderLayer(selectedLayerId, 'back'); haptic.light(); },
     },
     {

@@ -13,7 +13,7 @@ import {
   Radius,
   Space,
   Elevation,
-  Control, Stroke} from '../../theme/designTokens';
+  Control, Stroke, HitSlop} from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export type AppDatePickerMode = 'date' | 'time' | 'datetime';
@@ -135,7 +135,7 @@ export function AppDatePicker({
             accessibilityRole="adjustable"
           >
             <View style={styles.sheetHeader}>
-              <Pressable onPress={() => setModalVisible(false)} hitSlop={8} accessibilityRole="button">
+              <Pressable onPress={() => setModalVisible(false)} hitSlop={HitSlop.around(20)} accessibilityRole="button">
                 <Text style={styles.sheetAction}>Done</Text>
               </Pressable>
             </View>

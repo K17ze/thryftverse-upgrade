@@ -3,7 +3,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { createEmptyDocument, type CreatorLayer, type CreatorPage } from '../core/projectStore/composition';
 import { baseLayer } from '../core/projectStore/composition/baseLayer';
-import { useMultiSelect } from './useMultiSelect';
+import { computeDistribution, useMultiSelect } from './useMultiSelect';
 
 function fixture() {
   const page = createEmptyDocument('look').pages[0];
@@ -65,5 +65,25 @@ describe('group manipulation document handoff', () => {
     act(() => { current.handleMultiDragCommit(0.3, 0.3); });
     expect(commit).toHaveBeenCalledOnce();
     act(() => tree.unmount());
+  });
+});
+
+describe('computeDistribution', () => {
+  const box = (id: string, x: number, width: number): CreatorLayer => ({ ...baseLayer(id, 0), type: 'text',
+    x, y: 0.5, width, height: 0.1,
+    payload: { text: id, textStyle: 'clean', textColor: '#ffffff', alignment: 'center', opacity: 1 } });
+
+  it('equalises edge gaps between mixed-width layers and pins the outer two', () => {
+    // a: 0.0-0.2, c: 0.25-0.35 (crowded left), b: 0.8-1.0
+    const moved = computeDistribution([box('a', 0.1, 0.2), box('b', 0.9, 0.2), box('c', 0.3, 0.1)], 'horizontal');
+    expect(moved.map((m) => m.id)).toEqual(['c']);
+    // span 1.0, occupied 0.5 -> gap 0.25; c sits 0.45-0.55
+    expect(moved[0].x).toBeCloseTo(0.5);
+    expect(moved[0].y).toBe(0.5);
+  });
+
+  it('does nothing for fewer than three layers or already-even spacing', () => {
+    expect(computeDistribution([box('a', 0.1, 0.2), box('b', 0.9, 0.2)], 'horizontal')).toEqual([]);
+    expect(computeDistribution([box('a', 0.1, 0.2), box('b', 0.5, 0.2), box('c', 0.9, 0.2)], 'horizontal')).toEqual([]);
   });
 });

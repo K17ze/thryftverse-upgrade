@@ -13,6 +13,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import type { ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, AspectRatio, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { SortablePhotoStrip } from '../SortablePhotoStrip';
@@ -129,7 +130,7 @@ const VideoPosterThumb = React.memo(function VideoPosterThumb({
             source={poster}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
-            transition={150}
+            transition={Motion.transitions.mediaLoad.duration}
           />
           <View style={styles.thumbPlayBadge} pointerEvents="none">
             <AppIcon name="play" variant="filled" size={IconSize.micro} color="scrimTextPrimary" accessible={false} />
@@ -401,7 +402,7 @@ export function ListingMediaStudio({
             uri={coverDisplayUri}
             focalPoint={coverItem.focalPoint}
             style={[styles.coverImage, coverStatus === 'pending' && styles.mediaDimmed]}
-            transition={200}
+            transition={Motion.transitions.mediaLoad.duration}
             recyclingKey={coverDisplayUri}
           />
         )}

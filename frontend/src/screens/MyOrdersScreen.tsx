@@ -531,7 +531,6 @@ export default function MyOrdersScreen() {
           setIsInitialLoading(true);
           void fetchOrders();
         }}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         accessibilityRole="button"
         accessibilityLabel="Retry loading orders"
       >
@@ -555,7 +554,7 @@ export default function MyOrdersScreen() {
               setPaginationError(null);
               if (nextCursor) void fetchOrders(nextCursor);
             }}
-            hitSlop={{ top: 8, bottom: 8 }}
+            hitSlop={HitSlop.around(16)}
             accessibilityRole="button"
             accessibilityLabel="Retry loading more orders"
           >
@@ -651,7 +650,7 @@ export default function MyOrdersScreen() {
         <Pressable
           style={[styles.needsActionBanner, { backgroundColor: colors.brandSubtle }]}
           onPress={() => setFilter({ classification: 'needs_action', year: null })}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={HitSlop.around(24)}
           accessibilityRole="button"
           accessibilityLabel={`${needsActionCount} orders need your attention. Tap to view.`}
         >
@@ -680,7 +679,7 @@ export default function MyOrdersScreen() {
           {searchQuery.length > 0 && (
             <Pressable
               onPress={handleClearSearch}
-              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
+              hitSlop={HitSlop.around(16)}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
             >
@@ -695,7 +694,7 @@ export default function MyOrdersScreen() {
           <Text style={styles.filterSummaryText}>{filterSummary}</Text>
           <Pressable
             onPress={() => setFilter({ classification: 'all', year: null })}
-            hitSlop={{ top: 6, bottom: 6 }}
+            hitSlop={HitSlop.around(16)}
             accessibilityRole="button"
             accessibilityLabel="Clear filters"
           >
@@ -716,7 +715,7 @@ export default function MyOrdersScreen() {
           <Text style={styles.staleBannerText}>Couldn’t refresh — showing saved orders</Text>
           <Pressable
             onPress={() => { haptics.tap(); void handleRefresh(); }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={HitSlop.around(16)}
             accessibilityRole="button"
             accessibilityLabel="Retry refreshing orders"
           >

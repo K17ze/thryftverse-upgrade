@@ -24,6 +24,7 @@ export function useEditListingForm() {
   const [price, setPriceRaw] = useState('');
   const [originalPrice, setOriginalPriceRaw] = useState('');
   const [minOfferPct, setMinOfferPctRaw] = useState('');
+  const [acceptsOffers, setAcceptsOffers] = useState(true);
   const [category, setCategory] = useState('');
   const [brand, setBrand] = useState('');
   const [size, setSize] = useState('');
@@ -48,6 +49,7 @@ export function useEditListingForm() {
     setPriceRaw(f.price);
     setOriginalPriceRaw(f.originalPrice);
     setMinOfferPctRaw(f.minOfferPct);
+    setAcceptsOffers(f.acceptsOffers);
     setCategory(f.category);
     setBrand(f.brand);
     setSize(f.size);
@@ -62,13 +64,14 @@ export function useEditListingForm() {
     price,
     originalPrice,
     minOfferPct,
+    acceptsOffers,
     category,
     brand,
     size,
     condition,
     shippingMethod,
     shippingPayer }),
-  [title, description, price, originalPrice, minOfferPct, category, brand, size, condition, shippingMethod, shippingPayer]);
+  [title, description, price, originalPrice, minOfferPct, acceptsOffers, category, brand, size, condition, shippingMethod, shippingPayer]);
 
   return {
     values,
@@ -77,6 +80,7 @@ export function useEditListingForm() {
     price, setPrice,
     originalPrice, setOriginalPrice,
     minOfferPct, setMinOfferPct,
+    acceptsOffers, setAcceptsOffers,
     category, setCategory,
     brand, setBrand,
     size, setSize,

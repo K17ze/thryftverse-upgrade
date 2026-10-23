@@ -25,6 +25,7 @@ import {
   Elevation,
   ZIndex } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 
 const ReanimatedView = Reanimated.View;
 
@@ -92,9 +93,9 @@ export function AppTooltip({
 
   const dismiss = React.useCallback(() => {
     clearAutoDismiss();
-    opacity.value = withTiming(0, { duration: 120, easing: ReanimatedEasing.in(ReanimatedEasing.cubic) });
+    opacity.value = withTiming(0, { duration: Motion.duration.fast, easing: ReanimatedEasing.in(ReanimatedEasing.cubic) });
     if (!reducedMotion) {
-      scale.value = withTiming(0.9, { duration: 120, easing: ReanimatedEasing.in(ReanimatedEasing.cubic) });
+      scale.value = withTiming(0.9, { duration: Motion.duration.fast, easing: ReanimatedEasing.in(ReanimatedEasing.cubic) });
     }
     runOnJS(setVisible)(false);
   }, [clearAutoDismiss, opacity, reducedMotion, scale]);
@@ -116,7 +117,7 @@ export function AppTooltip({
 
   React.useEffect(() => {
     if (visible) {
-      opacity.value = withTiming(1, { duration: 160, easing: ReanimatedEasing.out(ReanimatedEasing.cubic) });
+      opacity.value = withTiming(1, { duration: Motion.duration.pressRelease, easing: ReanimatedEasing.out(ReanimatedEasing.cubic) });
       if (!reducedMotion) {
         scale.value = withSpring(1, spring.press);
       }

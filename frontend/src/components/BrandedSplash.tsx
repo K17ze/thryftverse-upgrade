@@ -5,6 +5,7 @@ import Reanimated, {
   FadeIn,
 } from 'react-native-reanimated';
 import { FontFamily, Space } from '../theme/designTokens';
+import { Motion } from '../theme/motionTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { ThemeColors } from '../theme/ThemeContext';
@@ -16,14 +17,14 @@ interface BrandedSplashProps {
 
 const WORDMARK = 'THRYFTVERSE';
 
-// Per-letter stagger: 35ms between letters, 420ms per letter.
-// 10 letters → 315ms stagger + 420ms last letter = ~735ms total reveal.
+// Per-letter stagger: 35ms between letters, 400ms per letter.
+// 10 letters → 315ms stagger + 400ms last letter = ~715ms total reveal.
 const LETTER_STAGGER_MS = 35;
-const LETTER_DURATION_MS = 420;
+const LETTER_DURATION_MS = Motion.duration.slower;
 
 // Tagline fades in after the wordmark settles (~800ms), 400ms fade.
 const TAGLINE_DELAY_MS = 800;
-const TAGLINE_DURATION_MS = 400;
+const TAGLINE_DURATION_MS = Motion.duration.slower;
 
 // Hold the completed composition before dismissing.
 const TOTAL_REVEAL_MS = TAGLINE_DELAY_MS + TAGLINE_DURATION_MS;

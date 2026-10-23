@@ -221,7 +221,6 @@ export function ShareSheet({ visible, onClose, shareParams }: ShareSheetProps) {
         <Pressable
           style={styles.cancelBtn}
           onPress={onClose}
-          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Cancel"
         >

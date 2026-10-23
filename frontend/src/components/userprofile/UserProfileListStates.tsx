@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, FontFamily } from '../../theme/designTokens';
@@ -8,12 +8,15 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { PublicProfileUser, PublicProfileStorefrontSummary } from '../../services/profileApi';
 import type { SellerTrustSummary } from '../../platform/product';
+import { SkeletonLoader } from '../SkeletonLoader';
 import { UserProfileAboutTab } from './UserProfileAboutTab';
 import type { UserProfileTab, UserProfileShopSegment } from '../../hooks/userprofile';
 
 interface UserProfileListStatesProps {
   activeTab: UserProfileTab;
   shopSegment: UserProfileShopSegment;
+  searchQuery?: string;
+  onClearSearch?: () => void;
   isLoading: boolean;
   hasError: boolean;
   isEmpty: boolean;
@@ -32,6 +35,8 @@ interface UserProfileListStatesProps {
 export function UserProfileListStates({
   activeTab,
   shopSegment,
+  searchQuery,
+  onClearSearch,
   isLoading,
   hasError,
   isEmpty,
@@ -41,6 +46,8 @@ export function UserProfileListStates({
   sellerTrust,
 }: UserProfileListStatesProps) {
   const { colors } = useAppTheme();
+  const { width } = useWindowDimensions();
+  const tileWidth = (width - 4) / 3;
   const { t } = useAppTranslation('profile');
   const MUTED = colors.textMuted;
   const TEXT = colors.textPrimary;
@@ -54,7 +61,11 @@ export function UserProfileListStates({
       />
     );
   }
-  if (isLoading) return null;
+  if (isLoading) return activeTab === 'Listings' ? (
+    <View accessibilityLabel={t('shop.loading')} accessibilityState={{ busy: true }} style={styles.loadingGrid}>
+      {Array.from({ length: 6 }, (_, index) => <View key={index} style={{ width: tileWidth }}><SkeletonLoader width="100%" height={tileWidth} borderRadius={0} /></View>)}
+    </View>
+  ) : null;
   if (hasError) {
     return (
       <AnimatedPressable
@@ -87,6 +98,16 @@ export function UserProfileListStates({
         <Text style={[styles.listStateSub, { color: MUTED }]}>{value}</Text>
       ) : null;
     };
+    if (activeTab === 'Listings' && searchQuery) {
+      return <View style={styles.listState} accessibilityLiveRegion="polite">
+        <Ionicons name="search-outline" size={32} color={MUTED} />
+        <Text style={[styles.listStateTitle, { color: TEXT }]}>{t('shop.noMatches')}</Text>
+        <Text style={[styles.listStateSub, { color: MUTED }]}>{t('shop.noMatchesFor', { query: searchQuery })}</Text>
+        <AnimatedPressable onPress={onClearSearch} accessibilityRole="button" accessibilityLabel={t('shop.clear')} accessibilityHint={t('shop.clearHint')} style={styles.clearSearch}>
+          <Text style={[styles.listStateTitle, { color: TEXT }]}>{t('shop.clear')}</Text>
+        </AnimatedPressable>
+      </View>;
+    }
     if (activeTab === 'Listings') {
       return (
         <View style={styles.listState}>
@@ -121,6 +142,8 @@ export function UserProfileListStates({
 }
 
 const styles = StyleSheet.create({
+  loadingGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  clearSearch: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
   listState: { alignItems: 'center', justifyContent: 'center', paddingVertical: Space.xl, paddingHorizontal: Space.md, gap: Space.sm },
   listStateTitle: { fontSize: TypographyV2.bodyStrong.size, fontFamily: FontFamily.semibold },
   listStateSub: { fontSize: TypographyV2.meta.size, fontFamily: FontFamily.regular, textAlign: 'center' },

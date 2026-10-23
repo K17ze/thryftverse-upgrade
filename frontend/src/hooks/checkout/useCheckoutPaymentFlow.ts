@@ -150,9 +150,10 @@ export interface UseCheckoutPaymentFlowOptions {
    * Adopts a server-priced order as the totals source of truth. Called
    * when the server reprices mid-checkout (stale listing price, bundle
    * reprice, combined-postage change) so the displayed total always equals
-   * the amount the payment intent will charge.
+   * the amount the payment intent will charge. Null releases the adopted
+   * totals after confirmed cancellation of a listing-checkout order.
    */
-  applyServerOrder?: (order: CommerceOrder) => void;
+  applyServerOrder?: (order: CommerceOrder | null) => void;
 }
 
 /**
@@ -404,6 +405,7 @@ export function useCheckoutPaymentFlow({
       orderIdempotencyKeyRef.current = null;
       pendingIntentIdRef.current = null;
       setCheckoutExpiresAt(null);
+      applyServerOrder?.(null);
 
       // The cancelled order released its hold on the listing — invalidate
       // the cached detail, the seller's listings, and the feed so no
@@ -418,16 +420,22 @@ export function useCheckoutPaymentFlow({
     } catch {
       // The cancel may have raced a server-side cancellation (a terminal
       // payment failure already released the order). Refetch once — a dead
-      // order is already "cancelled" for our purposes, so clear the refs
-      // and let the flow continue with a fresh order.
+      // order can be cleared only when cancellation is confirmed. A paid
+      // or fulfilled order must never be treated as a successful cancellation.
       try {
         const fresh = await getOrder(orderId);
-        if (fresh?.status !== 'created') {
+        if (fresh?.status === 'cancelled') {
           createdOrderIdRef.current = null;
           createdOrderSignatureRef.current = null;
           orderIdempotencyKeyRef.current = null;
           pendingIntentIdRef.current = null;
+          setCheckoutExpiresAt(null);
+          applyServerOrder?.(null);
           return true;
+        }
+        if (fresh?.status !== 'created') {
+          setOrderError('This order has progressed. Check its status before changing checkout details.');
+          return false;
         }
       } catch {
         // Refetch failed — report the retryable error below.
@@ -439,7 +447,7 @@ export function useCheckoutPaymentFlow({
     } finally {
       setIsCancellingOrder(false);
     }
-  }, [stage, queryClient, itemId, boundOrderId, item?.sellerId, refreshListings]);
+  }, [stage, queryClient, itemId, boundOrderId, item?.sellerId, refreshListings, applyServerOrder]);
 
   // Clears every ref bound to a dead order — a released/cancelled order can
   // never be paid again, so the next attempt must mint a fresh order and a

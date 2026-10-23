@@ -91,6 +91,7 @@ export default function SellerFulfilmentScreen() {
     etaWindow,
     escrowFootnote,
     statusLabel,
+    verificationHold,
     shortOrderId,
   } = useSellerFulfilmentViewModel({
     order,
@@ -200,9 +201,10 @@ export default function SellerFulfilmentScreen() {
             Only the current next action is shown. Completed steps are
             replaced, not retained as "done" cards. */}
         {!canDispatch ? (
-          <DispatchBlockedNotice statusLabel={statusLabel} />
+          <DispatchBlockedNotice statusLabel={statusLabel} verificationHold={verificationHold} />
         ) : isIntegrated && !labelGenerationUnavailable ? (
           <IntegratedDispatchSection
+            orderId={orderId}
             generatedLabelUrl={generatedLabelUrl}
             shipByLabel={shipByLabel}
             isGeneratingLabel={isGeneratingLabel}

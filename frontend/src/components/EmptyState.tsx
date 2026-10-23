@@ -9,6 +9,7 @@ import { AnimatedPressable } from './AnimatedPressable';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { AppIcon } from './common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
+import { Motion } from '../theme/motionTokens';
 
 interface SuggestedAction {
   label: string;
@@ -36,7 +37,7 @@ export function EmptyState({ icon, title, subtitle, hint, ctaLabel, onCtaPress, 
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const resolvedIconColor = iconColor ?? colors.brand;
   const reducedMotionEnabled = useReducedMotion();
-  const enter = reducedMotionEnabled ? undefined : FadeIn.duration(300);
+  const enter = reducedMotionEnabled ? undefined : FadeIn.duration(Motion.duration.slow);
   const compact = density === 'compact';
 
   return (

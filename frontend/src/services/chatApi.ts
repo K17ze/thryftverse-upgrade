@@ -520,9 +520,12 @@ export async function sendConversationMessageOnApi(
     mediaUri?: string;
     replyToMessageId?: string;
     voiceDurationMs?: number;
-    voiceWaveform?: number[];
+    voiceContainer?: string;
+    voiceCodec?: string;
     documentName?: string;
     documentMimeType?: string;
+    /** Server id of the message whose attachment is being re-shared. */
+    forwardOfMessageId?: string;
   },
   currentUserId?: string,
 ): Promise<Message> {
@@ -551,11 +554,19 @@ export async function sendConversationMessageOnApi(
   if (options?.replyToMessageId) {
     body.replyToMessageId = options.replyToMessageId;
   }
-  if (options?.voiceDurationMs !== undefined) {
-    body.voiceDurationMs = options.voiceDurationMs;
+  if (options?.forwardOfMessageId) {
+    body.forwardOfMessageId = options.forwardOfMessageId;
   }
-  if (options?.voiceWaveform !== undefined) {
-    body.voiceWaveform = options.voiceWaveform;
+  // Voice validation reads durationMs/container/codec from `metadata`; the
+  // route schema strips unknown top-level keys, so they must ride there.
+  // The waveform is server-computed and is never sent.
+  if (options?.type === 'voice' && options.voiceDurationMs !== undefined) {
+    body.metadata = {
+      ...(body.metadata as Record<string, unknown> | undefined),
+      durationMs: options.voiceDurationMs,
+      container: options.voiceContainer ?? 'm4a',
+      codec: options.voiceCodec ?? 'aac',
+    };
   }
   // Document display metadata — the backend reads documentName /
   // documentMimeType from `metadata` when type === 'document'.

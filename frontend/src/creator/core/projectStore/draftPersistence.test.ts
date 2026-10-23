@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createEmptyDocument, updateLayerInPage, type CreatorLayer } from './composition';
+import { createEmptyDocument, updateLayerInPage, moveLayerToIndex, getVisibleLayersSorted, type CreatorLayer } from './composition';
 import { CreatorDraftService } from './drafts';
 import { ProjectStore } from './ProjectStore';
 import { AssetRegistry } from './AssetRegistry';
@@ -98,6 +98,22 @@ describe('native draft durability', () => {
     expect(commit).not.toHaveBeenCalled();
     await session.discard();
     expect((await CreatorDraftService.loadDraft(document.id))!.pages[0].layers.some(item => item.type === 'draw')).toBe(false);
+  });
+
+  it('reopens the committed layer stack without flattening editable objects', async () => {
+    const doc = createEmptyDocument('look');
+    doc.pages[0].layers = ['background', 'caption', 'foreground'].map((id, zIndex) => CreatorLayerSchema.parse({
+      id, type: 'text', zIndex, payload: { text: id, textColor: '#ffffff', textStyle: 'clean', alignment: 'center', opacity: 1 },
+    }));
+    const reordered = moveLayerToIndex(doc, 0, 'foreground', 0);
+    await CreatorDraftService.saveDraft(reordered);
+    const reopened = await CreatorDraftService.loadDraft(doc.id);
+    expect(reopened).not.toBeNull();
+    expect(getVisibleLayersSorted(reopened!.pages[0]).map(layer => layer.id)).toEqual(['foreground', 'background', 'caption']);
+    expect(reopened!.pages[0].layers.map(layer => layer.type)).toEqual(['text', 'text', 'text']);
+    const project = await new ProjectStore().loadProject(doc.id);
+    expect(project?.composition.pages[0].layers.map(layer => [layer.id, layer.zIndex]))
+      .toEqual([['foreground', 0], ['background', 1], ['caption', 2]]);
   });
 
   it('reopens editable media after its source cache and legacy JSON are removed', async () => {

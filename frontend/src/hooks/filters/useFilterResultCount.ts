@@ -15,6 +15,9 @@ interface Params {
   selectedCondition: ConditionOption;
   priceMin: string;
   priceMax: string;
+  /** "Open to offers" draft — participates like the other facets so the
+   *  count preview matches the applied set. */
+  openToOffers?: boolean;
 }
 
 const toKey = (value: string) => value.trim().toLowerCase();
@@ -33,6 +36,7 @@ export function useFilterResultCount({
   selectedCondition,
   priceMin,
   priceMax,
+  openToOffers,
 }: Params): number {
   return useMemo(() => {
     const normalizedCategory = toKey(categoryId);
@@ -87,6 +91,10 @@ export function useFilterResultCount({
       if (minVal != null && !Number.isNaN(minVal) && listing.price < minVal) return false;
       if (maxVal != null && !Number.isNaN(maxVal) && listing.price > maxVal) return false;
 
+      // Only an explicit false excludes — absent rows are platform-default
+      // (accepting), mirroring the server predicate.
+      if (openToOffers && listing.acceptsOffers === false) return false;
+
       return true;
     }).length;
   }, [
@@ -100,5 +108,6 @@ export function useFilterResultCount({
     selectedCondition,
     priceMin,
     priceMax,
+    openToOffers,
   ]);
 }

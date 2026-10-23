@@ -19,6 +19,7 @@ import {
   Radius,
   Stroke,
   Control,
+  HitSlop,
   FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { NotificationEventV2 } from '../../services/notificationsApi';
@@ -150,7 +151,7 @@ export function NotificationRowBase({
           <AnimatedPressable
             style={styles.actionButton}
             onPress={onActionPress}
-            hitSlop={8}
+            hitSlop={HitSlop.around(Control.row / 2)}
             accessibilityRole="button"
             accessibilityLabel={actionLabel}
             hapticFeedback="light"

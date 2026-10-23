@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { Space, Radius, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { MEDIA_STAGE_SURFACE } from '../../constants/colors';
 import { Video, ResizeMode } from '../compat/Video';
@@ -193,7 +193,7 @@ function OrderSaleReceiptSectionBase({ receipt, salePriceLabel }: Props) {
       {hiddenCount > 0 ? (
         <Pressable
           onPress={() => setShowAll(true)}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={HitSlop.around(Control.row / 2)}
           accessibilityRole="button"
           accessibilityLabel={`Show all ${receipt.timeline.length} events`}
           style={styles.showAll}

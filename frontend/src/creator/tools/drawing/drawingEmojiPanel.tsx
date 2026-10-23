@@ -178,7 +178,6 @@ export function DrawingEmojiPanel({ emojiBrush, setEmojiBrush }: DrawingEmojiPan
                 accessibilityHint="Sets this emoji as the stamp"
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                 style={[
                   styles.emojiCell,
                   { borderColor: selected ? colors.brand : 'transparent' },

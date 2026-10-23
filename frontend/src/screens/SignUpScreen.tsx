@@ -207,7 +207,7 @@ export default function SignUpScreen() {
   const statusExitAnimation = reducedMotionEnabled ? undefined : FadeOutUp;
   const layoutAnimation = reducedMotionEnabled ? undefined : Layout.springify();
   const stepEnter = reducedMotionEnabled ? undefined : FadeInRight.springify().damping(22);
-  const stepExit = reducedMotionEnabled ? undefined : FadeOutLeft.duration(180);
+  const stepExit = reducedMotionEnabled ? undefined : FadeOutLeft.duration(Motion.duration.normal);
 
   const progress = ((step + 1) / 3) * 100;
 

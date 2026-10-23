@@ -18,6 +18,7 @@ import Reanimated, {
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { Motion } from '../theme/motionTokens';
 import { useMotionConfig } from '../hooks/useMotionConfig';
 import { Space, FontFamily, Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -59,6 +60,8 @@ export interface SwipeableRowProps {
   accessibilityHint?: string;
   /** Optional press handler for the row body (tap). */
   onPress?: () => void;
+  /** Additional actions for content whose controls are grouped into this accessible row. */
+  extraAccessibilityActions?: Array<{ name: string; label: string; onPress: () => void }>;
   style?: ViewStyle;
 }
 
@@ -95,6 +98,7 @@ export function SwipeableRow({
   accessibilityLabel,
   accessibilityHint,
   onPress,
+  extraAccessibilityActions,
   style }: SwipeableRowProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
@@ -114,6 +118,7 @@ export function SwipeableRow({
   const rightActionRef = React.useRef(rightAction);
   const onLongPressRef = React.useRef(onLongPress);
   const onPressRef = React.useRef(onPress);
+  const extraActionsRef = React.useRef(extraAccessibilityActions);
 
   React.useEffect(() => {
     thresholdRef.current = swipeThreshold;
@@ -122,7 +127,8 @@ export function SwipeableRow({
     rightActionRef.current = rightAction;
     onLongPressRef.current = onLongPress;
     onPressRef.current = onPress;
-  }, [swipeThreshold, reducedMotion, leftAction, rightAction, onLongPress, onPress]);
+    extraActionsRef.current = extraAccessibilityActions;
+  }, [swipeThreshold, reducedMotion, leftAction, rightAction, onLongPress, onPress, extraAccessibilityActions]);
 
   const crossedRef = React.useRef(false);
   const longPressFiredRef = React.useRef(false);
@@ -146,7 +152,7 @@ export function SwipeableRow({
 
   const snapBack = React.useCallback(() => {
     if (reducedMotionRef.current) {
-      translateX.value = withTiming(0, { duration: 0 });
+      translateX.value = withTiming(0, { duration: Motion.duration.instant });
     } else {
       translateX.value = withSpring(0, spring.press);
     }
@@ -316,8 +322,8 @@ export function SwipeableRow({
     if (rightAction) {
       actions.push({ name: 'trailingAction', label: rightAction.label });
     }
-    return actions;
-  }, [onPress, onLongPress, longPressActionLabel, leftAction, rightAction]);
+    return [...actions, ...(extraAccessibilityActions ?? []).map(({ name, label }) => ({ name, label }))];
+  }, [onPress, onLongPress, longPressActionLabel, leftAction, rightAction, extraAccessibilityActions]);
 
   const handleAccessibilityAction = React.useCallback(
     (event: AccessibilityActionEvent) => {
@@ -335,6 +341,7 @@ export function SwipeableRow({
           rightActionRef.current?.onPress?.();
           break;
         default:
+          extraActionsRef.current?.find(action => action.name === event.nativeEvent.actionName)?.onPress();
           break;
       }
     },

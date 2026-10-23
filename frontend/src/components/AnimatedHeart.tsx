@@ -14,6 +14,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
+import { Motion } from '../theme/motionTokens';
 
 interface Props {
   isActive: boolean;
@@ -116,8 +117,8 @@ export function AnimatedHeart({
     setParticles(createParticleBurst(size));
     burstProgress.value = 0;
     burstProgress.value = withSequence(
-      withTiming(1, { duration: 420 }),
-      withTiming(0, { duration: 0 })
+      withTiming(1, { duration: Motion.duration.slower }),
+      withTiming(0, { duration: Motion.duration.instant })
     );
   }, [burstProgress, reducedMotionEnabled, size]);
 
@@ -136,14 +137,14 @@ export function AnimatedHeart({
     if (!isActive) {
       // Filling — quick scale pop with ease-out
       scale.value = withSequence(
-        withTiming(1.3, { duration: 140, easing: Easing.out(Easing.quad) }),
-        withTiming(1, { duration: 120, easing: Easing.inOut(Easing.quad) }),
+        withTiming(1.3, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
+        withTiming(1, { duration: Motion.duration.fast, easing: Easing.inOut(Easing.quad) }),
       );
     } else {
       // Unfilling — quick deflate
       scale.value = withSequence(
-        withTiming(0.85, { duration: 80 }),
-        withTiming(1, { duration: 120, easing: Easing.out(Easing.quad) }),
+        withTiming(0.85, { duration: Motion.duration.touch }),
+        withTiming(1, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
       );
     }
   };

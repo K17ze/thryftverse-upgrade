@@ -32,7 +32,7 @@ export function CheckoutProgressOverlay({
     progressX.value = withRepeat(
       withSequence(
         withTiming(1, { duration: Motion.duration.crawl, easing: Easing.inOut(Easing.ease) }),
-        withTiming(-1, { duration: 0 }),
+        withTiming(-1, { duration: Motion.duration.instant }),
       ),
       -1,
       false,

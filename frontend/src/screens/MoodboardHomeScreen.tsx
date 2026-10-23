@@ -13,6 +13,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Space, Radius, Control, LetterSpacing, PressScale, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { Motion } from '../theme/motionTokens';
 import { RootStackParamList } from '../navigation/types';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { CachedImage } from '../components/CachedImage';
@@ -488,7 +489,7 @@ export default function MoodboardHomeScreen() {
             <UserRailSkeleton />
           </View>
         ) : userMoodboards.length > 0 ? (
-          <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(250)} style={styles.sectionWrap}>
+          <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.mediaLoad.duration)} style={styles.sectionWrap}>
             <SectionHeader title={t('home.yourMoodboards')} />
             <HorizontalRail
               contentContainerStyle={styles.railContent}

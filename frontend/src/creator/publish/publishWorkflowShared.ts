@@ -179,10 +179,24 @@ export function invalidateCachesAfterPublish(documentId: string, creatorId: stri
 // ('primary', 'thumbnail', 'product-snapshot', 'look-snapshot') match
 // the server's role strings — never 'frame:${page.id}' or other
 // ad-hoc values.
+/**
+ * The document as it should be published from a device showing `theme`: the
+ * canvas names the theme its sticker chrome was composed in, so the server
+ * paints card surfaces, outlines and secondary ink in that palette instead of
+ * a fixed dark one. Only the published projection carries it; the saved draft
+ * (and so its `expectedDocumentHash`) is not touched.
+ */
+export function withAuthoredChromeTheme(doc: CreatorDocument, theme: 'dark' | 'light'): CreatorDocument {
+  if (doc.canvas.chromeTheme === theme) return doc;
+  return { ...doc, canvas: { ...doc.canvas, chromeTheme: theme } };
+}
+
 export function buildPublishCommand(
-  doc: CreatorDocument,
+  inputDoc: CreatorDocument,
   serverMeta: CreatorDocumentSaveResult,
+  chromeTheme: 'dark' | 'light',
 ): PublishCommand {
+  const doc = withAuthoredChromeTheme(inputDoc, chromeTheme);
   const { payload: lookPayload } = doc.type === 'look'
     ? serialiseToLookPayload(doc)
     : { payload: null as null };

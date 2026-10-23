@@ -22,7 +22,8 @@ import type {
   SupportCaseEvent,
   CaseOperationalState,
   CaseResolutionDisposition } from '../contracts/support';
-import { getSupportCase, sendSupportCaseMessage, appealSupportCase } from '../services/supportConversationApi';
+import { getSupportCase, sendSupportCaseMessage, appealSupportCase, acceptCaseResolution } from '../services/supportConversationApi';
+import { parseApiError } from '../lib/apiClient';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -289,6 +290,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
   const [messageText, setMessageText] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
   const [appealing, setAppealing] = useState(false);
+  const [accepting, setAccepting] = useState(false);
   const [confirmSheet, setConfirmSheet] = useState<{
     visible: boolean;
     title: string;
@@ -337,6 +339,18 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
     return isFinalState && !hasAppealed;
   }, [caseRecord, hasAppealed]);
 
+  // Accept-resolution is narrower than appeal: it only exists while a
+  // decision is on the table — a disposition recorded, state resolved,
+  // and no appeal already filed.
+  const canAcceptResolution = useMemo(() => {
+    if (!caseRecord) return false;
+    return (
+      caseRecord.resolutionDisposition != null &&
+      caseRecord.operationalState === 'resolved' &&
+      !hasAppealed
+    );
+  }, [caseRecord, hasAppealed]);
+
   const canSendMessage = useMemo(() => {
     if (!caseRecord) return false;
     return caseRecord.operationalState !== 'closed';
@@ -378,6 +392,10 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
         try {
           const event = await appealSupportCase(caseRecord.id, t('case.appealReason'));
           setEvents((prev) => [...prev, event]);
+          // The appeal reopens the case server-side (it leaves the terminal
+          // state and re-enters the ops queue), so re-read rather than keep
+          // rendering the case as Closed with its message input hidden.
+          void loadCase();
           show(t('case.appealToast'), 'success');
         } catch {
           show(t('case.appealError'), 'error');
@@ -385,7 +403,41 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
           setAppealing(false);
         }
       } });
-  }, [caseRecord, appealing, haptic, show, setConfirmSheet, t]);
+  }, [caseRecord, appealing, haptic, show, setConfirmSheet, t, loadCase]);
+
+  const handleAcceptResolution = useCallback(() => {
+    if (!caseRecord || accepting) return;
+    haptic.medium();
+    setConfirmSheet({
+      visible: true,
+      title: t('case.acceptTitle', { defaultValue: 'Accept this resolution?' }),
+      message: t('case.acceptBody', { defaultValue: 'Accepting closes the case — the decision stands as recorded.' }),
+      confirmLabel: t('case.acceptConfirm', { defaultValue: 'Accept resolution' }),
+      onConfirm: async () => {
+        if (!caseRecord) return;
+        setAccepting(true);
+        try {
+          await acceptCaseResolution(caseRecord.id);
+          setCaseRecord((prev) => (prev ? { ...prev, operationalState: 'closed' } : prev));
+          show(t('case.acceptToast', { defaultValue: 'Resolution accepted — case closed.' }), 'success');
+        } catch (error) {
+          const parsed = parseApiError(error);
+          if (parsed.status === 409 && parsed.code === 'CASE_CLOSED') {
+            // Already closed elsewhere — converge to the server's truth.
+            setCaseRecord((prev) => (prev ? { ...prev, operationalState: 'closed' } : prev));
+            show(t('case.acceptToast', { defaultValue: 'Resolution accepted — case closed.' }), 'success');
+          } else if (parsed.status === 409 && parsed.code === 'CASE_NOT_RESOLVED') {
+            // The decision changed under us — refetch, don't fake-closed.
+            void loadCase();
+            show(t('case.acceptNotResolved', { defaultValue: 'This case is no longer awaiting a decision.' }), 'info');
+          } else {
+            show(t('case.acceptError', { defaultValue: 'Could not accept the resolution. Try again later.' }), 'error');
+          }
+        } finally {
+          setAccepting(false);
+        }
+      } });
+  }, [caseRecord, accepting, haptic, show, setConfirmSheet, loadCase, t]);
 
   const handleContextLinkPress = useCallback(
     (link: ContextLink) => {
@@ -576,21 +628,37 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
         )}
       </View>
 
-      {/* ── Appeal action ─────────────────────────────────────────────────── */}
-      {canAppeal && (
+      {/* ── Decision actions — accept closes the case; appeal contests it ── */}
+      {(canAcceptResolution || canAppeal) && (
         <View style={styles.section}>
-          <AppButton
-            title={t('case.appealAction')}
-            variant="secondary"
-            size="lg"
-            icon={<AppIcon name="arrow-undo-circle-outline" size="sm" color="textPrimary" />}
-            onPress={handleAppeal}
-            loading={appealing}
-            disabled={appealing}
-            hapticFeedback="heavy"
-            accessibilityLabel={t('case.appealA11y')}
-            style={styles.fullWidth}
-          />
+          {canAcceptResolution && (
+            <AppButton
+              title={t('case.acceptAction', { defaultValue: 'Accept resolution' })}
+              variant="primary"
+              size="lg"
+              icon={<AppIcon name="checkmark-circle-outline" size="sm" color="background" />}
+              onPress={handleAcceptResolution}
+              loading={accepting}
+              disabled={accepting || appealing}
+              hapticFeedback="medium"
+              accessibilityLabel={t('case.acceptA11y', { defaultValue: 'Accept the proposed resolution and close the case' })}
+              style={styles.fullWidth}
+            />
+          )}
+          {canAppeal && (
+            <AppButton
+              title={t('case.appealAction')}
+              variant="secondary"
+              size="lg"
+              icon={<AppIcon name="arrow-undo-circle-outline" size="sm" color="textPrimary" />}
+              onPress={handleAppeal}
+              loading={appealing}
+              disabled={appealing || accepting}
+              hapticFeedback="heavy"
+              accessibilityLabel={t('case.appealA11y')}
+              style={styles.fullWidth}
+            />
+          )}
         </View>
       )}
 

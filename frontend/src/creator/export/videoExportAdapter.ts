@@ -55,6 +55,7 @@ import {
   jsExportImage,
   type ExportIntentRequest,
 } from '../../../modules/thryft-media-export/src';
+import { projectTimeline } from '../core/playback/TimelineProjector';
 import type { CreatorDocument, CreatorLayer } from '../core/projectStore/composition';
 
 /** A media layer narrowed to the media case — the single clip's carrier. */
@@ -77,6 +78,7 @@ export type OnDeviceVideoSaveCause =
   | 'audio_edit_unsupported'
   | 'video_edit_unsupported'
   | 'gif_overlay'
+  | 'overlay_animated'
   | 'overlay_unsupported'
   | 'overlay_render_failed';
 
@@ -121,6 +123,26 @@ function overlayIntent(width: number, height: number): ExportIntentRequest {
 
 function isLocalFileUri(uri: string): boolean {
   return uri.startsWith('file://') || uri.startsWith('/');
+}
+
+/** A resolved visible window in output-timeline ms. */
+export type OverlayWindow = { startMs: number; endMs: number };
+
+/**
+ * The overlay's effective window in the output timeline the viewer sees
+ * (after trim/speed/freeze). `undefined` means untimed — drawn for the
+ * whole clip; `null` means never visible — the authored `timeRange` is
+ * empty once clamped to the clip, so the layer is dropped rather than
+ * burned. A window that still covers the whole clip is untimed.
+ */
+function overlayWindow(layer: CreatorLayer, clipDurationMs: number): OverlayWindow | undefined | null {
+  const range = layer.timeRange;
+  if (!range) return undefined;
+  const startMs = Math.max(0, Math.min(clipDurationMs, range.startMs));
+  const endMs = Math.max(0, Math.min(clipDurationMs, range.endMs));
+  if (endMs <= startMs) return null;
+  if (startMs <= 0 && endMs >= clipDurationMs) return undefined;
+  return { startMs, endMs };
 }
 
 /**
@@ -244,6 +266,17 @@ export function planSingleClipVideo(
   );
   // Still-image sticker rendering is not an animated video overlay.
   if (overlayLayers.some((layer) => layer.type === 'gif')) return { ok: false, cause: 'gif_overlay' };
+  // Per-frame transform animation (keyframes) and pins are sampled against
+  // playback time — the native path burns each overlay at its static
+  // transform, so an animated or pinned layer belongs to the backend
+  // renderer rather than a saved video that disagrees with the preview.
+  if (
+    (mediaLayer.keyframes?.length ?? 0) > 0 ||
+    mediaLayer.pin != null ||
+    overlayLayers.some((layer) => (layer.keyframes?.length ?? 0) > 0 || layer.pin != null)
+  ) {
+    return { ok: false, cause: 'overlay_animated' };
+  }
   if (!canRenderStaticLayers(overlayLayers)) return { ok: false, cause: 'overlay_unsupported' };
   if (overlayLayers.some((layer) => !textTypographyIsRenderable(layer))) {
     return { ok: false, cause: 'overlay_unsupported' };
@@ -282,8 +315,17 @@ export async function buildSingleClipVideoRequest(
   const overlays: VideoOverlay[] = [];
 
   if (overlayLayers.length > 0) {
+    // The single clip's output duration — TimelineProjector owns the
+    // formula ((trimEnd - trimStart) / speed, curves via averageSpeed,
+    // freeze holds included in the clip's output span); a second copy of
+    // it here would drift. Overlay windows are clamped against it.
+    const clipDurationMs = projectTimeline(document).clips[0]?.durationMs ?? 0;
+    const timedOverlays = overlayLayers
+      .map((layer) => ({ layer, window: overlayWindow(layer, clipDurationMs) }))
+      .filter((e): e is { layer: CreatorLayer; window: OverlayWindow | undefined } => e.window !== null);
+
     if (!isJsExportAvailable()) {
-      if (overlayLayers.some((layer) => layer.type === 'text' && layer.payload.fontReferenceWidth !== undefined)) {
+      if (timedOverlays.some((e) => e.layer.type === 'text' && e.layer.payload.fontReferenceWidth !== undefined)) {
         return { ok: false, cause: 'overlay_unsupported' };
       }
       // Without Skia the only native overlay path is text. The overlay
@@ -294,9 +336,9 @@ export async function buildSingleClipVideoRequest(
       // face stays on the Skia or backend path rather than coming back in
       // the wrong letterforms, and only the layers whose appearance the
       // system face can approximate are burned in here.
-      const allText = overlayLayers.every((l) => l.type === 'text');
+      const allText = timedOverlays.every((e) => e.layer.type === 'text');
       if (!allText) return { ok: false, cause: 'overlay_unsupported' };
-      for (const layer of overlayLayers) {
+      for (const { layer, window } of timedOverlays) {
         if (layer.type !== 'text') continue;
         const p = layer.payload;
         const colour = overlayTextColour(p);
@@ -334,50 +376,77 @@ export async function buildSingleClipVideoRequest(
           // `nativeTextOverlayCanDraw` before it reaches here.
           backgroundColor: undefined,
           alignment: p.alignment === 'justify' ? 'center' : p.alignment,
+          // Visible window on the output timeline — the native compositor
+          // draws the overlay while startMs <= t < endMs.
+          ...(window ? { startMs: window.startMs, endMs: window.endMs } : {}),
         });
       }
     } else {
-      // Rasterise the overlay stack to a transparent PNG via the Skia
-      // export renderer. Native preview/export pixel parity still needs
-      // device validation for each supported layer type.
-      const overlayDocument: CreatorDocument = {
-        ...document,
-        canvas: {
-          ...document.canvas,
-          background: { type: 'color', value: 'transparent' },
-        },
-        pages: [
-          {
-            ...pageOf(document, pageId)!,
-            layers: pageOf(document, pageId)!.layers.filter(
-              (l) => !l.hidden && l.id !== mediaLayer.id && l.type !== 'media',
-            ),
+      // Rasterise the overlay stack via the Skia export renderer — one
+      // transparent PNG per contiguous run of identical window, so z-order
+      // survives exactly and each run carries its own visible window.
+      // Untimed layers collapse to a single run, which is today's shape:
+      // one full-frame sticker with no window fields.
+      const runs: { layers: CreatorLayer[]; window: OverlayWindow | undefined }[] = [];
+      for (const { layer, window } of timedOverlays) {
+        const last = runs[runs.length - 1];
+        const sameWindow =
+          last !== undefined &&
+          ((last.window === undefined && window === undefined) ||
+            (last.window !== undefined &&
+              window !== undefined &&
+              last.window.startMs === window.startMs &&
+              last.window.endMs === window.endMs));
+        if (sameWindow && last) {
+          last.layers.push(layer);
+        } else {
+          runs.push({ layers: [layer], window });
+        }
+      }
+      // Beyond a handful of runs the sticker overlays stop paying for
+      // themselves — the backend renderer handles arbitrary timelines.
+      if (runs.length > 8) return { ok: false, cause: 'overlay_unsupported' };
+
+      const page = pageOf(document, pageId)!;
+      for (let runIndex = 0; runIndex < runs.length; runIndex++) {
+        const run = runs[runIndex]!;
+        const overlayDocument: CreatorDocument = {
+          ...document,
+          canvas: {
+            ...document.canvas,
+            background: { type: 'color', value: 'transparent' },
           },
-        ],
-      };
-      const result = await jsExportImage(
-        JSON.stringify(overlayDocument),
-        pageId,
-        overlayIntent(output.width, output.height),
-        `overlay-${sessionId}`,
-      );
-      // Cooperative yield at the stage boundary: the rasterise above is
-      // the request build's heavy JS-thread step. Splitting here gives a
-      // cancelled session and the caller's UI a frame before the request
-      // is assembled and the encode stage begins.
-      await yieldToUi();
-      if (!result?.uri) return { ok: false, cause: 'overlay_render_failed' };
-      overlays.push({
-        id: `${mediaLayer.id}-overlays`,
-        kind: 'sticker',
-        x: 0,
-        y: 0,
-        width: 1,
-        height: 1,
-        rotationDeg: 0,
-        opacity: 1,
-        stickerImageUri: result.uri,
-      });
+          pages: [
+            {
+              ...page,
+              layers: run.layers,
+            },
+          ],
+        };
+        const result = await jsExportImage(
+          JSON.stringify(overlayDocument),
+          pageId,
+          overlayIntent(output.width, output.height),
+          `overlay-${sessionId}-${runIndex}`,
+        );
+        // Cooperative yield at the stage boundary: each rasterise above is
+        // a heavy JS-thread step. Splitting here gives a cancelled session
+        // and the caller's UI a frame before the next run starts.
+        await yieldToUi();
+        if (!result?.uri) return { ok: false, cause: 'overlay_render_failed' };
+        overlays.push({
+          id: `${mediaLayer.id}-overlays-${runIndex}`,
+          kind: 'sticker',
+          x: 0,
+          y: 0,
+          width: 1,
+          height: 1,
+          rotationDeg: 0,
+          opacity: 1,
+          stickerImageUri: result.uri,
+          ...(run.window ? { startMs: run.window.startMs, endMs: run.window.endMs } : {}),
+        });
+      }
     }
   }
 

@@ -17,7 +17,7 @@ import {
   View } from 'react-native';
 import { CreatorGlyph } from '../../controls/CreatorGlyph';
 import { AppIcon } from '../../../components/common/AppIcon';
-import { IconGrammar } from '../../../theme/designTokens';
+import { Control, HitSlop, IconGrammar } from '../../../theme/designTokens';
 import { IconSize } from '../../../theme/iconTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -66,6 +66,10 @@ export function AlignmentTabBar({
             accessibilityHint="Aligns the text"
             accessibilityRole="button"
             accessibilityState={{ selected: isActive }}
+            // tabItem draws a full Control.row box (48pt, flex:1 wide) — the
+            // derivation states the box; the remainder is 0, and real slop
+            // would only bleed into the adjacent tabs.
+            hitSlop={HitSlop.around(Control.row)}
             onLayout={(e) => {
               layouts.current[i] = {
                 x: e.nativeEvent.layout.x,

@@ -83,6 +83,7 @@ export function useTextEditorState({
   const [bgPaddingX, setBgPaddingX] = useState(initialStyle?.background?.paddingX ?? 8);
   const [bgPaddingY, setBgPaddingY] = useState(initialStyle?.background?.paddingY ?? 4);
   const [bgColor, setBgColor] = useState<CreatorColor>(initialStyle?.background?.color ?? BLACK);
+  const [bgStyle, setBgStyle] = useState<'block' | 'highlight'>(initialStyle?.background?.style ?? 'block');
 
   // Animation
   const [animation, setAnimation] = useState<AnimationKey>('none');
@@ -207,6 +208,7 @@ export function useTextEditorState({
         setBgPaddingX(initialStyle.background.paddingX);
         setBgPaddingY(initialStyle.background.paddingY);
         setBgColor(initialStyle.background.color);
+        setBgStyle(initialStyle.background.style ?? 'block');
       } else if (initialStyle?.backgroundColor) {
         setBgEnabled(true);
         setBgRadius(4);
@@ -219,6 +221,7 @@ export function useTextEditorState({
         setBgPaddingX(8);
         setBgPaddingY(4);
         setBgColor(BLACK);
+        setBgStyle('block');
       }
 
       setAnimation('none');
@@ -279,7 +282,7 @@ export function useTextEditorState({
         ? { color: shadowColor, blur: shadowBlur, offsetX: shadowOffsetX, offsetY: shadowOffsetY }
         : undefined,
       background: bgEnabled
-        ? { color: bgColor, radius: bgRadius, paddingX: bgPaddingX, paddingY: bgPaddingY }
+        ? { color: bgColor, radius: bgRadius, paddingX: bgPaddingX, paddingY: bgPaddingY, style: bgStyle }
         : undefined };
 
     haptic.light();
@@ -287,7 +290,7 @@ export function useTextEditorState({
   }, [
     text, fontId, fillColor, alignment, strokeEnabled, strokeWidth, strokeColor,
     shadowEnabled, shadowBlur, shadowOffsetX, shadowOffsetY, shadowColor,
-    bgEnabled, bgColor, bgRadius, bgPaddingX, bgPaddingY, animation,
+    bgEnabled, bgColor, bgRadius, bgPaddingX, bgPaddingY, bgStyle, animation,
     haptic, onConfirm, initialStyle,
   ]);
 
@@ -373,6 +376,8 @@ export function useTextEditorState({
     setBgPaddingY,
     bgColor,
     setBgColor,
+    bgStyle,
+    setBgStyle,
     animation,
     setAnimation,
     expandedColor,

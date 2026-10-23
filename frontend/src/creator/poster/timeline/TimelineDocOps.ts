@@ -195,30 +195,40 @@ export function splitPageClip(
       fadeOutMs: 0,
     },
   });
-  // Overlays on the split page keep absolute timeRanges — clamp any that
-  // spanned past the first half's new end so the strip doesn't float a
-  // bar outside the page it is bounded by.
+  // Overlays on the split page keep absolute timeRanges — and the split
+  // point in absolute terms is the page start + the first half's span.
+  // The page start comes from the projected spans, not stored durationMs,
+  // so it agrees with every other timeline consumer.
   const firstSpanMs = Math.max(100, (splitAtSourceMs - trimStart) / speed);
-  const pageStartMs = doc.pages
-    .slice(0, pageIndex)
-    .reduce((acc, p) => acc + (p.durationMs ?? 0), 0);
+  const splitAbs = (pageStartMsById(doc).get(page.id) ?? 0) + firstSpanMs;
   const firstPage = next.pages[pageIndex];
   if (firstPage) {
+    const kept: CreatorLayer[] = [];
+    const moved: CreatorLayer[] = [];
+    for (const l of firstPage.layers) {
+      if (l.type !== 'media' && l.timeRange && l.timeRange.startMs >= splitAbs) {
+        // Authored wholly inside the second half — it belongs to the new
+        // page at the same absolute window (which starts at splitAbs),
+        // re-anchored to the second clip when it was pinned to this one.
+        moved.push(l.clipId === layerId ? { ...l, clipId: secondClipLayerId } : l);
+      } else if (l.type !== 'media' && l.timeRange && l.timeRange.endMs > splitAbs) {
+        // Spanning the split — stays on the first page, clamped at the
+        // boundary so the strip doesn't float a bar outside the page it
+        // is bounded by.
+        kept.push({ ...l, timeRange: { startMs: l.timeRange.startMs, endMs: splitAbs } });
+      } else {
+        kept.push(l);
+      }
+    }
     next = {
       ...next,
       pages: next.pages.map((p, i) =>
-        i !== pageIndex
-          ? p
-          : {
-              ...p,
-              layers: p.layers.map((l) =>
-                l.type !== 'media' && l.timeRange && l.timeRange.endMs > pageStartMs + firstSpanMs
-                  ? { ...l, timeRange: { startMs: l.timeRange.startMs, endMs: pageStartMs + firstSpanMs } }
-                  : l,
-              ),
-            },
+        i !== pageIndex ? p : { ...p, layers: kept },
       ),
     };
+    // Moved overlays keep their relative order and sit after the second
+    // page's media layer in the new page's stack.
+    newPage.layers = [...newPage.layers, ...moved];
   }
   const pages = [...next.pages];
   pages[pageIndex] = {
@@ -314,6 +324,34 @@ export function deleteClipPage(
 }
 
 /**
+ * A page's timeline span — the projected clip duration for media pages
+ * ((trimEnd − trimStart) / effectiveSpeed), else the page's stored
+ * durationMs. This is the same span the projector assigns the clip, so
+ * overlay windows computed against it match what actually plays.
+ */
+export function pageSpanMs(page: CreatorPage): number {
+  const media = page.layers.find((l) => l.type === 'media');
+  if (media && media.type === 'media') {
+    const trimEnd = media.payload.trimEndMs ?? media.payload.videoDurationMs ?? 0;
+    const trimStart = media.payload.trimStartMs ?? 0;
+    const dur = (trimEnd - trimStart) / effectiveSpeed(media.payload);
+    if (dur > 0) return dur;
+  }
+  return page.durationMs ?? 0;
+}
+
+/** Absolute timeline start of each page, keyed by page id. */
+export function pageStartMsById(doc: CreatorDocument): Map<string, number> {
+  const map = new Map<string, number>();
+  let acc = 0;
+  for (const p of doc.pages) {
+    map.set(p.id, acc);
+    acc += pageSpanMs(p);
+  }
+  return map;
+}
+
+/**
  * Reflow absolute overlay timeRanges after a structural edit.
  *
  * `layer.timeRange` is stored in ABSOLUTE timeline ms (the projector and
@@ -333,27 +371,8 @@ export function reflowOverlayTimeRanges(
   prev: CreatorDocument,
   next: CreatorDocument,
 ): CreatorDocument {
-  const spanOf = (p: CreatorPage) => {
-    const media = p.layers.find((l) => l.type === 'media');
-    if (media && media.type === 'media') {
-      const trimEnd = media.payload.trimEndMs ?? media.payload.videoDurationMs ?? 0;
-      const trimStart = media.payload.trimStartMs ?? 0;
-      const dur = (trimEnd - trimStart) / effectiveSpeed(media.payload);
-      if (dur > 0) return dur;
-    }
-    return p.durationMs ?? 0;
-  };
-  const startById = (doc: CreatorDocument) => {
-    const map = new Map<string, number>();
-    let acc = 0;
-    for (const p of doc.pages) {
-      map.set(p.id, acc);
-      acc += spanOf(p);
-    }
-    return map;
-  };
-  const prevStarts = startById(prev);
-  const nextStarts = startById(next);
+  const prevStarts = pageStartMsById(prev);
+  const nextStarts = pageStartMsById(next);
   let changed = false;
   const pages = next.pages.map((p) => {
     const prevStart = prevStarts.get(p.id);
@@ -374,4 +393,88 @@ export function reflowOverlayTimeRanges(
     return { ...p, layers };
   });
   return changed ? { ...next, pages } : next;
+}
+
+/**
+ * Re-time one page's overlay windows after that page's own span changed.
+ *
+ * `reflowOverlayTimeRanges` only shifts overlays on OTHER pages when page
+ * starts move — it cannot fix a page whose own window shrank or
+ * stretched, because the page's start is unchanged. This is the
+ * complementary op:
+ *
+ * - 'scale' maps both ends linearly into the new window — used for speed
+ *   changes, where the whole wall-clock axis the overlay was authored
+ *   against is re-scaled.
+ * - 'fit' keeps the authored shape but slides/clips the range into the
+ *   new window, preserving its length where possible — used for trims,
+ *   where only the tail the user cut away should be lost.
+ *
+ * A range that collapses below 1ms has its `timeRange` removed rather
+ * than persisted as an invisible sliver — the layer falls back to the
+ * full-page default and can be re-timed.
+ *
+ * Returns `next` unchanged when the page is missing in either document,
+ * its previous span was not positive, or nothing moved (same convention
+ * as `reflowOverlayTimeRanges`).
+ */
+export function retimePageOverlays(
+  prev: CreatorDocument,
+  next: CreatorDocument,
+  pageId: string,
+  mode: 'scale' | 'fit',
+): CreatorDocument {
+  const prevPage = prev.pages.find((p) => p.id === pageId);
+  const nextPage = next.pages.find((p) => p.id === pageId);
+  if (!prevPage || !nextPage) return next;
+  const prevStart = pageStartMsById(prev).get(pageId) ?? 0;
+  const nextStart = pageStartMsById(next).get(pageId) ?? 0;
+  const prevSpan = pageSpanMs(prevPage);
+  const nextSpan = pageSpanMs(nextPage);
+  if (prevSpan <= 0) return next;
+
+  const windowStart = nextStart;
+  const windowEnd = nextStart + nextSpan;
+  let changed = false;
+  const layers = nextPage.layers.map((l) => {
+    if (l.type === 'media' || !l.timeRange) return l;
+    let startMs: number;
+    let endMs: number;
+    if (mode === 'scale') {
+      const ratio = nextSpan / prevSpan;
+      startMs = windowStart + (l.timeRange.startMs - prevStart) * ratio;
+      endMs = windowStart + (l.timeRange.endMs - prevStart) * ratio;
+    } else {
+      // Shift with the page start, then slide into the new window keeping
+      // the authored length — clipped at whichever edge it crosses first.
+      const len = Math.min(l.timeRange.endMs - l.timeRange.startMs, nextSpan);
+      let s = l.timeRange.startMs + (windowStart - prevStart);
+      let e = l.timeRange.endMs + (windowStart - prevStart);
+      if (e > windowEnd) {
+        e = windowEnd;
+        s = e - len;
+      }
+      if (s < windowStart) {
+        s = windowStart;
+        e = s + len;
+      }
+      startMs = s;
+      endMs = e;
+    }
+    startMs = Math.max(windowStart, Math.min(windowEnd, startMs));
+    endMs = Math.max(windowStart, Math.min(windowEnd, endMs));
+    if (endMs - startMs < 1) {
+      const { timeRange: _collapsed, ...rest } = l;
+      changed = true;
+      return rest;
+    }
+    if (startMs === l.timeRange.startMs && endMs === l.timeRange.endMs) return l;
+    changed = true;
+    return { ...l, timeRange: { startMs, endMs } };
+  });
+  if (!changed) return next;
+  return {
+    ...next,
+    pages: next.pages.map((p) => (p.id === pageId ? { ...p, layers } : p)),
+  };
 }

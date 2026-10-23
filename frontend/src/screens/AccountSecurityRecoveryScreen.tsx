@@ -421,7 +421,7 @@ function ChecklistStep({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     statusBlock: {
-      borderLeftWidth: 3,
+      borderLeftWidth: Stroke.emphasis,
       borderRadius: Radius.sm,
       paddingHorizontal: Space.md,
       paddingVertical: Space.md,

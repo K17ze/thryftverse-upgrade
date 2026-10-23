@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { NativeSheet } from '../../platform/native';
 import { Space, Typography, Radius, HitSlop } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { KeyboardAwareScrollView, KeyboardStickyView, type KeyboardAwareScrollViewRef } from '../../platform/keyboard/KeyboardProvider';
@@ -218,7 +219,7 @@ export function ProfileReportSheet({ visible, onDismiss, isPending, onSubmit }: 
                 accessibilityHint={requiresDetails ? 'Required when Other is selected' : 'Optional additional context'}
                 onFocus={() => {
                   // Scroll details into view when keyboard appears
-                  setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 200);
+                  setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), Motion.transitions.tabSwitch.duration);
                 }}
               />
             </View>

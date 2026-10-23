@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Space, HitSlop } from '../../theme/designTokens';
 import { SkeletonLoader } from '../SkeletonLoader';
 import type { RootStackParamList } from '../../navigation/types';
 import { CURRENCIES, type SupportedCurrencyCode } from '../../constants/currencies';
@@ -132,7 +132,7 @@ export function WalletCurrencyBalances({ userId, reloadToken = 0 }: WalletCurren
           </Text>
           <Pressable
             onPress={handleRetry}
-            hitSlop={8}
+            hitSlop={HitSlop.around(16)}
             accessibilityRole="button"
             accessibilityLabel={t('retry')}
           >
@@ -167,7 +167,7 @@ export function WalletCurrencyBalances({ userId, reloadToken = 0 }: WalletCurren
         </Text>
         <Pressable
           onPress={handleExchange}
-          hitSlop={8}
+          hitSlop={HitSlop.around(16)}
           accessibilityRole="button"
           accessibilityLabel={t('balancesExchange')}
           accessibilityHint={t('a11y.exchangeHint')}

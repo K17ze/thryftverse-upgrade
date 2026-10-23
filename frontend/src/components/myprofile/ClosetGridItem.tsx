@@ -167,7 +167,7 @@ export function ClosetGridItem({
                     onPress={onShiftLeft}
                     accessibilityRole="button"
                     accessibilityLabel={tt('listings.shiftLeft')}
-                    hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 4, right: 4 }}
+                    hitSlop={HitSlop.around(16)}
                   >
                     <View style={styles.reorderShiftVisible}>
                       <Ionicons name="chevron-back" size={16} color={colors.scrimTextPrimary} aria-hidden={true} />

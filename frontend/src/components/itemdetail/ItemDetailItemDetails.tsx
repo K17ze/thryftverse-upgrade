@@ -157,7 +157,6 @@ export function ItemDetailItemDetails({
           {descriptionOverflows && (
             <AnimatedPressable
               onPress={() => setDescriptionExpanded((prev) => !prev)}
-              hitSlop={8}
               style={styles.quietTextTarget}
               scaleValue={0.98}
               hapticFeedback="light"

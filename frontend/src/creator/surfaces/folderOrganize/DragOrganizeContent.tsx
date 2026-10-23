@@ -14,7 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { runOnJS } from 'react-native-reanimated';
-import { IconGrammar } from '../../../theme/designTokens';
+import { IconGrammar, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -178,7 +178,7 @@ export function DragOrganizeContent({
                 accessibilityLabel={`Delete folder ${folder.name}`}
                 accessibilityHint="Shows the delete confirmation"
                 accessibilityRole="button"
-                hitSlop={8}
+                hitSlop={HitSlop.around(IconGrammar.metadata)}
               >
                 <Ionicons name="trash-outline" size={IconGrammar.metadata} color={colors.dangerText} />
               </Pressable>

@@ -93,6 +93,10 @@ export function useBrowseListings({
       if (browseFilters.priceMin != null && listing.price < browseFilters.priceMin) return false;
       if (browseFilters.priceMax != null && listing.price > browseFilters.priceMax) return false;
 
+      // Open-to-offers facet — only an explicit false excludes (absent =
+      // pre-378 rows, platform default is accepting).
+      if (browseFilters.openToOffers && listing.acceptsOffers === false) return false;
+
       return true;
     });
 

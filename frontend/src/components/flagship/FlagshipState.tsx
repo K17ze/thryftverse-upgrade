@@ -353,7 +353,7 @@ function LoadingShimmer({
     shimmerX.value = withRepeat(
       withSequence(
         withTiming(1, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.ease) }),
-        withTiming(-1, { duration: 0 })
+        withTiming(-1, { duration: Motion.duration.instant })
       ),
       -1,
       false

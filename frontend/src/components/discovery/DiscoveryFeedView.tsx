@@ -75,7 +75,7 @@ export function DiscoveryFeedView({
   categoryPills: DynamicSignalChip[];
   heroEditorial?: GalleriaEditorial;
   collections: GalleriaCollection[];
-  onListingPress: (listing: DiscoveryListingSummary) => void;
+  onListingPress: (listing: DiscoveryListingSummary, initialMediaUri?: string) => void;
   onLookPress: (id: string) => void;
   onPosterPress: (id: string) => void;
   onMoodboardPress: (id: string) => void;

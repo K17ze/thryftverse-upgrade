@@ -5,6 +5,7 @@ import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 
 interface Props {
   title: string;
@@ -37,7 +38,7 @@ export function OrderDetailSummary({
         uri={imageUrl}
         style={styles.image}
         contentFit="cover"
-        transition={200}
+        transition={Motion.transitions.mediaLoad.duration}
       />
       <View style={styles.info}>
         <Text style={styles.title} numberOfLines={2}>{title}</Text>

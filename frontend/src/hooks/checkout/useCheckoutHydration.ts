@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   getOrder,
@@ -20,6 +20,7 @@ import {
   UNAVAILABLE_REGION_POSTAGE_OPTION,
   toEtaLabel,
   toPostageOptionFromQuote,
+  selectRefreshedShippingQuote,
 } from '../../utils/checkoutFlow';
 import { useCheckoutCapabilities } from './useCheckoutCapabilities';
 import type { Listing } from '../../domain';
@@ -110,9 +111,32 @@ export function useCheckoutHydration({
   // renders these; the recommended quote pre-selects postageOption.
   const [shippingQuotes, setShippingQuotes] = useState<ShippingQuoteItem[]>([]);
 
+  const requestGeneration = useRef(0);
+  const refreshGeneration = useRef(0);
+  const contextRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; requestGeneration.current += 1; };
+  }, []);
+
   // --- Hydration ---
   const hydrateCheckout = useCallback(async () => {
-    if (!userId || (!orderId && !item)) return;
+    const generation = ++requestGeneration.current;
+    const isCurrent = () => mountedRef.current && requestGeneration.current === generation;
+    const context = JSON.stringify([userId, orderId, item?.id ?? itemId]);
+    if (contextRef.current !== context) {
+      contextRef.current = context;
+      setBoundOrder(null);
+      setBoundOrderLoadFailed(false);
+      setBoundOrderNotPayable(false);
+      setBackendAddresses([]);
+      setBackendPaymentMethods([]);
+      setShippingQuotes([]);
+      setPostageOption(DEFAULT_POSTAGE_OPTION);
+      setCheckoutCapabilities(null);
+    }
+    if (!userId || (!orderId && !item)) { setIsHydrating(false); return; }
 
     setIsHydrating(true);
     setAddressError(null);
@@ -128,9 +152,11 @@ export function useCheckoutHydration({
       if (orderId) {
         try {
           boundOrderRow = await getOrder(orderId);
+          if (!isCurrent()) return;
           setBoundOrder(boundOrderRow);
           setBoundOrderLoadFailed(false);
         } catch {
+          if (!isCurrent()) return;
           setBoundOrder(null);
           setBoundOrderLoadFailed(true);
           return;
@@ -160,6 +186,8 @@ export function useCheckoutHydration({
         listUserPaymentMethods(userId),
         getUserCountryCapabilities(userId),
       ]);
+
+      if (!isCurrent()) return;
 
       // --- Address result ---
       let addresses: CommerceAddress[] = [];
@@ -254,7 +282,6 @@ export function useCheckoutHydration({
             liveQuote: false,
             tracking: primaryCarrier.tracking,
           };
-          setShippingQuotes([]);
 
           const addrForQuote = preferredAddressId
             ? addresses.find((a) => a.id === preferredAddressId)
@@ -271,52 +298,60 @@ export function useCheckoutHydration({
                 declaredValueGbp,
               });
 
+              if (!isCurrent()) return;
+
               // Keep the full quotes list — each entry is a persisted,
               // order-ready shipping option (quoteId + carrierId).
               const quotes = quoteResponse.quotes ?? [];
               setShippingQuotes(quotes);
 
-              // Preserve the buyer's chosen quote across focus hydrations:
-              // when their quoteId is still in the refreshed list it stays
-              // selected (re-mapped so price/ETA reflect the fresh quote);
-              // only a selection that left the list falls back to the
-              // recommended quote.
+              // Quote IDs rotate on refresh. Retain an unambiguous carrier
+              // choice while adopting the fresh price, ETA and policy snapshot.
               setPostageOption((current) => {
-                const retained = current.quoteId != null
-                  ? quotes.find((q) => q.quoteId === current.quoteId)
-                  : undefined;
-                const selectedQuote = retained ?? quoteResponse.recommendedQuote ?? quotes[0];
+                const selectedQuote = selectRefreshedShippingQuote(current, quotes, quoteResponse.recommendedQuote);
                 return selectedQuote ? toPostageOptionFromQuote(selectedQuote) : fallbackOption;
               });
             } catch {
+              if (!isCurrent()) return;
+              setShippingQuotes([]);
               setPostageOption(fallbackOption);
               setShippingError('A current shipping quote is unavailable. Refresh before paying.');
             }
           } else {
+            setShippingQuotes([]);
             setPostageOption(fallbackOption);
           }
         }
+      } else {
+        setCheckoutCapabilities(null);
+        setShippingQuotes([]);
+        setPostageOption(DEFAULT_POSTAGE_OPTION);
       }
     } catch {
-      // Keep local state if backend is unavailable
+      if (!isCurrent()) return;
+      setShippingQuotes([]);
+      setPostageOption(DEFAULT_POSTAGE_OPTION);
+      setShippingError('Checkout could not be refreshed. Try again before paying.');
     } finally {
-      setIsHydrating(false);
+      if (isCurrent()) setIsHydrating(false);
     }
-  }, [userId, orderId, item, savedAddressId, savedAddressPostcode, saveAddress, clearSavedAddress, savePaymentMethod, clearSavedPaymentMethod, savedPaymentMethodId, setCheckoutCapabilities, setCapabilityError]);
+  }, [userId, orderId, itemId, item, savedAddressId, savedAddressPostcode, saveAddress, clearSavedAddress, savePaymentMethod, clearSavedPaymentMethod, savedPaymentMethodId, setCheckoutCapabilities, setCapabilityError]);
 
   // Single focus-based hydration — no duplicate mount effect
   useFocusEffect(
     useCallback(() => {
       void hydrateCheckout();
+      return () => { requestGeneration.current += 1; };
     }, [hydrateCheckout])
   );
 
   const handleRefreshCheckout = useCallback(async () => {
+    const generation = ++refreshGeneration.current;
     setIsRefreshing(true);
     try {
       await hydrateCheckout();
     } finally {
-      setIsRefreshing(false);
+      if (mountedRef.current && refreshGeneration.current === generation) setIsRefreshing(false);
     }
   }, [hydrateCheckout]);
 

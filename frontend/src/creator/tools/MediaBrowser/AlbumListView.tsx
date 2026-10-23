@@ -11,6 +11,7 @@ import * as MediaLibrary from 'expo-media-library/legacy';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
+import { Motion } from '../../../theme/motionTokens';
 import { StaticStateIcon } from './MediaBrowserStates';
 import type { MediaBrowserStyles } from './mediaBrowserStyles';
 
@@ -56,7 +57,7 @@ function AlbumRow({ album, isActive, onSelect, colors, styles }: AlbumRowProps) 
             source={{ uri: coverUri }}
             style={styles.albumThumbImage}
             contentFit="cover"
-            transition={120}
+            transition={Motion.duration.fast}
             recyclingKey={album.id}
           />
         ) : (

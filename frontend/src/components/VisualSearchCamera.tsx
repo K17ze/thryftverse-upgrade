@@ -484,7 +484,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: SHUTTER_SIZE,
     height: SHUTTER_SIZE,
     borderRadius: SHUTTER_SIZE / 2,
-    borderWidth: 5,
+    borderWidth: Stroke.mediaRing,
     borderColor: colors.scrimTextPrimary,
     alignItems: 'center',
     justifyContent: 'center',

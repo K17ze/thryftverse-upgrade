@@ -8,6 +8,7 @@ import Reanimated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { Radius, Space, Elevation } from '../theme/designTokens';
+import { Motion } from '../theme/motionTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from './AnimatedPressable';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -53,18 +54,18 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
     if (visible) {
       setShouldRender(true);
       setSearchQuery('');
-      translateY.value = reducedMotion ? withTiming(height * 0.4, { duration: 0 }) : height * 0.4;
-      overlayOpacity.value = reducedMotion ? withTiming(1, { duration: 0 }) : withTiming(1, { duration: 240 });
+      translateY.value = reducedMotion ? withTiming(height * 0.4, { duration: Motion.duration.instant }) : height * 0.4;
+      overlayOpacity.value = reducedMotion ? withTiming(1, { duration: Motion.duration.instant }) : withTiming(1, { duration: Motion.transitions.sheet.duration });
     } else if (shouldRender) {
-      translateY.value = reducedMotion ? withTiming(height, { duration: 0 }) : height;
-      overlayOpacity.value = reducedMotion ? withTiming(0, { duration: 0 }) : withTiming(0, { duration: 200 });
+      translateY.value = reducedMotion ? withTiming(height, { duration: Motion.duration.instant }) : height;
+      overlayOpacity.value = reducedMotion ? withTiming(0, { duration: Motion.duration.instant }) : withTiming(0, { duration: Motion.duration.normal });
       setShouldRender(false);
     }
   }, [shouldRender, visible, reducedMotion, height, translateY, overlayOpacity]);
 
   const handleClose = () => {
-    translateY.value = reducedMotion ? withTiming(height, { duration: 0 }) : height;
-    overlayOpacity.value = reducedMotion ? withTiming(0, { duration: 0 }) : withTiming(0, { duration: 200 });
+    translateY.value = reducedMotion ? withTiming(height, { duration: Motion.duration.instant }) : height;
+    overlayOpacity.value = reducedMotion ? withTiming(0, { duration: Motion.duration.instant }) : withTiming(0, { duration: Motion.duration.normal });
     onClose();
   };
 
@@ -86,7 +87,7 @@ export function BottomSheetPicker({ visible, onClose, title, options, selectedVa
       } else if (translateY.value > height * 0.7) {
         runOnJS(handleClose)();
       } else {
-        translateY.value = reducedMotion ? withTiming(height * 0.4, { duration: 0 }) : height * 0.4;
+        translateY.value = reducedMotion ? withTiming(height * 0.4, { duration: Motion.duration.instant }) : height * 0.4;
       }
     });
 

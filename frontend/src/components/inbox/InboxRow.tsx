@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semibold,
   },
   requestRowAccent: {
-    borderLeftWidth: 3,
+    borderLeftWidth: Stroke.emphasis,
     marginHorizontal: Space.md,
     marginVertical: Space.xs,
     borderRadius: RadiusRoleValue.mediaThumbnail,

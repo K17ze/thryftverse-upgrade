@@ -27,7 +27,7 @@ import { Radius, Space, Typography, Stroke, Control, LetterSpacing } from '../th
 import { TypographyV2 } from '../theme/typography.v2';
 import { haptics } from '../utils/haptics';
 import { getCategoryFocalPoint } from '../utils/media';
-import { AppInput } from '../components/ui/AppInput';
+import { CoOwnMarketControls, type CoOwnSortOption } from '../components/coown/CoOwnMarketControls';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import {
   CoOwnCompactPositionCard,
@@ -47,7 +47,8 @@ import { useConnectivity } from '../hooks/useConnectivity';
 import { formatCoOwnIze } from '../utils/currency';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
-type SortOption = 'newest' | 'price' | 'activity' | 'movers';
+type SortOption = CoOwnSortOption;
+const API_SORT = { newest: 'newest', price: 'price_asc', activity: 'volume', movers: 'movers' } as const;
 // Canonical segment union lives in CoOwnSegmentTabs — single source of truth.
 type HubSegment = CoOwnHubSegment;
 
@@ -55,6 +56,7 @@ interface HubAsset {
   id: string;
   listingId: string;
   issuerId: string;
+  issuerUsername?: string;
   title: string;
   image: string;
   category: string;
@@ -98,18 +100,11 @@ type HubRow =
   | { kind: 'instrumentRow'; key: string; assets: HubAsset[] }
   | { kind: 'instrumentsEmpty'; key: 'instruments-empty' };
 
-const SORT_OPTIONS: SortOption[] = ['newest', 'price', 'activity', 'movers'];
 const POSITION_CARD_WIDTH = COOWN_POSITION_CARD_WIDTH;
 const POSITION_CARD_GAP = 12;
 const POSITION_SNAP_INTERVAL = POSITION_CARD_WIDTH + POSITION_CARD_GAP;
 // Catalogue page size for both the first load and each onEndReached page.
 const CATALOGUE_PAGE_SIZE = 60;
-const SORT_LABELS: Record<SortOption, string> = {
-  newest: 'Newest',
-  price: 'Reference price',
-  activity: 'Activity',
-  movers: '24h move',
-};
 const SECTION_TITLES: Record<HubSegment, string> = {
   offerings: 'Offerings',
   trading: 'Trading',
@@ -195,8 +190,6 @@ export default function CoOwnHubScreen() {
   const actingUserId = currentUser?.id;
 
   const [query, setQuery] = React.useState('');
-  const [isSearchExpanded, setIsSearchExpanded] = React.useState(false);
-  const [isSortExpanded, setIsSortExpanded] = React.useState(false);
   const [sortBy, setSortBy] = React.useState<SortOption>('newest');
   const [activeSegment, setActiveSegment] = React.useState<HubSegment>(normalizeInitialSegment(route.params?.initialSegment));
   const [remoteAssets, setRemoteAssets] = React.useState<HubAsset[]>([]);
@@ -224,25 +217,30 @@ export default function CoOwnHubScreen() {
   // identity, re-fire useFocusEffect, and truncate the catalogue back to
   // page 1.
   const queryRef = React.useRef(query);
-  const remoteAssetsLengthRef = React.useRef(remoteAssets.length);
+  const sortRef = React.useRef(sortBy);
+  const segmentRef = React.useRef(activeSegment);
+  segmentRef.current = activeSegment;
+  sortRef.current = sortBy;
   React.useEffect(() => { queryRef.current = query; }, [query]);
-  React.useEffect(() => { remoteAssetsLengthRef.current = remoteAssets.length; }, [remoteAssets.length]);
   // Incremented on every fresh load so a page response that was in flight
   // during a refresh cannot write a stale cursor over the reset state.
   const catalogueEpochRef = React.useRef(0);
-  React.useEffect(() => () => { mountedRef.current = false; }, []);
+  const accountLoadEpochRef = React.useRef(0);
+  React.useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
 
+  const listingsById = React.useMemo(() => new Map(listings.map(listing => [listing.id, listing])), [listings]);
   const mapAssetItem = React.useCallback((item: MarketCoOwnAsset): HubAsset => {
     const linkedListing = item.listingId
-      ? listings.find((listing) => listing.id === item.listingId)
+      ? listingsById.get(item.listingId)
       : undefined;
     return {
       id: item.id,
       listingId: item.listingId,
       issuerId: item.issuerId,
+      issuerUsername: item.issuer?.username,
       title: item.title,
       image: item.imageUrl || linkedListing?.images?.[0] || '',
-      category: linkedListing?.category || linkedListing?.subcategory || 'Luxury asset',
+      category: item.category || linkedListing?.category || linkedListing?.subcategory || 'Luxury asset',
       totalUnits: item.totalUnits,
       availableUnits: item.availableUnits,
       unitPriceGBP: item.unitPriceGbp,
@@ -265,25 +263,25 @@ export default function CoOwnHubScreen() {
       marketStatus: item.marketStatus,
       createdAt: item.createdAt,
     };
-  }, [listings]);
+  }, [listingsById]);
 
-  const loadData = React.useCallback((opts?: { silent?: boolean }) => {
+  const loadData = React.useCallback((opts?: { catalogueOnly?: boolean }) => {
     // Public browsing: always fetch the marketplace catalogue so
     // unauthenticated users can explore offerings and trading activity.
     // Holdings (portfolio) are only fetched when the user is signed in —
     // auth is requested at the point of saving, funding, or trading, not
     // at the point of discovery.
     let cancelled = false;
-    const silent = opts?.silent ?? false;
+    const epoch = ++catalogueEpochRef.current;
+    const accountEpoch = opts?.catalogueOnly ? accountLoadEpochRef.current : ++accountLoadEpochRef.current;
+    nextCursorRef.current = null;
     // U07: Don't flash the loading skeleton when we already have data
     // (e.g., returning from AssetDetail). Only show it on first load.
-    if (!silent || remoteAssetsLengthRef.current === 0) {
-      setIsSyncing(true);
-    }
+    setIsSyncing(true);
     setIsError(false);
-    setHoldingsError(false);
+    if (!opts?.catalogueOnly) setHoldingsError(false);
 
-    const holdingsPromise = actingUserId
+    const holdingsPromise = opts?.catalogueOnly ? Promise.resolve(null) : actingUserId
       ? fetchCoOwnHoldings(actingUserId)
           .then((items) => ({ items, failed: false }))
           .catch(() => ({ items: [], failed: true }))
@@ -291,49 +289,43 @@ export default function CoOwnHubScreen() {
 
     // U03: Fetch watched assets separately so they remain discoverable
     // outside the loaded catalogue pages. Only when authenticated.
-    const watchedPromise = actingUserId
+    const watchedPromise = opts?.catalogueOnly ? Promise.resolve(null) : actingUserId
       ? fetchCoOwnWatchlist(200)
           .then((items) => ({ items, failed: false }))
           .catch(() => ({ items: [] as Awaited<ReturnType<typeof fetchCoOwnWatchlist>>, failed: true }))
       : Promise.resolve({ items: [] as Awaited<ReturnType<typeof fetchCoOwnWatchlist>>, failed: false });
 
-    Promise.all([
-      listCoOwnAssetsPage({ limit: CATALOGUE_PAGE_SIZE, search: queryRef.current.trim() || undefined }),
-      holdingsPromise,
-      watchedPromise,
-    ])
-      .then(([page, holdingResult, watchedResult]) => {
-        if (cancelled) return;
-        // A fresh load replaces the catalogue — reset the page cursor so
-        // infinite scroll resumes from the first page boundary, and bump
-        // the epoch so an in-flight page response is discarded.
-        catalogueEpochRef.current += 1;
-        nextCursorRef.current = page.nextCursor;
-        setLoadMoreError(false);
-        const mapped = page.items.map(mapAssetItem);
+    // Personal data is independent of the catalogue query and its failures.
+    Promise.all([holdingsPromise, watchedPromise]).then(([holdingResult, watchedResult]) => {
+      if (cancelled || !mountedRef.current || accountEpoch !== accountLoadEpochRef.current) return;
+      if (holdingResult) {
         const holdingsMap = new Map<string, { units: number; avgEntry: number; realized: number }>();
         for (const holding of holdingResult.items) {
-          holdingsMap.set(holding.assetId, {
-            units: holding.unitsOwned,
-            avgEntry: holding.avgEntryPriceGbp,
-            realized: holding.realizedPnlGbp,
-          });
+          holdingsMap.set(holding.assetId, { units: holding.unitsOwned,
+            avgEntry: holding.avgEntryPriceGbp, realized: holding.realizedPnlGbp });
         }
-        setRemoteAssets(mapped);
         setHoldings(holdingsMap);
         setHoldingsError(holdingResult.failed);
-        // U03: Watched assets are mapped separately so they're always
-        // available in the watchlist segment, even outside the loaded pages.
-        setWatchedAssets(watchedResult.items.map(mapAssetItem));
+      }
+      if (watchedResult) setWatchedAssets(watchedResult.items.map(mapAssetItem));
+    });
+
+    listCoOwnAssetsPage({ limit: CATALOGUE_PAGE_SIZE, search: queryRef.current.trim() || undefined, sort: API_SORT[sortRef.current],
+      segment: segmentRef.current === 'watchlist' ? undefined : segmentRef.current })
+      .then(page => {
+        if (cancelled || !mountedRef.current || epoch !== catalogueEpochRef.current) return;
+        nextCursorRef.current = page.nextCursor;
+        setLoadMoreError(false);
+        setRemoteAssets(page.items.map(mapAssetItem));
         hasLoadedRef.current = true;
       })
       .catch(() => {
-        if (cancelled) return;
+        if (cancelled || !mountedRef.current || epoch !== catalogueEpochRef.current) return;
         show('Failed to load marketplace', 'error');
         setIsError(true);
       })
       .finally(() => {
-        if (!cancelled) {
+        if (!cancelled && mountedRef.current && epoch === catalogueEpochRef.current) {
           setIsSyncing(false);
           setIsRefreshing(false);
         }
@@ -356,6 +348,8 @@ export default function CoOwnHubScreen() {
       limit: CATALOGUE_PAGE_SIZE,
       cursor,
       search: queryRef.current.trim() || undefined,
+      sort: API_SORT[sortRef.current],
+      segment: segmentRef.current === 'watchlist' ? undefined : segmentRef.current,
     })
       .then((page) => {
         // Discard if the catalogue was refreshed while this page was in
@@ -385,7 +379,7 @@ export default function CoOwnHubScreen() {
   useFocusEffect(
     React.useCallback(() => {
       const isInitial = !hasLoadedRef.current;
-      const cleanup = loadData({ silent: !isInitial });
+      const cleanup = loadData();
       // U07: Restore scroll position after data loads on return from detail.
       if (!isInitial) {
         requestAnimationFrame(() => {
@@ -399,16 +393,31 @@ export default function CoOwnHubScreen() {
     }, [loadData])
   );
 
-  // Search is server-side — debounce keystrokes into a single silent
-  // refetch so typing doesn't fire a catalogue+holdings+watchlist request
-  // per character. The first load still comes from the focus effect.
+  const searchLoaderRef = React.useRef(loadData);
+  searchLoaderRef.current = loadData;
+  const previousCatalogueCriteriaRef = React.useRef({ query, sortBy, activeSegment });
   React.useEffect(() => {
-    if (!hasLoadedRef.current) return;
+    const previous = previousCatalogueCriteriaRef.current;
+    previousCatalogueCriteriaRef.current = { query, sortBy, activeSegment };
+    // Focus owns the initial request. Every subsequent criteria change must
+    // replace it, even while that first response is still pending.
+    if (previous.query === query && previous.sortBy === sortBy && previous.activeSegment === activeSegment) return;
+    // Invalidate the previous query immediately, including its page cursor.
+    catalogueEpochRef.current += 1;
+    nextCursorRef.current = null;
+    // Rows from different criteria cannot represent this result set. Keep
+    // personal holdings/watchlist intact, but retire the previous catalogue.
+    setRemoteAssets([]);
+    setIsError(false);
+    setLoadMoreError(false);
+    setIsSyncing(true);
+    flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
+    let cancelRequest: (() => void) | undefined;
     const timer = setTimeout(() => {
-      loadData({ silent: true });
+      cancelRequest = searchLoaderRef.current({ catalogueOnly: true });
     }, 300);
-    return () => clearTimeout(timer);
-  }, [query, loadData]);
+    return () => { clearTimeout(timer); cancelRequest?.(); };
+  }, [query, sortBy, activeSegment]);
 
   React.useEffect(() => {
     if (route.params?.initialSegment) {
@@ -506,18 +515,6 @@ export default function CoOwnHubScreen() {
     [colors, navigation, yourPositions.length]
   );
 
-  const segmentCounts = React.useMemo<Record<HubSegment, number>>(() => {
-    return {
-      // Assets in initial offering — still accepting funds.
-      offerings: marketAssets.filter(isOfferingAsset).length,
-      // Use the backend's market lifecycle. A closed/paused or merely
-      // allocated asset is not silently promoted to Trading by old activity.
-      trading: marketAssets.filter(isTradingAsset).length,
-      // User's watched assets.
-      watchlist: marketAssets.filter((asset) => coOwnWatchlist.includes(asset.id)).length,
-    };
-  }, [coOwnWatchlist, marketAssets]);
-
   const filteredAssets = React.useMemo(() => {
     const normalized = query.trim().toLowerCase();
     // Segment filter — Offerings, Trading, or Watchlist
@@ -531,6 +528,7 @@ export default function CoOwnHubScreen() {
       ? segmentFiltered.filter((asset) =>
           asset.title.toLowerCase().includes(normalized) ||
           asset.category.toLowerCase().includes(normalized) ||
+          (asset.issuerUsername ?? '').toLowerCase().includes(normalized) ||
           (asset.issuerJurisdiction ?? '').toLowerCase().includes(normalized)
         )
       : segmentFiltered;
@@ -653,9 +651,9 @@ export default function CoOwnHubScreen() {
     // Per doc 42: "Do not always put generic highlights before existing holdings."
     // The segment tabs are no longer a row — CoOwnSegmentTabs is fixed under
     // the header so the market switch is always visible at the top.
-    if (hasPositions) {
+    if (!query.trim() && activeSegment === 'offerings' && hasPositions) {
       rows.push({ kind: 'positions', key: 'positions' });
-    } else {
+    } else if (!query.trim() && activeSegment === 'offerings') {
       rows.push({ kind: 'highlights', key: 'highlights' });
     }
 
@@ -671,7 +669,7 @@ export default function CoOwnHubScreen() {
       });
     }
     return rows;
-  }, [instrumentRows, yourPositions.length]);
+  }, [instrumentRows, yourPositions.length, query, activeSegment]);
 
   const handleHighlightPress = React.useCallback((item: CoOwnMarketHighlight) => {
     navigation.navigate('AssetDetail', { assetId: item.id });
@@ -771,105 +769,12 @@ export default function CoOwnHubScreen() {
     }
 
     if (item.kind === 'instrumentsHeader') {
-      const searchPlaceholder = activeSegment === 'watchlist'
-        ? 'Search watchlist'
-        : activeSegment === 'trading'
-          ? 'Search trading markets'
-          : 'Search offerings';
       return (
-        <View style={styles.instrumentsHeader} accessibilityLabel="Market search and sorting">
+        <View style={styles.instrumentsHeader}>
           <View style={styles.sectionHeader}>
-            <View style={styles.sectionHeadingGroup}>
-              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.2}>{SECTION_TITLES[activeSegment]}</Text>
-            </View>
-            <Text style={[styles.resultCount, { color: colors.textMuted }]} maxFontSizeMultiplier={1.3}>{filteredAssets.length} {filteredAssets.length === 1 ? 'market' : 'markets'}</Text>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>{SECTION_TITLES[activeSegment]}</Text>
+            <Text style={[styles.resultCount, { color: colors.textMuted }]} accessibilityLiveRegion="polite">{filteredAssets.length} {filteredAssets.length === 1 ? 'market' : 'markets'}</Text>
           </View>
-          <View style={styles.marketControls}>
-            {isSearchExpanded ? (
-              <View style={styles.searchField}>
-                <AppInput
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder={searchPlaceholder}
-                  prefix={<Ionicons name="search-outline" size={16} color={colors.textMuted} />}
-                  suffix={
-                    <AnimatedPressable
-                      onPress={() => {
-                        setQuery('');
-                        setIsSearchExpanded(false);
-                        haptics.tap();
-                      }}
-                      style={styles.inputAction}
-                      accessibilityRole="button"
-                      accessibilityLabel="Close market search"
-                    >
-                      <Ionicons name="close" size={18} color={colors.textSecondary} />
-                    </AnimatedPressable>
-                  }
-                  autoFocus
-                  accessibilityLabel={searchPlaceholder}
-                />
-              </View>
-            ) : (
-              <AnimatedPressable
-                onPress={() => {
-                  haptics.tap();
-                  setIsSearchExpanded(true);
-                  setIsSortExpanded(false);
-                }}
-                style={[styles.controlButton, styles.searchControl, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                accessibilityRole="button"
-                accessibilityLabel={searchPlaceholder}
-              >
-                <Ionicons name="search-outline" size={17} color={colors.textSecondary} />
-                <Text style={[styles.controlText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.25}>Search</Text>
-              </AnimatedPressable>
-            )}
-            <AnimatedPressable
-              onPress={() => {
-                haptics.tap();
-                setIsSortExpanded((current) => !current);
-              }}
-              style={[styles.controlButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
-              accessibilityRole="button"
-              accessibilityLabel={`Sort instruments, currently ${SORT_LABELS[sortBy]}`}
-              accessibilityState={{ expanded: isSortExpanded }}
-            >
-              <Ionicons name="swap-vertical-outline" size={18} color={colors.textSecondary} />
-              <Text style={[styles.controlText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.25}>{SORT_LABELS[sortBy]}</Text>
-            </AnimatedPressable>
-          </View>
-          {isSortExpanded ? (
-            <View style={styles.sortOptions}>
-              {SORT_OPTIONS.map((option) => {
-                const selected = sortBy === option;
-                return (
-                  <AnimatedPressable
-                    key={option}
-                    onPress={() => {
-                      setSortBy(option);
-                      setIsSortExpanded(false);
-                      haptics.selection();
-                    }}
-                    style={[
-                      styles.sortOption,
-                      {
-                        backgroundColor: selected ? colors.textPrimary : colors.surfaceAlt,
-                        borderColor: selected ? colors.textPrimary : colors.border,
-                      },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Sort by ${SORT_LABELS[option]}`}
-                    accessibilityState={{ selected }}
-                  >
-                    <Text style={[styles.sortOptionText, { color: selected ? colors.background : colors.textSecondary }]} maxFontSizeMultiplier={1.25}>
-                      {SORT_LABELS[option]}
-                    </Text>
-                  </AnimatedPressable>
-                );
-              })}
-            </View>
-          ) : null}
         </View>
       );
     }
@@ -923,6 +828,7 @@ export default function CoOwnHubScreen() {
     }
 
     if (item.kind === 'instrumentsEmpty') {
+      if (isSyncing) return <View style={styles.listFooter} accessibilityRole="progressbar" accessibilityLabel="Updating markets"><ActivityIndicator color={colors.textSecondary} /></View>;
       // U07: Separate "no results" (search returned empty), "no watched
       // items" (watchlist empty), and "no items in segment" (no search).
       const hasQuery = query.trim().length > 0;
@@ -943,8 +849,8 @@ export default function CoOwnHubScreen() {
         subtitle = 'Use the bookmark control on an instrument to keep it here.';
         graphicVariant = 'box';
       } else if (activeSegment === 'trading') {
-        title = 'No trading markets yet';
-        subtitle = 'Fully allocated assets with live orders will appear here.';
+        title = 'No markets open for trading';
+        subtitle = 'Fully allocated assets appear here while their secondary market is open.';
       } else {
         title = 'No active offerings';
         subtitle = 'New offerings from issuers will appear here. Try the Trading tab for live markets.';
@@ -976,24 +882,28 @@ export default function CoOwnHubScreen() {
     handleHighlightPress,
     highlights,
     holdingsError,
-    isSearchExpanded,
-    isSortExpanded,
+    isSyncing,
     loadData,
     navigation,
     query,
     renderPosition,
-    sortBy,
     toggleCoOwnWatch,
     yourPositions,
   ]);
 
   // Fixed segment selector — always at the top, directly under the header.
   const segmentTabs = (
+    <>
+    <CoOwnMarketControls query={query} onQueryChange={setQuery} sort={sortBy} onSortChange={value => {
+      setSortBy(value);
+      flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }}
+      placeholder={activeSegment === 'watchlist' ? 'Search watchlist' : 'Search Co-Own'} />
     <CoOwnSegmentTabs
       activeSegment={activeSegment}
-      counts={segmentCounts}
-      onSelect={setActiveSegment}
+      onSelect={value => { setActiveSegment(value); flashListRef.current?.scrollToOffset({ offset: 0, animated: false }); }}
     />
+    </>
   );
 
   const listFooter = isLoadingMore ? (
@@ -1043,12 +953,14 @@ export default function CoOwnHubScreen() {
         contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
       >
         {segmentTabs}
-        <CoOwnStateCanvas variant="error" actionLabel="Try again" onAction={() => loadData()} />
+        <CoOwnStateCanvas variant="error" title="Couldn't load markets"
+          subtitle="Your search and sort are saved. Try loading these results again."
+          actionLabel="Try again" onAction={() => loadData({ catalogueOnly: true })} />
       </FlagshipScreen>
     );
   }
 
-  if (remoteAssets.length === 0 && !(activeSegment === 'watchlist' && watchedAssets.length > 0)) {
+  if (activeSegment === 'offerings' && !query.trim() && remoteAssets.length === 0) {
     return (
       <FlagshipScreen
         header={<FlagshipHeader title="Co-Own" onBack={handleBack} rightAction={headerRightAction} />}
@@ -1079,6 +991,17 @@ export default function CoOwnHubScreen() {
     >
       {segmentTabs}
       <CoOwnOfflineBanner isOffline={isOffline} />
+      {isError && !isSyncing && activeSegment !== 'watchlist' && (
+        <View style={styles.refreshFailure}>
+          <Text accessibilityRole="alert" style={[styles.refreshFailureText, { color: colors.textSecondary }]}>
+            Couldn't refresh markets. Showing previous results.
+          </Text>
+          <AnimatedPressable accessibilityRole="button" accessibilityLabel="Retry refreshing markets"
+            onPress={() => loadData({ catalogueOnly: true })} style={styles.refreshRetry}>
+            <Text style={{ color: colors.textPrimary, fontFamily: TypographyV2.bodyStrong.fontFamily }}>Retry</Text>
+          </AnimatedPressable>
+        </View>
+      )}
       <FlashList
         ref={flashListRef}
         data={hubRows}
@@ -1107,6 +1030,9 @@ export default function CoOwnHubScreen() {
 }
 
 const styles = StyleSheet.create({
+  refreshFailure: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 12 },
+  refreshFailureText: { flex: 1, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
+  refreshRetry: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   listContent: {
     paddingBottom: Space.xxl,
   },
@@ -1236,60 +1162,6 @@ const styles = StyleSheet.create({
     fontFamily: TypographyV2.meta.fontFamily,
     fontVariant: ['tabular-nums'],
     paddingBottom: Space.xs,
-  },
-  marketControls: {
-    paddingHorizontal: Space.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Space.sm,
-  },
-  searchField: {
-    flex: 1,
-    minWidth: 0,
-  },
-  inputAction: {
-    width: Control.hit,
-    height: Control.hit,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  controlButton: {
-    minHeight: Control.row,
-    paddingHorizontal: Space.smMd,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.xs + 2,
-  },
-  searchControl: {
-    flex: 1,
-    justifyContent: 'flex-start',
-  },
-  controlText: {
-    fontSize: TypographyV2.body.size,
-    lineHeight: TypographyV2.body.lineHeight,
-    fontFamily: TypographyV2.body.fontFamily,
-  },
-  sortOptions: {
-    paddingHorizontal: Space.md,
-    paddingTop: Space.sm,
-    flexDirection: 'row',
-    gap: Space.sm,
-  },
-  sortOption: {
-    minHeight: Control.row,
-    paddingHorizontal: Space.smMd,
-    borderRadius: Radius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sortOptionText: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
   },
   instrumentRow: {
     paddingHorizontal: Space.md,

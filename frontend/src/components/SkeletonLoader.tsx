@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {  Space, Radius, Stroke } from '../theme/designTokens';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
+import { Motion } from '../theme/motionTokens';
 
 // Multi-layer shimmer: white sweep + subtle brand glow
 const SHIMMER_WAVE_LIGHT = ['rgba(255,255,255,0)', 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0)'];
@@ -54,16 +55,11 @@ export function SkeletonLoader({ width, height, borderRadius = Radius.md, style,
       return;
     }
 
-    // Primary wave sweep
-    // NOTE: 1600ms/1800ms durations are intentional long-loop shimmer cycles.
-    // Motion.duration.crawl (600ms) is too fast for a full sweep across the
-    // skeleton width — it would strobe. These remain as documented exceptions
-    // to the motion token system (AGENTS.md §17: "No local magic values unless
-    // interaction physics require them and are documented").
+    // Primary wave sweep — Motion.transitions.shimmer (600ms) per audit M6 cap.
     translateX.value = withRepeat(
       withSequence(
-        withTiming(500, { duration: 1600, easing: Easing.inOut(Easing.ease) }),
-        withTiming(-400, { duration: 0 })
+        withTiming(500, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.ease) }),
+        withTiming(-400, { duration: Motion.duration.instant })
       ),
       -1,
       false,
@@ -72,8 +68,8 @@ export function SkeletonLoader({ width, height, borderRadius = Radius.md, style,
     // Subtle breathing pulse on the base
     breathe.value = withRepeat(
       withSequence(
-        withTiming(1.02, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0.98, { duration: 1800, easing: Easing.inOut(Easing.sin) })
+        withTiming(1.02, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0.98, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.sin) })
       ),
       -1,
       true,
@@ -82,8 +78,8 @@ export function SkeletonLoader({ width, height, borderRadius = Radius.md, style,
     // Secondary brand-tinted wave uses a slight delay for depth
     brandTranslate.value = withRepeat(
       withSequence(
-        withDelay(200, withTiming(500, { duration: 1600, easing: Easing.inOut(Easing.ease) })),
-        withTiming(-400, { duration: 0 })
+        withDelay(200, withTiming(500, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.ease) })),
+        withTiming(-400, { duration: Motion.duration.instant })
       ),
       -1,
       false,

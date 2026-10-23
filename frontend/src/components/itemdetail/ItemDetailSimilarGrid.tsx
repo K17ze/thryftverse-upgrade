@@ -11,7 +11,7 @@ import {
   type RecommendationSection,
 } from '../../platform/product';
 import { CommerceDetailSection } from '../commerce/detail';
-import { Space, FontFamily, AspectRatio } from '../../theme/designTokens';
+import { Space, FontFamily, AspectRatio, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
@@ -71,7 +71,7 @@ export function ItemDetailSimilarGrid({
               scaleValue={0.98}
               hapticFeedback="light"
               onPress={() => onPressItem(simItem, similarSection.key, simIndex)}
-              hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+              hitSlop={HitSlop.around(32)}
               accessibilityRole="button"
               accessibilityLabel={`View ${simItem.title}${simPriceFormatted ? `, ${simPriceFormatted}` : ''}${simItem.brand ? `, ${simItem.brand}` : ''}`}
             >

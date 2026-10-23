@@ -1,3 +1,4 @@
+import type { SellerPolicySnapshot } from './storefrontApi';
 import { fetchJson } from '../lib/apiClient';
 import type { DispatchExtension, FulfilmentSnapshot } from '../components/orders/orderCapabilities';
 
@@ -122,6 +123,8 @@ export interface PostageBreakdown {
 }
 
 export interface CommerceOrder {
+  /** Frozen quote-time text, absent on older orders. */
+  sellerPolicySnapshot?: SellerPolicySnapshot | null;
   id: string;
   buyerId: string;
   sellerId: string;
@@ -151,6 +154,14 @@ export interface CommerceOrder {
    * orders.verification_requested column.
    */
   verificationRequested?: boolean;
+  /**
+   * Pointer to the item-verification record bound at checkout, and whether
+   * it currently blocks dispatch. `verificationBlocksDispatch` is null when
+   * the order has no record — absence is not a hold.
+   */
+  verificationRecordId?: string | null;
+  verificationPath?: 'remote_check' | 'pre_verified' | null;
+  verificationBlocksDispatch?: boolean | null;
   shippedAt: string | null;
   deliveredAt: string | null;
   /** ISO timestamp the buyer paid; anchors the dispatch SLA clock. */
@@ -229,6 +240,8 @@ export interface CommerceOrder {
 }
 
 export interface ShippingQuoteItem {
+  /** Same snapshot persisted with this quote and carried into its order. */
+  sellerPolicySnapshot?: SellerPolicySnapshot | null;
   quoteId: string | null;
   quoteHash: string | null;
   expiresAt: string | null;
@@ -1051,11 +1064,50 @@ export async function assertHandoff(
   );
 }
 
+/**
+ * A clean confirmation completes the order and releases escrow. When a dispute,
+ * return, verification hold or unavailable ledger blocks release, the order
+ * stays 'delivered' with `escrowHeld: true` and funds move on the settlement sweep.
+ */
+export type DeliverOrderResult =
+  | { ok: true; orderId: string; status: 'completed'; escrowHeld?: undefined }
+  | {
+      ok: true;
+      orderId: string;
+      status: 'delivered';
+      escrowHeld: true;
+      holdReason: 'VERIFICATION_PENDING' | 'OPEN_DISPUTE' | 'LEDGER_UNAVAILABLE';
+      message: string;
+    };
+
 export async function deliverOrder(orderId: string) {
-  return fetchJson<{ ok: true; orderId: string; status: string }>(`/orders/${encodeURIComponent(orderId)}/deliver`, {
+  return fetchJson<DeliverOrderResult>(`/orders/${encodeURIComponent(orderId)}/deliver`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+/**
+ * Seller drop-off code (GET /orders/:orderId/dropoff-code). `codeSource`
+ * separates a code the carrier issued from the platform's own order +
+ * tracking reference, which no carrier scanner is guaranteed to read.
+ */
+export interface OrderDropoffCode {
+  orderId: string;
+  trackingNumber: string;
+  carrierId: string | null;
+  carrierLabel: string | null;
+  codeSource: 'carrier_issued' | 'platform_reference';
+  payload: string;
+  live: boolean;
+  shippingLabelUrl: string | null;
+}
+
+export async function getOrderDropoffCode(orderId: string): Promise<OrderDropoffCode> {
+  const { ok: _ok, ...code } = await fetchJson<{ ok: true } & OrderDropoffCode>(
+    `/orders/${encodeURIComponent(orderId)}/dropoff-code`,
+  );
+  return code;
 }
 
 /* ─── Dispatch extensions ─── */

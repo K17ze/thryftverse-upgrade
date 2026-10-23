@@ -75,8 +75,12 @@ const LOAD_FEE_RATE_ESTIMATE = basisPointsToRatio(LOAD_FEE_BPS_ESTIMATE);
 interface AddMoneySheetProps {
   visible: boolean;
   onDismiss: () => void;
-  /** Current fiat balance (GBP) for the "fiat balance" source. */
-  availableFiatBalance: number;
+  /**
+   * Ledger-backed available GBP for the "fiat balance" source. `null` when
+   * the balance could not be loaded — the source is then disabled and says
+   * so, never presented as a fabricated £0.
+   */
+  availableFiatBalance: number | null;
   /** Wallet operational guard (reconciled & online). */
   isWalletOperational: boolean;
   /** Called after a successful add so the parent can refresh balances. */
@@ -247,6 +251,7 @@ export function AddMoneySheet({
   const canSubmitFiatBalance =
     Number.isFinite(fiatValue) &&
     fiatValue > 0 &&
+    availableFiatBalance !== null &&
     fiatValue <= availableFiatBalance &&
     !isProcessing &&
     isWalletOperational;
@@ -428,9 +433,11 @@ export function AddMoneySheet({
     {
       value: 'fiatBalance',
       label: 'Fiat balance',
-      hint: `Available: ${formatFromFiat(availableFiatBalance, 'GBP', { displayMode: 'fiat' })}`,
+      hint: availableFiatBalance === null
+        ? "Balance couldn't load — pull to refresh the wallet."
+        : `Available: ${formatFromFiat(availableFiatBalance, 'GBP', { displayMode: 'fiat' })}`,
       icon: 'wallet-outline',
-      disabled: availableFiatBalance <= 0 },
+      disabled: availableFiatBalance === null || availableFiatBalance <= 0 },
   ];
 
   return (

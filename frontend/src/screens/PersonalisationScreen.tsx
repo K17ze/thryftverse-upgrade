@@ -220,7 +220,6 @@ export default function PersonalisationScreen() {
           <Pressable
             style={styles.resetBtn}
             onPress={handleReset}
-            hitSlop={{ top: 8, bottom: 8 }}
             accessibilityRole="button"
             accessibilityLabel="Reset preferences to defaults"
           >

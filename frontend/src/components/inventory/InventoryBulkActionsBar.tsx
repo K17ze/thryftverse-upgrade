@@ -4,7 +4,7 @@ import type { ThemeColors } from '../../theme/ThemeContext';
 import type { InventoryScreenStyles } from './inventoryScreenStyles';
 import { AppIcon } from '../../components/common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { Control, HitSlop } from '../../theme/designTokens';
+import { HitSlop } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 export interface InventoryBulkActionsBarProps {
@@ -49,7 +49,7 @@ export function InventoryBulkActionsBar({
           onPress={onSelectAll}
           accessibilityRole="button"
           accessibilityLabel={allSelected ? t('bulk.deselectAll') : t('bulk.selectAll')}
-          hitSlop={HitSlop.around(Control.icon)}
+          hitSlop={HitSlop.around(14)}
           style={styles.bulkSelectAllBtn}
         >
           <AppIcon

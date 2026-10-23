@@ -14,7 +14,7 @@ import {
 import { useSellerTrust } from '../../platform/product';
 import { useRefetchOnFocus } from '../useRefetchOnFocus';
 import { queryKeys } from '../../platform/server/queryKeys';
-import type { ListingApiItem } from '../../services/listingsApi';
+import type { ListingApiItem, UserListingBrowseOptions } from '../../services/listingsApi';
 import type { LookApiItem } from '../../services/looksApi';
 import type { SellerReviewItem, SellerReviewSummary } from '../../services/sellerReviewsApi';
 import type { ShopRailItem } from '../../components/profile/ShopRail';
@@ -30,6 +30,7 @@ export function useUserProfileData(
   targetUserId: string | undefined,
   activeTab: UserProfileTab,
   shopSegment: UserProfileShopSegment,
+  browse: UserListingBrowseOptions = {},
 ) {
   const reportReady = useVisuallyComplete('UserProfile');
 
@@ -43,9 +44,16 @@ export function useUserProfileData(
     Boolean(targetUserId),
   );
 
+  const isBrowsing = Boolean(browse.q?.trim()) || (browse.sort ?? 'newest') !== 'newest';
+  const inventoryFocusKey = useMemo(
+    () => targetUserId ? queryKeys.user.listingsAll(targetUserId) : ['user', 'listings', 'none'],
+    [targetUserId],
+  );
+  useRefetchOnFocus(inventoryFocusKey, Boolean(targetUserId));
+
   const publicProfileQuery = usePublicProfileQuery(targetUserId);
-  const activeListingsQuery = useUserListingsInfinite(targetUserId, 'active');
-  const soldListingsQuery = useUserListingsInfinite(targetUserId, 'sold');
+  const activeListingsQuery = useUserListingsInfinite(targetUserId, 'active', browse);
+  const soldListingsQuery = useUserListingsInfinite(targetUserId, 'sold', browse);
   const looksQuery = useUserLooksInfinite(targetUserId);
   const reviewsQuery = useSellerReviewsInfinite(targetUserId);
 
@@ -106,33 +114,11 @@ export function useUserProfileData(
   const listData = useMemo(() => {
     if (activeTab === 'About') return [];
     if (activeTab === 'Listings') {
-      const query = shopSegment === 'forsale' ? activeListingsQuery : soldListingsQuery;
-      const pages = query.data?.pages ?? [];
+      const pages = (shopSegment === 'forsale' ? activeListingsQuery.data : soldListingsQuery.data)?.pages ?? [];
       const items: ListingApiItem[] = [];
       for (const page of pages) for (const item of page.items) items.push(item);
-      // Server-owned featured listing ranks from the storefront aggregate.
-      // The backend determines which listings are featured and their rank
-      // order via storefront_featured_listings. We apply the server's rank
-      // order to the grid — featured listings appear first in rank order,
-      // non-featured listings follow in their original backend order.
-      // This is NOT client-side featured derivation — it's applying the
-      // server's authoritative ranking.
-      const featuredIds = storefrontSummary?.featuredListingIds;
-      if (featuredIds && featuredIds.length > 0 && shopSegment === 'forsale') {
-        const rankMap = new Map<string, number>();
-        featuredIds.forEach((id, idx) => rankMap.set(id, idx));
-        const featured: ListingApiItem[] = [];
-        const rest: ListingApiItem[] = [];
-        for (const item of items) {
-          if (rankMap.has(item.id)) {
-            featured.push(item);
-          } else {
-            rest.push(item);
-          }
-        }
-        featured.sort((a, b) => (rankMap.get(a.id) ?? 0) - (rankMap.get(b.id) ?? 0));
-        return [...featured, ...rest];
-      }
+      // Featured inventory has its own curated rail. Keep the grid in the
+      // server's complete-catalogue order, including the explicit Newest sort.
       return items;
     }
     if (activeTab === 'Looks') {
@@ -145,14 +131,14 @@ export function useUserProfileData(
     const items: SellerReviewItem[] = [];
     for (const page of pages) for (const item of page.items) items.push(item);
     return items;
-  }, [activeTab, shopSegment, activeListingsQuery.data, soldListingsQuery.data, looksQuery.data, reviewsQuery.data, storefrontSummary]);
+  }, [activeTab, shopSegment, activeListingsQuery.data, soldListingsQuery.data, looksQuery.data, reviewsQuery.data]);
 
   // Curated shop window — featured listings for the ShopRail. Uses the
   // server-owned featuredListingIds from the storefront aggregate to pick
   // the curated selection. ShopRail renders nothing when empty.
   const shopRailItems = useMemo<ShopRailItem[]>(() => {
     const featuredIds = storefrontSummary?.featuredListingIds;
-    if (!featuredIds || featuredIds.length === 0) return [];
+    if (isBrowsing || shopSegment === 'sold' || !featuredIds || featuredIds.length === 0) return [];
     const pages = activeListingsQuery.data?.pages ?? [];
     const allItems: ListingApiItem[] = [];
     for (const page of pages) for (const item of page.items) allItems.push(item);
@@ -171,7 +157,7 @@ export function useUserProfileData(
         isSold: item.status === 'sold',
         isPinned: true,
       }));
-  }, [storefrontSummary, activeListingsQuery.data]);
+  }, [storefrontSummary, activeListingsQuery.data, isBrowsing, shopSegment]);
 
   const activeQuery = activeTab === 'Listings' ? (shopSegment === 'forsale' ? activeListingsQuery : soldListingsQuery) : activeTab === 'Looks' ? looksQuery : activeTab === 'About' ? activeListingsQuery : reviewsQuery;
   const isRefreshing = activeQuery.isRefetching;

@@ -13,7 +13,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { formatCoOwnIze } from '../../utils/currency';
 import { CoOwnNumericText } from '../ui/CoOwnNumericText';
@@ -137,7 +137,7 @@ function InfoRow({
       <Pressable
         onPress={onPress}
         style={styles.infoRow}
-        hitSlop={12}
+        hitSlop={HitSlop.around(11)}
         accessibilityRole="link"
         accessibilityLabel={`${label}: ${value}`}
       >

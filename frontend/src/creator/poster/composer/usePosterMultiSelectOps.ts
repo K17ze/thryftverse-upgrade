@@ -112,6 +112,7 @@ export function usePosterMultiSelectOps({
     handleMultiFront,
     handleMultiBack,
     handleMultiAlign,
+    handleMultiDistribute,
   } = useMultiSelect(
     page,
     selectedLayerIds,
@@ -135,6 +136,7 @@ export function usePosterMultiSelectOps({
     handleMultiFront,
     handleMultiBack,
     handleMultiAlign,
+    handleMultiDistribute,
   };
 }
 

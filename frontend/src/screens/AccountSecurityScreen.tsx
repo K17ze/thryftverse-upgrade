@@ -523,7 +523,7 @@ function capabilityLabel(cap: string): string {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     interventionBanner: {
-      borderLeftWidth: 3,
+      borderLeftWidth: Stroke.emphasis,
       borderRadius: Radius.sm,
       paddingHorizontal: Space.md,
       paddingVertical: Space.md,

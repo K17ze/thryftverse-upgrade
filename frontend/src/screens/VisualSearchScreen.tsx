@@ -5,6 +5,7 @@ import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useAppTheme } from '../theme/ThemeContext';
+import { Motion } from '../theme/motionTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useHaptic } from '../hooks/useHaptic';
@@ -203,7 +204,7 @@ export default function VisualSearchScreen({ navigation, route }: Props) {
       contentStyle={{ paddingHorizontal: 0, paddingTop: 0 }}
     >
       <View style={styles.screenRoot}>
-        <Reanimated.View entering={reducedMotionEnabled ? undefined : FadeIn.duration(300)} style={styles.headerSection}>
+        <Reanimated.View entering={reducedMotionEnabled ? undefined : FadeIn.duration(Motion.duration.slow)} style={styles.headerSection}>
           <VisualSearchQueryHeader
             imageUri={imageUri}
             previewFailed={previewFailed}

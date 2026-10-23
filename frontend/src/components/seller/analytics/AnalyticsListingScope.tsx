@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
-import { Control } from '../../../theme/designTokens';
+import { Control, HitSlop } from '../../../theme/designTokens';
 import { CachedImage } from '../../CachedImage';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
@@ -25,7 +25,7 @@ export function AnalyticsListingScope({ model }: { model: SellerAnalyticsModel }
                   onPress={() => handleListingSelect(null)}
                   accessibilityRole="button"
                   accessibilityLabel="All store overview"
-                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                  hitSlop={HitSlop.around(Control.hit)}
                 >
                     <AppIcon
                       concept="dashboard"

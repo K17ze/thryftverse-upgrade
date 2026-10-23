@@ -7,8 +7,14 @@ import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { Space, Radius } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import type { PayoutRequestPayload } from '../../services/walletApi';
-import { formatFullDate } from '../../utils/dateFormat';
-import { resolvePayoutStatusConfig, type WithdrawalsLoadState } from './withdrawViewModels';
+import { formatFullDate, formatShortDateTime } from '../../utils/dateFormat';
+import { t } from '../../i18n';
+import {
+  buildPayoutTimeline,
+  resolvePayoutStatusConfig,
+  type PayoutTimelineStep,
+  type WithdrawalsLoadState,
+} from './withdrawViewModels';
 
 interface Props {
   withdrawals: PayoutRequestPayload[];
@@ -23,6 +29,7 @@ export function WithdrawHistorySection({ withdrawals, loadState, onRetry }: Prop
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
+  const [expandedId, setExpandedId] = React.useState<string | null>(null);
 
   return (
     <View>
@@ -64,13 +71,18 @@ export function WithdrawHistorySection({ withdrawals, loadState, onRetry }: Prop
               // weeks later, so it carries the year — and it is written in the language the reader
               // chose, not in one country's convention.
               const formattedDate = formatFullDate(item.createdAt);
+              const expanded = expandedId === item.id;
               return (
                 <View
                   key={item.id}
-                  style={[
-                    styles.withdrawalRow,
-                    !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-                  ]}
+                  style={!isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}
+                >
+                <AnimatedPressable
+                  onPress={() => setExpandedId(expanded ? null : item.id)}
+                  style={styles.withdrawalRow}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded }}
+                  accessibilityHint={expanded ? t('withdraw.timeline.hideSteps') : t('withdraw.timeline.showSteps')}
                   accessibilityLabel={`Withdrawal of ${formatFromFiat(item.amountGbp, 'GBP', { displayMode: 'fiat' })}, ${statusConfig.label}, ${formattedDate}`}
                 >
                   <View style={styles.withdrawalLeft}>
@@ -103,6 +115,8 @@ export function WithdrawHistorySection({ withdrawals, loadState, onRetry }: Prop
                       </Text>
                     ) : null}
                   </View>
+                </AnimatedPressable>
+                {expanded && <PayoutTimeline steps={buildPayoutTimeline(item)} colors={colors} styles={styles} />}
                 </View>
               );
             })}
@@ -113,7 +127,105 @@ export function WithdrawHistorySection({ withdrawals, loadState, onRetry }: Prop
   );
 }
 
+/**
+ * Vertical step rail for one withdrawal. Completed steps show the server
+ * time that evidences them; the open step says what it is waiting on
+ * rather than guessing an arrival date.
+ */
+function PayoutTimeline({
+  steps,
+  colors,
+  styles,
+}: {
+  steps: PayoutTimelineStep[];
+  colors: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  return (
+    <View style={styles.timeline} accessibilityRole="list">
+      {steps.map((step, index) => {
+        const isLast = index === steps.length - 1;
+        const dotColor =
+          step.state === 'complete'
+            ? colors.successText
+            : step.state === 'terminal_failure'
+              ? colors.dangerText
+              : step.state === 'current'
+                ? colors.warningText
+                : colors.border;
+        const meta = step.at
+          ? formatShortDateTime(step.at)
+          : step.state === 'current' && step.key === 'arrived'
+            ? t('withdraw.timeline.awaitingBank')
+            : null;
+        return (
+          <View
+            key={step.key}
+            style={styles.timelineStep}
+            accessibilityLabel={[step.label, meta, step.detail].filter(Boolean).join(', ')}
+          >
+            <View style={styles.timelineRail}>
+              <View
+                style={[
+                  styles.timelineDot,
+                  step.state === 'upcoming'
+                    ? { borderWidth: 1, borderColor: dotColor }
+                    : { backgroundColor: dotColor },
+                ]}
+              />
+              {!isLast && <View style={[styles.timelineConnector, { backgroundColor: colors.border }]} />}
+            </View>
+            <View style={styles.timelineBody}>
+              <Text
+                style={[
+                  styles.timelineLabel,
+                  { color: step.state === 'upcoming' ? colors.textMuted : colors.textPrimary },
+                ]}
+              >
+                {step.label}
+              </Text>
+              {meta ? <Text style={[styles.timelineMeta, { color: colors.textMuted }]}>{meta}</Text> : null}
+              {step.detail ? <Text style={[styles.timelineMeta, { color: colors.textSecondary }]}>{step.detail}</Text> : null}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
+  timeline: {
+    paddingBottom: Space.sm,
+    paddingLeft: Space.xxs },
+  timelineStep: {
+    flexDirection: 'row',
+    minHeight: 40 },
+  timelineRail: {
+    width: 16,
+    alignItems: 'center' },
+  timelineDot: {
+    width: 7,
+    height: 7,
+    borderRadius: Radius.full,
+    marginTop: 5 },
+  timelineConnector: {
+    width: StyleSheet.hairlineWidth,
+    flex: 1,
+    marginVertical: 2 },
+  timelineBody: {
+    flex: 1,
+    paddingLeft: Space.xs,
+    paddingBottom: Space.xs },
+  timelineLabel: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing },
+  timelineMeta: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    marginTop: 1 },
   withdrawalsStatusText: {
     fontSize: TypographyV2.meta.size,
     lineHeight: TypographyV2.meta.lineHeight,

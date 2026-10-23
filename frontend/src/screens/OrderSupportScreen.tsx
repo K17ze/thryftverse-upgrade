@@ -138,6 +138,9 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submittedTicketId, setSubmittedTicketId] = useState<string | null>(null);
+  // True when the return request hit 409: a case was already open, so this
+  // submission did NOT start a new one — the confirmation must say so.
+  const [returnAlreadyOpen, setReturnAlreadyOpen] = useState(false);
   const [order, setOrder] = React.useState<CommerceOrder | null>(null);
   // Typed evidence file list — per-file uploading/uploaded/failed state with
   // server file ids (eBay AfterSalesFileListUploader parity, docs 121 D15).
@@ -268,6 +271,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
       // the seller and platform act on — before the support ticket that
       // tracks the conversation. A 409 means a case already exists for this
       // order; that is a valid state, so the ticket still proceeds.
+      let existingReturn = false;
       if (selectedTopic === 'return') {
         try {
           await requestReturn(orderId, {
@@ -279,6 +283,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
           const alreadyOpen =
             returnError instanceof ApiRequestError && returnError.status === 409;
           if (!alreadyOpen) throw returnError;
+          existingReturn = true;
         }
       }
 
@@ -296,6 +301,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
 
       setIsSubmitting(false);
       setIsSubmitted(true);
+      setReturnAlreadyOpen(existingReturn);
       setSubmittedTicketId(ticketId);
       show(t('orderSupport.submittedToast'), 'success');
     } catch (err) {
@@ -539,9 +545,11 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
                       <View style={styles.timelineDot} />
                     </View>
                     <View style={styles.timelineStepContent}>
-                      <Text style={styles.timelineStepLabel}>{t('orderSupport.sellerResponseTitle')}</Text>
+                      <Text style={styles.timelineStepLabel}>
+                        {t(returnAlreadyOpen ? 'orderSupport.existingReturnTitle' : 'orderSupport.sellerResponseTitle')}
+                      </Text>
                       <Caption color={colors.textMuted} style={styles.timelineStepSub}>
-                        {t('orderSupport.sellerResponseBody')}
+                        {t(returnAlreadyOpen ? 'orderSupport.existingReturnBody' : 'orderSupport.sellerResponseBody')}
                       </Caption>
                     </View>
                   </View>
@@ -549,6 +557,14 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
               )}
 
               <View style={styles.timelineActions}>
+                {returnAlreadyOpen ? (
+                  <AppButton
+                    title={t('orderSupport.viewReturn')}
+                    variant="primary"
+                    size="md"
+                    onPress={() => navigation.navigate('OrderDetail', { orderId })}
+                  />
+                ) : null}
                 <AppButton
                   title={t('orderSupport.viewCaseDetails')}
                   variant="secondary"

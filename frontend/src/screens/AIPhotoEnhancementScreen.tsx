@@ -29,7 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NativeStackScreenProps, RootStackParamList } from '../navigation/types';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppButton } from '../components/ui/AppButton';
@@ -526,7 +526,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
               </View>
               <Pressable
                 onPress={handleCancelSubmit}
-                hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
+                hitSlop={HitSlop.around(20)}
                 accessibilityRole="button"
                 accessibilityLabel={t('actions.cancelEnhancement')}
               >
@@ -713,7 +713,7 @@ export default function AIPhotoEnhancementScreen({ navigation, route }: Props) {
               </Text>
               <Pressable
                 onPress={handleToggleCompare}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={HitSlop.around(20)}
                 accessibilityRole="button"
                 accessibilityLabel={isShowingAfter ? t('compareView.showOriginalA11y') : t('compareView.showEnhancedA11y')}
               >

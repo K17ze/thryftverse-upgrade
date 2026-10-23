@@ -9,7 +9,7 @@ import {
   TextInput,
   useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { IconGrammar } from '../../../theme/designTokens';
+import { HitSlop, IconGrammar } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { createStableId } from '../../../utils/createStableId';
@@ -120,7 +120,8 @@ export const QuizPicker = React.memo(function QuizPicker({ onClose, onAddLayer, 
               accessibilityLabel={`Mark option ${i + 1} as correct`}
               accessibilityHint="Sets this as the correct answer"
               accessibilityRole="button"
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              // quizCorrectDot draws a 28pt box; derive the remainder up to 48.
+              hitSlop={HitSlop.around(28)}
             >
               {correctIdx === i && <Ionicons name="checkmark" size={IconGrammar.metadata} color={colors.scrimTextPrimary} aria-hidden={true} />}
             </Pressable>

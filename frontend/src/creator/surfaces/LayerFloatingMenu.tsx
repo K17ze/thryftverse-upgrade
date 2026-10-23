@@ -5,10 +5,10 @@
  * requiring the user to open the Layers sheet.
  *
  * Visual language:
- * - Pill-shaped bar floating above the selected layer
+ * - Compact bar centred on the selected layer and bounded by its workspace
  * - Icon-only actions with 44pt hit targets
  * - Subtle elevation, no decorative chrome
- * - Appears with a fade + slight scale-up spring
+ * - Appears with a restrained fade
  * - Disappears when the layer is deselected or the canvas is tapped
  */
 import React, { useMemo } from 'react';
@@ -16,13 +16,13 @@ import { StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   useAnimatedStyle,
-  withSpring,
   withTiming,
   useSharedValue,
   Easing,
 } from 'react-native-reanimated';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Elevation, Control, HitSlop } from '../../theme/designTokens';
+import { Space, Radius, Elevation, Control } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 export interface LayerFloatingMenuAction {
@@ -31,6 +31,7 @@ export interface LayerFloatingMenuAction {
   label: string;
   onPress: () => void;
   destructive?: boolean;
+  disabled?: boolean;
 }
 
 interface LayerFloatingMenuProps {
@@ -39,55 +40,59 @@ interface LayerFloatingMenuProps {
   /** Position on screen (px) for the menu anchor. */
   x: number;
   y: number;
+  bounds: { width: number; height: number };
 }
 
-export function LayerFloatingMenu({ visible, actions, x, y }: LayerFloatingMenuProps) {
+export function LayerFloatingMenu({ visible, actions, x, y, bounds }: LayerFloatingMenuProps) {
   const { colors } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const opacity = useSharedValue(0);
-  const scale = useSharedValue(0.85);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   React.useEffect(() => {
     if (visible) {
-      opacity.value = reducedMotion ? 1 : withTiming(1, { duration: 150, easing: Easing.out(Easing.cubic) });
-      scale.value = reducedMotion ? 1 : withSpring(1, { damping: 18, stiffness: 220 });
+      opacity.value = reducedMotion ? 1 : withTiming(1, { duration: Motion.duration.deleteDismiss, easing: Easing.out(Easing.cubic) });
     } else {
-      opacity.value = reducedMotion ? 0 : withTiming(0, { duration: 100 });
-      scale.value = reducedMotion ? 0.85 : withSpring(0.85, { damping: 20, stiffness: 250 });
+      opacity.value = reducedMotion ? 0 : withTiming(0, { duration: Motion.duration.fast });
     }
-  }, [visible, reducedMotion, opacity, scale]);
+  }, [visible, reducedMotion, opacity]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
-    transform: [{ scale: scale.value }],
   }));
 
   if (!visible || actions.length === 0) return null;
+  const availableWidth = Math.max(Control.hit + Space.xs * 2, bounds.width - Space.sm * 2);
+  const columns = Math.max(1, Math.floor((availableWidth - Space.xs) / (Control.hit + Space.xs)));
+  const width = Math.min(actions.length, columns) * (Control.hit + Space.xs) + Space.xs;
+  const height = Math.ceil(actions.length / columns) * (Control.hit + Space.xs) + Space.xs;
+  const left = Math.max(Space.sm, Math.min(x - width / 2, bounds.width - width - Space.sm));
+  const top = Math.max(Space.sm, Math.min(y, bounds.height - height - Space.sm));
 
   return (
     <Reanimated.View
       style={[
         styles.container,
         animatedStyle,
-        { left: x, top: y },
+        { left, top, width },
       ]}
       pointerEvents="box-none"
     >
       {actions.map((action) => (
         <Pressable
           key={action.id}
-          style={styles.actionBtn}
+          style={({ pressed }) => [styles.actionBtn, { opacity: action.disabled ? 0.4 : pressed ? 0.65 : 1 }]}
           onPress={action.onPress}
-          hitSlop={HitSlop.around(18)}
+          disabled={action.disabled}
+          accessibilityState={{ disabled: !!action.disabled }}
           accessibilityRole="button"
           accessibilityLabel={action.label}
-          accessibilityHint="Runs this action"
         >
           <Ionicons
             name={action.icon}
-            size={18}
+            size={22}
             color={action.destructive ? colors.dangerText : colors.textPrimary}
+            accessible={false}
           />
         </Pressable>
       ))}
@@ -100,15 +105,15 @@ function createStyles(colors: ThemeColors) {
     container: {
       position: 'absolute',
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       gap: Space.xs,
       paddingHorizontal: Space.xs,
       paddingVertical: Space.xs,
       backgroundColor: colors.surfaceElevated,
-      borderRadius: Radius.full,
+      borderRadius: Radius.lg,
       ...Elevation.floating,
       shadowColor: colors.shadow,
-      transform: [{ translateX: -50 }],
     },
     actionBtn: {
       width: Control.hit,

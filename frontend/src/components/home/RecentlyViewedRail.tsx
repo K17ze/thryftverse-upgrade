@@ -37,7 +37,6 @@ export function RecentlyViewedRail({ entries, onClear }: { entries: RecentListin
             haptic.light();
             onClear();
           }}
-          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Clear recently viewed"
         >

@@ -106,6 +106,7 @@ export function useBrowseBackendListings({
       browseFilters.condition !== 'Any' ||
       browseFilters.priceMin != null ||
       browseFilters.priceMax != null ||
+      browseFilters.openToOffers ||
       browseFilters.sort !== 'Recommended' ||
       (categoryId && categoryId !== 'search' && categoryId !== 'all');
 
@@ -135,6 +136,7 @@ export function useBrowseBackendListings({
       condition: browseFilters.condition !== 'Any' ? browseFilters.condition : undefined,
       minPrice: browseFilters.priceMin ?? undefined,
       maxPrice: browseFilters.priceMax ?? undefined,
+      acceptsOffers: browseFilters.openToOffers || undefined,
       sort: SORT_MAP[browseFilters.sort] || 'newest' };
     requestParamsRef.current = requestParams;
 

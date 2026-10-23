@@ -46,7 +46,7 @@ export function GroupDescriptionBar({
       {onDismiss ? (
         <Pressable
           onPress={onDismiss}
-          hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
+          hitSlop={HitSlop.around(16)}
           accessibilityRole="button"
           accessibilityLabel="Dismiss group description"
         >

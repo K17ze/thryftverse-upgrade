@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, FontFamily, Radius, Space, Stroke } from '../../theme/designTokens';
@@ -172,7 +173,7 @@ export function CoOwnPositionCard({
           <View style={styles.mediaRow}>
             <View style={styles.imageWrap}>
               {imageUri ? (
-                <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={250} />
+                <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
               ) : (
                 <View style={[styles.image, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
                   <Ionicons name="image-outline" size={24} color={colors.textMuted} />

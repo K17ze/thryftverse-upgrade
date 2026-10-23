@@ -13,6 +13,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { ResizeMode, Video } from '../../components/compat/Video';
+import { Motion } from '../../theme/motionTokens';
 
 // ── Camera → Editor continuity transition ────────────────────────────────
 // Per .devin/surfaces/creator-poster.md (Creator-media outcomes): the captured/
@@ -37,7 +38,7 @@ import { ResizeMode, Video } from '../../components/compat/Video';
 // The destination layer receives pointer events during the transition so the
 // user cannot interact with the fading-out layer.
 
-const TRANSITION_MS = 240;
+const TRANSITION_MS = Motion.transitions.mediaLoad.duration;
 const PIN_HOLD_MS = Math.round(TRANSITION_MS * 0.6);
 const PIN_FADE_MS = TRANSITION_MS - PIN_HOLD_MS;
 

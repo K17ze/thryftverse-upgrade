@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ProductAnalytics } from '../../platform/product';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ProductAnalytics, mediaFromListing } from '../../platform/product';
 import type { Listing } from '../../services/listingsApi';
 
 export interface ItemDetailMediaContext {
   /** The resolved listing (used for mediaZoom analytics). */
   listing: Listing | null;
+  /** Route identity prevents stale query data from selecting another listing. */
+  listingId?: string;
+  /** Only accepted when it identifies media belonging to the resolved listing. */
+  initialMediaUri?: string;
 }
 
 export interface ItemDetailMediaResult {
@@ -20,42 +24,54 @@ export interface ItemDetailMediaResult {
   closeViewer: () => void;
 }
 
-/**
- * Owns the media-stage state for the item detail screen: the active image
- * index and the full-screen viewer visibility. This is the discrete integer
- * state the stage and the thumbnail rail report. There is no second, animated
- * copy of it: the page indicator the detail screen shows is the thumbnail rail
- * inside the stage, so the spring-driven float the removed dot component used
- * to be fed has been deleted rather than kept running for a consumer that no
- * longer exists.
- */
+/** Selection follows media identity, including when a refresh reorders photos. */
 export function useItemDetailMedia(
   ctx: ItemDetailMediaContext,
 ): ItemDetailMediaResult {
-  const { listing: item } = ctx;
-  const [activeIndex, setActiveIndexState] = useState(0);
-  const [isViewerVisible, setIsViewerVisible] = useState(false);
+  const { listing, listingId, initialMediaUri } = ctx;
+  const item = listing && (!listingId || listing.id === listingId) ? listing : null;
+  const media = useMemo(() => item ? mediaFromListing(item) : [], [item]);
+  const key = JSON.stringify([listingId ?? item?.id, initialMediaUri]);
+  const [selection, setSelection] = useState<{
+    key: string;
+    uri: string | undefined;
+    viewer: boolean;
+  } | null>(null);
+  const current = selection?.key === key ? selection : null;
+  const entryUri = item?.media?.find((record) =>
+    record.uri === initialMediaUri || record.url === initialMediaUri
+  )?.uri ?? initialMediaUri;
+  const requestedUri = current ? current.uri : entryUri;
+  const activeIndex = Math.max(0, media.findIndex((photo) => photo.uri === requestedUri));
+  const activeUri = media[activeIndex]?.uri;
+  const isViewerVisible = !!current?.viewer && media.length > 0;
 
-  // New listing → back to the cover. Without the reset, navigating
-  // PDP → PDP (or a param swap) left the stage on image N of the
-  // previous item — and, for shorter carousels, an out-of-range index.
-  const itemId = item?.id;
+  // Removed media falls back to the cover once; it must not reselect itself
+  // if a later refresh happens to include that old URI again.
   useEffect(() => {
-    setActiveIndexState(0);
-  }, [itemId]);
+    if (item && current && current.uri !== activeUri) {
+      setSelection({ key, uri: activeUri, viewer: current.viewer && !!activeUri });
+    }
+  }, [item, current, key, activeUri]);
 
   const setActiveIndex = useCallback((index: number) => {
-    setActiveIndexState(index);
-  }, []);
+    if (!Number.isFinite(index) || media.length === 0) return;
+    const boundedIndex = Math.max(0, Math.min(media.length - 1, Math.trunc(index)));
+    setSelection((previous) => ({
+      key, uri: media[boundedIndex].uri,
+      viewer: previous?.key === key && previous.viewer,
+    }));
+  }, [key, media]);
 
   const openViewer = useCallback((index: number) => {
-    setActiveIndexState(index);
-    setIsViewerVisible(true);
-    if (item) ProductAnalytics.mediaZoom(item.id);
-  }, [item]);
+    if (!item || !Number.isFinite(index) || media.length === 0) return;
+    const boundedIndex = Math.max(0, Math.min(media.length - 1, Math.trunc(index)));
+    setSelection({ key, uri: media[boundedIndex].uri, viewer: true });
+    ProductAnalytics.mediaZoom(item.id);
+  }, [item, key, media]);
 
   const closeViewer = useCallback(() => {
-    setIsViewerVisible(false);
+    setSelection((previous) => previous ? { ...previous, viewer: false } : previous);
   }, []);
 
   return {

@@ -189,7 +189,7 @@ export default function ConnectionListScreen() {
               onPress={() => setSearchQuery('')}
               accessibilityRole="button"
               accessibilityLabel="Clear search"
-              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
+              hitSlop={HitSlop.around(16)}
             >
               <Ionicons name="close-circle" size={16} color={colors.textMuted} />
             </Pressable>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -55,7 +56,7 @@ export function CoOwnFeaturedAsset({
     >
         <View style={styles.imageWrap}>
           {imageUri ? (
-            <CachedImage uri={imageUri} style={[styles.image, { height: heroHeight }]} contentFit="cover" transition={300} />
+            <CachedImage uri={imageUri} style={[styles.image, { height: heroHeight }]} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.image, styles.imageFallback, { height: heroHeight, backgroundColor: colors.surfaceAlt }]}>
               <Ionicons name="image-outline" size={40} color={colors.textMuted} />

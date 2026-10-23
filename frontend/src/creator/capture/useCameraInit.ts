@@ -9,6 +9,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import {
   useSharedValue,
   useAnimatedStyle,
@@ -81,7 +82,7 @@ export function useCameraInit({
     const t = setTimeout(() => setShowInitLabel(true), 800);
     if (!reducedMotion) {
       spinnerRotation.value = withRepeat(
-        withTiming(360, { duration: 1200, easing: Easing.linear }),
+        withTiming(360, { duration: Motion.duration.crawl, easing: Easing.linear }),
         -1,
         false,
       );

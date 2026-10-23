@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke} from '../../theme/designTokens';
@@ -138,7 +139,7 @@ export function CoOwnTradeReceipt({
       <View style={[styles.productCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={styles.imageWrap}>
           {imageUri ? (
-            <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={250} />
+            <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.image, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
               <Ionicons name="image-outline" size={20} color={colors.textMuted} />

@@ -27,6 +27,7 @@ import {
   useWindowDimensions,
   ViewStyle,
   TextStyle } from 'react-native';
+import { Motion } from '../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, {
   SlideInDown,
@@ -280,7 +281,7 @@ export function CommandPalette() {
       <Pressable style={styles.backdrop} onPress={handleClose} accessibilityRole="button" accessibilityLabel="Close">
         <Reanimated.View
           entering={reducedMotion ? undefined : SlideInDown.springify().damping(18).stiffness(260)}
-          exiting={reducedMotion ? undefined : SlideOutUp.duration(180)}
+          exiting={reducedMotion ? undefined : SlideOutUp.duration(Motion.duration.normal)}
           style={styles.cardWrapper}
         >
           <Pressable

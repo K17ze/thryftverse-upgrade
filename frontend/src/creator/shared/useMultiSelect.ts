@@ -263,6 +263,26 @@ export function useMultiSelect(
     [page, selectedLayerIds, commitMultiLayerTransform, haptic],
   );
 
+  // ── Distribute selected layers ─────────────────────────────────────
+  // Equal gaps between neighbouring edges along one axis; the two outermost
+  // layers stay put. Needs 3+ layers — with two there is nothing to even out.
+  const handleMultiDistribute = useCallback(
+    (axis: DistributionAxis) => {
+      const layers = page?.layers ?? [];
+      const selected = selectedLayerIds
+        .map((id) => layers.find((l) => l.id === id))
+        .filter((l): l is CreatorLayer => !!l);
+      const updates = computeDistribution(selected, axis);
+      if (updates.length === 0) return;
+      commitMultiLayerTransform(
+        updates.map(({ id, x, y }) => ({ id, updates: { x, y, manuallyPositioned: true } })),
+        axis === 'horizontal' ? 'Distribute horizontally' : 'Distribute vertically',
+      );
+      haptic.light();
+    },
+    [page, selectedLayerIds, commitMultiLayerTransform, haptic],
+  );
+
   return {
     handleMultiDragStart,
     handleMultiDragCommit,
@@ -270,5 +290,49 @@ export function useMultiSelect(
     handleMultiFront,
     handleMultiBack,
     handleMultiAlign,
+    handleMultiDistribute,
   };
+}
+
+export type DistributionAxis = 'horizontal' | 'vertical';
+
+/**
+ * Positions that space `layers` with equal edge-to-edge gaps along `axis`,
+ * ordered by their current centres. The first and last layer keep their
+ * place; only layers that actually move are returned. When the layers
+ * already overlap more than the span allows, the gap is negative and the
+ * overlap is shared evenly — the same rule desktop editors use.
+ */
+export function computeDistribution(
+  layers: CreatorLayer[],
+  axis: DistributionAxis,
+): Array<{ id: string; x: number; y: number }> {
+  if (layers.length < 3) return [];
+  const horizontal = axis === 'horizontal';
+  const items = layers
+    .map((l) => ({
+      layer: l,
+      centre: horizontal ? l.x : l.y,
+      half: ((horizontal ? l.width : l.height) * l.scale) / 2,
+    }))
+    .sort((a, b) => a.centre - b.centre);
+  const first = items[0];
+  const last = items[items.length - 1];
+  const spanStart = first.centre - first.half;
+  const spanEnd = last.centre + last.half;
+  const occupied = items.reduce((sum, item) => sum + item.half * 2, 0);
+  const gap = (spanEnd - spanStart - occupied) / (items.length - 1);
+  const moved: Array<{ id: string; x: number; y: number }> = [];
+  let cursor = spanStart;
+  for (const item of items) {
+    const centre = cursor + item.half;
+    cursor = centre + item.half + gap;
+    if (Math.abs(centre - item.centre) < 1e-6) continue;
+    moved.push({
+      id: item.layer.id,
+      x: horizontal ? centre : item.layer.x,
+      y: horizontal ? item.layer.y : centre,
+    });
+  }
+  return moved;
 }

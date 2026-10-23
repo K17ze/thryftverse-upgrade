@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -22,7 +23,7 @@ interface TypingIndicatorProps {
 
 const DOT_COUNT = 3;
 const DOT_SPACING = 4;
-const CYCLE_DURATION = 600;
+const CYCLE_DURATION = Motion.duration.crawl;
 const OPACITY_MIN = 0.3;
 const OPACITY_MAX = 1;
 const SCALE_MIN = 0.8;

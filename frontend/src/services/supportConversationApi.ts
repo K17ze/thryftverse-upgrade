@@ -81,6 +81,12 @@ interface AppealSupportCaseResponse {
   event: SupportCaseEvent;
 }
 
+interface AcceptCaseResolutionResponse {
+  ok: true;
+  caseId: string;
+  status: string;
+}
+
 interface GetSupportActionResponse {
   ok: true;
   action: SupportActionProposal;
@@ -329,6 +335,25 @@ export async function appealSupportCase(
     }
   );
   return res.event;
+}
+
+/**
+ * POST /support/cases/:id/accept-resolution — owner-scoped; valid only
+ * while operationalState === 'resolved'. Responds { ok, caseId,
+ * status: 'closed' }; a 409 CASE_CLOSED means the case already closed
+ * (converge locally), CASE_NOT_RESOLVED means the decision is no longer
+ * open to acceptance — refetch rather than write a fake closed state.
+ */
+export async function acceptCaseResolution(
+  caseId: string
+): Promise<{ caseId: string; status: string }> {
+  const res = await fetchJson<AcceptCaseResolutionResponse>(
+    `/support/cases/${encodeURIComponent(caseId)}/accept-resolution`,
+    {
+      method: 'POST',
+    }
+  );
+  return { caseId: res.caseId, status: res.status };
 }
 
 // ============================================================================

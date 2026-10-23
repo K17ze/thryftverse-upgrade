@@ -8,6 +8,7 @@ import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { Motion } from '../../theme/motionTokens';
 import { Control, FontFamily, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
@@ -54,7 +55,7 @@ export function StorefrontAboutTab({
   return (
     <Reanimated.View
       key="about"
-      entering={reducedMotion ? undefined : FadeIn.duration(200)}
+      entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
       style={{ backgroundColor: colors.background, paddingBottom: 100, paddingTop: Space.md }}
     >
       {/* ── CO-OWN PORTFOLIO PREVIEW — recessed into About tab ── */}

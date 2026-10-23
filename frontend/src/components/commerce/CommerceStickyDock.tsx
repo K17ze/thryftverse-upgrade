@@ -6,6 +6,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Elevation, DockConstants } from '../../theme/designTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { SlideInDown } from 'react-native-reanimated';
+import { Motion } from '../../theme/motionTokens';
 
 export interface CommerceStickyDockProps {
   children: React.ReactNode;
@@ -44,7 +45,7 @@ export function CommerceStickyDock({
   if (animated && !reducedMotion) {
     return (
       <Reanimated.View
-        entering={SlideInDown.duration(280)}
+        entering={SlideInDown.duration(Motion.transitions.sheet.duration)}
         style={styles.wrapper}
       >
         {content}

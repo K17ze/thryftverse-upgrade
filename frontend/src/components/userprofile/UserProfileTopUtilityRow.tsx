@@ -11,7 +11,7 @@ import Reanimated, {
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { Space, Control, HitSlop } from '../../theme/designTokens';
+import { Space, Control } from '../../theme/designTokens';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { COVER_HEIGHT } from '../../hooks/userprofile';
@@ -70,7 +70,6 @@ export function UserProfileTopUtilityRow({
           accessibilityLabel={t('states.goBackA11y')}
           accessibilityRole="button"
           accessibilityHint={t('states.backHint')}
-          hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 4, right: 4 }}
         >
           <Ionicons name="arrow-back" size={18} color={SCRIM_PRIMARY} />
         </AnimatedPressable>
@@ -81,7 +80,6 @@ export function UserProfileTopUtilityRow({
             onPress={onShare}
             accessibilityLabel={t('states.shareProfileA11y')}
             accessibilityRole="button"
-            hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 4, right: 4 }}
           >
             <Ionicons name="share-outline" size={18} color={SCRIM_PRIMARY} />
           </AnimatedPressable>
@@ -91,7 +89,6 @@ export function UserProfileTopUtilityRow({
             onPress={onMore}
             accessibilityLabel={t('hero.moreOptionsA11y')}
             accessibilityRole="button"
-            hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 4, right: 4 }}
           >
             <Ionicons name="ellipsis-horizontal" size={18} color={SCRIM_PRIMARY} />
           </AnimatedPressable>

@@ -22,6 +22,8 @@ import { getLayerDisplayName } from './layersSheetShared';
 
 interface LayerOverflowActionSheetProps {
   layer: CreatorLayer | null;
+  canBringToFront: boolean;
+  canSendToBack: boolean;
   colors: ThemeColors;
   reduceMotion: boolean;
   onClose: () => void;
@@ -30,6 +32,8 @@ interface LayerOverflowActionSheetProps {
 
 export function LayerOverflowActionSheet({
   layer,
+  canBringToFront,
+  canSendToBack,
   colors,
   reduceMotion,
   onClose,
@@ -67,9 +71,9 @@ export function LayerOverflowActionSheet({
 
   if (!layer && !mounted.current) return null;
 
-  const options: { key: OverflowAction; label: string; icon: React.ComponentProps<typeof Ionicons>['name']; danger?: boolean }[] = [
-    { key: 'front', label: 'Bring to front', icon: 'arrow-up-circle-outline' },
-    { key: 'back', label: 'Send to back', icon: 'arrow-down-circle-outline' },
+  const options: { key: OverflowAction; label: string; icon: React.ComponentProps<typeof Ionicons>['name']; danger?: boolean; disabled?: boolean }[] = [
+    { key: 'front', label: 'Bring to front', icon: 'arrow-up-outline', disabled: !canBringToFront },
+    { key: 'back', label: 'Send to back', icon: 'arrow-down-outline', disabled: !canSendToBack },
     { key: 'duplicate', label: 'Duplicate', icon: 'copy-outline' },
     { key: 'delete', label: 'Delete', icon: 'trash-outline', danger: true },
   ];
@@ -98,6 +102,8 @@ export function LayerOverflowActionSheet({
         {options.map((opt) => (
           <Pressable
             key={opt.key}
+            disabled={opt.disabled}
+            accessibilityState={{ disabled: !!opt.disabled }}
             onPress={() => onAction(opt.key)}
             style={({ pressed }) => [
               overflowStyles.optionRow,
@@ -108,8 +114,8 @@ export function LayerOverflowActionSheet({
             accessibilityHint={opt.danger ? `Deletes the layer` : `Performs ${opt.label.toLowerCase()} on the layer`}
             accessibilityRole="button"
           >
-            <Ionicons name={opt.icon} size={IconGrammar.standard} color={opt.danger ? colors.dangerText : colors.textPrimary} />
-            <Text style={[overflowStyles.optionText, { color: opt.danger ? colors.dangerText : colors.textPrimary }]}>
+            <Ionicons name={opt.icon} size={IconGrammar.standard} color={opt.disabled ? colors.textMuted : opt.danger ? colors.dangerText : colors.textPrimary} />
+            <Text style={[overflowStyles.optionText, { color: opt.disabled ? colors.textMuted : opt.danger ? colors.dangerText : colors.textPrimary }]}>
               {opt.label}
             </Text>
           </Pressable>

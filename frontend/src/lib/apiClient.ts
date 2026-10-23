@@ -658,6 +658,19 @@ function extractStructuredDetails(details: unknown): ParsedApiError['structuredD
   return Object.keys(result).length > 0 ? result : null;
 }
 
+/**
+ * Server codes whose own `error` text is written for logs, not people.
+ * The copy here is what the user can act on; the raw payload stays on
+ * `details` for anything that needs the machine fields.
+ */
+const USER_FACING_ERROR_COPY: Record<string, string> = {
+  // The media gate rejected the publish because the verified cover asset
+  // has not reached `published` yet — retrying later is the recovery.
+  MEDIA_NOT_PUBLISHED: 'Your photos are still being processed. Try again in a moment.',
+  MEDIA_FINALIZATION_REQUIRED: 'A photo still needs to finish uploading. Try again in a moment.',
+  RISK_PUBLISH_DENIED: 'This listing can\u2019t be published as it is. Review it and try again.',
+};
+
 export function parseApiError(error: unknown, fallback = 'Request failed'): ParsedApiError {
   if (error instanceof ApiRequestError) {
     const details = error.details;
@@ -669,9 +682,16 @@ export function parseApiError(error: unknown, fallback = 'Request failed'): Pars
           ? details.message
           : null;
       const codeFromPayload = typeof details.code === 'string' ? details.code : null;
+      // A mapped code wins over the payload text: several gates phrase
+      // their rejection for operators ("Cover media is still being
+      // processed or moderated") rather than for the person waiting.
+      const message = (codeFromPayload && USER_FACING_ERROR_COPY[codeFromPayload])
+        || messageFromPayload
+        || error.message
+        || fallback;
 
       return {
-        message: messageFromPayload ?? error.message ?? fallback,
+        message,
         code: codeFromPayload,
         status: error.status,
         isNetworkError: error.status === undefined,
@@ -969,9 +989,14 @@ export async function fetchJson<T>(
   // enter the generic FIFO offline queue — a blind replay would
   // double-publish, resurrect a superseded schedule, or silently commit a
   // bid the user already dismissed after the UI resolved the attempt.
+  // Timed-auction bids, pre-bids and Buy Now are keyed the same way and
+  // reconciled by BidSheet / PreBidSheet / BuyNowSheet via lookup-by-key;
+  // a queued replay could commit a bid minutes later at a price the user
+  // never re-confirmed, after the sheet already resolved the attempt.
   const isOrchestratedMutation =
     /\/creator\/documents\/[^/]+\/(publications|schedule)\/?$/.test(path)
-    || /\/streaming\/sessions\/[^/]+\/bids\/?$/.test(path);
+    || /\/streaming\/sessions\/[^/]+\/bids\/?$/.test(path)
+    || /\/auctions\/[^/]+\/(bids|prebids|buy-now)\/?$/.test(path);
 
   if (isWriteMethod) {
     const networkState = await Network.getNetworkStateAsync();
@@ -980,7 +1005,7 @@ export async function fetchJson<T>(
         // Offline before send — the outcome is unknown (the request may
         // reconcile via its idempotency key), NOT queued-for-replay.
         throw new ApiRequestError(
-          'You are offline. The publication was not sent — check the result when you reconnect.',
+          'You are offline. This was not sent — check the result when you reconnect.',
           undefined,
           { code: 'OFFLINE_UNREACHABLE', status: 'unknown' }
         );

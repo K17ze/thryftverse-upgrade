@@ -13,6 +13,7 @@ import { GalleriaHeroEditorialCard } from './GalleriaHeroEditorialCard';
 import { GalleriaFeaturedCollectionCard } from './GalleriaFeaturedCollectionCard';
 import { GalleriaCollectionRailCard } from './GalleriaCollectionRailCard';
 import { GalleriaSectionHeader } from './GalleriaSectionHeader';
+import { Motion } from '../../theme/motionTokens';
 import {
   GalleriaHeroSkeleton,
   GalleriaCollectionRailSkeleton,
@@ -71,7 +72,7 @@ export function GalleriaListHeader({
       {loading ? (
         <GalleriaCollectionRailSkeleton />
       ) : collections.length > 0 ? (
-        <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(250)} style={styles.sectionWrap}>
+        <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.listItem.duration)} style={styles.sectionWrap}>
           <Text style={styles.sectionEyebrow}>{t('collections.eyebrow')}</Text>
           {featuredCollection && (
             <GalleriaFeaturedCollectionCard

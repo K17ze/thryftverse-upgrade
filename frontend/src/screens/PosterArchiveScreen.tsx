@@ -240,7 +240,7 @@ export default function PosterArchiveScreen({ navigation }: Props) {
             scaleValue={0.97}
             hapticFeedback="medium"
             activeOpacity={0.7}
-            hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+            hitSlop={HitSlop.around(28)}
             accessibilityLabel={t('archive.deleteLabel')}
             accessibilityRole="button"
             accessibilityHint={t('archive.deleteHint')}

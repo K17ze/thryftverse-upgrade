@@ -337,7 +337,7 @@ export default function CollectionDetailScreen() {
                   style={styles.actionBtnOverlay}
                   onPress={handleShare}
                   activeOpacity={0.85}
-                  hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 8, right: 8 }}
+                  hitSlop={HitSlop.around(Space.xl + 4)}
                   accessibilityLabel="Share collection"
                   accessibilityRole="button"
                 >
@@ -348,7 +348,7 @@ export default function CollectionDetailScreen() {
                   style={styles.actionBtnOverlay}
                   onPress={() => { haptic.light(); navigation.navigate('EditCollection', { collectionId }); }}
                   activeOpacity={0.85}
-                  hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 8, right: 8 }}
+                  hitSlop={HitSlop.around(Space.xl + 4)}
                   accessibilityLabel="Edit collection"
                   accessibilityRole="button"
                 >
@@ -391,7 +391,7 @@ export default function CollectionDetailScreen() {
                 style={styles.actionBtnTransparent}
                 onPress={handleShare}
                 activeOpacity={0.85}
-                hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 10, right: 10 }}
+                hitSlop={HitSlop.around(Space.xl + Space.xs + 4)}
                 accessibilityLabel="Share collection"
                 accessibilityRole="button"
               >
@@ -402,7 +402,7 @@ export default function CollectionDetailScreen() {
                 style={styles.actionBtnTransparent}
                 onPress={() => { haptic.light(); navigation.navigate('EditCollection', { collectionId }); }}
                 activeOpacity={0.85}
-                hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 10, right: 10 }}
+                hitSlop={HitSlop.around(Space.xl + Space.xs + 4)}
                 accessibilityLabel="Edit collection"
                 accessibilityRole="button"
               >

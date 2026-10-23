@@ -62,6 +62,10 @@ namespace margelo::nitro::videoexport {
       jni::local_ref<jni::JString> backgroundColor = this->getFieldValue(fieldBackgroundColor);
       static const auto fieldAlignment = clazz->getField<JVideoTextAlignment>("alignment");
       jni::local_ref<JVideoTextAlignment> alignment = this->getFieldValue(fieldAlignment);
+      static const auto fieldStartMs = clazz->getField<jni::JDouble>("startMs");
+      jni::local_ref<jni::JDouble> startMs = this->getFieldValue(fieldStartMs);
+      static const auto fieldEndMs = clazz->getField<jni::JDouble>("endMs");
+      jni::local_ref<jni::JDouble> endMs = this->getFieldValue(fieldEndMs);
       return VideoTextOverlay(
         id->toStdString(),
         kind->toCpp(),
@@ -75,7 +79,9 @@ namespace margelo::nitro::videoexport {
         fontSize,
         textColor->toStdString(),
         backgroundColor != nullptr ? std::make_optional(backgroundColor->toStdString()) : std::nullopt,
-        alignment != nullptr ? std::make_optional(alignment->toCpp()) : std::nullopt
+        alignment != nullptr ? std::make_optional(alignment->toCpp()) : std::nullopt,
+        startMs != nullptr ? std::make_optional(startMs->value()) : std::nullopt,
+        endMs != nullptr ? std::make_optional(endMs->value()) : std::nullopt
       );
     }
 
@@ -85,7 +91,7 @@ namespace margelo::nitro::videoexport {
      */
     [[maybe_unused]]
     static jni::local_ref<JVideoTextOverlay::javaobject> fromCpp(const VideoTextOverlay& value) {
-      using JSignature = JVideoTextOverlay(jni::alias_ref<jni::JString>, jni::alias_ref<JVideoOverlayKind>, double, double, double, double, double, double, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<JVideoTextAlignment>);
+      using JSignature = JVideoTextOverlay(jni::alias_ref<jni::JString>, jni::alias_ref<JVideoOverlayKind>, double, double, double, double, double, double, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<JVideoTextAlignment>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -102,7 +108,9 @@ namespace margelo::nitro::videoexport {
         value.fontSize,
         jni::make_jstring(value.textColor),
         value.backgroundColor.has_value() ? jni::make_jstring(value.backgroundColor.value()) : nullptr,
-        value.alignment.has_value() ? JVideoTextAlignment::fromCpp(value.alignment.value()) : nullptr
+        value.alignment.has_value() ? JVideoTextAlignment::fromCpp(value.alignment.value()) : nullptr,
+        value.startMs.has_value() ? jni::JDouble::valueOf(value.startMs.value()) : nullptr,
+        value.endMs.has_value() ? jni::JDouble::valueOf(value.endMs.value()) : nullptr
       );
     }
   };

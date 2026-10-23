@@ -45,7 +45,6 @@ export function AudiencePreferenceGrid({
               isSelected && styles.tileSelected,
             ]}
             onPress={() => onSelect(option.key)}
-            hitSlop={{ top: 4, bottom: 4 }}
             accessibilityRole="button"
             accessibilityState={{ selected: isSelected }}
             accessibilityLabel={`${option.label} — ${option.subtitle}${

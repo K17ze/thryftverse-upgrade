@@ -21,7 +21,7 @@ import { useBiometricGate } from '../hooks/useBiometricGate';
 import { BiometricGatePrompt } from '../components/security/BiometricGate';
 import { useScreenCaptureProtection } from '../platform/screenCapture';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
-import { Space, Stroke } from '../theme/designTokens';
+import { Space, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import {
   usePayoutAccountConnection,
@@ -195,7 +195,7 @@ export default function WithdrawScreen() {
           </Text>
           <Pressable
             onPress={reloadBalance}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={HitSlop.around(20)}
             accessibilityRole="button"
             accessibilityLabel="Retry loading balance"
           >

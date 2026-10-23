@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, ScrollView } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -61,7 +62,7 @@ export function CoOwnPositionActionSheet({
           <View style={styles.identityRow}>
             <View style={[styles.imageWrap, { backgroundColor: colors.surfaceAlt }]}>
               {imageUri ? (
-                <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={200} />
+                <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
               ) : (
                 <View style={styles.imageFallback}>
                   <Ionicons name="image-outline" size={22} color={colors.textMuted} />

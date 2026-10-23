@@ -184,7 +184,10 @@ const PROVIDER_REGISTRY: Record<string, ShippingProviderMetadata> = {
  */
 export function getProviderMetadata(carrierId: string | null | undefined): ShippingProviderMetadata | null {
   if (!carrierId) return null;
-  const key = carrierId.toLowerCase().trim();
+  // The backend stores carrier ids snake_cased ('royal_mail', from the regional
+  // carrier catalogue and the fulfilment snapshot) while sellers may type
+  // 'Royal Mail' or 'royal-mail' on the manual path; all name the same carrier.
+  const key = carrierId.toLowerCase().trim().replace(/[\s_-]+/g, ' ');
   return PROVIDER_REGISTRY[key] ?? null;
 }
 

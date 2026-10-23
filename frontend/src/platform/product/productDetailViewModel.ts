@@ -13,6 +13,7 @@
  */
 
 import type { Listing } from '../../services/listingsApi';
+import { getCategoryFocalPoint } from '../../utils/media';
 import type {
   AuctionDetail,
   AuctionViewerState,
@@ -294,6 +295,28 @@ export function mediaFromRecords(records: ListingMediaRecord[]): ProductMediaIte
     }));
 }
 
+/** Shared ordering and crop policy for the detail stage, viewer and selection. */
+export function mediaFromListing(item: Listing): ProductMediaItem[] {
+  const focalPoint = getCategoryFocalPoint(item.category);
+  if (item.media?.length) {
+    return mediaFromRecords(item.media).filter((media) => !!media.uri).map((media) =>
+      media.kind === 'image' && !media.focalPoint
+        ? { ...media, fit: 'cover', focalPoint }
+        : media
+    );
+  }
+  const coverDims = item.mediaWidth && item.mediaHeight && item.mediaWidth > 0 && item.mediaHeight > 0
+    ? { width: item.mediaWidth, height: item.mediaHeight }
+    : item.mediaAspectRatio && item.mediaAspectRatio > 0
+      ? { width: item.mediaAspectRatio, height: 1 }
+      : null;
+  return mediaFromUris(item.images ?? []).map((media, index) =>
+    media.kind === 'video'
+      ? { ...media, fit: 'contain' }
+      : { ...media, fit: 'cover', focalPoint, ...(index === 0 && coverDims ? coverDims : {}) }
+  );
+}
+
 // ── Attribute derivation (authoritative fields only) ─────────────────────────
 
 function buildDirectAttributes(
@@ -467,6 +490,7 @@ export function buildDirectViewModel(input: DirectAdapterInput): ProductDetailVi
     shippingMethod: commerce.shippingMethod,
     shippingPayer: (commerce.shippingPayer as 'buyer' | 'seller' | null) ?? null,
     protectionPolicy: commerce.protectionPolicy,
+    sellerPolicies: commerce.sellerPolicies ?? null,
     returnPolicy: commerce.returnPolicy,
     authenticity: commerce.authenticity,
   } : undefined);

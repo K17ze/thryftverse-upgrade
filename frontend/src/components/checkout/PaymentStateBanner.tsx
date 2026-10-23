@@ -11,7 +11,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { type ThemeColors } from '../../theme/ThemeContext';
 import { Motion } from '../../theme/motionTokens';
-import { Space, FontFamily, Stroke } from '../../theme/designTokens';
+import { Space, FontFamily, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { type CheckoutStage } from '../../utils/checkoutFlow';
@@ -162,7 +162,7 @@ export function PaymentStateBanner({
             <Pressable
               onPress={onAction}
               disabled={actionDisabled}
-              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+              hitSlop={HitSlop.around(18)}
               accessibilityRole="button"
               accessibilityLabel={actionLabel}
               style={({ pressed }) => [

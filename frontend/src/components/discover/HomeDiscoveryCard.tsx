@@ -1,34 +1,4 @@
-/**
- * HomeDiscoveryCard — Phase 5 visual commerce tile for the Home feed
- *
- * Layout (standard two-column commerce tile):
- *   ┌─────────────────┐
- *   │                 │
- *   │      MEDIA      │
- *   │             ♡   │  save glyph (22pt icon, 44pt transparent hit area)
- *   └─────────────────┘
- *   Acne Studios scarf     ← identity (14sp, medium, max 2 lines)
- *   £86  £110              ← price (15sp, semibold, tabular figures)
- *   Price dropped          ← optional context (12sp, secondary)
- *
- * Design decisions (doc 05 + doc 46):
- *   - Price goes BELOW media for standard commerce tiles — no gradient
- *     scrim, price always legible, card is recognizably commerce.
- *   - Save glyph: small visible heart icon (22pt) with 44pt transparent
- *     hit area over media top-right. No giant white disk.
- *   - Identity: 14sp, max 2 lines (prefer 1), medium weight.
- *   - Price: 15sp, semibold, tabular figures.
- *   - Context: 12sp, secondary color, max ONE fact.
- *   - Video tiles keep overlay price (editorial role).
- *
- * Preserves all existing functionality:
- *   - Double-tap to save (DoubleTapHeart)
- *   - Single-tap save via heart glyph
- *   - Long press preview
- *   - Shared element transitions
- *   - Video autoplay management
- *   - Press feedback (AnimatedPressable)
- */
+/** Media-led commerce tile. Likes and collection saves are separate actions. */
 
 import React from 'react';
 import { DiscoveryMediaPager } from './DiscoveryMediaPager';
@@ -40,7 +10,6 @@ import {
   ActivityIndicator,
   type TextStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { SharedTransitionView } from '../SharedTransitionView';
@@ -63,7 +32,7 @@ interface HomeDiscoveryCardProps {
   item: HomeDiscoveryItemVM;
   tileWidth: number;
   formatPrice: FormatPriceFn;
-  onPress: (routeId: string | undefined) => void;
+  onPress: (routeId: string | undefined, initialMediaUri?: string) => void;
   onLongPress: (item: HomeDiscoveryItemVM) => void;
   /** Viewability-driven playback: only the most-visible video plays. */
   shouldPlay?: boolean;
@@ -97,26 +66,27 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
 
   const handleDoubleTapLike = React.useCallback(() => {
     if (item.routeId && !isWishlisted) {
-      // Double-tap never removes — the universal save convention (PDP
-      // already refuses the unlike; this card previously toggled it off).
+      // Double-tap adds a like; the bookmark owns collection saves.
       toggleWishlist(item.routeId);
       haptic.success();
     }
   }, [item.routeId, isWishlisted, toggleWishlist, haptic]);
 
-  const handleSavePress = () => { void toggleSaved(); };
+  const handleSavePress = (event?: { stopPropagation: () => void }) => {
+    event?.stopPropagation();
+    void toggleSaved();
+  };
 
   // Paid-placement tap-through — record the click for seller stats, then
   // navigate. Fire-and-forget; analytics never blocks the press.
-  const handleTilePress = React.useCallback(() => {
+  const handleTilePress = React.useCallback((initialMediaUri?: string) => {
     if (item.promotionId) recordPromotionClick(item.promotionId);
-    onPress(item.routeId);
+    if (initialMediaUri === undefined) {
+      onPress(item.routeId);
+    } else {
+      onPress(item.routeId, initialMediaUri);
+    }
   }, [item.promotionId, item.routeId, onPress]);
-
-  // Video tiles keep overlay price (editorial role) — price is a secondary
-  // signal over ambient video media. Standard image tiles put price below
-  // media where it is always legible without a scrim.
-  const useOverlayPrice = item.isVideo;
 
   const formattedPrice = formatPrice(
     item.price.currentMinor / 100,
@@ -155,7 +125,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
       <AnimatedPressable
         style={styles.pressable}
         accessible={!hasGallery}
-        onPress={handleTilePress}
+        onPress={() => handleTilePress()}
         onLongPress={() => onLongPress(item)}
         accessibilityLabel={accessibilityLabel}
         accessibilityRole="button"
@@ -205,9 +175,9 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
           {/* Save glyph — 44pt transparent hit area, 22pt visible icon */}
           <Pressable
             onPress={handleSavePress}
-            onLongPress={organize}
+            onLongPress={(event) => { event.stopPropagation(); organize(); }}
             disabled={savePending}
-            style={styles.saveButton}
+            style={({ pressed }) => [styles.saveButton, { opacity: savePending ? 0.6 : pressed ? 0.7 : 1 }]}
             accessibilityLabel={savePending ? 'Updating Saved' : saved ? 'Remove from Saved' : 'Save item'}
             accessibilityRole="button"
             accessibilityState={{ selected: saved, busy: savePending, disabled: savePending }}
@@ -223,27 +193,11 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
             )}
           </Pressable>
 
-          {/* Overlay price for video tiles (editorial role) */}
-          {useOverlayPrice && (
-            <>
-              <LinearGradient
-                colors={['transparent', colors.mediaOverlayScrim]}
-                style={styles.bottomScrim}
-                pointerEvents="none"
-              />
-              <View style={styles.overlayPriceWrap} pointerEvents="none">
-                <Text style={styles.overlayPriceText} numberOfLines={1}>
-                  {formattedPrice}
-                </Text>
-              </View>
-            </>
-          )}
         </View>
 
-        {/* ── Identity + price below media (standard commerce tile) ── */}
-        {!useOverlayPrice && (
-          <View style={styles.meta} accessible={hasGallery} accessibilityRole={hasGallery ? 'button' : undefined}
-            accessibilityLabel={hasGallery ? accessibilityLabel : undefined} onAccessibilityTap={handleTilePress}>
+        {/* ── Identity + payable price below media for every media type ── */}
+        <View style={styles.meta} accessible={hasGallery} accessibilityRole={hasGallery ? 'button' : undefined}
+            accessibilityLabel={hasGallery ? accessibilityLabel : undefined} onAccessibilityTap={() => handleTilePress()}>
             {/* Paid-placement disclosure — server-stamped verbatim. Quiet
                 meta label above identity; never synthesised from promoted. */}
             {item.disclosure ? (
@@ -257,14 +211,24 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
             >
               {item.identity.primary}
             </Text>
-            <View style={styles.priceRow}>
-              <Text style={styles.price} numberOfLines={1}>
-                {formattedPrice}
-              </Text>
-              {formattedOriginalPrice && (
-                <Text style={styles.priceOriginal} numberOfLines={1}>
-                  {formattedOriginalPrice}
+            <View style={styles.metaInfoRow}>
+              <View style={styles.priceRow}>
+                <Text style={styles.price}>
+                  {formattedPrice}
                 </Text>
+                {formattedOriginalPrice && (
+                  <Text style={styles.priceOriginal}>
+                    {formattedOriginalPrice}
+                  </Text>
+                )}
+              </View>
+              {likesLabel && (
+                <View style={styles.likesRow} pointerEvents="none">
+                  <Ionicons name="heart" size={10} color={colors.textMuted} />
+                  <Text style={styles.likesText} numberOfLines={1}>
+                    {likesLabel}
+                  </Text>
+                </View>
               )}
             </View>
             {item.context && (
@@ -272,47 +236,7 @@ export const HomeDiscoveryCard = React.memo(function HomeDiscoveryCard({
                 {item.context.text}
               </Text>
             )}
-            {likesLabel && (
-              <View style={styles.likesRow} pointerEvents="none">
-                <Ionicons name="heart" size={10} color={colors.textMuted} />
-                <Text style={styles.likesText} numberOfLines={1}>
-                  {likesLabel}
-                </Text>
-              </View>
-            )}
           </View>
-        )}
-
-        {/* Overlay price tiles still show identity below for commerce readability */}
-        {useOverlayPrice && (
-          <View style={styles.meta} accessible={hasGallery} accessibilityRole={hasGallery ? 'button' : undefined}
-            accessibilityLabel={hasGallery ? accessibilityLabel : undefined} onAccessibilityTap={handleTilePress}>
-            {item.disclosure ? (
-              <Text style={styles.disclosureLabel} numberOfLines={1}>
-                {item.disclosure}
-              </Text>
-            ) : null}
-            <Text
-              style={styles.identity}
-              numberOfLines={1}
-            >
-              {item.identity.primary}
-            </Text>
-            {item.context && (
-              <Text style={styles.contextText} numberOfLines={1}>
-                {item.context.text}
-              </Text>
-            )}
-            {likesLabel && (
-              <View style={styles.likesRow} pointerEvents="none">
-                <Ionicons name="heart" size={10} color={colors.textMuted} />
-                <Text style={styles.likesText} numberOfLines={1}>
-                  {likesLabel}
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
       </AnimatedPressable>
       {organizing ? <SaveToCollectionModal
         visible={organizing}
@@ -394,8 +318,16 @@ const createStyles = (colors: ThemeColors) =>
     // Price row: current price + optional strikethrough original
     priceRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'baseline',
       gap: Space.xs,
+      flexShrink: 1 },
+    metaInfoRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'baseline',
+      columnGap: Space.sm,
+      rowGap: Space.xxs,
       marginTop: Space.xxs },
     // Price: 15sp, semibold, tabular figures
     price: {
@@ -424,34 +356,13 @@ const createStyles = (colors: ThemeColors) =>
     likesRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: Space.xs,
-      marginTop: Space.xxs },
+      gap: Space.xs },
     likesText: {
       fontSize: TypographyV2.meta.size,
       lineHeight: TypographyV2.meta.lineHeight,
       fontFamily: FontFamily.regular,
       color: colors.textMuted,
       fontVariant: ['tabular-nums'] } as TextStyle,
-    // ── Overlay price (video tiles only) ──
-    bottomScrim: {
-      position: 'absolute',
-      bottom: 0,
-      left: 0,
-      right: 0,
-      height: 40 },
-    overlayPriceWrap: {
-      position: 'absolute',
-      bottom: Space.sm - 2,
-      left: Space.xs + 1,
-      right: Space.xs + 1 },
-    overlayPriceText: {
-      fontSize: TypographyV2.bodyStrong.size,
-      lineHeight: TypographyV2.bodyStrong.lineHeight,
-      fontFamily: FontFamily.semibold,
-      fontVariant: ['tabular-nums'],
-      letterSpacing: TypographyV2.bodyStrong.letterSpacing,
-      color: colors.scrimTextPrimary,
-      ...GlyphShadow.glyph,
-      textShadowColor: colors.shadow } as TextStyle });
+  });
 
 export default HomeDiscoveryCard;

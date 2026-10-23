@@ -14,6 +14,7 @@ import {
   Radius,
   FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 
 interface Props {
   phase: string;
@@ -23,7 +24,7 @@ interface Props {
 
 const BAR_HEIGHT = 2;
 const INDETERMINATE_FILL_WIDTH = 30; // percent
-const INDETERMINATE_DURATION_MS = 1100;
+const INDETERMINATE_DURATION_MS = Motion.duration.crawl;
 
 const TERMINAL_PHASES = new Set(['completed', 'cancelled']);
 

@@ -34,11 +34,14 @@ describe('discovery photo inspection', () => {
     const pager = () => tree.root.findByType('FlatList' as never);
     await act(async () => pager().props.onViewableItemsChanged({ viewableItems: [{ index: 1, isViewable: true }] }));
     expect(pager().props.accessibilityValue.now).toBe(2);
-    await act(async () => tree.root.findByType(DiscoveryMediaPager).props.onOpen());
-    expect(open).toHaveBeenCalledWith('first');
+    await act(async () => pager().props.onAccessibilityTap());
+    expect(open).toHaveBeenCalledWith('first', 'detail.jpg');
     const save = tree.root.findAllByProps({ accessibilityLabel: 'Save item' }).find(node => typeof node.type === 'string')!;
-    await act(async () => save.props.onPress());
+    const stopPropagation = vi.fn();
+    await act(async () => save.props.onPress({ stopPropagation }));
+    expect(stopPropagation).toHaveBeenCalledOnce();
     expect(toggleSaved).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledOnce();
     await act(async () => tree.root.findByType('tile-pressable' as never).props.onLongPress());
     expect(peek).toHaveBeenCalledWith(expect.objectContaining({ routeId: 'first' }));
     await act(async () => tree.update(render('second')));
@@ -71,6 +74,11 @@ describe('discovery photo inspection', () => {
     let pageTree!: TestRenderer.ReactTestRenderer;
     await act(async () => { pageTree = TestRenderer.create(photo); });
     expect(pageTree.root.findByType('media-preview' as never).props).toMatchObject({ uri: 'detail.jpg', contentFit: 'contain', blurhash: 'detail-hash', shouldPlay: false });
+    // A tap can arrive before viewability settles. Open the tapped photo,
+    // not the previous page retained by the viewability callback.
+    await act(async () => pageTree.root.findByType('Pressable' as never).props.onPress({ stopPropagation: vi.fn() }));
+    expect(open).toHaveBeenLastCalledWith('detail.jpg');
+    open.mockClear();
     await act(async () => pager().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
     expect(scrollToIndex).toHaveBeenLastCalledWith({ index: 1, animated: false });
     await act(async () => pager().props.onViewableItemsChanged({ viewableItems: [{ index: 1, isViewable: true }] }));
@@ -79,6 +87,7 @@ describe('discovery photo inspection', () => {
     expect(scrollToIndex).toHaveBeenCalledOnce();
     await act(async () => pager().props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }));
     expect(open).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenLastCalledWith('detail.jpg');
     await act(async () => { tree.unmount(); pageTree.unmount(); });
   });
 });

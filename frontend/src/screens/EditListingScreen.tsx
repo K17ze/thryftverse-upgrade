@@ -321,6 +321,8 @@ export default function EditListingScreen() {
             onChangeOriginalPrice={(v) => form.setOriginalPrice(sanitizeDecimalInput(v))}
             minOfferPct={form.minOfferPct}
             onChangeMinOfferPct={(v) => form.setMinOfferPct(v.replace(/[^0-9]/g, ''))}
+            acceptsOffers={form.acceptsOffers}
+            onChangeAcceptsOffers={form.setAcceptsOffers}
             hasValidPrice={hasValidPrice}
             hasDiscount={hasDiscount}
             discountPercent={discountPercent}

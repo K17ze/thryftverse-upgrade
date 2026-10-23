@@ -312,7 +312,7 @@ export default function InviteFriendsScreen({ navigation }: Props) {
             { icon: 'link-outline', label: 'Copy link', color: MUTED, onPress: () => void handleCopyLink(), a11y: 'Copy invite link' },
             { icon: 'share-social-outline', label: 'More', color: MUTED, onPress: handleShare, a11y: 'Share invite link' },
           ] as Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; label: string; color: string; onPress: () => void; a11y: string }>).map(s => (
-            <AnimatedPressable key={s.label} style={styles.shareIconBtn} onPress={s.onPress} accessibilityLabel={s.a11y} accessibilityRole="button" hitSlop={{ top: HitSlop.around(24), bottom: HitSlop.around(24), left: 8, right: 8 }}>
+            <AnimatedPressable key={s.label} style={styles.shareIconBtn} onPress={s.onPress} accessibilityLabel={s.a11y} accessibilityRole="button" hitSlop={HitSlop.around(24)}>
               <Ionicons name={s.icon} size={24} color={s.color} />
               <Text style={styles.shareIconLabel}>{s.label}</Text>
             </AnimatedPressable>

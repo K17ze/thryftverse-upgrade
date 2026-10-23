@@ -28,6 +28,8 @@ export interface ProductReference {
   reasonCode?: string;
   /** Whether the item was personalised to the user. */
   personalised?: boolean;
+  /** Selection hint, matched against the fetched listing's own media only. */
+  initialMediaUri?: string;
 }
 
 /**
@@ -54,6 +56,7 @@ export function resolveProductDestination(ref: ProductReference): {
         route: 'ItemDetail',
         params: {
           itemId: ref.canonicalId,
+          initialMediaUri: ref.initialMediaUri,
           sectionKey: ref.sectionKey,
           position: ref.position,
           reasonCode: ref.reasonCode,

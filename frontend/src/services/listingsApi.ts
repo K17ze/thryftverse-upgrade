@@ -1,3 +1,4 @@
+import type { StorefrontPolicies } from './storefrontApi';
 import { fetchJson } from '../lib/apiClient';
 import {
   mapBackendListingToListing,
@@ -111,6 +112,8 @@ export interface Listing {
   minOfferPct?: number | null;
   /** Server-computed floor in GBP (minOfferPct × current price). */
   offerFloorGbp?: number | null;
+  /** Seller offer opt-out — false = the Make-offer path is closed. */
+  acceptsOffers?: boolean | null;
 }
 
 interface ApiListingRow {
@@ -153,6 +156,8 @@ interface ApiListingRow {
   minOfferPct?: number | null;
   /** Server-computed floor in GBP (minOfferPct × current price). */
   offerFloorGbp?: number | null;
+  /** Seller offer opt-out — false = the Make-offer path is closed. */
+  acceptsOffers?: boolean | null;
 }
 
 interface ApiListingsResponse {
@@ -241,6 +246,9 @@ export async function fetchFilteredListings(options?: {
   condition?: string;
   minPrice?: number;
   maxPrice?: number;
+  /** "Open to offers" facet — true sends `acceptsOffers=1`, filtering to
+   *  listings where the seller accepts offers (migration 378). */
+  acceptsOffers?: boolean;
   /** Mirrors the sort enum in backend/api/src/lib/listingSort.ts — 'recommended'
    *  ranks by like_count DESC (same ordering the client-side Recommended
    *  fallback applies). */
@@ -259,6 +267,7 @@ export async function fetchFilteredListings(options?: {
   if (options?.condition) params.set('condition', options.condition);
   if (options?.minPrice !== undefined) params.set('minPrice', String(options.minPrice));
   if (options?.maxPrice !== undefined) params.set('maxPrice', String(options.maxPrice));
+  if (options?.acceptsOffers) params.set('acceptsOffers', '1');
   if (options?.sort) params.set('sort', options.sort);
   if (options?.limit) params.set('limit', String(options.limit));
   if (options?.cursor) params.set('cursor', options.cursor);
@@ -611,6 +620,9 @@ export interface ListingCreateBody {
   /** Seller-declared offer floor — % of list price below which offers are
    *  rejected server-side (OFFER_BELOW_FLOOR). 0/null = no floor. */
   minOfferPct?: number | null;
+  /** Seller offer opt-out — false closes the Make-offer path entirely;
+   *  omitted defaults to the platform default (accepting). */
+  acceptsOffers?: boolean;
 }
 
 export interface ListingApiItem {
@@ -658,6 +670,9 @@ export interface ListingApiItem {
   /** Server-computed floor in GBP (minOfferPct × current price). Emitted
    *  so clients never recompute the enforcement boundary. */
   offerFloorGbp?: number | null;
+  /** Seller offer opt-out — false closes the Make-offer path (PDP, feed,
+   *  offer sheet). Absent on pre-378 rows = platform default (accepting). */
+  acceptsOffers?: boolean | null;
   /**
    * Live-auction end timestamp — emitted by the inventory list endpoint
    * (GET /users/:id/listings joins live auctions). Null when the listing
@@ -731,6 +746,8 @@ export type ListingReportReason =
   | 'other';
 
 export interface ListingCommerceServerContext {
+  /** Public seller-authored information, separate from platform return eligibility. */
+  sellerPolicies?: StorefrontPolicies | null;
   itemPrice: number;
   buyerProtectionFee: number;
   estimatedTotal: number;
@@ -969,16 +986,21 @@ export async function deleteListingOnApi(listingId: string): Promise<{ ok: boole
   return fetchJson<{ ok: boolean }>(`/listings/${listingId}`, { method: 'DELETE' });
 }
 
+export type UserListingSort = 'newest' | 'price_asc' | 'price_desc';
+export interface UserListingBrowseOptions { q?: string; sort?: UserListingSort }
+
 export async function fetchUserListingsFromApi(
   userId: string,
-  options?: { status?: string; limit?: number; cursor?: string }
+  options?: UserListingBrowseOptions & { status?: string; limit?: number; cursor?: string; signal?: AbortSignal }
 ): Promise<ListingsResponse> {
   const params = new URLSearchParams();
   if (options?.status) params.set('status', options.status);
   if (options?.limit) params.set('limit', String(options.limit));
   if (options?.cursor) params.set('cursor', options.cursor);
+  if (options?.q?.trim()) params.set('q', options.q.trim());
+  if (options?.sort) params.set('sort', options.sort);
   const qs = params.toString();
-  return fetchJson<ListingsResponse>(`/users/${encodeURIComponent(userId)}/listings${qs ? `?${qs}` : ''}`);
+  return fetchJson<ListingsResponse>(`/users/${encodeURIComponent(userId)}/listings${qs ? `?${qs}` : ''}`, { signal: options?.signal });
 }
 
 export async function createListingImageOnApi(body: {

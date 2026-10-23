@@ -78,6 +78,7 @@ function normalizeCorners(
   frameWidth: number,
   frameHeight: number,
 ): Point[] {
+  'worklet';
   if (!corners) return [];
   return corners.map((c) => ({
     x: frameWidth > 0 ? c.x / frameWidth : 0,
@@ -94,6 +95,7 @@ function mapTextBlocks(
   frameWidth: number,
   frameHeight: number,
 ): TextBlock[] {
+  'worklet';
   return result.blocks.map((block): TextBlock => ({
     text: block.text ?? '',
     cornerPoints: normalizeCorners(block.corners, frameWidth, frameHeight),
@@ -114,6 +116,7 @@ function mapTextBlocks(
  * preventing redundant React state updates.
  */
 function textSignature(result: TextRecognitionResult): string {
+  'worklet';
   return result.blocks
     .map((b) => b.text ?? '')
     .filter((t) => t.length > 0)

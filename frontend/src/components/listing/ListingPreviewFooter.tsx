@@ -33,7 +33,7 @@ export function ListingPreviewFooter({
       <Pressable
         style={styles.secondaryBtn}
         onPress={() => { haptics.press(); onBack(); }}
-        hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+        hitSlop={HitSlop.around(IconSize.sm)}
         accessibilityRole="button"
         accessibilityLabel={t('footer.backToEdit')}
       >

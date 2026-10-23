@@ -22,7 +22,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, type ViewStyle } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, Radius, FontFamily } from '../../theme/designTokens';
+import { Space, Radius, FontFamily, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 export type FlagshipFormSectionVariant = 'flat' | 'grouped' | 'state' | 'critical';
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   state: {
     borderRadius: Radius.lg,
     overflow: 'hidden',
-    borderLeftWidth: 3,
+    borderLeftWidth: Stroke.emphasis,
     paddingHorizontal: Space.md,
     paddingVertical: Space.sm },
   critical: {

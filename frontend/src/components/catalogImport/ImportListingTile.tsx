@@ -10,6 +10,7 @@ import {
   Control,
   Numeric } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 import type {
   ImportItemDTO,
   ImportMediaDTO,
@@ -110,7 +111,7 @@ export function ImportListingTile({ item, onPress }: Props) {
             source={{ uri: previewUrl }}
             style={styles.image}
             contentFit="cover"
-            transition={120}
+            transition={Motion.duration.fast}
             recyclingKey={item.id}
             cachePolicy="memory-disk"
             accessibilityRole="image"

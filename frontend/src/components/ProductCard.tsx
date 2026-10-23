@@ -7,6 +7,7 @@ import React, { useState, useCallback } from 'react';
 import { View, StyleSheet, Text, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../theme/ThemeContext';
+import { Motion } from '../theme/motionTokens';
 import { AnimatedPressable } from './AnimatedPressable';
 import { CachedImage } from './CachedImage';
 import { AnimatedHeart } from './AnimatedHeart';
@@ -188,7 +189,7 @@ function ProductCardBase({
             uri={primaryImage}
             style={[styles.image, { aspectRatio }]}
             contentFit="cover"
-            transition={300}
+            transition={Motion.transitions.mediaLoad.duration}
             focalPoint={primaryMedia?.focalPoint ?? getCategoryFocalPoint(item.category)}
             blurhash={primaryMedia?.blurhash ?? undefined}
             previewUri={primaryMedia?.blurhash ? undefined : (primaryMedia?.lqip ?? undefined)}
@@ -574,7 +575,7 @@ interface ProductDiscoveryTileProps {
    *  carried by a `ListingFeedUnit` — both expose the fields the tile reads
    *  (id, images, title, price, condition, isSold, category). */
   item: Listing | DiscoveryListingSummary;
-  onPress: () => void;
+  onPress: (initialMediaUri?: string) => void;
   /** Width divided by height for the media frame. Defaults to the listing's
    *  real media geometry, falling back to the 3:4 portrait standard. */
   aspectRatio?: number;
@@ -692,9 +693,10 @@ function ProductDiscoveryTileBase({
 
   // Paid-placement tap-through — record the click for seller stats, then
   // navigate. Fire-and-forget; analytics never blocks the press.
-  const handleTilePress = useCallback(() => {
+  const handleTilePress = useCallback((initialMediaUri?: string) => {
     if (item.promotionId) recordPromotionClick(item.promotionId);
-    onPress();
+    if (initialMediaUri === undefined) onPress();
+    else onPress(initialMediaUri);
   }, [item.promotionId, onPress]);
 
   const itemLabel = [item.disclosure, item.title, priceLabel ?? 'price unavailable', item.condition,
@@ -702,7 +704,7 @@ function ProductDiscoveryTileBase({
 
   return (
     <AnimatedPressable
-      onPress={handleTilePress}
+      onPress={() => handleTilePress()}
       onLongPress={onLongPress}
       hapticFeedback="light"
       style={tileStyles.container}
@@ -776,7 +778,7 @@ function ProductDiscoveryTileBase({
       <View style={tileStyles.info} accessible={hasGallery} accessibilityRole={hasGallery ? 'button' : undefined}
         accessibilityLabel={hasGallery ? itemLabel : undefined}
         accessibilityHint={hasGallery ? 'Opens item details' : undefined}
-        onAccessibilityTap={handleTilePress}>
+        onAccessibilityTap={() => handleTilePress()}>
         {/* Paid-placement disclosure — server-stamped only. Rendered
             verbatim from `item.disclosure`; the tile never infers
             sponsorship from isBumped or any local state. */}

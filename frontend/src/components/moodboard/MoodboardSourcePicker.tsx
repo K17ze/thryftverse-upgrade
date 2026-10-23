@@ -29,7 +29,8 @@ import {
   Space,
   Radius,
   Stroke,
-  GlyphShadow } from '../../theme/designTokens';
+  GlyphShadow,
+  HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { HorizontalRail } from '../HorizontalRail';
@@ -193,6 +194,10 @@ function LookTile({
       accessibilityRole="button"
       accessibilityLabel={t('source.addLookA11y', { title: look.title || t('import.media') })}
       accessibilityHint={t('source.addLook')}
+      // The narrowest tile is LOOK_TILE_MIN_W wide by LOOK_TILE_HEIGHT tall —
+      // already past the 48pt target, so the derivation is 0 today and grows
+      // on its own if the floor ever drops below it.
+      hitSlop={HitSlop.around(LOOK_TILE_MIN_W)}
     >
       <CachedImage
         uri={lookCoverUri(look)}
@@ -251,6 +256,9 @@ function LooksPane({
           accessibilityRole="button"
           accessibilityLabel={t('source.retryLooks')}
           accessibilityHint={t('source.retryLooksHint')}
+          // A caption-height text box (~18pt) plus the default slop lands
+          // under the floor vertically — derive the remainder up to 48.
+          hitSlop={HitSlop.around(18)}
         >
           <Text style={[styles.retryText, { color: colors.textPrimary }]}>
             {t('source.retry')}

@@ -27,8 +27,8 @@ const SEGMENT_LABELS: Record<CoOwnHubSegment, string> = {
 
 export interface CoOwnSegmentTabsProps {
   activeSegment: CoOwnHubSegment;
-  /** Item counts per segment — surfaced through accessibility labels. */
-  counts: Record<CoOwnHubSegment, number>;
+  /** Supply only authoritative totals, never counts of a partially loaded page. */
+  counts?: Partial<Record<CoOwnHubSegment, number>>;
   onSelect: (segment: CoOwnHubSegment) => void;
 }
 
@@ -54,7 +54,7 @@ export function CoOwnSegmentTabs({ activeSegment, counts, onSelect }: CoOwnSegme
             scaleValue={0.98}
             activeOpacity={0.72}
             accessibilityRole="tab"
-            accessibilityLabel={`${SEGMENT_LABELS[segment]} tab, ${counts[segment]} items`}
+            accessibilityLabel={`${SEGMENT_LABELS[segment]} tab${counts?.[segment] == null ? '' : `, ${counts[segment]} items`}`}
             accessibilityHint={`Shows the ${SEGMENT_LABELS[segment]} market list`}
             accessibilityState={{ selected: isActive }}
           >

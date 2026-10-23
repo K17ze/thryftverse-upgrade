@@ -14,6 +14,7 @@ import { Image } from 'expo-image';
 import { Space, Radius, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import type { ThemeColors } from '../../../theme/ThemeContext';
+import { Motion } from '../../../theme/motionTokens';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
 import { formatDuration, type MediaAsset } from './mediaBrowserTypes';
@@ -34,7 +35,7 @@ export function LargePreviewModal({ asset, onClose, colors }: LargePreviewModalP
             source={{ uri: asset.uri }}
             style={previewStyles.image}
             contentFit="contain"
-            transition={150}
+            transition={Motion.duration.deleteDismiss}
           />
           {asset.mediaType === 'video' && asset.durationMs != null && (
             <View style={[previewStyles.durationBadge, { backgroundColor: colors.mediaOverlayScrim }]}>

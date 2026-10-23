@@ -523,7 +523,6 @@ export default function KYCVerificationScreen({ navigation }: Props) {
         <Pressable
           onPress={handleBack}
           style={styles.footerSecondary}
-          hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel="Not now, go back"
         >

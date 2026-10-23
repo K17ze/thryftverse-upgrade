@@ -129,7 +129,7 @@ export function StickerInteractionPanel({
             hapticFeedback="light"
             accessibilityLabel={t('common:buttons.close')}
             accessibilityRole="button"
-            hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 8, right: 8 }}
+            hitSlop={HitSlop.around(IconSize.md)}
           >
             <AppIcon name="close" size={IconSize.md} color="textPrimary" accessible={false} />
           </AnimatedPressable>

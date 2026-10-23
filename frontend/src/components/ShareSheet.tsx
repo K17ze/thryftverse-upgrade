@@ -175,7 +175,6 @@ export function ShareSheet({ visible, onDismiss, url, title = 'Check this out', 
         <Pressable
           style={styles.cancelBtn}
           onPress={onDismiss}
-          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Cancel"
         >

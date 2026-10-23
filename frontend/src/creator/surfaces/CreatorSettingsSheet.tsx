@@ -278,6 +278,7 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
             contentContainerStyle={styles.bgScrollContent}
           >
             {BG_PRESETS.map((bg) => {
+              const presetColor = bg.value;
               const isActive = document.canvas.background.type === bg.type &&
                 document.canvas.background.value === bg.value &&
                 (bg.secondaryValue ? document.canvas.background.secondaryValue === bg.secondaryValue : true);
@@ -300,7 +301,7 @@ export function CreatorSettingsSheet({ visible, onClose }: CreatorSettingsSheetP
                     ]}
                   >
                     {bg.type === 'color' ? (
-                      <View style={[styles.bgTileFill, { backgroundColor: bg.value }]} />
+                      <View style={[styles.bgTileFill, { backgroundColor: presetColor }]} />
                     ) : (
                       <LinearGradient
                         colors={[bg.value, bg.secondaryValue!]}

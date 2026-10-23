@@ -9,9 +9,10 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Typography, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { Motion } from '../../theme/motionTokens';
 
 const TAB_HEIGHT = 44;
-const TIMING_CONFIG = { duration: 220, easing: Easing.out(Easing.cubic) };
+const TIMING_CONFIG = { duration: Motion.transitions.tabSwitch.duration, easing: Easing.out(Easing.cubic) };
 
 export type TabKey = 'Listings' | 'Looks' | 'About' | 'Reviews';
 export type SegmentKey = 'forsale' | 'sold';

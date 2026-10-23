@@ -555,7 +555,7 @@ function MessageBubbleBase({
                         <Text style={[styles.translationDot, { color: metaColor }]}>·</Text>
                         <Pressable
                           onPress={revert}
-                          hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
+                          hitSlop={HitSlop.around(16)}
                           accessibilityRole="button"
                           accessibilityLabel={t('translation.showOriginal')}
                         >
@@ -575,7 +575,7 @@ function MessageBubbleBase({
                   ) : translationError ? (
                     <Pressable
                       onPress={retry}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      hitSlop={HitSlop.around(16)}
                       accessibilityRole="button"
                       accessibilityLabel={t('translation.translate')}
                     >
@@ -586,7 +586,7 @@ function MessageBubbleBase({
                   ) : (
                     <Pressable
                       onPress={translate}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      hitSlop={HitSlop.around(16)}
                       accessibilityRole="button"
                       accessibilityLabel={t('translation.translate')}
                     >

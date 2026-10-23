@@ -355,7 +355,7 @@ export function AssetOverviewSection({
             </Text>
             <Pressable
               onPress={retryHistory}
-              hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 8, right: 8 }}
+              hitSlop={HitSlop.around(IconSize.xs)}
               style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]}
               accessibilityRole="button"
               accessibilityLabel="Retry price history"
@@ -369,7 +369,7 @@ export function AssetOverviewSection({
           <View style={[styles.savedHistoryRow, { borderTopColor: colors.borderSubtle }]}>
             <Pressable
               onPress={retryHistory}
-              hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 8, right: 8 }}
+              hitSlop={HitSlop.around(IconSize.xs)}
               style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]}
               accessibilityRole="button"
               accessibilityLabel="Retry price history"

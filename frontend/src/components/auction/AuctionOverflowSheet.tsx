@@ -5,7 +5,7 @@ import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { BottomSheet } from '../BottomSheet';
 import { Headline } from '../ui/Text';
-import { Space, FontFamily, HitSlop } from '../../theme/designTokens';
+import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 interface Props {
@@ -50,7 +50,6 @@ export function AuctionOverflowSheet({
       </View>
       <Pressable
         style={[styles.overflowRow, { borderColor: colors.borderSubtle }]}
-        hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 10, right: 10 }}
         onPress={() => {
           onDismiss();
           onToggleWatch();
@@ -70,7 +69,6 @@ export function AuctionOverflowSheet({
       </Pressable>
       <Pressable
         style={[styles.overflowRow, { borderColor: colors.borderSubtle }]}
-        hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 10, right: 10 }}
         onPress={() => {
           onDismiss();
           onShare();
@@ -83,7 +81,6 @@ export function AuctionOverflowSheet({
       </Pressable>
       <Pressable
         style={[styles.overflowRow, { borderColor: colors.borderSubtle }]}
-        hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 10, right: 10 }}
         onPress={() => {
           onDismiss();
           onOpenCollectionPicker();
@@ -103,7 +100,6 @@ export function AuctionOverflowSheet({
       </Pressable>
       <Pressable
         style={[styles.overflowRow, { borderColor: colors.borderSubtle }]}
-        hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 10, right: 10 }}
         onPress={() => {
           onDismiss();
           onToggleLike();

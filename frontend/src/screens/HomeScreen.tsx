@@ -615,11 +615,11 @@ export default function HomeScreen() {
     setPeekItem(null);
   }, []);
 
-  const handleTilePress = React.useCallback((routeId: string | undefined) => {
+  const handleTilePress = React.useCallback((routeId: string | undefined, initialMediaUri?: string) => {
     if (!routeId) return;
     haptic.selection();
     ProductAnalytics.itemView(routeId);
-    openProductDetail(navigation, { referenceKind: 'listing', canonicalId: routeId, sourceSurface: 'HomeScreen' });
+    openProductDetail(navigation, { referenceKind: 'listing', canonicalId: routeId, initialMediaUri, sourceSurface: 'HomeScreen' });
   }, [navigation, haptic]);
 
   const handleTileLongPress = React.useCallback((item: HomeDiscoveryItemVM) => {

@@ -246,7 +246,9 @@ export default function SavedAddressesScreen({ navigation }: Props) {
                 </AnimatedPressable>
                 <AnimatedPressable
                   onPress={() => handleDelete(address)}
-                  hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+                  // The glyph-only box is 16pt; the previous per-side mix left
+                  // the horizontal target at 32pt. Derive all four sides → 48.
+                  hitSlop={HitSlop.around(IconSize.sm)}
                   scaleValue={0.95}
                   hapticFeedback="light"
                   disabled={isDeleting}

@@ -13,6 +13,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { Space, FontFamily, Radius, Typography } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
+import { Motion } from '../../../theme/motionTokens';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -127,6 +128,7 @@ export const ClipThumb = React.memo(function ClipThumb({
   // pixel-per-ms ratio. Used only on gesture end (in the worklet) to
   // compute the final committed delta.
   const pxToMs = useCallback((px: number) => {
+    'worklet';
     if (width <= 0 || clip.durationMs <= 0) return 0;
     return (px / width) * clip.durationMs;
   }, [width, clip.durationMs]);
@@ -450,7 +452,7 @@ export const ClipThumb = React.memo(function ClipThumb({
             contentFit="cover"
             recyclingKey={clip.id}
             placeholder={ScrimChrome.trackWell}
-            transition={300}
+            transition={Motion.transitions.mediaLoad.duration}
           />
         </Reanimated.View>
         {/* Subtle scrim so the duration label stays legible over any media. */}

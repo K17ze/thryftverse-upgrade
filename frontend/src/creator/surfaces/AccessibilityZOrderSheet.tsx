@@ -37,6 +37,7 @@ export interface ZOrderLayer {
   id: string;
   label: string;
   zIndex: number;
+  locked?: boolean;
 }
 
 export interface AccessibilityZOrderSheetProps {
@@ -78,23 +79,24 @@ export function AccessibilityZOrderSheet({
   const haptic = useHaptic();
 
   const sortedLayers = useMemo(
-    () => [...layers].sort((a, b) => a.zIndex - b.zIndex),
+    () => [...layers].sort((a, b) => b.zIndex - a.zIndex),
     [layers],
   );
 
   const selectedIndex = sortedLayers.findIndex((l) => l.id === selectedLayerId);
-  const canEdit = selectedIndex !== -1 && sortedLayers.length > 1;
+  const selected = sortedLayers[selectedIndex];
+  const canEdit = !!selected && !selected.locked && sortedLayers.length > 1;
 
-  const isFront = selectedIndex === sortedLayers.length - 1;
-  const isBack = selectedIndex === 0;
+  const isFront = selectedIndex === 0;
+  const isBack = selectedIndex === sortedLayers.length - 1;
 
   const handleReorder = useCallback(
     (direction: ReorderDirection) => {
-      if (!selectedLayerId) return;
+      if (!selectedLayerId || !canEdit) return;
       haptic.medium();
       onReorder(selectedLayerId, direction);
     },
-    [selectedLayerId, onReorder, haptic],
+    [selectedLayerId, onReorder, haptic, canEdit],
   );
 
   const reorderActions: ReorderAction[] = [
@@ -145,7 +147,7 @@ export function AccessibilityZOrderSheet({
           <View style={styles.closeBtnPlaceholder} />
         </View>
 
-        {!canEdit ? (
+        {!selected ? (
           <View style={styles.emptyState}>
             <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
               Select an object to arrange it
@@ -163,7 +165,7 @@ export function AccessibilityZOrderSheet({
             >
               <AppIcon name="layers-outline" size={IconSize.md} color="textMuted" opticalCenter={true} accessible={false} />
               <Text style={[styles.readoutText, { color: colors.textPrimary }]}>
-                Position {selectedIndex + 1} of {sortedLayers.length}
+                {selected.locked ? 'Unlock this layer to arrange it' : `Position ${selectedIndex + 1} of ${sortedLayers.length} · front first`}
               </Text>
             </View>
 

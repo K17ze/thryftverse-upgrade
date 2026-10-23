@@ -20,6 +20,7 @@ import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { Space, Radius, Typography, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { Motion } from '../theme/motionTokens';
 import { parseApiError } from '../lib/apiClient';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { haptics } from '../utils/haptics';
@@ -166,6 +167,9 @@ function mapRemoteHistoryToEntries(history: MarketHistoryItem[]): HistoryEntry[]
 // brand-colored left accent and a faint background tint that fades out over a
 // few seconds so the highlight is non-permanent. OrderHistoryRow does not
 // accept an isHighlighted prop, so the wrapper is the visual vehicle.
+// 3s display hold — five max-rung (crawl) units; a retention window, not a
+// transition, so it composes the token rather than inventing a literal.
+const HIGHLIGHT_FADE_MS = Motion.duration.crawl * 5;
 function HighlightRowWrapper({
   children,
   isHighlighted,
@@ -186,12 +190,12 @@ function HighlightRowWrapper({
         // leaves. Under Reduce Motion the mark holds for the same three seconds
         // and then clears, so nothing moves and the row still says which entry
         // the notification was about.
-        const hold = setTimeout(() => fade.setValue(0), 3000);
+        const hold = setTimeout(() => fade.setValue(0), HIGHLIGHT_FADE_MS);
         return () => clearTimeout(hold);
       }
       const anim = Animated.timing(fade, {
         toValue: 0,
-        duration: 3000,
+        duration: HIGHLIGHT_FADE_MS,
         useNativeDriver: false,
       });
       anim.start();
@@ -214,9 +218,9 @@ function HighlightRowWrapper({
       style={{
         backgroundColor,
         borderLeftColor,
-        // A persistent 3pt left border keeps row geometry identical across
-        // highlighted and non-highlighted rows; only the color animates.
-        borderLeftWidth: 3,
+        // A persistent emphasis-stroke left border keeps row geometry identical
+        // across highlighted and non-highlighted rows; only the color animates.
+        borderLeftWidth: Stroke.emphasis,
       }}
     >
       {children}

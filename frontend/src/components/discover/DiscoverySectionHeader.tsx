@@ -37,7 +37,7 @@ export function DiscoverySectionHeader({
           style={styles.actionBtn}
           onPress={onAction}
           activeOpacity={0.8}
-          hitSlop={{ top: HitSlop.around(IconSize.xs), bottom: HitSlop.around(IconSize.xs), left: 8, right: 8 }}
+          hitSlop={HitSlop.around(IconSize.xs)}
           accessibilityRole="button"
           accessibilityLabel={`${actionLabel} ${title}`}
         >

@@ -25,9 +25,14 @@ export default function CategoryTreeScreen() {
   const route = useRoute<RouteT>();
   const { show } = useToast();
   const { colors, isDark } = useAppTheme();
-  const { categories } = useTaxonomy();
+  const { categories, isLoading } = useTaxonomy();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { categoryPrefix } = route.params;
+  // Explore's "Browse categories" entry opens this screen with no params and
+  // FilterScreen / the command palette pass ''. Both mean "the root index",
+  // not a missing category — destructuring `route.params` directly crashed
+  // the Explore entry into the error boundary on every tap.
+  const categoryPrefix = route.params?.categoryPrefix ?? '';
+  const isRoot = categoryPrefix === '';
 
   const tree = useMemo(() => {
     const topLevel = categories.filter((c) => c.parentId === null);
@@ -45,6 +50,62 @@ export default function CategoryTreeScreen() {
 
   const hasPrefix = Boolean(tree[categoryPrefix]);
   const sections = tree[categoryPrefix] ?? [];
+  const topLevelNames = Object.keys(tree);
+
+  if (isRoot || (!hasPrefix && isLoading)) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <StatusBar barStyle={!isDark ? 'dark-content' : 'light-content'} backgroundColor={colors.background} />
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <View style={styles.editorialHeader}>
+            <AnimatedPressable
+              style={styles.backBtn}
+              onPress={() => navigation.goBack()}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+            >
+              <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+            </AnimatedPressable>
+            <Text style={styles.editorialTitle} accessibilityRole="header">
+              {isRoot ? 'Categories' : categoryPrefix}
+            </Text>
+          </View>
+          {isLoading && topLevelNames.length === 0 ? (
+            <View style={styles.errorWrap} accessibilityLiveRegion="polite">
+              <Text style={styles.errorText}>Loading categories…</Text>
+            </View>
+          ) : isRoot && topLevelNames.length > 0 ? (
+            <View style={styles.gridWrap}>
+              <View style={styles.grid}>
+                {topLevelNames.map((name) => (
+                  <VisualCategoryTile
+                    key={name}
+                    title={name}
+                    subtitle={`${tree[name].length} sections`}
+                    onPress={() => navigation.push('CategoryTree', { categoryPrefix: name })}
+                    size="medium"
+                  />
+                ))}
+              </View>
+            </View>
+          ) : (
+            <View style={styles.errorWrap}>
+              <Text style={styles.errorText}>Categories couldn’t load. Browse the marketplace instead.</Text>
+              <AnimatedPressable
+                style={styles.errorCta}
+                onPress={() => navigation.replace('Browse', { categoryId: 'all', title: 'Browse' })}
+                activeOpacity={0.92}
+                accessibilityRole="button"
+              >
+                <Text style={styles.errorCtaText}>Browse marketplace</Text>
+                <Ionicons name="arrow-forward" size={20} color={colors.background} />
+              </AnimatedPressable>
+            </View>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   if (!hasPrefix) {
     return (

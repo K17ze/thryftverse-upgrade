@@ -63,7 +63,7 @@ import {
   type NotificationPreviewPolicy } from '../services/notificationsApi';
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { useAppTranslation } from '../i18n/useAppTranslation';
-import { Space, Radius, Typography } from '../theme/designTokens';
+import { Space, Radius, Typography, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { formatHour } from '../utils/timeFormat';
 
@@ -340,7 +340,7 @@ export default function NotificationPreferencesScreen({ navigation }: Props) {
             onPress={() => Linking.openSettings()}
             accessibilityRole="button"
             accessibilityLabel={t('prefs.openSettingsA11y')}
-            hitSlop={8}
+            hitSlop={HitSlop.around(20)}
           >
             <Text style={[styles.permissionBannerAction, { color: colors.brand }]}>{t('prefs.openSettings')}</Text>
           </AnimatedPressable>

@@ -15,7 +15,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import {  Space, Typography, Radius, Stroke } from '../../theme/designTokens';
+import {  Space, Typography, Radius, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { FlagshipProfileMedia } from '../flagship';
 import { isVideoUri } from '../../utils/media';
@@ -320,7 +320,7 @@ export function ProfileHero({
                           rating: rating.toFixed(1),
                           count: ratingReviewCount,
                         })}
-                        hitSlop={{ top: 8, bottom: 8, left: 2, right: 4 }}
+                        hitSlop={HitSlop.around(16)}
                       >
                         <AppIcon name="star" focused size={IconSize.xs} color="ratingStar" opticalCenter accessible={false} />
                         <Text style={styles.trustRatingValue}>{rating.toFixed(1)}</Text>

@@ -25,6 +25,7 @@ import {
   Elevation,
   ZIndex,
 } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 
 const ReanimatedView = Reanimated.View;
 
@@ -83,9 +84,9 @@ export function AppPopover({
   const styles = React.useMemo(() => createStyles(colors), [colors]);
 
   const dismiss = React.useCallback(() => {
-    opacity.value = withTiming(0, { duration: 140, easing: ReanimatedEasing.in(Easing.cubic) });
+    opacity.value = withTiming(0, { duration: Motion.duration.fast, easing: ReanimatedEasing.in(Easing.cubic) });
     if (!reducedMotion) {
-      scale.value = withTiming(0.92, { duration: 140, easing: ReanimatedEasing.in(Easing.cubic) });
+      scale.value = withTiming(0.92, { duration: Motion.duration.fast, easing: ReanimatedEasing.in(Easing.cubic) });
     }
     runOnJS(setVisible)(false);
     onClose?.();
@@ -102,7 +103,7 @@ export function AppPopover({
 
   React.useEffect(() => {
     if (visible) {
-      opacity.value = withTiming(1, { duration: 180, easing: ReanimatedEasing.out(Easing.cubic) });
+      opacity.value = withTiming(1, { duration: Motion.duration.normal, easing: ReanimatedEasing.out(Easing.cubic) });
       if (!reducedMotion) {
         scale.value = withSpring(1, spring.lift);
       }

@@ -221,7 +221,7 @@ function CachedImageComponent({
   style,
   containerStyle,
   contentFit = 'cover',
-  transition = 280,
+  transition = Motion.transitions.mediaLoad.duration,
   blurhash,
   priority = 'normal',
   isVisible = true,
@@ -268,7 +268,7 @@ function CachedImageComponent({
     shimmerX.value = withRepeat(
       withSequence(
         withTiming(1, { duration: Motion.duration.crawl, easing: Easing.inOut(Easing.ease) }),
-        withTiming(-1, { duration: 0 })
+        withTiming(-1, { duration: Motion.duration.instant })
       ),
       -1,
       false
@@ -343,8 +343,8 @@ function CachedImageComponent({
 
   const handleLoad = React.useCallback((e?: any) => {
     setLoaded(true);
-    imageOpacity.value = withTiming(1, { duration: reducedMotionEnabled ? 0 : 200 });
-    previewOpacity.value = withTiming(0, { duration: reducedMotionEnabled ? 0 : 180 });
+    imageOpacity.value = withTiming(1, { duration: reducedMotionEnabled ? Motion.duration.instant : Motion.duration.railSwap });
+    previewOpacity.value = withTiming(0, { duration: reducedMotionEnabled ? Motion.duration.instant : Motion.duration.normal });
     // Normalize decoded source geometry across the three render paths:
     // expo-image emits `e.source`, RN Image emits `e.nativeEvent.source`,
     // expo-av Video emits `e.naturalSize` (with an orientation field).
@@ -364,7 +364,7 @@ function CachedImageComponent({
   const handleError = React.useCallback(() => {
     setFailed(true);
     setLoaded(true);
-    imageOpacity.value = withTiming(1, { duration: 0 });
+    imageOpacity.value = withTiming(1, { duration: Motion.duration.instant });
     previewOpacity.value = withTiming(0, { duration: Motion.duration.touch });
     onError?.();
   }, [imageOpacity, previewOpacity, onError]);
@@ -427,7 +427,7 @@ function CachedImageComponent({
             // Match the main image's focal crop so the LQIP → full-res
             // crossfade doesn't visibly shift the framing.
             contentPosition={contentPosition}
-            transition={0}
+            transition={Motion.duration.instant}
             cachePolicy="memory-disk"
             priority={effectivePriority}
             recyclingKey={`preview-${sourceUri}`}

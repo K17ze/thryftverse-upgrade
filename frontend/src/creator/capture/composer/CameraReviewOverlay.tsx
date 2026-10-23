@@ -174,7 +174,6 @@ export function CameraReviewOverlay({
             style={({ pressed }) => [styles.reviewSaveBtn, pressed && styles.reviewRetakePressed]}
             onPress={handleSave}
             disabled={saving || saved}
-            hitSlop={12}
             accessibilityLabel={saved ? t('capture.reviewSaved') : t('capture.reviewSave')}
             accessibilityHint={t('capture.reviewSaveHint')}
             accessibilityRole="button"
@@ -213,7 +212,6 @@ export function CameraReviewOverlay({
             <Pressable
               style={({ pressed }) => [styles.reviewSendPill, { backgroundColor: colors.textPrimary }, pressed && styles.reviewPrimaryPressed]}
               onPress={() => onConfirm('send')}
-              hitSlop={8}
               accessibilityLabel={t('capture.reviewSend')}
               accessibilityHint={t('capture.reviewSendHint')}
               accessibilityRole="button"

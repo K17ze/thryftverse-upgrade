@@ -92,7 +92,7 @@ export function CoOwnWalletBreakdown({
           <Text style={[styles.heroLabel, { color: colors.textMuted }]}>Spendable now</Text>
           {onTogglePrivacy && (
             <Pressable
-              hitSlop={{ top: HitSlop.around(18), bottom: HitSlop.around(18), left: 12, right: 12 }}
+              hitSlop={HitSlop.around(18)}
               onPress={() => { haptics.tap(); onTogglePrivacy(); }}
               accessibilityRole="button"
               accessibilityLabel={balanceHidden ? 'Show balance' : 'Hide balance'}

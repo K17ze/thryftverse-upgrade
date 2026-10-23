@@ -165,12 +165,12 @@ interface Props {
    */
   items: (Listing | DiscoveryFeedUnit)[];
   /** Legacy navigation callback (Listing[] path). */
-  onPressItem?: (item: Listing) => void;
+  onPressItem?: (item: Listing, initialMediaUri?: string) => void;
   /**
    * Heterogeneous-path navigation callback for listing units. Receives the
    * production `DiscoveryListingSummary` carried by the `ListingFeedUnit`.
    */
-  onItemPress?: (listing: DiscoveryListingSummary) => void;
+  onItemPress?: (listing: DiscoveryListingSummary, initialMediaUri?: string) => void;
   /**
    * Save-toggle callback for listing tiles. When provided, each listing tile
    * renders a bookmark button over the media (Pinterest/Depop quick-save
@@ -336,15 +336,15 @@ export function PinterestMasonryGrid({
 
   // Navigation handlers — kept distinct so the two paths stay type-safe.
   const handleListingPress = useCallback(
-    (item: Listing) => {
-      onPressItem?.(item);
+    (item: Listing, initialMediaUri?: string) => {
+      onPressItem?.(item, initialMediaUri);
     },
     [onPressItem],
   );
 
   const handleUnitPress = useCallback(
-    (listing: DiscoveryListingSummary) => {
-      onItemPress?.(listing);
+    (listing: DiscoveryListingSummary, initialMediaUri?: string) => {
+      onItemPress?.(listing, initialMediaUri);
     },
     [onItemPress],
   );
@@ -368,6 +368,21 @@ export function PinterestMasonryGrid({
   );
 
   const lastPrefetchedIndexRef = React.useRef(-1);
+  // The high-water mark belongs to one feed. A refresh or category change
+  // replaces the head of `items` (or shrinks it) and returns the list to the
+  // top; keeping the old mark suppressed prefetch until the user scrolled past
+  // the previous feed's depth. Pagination appends and keeps the head, so it
+  // keeps the mark.
+  const prefetchFeedHeadRef = React.useRef<{ key: string | null; length: number }>({ key: null, length: 0 });
+  const feedHeadKey = items.length > 0 ? items[0].id : null;
+  const feedLength = items.length;
+  React.useEffect(() => {
+    const previous = prefetchFeedHeadRef.current;
+    if (previous.key !== feedHeadKey || feedLength < previous.length) {
+      lastPrefetchedIndexRef.current = -1;
+    }
+    prefetchFeedHeadRef.current = { key: feedHeadKey, length: feedLength };
+  }, [feedHeadKey, feedLength]);
   const prefetchViewabilityConfig = React.useRef({ itemVisiblePercentThreshold: 50, minimumViewTime: 100 });
   const handlePrefetchViewableItemsChanged = React.useCallback(
     (info: { viewableItems: import('react-native').ViewToken[] }) => {
@@ -422,7 +437,7 @@ export function PinterestMasonryGrid({
         <View style={{ paddingHorizontal: gap / 2, paddingBottom: gap, width: '100%' }}>
           <ProductDiscoveryTile
             item={item}
-            onPress={() => handleListingPress(item)}
+            onPress={(initialMediaUri) => handleListingPress(item, initialMediaUri)}
             onLongPress={onListingLongPress ? () => onListingLongPress(mapListingToDiscoverySummary(item)) : undefined}
             // Pass only server-truth geometry. When the row carries none,
             // undefined lets the tile's measured-geometry feedback resolve
@@ -626,7 +641,7 @@ interface UnitRenderContext {
   colWidth: number;
   testIDPrefix?: string;
   firstItemTestID?: string;
-  onListingPress: (listing: DiscoveryListingSummary) => void;
+  onListingPress: (listing: DiscoveryListingSummary, initialMediaUri?: string) => void;
   onListingSaveToggle?: (listing: DiscoveryListingSummary) => void;
   onListingSaveLongPress?: (listing: DiscoveryListingSummary) => void;
   onListingLongPress?: (listing: DiscoveryListingSummary) => void;
@@ -661,7 +676,7 @@ function renderUnit(
         >
           <ProductDiscoveryTile
             item={u.listing}
-            onPress={() => ctx.onListingPress(u.listing)}
+            onPress={(initialMediaUri) => ctx.onListingPress(u.listing, initialMediaUri)}
             onLongPress={ctx.onListingLongPress ? () => ctx.onListingLongPress!(u.listing) : undefined}
             // u.aspectRatio is the assembly-time reservation (server truth
             // or the 3:4 standard). Pass only the server-resolved value so

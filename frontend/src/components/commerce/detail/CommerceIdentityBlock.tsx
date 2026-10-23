@@ -4,7 +4,7 @@ import { IconSize } from '../../../theme/iconTokens';
 import { View, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
-import { Space, Control, Stroke } from '../../../theme/designTokens';
+import { Space, Control, Stroke, HitSlop } from '../../../theme/designTokens';
 import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { RadiusRoleValue } from '../../../theme/surfaceRadiusRules';
@@ -99,7 +99,7 @@ export function CommerceIdentityBlock({
             {item.condition ? (
               <AnimatedPressable
                 onPress={onConditionPress}
-                hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
+                hitSlop={HitSlop.around(IconSize.xs)}
                 style={[
                   styles.conditionChip,
                   {
@@ -133,7 +133,6 @@ export function CommerceIdentityBlock({
           {hasSizeGuide && (
             <AnimatedPressable
               onPress={onSizeGuidePress}
-              hitSlop={8}
               style={styles.quietTextTarget}
               scaleValue={0.98}
               hapticFeedback="light"

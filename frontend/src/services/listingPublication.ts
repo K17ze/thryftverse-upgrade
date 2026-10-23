@@ -2,7 +2,7 @@ import { MediaUploadQueue } from './mediaUploadQueue';
 import { createListingOnApi, createListingImageOnApi, type ListingCreateBody } from './listingsApi';
 import { ListingMediaDraftItem } from '../utils/mediaUploadAsset';
 import { makeStableId } from '../utils/createStableId';
-import { ApiRequestError, isRecord } from '../lib/apiClient';
+import { ApiRequestError, isRecord, parseApiError } from '../lib/apiClient';
 import { OFFLINE_WRITE_QUEUED_CODE } from '../lib/offlineQueue';
 
 export type PublicationStage =
@@ -53,6 +53,9 @@ export interface PublicationInput {
   /** Seller-declared offer floor (% of list price) — POST /listings accepts
    *  it; omitting it must never fabricate a floor. */
   minOfferPct?: number | null;
+  /** Seller offer opt-out — false closes the Make-offer path. Omitted =
+   *  platform default (accepting); never synthesised. */
+  acceptsOffers?: boolean;
   /** Sustainability inputs — real listings columns. */
   materialComposition?: string;
   weightKg?: number;
@@ -178,8 +181,27 @@ export async function executePublication(
     //    listing row is created, so a media failure never leaves an active
     //    listing behind.
     setStage('uploading_media');
+    // `mediaDraftItems[].status` is a hint restored from the persisted sell
+    // draft, not evidence that bytes reached the origin. The only durable record
+    // of an uploaded asset is the queue's own snapshot, and the queue is
+    // constructed with no `storageKey` at every call site, so its key is derived
+    // from an in-process instance counter (mediaUploadQueue.ts:240) - a restored
+    // draft can therefore hold `status: 'uploaded'` for an asset whose queue
+    // record was never read back, and trusting the flag skipped that asset
+    // forever: it was never re-added, so `uploadedMediaByAssetId` stayed empty
+    // and the check below failed with no way to retry.
+    //
+    // Ask the queue instead. `getResultMap()` is read before hydration completes,
+    // so it can be empty here; that is safe rather than racy, because
+    // `addAssets` awaits `ready` and then skips an id whose item is already
+    // `uploaded` (:252-254). The map is therefore an optimisation on the common
+    // path, and `addAssets` remains the guard that prevents a duplicate upload.
+    const queueResults = queue.getResultMap();
     const itemsToUpload = input.mediaDraftItems.filter(
-      (m) => m.source === 'local' && m.status !== 'uploaded' && !ctx.uploadedMediaByAssetId[m.id]
+      (m) =>
+        m.source === 'local' &&
+        !ctx.uploadedMediaByAssetId[m.id] &&
+        queueResults.get(m.id)?.state !== 'uploaded'
     );
 
     if (itemsToUpload.length > 0) {
@@ -273,6 +295,7 @@ export async function executePublication(
         shippingMethod: input.shippingMethod,
         shippingPayer: input.shippingPayer,
         minOfferPct: input.minOfferPct,
+        acceptsOffers: input.acceptsOffers,
         materialComposition: input.materialComposition,
         weightKg: input.weightKg,
         attributes: input.attributes,
@@ -339,7 +362,10 @@ export async function executePublication(
     setStage('completed');
     return { ok: true, listingId: ctx.listingId, status: ctx.listingStatus, context: ctx };
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : 'Publishing failed — try again.';
-    return fail(msg);
+    // parseApiError, not e.message: ApiRequestError's own message is the
+    // transport line ("Request failed (409) for https://…/listings"), which
+    // is neither actionable nor safe to show. Known codes are mapped to
+    // copy the seller can act on; anything else keeps the server's text.
+    return fail(parseApiError(e, 'Publishing failed — try again.').message);
   }
 }

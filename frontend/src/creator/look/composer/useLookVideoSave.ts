@@ -109,6 +109,8 @@ function compositionRefusalCopy(cause: OnDeviceVideoSaveCause): string {
       return 'Filters and effects need the full render — publish this Look to get the video with them.';
     case 'media_source_remote':
       return 'This clip is not stored on this device yet, so it cannot be saved from here.';
+    case 'overlay_animated':
+      return 'Animated layers need the full render — publish this Look to get the video with them.';
     case 'gif_overlay':
     case 'overlay_unsupported':
     case 'overlay_render_failed':

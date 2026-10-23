@@ -32,6 +32,8 @@ import android.text.style.AbsoluteSizeSpan
 import android.text.style.AlignmentSpan
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
+import androidx.media3.common.OverlaySettings
+import androidx.media3.common.util.Size
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
@@ -51,13 +53,69 @@ object VideoOverlayFactory {
     val list = ImmutableList.builder<TextureOverlay>()
     overlays?.forEach { overlay ->
       overlay.match(
-        first = { text -> list.add(textOverlay(text, frameWidth, frameHeight)) },
+        first = { text ->
+          list.add(withWindow(textOverlay(text, frameWidth, frameHeight), text.startMs, text.endMs))
+        },
         second = { sticker ->
-          stickerOverlay(context, sticker, frameWidth, frameHeight)?.let { list.add(it) }
+          stickerOverlay(context, sticker, frameWidth, frameHeight)
+            ?.let { list.add(withWindow(it, sticker.startMs, sticker.endMs)) }
         },
       )
     }
     return list.build()
+  }
+
+  /** Wrap an overlay in a per-frame visibility window when the request
+   *  carries one; untimed overlays return untouched. */
+  private fun withWindow(
+    overlay: TextureOverlay,
+    startMs: Double?,
+    endMs: Double?,
+  ): TextureOverlay {
+    if (startMs == null && endMs == null) return overlay
+    val startUs = ((startMs ?: 0.0) * 1000).toLong()
+    val endUs = endMs?.let { (it * 1000).toLong() } ?: Long.MAX_VALUE
+    return TimedOverlay(overlay, startUs, endUs)
+  }
+
+  /**
+   * Per-frame visibility window. `TextureOverlay.getOverlaySettings` is
+   * queried per output frame; outside [startUs, endUs) this returns
+   * settings with alphaScale 0, so the overlay is invisible there while
+   * keeping its authored anchor/scale/rotation inside the window.
+   *
+   * NOTE: `presentationTimeUs` at the composition-level `OverlayEffect` is
+   * assumed to be the output (post trim/speed/freeze) timeline — the same
+   * base the JS adapter writes `startMs`/`endMs` against. This needs
+   * device validation.
+   */
+  private class TimedOverlay(
+    private val delegate: TextureOverlay,
+    private val startUs: Long,
+    private val endUs: Long,
+  ) : TextureOverlay() {
+    private val hiddenSettings: OverlaySettings =
+      StaticOverlaySettings.Builder().setAlphaScale(0f).build()
+
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings =
+      if (presentationTimeUs in startUs until endUs) {
+        delegate.getOverlaySettings(presentationTimeUs)
+      } else {
+        hiddenSettings
+      }
+
+    override fun getTextureId(presentationTimeUs: Long): Int =
+      delegate.getTextureId(presentationTimeUs)
+
+    override fun getTextureSize(presentationTimeUs: Long): Size =
+      delegate.getTextureSize(presentationTimeUs)
+
+    override fun getVertexTransformation(presentationTimeUs: Long): FloatArray =
+      delegate.getVertexTransformation(presentationTimeUs)
+
+    override fun configure(inputSize: Size) = delegate.configure(inputSize)
+
+    override fun release() = delegate.release()
   }
 
   private fun anchorX(overlay: OverlayGeometry): Float =

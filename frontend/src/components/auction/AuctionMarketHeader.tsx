@@ -73,7 +73,6 @@ export function AuctionMarketHeader({
         {showBack && onBack ? (
           <Pressable
             onPress={onBack}
-            hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel="Go back"
             style={styles.iconBtn}
@@ -94,7 +93,6 @@ export function AuctionMarketHeader({
           {searchAction && (
             <Pressable
               onPress={searchAction.onPress}
-              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={searchAction.label}
               style={styles.iconBtn}
@@ -106,7 +104,6 @@ export function AuctionMarketHeader({
           {filterAction && (
             <Pressable
               onPress={filterAction.onPress}
-              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={filterAction.label}
               style={styles.iconBtn}
@@ -119,7 +116,6 @@ export function AuctionMarketHeader({
           {showActivityBadge && activityAction && (
             <Pressable
               onPress={activityAction.onPress}
-              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={activityAction.label}
               style={styles.iconBtn}
@@ -137,7 +133,6 @@ export function AuctionMarketHeader({
           {overflowActions.length > 0 && (
             <Pressable
               onPress={() => setOverflowOpen(true)}
-              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel="More auction options"
               style={styles.iconBtn}
@@ -150,7 +145,6 @@ export function AuctionMarketHeader({
           {createAction && (
             <Pressable
               onPress={createAction.onPress}
-              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={createAction.label}
               style={styles.createBtn}

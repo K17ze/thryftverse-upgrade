@@ -10,7 +10,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Typography, Radius, Stroke } from '../theme/designTokens';
+import { Space, Typography, Radius, Stroke, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
@@ -190,7 +190,7 @@ export default function ResolutionCentreScreen() {
               key={opt.value}
               style={({ pressed }) => [styles.filterChip, isActive && styles.filterChipActive, pressed && { opacity: 0.7 }]}
               onPress={() => { haptics.selection(); setFilter(opt.value); }}
-              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+              hitSlop={HitSlop.around(30)}
               accessibilityRole="button"
               accessibilityLabel={t(opt.accessibilityKey)}
             >

@@ -131,6 +131,22 @@ describe('layer manipulation transactions', () => {
     editor.unmount();
   });
 
+  it('holds a live twist on the right angle it passes near, ticking once on entry', () => {
+    const editor = mount();
+    const rad = (deg: number) => deg * Math.PI / 180;
+    editor.start('Rotation');
+    editor.update('Rotation', { rotation: rad(88) });
+    expect(editor.params.rotationSV.value).toBe(90);
+    editor.update('Rotation', { rotation: rad(91) });
+    expect(editor.params.rotationSV.value).toBe(90);
+    expect(editor.params.haptic.selection).toHaveBeenCalledTimes(1);
+    editor.update('Rotation', { rotation: rad(100) });
+    expect(editor.params.rotationSV.value).toBeCloseTo(100);
+    editor.finish('Rotation');
+    expect(editor.change).toHaveBeenCalledExactlyOnceWith('layer', { scale: 1, rotation: expect.closeTo(100, 5) });
+    editor.unmount();
+  });
+
   it('persists screen-reader resize and rotation actions and ignores them while a gesture owns the layer', () => {
     const editor = mount(false, false, true);
     editor.adjust('Resize handle, top left', 'increment');

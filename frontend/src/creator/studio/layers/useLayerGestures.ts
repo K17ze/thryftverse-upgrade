@@ -11,7 +11,7 @@ import {
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import type { useHaptic } from '../../../hooks/useHaptic';
 import type { MultiDragCommit, MultiDragOwnerTransform, MultiDragPosition } from '../../shared/useMultiSelect';
-import { beginLayerManipulation, finishLayerManipulation, settleLayerManipulation, settleGroupPositions, PAN_PART, PINCH_PART, ROTATION_PART, HANDLE_PARTS, TRANSFORM_PARTS, type LayerManipulation, type LayerTransformValues } from './layerManipulation';
+import { applyRotationDetent, beginLayerManipulation, finishLayerManipulation, settleLayerManipulation, settleGroupPositions, PAN_PART, PINCH_PART, ROTATION_PART, HANDLE_PARTS, TRANSFORM_PARTS, type LayerManipulation, type LayerTransformValues } from './layerManipulation';
 import {
   RAD_TO_DEG,
   SMART_GUIDE_THRESHOLD_PX,
@@ -177,10 +177,16 @@ export function useLayerGestures({
   const [gestureBadge, setGestureBadge] = useState<string | null>(null);
   const live = useRef(true);
   const notifiedActive = useRef(false);
+  // Initialize session.origin from the canonical layer transform values
+  // (layer.x/y/scale/rotation) instead of reading other SharedValues' `.value`
+  // during render. Reading another shared value inside render triggers
+  // Reanimated strict-mode warnings; the UI-thread worklets will keep the
+  // session in sync during gestures.
   const session = useSharedValue<LayerManipulation>({ revision: 0, active: 0, participants: 0, cancelled: false,
-    origin: { x: translateX.value, y: translateY.value, scale: scaleSV.value, rotation: rotationSV.value } });
+    origin: { x: layer.x * canvasWidth, y: layer.y * canvasHeight, scale: layer.scale, rotation: layer.rotation } });
   const multiEpoch = useSharedValue(0);
   const pendingTransform = useSharedValue<LayerTransformValues | null>(null);
+  const rotationDetentSV = useSharedValue(0);
   const notifyManipulation = useCallback((active: boolean) => {
     if (!active || live.current) {
       notifiedActive.current = active;
@@ -495,10 +501,18 @@ export function useLayerGestures({
           if (!beginManipulation(ROTATION_PART)) return;
           startRotation.value = rotationSV.value;
           lastBadgeSV.value = -1;
+          rotationDetentSV.value = 0;
         })
         .onUpdate((e) => {
           if (session.value.cancelled || (session.value.active & ROTATION_PART) === 0) return;
-          rotationSV.value = startRotation.value + e.rotation * RAD_TO_DEG;
+          const live = applyRotationDetent(startRotation.value + e.rotation * RAD_TO_DEG);
+          rotationSV.value = live.rotation;
+          // One tick on entering a detent, none while held or on leaving.
+          const inDetent = live.detent ? 1 : 0;
+          if (inDetent !== rotationDetentSV.value) {
+            rotationDetentSV.value = inDetent;
+            if (inDetent === 1) runOnJS(haptic.selection)();
+          }
           const deg = Math.round(normaliseDegrees(rotationSV.value));
           if (deg !== lastBadgeSV.value) {
             lastBadgeSV.value = deg;
@@ -506,7 +520,7 @@ export function useLayerGestures({
           }
         })
         .onFinalize((_event, success) => finishManipulation(ROTATION_PART, success)),
-    [mode, layer.locked, rotationSV, startRotation, beginManipulation, finishManipulation, session, lastBadgeSV]
+    [mode, layer.locked, rotationSV, startRotation, beginManipulation, finishManipulation, session, lastBadgeSV, rotationDetentSV, haptic]
   );
 
   const tapGesture = useMemo(

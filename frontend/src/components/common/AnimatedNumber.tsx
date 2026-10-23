@@ -14,6 +14,7 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { Motion } from '../../theme/motionTokens';
 
 const STEPS = 40;
 
@@ -35,7 +36,7 @@ export interface AnimatedNumberProps {
 export function AnimatedNumber({
   value,
   format,
-  duration = 900,
+  duration = Motion.duration.crawl,
   animateOnMount = true,
   style,
   testID,

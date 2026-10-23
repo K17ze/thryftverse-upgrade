@@ -20,6 +20,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { Motion } from '../../theme/motionTokens';
 
 export function LivePulse({ size = 8, color }: { size?: number; color: string }) {
   const reducedMotion = useReducedMotion();
@@ -32,8 +33,8 @@ export function LivePulse({ size = 8, color }: { size?: number; color: string })
     }
     scale.value = withRepeat(
       withSequence(
-        withTiming(1.3, { duration: 800, easing: Easing.inOut(Easing.ease) }),
-        withTiming(1.0, { duration: 800, easing: Easing.inOut(Easing.ease) }),
+        withTiming(1.3, { duration: Motion.duration.crawl, easing: Easing.inOut(Easing.ease) }),
+        withTiming(1.0, { duration: Motion.duration.crawl, easing: Easing.inOut(Easing.ease) }),
       ),
       -1,
     );

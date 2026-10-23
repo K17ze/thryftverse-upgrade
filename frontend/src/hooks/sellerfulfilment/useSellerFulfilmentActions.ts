@@ -98,7 +98,9 @@ export function useSellerFulfilmentActions({
   const handleGenerateLabel = useCallback(async () => {
     // In-flight and already-labelled guards: the endpoint is idempotent but
     // the CTA must not fire while a label exists or a request is running.
-    if (isGeneratingLabel || generatedLabelUrl) return;
+    // The verification hold withdraws canDispatch; a stale press must not
+    // reach the endpoint, which answers 409 VERIFICATION_PENDING.
+    if (!canDispatch || isGeneratingLabel || generatedLabelUrl) return;
     setIsGeneratingLabel(true);
     setLabelError(null);
     setLabelErrorCode(null);

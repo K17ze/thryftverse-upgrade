@@ -3,6 +3,7 @@ import {
   splitPageClip,
   duplicateClipPage,
   deleteClipPage,
+  retimePageOverlays,
 } from '../timeline/TimelineDocOps';
 import type {
   CreatorDocument,
@@ -230,5 +231,132 @@ describe('deleteClipPage', () => {
       makePage('p2', [makeMediaLayer('m2')]),
     ]);
     expect(deleteClipPage(doc, 5)).toBeNull();
+  });
+});
+
+// ── retimePageOverlays ───────────────────────────────────────────────
+
+describe('retimePageOverlays', () => {
+  const layerRange = (doc: CreatorDocument, pageId: string, layerId: string) =>
+    doc.pages.find((p) => p.id === pageId)!.layers.find((l) => l.id === layerId)!.timeRange;
+
+  it('scale: remaps overlay windows linearly when the page speeds up', () => {
+    const prev = makeDoc([
+      makePage('p1', [makeMediaLayer('m1'), makeTextLayer('t1', { timeRange: { startMs: 6000, endMs: 9000 } })]),
+    ]);
+    // Same clip at 2× — page span 10000 → 5000.
+    const next = makeDoc([
+      makePage('p1', [makeMediaLayer('m1', { speed: 2 }), makeTextLayer('t1', { timeRange: { startMs: 6000, endMs: 9000 } })]),
+    ]);
+    const out = retimePageOverlays(prev, next, 'p1', 'scale');
+    expect(layerRange(out, 'p1', 't1')).toEqual({ startMs: 3000, endMs: 4500 });
+  });
+
+  it('scale: re-times relative to the re-timed page start and leaves other pages alone', () => {
+    const prev = makeDoc([
+      makePage('p1', [makeMediaLayer('m1'), makeTextLayer('t1', { timeRange: { startMs: 1000, endMs: 2000 } })]),
+      // p2 starts at 10000 (p1's 10s span); overlay at [11000, 14000].
+      makePage('p2', [makeMediaLayer('m2'), makeTextLayer('t2', { timeRange: { startMs: 11000, endMs: 14000 } })]),
+    ]);
+    const next = makeDoc([
+      makePage('p1', [makeMediaLayer('m1'), makeTextLayer('t1', { timeRange: { startMs: 1000, endMs: 2000 } })]),
+      makePage('p2', [makeMediaLayer('m2', { speed: 2 }), makeTextLayer('t2', { timeRange: { startMs: 11000, endMs: 14000 } })]),
+    ]);
+    const out = retimePageOverlays(prev, next, 'p2', 'scale');
+    // p2's window is still [10000, 15000] → the range halves around its start.
+    expect(layerRange(out, 'p2', 't2')).toEqual({ startMs: 10500, endMs: 12000 });
+    expect(layerRange(out, 'p1', 't1')).toEqual({ startMs: 1000, endMs: 2000 });
+  });
+
+  it('fit: slides a clipped tail into the window preserving length, leaves in-window ranges alone', () => {
+    const prev = makeDoc([
+      makePage('p1', [
+        makeMediaLayer('m1'),
+        makeTextLayer('t_tail', { timeRange: { startMs: 6000, endMs: 9000 } }),
+        makeTextLayer('t_in', { timeRange: { startMs: 1000, endMs: 2000 } }),
+      ]),
+    ]);
+    // Trimmed 10000 → 5000.
+    const next = makeDoc([
+      makePage('p1', [
+        makeMediaLayer('m1', { trimEndMs: 5000 }),
+        makeTextLayer('t_tail', { timeRange: { startMs: 6000, endMs: 9000 } }),
+        makeTextLayer('t_in', { timeRange: { startMs: 1000, endMs: 2000 } }),
+      ]),
+    ]);
+    const out = retimePageOverlays(prev, next, 'p1', 'fit');
+    expect(layerRange(out, 'p1', 't_tail')).toEqual({ startMs: 2000, endMs: 5000 });
+    expect(layerRange(out, 'p1', 't_in')).toEqual({ startMs: 1000, endMs: 2000 });
+  });
+
+  it('fit: an overlay longer than the window fills the window', () => {
+    const prev = makeDoc([
+      makePage('p1', [makeMediaLayer('m1'), makeTextLayer('t1', { timeRange: { startMs: 2000, endMs: 9000 } })]),
+    ]);
+    const next = makeDoc([
+      makePage('p1', [makeMediaLayer('m1', { trimEndMs: 5000 }), makeTextLayer('t1', { timeRange: { startMs: 2000, endMs: 9000 } })]),
+    ]);
+    const out = retimePageOverlays(prev, next, 'p1', 'fit');
+    expect(layerRange(out, 'p1', 't1')).toEqual({ startMs: 0, endMs: 5000 });
+  });
+
+  it('removes a timeRange that collapses below 1ms instead of persisting an invisible sliver', () => {
+    const prev = makeDoc([
+      makePage('p1', [makeMediaLayer('m1'), makeTextLayer('t1', { timeRange: { startMs: 9000, endMs: 9001 } })]),
+    ]);
+    const next = makeDoc([
+      makePage('p1', [makeMediaLayer('m1', { speed: 2 }), makeTextLayer('t1', { timeRange: { startMs: 9000, endMs: 9001 } })]),
+    ]);
+    const out = retimePageOverlays(prev, next, 'p1', 'scale');
+    // [9000,9001] scales to [4500,4500.5] — under 1ms, so the range drops.
+    const layer = out.pages[0].layers.find((l) => l.id === 't1')!;
+    expect(layer.timeRange).toBeUndefined();
+  });
+
+  it('returns next unchanged when the page is missing or nothing moved', () => {
+    const doc = makeDoc([
+      makePage('p1', [makeMediaLayer('m1'), makeTextLayer('t1', { timeRange: { startMs: 1000, endMs: 2000 } })]),
+    ]);
+    expect(retimePageOverlays(doc, doc, 'missing', 'scale')).toBe(doc);
+    // Same doc — nothing changed.
+    expect(retimePageOverlays(doc, doc, 'p1', 'scale')).toBe(doc);
+  });
+});
+
+// ── split overlay partition ──────────────────────────────────────────
+
+describe('splitPageClip — overlay windows', () => {
+  it('moves overlays authored in the second half, clamps spanning ones, keeps earlier ones', () => {
+    const doc = makeDoc([
+      makePage('p1', [
+        makeMediaLayer('m1'),
+        makeTextLayer('t_second', { timeRange: { startMs: 7000, endMs: 9000 }, clipId: 'm1' }),
+        makeTextLayer('t_span', { timeRange: { startMs: 4000, endMs: 6000 } }),
+        makeTextLayer('t_first', { timeRange: { startMs: 1000, endMs: 2000 } }),
+      ]),
+    ]);
+    // Split at source 5000 → absolute boundary at 5000 (page start 0).
+    const result = splitPageClip(doc, 0, 'm1', 5000)!;
+    expect(result).not.toBeNull();
+    const [first, second] = result.document.pages;
+
+    // Second-half overlay moved to the new page, range and z-order kept,
+    // clipId re-pointed at the new clip layer.
+    const moved = second.layers.find((l) => l.id === 't_second')!;
+    expect(moved).toBeDefined();
+    expect(moved.timeRange).toEqual({ startMs: 7000, endMs: 9000 });
+    expect(moved.clipId).toBe(result.secondClipLayerId);
+    // Placed after the media layer in the new page's stack.
+    expect(second.layers[0].id).toBe(result.secondClipLayerId);
+    expect(second.layers.indexOf(moved)).toBeGreaterThan(0);
+
+    // Spanning overlay stays on the first page, clamped at the split.
+    const spanning = first.layers.find((l) => l.id === 't_span')!;
+    expect(spanning.timeRange).toEqual({ startMs: 4000, endMs: 5000 });
+
+    // Earlier overlay untouched.
+    const earlier = first.layers.find((l) => l.id === 't_first')!;
+    expect(earlier.timeRange).toEqual({ startMs: 1000, endMs: 2000 });
+    expect(first.layers.find((l) => l.id === 't_second')).toBeUndefined();
   });
 });

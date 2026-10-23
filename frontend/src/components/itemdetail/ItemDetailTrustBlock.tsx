@@ -50,7 +50,6 @@ export interface ItemDetailTrustBlockProps {
 
 interface TrustRowSpec {
   key: string;
-  icon: string;
   label: string;
   detail?: string;
   trailing?: string;
@@ -83,7 +82,6 @@ export function ItemDetailTrustBlock({
   if (commerce?.protectionPolicy?.available) {
     rows.push({
       key: 'buyerProtection',
-      icon: 'shield-checkmark-outline',
       label: commerce.protectionPolicy.label || t('detail.trust.buyerProtection'),
       detail: commerce.protectionPolicy.summary || undefined,
       onPress: onShowPurchaseDetails,
@@ -96,7 +94,6 @@ export function ItemDetailTrustBlock({
   if (canTransact) {
     rows.push({
       key: 'secureCheckout',
-      icon: 'lock-closed-outline',
       label: t('detail.trust.secureCheckout'),
       detail: t('detail.trust.secureCheckoutDetail'),
     });
@@ -105,7 +102,6 @@ export function ItemDetailTrustBlock({
   if (memberSinceLabel) {
     rows.push({
       key: 'memberSince',
-      icon: 'calendar-outline',
       label: t('detail.trust.memberSince', { date: memberSinceLabel }),
     });
   }
@@ -113,7 +109,6 @@ export function ItemDetailTrustBlock({
   if (seller?.reviewCount != null && seller.reviewCount > 0 && onViewSeller) {
     rows.push({
       key: 'reviews',
-      icon: 'star-outline',
       label: t('detail.trust.seeAllReviews'),
       trailing: String(seller.reviewCount),
       onPress: onViewSeller,
@@ -129,12 +124,6 @@ export function ItemDetailTrustBlock({
         const isLast = index === rows.length - 1;
         const content = (
           <>
-            <AppIcon
-              name={row.icon}
-              size={IconSize.sm}
-              color="textSecondary"
-              accessible={false}
-            />
             <View style={styles.labelCluster}>
               <Text
                 style={[styles.label, { color: colors.textPrimary }]}

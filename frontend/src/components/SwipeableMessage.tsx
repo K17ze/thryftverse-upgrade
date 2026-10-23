@@ -13,6 +13,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Radius } from '../theme/designTokens';
+import { Motion } from '../theme/motionTokens';
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
@@ -131,7 +132,7 @@ export function SwipeableMessage({
     gesture.onFinalize?.(() => {
       hasTriggeredHaptic.value = false;
       translateX.value = withTiming(0, {
-        duration: reducedMotion ? 0 : 200,
+        duration: reducedMotion ? 0 : Motion.transitions.tabSwitch.duration,
         easing: Easing.out(Easing.cubic),
       });
     });

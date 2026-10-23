@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BottomSheet } from '../BottomSheet';
 import { Control, Space } from '../../theme/designTokens';
@@ -7,6 +7,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { toEtaLabelFromRange, SELLER_COVERED_POSTAGE_LABEL } from '../../utils/checkoutFlow';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import type { ShippingQuoteItem } from '../../services/commerceApi';
 
 interface Props {
@@ -18,136 +19,128 @@ interface Props {
   /** quoteId of the currently applied option (null = carrier fallback). */
   selectedQuoteId: string | null;
   onSelect: (quote: ShippingQuoteItem) => void | Promise<void>;
+  busy?: boolean;
+  error?: string | null;
+  onRefresh?: () => void | Promise<void>;
 }
 
-/**
- * Per-option delivery selector — the checkout's shipping picker.
- *
- * Every row is a real server quote (label, price, ETA range, tracking) —
- * no estimated catalog prices are shown here; the fallback carrier option
- * stays on the delivery row when quoting failed, and this sheet only opens
- * when multiple persisted quotes exist.
- */
+/** Select among persisted delivery quotes without hiding quote state in local UI. */
 export function CheckoutDeliverySelector({
   visible,
   onDismiss,
   quotes,
   selectedQuoteId,
   onSelect,
+  busy = false,
+  error,
+  onRefresh,
 }: Props) {
   const { colors } = useAppTheme();
+  const { t } = useAppTranslation('commerce');
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const { formatFromFiat } = useFormattedPrice();
 
   return (
     <BottomSheet visible={visible} onDismiss={onDismiss} snapPoint={0.55}>
-      <Text style={styles.title}>Delivery speed</Text>
-      <ScrollView
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={styles.heading}>
+        <Text style={styles.title}>{t('deliverySelector.title')}</Text>
+        <Pressable onPress={onDismiss} style={({ pressed }) => [styles.close, pressed && styles.rowPressed]} hitSlop={4}
+          accessibilityRole="button" accessibilityLabel={t('deliverySelector.close')}>
+          <Ionicons name="close" size={22} color={colors.textPrimary} accessible={false} />
+        </Pressable>
+      </View>
+
+      <View style={styles.list}>
         {quotes.map((quote) => {
           const isSelected = quote.quoteId != null && quote.quoteId === selectedQuoteId;
+          const disabled = busy || typeof quote.quoteId !== 'string' || quote.quoteId.trim().length === 0;
           const eta = toEtaLabelFromRange(quote.etaMinDays, quote.etaMaxDays);
-          // W30-A: the price column shows what the buyer pays — a
-          // seller-covered listing renders the covered-by-seller wording,
-          // not the carrier's label price the seller is absorbing.
+          // Keep buyer-billable postage semantics: carrier label cost is not
+          // presented as the buyer's charge when the seller covers shipping.
           const priceLabel = quote.shippingPayer === 'seller'
             ? SELLER_COVERED_POSTAGE_LABEL
             : formatFromFiat(quote.buyerPostageGbp ?? quote.priceFromGbp, 'GBP');
-          const meta = [
-            eta,
-            quote.tracking ? 'Tracked' : null,
-            quote.live ? 'Live quote' : 'Estimated',
-          ]
-            .filter(Boolean)
-            .join(' · ');
+          const meta = [eta, quote.tracking ? t('deliverySelector.tracked') : null,
+            quote.live ? t('deliverySelector.live') : t('deliverySelector.estimated')]
+            // eslint-disable-next-line i18next/no-literal-string -- punctuation separates translated metadata values.
+            .filter(Boolean).join(' · ');
           return (
             <Pressable
               key={quote.quoteId ?? quote.carrierId}
               onPress={() => onSelect(quote)}
+              disabled={disabled}
               hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
-              style={({ pressed }) => [
-                styles.row,
-                isSelected && styles.rowSelected,
-                pressed && styles.rowPressed,
-              ]}
+              style={({ pressed }) => [styles.row, disabled && styles.rowDisabled, pressed && !disabled && styles.rowPressed]}
               accessibilityRole="radio"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`${quote.label}, ${priceLabel}, ${meta}${isSelected ? ', selected' : ''}`}
+              accessibilityState={{ checked: isSelected, disabled }}
+              accessibilityLabel={`${quote.label}, ${priceLabel}, ${meta}`}
+              accessibilityHint={t('deliverySelector.choose')}
             >
+              <Ionicons
+                name={isSelected ? 'checkmark-circle' : 'radio-button-off'}
+                size={22}
+                color={isSelected ? colors.brand : colors.textMuted}
+                accessible={false}
+              />
               <View style={styles.rowInfo}>
-                <Text style={styles.optionLabel}>{quote.label}</Text>
-                <Text style={styles.optionMeta}>{meta}</Text>
+                <Text style={styles.optionLabel} maxFontSizeMultiplier={2}>{quote.label}</Text>
+                <Text style={styles.optionMeta} maxFontSizeMultiplier={2}>{meta}</Text>
+                <Text style={styles.optionPrice} maxFontSizeMultiplier={2}>{priceLabel}</Text>
               </View>
-              <Text style={styles.optionPrice}>{priceLabel}</Text>
-              {isSelected ? (
-                <Ionicons name="checkmark-circle" size={22} color={colors.brand} />
-              ) : (
-                <Ionicons name="radio-button-off" size={22} color={colors.textMuted} />
-              )}
             </Pressable>
           );
         })}
-      </ScrollView>
-
-      <View style={styles.noteFooter}>
-        <Ionicons name="information-circle-outline" size={12} color={colors.textMuted} />
-        <Text style={styles.noteText}>Delivery price updates the order total</Text>
+        {quotes.length === 0 && (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText} accessibilityLiveRegion="polite">
+              {busy ? t('deliverySelector.updating') : error || t('deliverySelector.empty')}
+            </Text>
+            {!busy && onRefresh && (
+              <Pressable
+                onPress={() => void onRefresh()}
+                accessibilityRole="button"
+                accessibilityLabel={t('deliverySelector.retry')}
+                style={({ pressed }) => [styles.retry, pressed && styles.rowPressed]}
+              >
+                <Text style={styles.retryText}>{t('deliverySelector.retry')}</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
       </View>
+
+      {quotes.length > 0 && <View style={styles.noteFooter}>
+        <Text style={styles.noteText} accessibilityLiveRegion="polite">{t(busy ? 'deliverySelector.updating' : 'deliverySelector.updatesTotal')}</Text>
+      </View>}
     </BottomSheet>
   );
 }
 
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
-  title: {
-    fontSize: TypographyV2.sectionTitle.size,
-    fontFamily: TypographyV2.sectionTitle.fontFamily,
-    color: colors.textPrimary,
-    textAlign: 'center',
-    marginBottom: Space.md },
-  listContent: {
-    paddingHorizontal: Space.md,
-    paddingBottom: Space.xl },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: Control.row,
-    paddingVertical: Space.md,
-    paddingHorizontal: Space.md,
-    gap: Space.sm + 2,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border },
-  rowSelected: {
-    backgroundColor: colors.brandSubtle },
-  rowPressed: {
-    opacity: 0.7 },
-  rowInfo: {
-    flex: 1,
-    gap: Space.xxs },
-  optionLabel: {
-    fontSize: TypographyV2.body.size,
-    fontFamily: TypographyV2.body.fontFamily,
-    color: colors.textPrimary },
-  optionMeta: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textSecondary },
-  optionPrice: {
-    fontSize: TypographyV2.bodyStrong.size,
-    fontFamily: TypographyV2.bodyStrong.fontFamily,
-    fontVariant: ['tabular-nums'],
-    color: colors.textPrimary },
-  noteFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Space.xs,
-    paddingVertical: Space.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border },
-  noteText: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textMuted,
-    letterSpacing: 0.2 } });
+  heading: { minHeight: Control.row, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    gap: Space.sm, paddingHorizontal: Space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle },
+  title: { flex: 1, fontSize: TypographyV2.sectionTitle.size, fontFamily: TypographyV2.sectionTitle.fontFamily,
+    color: colors.textPrimary, textAlign: 'left' },
+  close: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  list: { paddingHorizontal: Space.md, paddingBottom: Space.xl },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: Math.max(Control.row, 44), paddingVertical: Space.sm,
+    gap: Space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle },
+  rowPressed: { opacity: 0.76 },
+  rowDisabled: { opacity: 0.45 },
+  rowInfo: { flex: 1, minWidth: 0, gap: Space.xxs },
+  empty: { paddingVertical: Space.lg, gap: Space.sm, alignItems: 'flex-start' },
+  emptyText: { fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily, color: colors.textSecondary },
+  retry: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: Space.xs },
+  retryText: { fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily, color: colors.brand },
+  optionLabel: { fontSize: TypographyV2.body.size, lineHeight: TypographyV2.body.lineHeight,
+    fontFamily: TypographyV2.body.fontFamily, color: colors.textPrimary },
+  optionMeta: { fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily, color: colors.textSecondary },
+  optionPrice: { fontSize: TypographyV2.bodyStrong.size, lineHeight: TypographyV2.bodyStrong.lineHeight,
+    fontFamily: TypographyV2.bodyStrong.fontFamily, fontVariant: ['tabular-nums'], color: colors.textPrimary },
+  noteFooter: { paddingVertical: Space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle },
+  noteText: { fontSize: TypographyV2.meta.size, lineHeight: TypographyV2.meta.lineHeight,
+    fontFamily: TypographyV2.meta.fontFamily, color: colors.textMuted, textAlign: 'center' },
+});

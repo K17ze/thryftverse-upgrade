@@ -2,6 +2,7 @@ import { Skia, BlendMode, ClipOp, PaintStyle, TextAlign, TextDecoration, type Sk
   type SkTypeface, type SkTextStyle, type SkParagraph } from '@shopify/react-native-skia';
 import { resolveTextTypography, TEXT_BOX_DEFAULTS, type TextTypographyPayload } from './textTypography';
 import { textColorSegments, type TextColorRange } from './textColorRanges';
+import { buildCaptionHighlightPath } from './captionHighlightPath';
 
 type Color = { r: number; g: number; b: number; a: number };
 export interface TextRenderLayer {
@@ -10,7 +11,8 @@ export interface TextRenderLayer {
     text?: string; textColor?: string; fill?: Color; opacity?: number; alignment?: string; underline?: boolean;
     colorRanges?: TextColorRange[];
     stroke?: { color: Color; width: number }; shadow?: { color: Color; blur: number; offsetX: number; offsetY: number };
-    background?: { color: Color; radius: number; paddingX: number; paddingY: number }; backgroundColor?: string;
+    background?: { color: Color; radius: number; paddingX: number; paddingY: number; style?: 'block' | 'highlight' };
+    backgroundColor?: string;
   };
 }
 const rgba = (color: Color) => `rgba(${Math.round(color.r * 255)},${Math.round(color.g * 255)},${Math.round(color.b * 255)},${color.a})`;
@@ -46,8 +48,13 @@ export function drawTextLayer(canvas: SkCanvas, layer: TextRenderLayer, canvasWi
    * are the document schema's own defaults). A caption with no background used
    * to reserve 10/6 here and 12/8 on the canvas, which set the same text at
    * different line breaks in the exported frame than in the editor. */
-  const paddingX = (p.background?.paddingX ?? TEXT_BOX_DEFAULTS.paddingX) * unit;
-  const paddingY = (p.background?.paddingY ?? TEXT_BOX_DEFAULTS.paddingY) * unit;
+  /* For the joined 'highlight' silhouette the authored background padding is
+   * spent padding each line rectangle, not inseting the wrap box — so the
+   * paragraph wraps at the same default inset the editor canvas uses, and the
+   * same text breaks at the same lines on both surfaces. */
+  const highlightBg = p.background?.style === 'highlight';
+  const paddingX = (highlightBg ? TEXT_BOX_DEFAULTS.paddingX : p.background?.paddingX ?? TEXT_BOX_DEFAULTS.paddingX) * unit;
+  const paddingY = (highlightBg ? TEXT_BOX_DEFAULTS.paddingY : p.background?.paddingY ?? TEXT_BOX_DEFAULTS.paddingY) * unit;
   const textWidth = Math.max(1, width - paddingX * 2);
   const segments = textColorSegments(p.text, p.colorRanges);
   const align = p.alignment === 'left' ? TextAlign.Left : p.alignment === 'right' ? TextAlign.Right
@@ -71,7 +78,7 @@ export function drawTextLayer(canvas: SkCanvas, layer: TextRenderLayer, canvasWi
   canvas.clipRect({ x, y, width, height }, ClipOp.Intersect, true);
   canvas.saveLayer(paint);
   try {
-    if (p.background || p.backgroundColor) {
+    if ((p.background || p.backgroundColor) && !highlightBg) {
       const background = Skia.Paint(); background.setAntiAlias(true);
       background.setColor(Skia.Color(p.background ? rgba(p.background.color) : p.backgroundColor!));
       const radius = (p.background?.radius ?? TEXT_BOX_DEFAULTS.radius) * unit;
@@ -99,6 +106,27 @@ export function drawTextLayer(canvas: SkCanvas, layer: TextRenderLayer, canvasWi
     };
     const paragraph = build();
     const textY = y + Math.max(paddingY, (height - paragraph.getHeight()) / 2);
+    if (highlightBg && p.background) {
+      const linePadX = p.background.paddingX * unit;
+      const linePadY = p.background.paddingY * unit;
+      const rects = paragraph.getLineMetrics().map((line) => ({
+        left: x + paddingX + line.left - linePadX,
+        top: textY + line.baseline - line.ascent - linePadY,
+        right: x + paddingX + line.left + line.width + linePadX,
+        bottom: textY + line.baseline + line.descent + linePadY,
+      }));
+      const d = buildCaptionHighlightPath(rects, {
+        cornerRadius: Math.max(1, p.background.radius * unit),
+        alignment: p.alignment === 'justify' ? 'left' : (p.alignment as 'left' | 'center' | 'right' | undefined),
+        rtl: false,
+        snapUnit: typography.fontSize * 0.2,
+      });
+      const highlightPaint = Skia.Paint(); highlightPaint.setAntiAlias(true);
+      highlightPaint.setColor(Skia.Color(rgba(p.background.color)));
+      const skPath = d ? Skia.Path.MakeFromSVGString(d) : null;
+      if (skPath) { canvas.drawPath(skPath, highlightPaint); skPath.dispose(); }
+      highlightPaint.dispose();
+    }
     if (p.stroke && p.stroke.width > 0) build(true).paint(canvas, x + paddingX, textY);
     paragraph.paint(canvas, x + paddingX, textY);
   } finally {

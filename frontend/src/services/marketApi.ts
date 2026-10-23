@@ -311,6 +311,7 @@ export interface MarketCoOwnAsset {
   } | null;
   title: string;
   imageUrl: string | null;
+  category?: string | null;
   totalUnits: number;
   availableUnits: number;
   unitPriceGbp: number;
@@ -791,6 +792,8 @@ interface ListAuctionBidsOptions {
 }
 
 interface ListCoOwnAssetsOptions {
+  segment?: 'offerings' | 'trading';
+  sort?: 'volume' | 'price_asc' | 'price_desc' | 'newest' | 'movers';
   openOnly?: boolean;
   issuerId?: string;
   limit?: number;
@@ -1926,6 +1929,8 @@ export async function listCoOwnAssetsPage(
   options: ListCoOwnAssetsOptions = {}
 ): Promise<ListCoOwnAssetsPage> {
   const query = toQuery({
+    segment: options.segment,
+    sort: options.sort,
     openOnly: options.openOnly,
     issuerId: options.issuerId,
     limit: options.limit,

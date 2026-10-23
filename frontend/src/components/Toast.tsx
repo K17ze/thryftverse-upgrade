@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useToast, ToastType, ToastAction } from '../context/ToastContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from './AnimatedPressable';
-import { Typography, Radius, Space, Elevation, HitSlop } from '../theme/designTokens';
+import { Typography, Radius, Space, Elevation, HitSlop, Stroke } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useAppTheme } from '../theme/ThemeContext';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS, Easing } from 'react-native-reanimated';
@@ -161,7 +161,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => Style
     borderRadius: Radius.xl,
     paddingHorizontal: Space.md,
     paddingVertical: Space.md,
-    borderLeftWidth: 4,
+    borderLeftWidth: Stroke.emphasis,
     gap: Space.smMd,
     ...Elevation.modal },
   message: {

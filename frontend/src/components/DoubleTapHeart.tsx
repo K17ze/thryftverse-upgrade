@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useHaptic } from '../hooks/useHaptic';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme } from '../theme/ThemeContext';
+import { Motion } from '../theme/motionTokens';
 
 interface Props {
   /** Whether the item is already liked */
@@ -59,13 +60,13 @@ export function DoubleTapHeart({
 
     // Clean scale-up with ease-out, hold, then fade out
     heartScale.value = withSequence(
-      withTiming(1.2, { duration: 160, easing: Easing.out(Easing.quad) }),
-      withTiming(1.2, { duration: 500 }),
-      withTiming(0, { duration: 180, easing: Easing.in(Easing.quad) })
+      withTiming(1.2, { duration: Motion.duration.pressRelease, easing: Easing.out(Easing.quad) }),
+      withTiming(1.2, { duration: Motion.duration.slower }),
+      withTiming(0, { duration: Motion.duration.normal, easing: Easing.in(Easing.quad) })
     );
     heartOpacity.value = withSequence(
-      withTiming(1, { duration: 100 }),
-      withDelay(620, withTiming(0, { duration: 180 }))
+      withTiming(1, { duration: Motion.duration.fast }),
+      withDelay(620, withTiming(0, { duration: Motion.duration.normal }))
     );
   }, [isLiked, onLike, haptic, reducedMotionEnabled, heartScale, heartOpacity]);
 

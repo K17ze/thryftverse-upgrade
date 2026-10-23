@@ -150,7 +150,7 @@ export function GroupInfoHero({
             style={styles.descriptionWrap}
             accessibilityRole="button"
             accessibilityLabel="Group description"
-            hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 8, right: 8 }}
+            hitSlop={HitSlop.around(14)}
           >
             <Text style={styles.descriptionText} numberOfLines={3}>
               {description}
@@ -165,7 +165,7 @@ export function GroupInfoHero({
             style={styles.addDescriptionPill}
             accessibilityRole="button"
             accessibilityLabel="Add group description"
-            hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 8, right: 8 }}
+            hitSlop={HitSlop.around(14)}
           >
             <AppIcon name="plus" size="xs" color="brand" accessible={false} />
             <Text style={styles.addDescriptionText}>Add group description</Text>

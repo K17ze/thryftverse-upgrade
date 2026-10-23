@@ -652,6 +652,7 @@ export function useConversationMessages({
       },
       [conversationId, patchStoreMessage],
     ),
+    currentUser?.id,
   );
 
   // P2-03: Consume message-edited realtime events — another participant

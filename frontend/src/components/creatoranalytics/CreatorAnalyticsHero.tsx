@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
 import type { MetricValue } from '../../services/creatorAnalyticsApi';
 import { createCreatorAnalyticsStyles } from './creatorAnalyticsStyles';
@@ -27,7 +28,7 @@ export function CreatorAnalyticsHero({
             uri={heroThumbnail}
             style={styles.heroMedia}
             contentFit="cover"
-            transition={200}
+            transition={Motion.duration.railSwap}
             priority="high"
           />
           <LinearGradient

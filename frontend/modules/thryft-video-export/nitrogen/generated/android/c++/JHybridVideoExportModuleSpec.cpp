@@ -31,9 +31,9 @@ namespace margelo::nitro::videoexport { enum class VideoTextAlignment; }
 #include <NitroModules/JPromise.hpp>
 #include "JVideoExportResult.hpp"
 #include <string>
+#include <optional>
 #include "VideoExportRequest.hpp"
 #include "JVideoExportRequest.hpp"
-#include <optional>
 #include "SpeedCurve.hpp"
 #include "JSpeedCurve.hpp"
 #include "SpeedPoint.hpp"

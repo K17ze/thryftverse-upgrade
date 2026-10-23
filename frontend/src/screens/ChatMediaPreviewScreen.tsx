@@ -158,7 +158,7 @@ function ZoomableImage({
           uri={uri}
           style={{ width, height }}
           contentFit="contain"
-          transition={200}
+          transition={Motion.duration.railSwap}
           onError={onError}
         />
       </Reanimated.View>

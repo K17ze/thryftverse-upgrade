@@ -16,7 +16,7 @@ import {
   type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { type SharedValue, type AnimatedStyle } from 'react-native-reanimated';
-import { IconGrammar } from '../../../theme/designTokens';
+import { IconGrammar, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
 import type { TabKey, TrayItem } from './lookSourceTrayShared';
@@ -89,7 +89,6 @@ export function TrayExpandedContent({
                 styles.tabBtn,
                 pressed && styles.tabBtnPressed,
               ]}
-              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               accessibilityLabel={`${tab.label} tab`}
               accessibilityHint={`Shows items from your ${tab.label.toLowerCase()}`}
               accessibilityRole="tab"
@@ -134,7 +133,7 @@ export function TrayExpandedContent({
           {searchQuery.length > 0 && (
             <Pressable
               onPress={() => { haptic.light(); onSearchQueryChange(''); }}
-              hitSlop={8}
+              hitSlop={HitSlop.around(IconGrammar.metadata)}
               accessibilityLabel="Clear search"
               accessibilityHint="Clears the search text"
               accessibilityRole="button"

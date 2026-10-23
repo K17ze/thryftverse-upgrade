@@ -125,6 +125,19 @@ describe('PASS 5.3: mapApiErrorToTransactionError — IDEMPOTENCY_KEY_REUSED', (
     expect(result.transactionPossible).toBe(true);
   });
 
+  it('maps the live-stream IDEMPOTENCY_PAYLOAD_MISMATCH 409 the same way, not as auction ended', () => {
+    const result = mapApiErrorToTransactionError(
+      new Error('mismatch'),
+      'fallback',
+      'IDEMPOTENCY_PAYLOAD_MISMATCH',
+      409,
+      'clientBidId was already used with a different payload',
+      false,
+    );
+    expect(result.kind).toBe('idempotency_key_reused');
+    expect(result.transactionPossible).toBe(true);
+  });
+
   it('idempotency_key_reused is not ambiguous (safe to reset key)', () => {
     const result = mapApiErrorToTransactionError(
       new Error('reused'),

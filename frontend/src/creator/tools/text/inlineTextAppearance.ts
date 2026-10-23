@@ -8,19 +8,22 @@ export type HighlightMode = 'none' | 'semi' | 'solid';
 
 type InlineTextAppearance = Pick<TextPayload, 'background' | 'backgroundColor' | 'fill' | 'textColor'>;
 
-function defaultBackground(mode: Exclude<HighlightMode, 'none'>): NonNullable<TextPayload['background']> {
+function defaultBackground(mode: Exclude<HighlightMode, 'none'>, style?: 'block' | 'highlight'): NonNullable<TextPayload['background']> {
+  const shape = style ? { style } : {};
   return mode === 'semi'
     ? {
         color: { space: 'srgb', r: 0.08, g: 0.08, b: 0.1, a: 0.72 },
         radius: 6,
         paddingX: 10,
         paddingY: 6,
+        ...shape,
       }
     : {
         color: { space: 'srgb', r: 0.96, g: 0.96, b: 0.96, a: 1 },
         radius: 6,
         paddingX: 10,
         paddingY: 6,
+        ...shape,
       };
 }
 
@@ -69,7 +72,7 @@ export function resolveInlineTextAppearance(
     };
   } else {
     appearance = {
-      background: defaultBackground(mode),
+      background: defaultBackground(mode, payload.background?.style),
       backgroundColor: undefined,
       fill: defaultFill(mode),
       textColor: mode === 'semi' ? '#ffffff' : '#121212',

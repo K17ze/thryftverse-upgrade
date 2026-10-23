@@ -3,7 +3,7 @@ import { View, Text, Pressable } from 'react-native';
 import { AppIcon } from '../../common/AppIcon';
 import { AnimatedNumber } from '../../common/AnimatedNumber';
 import { Sparkline } from '../../charts/Sparkline';
-import { Control } from '../../../theme/designTokens';
+import { Control, HitSlop } from '../../../theme/designTokens';
 import { IconSize } from '../../../theme/iconTokens';
 import { AnalyticsTrajectoryChart } from './AnalyticsTrajectoryChart';
 import { haptics } from '../../../utils/haptics';
@@ -217,7 +217,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Bar Chart"
-                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                    hitSlop={HitSlop.around(Control.hit)}
                   >
                     <AppIcon
                       name="bar-chart-outline"
@@ -239,7 +239,7 @@ export function AnalyticsOverview({ model }: { model: SellerAnalyticsModel }) {
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Line Chart"
-                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                    hitSlop={HitSlop.around(Control.hit)}
                   >
                     <AppIcon
                       name="pulse-outline"

@@ -39,6 +39,7 @@ import {
   duplicateClipPage,
   deleteClipPage,
   reflowOverlayTimeRanges,
+  retimePageOverlays,
 } from './timeline/TimelineDocOps';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -205,8 +206,18 @@ export function useClipOps({
         trimEndMs: trimmedClip.trimEndMs,
       },
     });
+    // Reflow shifts overlays on pages whose start moved; retime fits this
+    // page's own overlays into the window the trim left behind so ranges
+    // past the cut stay visible instead of falling outside the page.
+    const trimPageId = document.pages[trimPageIndex]?.id;
     commitDocument(
-      { ...reflowOverlayTimeRanges(document, trimDoc), updatedAt: new Date().toISOString() },
+      {
+        ...reflowOverlayTimeRanges(
+          document,
+          retimePageOverlays(document, trimDoc, trimPageId ?? '', 'fit'),
+        ),
+        updatedAt: new Date().toISOString(),
+      },
       'Trim clip',
     );
   }, [timelineClips, document, clipPageIndices, playbackState.currentTimeMs, commitDocument]);
@@ -266,8 +277,19 @@ export function useClipOps({
         speedCurve: undefined,
       },
     });
+    // Reflow shifts later pages' overlays with the moved starts; retime
+    // re-scales THIS page's overlay windows against the new span so a
+    // 2× speed-up doesn't strand a range authored for 10s inside a 5s
+    // page.
+    const speedPageId = document.pages[speedPageIndex]?.id;
     commitDocument(
-      { ...reflowOverlayTimeRanges(document, speedDoc), updatedAt: new Date().toISOString() },
+      {
+        ...reflowOverlayTimeRanges(
+          document,
+          retimePageOverlays(document, speedDoc, speedPageId ?? '', 'scale'),
+        ),
+        updatedAt: new Date().toISOString(),
+      },
       'Change speed',
     );
     haptic.light();
@@ -457,8 +479,17 @@ export function useClipOps({
         speed: averageSpeed(nextCurve),
       },
     });
+    // Same two passes as a constant speed change — the curve changes the
+    // page's wall-clock span, so its overlays scale and later pages shift.
+    const curvePageId = document.pages[curvePageIndex]?.id;
     commitDocument(
-      { ...reflowOverlayTimeRanges(document, curveDoc), updatedAt: new Date().toISOString() },
+      {
+        ...reflowOverlayTimeRanges(
+          document,
+          retimePageOverlays(document, curveDoc, curvePageId ?? '', 'scale'),
+        ),
+        updatedAt: new Date().toISOString(),
+      },
       'Edit speed curve',
     );
   }, [selectedLayer, timelineClips, clipPageIndices, document, commitDocument]);

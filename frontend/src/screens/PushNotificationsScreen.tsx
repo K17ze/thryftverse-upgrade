@@ -10,7 +10,7 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Linking } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { AppIcon } from '../components/common/AppIcon';
-import { Control, Space } from '../theme/designTokens';
+import { Control, Space, HitSlop } from '../theme/designTokens';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { useToast } from '../context/ToastContext';
@@ -140,7 +140,7 @@ export default function PushNotificationsScreen({ navigation }: Props) {
             scaleValue={0.95}
             hapticFeedback="light"
             accessibilityLabel={t('prefs.openSettingsA11y')}
-            hitSlop={8}
+            hitSlop={HitSlop.around(20)}
           >
             <Text style={styles.permissionBannerAction}>{t('prefs.openSettings')}</Text>
           </AnimatedPressable>

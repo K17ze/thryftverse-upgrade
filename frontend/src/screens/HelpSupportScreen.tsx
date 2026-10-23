@@ -257,7 +257,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
     () => (
       <AnimatedPressable
         onPress={() => void handleTalkToPerson()}
-        hitSlop={{ top: 10, bottom: 10, left: 12, right: 8 }}
+        hitSlop={HitSlop.around(20)}
         hapticFeedback="medium"
         accessibilityLabel={t('help.talkToPerson')}
         accessibilityRole="button"
@@ -429,7 +429,7 @@ export default function HelpSupportScreen({ navigation }: Props) {
                 <Text style={styles.bootstrapErrorText}>{bootstrapError}</Text>
                 <AnimatedPressable
                   onPress={handleRetryBootstrap}
-                  hitSlop={8}
+                  hitSlop={HitSlop.around(20)}
                   hapticFeedback="light"
                   accessibilityRole="button"
                   accessibilityLabel={t('help.retry')}

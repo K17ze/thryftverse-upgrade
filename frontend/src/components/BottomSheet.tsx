@@ -98,6 +98,9 @@ interface BottomSheetProps {
   visible: boolean;
   onDismiss: () => void;
   children: React.ReactNode;
+  /** Fixed regions outside the scrolling options, inside the safe-area sheet. */
+  header?: React.ReactNode;
+  footer?: React.ReactNode;
   snapPoint?: number; // percentage of screen height (default 0.55)
   /** Semantic material variant. Default 'system'. */
   variant?: BottomSheetVariant;
@@ -139,6 +142,8 @@ export function BottomSheet({
   visible,
   onDismiss,
   children,
+  header,
+  footer,
   snapPoint = 0.55,
   variant = 'system',
   topRadius,
@@ -310,11 +315,12 @@ export function BottomSheet({
             <View style={styles.handle} />
           </View>
 
+          {header}
           <GestureDetector gesture={nativeScrollGesture}>
             {scrollable ? (
               <KeyboardAwareScrollView
                 style={styles.contentWrap}
-                contentContainerStyle={{ flex: 1 }}
+                contentContainerStyle={{ flexGrow: 1 }}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
               >
@@ -324,6 +330,7 @@ export function BottomSheet({
               <View style={styles.contentWrap}>{children}</View>
             )}
           </GestureDetector>
+          {footer}
         </Reanimated.View>
       </GestureDetector>
     </View>

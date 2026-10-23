@@ -5,6 +5,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 
 export type AppEmptyStateVariant = 'default' | 'compact';
 
@@ -33,7 +34,7 @@ export function AppEmptyState({
   variant = 'default',
   style }: AppEmptyStateProps) {
   const reducedMotion = useReducedMotion();
-  const enter = reducedMotion ? undefined : FadeIn.duration(300);
+  const enter = reducedMotion ? undefined : FadeIn.duration(Motion.duration.slow);
   const compact = variant === 'compact';
 
   // No icon rendered unless a caller provides one — avoids decorative defaults.

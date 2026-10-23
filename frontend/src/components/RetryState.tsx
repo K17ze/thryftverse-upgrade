@@ -6,6 +6,7 @@ import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { AnimatedPressable } from './AnimatedPressable';
 import { Space, Radius } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { Motion } from '../theme/motionTokens';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
 interface RetryStateProps {
@@ -17,7 +18,7 @@ export function RetryState({ onRetry, message = 'Something went wrong.' }: Retry
   const { colors } = useAppTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const reducedMotionEnabled = useReducedMotion();
-  const enter = reducedMotionEnabled ? undefined : FadeIn.duration(300);
+  const enter = reducedMotionEnabled ? undefined : FadeIn.duration(Motion.duration.slow);
 
   return (
     <View style={styles.container}>

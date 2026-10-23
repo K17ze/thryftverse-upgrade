@@ -13,7 +13,7 @@ import {
   fetchFollowing,
   ReportReason,
 } from '../../services/profileApi';
-import { fetchUserListingsFromApi } from '../../services/listingsApi';
+import { fetchUserListingsFromApi, type UserListingBrowseOptions } from '../../services/listingsApi';
 import { fetchLooksFromApi } from '../../services/looksApi';
 import { fetchSellerReviews } from '../../services/sellerReviewsApi';
 import { useStore } from '../../store/useStore';
@@ -21,11 +21,11 @@ import { queryKeys } from './queryKeys';
 
 // ── User listings (infinite, status-filtered) ───────────────────────
 
-export function useUserListingsInfinite(userId: string | null | undefined, status: 'active' | 'sold') {
+export function useUserListingsInfinite(userId: string | null | undefined, status: 'active' | 'sold', browse: UserListingBrowseOptions = {}) {
   return useInfiniteQuery({
-    queryKey: userId ? queryKeys.user.listings(userId, status) : ['user', 'listings', null],
-    queryFn: ({ pageParam }) =>
-      fetchUserListingsFromApi(userId!, { status, limit: 20, cursor: pageParam as string | undefined }),
+    queryKey: userId ? queryKeys.user.listings(userId, status, browse) : ['user', 'listings', null],
+    queryFn: ({ pageParam, signal }) =>
+      fetchUserListingsFromApi(userId!, { ...browse, status, limit: 20, cursor: pageParam as string | undefined, signal }),
     enabled: Boolean(userId),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,

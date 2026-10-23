@@ -90,7 +90,7 @@ export function SharePassportModal({
             <Pressable
               style={styles.closeBtn}
               onPress={onClose}
-              hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 8, right: 8 }}
+              hitSlop={HitSlop.around(20)}
               accessibilityRole="button"
               accessibilityLabel="Close"
             >

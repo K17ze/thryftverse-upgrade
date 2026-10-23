@@ -1,4 +1,4 @@
-import { useState, useCallback, type MutableRefObject } from 'react';
+import { useState, useCallback, useEffect, useRef, type MutableRefObject } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useNotifications } from '../useNotifications';
 import {
@@ -52,6 +52,8 @@ export interface UseCheckoutSelectionActionsOptions {
   setPostageOption: (option: CheckoutPostageOption) => void;
   /** The currently applied quote — re-selecting it is a no-op. */
   selectedQuoteId: string | null;
+  shippingQuotes: readonly ShippingQuoteItem[];
+  interactionLocked?: boolean;
 }
 
 /**
@@ -80,10 +82,21 @@ export function useCheckoutSelectionActions({
   setDeliverySelectorVisible,
   setPostageOption,
   selectedQuoteId,
+  shippingQuotes,
+  interactionLocked = false,
 }: UseCheckoutSelectionActionsOptions) {
   const navigation = useNavigation<any>();
   const { showError, showInfo } = useNotifications();
   const [isSelectingPayment, setIsSelectingPayment] = useState(false);
+  const [isSelectingDelivery, setIsSelectingDelivery] = useState(false);
+  const deliveryPendingRef = useRef(false);
+  const latestQuotesRef = useRef(shippingQuotes);
+  const mountedRef = useRef(true);
+  useEffect(() => { latestQuotesRef.current = shippingQuotes; }, [shippingQuotes]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   // --- Address selection change ---
   const handleAddressPress = useCallback(async () => {
@@ -189,7 +202,7 @@ export function useCheckoutSelectionActions({
   // the Postage screen, which is the seller's preferences surface — not a
   // buyer-facing checkout picker.
   const handleDeliveryPress = useCallback(() => {
-    if (!canChangePostage) return;
+    if (!canChangePostage || interactionLocked || deliveryPendingRef.current) return;
 
     haptics.tap();
     setHasAttemptedPay(false);
@@ -197,7 +210,7 @@ export function useCheckoutSelectionActions({
     // a created order is only cancelled when the selection actually
     // changes (see handleSelectDeliveryOption).
     setDeliverySelectorVisible(true);
-  }, [canChangePostage, setHasAttemptedPay, setDeliverySelectorVisible]);
+  }, [canChangePostage, interactionLocked, setHasAttemptedPay, setDeliverySelectorVisible]);
 
   // --- Shipping option select ---
   // Each quote is already persisted server-side with its own quoteId, so
@@ -205,29 +218,41 @@ export function useCheckoutSelectionActions({
   // it up at pay time (the signature changes and any stale order is
   // re-created by the payment flow).
   const handleSelectDeliveryOption = useCallback(async (quote: ShippingQuoteItem) => {
+    if (interactionLocked || deliveryPendingRef.current || !quote.quoteId?.trim()) return;
+    const available = latestQuotesRef.current.find(candidate => candidate.quoteId === quote.quoteId);
+    if (!available) return;
     haptics.tap();
     setHasAttemptedPay(false);
-
-    // Re-selecting the active quote leaves the order signature unchanged —
-    // a created order stays valid, so just close the sheet.
     if (quote.quoteId === selectedQuoteId) {
       setDeliverySelectorVisible(false);
       return;
     }
 
-    if (createdOrderIdRef.current) {
-      const cancelled = await cancelStaleOrder();
-      if (!cancelled) {
+    deliveryPendingRef.current = true;
+    setIsSelectingDelivery(true);
+    try {
+      if (createdOrderIdRef.current) {
+        const cancelled = await cancelStaleOrder();
+        if (!cancelled || !mountedRef.current) return;
+      }
+      const currentQuote = latestQuotesRef.current.find(candidate => candidate.quoteId === quote.quoteId);
+      if (!currentQuote) {
+        showInfo('Delivery options changed', 'Choose one of the refreshed options.');
         return;
       }
+      setPostageOption(toPostageOptionFromQuote(currentQuote));
+      setDeliverySelectorVisible(false);
+    } catch {
+      if (mountedRef.current) showError('Could not change delivery', 'Your current choice was kept. Try again.');
+    } finally {
+      deliveryPendingRef.current = false;
+      if (mountedRef.current) setIsSelectingDelivery(false);
     }
-
-    setPostageOption(toPostageOptionFromQuote(quote));
-    setDeliverySelectorVisible(false);
-  }, [selectedQuoteId, cancelStaleOrder, setHasAttemptedPay, setPostageOption, setDeliverySelectorVisible]);
+  }, [interactionLocked, selectedQuoteId, createdOrderIdRef, cancelStaleOrder, setHasAttemptedPay, setPostageOption, setDeliverySelectorVisible, showError, showInfo]);
 
   return {
     isSelectingPayment,
+    isSelectingDelivery,
     handleAddressPress,
     handleSelectPaymentMethod,
     handleAddCardSuccess,

@@ -252,7 +252,8 @@ export function GreenScreenSheet({
           </Text>
           <View style={styles.chipRow}>
             {KEY_COLOR_PRESETS.map((preset) => {
-              const isActive = keyColor === preset.value;
+              const presetColor = preset.value;
+              const isActive = keyColor === presetColor;
               return (
                 <PressScale
                   key={preset.value}
@@ -265,7 +266,7 @@ export function GreenScreenSheet({
                   }}
                   style={styles.chip}
                 >
-                  <View style={[styles.colorSwatch, { backgroundColor: preset.value, borderColor: colors.borderSubtle }]} />
+                  <View style={[styles.colorSwatch, { backgroundColor: presetColor, borderColor: colors.borderSubtle }]} />
                   <Text
                     style={[
                       styles.chipText,

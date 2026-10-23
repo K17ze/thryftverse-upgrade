@@ -107,7 +107,6 @@ export function GroupMembersDirectory({
             });
           }}
           style={styles.searchToggle}
-          hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
           activeOpacity={0.7}
           scaleValue={0.92}
           hapticFeedback="light"
@@ -149,7 +148,7 @@ export function GroupMembersDirectory({
           {searchQuery.length > 0 ? (
             <Pressable
               onPress={() => setSearchQuery('')}
-              hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 10, right: 10 }}
+              hitSlop={HitSlop.around(14)}
               accessibilityRole="button"
               accessibilityLabel="Clear member search"
             >
@@ -200,7 +199,6 @@ export function GroupMembersDirectory({
             <AnimatedPressable
               onPress={onCopyInvite}
               style={styles.inviteBtn}
-              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 4, right: 4 }}
               activeOpacity={0.7}
               scaleValue={0.9}
               hapticFeedback="light"
@@ -212,7 +210,6 @@ export function GroupMembersDirectory({
             <AnimatedPressable
               onPress={onShareInvite}
               style={styles.inviteBtn}
-              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 4, right: 4 }}
               activeOpacity={0.7}
               scaleValue={0.9}
               hapticFeedback="light"
@@ -224,7 +221,6 @@ export function GroupMembersDirectory({
             <AnimatedPressable
               onPress={onRevokeInvite}
               style={styles.inviteBtn}
-              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 4, right: 4 }}
               activeOpacity={0.7}
               scaleValue={0.9}
               hapticFeedback="light"

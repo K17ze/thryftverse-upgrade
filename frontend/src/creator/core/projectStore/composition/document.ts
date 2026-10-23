@@ -32,6 +32,15 @@ export const CreatorDocumentSchema = z.object({
      * grid and export encodes at it. Absent on legacy docs → 30.
      */
     fps: z.number().min(1).max(120).optional(),
+    /**
+     * The app theme the author composed sticker chrome in. Card surfaces,
+     * outlines and secondary ink are drawn from the live theme on the canvas;
+     * the server renderer paints a published frame from this field so the
+     * frame matches what the author saw. Set at publish time from the live
+     * theme (`withAuthoredChromeTheme`). Absent on legacy docs → dark, the
+     * only palette published frames used before the field existed.
+     */
+    chromeTheme: z.enum(['dark', 'light']).optional(),
   }),
   pages: z.array(CreatorPageSchema).min(1).max(10),
   metadata: CreatorMetadataSchema,

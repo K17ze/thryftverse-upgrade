@@ -25,6 +25,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -57,7 +58,7 @@ export interface CoOwnPriceTickProps {
   maxFontSizeMultiplier?: number;
 }
 
-const FADE_DURATION = 150;
+const FADE_DURATION = Motion.transitions.crossfade.duration;
 const FADE_HOLD = 600;
 
 /**

@@ -98,6 +98,7 @@ export interface TextStyleConfig {
     radius: number;
     paddingX: number;
     paddingY: number;
+    style?: 'block' | 'highlight';
   };
   alignment: 'left' | 'center' | 'right' | 'justify';
   opacity: number;

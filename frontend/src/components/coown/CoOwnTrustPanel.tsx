@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -39,7 +38,7 @@ export function CoOwnTrustPanel({
 }: CoOwnTrustPanelProps) {
   const { colors } = useAppTheme();
 
-  const items: Array<{ icon: React.ComponentProps<typeof Ionicons>['name']; label: string; value: string; positive: boolean }> = [];
+  const items: Array<{ label: string; value: string; positive: boolean }> = [];
 
   // Legal vehicle — equity-market front-cover pattern: the legal wrapper
   // is the first trust signal. 'none' is shown truthfully (not hidden).
@@ -54,28 +53,28 @@ export function CoOwnTrustPanel({
         ? `${vehicleLabel} · ${legalVehicleName} · ${legalVehicleJurisdiction}`
         : `${vehicleLabel} · ${legalVehicleName}`
       : vehicleLabel;
-    items.push({ icon: 'business-outline', label: 'Legal vehicle', value: vehicleValue, positive: true });
+    items.push({ label: 'Legal vehicle', value: vehicleValue, positive: true });
   } else if (legalVehicleType === 'none') {
-    items.push({ icon: 'business-outline', label: 'Legal vehicle', value: 'None declared', positive: false });
+    items.push({ label: 'Legal vehicle', value: 'None declared', positive: false });
   }
 
   if (authenticityStatus === 'verified') {
     const value = authenticityMethod ? `Verified · ${authenticityMethod}` : 'Verified';
-    items.push({ icon: 'checkmark-circle', label: 'Authenticity', value, positive: true });
+    items.push({ label: 'Authenticity', value, positive: true });
   } else if (authenticityStatus === 'pending') {
-    items.push({ icon: 'hourglass-outline', label: 'Authenticity', value: 'Verification pending', positive: false });
+    items.push({ label: 'Authenticity', value: 'Verification pending', positive: false });
   } else if (authenticityStatus === 'unverified') {
     // Fail closed — don't show a chip for unverified. The absence is the signal.
   }
 
   if (buyerProtection) {
     const value = buyerProtectionTermsUrl ? 'Included · terms available' : 'Included';
-    items.push({ icon: 'checkmark-circle', label: 'Buyer protection', value, positive: true });
+    items.push({ label: 'Buyer protection', value, positive: true });
   }
 
   if (custodianName) {
     const value = custodianLocation ? `${custodianName} · ${custodianLocation}` : custodianName;
-    items.push({ icon: 'lock-closed-outline', label: 'Custodian', value, positive: true });
+    items.push({ label: 'Custodian', value, positive: true });
   }
 
   if (custodyInsured && custodyInsurer) {
@@ -97,7 +96,6 @@ export function CoOwnTrustPanel({
       : '';
     const policyStr = custodyPolicyRef ? ` · policy ${custodyPolicyRef}` : '';
     items.push({
-      icon: 'checkmark-circle-outline',
       label: 'Insurance',
       value: `${custodyInsurer}${coverageStr}${policyStr}`,
       positive: true,
@@ -119,7 +117,6 @@ export function CoOwnTrustPanel({
       <View style={styles.itemsList}>
         {items.map((item, i) => (
           <View key={`${item.label}-${i}`} style={[styles.itemRow, i < items.length - 1 && { borderBottomColor: colors.borderSubtle }]}>
-            <Ionicons name={item.icon} size={16} color={item.positive ? colors.brand : colors.textMuted} />
             <View style={styles.itemBody}>
               <Text style={[styles.itemLabel, { color: colors.textMuted }]}>{item.label}</Text>
               <Text style={[styles.itemValue, { color: item.positive ? colors.textPrimary : colors.textSecondary }]}>

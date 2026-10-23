@@ -42,7 +42,7 @@ export function InboxHeader({ username, filterExpanded, segment, onToggleFilters
         activeOpacity={0.7}
         scaleValue={0.98}
         hapticFeedback="light"
-        hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 10, right: 10 }}
+        hitSlop={HitSlop.around(16)}
         accessibilityLabel={tr('inbox.accountA11y', { name: username || tr('conversation.title') })}
         accessibilityRole="button"
       >

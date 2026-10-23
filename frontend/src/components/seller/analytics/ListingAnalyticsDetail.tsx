@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Space, Control } from '../../../theme/designTokens';
+import { Space, Control, HitSlop } from '../../../theme/designTokens';
 import { CachedImage } from '../../CachedImage';
 import { AppIcon } from '../../common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
@@ -151,7 +151,7 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                 accessibilityRole="button"
                 accessibilityLabel="Edit this listing"
                 accessibilityHint="Opens the listing editor to update price or details"
-                hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
+                hitSlop={HitSlop.around(Control.hit)}
               >
                 <AppIcon concept="edit" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
                 <Text style={[styles.productActionText, { color: colors.brand }]}>Edit Listing</Text>
@@ -170,7 +170,7 @@ export function ListingAnalyticsDetail({ model }: { model: SellerAnalyticsModel 
                 accessibilityRole="button"
                 accessibilityLabel="View listing detail"
                 accessibilityHint="Opens the listing detail page"
-                hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
+                hitSlop={HitSlop.around(Control.hit)}
               >
                 <AppIcon concept="eye" size={IconSize.sm} color="brand" opticalCenter accessible={false} />
                 <Text style={[styles.productActionText, { color: colors.brand }]}>View</Text>

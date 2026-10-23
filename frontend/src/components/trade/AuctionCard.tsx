@@ -3,7 +3,7 @@ import { View, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppButton } from '../ui/AppButton';
@@ -261,19 +261,19 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   // State-based left accent — creates asymmetry based on viewer's relationship
   // to the auction. Anti-AI-slop: breaks the symmetrical card pattern.
   containerOutbid: {
-    borderLeftWidth: 3,
+    borderLeftWidth: Stroke.emphasis,
     borderLeftColor: colors.danger,
-    marginLeft: Space.md - 3,
+    marginLeft: Space.md - Stroke.emphasis,
   },
   containerLeading: {
-    borderLeftWidth: 3,
+    borderLeftWidth: Stroke.emphasis,
     borderLeftColor: colors.success,
-    marginLeft: Space.md - 3,
+    marginLeft: Space.md - Stroke.emphasis,
   },
   containerWon: {
-    borderLeftWidth: 3,
+    borderLeftWidth: Stroke.emphasis,
     borderLeftColor: colors.success,
-    marginLeft: Space.md - 3,
+    marginLeft: Space.md - Stroke.emphasis,
   },
   imageWrap: {
     position: 'relative',

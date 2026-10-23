@@ -298,7 +298,6 @@ export function CreatorTemplateBrowser({
           style={styles.closeBtn}
           accessibilityLabel="Close templates"
           accessibilityHint="Closes the template browser"
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
           <Ionicons name="close" size={IconGrammar.standard} color={colors.textSecondary} />
         </PressScale>

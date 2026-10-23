@@ -83,13 +83,22 @@ vi.mock('../components/commerce/detail', async () => {
   const shipping = await vi.importActual<typeof import('../components/commerce/detail/ShippingReturnsInfo')>(
     '../components/commerce/detail/ShippingReturnsInfo',
   );
+  const policies = await vi.importActual<typeof import('../components/commerce/detail/SellerPolicyDisclosure')>(
+    '../components/commerce/detail/SellerPolicyDisclosure',
+  );
   return {
     CommerceDetailSection: section.CommerceDetailSection,
     CommerceDetailDisclosureRow: row.CommerceDetailDisclosureRow,
     ShippingReturnsInfo: shipping.ShippingReturnsInfo,
+    SellerPolicyDisclosure: policies.SellerPolicyDisclosure,
     SustainabilityImpact: () => null,
   };
 });
+vi.mock('../i18n/useAppTranslation', () => ({ useAppTranslation: () => ({ t: (key: string) => ({
+  'sellerPolicies.title': 'Seller’s shop policies', 'sellerPolicies.shipping': 'Shipping',
+  'sellerPolicies.returns': 'Returns', 'sellerPolicies.additional': 'Additional',
+  'sellerPolicies.show': 'Show policies', 'sellerPolicies.hide': 'Hide policies',
+}[key] ?? key) }) }));
 
 import { ItemDetailBuyingSection } from '../components/itemdetail/ItemDetailBuyingSection';
 import type { ListingCommerceContext } from '../platform/product/listingDetailContract';
@@ -286,6 +295,37 @@ describe('purchase-information ownership (audit finding 04)', () => {
       expect(row.props.accessibilityLabel).toBe('Costs & buyer protection');
       act(() => renderer.unmount());
     });
+  });
+
+  it('keeps published seller policies reachable without inferring return acceptance and preserves the costs action', () => {
+    const onShowPurchaseDetails = vi.fn();
+    const { renderer } = renderSection({
+      ...baseCommerce,
+      returnPolicy: { accepted: null },
+      sellerPolicies: {
+        shipping: 'Ships in protective packaging within three business days.',
+        returns: 'Contact the seller before returning an item.',
+        additional: null,
+      },
+    }, { onShowPurchaseDetails });
+
+    const policyDisclosure = () => buttons(renderer).find((node) =>
+      typeof node.props.accessibilityLabel === 'string'
+      && node.props.accessibilityLabel.includes('Seller’s shop policies'));
+    expect(policyDisclosure()).toBeTruthy();
+    expect(policyDisclosure()!.props.accessibilityState.expanded).toBe(false);
+    act(() => policyDisclosure()!.props.onPress());
+    expect(policyDisclosure()!.props.accessibilityState.expanded).toBe(true);
+    expect(getAllText(renderer)).toContain('Ships in protective packaging within three business days.');
+    expect(getAllText(renderer)).toContain('Contact the seller before returning an item.');
+    expect(getAllText(renderer)).not.toContain('Returns accepted');
+    expect(getAllText(renderer)).not.toContain('No returns');
+    expect(getAllText(renderer)).not.toContain('14-day returns');
+
+    const costs = costsRow(renderer)!;
+    act(() => costs.props.onPress());
+    expect(onShowPurchaseDetails).toHaveBeenCalledTimes(1);
+    act(() => renderer.unmount());
   });
 
   describe('single ownership — no duplicated copy across entry points', () => {

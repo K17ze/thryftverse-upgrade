@@ -36,6 +36,7 @@ import { FilterBrandSection, type BrandOption } from '../components/filters/Filt
 import { FilterSizeSection } from '../components/filters/FilterSizeSection';
 import { FilterConditionSection } from '../components/filters/FilterConditionSection';
 import { FilterPriceRange } from '../components/filters/FilterPriceRange';
+import { FilterOptionRow } from '../components/filters/FilterOptionRow';
 import { FilterAdvancedSection } from '../components/filters/FilterAdvancedSection';
 import { FilterFooter } from '../components/filters/FilterFooter';
 import { useFilterSheet } from '../hooks/filters/useFilterSheet';
@@ -97,6 +98,8 @@ export default function FilterScreen() {
     setPriceMin,
     priceMax,
     setPriceMax,
+    openToOffers,
+    setOpenToOffers,
     expandedSections,
     toggleSection,
     handleClear,
@@ -169,7 +172,8 @@ export default function FilterScreen() {
     selectedSizes,
     selectedCondition,
     priceMin,
-    priceMax });
+    priceMax,
+    openToOffers });
 
   // Dynamic facet counts — the refinement panel's per-option result count.
   // Same snapshot semantics as resultCount: in search context these are
@@ -205,7 +209,8 @@ export default function FilterScreen() {
       sizes: selectedSizes,
       condition: selectedCondition as typeof browseFilters.condition,
       priceMin: parsedMin != null && !Number.isNaN(parsedMin) ? parsedMin : null,
-      priceMax: parsedMax != null && !Number.isNaN(parsedMax) ? parsedMax : null });
+      priceMax: parsedMax != null && !Number.isNaN(parsedMax) ? parsedMax : null,
+      openToOffers });
     track('filter_applied', { filter_name: 'sort', filter_value: activeSort });
     for (const brand of selectedBrands) {
       track('filter_applied', { filter_name: 'brand', filter_value: brand });
@@ -282,6 +287,13 @@ export default function FilterScreen() {
           setPriceMax('');
         } });
     }
+    if (openToOffers) {
+      chips.push({
+        key: 'openToOffers',
+        label: t('openToOffers'),
+        a11yRemoveLabel: t('applied.removeA11y', { value: t('openToOffers') }),
+        onRemove: () => setOpenToOffers(false) });
+    }
     return chips;
   }, [
     activeSort,
@@ -290,6 +302,7 @@ export default function FilterScreen() {
     selectedCondition,
     priceMin,
     priceMax,
+    openToOffers,
     currencySymbol,
     t,
     setActiveSort,
@@ -297,7 +310,8 @@ export default function FilterScreen() {
     toggleSize,
     setSelectedCondition,
     setPriceMin,
-    setPriceMax ]);
+    setPriceMax,
+    setOpenToOffers ]);
 
   return (
     <View style={styles.container} accessibilityViewIsModal={true}>
@@ -438,7 +452,20 @@ export default function FilterScreen() {
                   error={priceRangeInvalid ? t('price.invalidRange') : undefined}
                 />
 
-                {/* Advanced Section — collapsible, gated by the
+                <View style={filterStyles.sectionDivider} />
+
+                {/* Open to offers — eBay's "Accepts offers" facet: a single
+                    boolean row, not a collapsible section (one value, no
+                    list to disclose). Serializes to `acceptsOffers` on
+                    /listings and /search/listings. */}
+                <FilterOptionRow
+                  label={t('openToOffers')}
+                  selected={openToOffers}
+                  onPress={() => setOpenToOffers(!openToOffers)}
+                  role="checkbox"
+                  showDivider={false}
+                />
+                {/* Quick price presets — behind the
                     advanced_filters feature flag. Additive; absent when the
                     flag is off (current behaviour). Surfaces quick price
                     range presets that set the existing priceMin/priceMax

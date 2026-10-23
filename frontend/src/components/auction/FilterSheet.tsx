@@ -10,7 +10,7 @@ import { IconSize } from '../../theme/iconTokens';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { BottomSheet } from '../BottomSheet';
 import { haptics } from '../../utils/haptics';
-import { Control, HitSlop, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
+import { Control, LetterSpacing, Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import {
   SORT_OPTIONS,
@@ -88,9 +88,47 @@ export const FilterSheet = memo(function FilterSheet({
   }, [draftBrowse.priceMin, draftBrowse.priceMax, formatFromFiat]);
 
   return (
-    <BottomSheet visible={visible} onDismiss={onDismiss}>
+    <BottomSheet visible={visible} onDismiss={onDismiss} snapPoint={0.8}
+      header={<View style={styles.sheetHeader}>
+        <Text accessibilityRole="header" style={styles.filterSheetTitle}>Filter & Sort</Text>
+        <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel="Close filters"
+          style={({ pressed }) => [styles.closeButton, pressed && styles.filterOptionPressed]}>
+          <AppIcon name="close" size={22} color="textPrimary" accessible={false} />
+        </Pressable>
+      </View>}
+      footer={<View style={styles.filterActionsRow}>
+          <Pressable
+            style={({ pressed }) => [styles.filterResetBtn, pressed && styles.filterOptionPressed]}
+            onPress={onReset}
+            accessibilityRole="button"
+            accessibilityLabel="Reset filters"
+          >
+            <Text style={styles.filterResetText}>Reset</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.filterApplyBtn, pressed && styles.filterOptionPressed]}
+            onPress={onApply}
+            accessibilityRole="button"
+            accessibilityLabel={
+              facetsLoading
+                ? 'Show results; count updating'
+                : resultCount != null
+                  ? `Show ${resultCount} results`
+                  : 'Show results'
+            }
+          >
+            <Text style={styles.filterApplyText}>
+              {facetsLoading
+                ? 'Show results'
+                : resultCount != null
+                  ? `Show ${resultCount} ${resultCount === 1 ? 'result' : 'results'}`
+                  : 'Show results'
+              }
+            </Text>
+          </Pressable>
+        </View>}>
+
       <View style={styles.filterSheetContent}>
-        <Text style={styles.filterSheetTitle}>Filter & Sort</Text>
 
         {/* ── Sort: checkmarked rows ── */}
         {/* 'Recommended' is omitted from the rows — on the browse path it
@@ -105,7 +143,6 @@ export const FilterSheet = memo(function FilterSheet({
             return (
               <Pressable
                 key={opt.key}
-                hitSlop={HitSlop.around(IconSize.sm)}
                 style={({ pressed }) => [
                   styles.filterSortRow,
                   pressed && styles.filterOptionPressed,
@@ -113,13 +150,13 @@ export const FilterSheet = memo(function FilterSheet({
                 onPress={() => setSort(opt.key)}
                 accessibilityRole="radio"
                 accessibilityLabel={`Sort by ${opt.label}`}
-                accessibilityState={{ selected }}
+                accessibilityState={{ selected, checked: selected }}
               >
                 <Text style={[styles.filterSortRowText, selected && styles.filterSortRowTextActive]}>
                   {opt.label}
                 </Text>
                 {selected && (
-                  <AppIcon name="checkmark" size={IconSize.sm} color="brand" />
+                  <AppIcon name="checkmark" size={IconSize.sm} color="textPrimary" accessible={false} />
                 )}
               </Pressable>
             );
@@ -130,7 +167,6 @@ export const FilterSheet = memo(function FilterSheet({
         <Text style={styles.filterSectionLabel}>Price</Text>
         <View style={styles.filterPricePresets}>
           <Pressable
-            hitSlop={{ top: 6, bottom: 6 }}
             style={({ pressed }) => [
               styles.filterPriceChip,
               draftBrowse.priceMin == null && draftBrowse.priceMax == null && styles.filterPriceChipActive,
@@ -158,8 +194,7 @@ export const FilterSheet = memo(function FilterSheet({
             return (
               <Pressable
                 key={presetLabel}
-                hitSlop={{ top: 6, bottom: 6 }}
-                style={({ pressed }) => [
+                    style={({ pressed }) => [
                   styles.filterPriceChip,
                   selected && styles.filterPriceChipActive,
                   pressed && styles.filterOptionPressed,
@@ -167,7 +202,7 @@ export const FilterSheet = memo(function FilterSheet({
                 onPress={() => applyPricePreset(preset)}
                 accessibilityRole="button"
                 accessibilityLabel={presetLabel}
-                accessibilityState={{ selected }}
+                accessibilityState={{ selected, checked: selected }}
               >
                 <Text style={[styles.filterPriceChipText, selected && styles.filterPriceChipTextActive]}>
                   {presetLabel}
@@ -195,7 +230,6 @@ export const FilterSheet = memo(function FilterSheet({
                       pressed && styles.filterOptionPressed,
                     ]}
                     onPress={() => toggleCategory(cat)}
-                    hitSlop={{ top: 4, bottom: 4 }}
                     accessibilityRole="checkbox"
                     accessibilityLabel={`Category ${displayLabel}${count != null ? `, ${count} auctions` : ''}`}
                     accessibilityState={{ selected, checked: selected }}
@@ -209,7 +243,7 @@ export const FilterSheet = memo(function FilterSheet({
                       )}
                     </View>
                     <View style={styles.filterCheckbox}>
-                      {selected && <AppIcon name="checkmark" size={IconSize.sm} color="brand" />}
+                      {selected && <AppIcon name="checkmark" size={IconSize.sm} color="textPrimary" accessible={false} />}
                     </View>
                   </Pressable>
                 );
@@ -218,40 +252,6 @@ export const FilterSheet = memo(function FilterSheet({
           </>
         )}
 
-        {/* ── Bottom CTA with result count ── */}
-        <View style={styles.filterActionsRow}>
-          <Pressable
-            style={styles.filterResetBtn}
-            onPress={onReset}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Reset filters"
-          >
-            <Text style={styles.filterResetText}>Reset</Text>
-          </Pressable>
-          <Pressable
-            style={styles.filterApplyBtn}
-            onPress={onApply}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={
-              facetsLoading
-                ? 'Updating results count'
-                : resultCount != null
-                  ? `Show ${resultCount} results`
-                  : 'Show results'
-            }
-          >
-            <Text style={styles.filterApplyText}>
-              {facetsLoading
-                ? 'Updating…'
-                : resultCount != null
-                  ? `Show ${resultCount} ${resultCount === 1 ? 'result' : 'results'}`
-                  : 'Show results'
-              }
-            </Text>
-          </Pressable>
-        </View>
       </View>
     </BottomSheet>
   );
@@ -259,14 +259,15 @@ export const FilterSheet = memo(function FilterSheet({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    filterSheetContent: {
-      padding: Space.lg },
+    sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Space.lg },
+    closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    filterSheetContent: { paddingHorizontal: Space.lg, paddingBottom: Space.lg },
     filterSheetTitle: {
       fontSize: TypographyV2.priceList.size,
       fontWeight: '700',
       color: colors.textPrimary,
       fontFamily: TypographyV2.priceList.fontFamily,
-      marginBottom: Space.lg },
+      flex: 1 },
     filterSectionLabel: {
       fontSize: TypographyV2.meta.size,
       fontWeight: '600',
@@ -285,9 +286,11 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      minHeight: 48,
       paddingVertical: Space.sm + 2,
-      paddingHorizontal: Space.sm,
-      borderRadius: Radius.sm },
+      paddingHorizontal: 0,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.borderSubtle },
     filterSortRowText: {
       fontSize: TypographyV2.body.size,
       color: colors.textPrimary,
@@ -302,9 +305,11 @@ function createStyles(colors: ThemeColors) {
       flexWrap: 'wrap',
       gap: Space.sm },
     filterPriceChip: {
+      minHeight: 44,
+      justifyContent: 'center',
       paddingVertical: Space.sm,
       paddingHorizontal: Space.md,
-      borderRadius: Radius.full,
+      borderRadius: Radius.md,
       backgroundColor: colors.surface,
       borderWidth: Stroke.hairline,
       borderColor: colors.border },
@@ -330,9 +335,11 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      minHeight: 48,
       paddingVertical: Space.sm + 2,
-      paddingHorizontal: Space.sm,
-      borderRadius: Radius.sm },
+      paddingHorizontal: 0,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.borderSubtle },
     filterCategoryRowText: {
       fontSize: TypographyV2.body.size,
       color: colors.textPrimary,
@@ -362,15 +369,14 @@ function createStyles(colors: ThemeColors) {
     filterActionsRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
-      marginTop: Space.xl },
+      paddingHorizontal: Space.lg, paddingVertical: Space.sm,
+      borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle },
     filterResetBtn: {
       minHeight: Control.row,
       justifyContent: 'center',
       paddingVertical: Space.sm + 2,
       paddingHorizontal: Space.lg,
-      borderRadius: Radius.xl,
-      borderWidth: Stroke.hairline,
-      borderColor: colors.border },
+      borderRadius: Radius.md },
     filterResetText: {
       fontSize: TypographyV2.body.size,
       color: colors.textSecondary,
@@ -380,7 +386,7 @@ function createStyles(colors: ThemeColors) {
       minHeight: Control.row,
       justifyContent: 'center',
       paddingVertical: Space.sm,
-      borderRadius: Radius.xl,
+      borderRadius: Radius.md,
       backgroundColor: colors.brand,
       alignItems: 'center',
       marginLeft: Space.md },

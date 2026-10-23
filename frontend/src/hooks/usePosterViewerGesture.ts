@@ -31,7 +31,7 @@ import type { CreatorDocument } from '../creator/core/projectStore/composition';
 
 type NavT = NativeStackNavigationProp<RootStackParamList>;
 
-const LONG_PRESS_THRESHOLD_MS = 350;
+const LONG_PRESS_THRESHOLD_MS = Motion.gestures.longPressMs;
 const SWIPE_THRESHOLD = 40;
 const DOUBLE_TAP_DEBOUNCE_MS = 300;
 const ZOOM_MIN = 1;
@@ -413,7 +413,7 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
     singleTapTimerRef.current = setTimeout(() => {
       singleTapTimerRef.current = null;
       goPrevFrame();
-    }, 280);
+    }, Motion.gestures.doubleTapMs);
   }, [activeFrame, activeStory?.allowReactions, triggerHeartBurst, goPrevFrame]);
 
   const handleTapRight = React.useCallback((absoluteX: number, absoluteY: number) => {
@@ -432,7 +432,7 @@ export function usePosterViewerGesture(config: PosterViewerGestureConfig): Poste
     singleTapTimerRef.current = setTimeout(() => {
       singleTapTimerRef.current = null;
       goNextFrame();
-    }, 280);
+    }, Motion.gestures.doubleTapMs);
   }, [activeFrame, activeStory?.allowReactions, triggerHeartBurst, goNextFrame]);
 
   // ── Tap zone gestures (Gesture.Tap + Gesture.LongPress) ─────────────

@@ -709,7 +709,6 @@ export default function TradeScreen() {
           {orderBookError ? (
             <AnimatedPressable
               onPress={() => { void refetchOrderBook(); }}
-              hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Retry live market data"
               style={styles.marketRetry}

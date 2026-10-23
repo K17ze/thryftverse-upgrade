@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -68,7 +69,7 @@ export function CoOwnIssuerCard({
       <View style={[styles.root, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={styles.avatarWrap}>
           {avatarUri ? (
-            <CachedImage uri={avatarUri} style={styles.avatar} contentFit="cover" transition={200} />
+            <CachedImage uri={avatarUri} style={styles.avatar} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: colors.surfaceAlt }]}>
               <AppIcon name="profile" size={IconSize.lg} color="textMuted" opticalCenter accessible={false} />

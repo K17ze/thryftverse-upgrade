@@ -347,7 +347,7 @@ export default function CreatorCamera({
       permissionEntrance.value = 0;
       if (!reducedMotion) {
         permissionEntrance.value = withDelay(
-          100,
+          Motion.stagger.slow,
           withTiming(1, { duration: Motion.duration.slow, easing: Motion.easing.entrance }),
         );
       } else {

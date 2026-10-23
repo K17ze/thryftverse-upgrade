@@ -17,7 +17,6 @@ import { fileURLToPath } from 'node:url';
 
 import { Space, Radius, Stroke, IconGrammar, FontFamily } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
-import { CORE_TOKENS } from '../../../theme/coreTokens.generated';
 import { CARD, COUNTDOWN_CARD, EMOJISLIDER_CARD, LOOK_CARD, MENTION_CARD, MUSIC_CARD, PRODUCT_CARD, QUESTION_CARD, QUIZ_CARD, VOTE_CARD, WEATHER_CARD, META_TEXT_TRACKING, listingPriceText } from '../../../../modules/thryft-media-export/src/stickerCardGeometry';
 import { formatCountdownRemaining, formatTimerLabel, remainingUntilMs } from '../../../../modules/thryft-media-export/src/stickerTimeFormats';
 import { STICKER_GLYPH_NAMES, STICKER_GLYPH_CODEPOINTS } from '../../../../modules/thryft-media-export/src/stickerGlyphs';
@@ -248,31 +247,6 @@ describe('the card carries its own ink, chosen from the ground it sits on', () =
     expect(contrast('#C9A46A', '#ffffff')).toBeLessThan(3);
     expect(stickerInkFor('#1a1a1a', theme)).toBe('#ffffff');
     expect(stickerInkFor('#9b0202', theme)).toBe('#ffffff');
-  });
-});
-
-describe('what this round did not close, stated with its evidence', () => {
-  it('the published render paints card chrome from a fixed palette, which is the dark theme', () => {
-    const server = read('../../../../../backend/api/src/lib/media/compositionRenderer.ts');
-    const baked = (name: string) => {
-      const found = [...server.matchAll(new RegExp(`const ${name} = '(#[0-9A-Fa-f]{6})';`, 'g'))].map((m) => m[1]);
-      expect(found.length).toBe(1);
-      return found[0];
-    };
-    const dark = CORE_TOKENS.color.dark;
-    const light = CORE_TOKENS.color.light;
-
-    expect(baked('STICKER_SURFACE')).toBe(dark.surface);
-    expect(baked('STICKER_SURFACE_ALT')).toBe(dark.surfaceAlt);
-    expect(baked('STICKER_BORDER')).toBe(dark.border);
-    expect(baked('STICKER_TEXT_SECONDARY')).toBe(dark.textSecondary);
-    expect(baked('STICKER_TEXT_MUTED')).toBe(dark.textMuted);
-    // So a document composed in the light theme is published in chrome it was not
-    // composed in. The on-device export is given the live palette; the publish
-    // path is not. That difference is a gap, recorded as one.
-    expect(light.surfaceAlt).not.toBe(dark.surfaceAlt);
-    expect(light.border).not.toBe(dark.border);
-    expect(light.textSecondary).not.toBe(dark.textSecondary);
   });
 });
 

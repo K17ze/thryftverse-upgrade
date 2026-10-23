@@ -23,7 +23,7 @@ import type { ResolvedLayer } from '../../engine/evaluateScene';
 import type { PlaybackClock } from '../../core/playback/PlaybackClock';
 import { computeVolumeAtTime } from '../../core/audio';
 import type { ProjectedClip } from '../../core/playback';
-import { useFreezeFramePreview } from '../../poster/useFreezeFramePreview';
+import { isInFreezeWindow, useFreezeFramePreview } from '../../poster/useFreezeFramePreview';
 import {
   evaluateCompositionEffectStack,
   multiplyMatrix,
@@ -33,6 +33,26 @@ import {
   applyAdjustmentLayersToClip } from '../../core/playback/AdjustmentLayerEvaluator';
 import { mediaStyles, type VideoPlayerRef } from './layerContentShared';
 import { SkiaVideoLayerContent } from './SkiaVideoLayerContent';
+
+function FreezeFrameOverlay({ clip, playheadMs, isPlaying, width, height }: {
+  clip: ProjectedClip;
+  playheadMs: number;
+  isPlaying: boolean;
+  width: number;
+  height: number;
+}) {
+  const { frozenFrame } = useFreezeFramePreview({ activeClip: clip, playheadMs, isPlaying });
+  if (!frozenFrame) return null;
+  return (
+    <SkiaCanvas
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+      accessibilityLabel="Frozen video frame preview"
+      accessibilityHint="Shows the held frame during the freeze segment">
+      <SkiaImage image={frozenFrame} x={0} y={0} width={width} height={height} fit="cover" />
+    </SkiaCanvas>
+  );
+}
 
 export function MediaLayerContent({
   layer,
@@ -74,12 +94,12 @@ export function MediaLayerContent({
   // overlay on top of the (paused) native player — a truthful preview of
   // the held frame. Only the media layer that IS the active clip activates
   // the hook; other layers pass null so no decoder is instantiated.
+  // The decoder lives in `FreezeFrameOverlay`, mounted only inside the freeze
+  // window: Skia's useVideo reads its option shared values during render, so
+  // calling it unconditionally put a decoder hook and a render-time `.value`
+  // read on every media layer of every editor frame.
   const freezeClip = activeClip && activeClip.layerId === layer.id ? activeClip : null;
-  const { frozenFrame, isFrozen } = useFreezeFramePreview({
-    activeClip: freezeClip,
-    playheadMs: timeMs,
-    isPlaying: hasPlaybackClock ? (playbackClock?.isPlaying ?? false) : false,
-  });
+  const isFrozen = isInFreezeWindow(freezeClip, timeMs);
 
   // ── Scene-evaluator gating ─────────────────────
   // The resolved scene carries the authoritative decision on whether this
@@ -308,21 +328,14 @@ export function MediaLayerContent({
             the decoder seeks to sourceStartMs + freezeFrameMs, matching
             computeSourceTime's freeze mapping. Without this overlay the
             hook decoded a frame that was never rendered. */}
-        {isFrozen && frozenFrame ? (
-          <SkiaCanvas
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-            accessibilityLabel="Frozen video frame preview"
-            accessibilityHint="Shows the held frame during the freeze segment">
-            <SkiaImage
-              image={frozenFrame}
-              x={0}
-              y={0}
-              width={width}
-              height={height}
-              fit="cover"
-            />
-          </SkiaCanvas>
+        {isFrozen && freezeClip ? (
+          <FreezeFrameOverlay
+            clip={freezeClip}
+            playheadMs={timeMs}
+            isPlaying={hasPlaybackClock ? (playbackClock?.isPlaying ?? false) : false}
+            width={width}
+            height={height}
+          />
         ) : null}
         {/* Video effects: the native expo-video VideoView renders natively
             and cannot be wrapped in a Skia Canvas, so per-pixel effects

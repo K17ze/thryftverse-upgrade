@@ -10,6 +10,7 @@ import { resetNavigationToHome, getAppNavigationRef } from './appNavigation';
 import { AnimatedPressable } from '../../components/AnimatedPressable';
 import { Typography, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 interface AppErrorBoundaryProps {
@@ -179,7 +180,7 @@ function CrashRecoveryUI({
   colors,
   styles }: CrashRecoveryUIProps) {
   const reducedMotionEnabled = useReducedMotion();
-  const enter = reducedMotionEnabled ? undefined : FadeIn.duration(300);
+  const enter = reducedMotionEnabled ? undefined : FadeIn.duration(Motion.duration.slow);
 
   return (
     <View style={styles.container}>

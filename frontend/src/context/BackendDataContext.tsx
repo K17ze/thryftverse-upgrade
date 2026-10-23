@@ -73,6 +73,7 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
   // second request. Same epoch convention as useDiscoverySearch.
   const refreshEpochRef = React.useRef(0);
   const refreshInFlightRef = React.useRef(0);
+  const loadMoreInFlightRef = React.useRef(false);
 
   const refreshListings = React.useCallback(async () => {
     const epoch = ++refreshEpochRef.current;
@@ -154,7 +155,11 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const loadMoreListings = React.useCallback(async () => {
-    if (!hasMore || !cursor || isLoadingMore || isSyncing) return;
+    // The ref closes the window React state leaves open: FlashList can fire
+    // onEndReached twice before `isLoadingMore` re-renders into this closure,
+    // which would request the same cursor twice.
+    if (!hasMore || !cursor || isLoadingMore || isSyncing || loadMoreInFlightRef.current) return;
+    loadMoreInFlightRef.current = true;
     setIsLoadingMore(true);
     try {
       const result = await fetchHomeFeed(cursor);
@@ -174,6 +179,7 @@ export function BackendDataProvider({ children }: { children: React.ReactNode })
     } catch {
       recordListingsSync(0, 'load-more-failed');
     } finally {
+      loadMoreInFlightRef.current = false;
       setIsLoadingMore(false);
     }
   }, [hasMore, cursor, isLoadingMore, isSyncing]);

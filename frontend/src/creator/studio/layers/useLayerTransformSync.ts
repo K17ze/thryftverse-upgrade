@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useAnimatedReaction, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import type { LayerManipulation, LayerTransformValues } from './layerManipulation';
+import { Motion } from '../../../theme/motionTokens';
 
 interface Params {
   canonical: LayerTransformValues;
@@ -33,8 +34,8 @@ export function useLayerTransformSync({ canonical, values, session, pending, gro
     }
     if (state.active !== 0 || state.groupActive) return;
     if (reducedMotion) {
-      px.value = withTiming(canonicalValue.x, { duration: 0 }); py.value = withTiming(canonicalValue.y, { duration: 0 });
-      scaleSV.value = withTiming(canonicalValue.scale, { duration: 0 }); rotationSV.value = withTiming(canonicalValue.rotation, { duration: 0 });
+      px.value = withTiming(canonicalValue.x, { duration: Motion.duration.instant }); py.value = withTiming(canonicalValue.y, { duration: Motion.duration.instant });
+      scaleSV.value = withTiming(canonicalValue.scale, { duration: Motion.duration.instant }); rotationSV.value = withTiming(canonicalValue.rotation, { duration: Motion.duration.instant });
     } else {
       px.value = withSpring(canonicalValue.x, spring); py.value = withSpring(canonicalValue.y, spring);
       scaleSV.value = withSpring(canonicalValue.scale, spring); rotationSV.value = withSpring(canonicalValue.rotation, spring);

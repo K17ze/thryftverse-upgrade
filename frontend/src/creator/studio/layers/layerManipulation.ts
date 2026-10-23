@@ -34,6 +34,23 @@ export function settleGroupPositions(registry: Record<string, GroupPositionSourc
   }
   return positions;
 }
+/** Capture band (degrees) around each right angle during a live twist. */
+export const ROTATION_DETENT_DEG = 3;
+
+/**
+ * Live rotation magnet. While the user twists, an angle within
+ * ROTATION_DETENT_DEG of 0/90/180/270 holds on that right angle so straight
+ * placement is reachable with fingers, and is visible before release
+ * rather than appearing as a jump on settle. Returns the unnormalised value
+ * (continuous with the gesture) so the release snap still sees real input.
+ */
+export function applyRotationDetent(rawDeg: number): { rotation: number; detent: boolean } {
+  'worklet';
+  const nearest = Math.round(rawDeg / 90) * 90;
+  if (Math.abs(rawDeg - nearest) <= ROTATION_DETENT_DEG) return { rotation: nearest, detent: true };
+  return { rotation: rawDeg, detent: false };
+}
+
 export interface LayerManipulation {
   revision: number;
   active: number;

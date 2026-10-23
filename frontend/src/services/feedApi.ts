@@ -271,6 +271,9 @@ export interface ListingSearchFilters {
   sizes?: string[];
   priceMin?: number;
   priceMax?: number;
+  /** "Open to offers" facet — true filters to listings whose seller
+   *  accepts offers (listings.accepts_offers, migration 378). */
+  acceptsOffers?: boolean;
   sort?: ListingSearchSort;
   page?: number;
 }
@@ -295,6 +298,7 @@ export async function searchListingsFromApi(
   if (options.sizes && options.sizes.length > 0) params.set('sizes', options.sizes.join(','));
   if (options.priceMin != null) params.set('priceMin', String(options.priceMin));
   if (options.priceMax != null) params.set('priceMax', String(options.priceMax));
+  if (options.acceptsOffers) params.set('acceptsOffers', '1');
   if (options.sort && options.sort !== 'relevance') params.set('sort', options.sort);
   if (options.page && options.page > 1) params.set('page', String(options.page));
 

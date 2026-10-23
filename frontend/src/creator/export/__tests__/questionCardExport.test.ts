@@ -49,7 +49,7 @@ const UNIT = EXPORT_UNIT;
 const tokens = readFileSync(fileURLToPath(new URL('../../../theme/coreTokens.generated.ts', import.meta.url)), 'utf8');
 function publishedTheme(index: 0 | 1): OverlayPalette {
   const pick = (key: string): string => {
-    const found = [...tokens.matchAll(new RegExp(`[^A-Za-z]${key}: '(#[0-9A-Fa-f]{6})'`, 'g'))].map((m) => m[1]);
+    const found = [...tokens.matchAll(new RegExp(`[^A-Za-z]${key}: '([^']+)'`, 'g'))].map((m) => m[1]);
     if (found.length < 2) throw new Error(`${key} is not published for both themes`);
     return found[index];
   };
@@ -60,6 +60,10 @@ function publishedTheme(index: 0 | 1): OverlayPalette {
     textPrimary: pick('textPrimary'),
     textSecondary: pick('textSecondary'),
     textMuted: pick('textMuted'),
+    success: pick('success'),
+    successSubtle: pick('successSubtle'),
+    successBorder: pick('successBorder'),
+    successText: pick('successText'),
   };
 }
 const DARK = publishedTheme(0);

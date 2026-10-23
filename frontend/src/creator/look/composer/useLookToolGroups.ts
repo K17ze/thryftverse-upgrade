@@ -72,7 +72,7 @@ export function useLookToolGroups({
     handleTextColorAction,
     handleTextAlignAction,
   } = textActions;
-  const { handleMultiFront, handleMultiBack, handleMultiAlign } = multi;
+  const { handleMultiFront, handleMultiBack, handleMultiAlign, handleMultiDistribute } = multi;
   const { handleMultiDelete } = multiActions;
   const { handleAutoAdjust } = effects;
 
@@ -111,6 +111,8 @@ export function useLookToolGroups({
         handleMultiBack,
         handleMultiDelete,
         handleMultiAlign,
+        handleMultiDistribute,
+        selectedLayerIds,
         setCropTarget,
         handleAddStickers: () => setPickerMode('stickers'),
         handleAddGif: () => setPickerMode('gif'),
@@ -143,6 +145,8 @@ export function useLookToolGroups({
       handleMultiBack,
       handleMultiDelete,
       handleMultiAlign,
+      handleMultiDistribute,
+      selectedLayerIds,
       setCropTarget,
       setPickerMode,
     ],

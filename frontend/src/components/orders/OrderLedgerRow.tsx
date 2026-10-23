@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Control } from '../../theme/designTokens';
+import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { AppIcon } from '../common/AppIcon';
@@ -340,9 +340,9 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   rowNeedsAction: {
     // Subtle left accent for needs-action rows — the eye finds urgent work first
-    borderLeftWidth: 3,
+    borderLeftWidth: Stroke.emphasis,
     borderLeftColor: colors.brand,
-    paddingLeft: Space.md - 3,
+    paddingLeft: Space.md - Stroke.emphasis,
   },
   thumbContainer: {
     width: THUMB_SIZE,

@@ -300,6 +300,12 @@ export interface OrderCapabilityContext {
    * extensions are surfaced on the order payload.
    */
   dispatchExtension?: DispatchExtension | null;
+  /**
+   * Server verdict that the bound item-verification record holds dispatch
+   * (remote check not yet released). Null or absent means no hold — the
+   * client never infers one from the verification path alone.
+   */
+  verificationBlocksDispatch?: boolean | null;
   isSubmitting?: boolean;
 }
 
@@ -390,7 +396,11 @@ export function resolveCapabilities(ctx: OrderCapabilityContext): OrderCapabilit
   const shipByDate = ctx.shipByDate ?? snap?.shipByDate ?? null;
   const etaWindow = formatEtaWindow(snap?.etaMinDays ?? null, snap?.etaMaxDays ?? null);
 
-  const canDispatch = ctx.role === 'seller' && isPaid && !submitting;
+  // A remote item check that has not released dispatch blocks it outright —
+  // POST /orders/:id/ship answers 409 VERIFICATION_PENDING, so offering the
+  // action would only fail at tap time.
+  const verificationHold = ctx.verificationBlocksDispatch === true;
+  const canDispatch = ctx.role === 'seller' && isPaid && !submitting && !verificationHold;
   // Only 'pending' extensions are surfaced on the order payload, and only
   // sellers can propose — so a pending extension seen by a buyer is always
   // seller-proposed and awaiting their response.

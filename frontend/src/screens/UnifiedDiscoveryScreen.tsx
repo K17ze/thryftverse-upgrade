@@ -573,12 +573,13 @@ export default function UnifiedDiscoveryScreen({ navigation, route }: Props) {
     ]).finally(() => setIsRefreshing(false));
   }, [isRefreshing, haptic, content.loadDiscoveryContent, feed.forYouFeed, feed.refreshListings]);
 
-  const handleListingPress = useCallback((item: DiscoveryListingSummary) => {
+  const handleListingPress = useCallback((item: DiscoveryListingSummary, initialMediaUri?: string) => {
     // DiscoveryListingSummary carries id + sellerId — route via canonical resolver.
     openProductDetail(navigation, {
       referenceKind: 'listing',
       canonicalId: item.id,
       sourceSurface: 'UnifiedDiscovery',
+      initialMediaUri,
     });
   }, [navigation]);
 

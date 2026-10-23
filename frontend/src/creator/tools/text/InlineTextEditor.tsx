@@ -422,10 +422,13 @@ export function InlineTextEditor({
           <View
             style={[
               styles.inputBackgroundContainer,
-              { backgroundColor: appearance.background ? toRgbaString(appearance.background.color) : appearance.backgroundColor,
+              { backgroundColor: appearance.background?.style === 'highlight' ? 'transparent'
+                  : appearance.background ? toRgbaString(appearance.background.color) : appearance.backgroundColor,
                 borderRadius: (appearance.background?.radius ?? TEXT_BOX_DEFAULTS.radius) * previewUnitScale,
-                paddingHorizontal: (appearance.background?.paddingX ?? TEXT_BOX_DEFAULTS.paddingX) * previewUnitScale,
-                paddingVertical: (appearance.background?.paddingY ?? TEXT_BOX_DEFAULTS.paddingY) * previewUnitScale,
+                paddingHorizontal: (appearance.background?.style === 'highlight' ? TEXT_BOX_DEFAULTS.paddingX
+                  : appearance.background?.paddingX ?? TEXT_BOX_DEFAULTS.paddingX) * previewUnitScale,
+                paddingVertical: (appearance.background?.style === 'highlight' ? TEXT_BOX_DEFAULTS.paddingY
+                  : appearance.background?.paddingY ?? TEXT_BOX_DEFAULTS.paddingY) * previewUnitScale,
                 opacity: (payload.opacity ?? 1) * layer.opacity },
             ]}
           >

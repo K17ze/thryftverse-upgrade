@@ -12,6 +12,7 @@ import { FontFamily } from '../../../theme/fontFamily';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { haptics } from '../../../utils/haptics';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
+import { Motion } from '../../../theme/motionTokens';
 
 export type CoOwnDetailTab = 'overview' | 'market' | 'ownership';
 
@@ -59,7 +60,7 @@ const TABS: TabOption[] = [
 ];
 
 const TAB_HEIGHT = Control.row;
-const TIMING_CONFIG = { duration: 220, easing: Easing.out(Easing.cubic) };
+const TIMING_CONFIG = { duration: Motion.transitions.tabSwitch.duration, easing: Easing.out(Easing.cubic) };
 
 /**
  * Editorial tab rail for the Co-Own detail sections — same visual language

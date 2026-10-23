@@ -301,7 +301,8 @@ export function CreatorCanvas({
       // 'transparent' is a valid RN color — renders nothing, lets the
       // workspace/screen background show through (correct for letterboxed
       // media in 'contain' mode).
-      return <View style={[StyleSheet.absoluteFill, { backgroundColor: canvas.background.value }]} />;
+      const backgroundColor = canvas.background.value;
+      return <View style={[StyleSheet.absoluteFill, { backgroundColor }]} />;
     }
     if (canvas.background.type === 'gradient') {
       const stops = canvas.background.gradientStops && canvas.background.gradientStops.length >= 2

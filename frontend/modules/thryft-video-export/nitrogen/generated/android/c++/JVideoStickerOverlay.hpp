@@ -54,6 +54,10 @@ namespace margelo::nitro::videoexport {
       jni::local_ref<jni::JString> stickerSvg = this->getFieldValue(fieldStickerSvg);
       static const auto fieldStickerImageUri = clazz->getField<jni::JString>("stickerImageUri");
       jni::local_ref<jni::JString> stickerImageUri = this->getFieldValue(fieldStickerImageUri);
+      static const auto fieldStartMs = clazz->getField<jni::JDouble>("startMs");
+      jni::local_ref<jni::JDouble> startMs = this->getFieldValue(fieldStartMs);
+      static const auto fieldEndMs = clazz->getField<jni::JDouble>("endMs");
+      jni::local_ref<jni::JDouble> endMs = this->getFieldValue(fieldEndMs);
       return VideoStickerOverlay(
         id->toStdString(),
         kind->toCpp(),
@@ -64,7 +68,9 @@ namespace margelo::nitro::videoexport {
         rotationDeg,
         opacity,
         stickerSvg != nullptr ? std::make_optional(stickerSvg->toStdString()) : std::nullopt,
-        stickerImageUri != nullptr ? std::make_optional(stickerImageUri->toStdString()) : std::nullopt
+        stickerImageUri != nullptr ? std::make_optional(stickerImageUri->toStdString()) : std::nullopt,
+        startMs != nullptr ? std::make_optional(startMs->value()) : std::nullopt,
+        endMs != nullptr ? std::make_optional(endMs->value()) : std::nullopt
       );
     }
 
@@ -74,7 +80,7 @@ namespace margelo::nitro::videoexport {
      */
     [[maybe_unused]]
     static jni::local_ref<JVideoStickerOverlay::javaobject> fromCpp(const VideoStickerOverlay& value) {
-      using JSignature = JVideoStickerOverlay(jni::alias_ref<jni::JString>, jni::alias_ref<JVideoOverlayKind>, double, double, double, double, double, double, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>);
+      using JSignature = JVideoStickerOverlay(jni::alias_ref<jni::JString>, jni::alias_ref<JVideoOverlayKind>, double, double, double, double, double, double, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -88,7 +94,9 @@ namespace margelo::nitro::videoexport {
         value.rotationDeg,
         value.opacity,
         value.stickerSvg.has_value() ? jni::make_jstring(value.stickerSvg.value()) : nullptr,
-        value.stickerImageUri.has_value() ? jni::make_jstring(value.stickerImageUri.value()) : nullptr
+        value.stickerImageUri.has_value() ? jni::make_jstring(value.stickerImageUri.value()) : nullptr,
+        value.startMs.has_value() ? jni::JDouble::valueOf(value.startMs.value()) : nullptr,
+        value.endMs.has_value() ? jni::JDouble::valueOf(value.endMs.value()) : nullptr
       );
     }
   };

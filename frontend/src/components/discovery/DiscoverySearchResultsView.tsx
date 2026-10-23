@@ -156,8 +156,9 @@ export function DiscoverySearchResultsView({
     condition: string;
     priceMin: number | null;
     priceMax: number | null;
+    openToOffers?: boolean;
   };
-  onRemoveFilter?: (kind: 'brand' | 'size' | 'condition' | 'price', value?: string) => void;
+  onRemoveFilter?: (kind: 'brand' | 'size' | 'condition' | 'price' | 'offers', value?: string) => void;
   /** True when the backend reported a retrieval fallback (typo-tolerant /
    *  substring path) — surfaces the honest "similar items" note. */
   usedFallback?: boolean;
@@ -172,7 +173,7 @@ export function DiscoverySearchResultsView({
   /** Save the current query + filters as a saved search (match alerts). */
   onSaveSearch?: () => void;
   isSearchSaved?: boolean;
-  onListingPress: (listing: DiscoveryListingSummary) => void;
+  onListingPress: (listing: DiscoveryListingSummary, initialMediaUri?: string) => void;
   onLookPress: (id: string) => void;
   onPosterPress: (id: string) => void;
   onMoodboardPress: (id: string) => void;
@@ -198,7 +199,7 @@ export function DiscoverySearchResultsView({
     if (!appliedFilters || !onRemoveFilter || activeFilterCount === 0) return [];
     const fiat = { displayMode: 'fiat' as const };
     const chips: { key: string; label: string; a11y: string; onRemove: () => void }[] = [];
-    const { brands, sizes, condition, priceMin, priceMax } = appliedFilters;
+    const { brands, sizes, condition, priceMin, priceMax, openToOffers } = appliedFilters;
     if (priceMin != null || priceMax != null) {
       // Filter bounds are GBP — format via the fiat formatter so a non-GBP
       // user sees converted amounts on the chip.
@@ -236,6 +237,13 @@ export function DiscoverySearchResultsView({
         label: condition,
         a11y: t('common:filters.removeCondition'),
         onRemove: () => onRemoveFilter('condition') });
+    }
+    if (openToOffers) {
+      chips.push({
+        key: 'openToOffers',
+        label: t('common:filters.openToOffers'),
+        a11y: t('common:filters.removeOffers'),
+        onRemove: () => onRemoveFilter('offers') });
     }
     return chips;
   }, [appliedFilters, onRemoveFilter, activeFilterCount, t, formatFromFiat]);

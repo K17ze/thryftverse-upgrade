@@ -538,6 +538,7 @@ function PosterComposerInner({ onEntryTypeChange }: { onEntryTypeChange: (type: 
     handleMultiBack: multi.handleMultiBack,
     handleMultiDelete: multi.handleMultiDelete,
     handleMultiAlign: multi.handleMultiAlign,
+    handleMultiDistribute: multi.handleMultiDistribute,
     multiSelectMode,
     selectedLayerIds,
     hasVideoContent: media.hasVideoContent,

@@ -192,7 +192,7 @@ export function VoiceMessageBubble({
     <Pressable
       onPress={handlePress}
       style={styles.container}
-      hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 12, right: 12 }}
+      hitSlop={HitSlop.around(16)}
       accessibilityLabel={
         accessibilityLabel ??
         `Voice message, ${formatDuration(fetchedDuration)} long${isPlaying ? ', playing' : ''}`

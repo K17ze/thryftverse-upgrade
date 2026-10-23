@@ -18,6 +18,7 @@ import { RefreshIndicator } from '../components/RefreshIndicator';
 import { useHaptic } from '../hooks/useHaptic';
 import { ConfirmationSheet } from '../components/ConfirmationSheet';
 import { Space, DockConstants } from '../theme/designTokens';
+import { Motion } from '../theme/motionTokens';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import {
   useClosetData,
@@ -293,7 +294,7 @@ export default function ClosetScreen() {
         ) : null}
 
         {activeTab === 'SAVED' && (
-          <Reanimated.View key="SAVED" entering={reducedMotion ? undefined : FadeIn.duration(200)}>
+          <Reanimated.View key="SAVED" entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}>
             <ClosetListingSection
               variant="saved"
               showSkeleton={(isSyncing && listings.length === 0) || savedHydratePending}
@@ -307,7 +308,7 @@ export default function ClosetScreen() {
           </Reanimated.View>
         )}
         {activeTab === 'WISHLIST' && (
-          <Reanimated.View key="WISHLIST" entering={reducedMotion ? undefined : FadeIn.duration(200)}>
+          <Reanimated.View key="WISHLIST" entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}>
             <ClosetListingSection
               variant="wishlist"
               showSkeleton={(isSyncing && listings.length === 0) || savedHydratePending}
@@ -320,7 +321,7 @@ export default function ClosetScreen() {
           </Reanimated.View>
         )}
         {activeTab === 'COLLECTIONS' && (
-          <Reanimated.View key="COLLECTIONS" entering={reducedMotion ? undefined : FadeIn.duration(200)}>
+          <Reanimated.View key="COLLECTIONS" entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}>
             <ClosetCollectionsSection
               showSkeleton={collectionsLoading && collections.length === 0}
               showSyncError={collectionsSyncError && collections.length === 0}
@@ -332,7 +333,7 @@ export default function ClosetScreen() {
           </Reanimated.View>
         )}
         {activeTab === 'OUTFITS' && (
-          <Reanimated.View key="OUTFITS" entering={reducedMotion ? undefined : FadeIn.duration(200)}>
+          <Reanimated.View key="OUTFITS" entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}>
             <ClosetOutfitsSection
               outfits={outfitCards}
               hasAnyOutfits={outfits.length > 0}

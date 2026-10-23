@@ -140,6 +140,37 @@ export function toPostageOptionFromQuote(quote: ShippingQuoteItem): CheckoutPost
   };
 }
 
+/** Chooses a current server-issued quote without inventing a carrier match. */
+export function selectRefreshedShippingQuote(
+  current: Pick<CheckoutPostageOption, 'quoteId' | 'carrierId'>,
+  quotes: readonly ShippingQuoteItem[],
+  recommendedQuote?: ShippingQuoteItem | null
+): ShippingQuoteItem | null {
+  const persistedQuotes = quotes.filter(
+    (quote): quote is ShippingQuoteItem & { quoteId: string } =>
+      typeof quote.quoteId === 'string' && quote.quoteId.trim().length > 0
+  );
+
+  if (current.quoteId?.trim()) {
+    const exact = persistedQuotes.find((quote) => quote.quoteId === current.quoteId);
+    if (exact) return exact;
+
+    if (current.carrierId) {
+      const sameCarrier = persistedQuotes.filter((quote) => quote.carrierId === current.carrierId);
+      if (sameCarrier.length === 1) return sameCarrier[0];
+    }
+  }
+
+  if (recommendedQuote?.quoteId) {
+    const attachedRecommendation = persistedQuotes.find(
+      (quote) => quote.quoteId === recommendedQuote.quoteId
+    );
+    if (attachedRecommendation) return attachedRecommendation;
+  }
+
+  return persistedQuotes[0] ?? null;
+}
+
 // ── Order signature ──────────────────────────────────────────────────────
 
 export function buildOrderSignature(params: {

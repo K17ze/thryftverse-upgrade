@@ -3,8 +3,11 @@ import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { createSellerFulfilmentStyles } from './sellerFulfilmentScreenStyles';
+import { DropoffCode } from './DropoffCode';
+import { useOrderDropoffCode } from '../../hooks/sellerfulfilment/useOrderDropoffCode';
 
 export interface IntegratedDispatchSectionProps {
+  orderId: string;
   generatedLabelUrl: string | null;
   shipByLabel: string | null;
   isGeneratingLabel: boolean;
@@ -23,6 +26,7 @@ export interface IntegratedDispatchSectionProps {
  *  - no label yet → one dominant "Get shipping label" action
  */
 export function IntegratedDispatchSection({
+  orderId,
   generatedLabelUrl,
   shipByLabel,
   isGeneratingLabel,
@@ -34,21 +38,16 @@ export function IntegratedDispatchSection({
   onDroppedOffRecovery }: IntegratedDispatchSectionProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createSellerFulfilmentStyles(colors), [colors]);
+  const dropoff = useOrderDropoffCode(orderId, generatedLabelUrl);
 
   if (generatedLabelUrl) {
     /* Label ready — REPLACES the get-label button with QR/drop-off
        state. No "Step 1: done" card above. */
     return (
       <View style={styles.actionSection}>
-        <Pressable
-          style={styles.qrPreview}
-          onPress={onShowQR}
-          accessibilityRole="button"
-          accessibilityLabel="Show shipping label QR code"
-        >
-          <Ionicons name="qr-code-outline" size={48} color={colors.brand} aria-hidden={true} />
-          <Text style={styles.qrPreviewText}>Tap to view label / QR code</Text>
-        </Pressable>
+        {dropoff.state ? (
+          <DropoffCode state={dropoff.state} onRetry={dropoff.retry} onOpenLabel={onShowQR} />
+        ) : null}
 
         <Text style={styles.dropOffLine}>
           Drop off by {shipByLabel ?? 'soon'}

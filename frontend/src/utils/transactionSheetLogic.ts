@@ -526,7 +526,10 @@ export function mapApiErrorToTransactionError(
       };
     }
     // Idempotency key reused with different payload — definitive rejection, must retry with new key
-    if (parsedCode === 'IDEMPOTENCY_KEY_REUSED') {
+    // Live-stream bids (routes/streaming.ts) name the same condition
+    // IDEMPOTENCY_PAYLOAD_MISMATCH; without this it fell through to the
+    // default 409 and told the user the auction had ended.
+    if (parsedCode === 'IDEMPOTENCY_KEY_REUSED' || parsedCode === 'IDEMPOTENCY_PAYLOAD_MISMATCH') {
       return {
         kind: 'idempotency_key_reused',
         message: 'This action was already submitted with different details. Try again.',

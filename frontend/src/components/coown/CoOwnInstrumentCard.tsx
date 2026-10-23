@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Space } from '../../theme/designTokens';
@@ -94,19 +95,14 @@ export const CoOwnInstrumentCard = React.memo(function CoOwnInstrumentCard({
           uri={imageUri ?? ''}
           style={styles.image}
           contentFit="cover"
-          transition={240}
+          transition={Motion.transitions.mediaLoad.duration}
           emptyLabel={`${categoryLabel} · ${title}`}
           emptyIcon="diamond-outline"
           focalPoint={focalPoint}
         />
-        <View style={styles.statusBadge}>
-          <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-          <Text style={styles.statusText} numberOfLines={1} maxFontSizeMultiplier={1.3}>{statusLabel}</Text>
-        </View>
       </AnimatedPressable>
-      {/* Watch button — independent hit area (zIndex: 2) so tapping it
-          never triggers the media button's onPress (asset navigation).
-          Scrim circle ensures contrast over light and dark images. */}
+      <View style={styles.identityRow}>
+        <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
       <AnimatedPressable
         onPress={onToggleWatch}
         style={styles.watchButton}
@@ -118,13 +114,13 @@ export const CoOwnInstrumentCard = React.memo(function CoOwnInstrumentCard({
         hapticFeedback="light"
         disabled={isPending}
       >
-        <View style={[styles.watchScrim, isWatched ? styles.watchScrimActive : null]} />
         <Ionicons
           name={isWatched ? 'bookmark' : 'bookmark-outline'}
-          size={18}
+          size={22}
           color={watchIconColor}
         />
       </AnimatedPressable>
+      </View>
       <AnimatedPressable
         onPress={onPress}
         style={styles.contentButton}
@@ -133,17 +129,11 @@ export const CoOwnInstrumentCard = React.memo(function CoOwnInstrumentCard({
         accessibilityRole="button"
         accessibilityLabel={`View ${title} market details`}
       >
-        <Text style={[styles.category, { color: colors.textMuted }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{categoryLabel}</Text>
         <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2} maxFontSizeMultiplier={1.25}>{title}</Text>
         <View style={styles.priceRow}>
-          <Text style={[styles.price, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.25}>{unitPriceLabel}</Text>
+          <Text style={[styles.price, { color: colors.textPrimary }]}>{unitPriceLabel}</Text>
           {dayMoveLabel ? (
             <View style={styles.moveGroup}>
-              <Ionicons
-                name={dayMoveDirection === 'up' ? 'arrow-up' : dayMoveDirection === 'down' ? 'arrow-down' : 'remove'}
-                size={10}
-                color={moveColor}
-              />
               <Text style={[styles.moveText, { color: moveColor }]} numberOfLines={1} maxFontSizeMultiplier={1.25}>{dayMoveLabel}</Text>
             </View>
           ) : null}
@@ -178,7 +168,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   mediaButton: {
     width: '100%',
     aspectRatio: 1.04,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -186,64 +176,13 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  statusBadge: {
-    position: 'absolute',
-    left: Space.xs,
-    bottom: Space.xs,
-    height: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: Space.sm,
-    borderRadius: Radius.full,
-    backgroundColor: colors.overlay,
-  },
-  statusDot: {
-    width: 5,
-    height: 5,
-    borderRadius: Radius.sm,
-  },
-  statusText: {
-    color: colors.scrimTextPrimary,
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-  },
-  watchButton: {
-    position: 'absolute',
-    top: Space.xs,
-    right: Space.xs,
-    zIndex: 2,
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Subtle scrim behind the watch icon for contrast over any image.
-  // Transparent fill with a light overlay — not a visible circle, just
-  // enough to separate the glyph from the underlying media.
-  watchScrim: {
-    position: 'absolute',
-    width: 28,
-    height: 28,
-    borderRadius: Radius.full,
-    backgroundColor: colors.overlay,
-    opacity: 0.72,
-  },
-  watchScrimActive: {
-    opacity: 0.88,
-  },
+  identityRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  statusText: { flex: 1, fontSize: TypographyV2.meta.size, fontFamily: TypographyV2.meta.fontFamily },
+  watchButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   contentButton: {
-    paddingTop: Space.sm,
+    paddingTop: 0,
     gap: Space.xxs,
     minHeight: 80,
-  },
-  category: {
-    fontSize: TypographyV2.meta.size,
-    lineHeight: TypographyV2.meta.lineHeight,
-    fontFamily: TypographyV2.meta.fontFamily,
-    letterSpacing: 0.75,
-    textTransform: 'uppercase',
   },
   title: {
     minHeight: 38,
@@ -255,6 +194,7 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    flexWrap: 'wrap',
     gap: Space.xs,
     minWidth: 0,
   },

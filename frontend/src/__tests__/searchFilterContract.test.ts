@@ -393,6 +393,7 @@ const BROWSE_FILTERS = {
   condition: 'Any' as const,
   priceMin: null,
   priceMax: null,
+  openToOffers: false,
 };
 
 function renderBrowseListingsHook(options: Parameters<typeof useBrowseListings>[0]) {

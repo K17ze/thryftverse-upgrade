@@ -39,7 +39,7 @@ import {
   Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke } from '../../theme/designTokens';
+import { Space, Radius, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AITrustBadge, type AIConfidence } from './AITrustBadge';
 
@@ -168,7 +168,7 @@ export function AITrustSignal({
           {canExpand && (
             <Pressable
               onPress={toggleExpand}
-              hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+              hitSlop={HitSlop.around(16)}
               accessibilityRole="button"
               accessibilityLabel={
                 expanded ? 'Hide detailed reasoning' : 'Show detailed reasoning'

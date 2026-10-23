@@ -404,7 +404,7 @@ export function LookMediaComposer({
         {editable && (
           <Pressable
             style={styles.changePhotoBtn}
-            hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+            hitSlop={HitSlop.around(IconSize.sm)}
             onPress={() => handlePickImage('gallery', multiMode ? 'replace' : 'add')}
             accessibilityRole="button"
             accessibilityLabel={t('composer.changePhoto')}
@@ -674,7 +674,7 @@ function ThumbItem({
           <View style={styles.reorderArrowRow}>
             <Pressable
               style={styles.reorderArrowBtn}
-              hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 6, right: 6 }}
+              hitSlop={HitSlop.around(IconSize.sm)}
               disabled={index === 0}
               onPress={() => onMove(-1)}
               accessibilityRole="button"
@@ -684,7 +684,7 @@ function ThumbItem({
             </Pressable>
             <Pressable
               style={styles.reorderArrowBtn}
-              hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 6, right: 6 }}
+              hitSlop={HitSlop.around(IconSize.sm)}
               disabled={index === total - 1}
               onPress={() => onMove(1)}
               accessibilityRole="button"

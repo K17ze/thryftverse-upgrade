@@ -47,7 +47,13 @@ data class VideoStickerOverlay(
   val stickerSvg: String?,
   @DoNotStrip
   @Keep
-  val stickerImageUri: String?
+  val stickerImageUri: String?,
+  @DoNotStrip
+  @Keep
+  val startMs: Double?,
+  @DoNotStrip
+  @Keep
+  val endMs: Double?
 ) {
   /* primary constructor */
 
@@ -64,6 +70,8 @@ data class VideoStickerOverlay(
       && Objects.deepEquals(this.opacity, other.opacity)
       && Objects.deepEquals(this.stickerSvg, other.stickerSvg)
       && Objects.deepEquals(this.stickerImageUri, other.stickerImageUri)
+      && Objects.deepEquals(this.startMs, other.startMs)
+      && Objects.deepEquals(this.endMs, other.endMs)
   }
 
   override fun hashCode(): Int {
@@ -77,7 +85,9 @@ data class VideoStickerOverlay(
       rotationDeg,
       opacity,
       stickerSvg,
-      stickerImageUri
+      stickerImageUri,
+      startMs,
+      endMs
     ).contentDeepHashCode()
   }
 
@@ -89,8 +99,8 @@ data class VideoStickerOverlay(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(id: String, kind: VideoOverlayKind, x: Double, y: Double, width: Double, height: Double, rotationDeg: Double, opacity: Double, stickerSvg: String?, stickerImageUri: String?): VideoStickerOverlay {
-      return VideoStickerOverlay(id, kind, x, y, width, height, rotationDeg, opacity, stickerSvg, stickerImageUri)
+    private fun fromCpp(id: String, kind: VideoOverlayKind, x: Double, y: Double, width: Double, height: Double, rotationDeg: Double, opacity: Double, stickerSvg: String?, stickerImageUri: String?, startMs: Double?, endMs: Double?): VideoStickerOverlay {
+      return VideoStickerOverlay(id, kind, x, y, width, height, rotationDeg, opacity, stickerSvg, stickerImageUri, startMs, endMs)
     }
   }
 }

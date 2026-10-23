@@ -31,6 +31,7 @@ import {
   type ChartBounds } from 'victory-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, Stroke } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { FontFamily } from '../../theme/fontFamily';
 import { IconSize } from '../../theme/iconTokens';
@@ -338,13 +339,15 @@ export function LineChart({
     y: { y0: 0, y1: 0, y2: 0, y3: 0, y4: 0 } });
 
   // Derive tooltip text from press state (runs on UI thread).
-  // Shows the first series value at the crosshair position.
+  // Shows the first series value at the crosshair position. The locale is
+  // resolved here on the JS thread — i18n is not reachable from a worklet.
+  const tooltipLocale = readerLocale();
   const tooltipLines = useDerivedValue(() => {
     if (!pressState.isActive.value) return [];
     const firstKey = yKeys[0];
     if (!firstKey) return [];
     const val = pressState.y[firstKey].value.value;
-    return buildSingleTooltipLines(seriesLabels[0] ?? '', val, seriesColors[0]);
+    return buildSingleTooltipLines(seriesLabels[0] ?? '', val, seriesColors[0], tooltipLocale);
   });
 
   // Axis colours. showFrame=false kills the frame box and axis lines too —
@@ -472,7 +475,7 @@ export function LineChart({
                 curveType="monotoneX"
                 connectMissingData={false}
                 color={seriesColors[0]}
-                animate={{ type: 'timing', duration: reducedMotion ? 0 : 400 }}
+                animate={{ type: 'timing', duration: reducedMotion ? 0 : Motion.duration.slower }}
               >
                 <LinearGradient
                   start={vec(0, chartBounds.top)}
@@ -489,7 +492,7 @@ export function LineChart({
                 color={seriesColors[si]}
                 strokeWidth={Stroke.emphasis}
                 connectMissingData={false}
-                animate={{ type: 'timing', duration: reducedMotion ? 0 : 400 }}
+                animate={{ type: 'timing', duration: reducedMotion ? 0 : Motion.duration.slower }}
               />
             ))}
             {showPoints && points[yKeys[0]]

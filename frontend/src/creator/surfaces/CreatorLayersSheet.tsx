@@ -1,11 +1,7 @@
-import React, { useCallback, useState, useRef, useEffect } from 'react';
+import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView, LayoutAnimation, UIManager, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Gesture } from 'react-native-gesture-handler';
-import {
-  useSharedValue,
-  withSpring,
-  runOnJS } from 'react-native-reanimated';
+import { useSharedValue } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -13,16 +9,13 @@ import { useCreator } from '../studio/CreatorContext';
 import { getAllLayersSorted } from '../core/projectStore/composition';
 import { SheetContainer, PressScale } from '../shared/CreatorAnimations';
 import { useHaptic } from '../../hooks/useHaptic';
-import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { Motion } from '../../theme/motionTokens';
 import type { CreatorLayer } from '../core/projectStore/composition';
 import {
-  ROW_HEIGHT,
-  ROW_GAP,
   type OverflowAction,
   getLayerThumbnailSource } from './layersSheet/layersSheetShared';
 import { styles } from './layersSheet/layersSheetStyles';
-import { LayerRow } from './layersSheet/LayerRow';
+import { LayerRow, type LayerRowLayout, type LayerStackDrag } from './layersSheet/LayerRow';
 import { LayerOverflowActionSheet } from './layersSheet/LayerOverflowActionSheet';
 
 export interface CreatorLayersSheetProps {
@@ -35,24 +28,26 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps) {
-  const { document, activePageIndex, selectedLayerId, selectLayer, removeLayer, duplicateLayer, reorderLayer, toggleLayerLock, toggleLayerVisibility } = useCreator();
+  const { document, activePageIndex, selectedLayerId, selectLayer, removeLayer, duplicateLayer, reorderLayer, moveLayerInStack, toggleLayerLock, toggleLayerVisibility } = useCreator();
   const { colors } = useAppTheme();
   const haptic = useHaptic();
   const reduceMotion = useReducedMotion();
-  const { spring } = useMotionConfig();
   const [reorderMode, setReorderMode] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overflowLayer, setOverflowLayer] = useState<CreatorLayer | null>(null);
 
   const page = document.pages[activePageIndex];
-  const layers = getAllLayersSorted(page).reverse();
-
-  const dragY = useSharedValue(0);
-  // Shared value (not useRef) so the worklet can read the drag start index
-  // without triggering Reanimated's "Tried to modify key `current`" freeze
-  // warning, which logs synchronously on the Android UI thread and causes
-  // ANRs (input dispatch timeout).
-  const dragStartIndex = useSharedValue(-1);
+  const layers = useMemo(() => page ? getAllLayersSorted(page).reverse() : [], [page]);
+  const rowLayouts = useSharedValue<Record<string, LayerRowLayout>>({});
+  const stackDrag = useSharedValue<LayerStackDrag | null>(null);
+  const activeScope = useRef({ pageId: page?.id, visible });
+  activeScope.current = { pageId: page?.id, visible };
+  useEffect(() => {
+    stackDrag.value = null;
+    setDraggingId(null);
+    setReorderMode(false);
+    setOverflowLayer(null);
+  }, [page?.id, visible, stackDrag]);
 
   // Haptic: light on sheet open
   useEffect(() => {
@@ -69,13 +64,11 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
   const handleLongPressRow = useCallback((id: string) => {
     haptic.light();
     setReorderMode(true);
-    setDraggingId(id);
-    const idx = layers.findIndex((l) => l.id === id);
-    dragStartIndex.value = idx;
-    dragY.value = 0;
-  }, [haptic, layers, dragY, dragStartIndex]);
+    selectLayer(id);
+  }, [haptic, selectLayer]);
 
   const handleClose = useCallback(() => {
+    activeScope.current.visible = false;
     haptic.selection();
     setReorderMode(false);
     setDraggingId(null);
@@ -90,7 +83,6 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
 
   const handleReorder = useCallback((id: string, dir: 'forward' | 'backward') => {
     haptic.selection();
-    setDraggingId(id);
     if (!reduceMotion) {
       LayoutAnimation.configureNext({
         duration: Motion.duration.slow,
@@ -103,11 +95,6 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
     haptic.light();
     toggleLayerVisibility(id);
   }, [haptic, toggleLayerVisibility]);
-
-  const handleLock = useCallback((id: string) => {
-    haptic.light();
-    toggleLayerLock(id);
-  }, [haptic, toggleLayerLock]);
 
   const handleQuickDelete = useCallback((id: string) => {
     haptic.warning();
@@ -171,54 +158,16 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
     [overflowLayer, haptic, reorderLayer, duplicateLayer, removeLayer, reduceMotion],
   );
 
-  const handleReorderFromDrag = useCallback(
-    (startIdx: number, deltaRows: number) => {
-      const count = layers.length;
-      const targetIdx = Math.max(0, Math.min(count - 1, startIdx + deltaRows));
-      if (targetIdx === startIdx) return;
-      const dir: 'forward' | 'backward' = targetIdx > startIdx ? 'forward' : 'backward';
-      const steps = Math.abs(targetIdx - startIdx);
-      const layerId = layers[startIdx]?.id;
-      if (!layerId) return;
-      let stepCount = 0;
-      const doStep = () => {
-        if (stepCount >= steps) return;
-        stepCount += 1;
-        if (!reduceMotion) {
-          LayoutAnimation.configureNext({
-            duration: Motion.duration.normal,
-            update: { type: LayoutAnimation.Types.easeInEaseOut } });
-        }
-        reorderLayer(layerId, dir);
-        if (stepCount < steps) {
-          setTimeout(doStep, 16);
-        }
-      };
-      doStep();
-    },
-    [layers, reduceMotion, reorderLayer],
-  );
-
-  const panGesture = useRef(
-    Gesture.Pan()
-      .activateAfterLongPress(300)
-      .onUpdate((e) => {
-        dragY.value = e.translationY;
-      })
-      .onEnd((e) => {
-        const step = ROW_HEIGHT + ROW_GAP;
-        const deltaRows = Math.round(e.translationY / step);
-        runOnJS(haptic.medium)();
-        dragY.value = withSpring(0, spring.press);
-        runOnJS(setDraggingId)(null);
-        runOnJS(setReorderMode)(false);
-        if (deltaRows !== 0 && dragStartIndex.value >= 0) {
-          const startIdx = dragStartIndex.value;
-          runOnJS(handleReorderFromDrag)(startIdx, deltaRows);
-        }
-        dragStartIndex.value = -1;
-      })
-  ).current;
+  const handleDragStart = useCallback((id: string) => {
+    setDraggingId(id);
+    haptic.selection();
+  }, [haptic]);
+  const handleDragFinish = useCallback(() => setDraggingId(null), []);
+  const handleDrop = useCallback((pageId: string, id: string, frontIndex: number) => {
+    if (!activeScope.current.visible || activeScope.current.pageId !== pageId) return;
+    moveLayerInStack(pageId, id, frontIndex);
+    haptic.selection();
+  }, [moveLayerInStack, haptic]);
 
   return (
     <SheetContainer visible={visible} onClose={handleClose} maxHeight={0.7}>
@@ -232,7 +181,7 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
         </PressScale>
       </View>
 
-      <ScrollView style={styles.scrollBody} contentContainerStyle={styles.scrollContent}>
+      <ScrollView scrollEnabled={!draggingId} style={styles.scrollBody} contentContainerStyle={styles.scrollContent}>
         {layers.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={[styles.emptyText, { color: colors.textMuted }]}>No layers yet</Text>
@@ -250,25 +199,30 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
             const isDragging = draggingId === layer.id;
             return (
               <LayerRow
-                key={layer.id}
+                key={`${page.id}:${layer.id}`}
                 layer={layer}
                 index={index}
+                total={layers.length}
+                pageId={page.id}
+                dragEnabled={visible}
+                rowLayouts={rowLayouts}
+                stackDrag={stackDrag}
                 isSelected={isSelected}
                 isDragging={isDragging}
                 reorderMode={reorderMode}
                 colors={colors}
                 thumbSource={thumbSource}
-                dragY={isDragging ? dragY : undefined}
                 reduceMotion={reduceMotion}
                 onLongPressRow={handleLongPressRow}
                 onSelect={handleSelect}
                 onReorder={handleReorder}
                 onVisibility={handleVisibility}
-                onLock={handleLock}
                 onQuickDelete={handleQuickDelete}
                 onQuickLock={handleQuickLock}
                 onOverflow={openOverflow}
-                panGesture={panGesture}
+                onDragStart={handleDragStart}
+                onDragFinish={handleDragFinish}
+                onDrop={handleDrop}
               />
             );
           })}
@@ -278,6 +232,8 @@ export function CreatorLayersSheet({ visible, onClose }: CreatorLayersSheetProps
 
       <LayerOverflowActionSheet
         layer={overflowLayer}
+        canBringToFront={!!overflowLayer && !overflowLayer.locked && layers[0]?.id !== overflowLayer.id}
+        canSendToBack={!!overflowLayer && !overflowLayer.locked && layers[layers.length - 1]?.id !== overflowLayer.id}
         colors={colors}
         reduceMotion={reduceMotion}
         onClose={closeOverflow}

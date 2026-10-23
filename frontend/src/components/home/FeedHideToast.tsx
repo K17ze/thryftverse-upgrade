@@ -24,6 +24,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Space, Radius, Elevation, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
 /** How long the affirmation stays up before the hide becomes settled. */
@@ -65,11 +66,11 @@ export function FeedHideToast({
 
   React.useEffect(() => {
     if (!visible) return undefined;
-    opacity.value = withTiming(1, { duration: reducedMotion ? 0 : 160 });
+    opacity.value = withTiming(1, { duration: reducedMotion ? Motion.duration.instant : Motion.duration.pressRelease });
     const timer = setTimeout(onDismiss, FEED_HIDE_TOAST_MS);
     return () => {
       clearTimeout(timer);
-      opacity.value = withTiming(0, { duration: reducedMotion ? 0 : 120 });
+      opacity.value = withTiming(0, { duration: reducedMotion ? Motion.duration.instant : Motion.duration.fast });
     };
   }, [visible, resetKey, onDismiss, opacity, reducedMotion]);
 

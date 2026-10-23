@@ -30,6 +30,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, AccessibilityInfo } from 'react-native';
+import { Motion } from '../../../theme/motionTokens';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, {
   useSharedValue,
@@ -123,7 +124,7 @@ export function ContextMenu({
       } else {
         slideSV.value = withSpring(1, spring.entrance);
         backdropOpacity.value = withTiming(1, {
-          duration: 180,
+          duration: Motion.duration.normal,
           easing: Easing.out(Easing.cubic) });
       }
       runOnJS(haptic.medium)();
@@ -135,7 +136,7 @@ export function ContextMenu({
       } else {
         slideSV.value = withSpring(0, spring.entrance);
         backdropOpacity.value = withTiming(0, {
-          duration: 150,
+          duration: Motion.duration.pressRelease,
           easing: Easing.in(Easing.cubic) });
       }
     }

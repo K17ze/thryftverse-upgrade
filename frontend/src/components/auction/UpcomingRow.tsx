@@ -72,7 +72,7 @@ export const UpcomingRow = memo(function UpcomingRow({
       <Pressable
         style={styles.upcomingNotify}
         onPress={() => { haptics.tap(); onPress(); }}
-        hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+        hitSlop={HitSlop.around(IconSize.sm)}
         accessibilityRole="button"
         accessibilityLabel="View auction"
       >

@@ -4,7 +4,7 @@
  * orchestrator and the extracted components under layersSheet/.
  */
 import { StyleSheet } from 'react-native';
-import { Space, Radius, Typography, Control, Stroke, Elevation } from '../../../theme/designTokens';
+import { Space, Radius, Typography, Control, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { THUMB, ROW_HEIGHT } from './layersSheetShared';
 
@@ -57,9 +57,6 @@ export const styles = StyleSheet.create({
     paddingHorizontal: Space.smMd,
     borderBottomWidth: Stroke.hairline,
     minHeight: ROW_HEIGHT },
-  layerRowDragging: {
-    opacity: 0.7,
-    ...Elevation.modal },
   rowMain: {
     flex: 1,
     flexDirection: 'row',

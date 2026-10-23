@@ -219,7 +219,7 @@ export function SheetContainer({
       } else {
         // Settle back to rest — 200ms ease-out, no spring overshoot.
         translateY.value = reduceMotion
-          ? withTiming(0, { duration: 0 })
+          ? withTiming(0, { duration: Motion.duration.instant })
           : withTiming(0, { duration: Motion.duration.normal, easing: Motion.easing.entrance });
       }
     });

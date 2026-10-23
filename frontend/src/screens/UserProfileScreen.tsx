@@ -38,6 +38,7 @@ import {
   type UserProfileTab,
   type UserProfileShopSegment,
 } from '../hooks/userprofile';
+import { useShopInventorySearch } from '../hooks/userprofile/useShopInventorySearch';
 import { UserProfileHeader } from '../components/userprofile/UserProfileHeader';
 import { UserProfileListStates } from '../components/userprofile/UserProfileListStates';
 import { UserProfileList } from '../components/userprofile/UserProfileList';
@@ -66,6 +67,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
   // link), redirect to the owner tab instead of rendering owner data.
   const userId = route.params?.userId;
   const targetUserId = userId;
+  const shopSearch = useShopInventorySearch(targetUserId);
   const currentUserId = useStore(s => s.currentUser?.id);
   useEffect(() => {
     if (userId && currentUserId && userId === currentUserId) {
@@ -111,7 +113,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
     handleRefresh,
     refetchProfile,
     refetchReviews,
-  } = useUserProfileData(targetUserId, activeTab, shopSegment);
+  } = useUserProfileData(targetUserId, activeTab, shopSegment, { q: shopSearch.query, sort: shopSearch.sort });
 
   const currentDestination: string = activeTab === 'Listings' ? `${activeTab}-${shopSegment}` : activeTab;
 
@@ -288,6 +290,9 @@ export default function UserProfileScreen({ navigation, route }: Props) {
       storefrontSummary={storefrontSummary}
 
       shopRailItems={shopRailItems}
+      inventoryControls={{ searchText: shopSearch.searchText, onSearchChange: shopSearch.setSearchText,
+        onClearSearch: shopSearch.clearSearch, sort: shopSearch.sort, onSortChange: shopSearch.setSort,
+        busy: shopSearch.isDebouncing || activeQuery.isFetching }}
       followPending={followPending}
       isBlocked={isBlocked}
       scrollY={scrollY}
@@ -309,14 +314,17 @@ export default function UserProfileScreen({ navigation, route }: Props) {
 
   // The empty component must stay null (not an element rendering null) so
   // the list can distinguish "no state to show" from a mounted empty view.
-  const showListState = activeTab === 'About' || (!activeQuery.isLoading && (Boolean(activeQuery.error) || listData.length === 0));
+  const visibleListData = activeTab === 'Listings' && shopSearch.isDebouncing ? [] : listData;
+  const showListState = activeTab === 'About' || activeQuery.isLoading || Boolean(activeQuery.error) || visibleListData.length === 0;
   const listEmpty = showListState ? (
     <UserProfileListStates
       activeTab={activeTab}
       shopSegment={shopSegment}
-      isLoading={activeQuery.isLoading}
+      searchQuery={shopSearch.query}
+      onClearSearch={shopSearch.clearSearch}
+      isLoading={activeQuery.isLoading || (activeTab === 'Listings' && shopSearch.isDebouncing)}
       hasError={Boolean(activeQuery.error)}
-      isEmpty={listData.length === 0}
+      isEmpty={visibleListData.length === 0}
       onRetry={() => activeQuery.refetch()}
       targetProfile={targetProfile}
       storefrontSummary={storefrontSummary}
@@ -368,7 +376,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
 
       <UserProfileList
         listRef={listRef}
-        data={listData as (ListingApiItem | LookApiItem | SellerReviewItem)[]}
+        data={visibleListData as (ListingApiItem | LookApiItem | SellerReviewItem)[]}
         renderItem={renderItem}
         header={listHeader}
         emptyContent={listEmpty}
@@ -381,6 +389,7 @@ export default function UserProfileScreen({ navigation, route }: Props) {
         scrollHandler={scrollHandler}
         isRefreshing={isRefreshing}
         isFetchingNextPage={isFetchingNextPage}
+        nextPageError={activeQuery.isFetchNextPageError}
         onRefresh={handleRefresh}
         onLoadMore={handleLoadMore}
         onContentSizeChange={handleContentSizeChange}

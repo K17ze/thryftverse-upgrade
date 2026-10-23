@@ -6,6 +6,7 @@ import {
   updateLayerInPage,
   removeLayerFromPage,
   reorderLayerZ,
+  moveLayerToIndex,
   duplicateLayerInPage,
 } from '../../core/projectStore/composition';
 import { CreatorAnalytics } from '../../shared/creatorAnalytics';
@@ -35,6 +36,7 @@ export interface UseLayerOps {
   removeLayer: (id: string) => void;
   duplicateLayer: (id: string) => void;
   reorderLayer: (id: string, direction: 'front' | 'forward' | 'backward' | 'back') => void;
+  moveLayerInStack: (pageId: string, id: string, frontIndex: number) => void;
   toggleLayerLock: (id: string) => void;
   toggleLayerVisibility: (id: string) => void;
   alignLayerToCenter: (layerId: string) => void;
@@ -194,6 +196,18 @@ export function useLayerOps({
     });
   }, [activePageIndex, pushHistory, setDocumentState, setIsDirty]);
 
+  const moveLayerInStack = useCallback((pageId: string, id: string, frontIndex: number) => {
+    setDocumentState(prev => {
+      const page = prev.pages[activePageIndex];
+      if (!page || page.id !== pageId) return prev;
+      const doc = moveLayerToIndex(prev, activePageIndex, id, page.layers.length - 1 - frontIndex);
+      if (doc === prev) return prev;
+      pushHistory(doc, 'Reorder layer', false);
+      setIsDirty(true);
+      return doc;
+    });
+  }, [activePageIndex, pushHistory, setDocumentState, setIsDirty]);
+
   const toggleLayerVisibility = useCallback((id: string) => {
     setDocumentState((prev) => {
       const layer = prev.pages[activePageIndex]?.layers.find((l) => l.id === id);
@@ -227,6 +241,7 @@ export function useLayerOps({
     removeLayer,
     duplicateLayer,
     reorderLayer,
+    moveLayerInStack,
     toggleLayerLock,
     toggleLayerVisibility,
     alignLayerToCenter,

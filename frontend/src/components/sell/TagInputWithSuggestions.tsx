@@ -4,6 +4,7 @@ import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius, FontFamily, Control, HitSlop } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import type { AutocompleteSuggestion } from '../../services/searchAutocompleteApi';
@@ -92,7 +93,7 @@ function TagInputWithSuggestions({
           }}
           onBlur={() => {
             if (blurDismissTimerRef.current) clearTimeout(blurDismissTimerRef.current);
-            blurDismissTimerRef.current = setTimeout(() => onSuggestionsVisibleChange(false), 150);
+            blurDismissTimerRef.current = setTimeout(() => onSuggestionsVisibleChange(false), Motion.duration.deleteDismiss);
           }}
           onSubmitEditing={() => {
             onTagSubmit();

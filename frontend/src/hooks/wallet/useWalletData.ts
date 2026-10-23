@@ -52,7 +52,8 @@ export function useWalletData() {
   // ── Balance state (canonical 1ZE sub-balances) ──
   const [balance, setBalance] = React.useState<CoOwn1ZeBalance>(INITIAL_BALANCE);
   // Fiat balance kept in parallel for the "Buy 1ZE with fiat balance" flow.
-  const [availableFiatBalance, setAvailableFiatBalance] = useState(0);
+  // null = unknown (fetch failed / not yet loaded); never coerced to 0.
+  const [availableFiatBalance, setAvailableFiatBalance] = useState<number | null>(null);
   const [sellerBalances, setSellerBalances] = useState<SellerBalancesSummary | null>(null);
   // Distinct from isError: the seller-balance fetch is swallowed inside
   // Promise.all so a failure must surface as its own flag — otherwise a
@@ -96,7 +97,7 @@ export function useWalletData() {
           reconciliationState: position.balances.reconciliationState });
         // availableFiatBalance now reads the ledger-backed seller balances —
         // the snapshot endpoint's client-asserted blob is not a money source.
-        setAvailableFiatBalance(sellerWallet?.balances.availableGbp ?? 0);
+        setAvailableFiatBalance(sellerWallet ? sellerWallet.balances.availableGbp : null);
         // A null here means the fetch failed (the API resolves an object
         // otherwise) — flag it so the screen can refuse the empty state.
         setSellerBalancesError(sellerWallet === null);

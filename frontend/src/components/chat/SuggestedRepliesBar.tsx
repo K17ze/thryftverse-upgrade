@@ -11,7 +11,7 @@ import {
   ScrollView,
   Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius } from '../../theme/designTokens';
+import { Space, Radius, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import type { SuggestedReply, SuggestedReplyType } from '../../services/chatAgentsApi';
@@ -63,7 +63,7 @@ export function SuggestedRepliesBar({
                 pressed && { opacity: 0.6 },
               ]}
               onPress={() => onSelect(reply)}
-              hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
+              hitSlop={HitSlop.around(13)}
               accessibilityRole="button"
               accessibilityLabel={t('suggestedReplies.use', { reply: reply.text })}
               accessibilityHint={t('suggestedReplies.fill')}

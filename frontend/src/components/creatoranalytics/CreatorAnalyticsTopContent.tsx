@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { Motion } from '../../theme/motionTokens';
 import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import type {
@@ -70,7 +71,7 @@ function ContentRankingRow({
             uri={item.thumbnailUrl}
             style={styles.thumb}
             contentFit="cover"
-            transition={200}
+            transition={Motion.duration.railSwap}
             priority="normal"
           />
         ) : (

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { HitSlop } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { WalletTransactionHistory } from './WalletTransactionHistory';
 import { walletScreenStyles as styles } from './walletScreenStyles';
@@ -24,7 +25,7 @@ export function WalletActivitySection({ onViewActivity }: WalletActivitySectionP
         <Text style={[styles.txHistoryTitle, { color: colors.textPrimary }]}>{t('commerce:wallet.recentActivity')}</Text>
         <Pressable
           onPress={onViewActivity}
-          hitSlop={8}
+          hitSlop={HitSlop.around(16)}
           accessibilityRole="button"
           accessibilityLabel={t('commerce:wallet.a11y.viewAllActivity')}
         >

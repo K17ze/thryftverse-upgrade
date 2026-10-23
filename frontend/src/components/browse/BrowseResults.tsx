@@ -179,7 +179,7 @@ export function BrowseResults({
           scrollRef={scrollRef}
           onScroll={(event) => { scrollY.value = event.nativeEvent.contentOffset.y; }}
           items={hasGrid ? displayListings : []}
-          onPressItem={(item) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'BrowseScreen' })}
+          onPressItem={(item, initialMediaUri) => openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, initialMediaUri, sourceSurface: 'BrowseScreen' })}
           numColumns={gridDensity === 'compact' ? 3 : 2}
           onItemSaveToggle={onItemSaveToggle}
           onItemSaveLongPress={onItemSaveLongPress}

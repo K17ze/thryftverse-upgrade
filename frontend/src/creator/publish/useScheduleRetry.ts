@@ -32,6 +32,8 @@ export interface ScheduleRetryParams {
   setPublishState: (state: PublishState) => void;
   setScheduleAttemptId: (id: string) => void;
   updateMetadataLive: (updates: Partial<CreatorDocument['metadata']>) => void;
+  /** The theme the author is composing in; the published frame's sticker chrome follows it. */
+  chromeTheme: 'dark' | 'light';
 }
 
 export function useScheduleRetry({
@@ -43,7 +45,8 @@ export function useScheduleRetry({
   progressWidth,
   setPublishState,
   setScheduleAttemptId,
-  updateMetadataLive }: ScheduleRetryParams) {
+  updateMetadataLive,
+  chromeTheme }: ScheduleRetryParams) {
   // Retry scheduling after a failure. With the new server-owned schedule,
   // this re-creates the schedule row (the old row was cancelled on retry).
   const handleRetrySchedule = useCallback(async () => {
@@ -63,7 +66,7 @@ export function useScheduleRetry({
       // Build the same publish command via the shared pure builder so
       // the schedule retry's media contract is identical to the initial
       // schedule and publish-now paths.
-      const retryCommand = buildPublishCommand(document, serverMeta);
+      const retryCommand = buildPublishCommand(document, serverMeta, chromeTheme);
 
       // Persist the schedule attempt before sending so unknown-outcome
       // recovery can resolve it.
@@ -115,7 +118,7 @@ export function useScheduleRetry({
       }
       CreatorAnalytics.publishError(document.type, `Schedule retry failed: ${flow.reason}`);
     }
-  }, [document, haptic, reduceMotion, spring.entrance, spring.success, progressWidth, updateMetadataLive, serverDocMetaRef, setPublishState, setScheduleAttemptId]);
+  }, [document, haptic, reduceMotion, spring.entrance, spring.success, progressWidth, updateMetadataLive, serverDocMetaRef, setPublishState, setScheduleAttemptId, chromeTheme]);
 
   return { handleRetrySchedule };
 }

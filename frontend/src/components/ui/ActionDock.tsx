@@ -32,6 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Reanimated, { SlideInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
+import { Motion } from '../../theme/motionTokens';
 import {
   Space,
   Radius,
@@ -206,7 +207,7 @@ export function ActionDock({
 
   if (animated && !reducedMotion) {
     return (
-      <Reanimated.View entering={SlideInDown.duration(280)} style={styles.wrapper}>
+      <Reanimated.View entering={SlideInDown.duration(Motion.transitions.sheet.duration)} style={styles.wrapper}>
         {content}
       </Reanimated.View>
     );

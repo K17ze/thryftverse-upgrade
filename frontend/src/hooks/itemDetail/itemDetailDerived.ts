@@ -18,8 +18,7 @@ import {
   buildDirectViewModel,
   isDirectViewModel,
   isRecommendationLook,
-  mediaFromRecords,
-  mediaFromUris,
+  mediaFromListing,
   type SellerTrustSummary,
   type ListingCapabilities,
   type ListingCommerceContext,
@@ -27,7 +26,6 @@ import {
   type RecommendationSection,
   type RecommendationLook,
 } from '../../platform/product';
-import { getCategoryFocalPoint } from '../../utils/media';
 
 type FormatFromFiat = ReturnType<typeof useFormattedPrice>['formatFromFiat'];
 type FxRates = ReturnType<typeof useFormattedPrice>['fxRates'];
@@ -246,46 +244,7 @@ export function buildItemDetailDerived(
     formattedProtectionTotal ? `${formattedProtectionTotal} with Buyer Protection` : null,
   ].filter(Boolean).join(' · ') || undefined;
 
-  // ── Canonical PDP media ──
-  // One ProductMediaItem mapping for both the hero stage and the
-  // fullscreen viewer. Canonical `listing.media` records carry kind,
-  // focal point, blurhash/LQIP, poster and derivatives verbatim — no
-  // URL sniffing. When only flat `images` exist, apply the same
-  // category focal-point default CommerceMediaStage applied internally
-  // so art-directed crops are preserved.
-  const mediaItems: ProductMediaItem[] = (() => {
-    const categoryFocalPoint = getCategoryFocalPoint(item.category);
-    if (item.media?.length) {
-      return mediaFromRecords(item.media).map((mediaItem): ProductMediaItem =>
-        mediaItem.kind === 'image' && !mediaItem.focalPoint
-          ? { ...mediaItem, fit: 'cover', focalPoint: categoryFocalPoint }
-          : mediaItem
-      );
-    }
-    // Listing-level authored dimensions describe the cover media — when
-    // the payload only ships flat image URIs, thread them onto the first
-    // item so the hero stage can size itself without a layout jump.
-    // mediaAspectRatio alone encodes as unit-height dims (w/h = ratio).
-    const coverDims = (() => {
-      if (item.mediaWidth && item.mediaHeight && item.mediaWidth > 0 && item.mediaHeight > 0) {
-        return { width: item.mediaWidth, height: item.mediaHeight };
-      }
-      if (item.mediaAspectRatio && item.mediaAspectRatio > 0) {
-        return { width: item.mediaAspectRatio, height: 1 };
-      }
-      return null;
-    })();
-    return mediaFromUris(item.images ?? []).map((mediaItem, index): ProductMediaItem =>
-      mediaItem.kind === 'video'
-        ? { ...mediaItem, fit: 'contain' }
-        : {
-            ...mediaItem,
-            fit: 'cover',
-            focalPoint: categoryFocalPoint,
-            ...(index === 0 && coverDims ? coverDims : {}),
-          }
-    );
-  })();
+  const mediaItems = mediaFromListing(item);
 
   // ── Dock geometry ──
   const isDualActionDock = !capabilities.isOwner && !capabilities.isSold && capabilities.canBuy && capabilities.canOffer;
@@ -357,6 +316,8 @@ export function buildItemDetailDerived(
 
   // ── Purchase detail rows (compact summary + disclosure) ──
   const purchaseSummary = [
+    commerce.sellerPolicies && Object.values(commerce.sellerPolicies).some(value => value?.trim())
+      ? 'Seller shop policies' : null,
     commerce.shippingMethod,
     commerce.protectionPolicy?.available ? commerce.protectionPolicy.label : null,
     commerce.returnPolicy

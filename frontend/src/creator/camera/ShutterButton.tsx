@@ -6,7 +6,7 @@ import Reanimated, {
   useAnimatedStyle,
   withSpring,
 } from 'react-native-reanimated';
-import { Radius, Typography, Space } from '../../theme/designTokens';
+import { Radius, Typography, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
@@ -21,7 +21,7 @@ import { RecordingRing } from './RecordingRing';
 // unobstructed.
 const SHUTTER_SIZE = 78;
 const SHUTTER_INNER = 60;
-const SHUTTER_RING_WIDTH = 4;
+const SHUTTER_RING_WIDTH = Stroke.emphasis;
 
 export interface ShutterButtonProps {
   /** Called when the user presses the shutter. The press spring animation

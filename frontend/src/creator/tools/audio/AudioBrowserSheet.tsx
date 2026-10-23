@@ -212,7 +212,6 @@ export function AudioBrowserSheet({
             style={styles.closeBtn}
             accessibilityLabel="Close audio browser"
             accessibilityHint="Closes the audio selection sheet"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Ionicons name="close" size={IconGrammar.standard} color={colors.textSecondary} />
           </PressScale>
@@ -223,7 +222,6 @@ export function AudioBrowserSheet({
             accessibilityLabel="Done"
             accessibilityRole="button"
             accessibilityHint="Applies the audio configuration and closes the sheet"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Text style={[styles.doneBtnText, { color: colors.brand }]}>Done</Text>
           </PressScale>

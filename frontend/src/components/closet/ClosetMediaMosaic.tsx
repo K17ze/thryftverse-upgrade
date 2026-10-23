@@ -25,6 +25,7 @@ import { CachedImage } from '../CachedImage';
 import { ImageEmptyGraphic } from '../ImageEmptyGraphic';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
+import { Motion } from '../../theme/motionTokens';
 import { useStore } from '../../store/useStore';
 import { useProductSave } from '../../hooks/useProductSave';
 import { useToast } from '../../context/ToastContext';
@@ -211,7 +212,7 @@ const ClosetMediaTile = React.memo(function ClosetMediaTile({
             uri={primaryImage}
             style={[styles.image, { width: tileWidth, height: tileHeight }]}
             contentFit="cover"
-            transition={300}
+            transition={Motion.transitions.mediaLoad.duration}
             sharedTransitionTag={`image-${item.id}-0`}
             onError={() => setImageFailed(true)}
           />

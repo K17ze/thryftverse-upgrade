@@ -53,7 +53,7 @@ export interface HomeMasonryFeedProps {
   windowWidth: number;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   formatPrice: (...args: any[]) => string;
-  onTilePress: (routeId: string | undefined) => void;
+  onTilePress: (routeId: string | undefined, initialMediaUri?: string) => void;
   onTileLongPress: (item: HomeDiscoveryItemVM) => void;
   /** In-cell hide affordance — opens the hide-reason sheet for this tile. */
   onHideTile: (item: HomeDiscoveryItemVM) => void;

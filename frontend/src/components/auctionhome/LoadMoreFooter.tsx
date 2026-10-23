@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, Text, View, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space } from '../../theme/designTokens';
+import { Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /**
@@ -34,7 +34,7 @@ export function LoadMoreFooter({
         <Text style={[TypographyV2.caption, { color: colors.textSecondary }]}>{error}</Text>
         <Pressable
           onPress={onRetry}
-          hitSlop={8}
+          hitSlop={HitSlop.around(24)}
           accessibilityRole="button"
           accessibilityLabel="Retry loading more auctions"
           style={styles.retry}

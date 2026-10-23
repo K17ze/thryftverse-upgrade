@@ -28,6 +28,7 @@ import {
   Control,
   DockConstants } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { Motion } from '../theme/motionTokens';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { EmptyState } from '../components/EmptyState';
@@ -144,7 +145,7 @@ export default function CatalogImportProgressScreen() {
       onConfirm: () => { void cancel(); } });
   }, [cancel, setConfirmSheet]);
 
-  const enter = reducedMotion ? undefined : FadeIn.duration(300);
+  const enter = reducedMotion ? undefined : FadeIn.duration(Motion.duration.slow);
 
   // ── Loading ────────────────────────────────────────────────────────────────
   if (loading && !batch) {

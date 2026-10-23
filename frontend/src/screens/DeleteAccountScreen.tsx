@@ -12,7 +12,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space, Radius, Stroke, Control } from '../theme/designTokens';
+import { Space, Radius, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
@@ -517,7 +517,7 @@ export default function DeleteAccountScreen({ navigation }: Props) {
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Verify with a different method"
-                    hitSlop={8}
+                    hitSlop={HitSlop.around(20)}
                   >
                     <Text style={[styles.oauthChangeText, { color: colors.brand }]}>Change</Text>
                   </Pressable>

@@ -4,19 +4,18 @@
  * Composition (flat canvas, no card chrome — the thumbnail image IS the surface):
  *   1. Section header — "Orders" + "View all". The triage line under it
  *      states the seller's next action once: ship count + money at stake.
- *   2. Media rail — horizontal rail of real selling orders (104dp thumbnails,
- *      price, status) with SLA chips computed from shipByDate.
+ *   2. Order queue — compact product images with readable prices and deadlines.
  *   3. Flat task rows — hairline-separated non-order tasks (offers, listing
  *      issues, catalogue, payout holds) with SLA due labels. No icon
  *      circles: the due label and title weight carry the urgency.
  *   4. Honest empty state — "All clear", qualified when sources are stale.
  *
- * Per Design.md + AGENTS.md anti-AI policy: no spinners (skeleton rail while
+ * Per Design.md + AGENTS.md anti-AI policy: no spinners (skeleton rows while
  * loading), no decorative chrome, tabular figures on every number.
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, FontFamily, Control } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
@@ -24,7 +23,7 @@ import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { CachedImage } from '../CachedImage';
 import { IconSize } from '../../theme/iconTokens';
-import { normaliseOrderStatus, isTerminalStatus } from '../../utils/orderDetailLogic';
+import { normaliseOrderStatus, isTerminalStatus, humaniseStatus } from '../../utils/orderDetailLogic';
 import { formatShortDate } from '../../utils/dateFormat';
 import type { SellerHubTask } from '../../services/sellerHubApi';
 
@@ -62,7 +61,7 @@ interface OrderSla {
 }
 
 /**
- * The order's operative chip — eBay grammar (seller_hub_lists_list_status_*):
+ * The order's operative deadline, derived from confirmed status and shipByDate:
  * 'Awaiting payment' buckets unpaid orders (ship when paid, never a
  * ship-by); every unshipped paid order carries its real "Ship by {date}"
  * deadline; overdue flips to danger. Terminal/dispatched orders render no
@@ -154,7 +153,7 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
     (order) => normaliseOrderStatus(order.status) === 'created'
   ).length;
 
-  // Non-order tasks only — ship_order work is carried by the media rail above.
+  // Non-order tasks only — ship_order work is carried by the order queue.
   const nonShipTasks = tasks.filter((task) => task.type !== 'ship_order');
   const orderedTasks =
     topTask && topTask.type !== 'ship_order'
@@ -210,98 +209,50 @@ export const SellerOrdersModule: React.FC<SellerOrdersModuleProps> = ({
         </Text>
       )}
 
-      {/* ── Media rail (skeleton while loading) ── */}
+      {/* Order work queue: media identifies the item; text carries the deadline. */}
       {isOrdersLoading ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.railContent}
-        >
+        <View style={styles.railContent} accessibilityLabel="Loading orders" accessibilityRole="progressbar">
           {[0, 1, 2].map((i) => (
             <View key={i} style={styles.skeletonCard}>
               <View style={styles.skeletonThumb} />
-              <View style={[styles.skeletonLine, { width: 84 }]} />
-              <View style={[styles.skeletonLine, { width: 52 }]} />
+              <View style={styles.orderCopy}>
+                <View style={[styles.skeletonLine, { width: '80%' }]} />
+                <View style={[styles.skeletonLine, { width: '55%' }]} />
+              </View>
             </View>
           ))}
-        </ScrollView>
+        </View>
       ) : ordersFailed ? null : orders.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.railContent}
-        >
+        <View style={styles.railContent}>
           {orders.map((order) => {
             const sla = orderSla(order);
             return (
-              <AnimatedPressable
-                key={order.id}
-                style={styles.orderCard}
-                onPress={() => onOpenOrder(order.id)}
-                activeOpacity={0.7}
-                scaleValue={0.97}
-                hapticFeedback="light"
+              <AnimatedPressable key={order.id} style={styles.orderCard}
+                onPress={() => onOpenOrder(order.id)} activeOpacity={0.7} scaleValue={0.98}
                 accessibilityRole="button"
-                accessibilityLabel={`Order ${order.title}, ${formatMoney(order.totalGbp)}${order.status ? `, ${order.status}` : ''}`}
-              >
-                <View style={styles.thumbWrap}>
-                  {order.imageUri ? (
-                    <CachedImage
-                      uri={order.imageUri}
-                      style={styles.thumb}
-                      contentFit="cover"
-                      downscaleWidth={208}
-                    />
-                  ) : (
-                    <View style={[styles.thumb, styles.thumbEmpty]}>
-                      <AppIcon concept="package" size={IconSize.sm} color="textMuted" accessible={false} />
-                    </View>
-                  )}
+                accessibilityLabel={`${order.title}, ${formatMoney(order.totalGbp)}, ${sla?.label ?? humaniseStatus(normaliseOrderStatus(order.status))}`}
+                accessibilityHint="Open order details">
+                {order.imageUri ? (
+                  <CachedImage uri={order.imageUri} style={styles.thumb} contentFit="contain" downscaleWidth={104} />
+                ) : (
+                  <View style={[styles.thumb, styles.thumbEmpty]}>
+                    <AppIcon concept="package" size={IconSize.sm} color="textMuted" accessible={false} />
+                  </View>
+                )}
+                <View style={styles.orderCopy}>
+                  <Text style={styles.orderTitle} numberOfLines={2}>{order.title}</Text>
+                  <Text style={styles.orderPrice}>{formatMoney(order.totalGbp)}</Text>
                   {sla ? (
-                    <View
-                      style={[
-                        styles.slaChip,
-                        {
-                          backgroundColor:
-                            sla.tone === 'danger'
-                              ? colors.dangerSubtle
-                              : sla.tone === 'pending'
-                              ? colors.warningSubtle
-                              : colors.surfaceAlt,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.slaChipText,
-                          {
-                            color:
-                              sla.tone === 'danger'
-                                ? colors.dangerText
-                                : sla.tone === 'pending'
-                                ? colors.warningText
-                                : colors.textSecondary,
-                          },
-                        ]}
-                      >
-                        {sla.label}
-                      </Text>
-                    </View>
-                  ) : null}
+                    <Text style={[styles.orderStatus, {
+                      color: sla.tone === 'danger' ? colors.dangerText
+                        : sla.tone === 'pending' ? colors.warningText : colors.textSecondary,
+                    }]}>{sla.label}</Text>
+                  ) : <Text style={styles.orderStatus}>{humaniseStatus(normaliseOrderStatus(order.status))}</Text>}
                 </View>
-                <Text style={styles.orderTitle} numberOfLines={1}>
-                  {order.title}
-                </Text>
-                <Text style={styles.orderPrice}>{formatMoney(order.totalGbp)}</Text>
-                {order.status ? (
-                  <Text style={styles.orderStatus} numberOfLines={1}>
-                    {order.status}
-                  </Text>
-                ) : null}
               </AnimatedPressable>
             );
           })}
-        </ScrollView>
+        </View>
       ) : null}
 
       {/* ── Orders-only empty state ── */}
@@ -408,44 +359,19 @@ function createStyles(colors: ThemeColors) {
       fontVariant: ['tabular-nums'],
     },
 
-    // ── Media rail — flat canvas, image radius IS the containment ──
+    // Compact order rows; only product media has visible containment.
     railContent: {
       paddingHorizontal: Space.md,
-      gap: Space.sm,
       paddingVertical: Space.xxs,
     },
     orderCard: {
-      width: 112,
+      flexDirection: 'row', alignItems: 'center', gap: Space.sm,
+      minHeight: 88, paddingVertical: Space.sm,
+      borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSubtle,
     },
-    thumbWrap: {
-      width: 104,
-      height: 104,
-    },
-    thumb: {
-      width: 104,
-      height: 104,
-      borderRadius: Radius.md,
-    },
-    thumbEmpty: {
-      backgroundColor: colors.surfaceAlt,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    slaChip: {
-      position: 'absolute',
-      top: Space.xs,
-      left: Space.xs,
-      borderRadius: Radius.full,
-      paddingHorizontal: Space.xs,
-      paddingVertical: Space.xxs,
-    },
-    slaChipText: {
-      fontSize: TypographyV2.meta.size,
-      lineHeight: TypographyV2.meta.lineHeight,
-      fontFamily: FontFamily.semibold,
-      fontVariant: ['tabular-nums'],
-      letterSpacing: TypographyV2.meta.letterSpacing,
-    },
+    orderCopy: { flex: 1, minWidth: 0 },
+    thumb: { width: 64, height: 64, borderRadius: Radius.md },
+    thumbEmpty: { backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
     orderTitle: {
       marginTop: Space.xs,
       fontSize: TypographyV2.caption.size,
@@ -545,12 +471,10 @@ function createStyles(colors: ThemeColors) {
     },
 
     // ── Skeletons — media-shaped, no spinners ──
-    skeletonCard: {
-      width: 112,
-    },
+    skeletonCard: { flexDirection: 'row', alignItems: 'center', gap: Space.sm, minHeight: 88 },
     skeletonThumb: {
-      width: 104,
-      height: 104,
+      width: 64,
+      height: 64,
       borderRadius: Radius.md,
       backgroundColor: colors.surfaceAlt,
     },

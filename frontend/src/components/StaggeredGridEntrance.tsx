@@ -61,7 +61,7 @@ export function StaggeredItem({
           .damping(Motion.spring.flagshipPop.damping)
           .stiffness(Motion.spring.flagshipPop.stiffness);
       default:
-        return FadeIn.duration(300).delay(delay);
+        return FadeIn.duration(Motion.list.enterDuration).delay(delay);
     }
   }, [animation, delay]);
 

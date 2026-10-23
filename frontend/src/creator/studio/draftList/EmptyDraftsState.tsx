@@ -31,7 +31,7 @@ export function EmptyDraftsState({ styles, reduceMotion, onCreate }: EmptyDrafts
   useEffect(() => {
     if (!reduceMotion) {
       // Per §5.14: entrance uses timing (ease-out), not spring.
-      entranceSV.value = withDelay(100, withTiming(1, { duration: Motion.duration.slow, easing: Motion.easing.entrance }));
+      entranceSV.value = withDelay(Motion.stagger.slow, withTiming(1, { duration: Motion.duration.slow, easing: Motion.easing.entrance }));
     }
   }, [reduceMotion, entranceSV]);
 

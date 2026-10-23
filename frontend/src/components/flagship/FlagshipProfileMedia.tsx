@@ -250,8 +250,8 @@ const AVATAR_SIZE = AvatarSize.xl;
 // driven by the transport's real progress (0–1). Fades out on completion;
 // no badge, no fake indeterminate spin.
 
-const RING_FADE_IN_MS = 120;
-const RING_FADE_OUT_MS = 220;
+const RING_FADE_IN_MS = Motion.duration.fast;
+const RING_FADE_OUT_MS = Motion.transitions.listItem.duration;
 
 const ReanimatedSvgCircle = Reanimated.createAnimatedComponent(SvgCircle);
 
@@ -295,7 +295,7 @@ export function UploadProgressRing({
   }, [active, opacity]);
 
   React.useEffect(() => {
-    dashOffset.value = withTiming(circumference * (1 - clamped), { duration: 120 });
+    dashOffset.value = withTiming(circumference * (1 - clamped), { duration: Motion.duration.fast });
   }, [clamped, circumference, dashOffset]);
 
   const arcProps = useAnimatedProps(() => ({ strokeDashoffset: dashOffset.value }));

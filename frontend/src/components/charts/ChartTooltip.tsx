@@ -16,7 +16,6 @@ import { RoundedRect, Text as SkiaText, type SkFont } from '@shopify/react-nativ
 import { type ChartBounds } from 'victory-native';
 import { Radius } from '../../theme/designTokens';
 import { type ChartTheme } from './types';
-import { readerLocale } from '../../utils/readerLocale';
 
 // ============================================================================
 // TYPES
@@ -150,7 +149,9 @@ export function ChartTooltip({
 /**
  * Build tooltip lines for a candle chart from OHLC values.
  * Returns a plain array — wrap in `useDerivedValue` at the call site
- * to feed into `ChartTooltip`.
+ * to feed into `ChartTooltip`. Worklet: `locale` must be resolved on the
+ * JS thread (`readerLocale()`) and captured, since i18n is not reachable
+ * from the UI runtime.
  */
 export function buildCandleTooltipLines(
   open: number,
@@ -160,39 +161,45 @@ export function buildCandleTooltipLines(
   volume: number | undefined,
   positiveColor: string,
   negativeColor: string,
+  locale: string,
 ): TooltipLine[] {
+  'worklet';
   const isUp = close >= open;
   const directionColor = isUp ? positiveColor : negativeColor;
   const lines: TooltipLine[] = [
-    { label: 'O', value: formatPrice(open) },
-    { label: 'H', value: formatPrice(high) },
-    { label: 'L', value: formatPrice(low) },
-    { label: 'C', value: formatPrice(close), color: directionColor },
+    { label: 'O', value: formatPrice(open, locale) },
+    { label: 'H', value: formatPrice(high, locale) },
+    { label: 'L', value: formatPrice(low, locale) },
+    { label: 'C', value: formatPrice(close, locale), color: directionColor },
   ];
   if (volume != null) {
-    lines.push({ label: 'Vol', value: formatVolume(volume) });
+    lines.push({ label: 'Vol', value: formatVolume(volume, locale) });
   }
   return lines;
 }
 
 /**
- * Build a single-line tooltip for a line or bar chart.
+ * Build a single-line tooltip for a line or bar chart. Worklet — see
+ * `buildCandleTooltipLines` for the `locale` contract.
  */
 export function buildSingleTooltipLines(
   label: string,
   value: number,
-  color?: string,
+  color: string | undefined,
+  locale: string,
 ): TooltipLine[] {
-  return [{ label, value: formatPrice(value), color }];
+  'worklet';
+  return [{ label, value: formatPrice(value, locale), color }];
 }
 
 // ============================================================================
 // FORMATTERS
 // ============================================================================
 
-function formatPrice(value: number): string {
+function formatPrice(value: number, locale: string): string {
+  'worklet';
   if (Math.abs(value) >= 1000) {
-    return value.toLocaleString(readerLocale(), {
+    return value.toLocaleString(locale, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
@@ -200,8 +207,9 @@ function formatPrice(value: number): string {
   return value.toFixed(2);
 }
 
-function formatVolume(value: number): string {
+function formatVolume(value: number, locale: string): string {
+  'worklet';
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
   if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
-  return value.toLocaleString(readerLocale());
+  return value.toLocaleString(locale);
 }

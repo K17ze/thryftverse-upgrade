@@ -208,6 +208,9 @@ export interface BrowseFilterState {
   /** Price range filter in GBP. null means no constraint on that bound. */
   priceMin: number | null;
   priceMax: number | null;
+  /** "Open to offers" facet — serializes to `acceptsOffers=1` on
+   *  GET /listings and /search/listings (migration 378). */
+  openToOffers: boolean;
 }
 
 export const DEFAULT_BROWSE_FILTERS: BrowseFilterState = BROWSE_FILTER_DEFAULTS;

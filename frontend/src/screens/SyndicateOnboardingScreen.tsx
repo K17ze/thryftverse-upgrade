@@ -16,6 +16,7 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { RootStackParamList } from '../navigation/types';
 import { Space, Radius, Stroke, LetterSpacing } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { Motion } from '../theme/motionTokens';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { haptics } from '../utils/haptics';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -83,10 +84,10 @@ export default function CoOwnOnboardingScreen() {
   };
 
   const slideEnter = reducedMotion
-    ? FadeIn.duration(0)
+    ? FadeIn.duration(Motion.duration.instant)
     : SlideInRight.springify().damping(20).stiffness(200);
   const slideExit = reducedMotion
-    ? FadeOut.duration(0)
+    ? FadeOut.duration(Motion.duration.instant)
     : SlideOutLeft.springify().damping(20).stiffness(200);
 
   return (

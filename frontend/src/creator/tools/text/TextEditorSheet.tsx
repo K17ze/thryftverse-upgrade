@@ -46,6 +46,7 @@ import type { TextStyleConfig } from './textStylePresets';
 import { CreatorColorPicker } from '../../color';
 import { useTextEditorState } from './useTextEditorState';
 import { useEditorStyles } from './textEditorStyles';
+import { useHaptic } from '../../../hooks/useHaptic';
 import { TextEditorPreview } from './textEditorPreview';
 import { AlignmentTabBar, AnimationTabBar } from './textEditorTabs';
 import {
@@ -71,6 +72,7 @@ export function TextEditorSheet({
   onConfirm }: TextEditorSheetProps) {
   const { colors } = useAppTheme();
   const styles = useEditorStyles(colors);
+  const haptic = useHaptic();
   const {
     inputRef,
     recents,
@@ -107,6 +109,8 @@ export function TextEditorSheet({
     setBgPaddingY,
     bgColor,
     setBgColor,
+    bgStyle,
+    setBgStyle,
     animation,
     setAnimation,
     expandedColor,
@@ -167,6 +171,7 @@ export function TextEditorSheet({
             bgRadius={bgRadius}
             bgPaddingX={bgPaddingX}
             bgPaddingY={bgPaddingY}
+            bgStyle={bgStyle}
             colors={colors}
           />
 
@@ -317,6 +322,28 @@ export function TextEditorSheet({
 
           {bgEnabled && (
             <View style={styles.effectControls}>
+              <View style={styles.sliderHeader}>
+                <Text style={[styles.sliderLabel, { color: colors.textSecondary }]}>Shape</Text>
+                <View style={styles.tabBar}>
+                  {(['block', 'highlight'] as const).map((shape) => (
+                    <Pressable
+                      key={shape}
+                      onPress={() => { haptic.selection(); setBgStyle(shape); }}
+                      style={styles.shapeOption}
+                      accessibilityLabel={shape === 'block' ? 'Single block background' : 'Per-line highlight background'}
+                      accessibilityHint={shape === 'block'
+                        ? 'Draws one rounded rectangle behind the whole text'
+                        : 'Draws a joined highlight that hugs each line of text'}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: bgStyle === shape }}
+                    >
+                      <Text style={[styles.sliderValue, { color: bgStyle === shape ? colors.brand : colors.textMuted }]}>
+                        {shape === 'block' ? 'Box' : 'Lines'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
               <MiniSlider
                 label="Padding H"
                 value={bgPaddingX}

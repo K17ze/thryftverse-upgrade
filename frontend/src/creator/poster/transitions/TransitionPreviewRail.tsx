@@ -45,8 +45,8 @@ export interface TransitionPreviewRailProps {
 const CELL_WIDTH = 64;
 const THUMB_HEIGHT = 36;
 const PREVIEW_WIDTH = 44;
-const PREVIEW_MIN_LOOP_MS = 200;
-const PREVIEW_MAX_LOOP_MS = 600;
+const PREVIEW_MIN_LOOP_MS = Motion.duration.railSwap;
+const PREVIEW_MAX_LOOP_MS = Motion.duration.crawl;
 
 type PreviewKind = 'none' | 'opacity' | 'translateX' | 'scale' | 'rotate';
 

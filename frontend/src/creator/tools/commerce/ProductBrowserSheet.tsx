@@ -26,7 +26,7 @@ import Reanimated, {
   useAnimatedStyle,
   withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
-import { Space, Radius, Typography, FontFamily, HitSlop } from '../../../theme/designTokens';
+import { Space, Radius, Typography, FontFamily, HitSlop, Control } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { Motion } from '../../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
@@ -464,7 +464,7 @@ export function ProductBrowserSheet({
             accessibilityLabel="Done"
             accessibilityRole="button"
             accessibilityHint="Tags the selected product and closes the sheet"
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={HitSlop.around(Control.hit)}
           >
             <Text style={[styles.doneBtnText, { color: colors.brand }]}>Done</Text>
           </PressScale>
@@ -551,7 +551,6 @@ export function ProductBrowserSheet({
                   accessibilityHint="Adds this product to the canvas"
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <View style={styles.productImageWrap}>
                     {item.imageUrl ? (

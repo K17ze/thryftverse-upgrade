@@ -26,7 +26,7 @@ import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { Ionicons } from '@expo/vector-icons';
 
-const HOLD_DURATION_MS = 600;
+const HOLD_DURATION_MS = Motion.duration.crawl;
 
 export interface HoldToSubmitButtonProps {
   /** Whether hold-to-submit is required (above threshold). */

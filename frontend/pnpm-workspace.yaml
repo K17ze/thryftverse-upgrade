@@ -1,0 +1,44 @@
+# Build-script allowlist for the Expo app.
+#
+# pnpm refuses to run a dependency's install scripts unless it is named here, and
+# with `strictDepBuilds` on it exits 1 for every package it skipped. The three
+# entries below each produce an artifact the build consumes rather than an
+# optional convenience, so each is allowed by name and the reason is recorded:
+#
+#   @shopify/react-native-skia  scripts/install-libs.js copies the per-ABI Skia
+#     static libraries out of react-native-skia-android into libs/android.
+#     android/build.gradle reads that directory twice - `jniLibs { srcDirs +=
+#     [skiaLibsPath] }` at :187 and `-DSKIA_LIBS_PATH=${skiaLibsPath}` at :169 -
+#     so without it the native module is built against an empty library path.
+#   esbuild  install.js places the platform binary the bundler and vitest execute.
+#   @sentry/cli  scripts/install.js places the CLI binary release builds upload
+#     source maps with.
+#
+# A placeholder value here is not inert: it silently disabled all three.
+allowBuilds:
+  '@sentry/cli': true
+  '@shopify/react-native-skia': true
+  esbuild: true
+
+# Flat node_modules, the layout npm produces and the one this repo declares
+# (`frontend:install` in the root package.json is `npm --prefix frontend
+# install`, and frontend/package-lock.json is tracked).
+#
+# Measured on 2026-10-21, not assumed. pnpm's default symlinked store puts each
+# package behind `node_modules/.pnpm/<name>@<peer-hash>/node_modules/<name>`. For
+# the Nitro/CMake native modules that segment pushes the object-file path past
+# CMake's `CMAKE_OBJECT_PATH_MAX` of 250 characters, and the build fails twice
+# over:
+#
+#   react-native-vision-camera-mlkit   .cxx object path 280 chars
+#     -> "CMake Error ... CMakeTestCCompiler.cmake:69: The C compiler is not
+#        able to compile a simple test program" / "lld: error: unknown argument: -z"
+#   react-native-vision-camera-worklets
+#     -> "A problem occurred starting process '.../prefab_command.bat'"
+#
+# The same module resolves to 200 characters under a flat layout, which is why
+# the arm64 APK built on 2026-10-17 (before the store layout changed on
+# 2026-10-20) and every build after it did not. `nodeLinker: hoisted` keeps
+# pnpm as the manager while producing the layout the native build needs, so the
+# declared npm flow and a pnpm flow now build the same tree.
+nodeLinker: hoisted

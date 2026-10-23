@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useUploadManager } from '../core/upload/useUploadManager';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { Motion } from '../../theme/motionTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useToast } from '../../context/ToastContext';
 
@@ -40,11 +41,11 @@ export function GlobalUploadIndicator() {
   useEffect(() => {
     opacity.value = reduceMotion
       ? (active ? 1 : 0)
-      : withTiming(active ? 1 : 0, { duration: 200 });
+      : withTiming(active ? 1 : 0, { duration: Motion.duration.railSwap });
   }, [active, reduceMotion, opacity]);
 
   useEffect(() => {
-    width.value = reduceMotion ? progress : withTiming(progress, { duration: 150 });
+    width.value = reduceMotion ? progress : withTiming(progress, { duration: Motion.duration.deleteDismiss });
   }, [progress, reduceMotion, width]);
 
   // Surface failures that happen while the publish sheet is dismissed.

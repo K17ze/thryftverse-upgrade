@@ -8,6 +8,7 @@ import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { EmptyState } from '../EmptyState';
+import { Motion } from '../../theme/motionTokens';
 import { SkeletonLoader } from '../SkeletonLoader';
 import { MyProfileTabRail } from '../profile/MyProfileTabRail';
 import { ProfileLooksGrid } from '../profile/ProfileLooksGrid';
@@ -169,7 +170,7 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
         {activeKey === 'looks' && (
           <Reanimated.View
             key="looks"
-            entering={reducedMotion ? undefined : FadeIn.duration(200)}
+            entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
             style={{ backgroundColor: colors.background, paddingBottom: 100, paddingTop: Space.md }}
           >
             {looksLoading ? (
@@ -232,7 +233,7 @@ export function StorefrontTabs(props: StorefrontTabsProps) {
         {activeKey === 'reviews' && (
           <Reanimated.View
             key="reviews"
-            entering={reducedMotion ? undefined : FadeIn.duration(200)}
+            entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
             style={{ backgroundColor: colors.background, paddingBottom: 100, paddingTop: Space.md }}
           >
             {reviewSummary && reviewCount > 0 ? (

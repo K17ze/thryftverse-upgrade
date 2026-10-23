@@ -136,7 +136,12 @@ final class VideoOverlayCompositor: NSObject, AVVideoCompositing {
           cgContext.draw(cgImage, in: CGRect(origin: .zero, size: renderSize))
         }
 
-        drawOverlays(in: cgContext, renderSize: renderSize)
+        // The request's compositionTime is the output (post trim/speed/
+        // freeze) timeline the overlay windows are expressed in — the
+        // same base the JS adapter writes startMs/endMs against.
+        drawOverlays(
+          in: cgContext, renderSize: renderSize,
+          atMs: CMTimeGetSeconds(request.compositionTime) * 1000)
 
         request.finish(withComposedVideoFrame: dstBuffer)
       }
@@ -151,12 +156,22 @@ final class VideoOverlayCompositor: NSObject, AVVideoCompositing {
 
   // MARK: - Overlay drawing
 
-  private func drawOverlays(in context: CGContext, renderSize: CGSize) {
+  /// An overlay is drawn while startMs <= t < endMs on the output
+  /// timeline; an omitted bound is open (0 / clip end).
+  private func overlayIsVisible(startMs: Double?, endMs: Double?, at timeMs: Double) -> Bool {
+    if let start = startMs, timeMs < start { return false }
+    if let end = endMs, timeMs >= end { return false }
+    return true
+  }
+
+  private func drawOverlays(in context: CGContext, renderSize: CGSize, atMs timeMs: Double) {
     for overlay in Self.currentOverlays() {
       switch overlay {
       case .first(let text):
+        guard overlayIsVisible(startMs: text.startMs, endMs: text.endMs, at: timeMs) else { continue }
         drawTextOverlay(text, in: context, renderSize: renderSize)
       case .second(let sticker):
+        guard overlayIsVisible(startMs: sticker.startMs, endMs: sticker.endMs, at: timeMs) else { continue }
         drawStickerOverlay(sticker, in: context, renderSize: renderSize)
       }
     }

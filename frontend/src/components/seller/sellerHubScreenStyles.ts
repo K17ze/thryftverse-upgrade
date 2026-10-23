@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { Space, FontFamily, DockConstants } from '../../theme/designTokens';
+import { Space, FontFamily } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 /** Screen-level styles for SellerHubScreen — extracted to keep the
@@ -8,7 +8,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 export function createSellerHubScreenStyles(colors: ThemeColors) {
   return StyleSheet.create({
     scrollContent: {
-      paddingBottom: Space.xxl + DockConstants.singleActionHeight,
+      paddingBottom: Space.lg,
     },
     importErrorBanner: {
       flexDirection: 'row',

@@ -153,7 +153,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
   } = data;
 
   const {
-    title, desc, price, originalPrice, minOfferPct, tags, tagInput, category, subcategory, brand, size, condition,
+    title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, tagInput, category, subcategory, brand, size, condition,
     shippingMethod, shippingPayer, listingMode, coOwnEnabled,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid,
@@ -394,6 +394,7 @@ export function useSellScreenActions(params: SellScreenActionsParams): SellScree
     price,
     originalPrice,
     minOfferPct,
+    acceptsOffers,
     category,
     subcategory,
     brand,

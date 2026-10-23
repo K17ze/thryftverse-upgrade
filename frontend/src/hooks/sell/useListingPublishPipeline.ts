@@ -42,6 +42,8 @@ interface ListingPublishPipelineParams {
   originalPrice: string;
   /** Raw seller input for the offer floor (% of list price, 0–100). */
   minOfferPct: string;
+  /** Seller offer opt-out — false closes Make offer on the listing. */
+  acceptsOffers: boolean;
   category: string;
   subcategory: string;
   brand: string;
@@ -83,6 +85,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
     price,
     originalPrice,
     minOfferPct,
+    acceptsOffers,
     category,
     subcategory,
     brand,
@@ -183,6 +186,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
         minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
+        acceptsOffers,
         status: targetStatus,
         imageUrl: coverUrl,
         coverFinalizationId: coverItem ? ctx.uploadedFinalizationByAssetId[coverItem.id] : undefined,
@@ -190,7 +194,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         removedAttachmentIds: removedAttachmentIds.length > 0 ? removedAttachmentIds : undefined,
       };
     },
-    [mediaDraftItems, minOfferPct, title, desc, tags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer],
+    [mediaDraftItems, minOfferPct, acceptsOffers, title, desc, tags, price, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer],
   );
 
   /** Persist only the resumable parts of the context in the sell draft. */
@@ -338,6 +342,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
         minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
+        acceptsOffers,
         sellerId: currentUser.id,
         existingRecovery: recovery,
         onStageChange: setPublicationStage,
@@ -413,7 +418,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
 
     isPublishingRef.current = false;
     setIsPublishing(false);
-  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, price, minOfferPct, startingBid, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setPhotos, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, buildServerPatch]);
+  }, [isPublishing, listingMode, mediaDraftItems, title, desc, tags, price, minOfferPct, acceptsOffers, startingBid, category, subcategory, size, condition, shareCountInput, sharePriceInput, offeringWindowHours, authPhotos, clearSellDraft, navigation, currentUser, brand, originalPrice, shippingMethod, shippingPayer, isOffline, completeness, uploadQueueRef, setMediaDraftItems, setPhotos, setErrors, setErrorMsg, syncMediaFromQueue, serverRecoveryContext, buildServerPatch]);
 
   /**
    * Server-side draft save — the backend accepts `status: 'draft'` creates
@@ -481,6 +486,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
           shippingMethod: shippingMethod || undefined,
           shippingPayer: shippingPayer || undefined,
           minOfferPct: parsedFloor.ok ? parsedFloor.value : null,
+          acceptsOffers,
           sellerId: currentUser.id,
           targetStatus: 'draft',
           allowNoMedia: true,
@@ -528,7 +534,7 @@ export function useListingPublishPipeline(params: ListingPublishPipelineParams) 
       // saved draft does not read as a publish outcome.
       setPublicationStage((s) => (s === 'completed' ? 'idle' : s));
     }
-  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, uploadQueueRef, serverRecoveryContext, buildServerPatch, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast]);
+  }, [currentUser, isOffline, isSavingDraft, isPublishing, title, desc, price, minOfferPct, acceptsOffers, listingMode, mediaDraftItems, category, subcategory, brand, size, condition, originalPrice, shippingMethod, shippingPayer, uploadQueueRef, serverRecoveryContext, buildServerPatch, persistServerDraftLinkage, syncMediaFromQueue, setErrors, setErrorMsg, showToast]);
 
   return {
     isPublishing,

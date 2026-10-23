@@ -30,6 +30,7 @@ import {
   type ChartBounds } from 'victory-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { FontFamily } from '../../theme/fontFamily';
 import { IconSize } from '../../theme/iconTokens';
@@ -215,14 +216,16 @@ export function BarChart({
       y: [min - (min < 0 ? headroom : 0), max + headroom] as [number, number] };
   }, [chartData]);
 
-  // Derive tooltip text from press state (runs on UI thread).
+  // Derive tooltip text from press state (runs on UI thread). The locale is
+  // resolved here on the JS thread — i18n is not reachable from a worklet.
+  const tooltipLocale = readerLocale();
   const tooltipLines = useDerivedValue(() => {
     if (!pressState.isActive.value) return [];
     const idx = pressState.matchedIndex.value;
     if (idx < 0 || idx >= data.length) return [];
     const point = data[idx];
     const label = typeof point.x === 'string' ? point.x : String(point.x);
-    return buildSingleTooltipLines(label, point.y, fillColor);
+    return buildSingleTooltipLines(label, point.y, fillColor, tooltipLocale);
   });
 
   // Axis colours.
@@ -348,7 +351,7 @@ export function BarChart({
             innerPadding={innerPadding}
             color={fillColor}
             roundedCorners={{ topLeft: Radius.sm, topRight: Radius.sm }}
-            animate={{ type: 'timing', duration: reducedMotion ? 0 : 400 }}
+            animate={{ type: 'timing', duration: reducedMotion ? 0 : Motion.duration.slower }}
           />
         )}
       </CartesianChart>

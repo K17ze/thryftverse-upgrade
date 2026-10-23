@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, PressScale, Radius, Space } from '../../theme/designTokens';
@@ -146,7 +147,7 @@ export function CoOwnTradeComposer({
       <View style={styles.productCard}>
         <View style={styles.imageWrap}>
           {imageUri ? (
-            <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={250} />
+            <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.image, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
               <Ionicons name="image-outline" size={20} color={colors.textMuted} />

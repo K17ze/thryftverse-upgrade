@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Space, FontFamily, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -85,7 +85,7 @@ export function AuctionTerminalResult({
           <Pressable
             style={styles.discoverLinkInline}
             onPress={onDiscoverSimilar}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={HitSlop.around(IconSize.micro)}
             accessibilityRole="button"
             accessibilityLabel="Discover similar auctions"
           >

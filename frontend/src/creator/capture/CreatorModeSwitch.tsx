@@ -95,7 +95,6 @@ export function CreatorModeSwitch({ mode, onModeChange }: CreatorModeSwitchProps
             <Pressable
               key={m.key}
               style={styles.labelBtn}
-              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               onPress={() => handlePress(m.key)}
               accessibilityLabel={`${m.label} mode`}
               accessibilityHint={`Switches the camera to ${m.label.toLowerCase()} mode`}

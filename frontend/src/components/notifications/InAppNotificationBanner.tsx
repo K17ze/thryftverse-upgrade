@@ -243,7 +243,6 @@ export function InAppNotificationBanner({
               <AnimatedPressable
                 onPress={handleAction}
                 style={styles.actionBtn}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityRole="button"
                 accessibilityLabel={notification.actionLabel}
                 accessibilityHint={t('a11y.opensAction', { label: notification.actionLabel })}

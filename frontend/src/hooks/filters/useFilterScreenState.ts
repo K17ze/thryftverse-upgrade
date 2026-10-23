@@ -11,6 +11,7 @@ interface BrowseFiltersSnapshot {
   condition: ConditionOption;
   priceMin: number | null;
   priceMax: number | null;
+  openToOffers?: boolean;
 }
 
 // Draft filter selection for the sheet: seeded from the persisted
@@ -24,6 +25,7 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
   const [selectedCondition, setSelectedCondition] = useState<ConditionOption>(browseFilters.condition);
   const [priceMin, setPriceMin] = useState<string>(browseFilters.priceMin != null ? String(browseFilters.priceMin) : '');
   const [priceMax, setPriceMax] = useState<string>(browseFilters.priceMax != null ? String(browseFilters.priceMax) : '');
+  const [openToOffers, setOpenToOffers] = useState<boolean>(browseFilters.openToOffers === true);
 
   // Collapsible section state — progressive disclosure per 2026 mobile filter UX
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['sort', 'price']));
@@ -54,6 +56,7 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     setSelectedCondition('Any');
     setPriceMin('');
     setPriceMax('');
+    setOpenToOffers(false);
   }, []);
 
   // Applies a saved preset's full selection — sort, brands, sizes,
@@ -84,7 +87,7 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
   [activeSort, selectedBrands, selectedSizes, selectedCondition, priceMin, priceMax]);
 
   const hasActiveSelection =
-    selectedBrands.length > 0 || selectedSizes.length > 0 || selectedCondition !== 'Any' || activeSort !== 'Recommended' || priceMin.trim() !== '' || priceMax.trim() !== '';
+    selectedBrands.length > 0 || selectedSizes.length > 0 || selectedCondition !== 'Any' || activeSort !== 'Recommended' || priceMin.trim() !== '' || priceMax.trim() !== '' || openToOffers;
 
   const activeFilterCount =
     selectedBrands.length
@@ -92,7 +95,8 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     + (selectedCondition !== 'Any' ? 1 : 0)
     + (activeSort !== 'Recommended' ? 1 : 0)
     + (priceMin.trim() !== '' ? 1 : 0)
-    + (priceMax.trim() !== '' ? 1 : 0);
+    + (priceMax.trim() !== '' ? 1 : 0)
+    + (openToOffers ? 1 : 0);
 
   return {
     activeSort,
@@ -107,6 +111,8 @@ export function useFilterScreenState(browseFilters: BrowseFiltersSnapshot) {
     setPriceMin,
     priceMax,
     setPriceMax,
+    openToOffers,
+    setOpenToOffers,
     expandedSections,
     toggleSection,
     handleClear,

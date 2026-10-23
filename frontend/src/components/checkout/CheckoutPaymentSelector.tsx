@@ -44,7 +44,6 @@ export function CheckoutPaymentSelector({
                 onSelect(method);
               }}
               disabled={isSelecting}
-              hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
               style={({ pressed }) => [
                 styles.row,
                 isSelected && styles.rowSelected,
@@ -106,7 +105,6 @@ export function CheckoutPaymentSelector({
           <Pressable
             onPress={onAddCard}
             disabled={isSelecting}
-            hitSlop={{ top: 4, bottom: 4, left: 8, right: 8 }}
             style={({ pressed }) => [styles.addCardRow, pressed && styles.addCardRowPressed]}
             accessibilityRole="button"
             accessibilityLabel="Add a new card"

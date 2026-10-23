@@ -6,6 +6,7 @@ import { AppIcon } from './common/AppIcon';
 import { useAppTheme } from '../theme/ThemeContext';
 import { Space, Radius, FontFamily, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { Motion } from '../theme/motionTokens';
 import { FormSheet } from './sheets/FormSheet';
 import { AnimatedPressable } from './AnimatedPressable';
 import { CachedImage } from './CachedImage';
@@ -110,7 +111,7 @@ export function MoodboardCommentsSheet({
       <View style={styles.row}>
         <View style={styles.avatarWrap}>
           {item.authorAvatar ? (
-            <CachedImage uri={item.authorAvatar} style={styles.avatar} contentFit="cover" transition={200} />
+            <CachedImage uri={item.authorAvatar} style={styles.avatar} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.avatar, styles.avatarFallback]}>
               <Text style={styles.avatarInitial}>

@@ -136,10 +136,10 @@ export default function ExploreCollectionScreen() {
   }, [handleRefresh]);
 
   const handleItemPress = useCallback(
-    (item: Listing) => {
+    (item: Listing, initialMediaUri?: string) => {
       haptic.light();
       ProductAnalytics.itemView(item.id);
-      openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'ExploreCollection' });
+      openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, initialMediaUri, sourceSurface: 'ExploreCollection' });
     },
     [haptic, navigation],
   );

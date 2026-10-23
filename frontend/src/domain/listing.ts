@@ -72,4 +72,9 @@ export interface Listing {
   materialComposition?: string | null;
   /** Item weight in kg — drives impact calculations when present. */
   weightKg?: number | null;
+  /** Seller offer opt-out (migration 378) — false closes the Make-offer
+   *  path (PDP CTA, offer sheet, filter facet). Absent = platform
+   *  default (accepting); never a bare-truthy check — read
+   *  `=== false`. */
+  acceptsOffers?: boolean | null;
 }

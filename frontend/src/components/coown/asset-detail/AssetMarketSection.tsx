@@ -778,7 +778,7 @@ export function AssetMarketSection({
                     {canCancel ? (
                       <Pressable
                         onPress={() => onCancelOrder!(order.orderId!)}
-                        hitSlop={8}
+                        hitSlop={HitSlop.around(20)}
                         style={({ pressed }) => [styles.cancelLink, pressed && { opacity: 0.6 }]}
                         accessibilityRole="button"
                         accessibilityLabel={`Cancel ${isBuy ? 'buy' : 'sell'} order ${order.orderId}`}

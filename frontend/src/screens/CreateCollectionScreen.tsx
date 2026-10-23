@@ -257,7 +257,6 @@ export default function CreateCollectionScreen() {
                   <Pressable
                     key={item.id}
                     onPress={() => toggleItem(item.id)}
-                    hitSlop={4}
                     accessibilityRole="button"
                     accessibilityLabel={`${isSelected ? 'Remove' : 'Add'} ${item.title} ${isSelected ? 'from' : 'to'} collection`}
                     accessibilityState={{ selected: isSelected }}

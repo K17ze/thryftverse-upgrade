@@ -23,6 +23,7 @@ import { SkeletonLoader } from '../components/SkeletonLoader';
 import { openProductDetail } from '../platform/product/openProductDetail';
 import { Space, Typography, Control, Stroke, Radius, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { Motion } from '../theme/motionTokens';
 import { useStore, type BrowseSortOption } from '../store/useStore';
 import { useHaptic } from '../hooks/useHaptic';
 import { useSaveToCollectionPicker } from '../hooks/useSaveToCollectionPicker';
@@ -412,11 +413,11 @@ export default function CategoryDetailScreen() {
             ))}
           </View>
         ) : gridData.length > 0 ? (
-          <Reanimated.View entering={reducedMotionEnabled ? undefined : FadeIn.duration(220)} style={styles.grid}>
+          <Reanimated.View entering={reducedMotionEnabled ? undefined : FadeIn.duration(Motion.transitions.listItem.duration)} style={styles.grid}>
             <PinterestMasonryGrid
               items={gridData}
-              onPressItem={(item) =>
-                openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, sourceSurface: 'CategoryDetail' })
+              onPressItem={(item, initialMediaUri) =>
+                openProductDetail(navigation, { referenceKind: 'listing', canonicalId: item.id, initialMediaUri, sourceSurface: 'CategoryDetail' })
               }
               numColumns={3}
               onItemSaveToggle={handleQuickSave}

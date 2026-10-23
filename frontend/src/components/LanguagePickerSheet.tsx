@@ -10,6 +10,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { AppIcon } from './common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { Radius, Space } from '../theme/designTokens';
+import { Motion } from '../theme/motionTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
@@ -61,15 +62,15 @@ export function LanguagePickerSheet({
   useEffect(() => {
     if (visible) {
       setShouldRender(true);
-      translateY.value = reducedMotion ? withTiming(height * 0.4, { duration: 0 }) : height * 0.4;
+      translateY.value = reducedMotion ? withTiming(height * 0.4, { duration: Motion.duration.instant }) : height * 0.4;
     } else if (shouldRender) {
-      translateY.value = reducedMotion ? withTiming(height, { duration: 0 }) : height;
+      translateY.value = reducedMotion ? withTiming(height, { duration: Motion.duration.instant }) : height;
       setShouldRender(false);
     }
   }, [shouldRender, visible, reducedMotion, height, translateY]);
 
   const handleClose = () => {
-    translateY.value = reducedMotion ? withTiming(height, { duration: 0 }) : height;
+    translateY.value = reducedMotion ? withTiming(height, { duration: Motion.duration.instant }) : height;
     onClose();
   };
 
@@ -91,7 +92,7 @@ export function LanguagePickerSheet({
       } else if (translateY.value > height * 0.7) {
         runOnJS(handleClose)();
       } else {
-        translateY.value = reducedMotion ? withTiming(height * 0.4, { duration: 0 }) : height * 0.4;
+        translateY.value = reducedMotion ? withTiming(height * 0.4, { duration: Motion.duration.instant }) : height * 0.4;
       }
     });
 
@@ -100,7 +101,7 @@ export function LanguagePickerSheet({
   }));
 
   const overlayStyle = useAnimatedStyle(() => ({
-    opacity: withTiming(translateY.value < height ? 1 : 0, { duration: 200 }),
+    opacity: withTiming(translateY.value < height ? 1 : 0, { duration: Motion.duration.normal }),
   }));
 
   if (!shouldRender) return null;

@@ -1,4 +1,5 @@
 import React, { useRef, useMemo } from 'react';
+import { CheckoutSellerPolicies } from '../components/checkout/CheckoutSellerPolicies';
 import {
   View,
   Text,
@@ -425,6 +426,8 @@ export default function OrderDetailScreen() {
         />
 
         <View style={[styles.sectionDivider, themed.sectionDivider]} />
+
+        <CheckoutSellerPolicies key={backendOrder?.id} snapshot={backendOrder?.sellerPolicySnapshot} reviewing={false} />
 
         {/* 7a-live. Live-sale receipt — only for orders won during a show.
             The clip is party-gated server-side; when no recording exists the

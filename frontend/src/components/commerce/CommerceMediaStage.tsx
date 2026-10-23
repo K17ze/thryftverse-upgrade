@@ -855,10 +855,11 @@ export function CommerceMediaStage({
     if (mediaItems.length === 0) return;
     const nextIndex = Math.min(Math.max(initialIndex, 0), mediaItems.length - 1);
     setActiveIndex(nextIndex);
-    requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
       listRef.current?.scrollToIndex({ index: nextIndex, animated: false });
     });
-  }, [initialIndex, mediaItems.length]);
+    return () => cancelAnimationFrame(frame);
+  }, [initialIndex, mediaItems.length, screenWidth]);
 
   // ── Preload adjacent media ──
   // Per audit 03 P0: "preload next image and video poster, not every full
@@ -971,6 +972,8 @@ export function CommerceMediaStage({
         keyExtractor={(item, i) => item.id ?? `${item.uri}-${i}`}
         horizontal
         pagingEnabled
+        initialScrollIndex={Math.min(Math.max(initialIndex, 0), mediaItems.length - 1)}
+        getItemLayout={(_, index) => ({ length: screenWidth, offset: screenWidth * index, index })}
         showsHorizontalScrollIndicator={false}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig.current}
@@ -999,7 +1002,7 @@ export function CommerceMediaStage({
           )
         }
         onScrollToIndexFailed={({ index }) => {
-          setTimeout(() => scrollToIndex(index), 100);
+          listRef.current?.scrollToOffset({ offset: screenWidth * index, animated: false });
         }}
       />
       )}

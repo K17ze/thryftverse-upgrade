@@ -18,7 +18,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, FlatList, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { Space, Radius, Stroke, FontFamily, FontSize, Control } from '../../../theme/designTokens';
+import { Space, Radius, Stroke, FontFamily, FontSize, Control, HitSlop } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { useAppTheme, type ThemeColors } from '../../../theme/ThemeContext';
 import { useHaptic } from '../../../hooks/useHaptic';
@@ -248,7 +248,7 @@ export function AIEffectGrid({
               accessibilityHint="Shows this effect category"
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
-              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              hitSlop={HitSlop.around(32)}
               style={[
                 styles.tab,
                 isActive && { borderColor: colors.brand, backgroundColor: colors.brandSubtle },

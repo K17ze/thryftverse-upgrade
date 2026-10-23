@@ -12,6 +12,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { Control, Radius } from '../../theme/designTokens';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 
 export type ItemStatus =
   | 'draft'
@@ -28,7 +29,7 @@ export type ItemStatus =
 const RING_SIZE = 30;
 const STROKE = 3;
 const SCRIM_SIZE = 40;
-const FADE_MS = 200;
+const FADE_MS = Motion.duration.railSwap;
 
 const AnimatedCircle = Reanimated.createAnimatedComponent(SvgCircle);
 
@@ -82,7 +83,7 @@ export function UploadProgressRing({
   // Determinate arc chases real byte progress as ticks arrive.
   useEffect(() => {
     anim.value = withTiming(progress, {
-      duration: reducedMotion ? 0 : FADE_MS,
+      duration: reducedMotion ? Motion.duration.instant : FADE_MS,
       easing: Easing.out(Easing.cubic) });
   }, [progress, reducedMotion, anim]);
 
@@ -90,8 +91,8 @@ export function UploadProgressRing({
   useEffect(() => {
     if (status === 'uploaded') {
       AccessibilityInfo.announceForAccessibility(completeText);
-      opacity.value = withTiming(0, { duration: reducedMotion ? 0 : FADE_MS });
-      const timer = setTimeout(() => setGone(true), reducedMotion ? 0 : FADE_MS + 20);
+      opacity.value = withTiming(0, { duration: reducedMotion ? Motion.duration.instant : FADE_MS });
+      const timer = setTimeout(() => setGone(true), reducedMotion ? Motion.duration.instant : FADE_MS + 20);
       return () => clearTimeout(timer);
     }
     opacity.value = 1;

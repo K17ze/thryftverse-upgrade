@@ -52,10 +52,12 @@ namespace margelo::nitro::videoexport {
     double opacity     SWIFT_PRIVATE;
     std::optional<std::string> stickerSvg     SWIFT_PRIVATE;
     std::optional<std::string> stickerImageUri     SWIFT_PRIVATE;
+    std::optional<double> startMs     SWIFT_PRIVATE;
+    std::optional<double> endMs     SWIFT_PRIVATE;
 
   public:
     VideoStickerOverlay() = default;
-    explicit VideoStickerOverlay(std::string id, VideoOverlayKind kind, double x, double y, double width, double height, double rotationDeg, double opacity, std::optional<std::string> stickerSvg, std::optional<std::string> stickerImageUri): id(id), kind(kind), x(x), y(y), width(width), height(height), rotationDeg(rotationDeg), opacity(opacity), stickerSvg(stickerSvg), stickerImageUri(stickerImageUri) {}
+    explicit VideoStickerOverlay(std::string id, VideoOverlayKind kind, double x, double y, double width, double height, double rotationDeg, double opacity, std::optional<std::string> stickerSvg, std::optional<std::string> stickerImageUri, std::optional<double> startMs, std::optional<double> endMs): id(id), kind(kind), x(x), y(y), width(width), height(height), rotationDeg(rotationDeg), opacity(opacity), stickerSvg(stickerSvg), stickerImageUri(stickerImageUri), startMs(startMs), endMs(endMs) {}
 
   public:
     friend bool operator==(const VideoStickerOverlay& lhs, const VideoStickerOverlay& rhs) = default;
@@ -80,7 +82,9 @@ namespace margelo::nitro {
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "rotationDeg"))),
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "opacity"))),
         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "stickerSvg"))),
-        JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "stickerImageUri")))
+        JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "stickerImageUri"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "startMs"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "endMs")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::videoexport::VideoStickerOverlay& arg) {
@@ -95,6 +99,8 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "opacity"), JSIConverter<double>::toJSI(runtime, arg.opacity));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "stickerSvg"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.stickerSvg));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "stickerImageUri"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.stickerImageUri));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "startMs"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.startMs));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "endMs"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.endMs));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -115,6 +121,8 @@ namespace margelo::nitro {
       if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "opacity")))) return false;
       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "stickerSvg")))) return false;
       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "stickerImageUri")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "startMs")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "endMs")))) return false;
       return true;
     }
   };

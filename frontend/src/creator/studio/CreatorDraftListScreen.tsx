@@ -14,7 +14,7 @@ import {
   withTiming,
   withSpring } from 'react-native-reanimated';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { IconGrammar } from '../../theme/designTokens';
+import { IconGrammar, HitSlop } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { CreatorDraftService, type DraftMeta, type Folder } from '../core/projectStore/drafts';
 import { createStableId, makeStableId } from '../../utils/createStableId';
@@ -331,7 +331,7 @@ export function CreatorDraftListScreen() {
           accessibilityLabel="Organize folders"
           accessibilityHint="Opens the folder organizer"
           accessibilityRole="button"
-          hitSlop={8}
+          hitSlop={HitSlop.around(IconGrammar.standard)}
         >
           <Ionicons name="folder-open-outline" size={IconGrammar.standard} color={colors.textPrimary} />
         </Pressable>

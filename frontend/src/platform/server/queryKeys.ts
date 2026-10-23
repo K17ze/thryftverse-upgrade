@@ -1,7 +1,14 @@
+import type { UserListingBrowseOptions } from '../../services/listingsApi';
+
 export const queryKeys = {
   user: {
     profile: (userId?: string) => ['user', 'profile', userId] as const,
-    listings: (userId: string, status?: string) => ['user', 'listings', userId, status ?? 'all'] as const,
+    listings: (userId: string, status?: string, browse: UserListingBrowseOptions = {}) => {
+      const base = ['user', 'listings', userId, status ?? 'all'] as const;
+      const q = browse.q?.trim() ?? '';
+      const sort = browse.sort ?? 'newest';
+      return q || sort !== 'newest' ? [...base, { q, sort }] as const : base;
+    },
     // Prefix key for invalidating every status variant of a user's listings
     // ('active' | 'sold' | 'all'). Invalidating `listings(userId)` alone only
     // matches the 'all' variant — status-filtered keys differ at index 3.

@@ -351,7 +351,7 @@ export function ShopBoostSection({
                         haptic.light();
                         setListingsOpen((v) => !v);
                       }}
-                      hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+                      hitSlop={HitSlop.around(IconSize.sm)}
                       scaleValue={0.97}
                       hapticFeedback="none"
                       accessibilityRole="button"
@@ -435,7 +435,6 @@ export function ShopBoostSection({
               setBoost(undefined);
               void load();
             }}
-            hitSlop={8}
             scaleValue={0.97}
             hapticFeedback="none"
             accessibilityRole="button"

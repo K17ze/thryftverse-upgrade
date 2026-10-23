@@ -148,7 +148,7 @@ export function ChatComposerBar({
               {onRemoveAttachment ? (
                 <Pressable
                   onPress={() => onRemoveAttachment(i)}
-                  hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+                  hitSlop={HitSlop.around(IconSize.sm)}
                   accessibilityLabel={t('compose.removeAttachment')}
                   accessibilityRole="button"
                 >

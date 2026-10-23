@@ -24,6 +24,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { AppIcon } from '../common/AppIcon';
 import { Space, Radius, Elevation, FontFamily } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 
@@ -82,12 +83,12 @@ export function FeedOverlayPills({
 
   React.useEffect(() => {
     refreshOpacity.value = withTiming(refreshVisible ? 1 : 0, {
-      duration: reducedMotion ? 0 : 180 });
+      duration: reducedMotion ? 0 : Motion.duration.normal });
   }, [refreshVisible, reducedMotion, refreshOpacity]);
 
   React.useEffect(() => {
     tuneOpacity.value = withTiming(tuneVisible ? 1 : 0, {
-      duration: reducedMotion ? 0 : 180 });
+      duration: reducedMotion ? 0 : Motion.duration.normal });
   }, [tuneVisible, reducedMotion, tuneOpacity]);
 
   const refreshStyle = useAnimatedStyle(() => ({ opacity: refreshOpacity.value }));

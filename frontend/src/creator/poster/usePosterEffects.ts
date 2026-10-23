@@ -23,6 +23,7 @@ import {
   useAnimatedStyle,
   withTiming,
 } from 'react-native-reanimated';
+import { Motion } from '../../theme/motionTokens';
 import type { CreatorLayer, CreatorPage, EffectNode } from '../core/projectStore/composition';
 import type { AdjustNode, AdjustParameterId } from '../tools/effects';
 import {
@@ -387,12 +388,12 @@ export function usePosterEffects(
     }, 'Apply filter');
     haptic.selection();
     setFilterHudName(nextPreset.name.toUpperCase());
-    filterHudOpacitySV.value = withTiming(1, { duration: 150 });
-    filterHudScaleSV.value = withTiming(1, { duration: 180 });
+    filterHudOpacitySV.value = withTiming(1, { duration: Motion.duration.deleteDismiss });
+    filterHudScaleSV.value = withTiming(1, { duration: Motion.duration.normal });
     if (filterHudTimeoutRef.current) clearTimeout(filterHudTimeoutRef.current);
     filterHudTimeoutRef.current = setTimeout(() => {
-      filterHudOpacitySV.value = withTiming(0, { duration: 320 });
-      filterHudScaleSV.value = withTiming(0.9, { duration: 320 });
+      filterHudOpacitySV.value = withTiming(0, { duration: Motion.duration.slow });
+      filterHudScaleSV.value = withTiming(0.9, { duration: Motion.duration.slow });
     }, 900);
   }, [selectedLayer, page, updateLayer, haptic, filterHudOpacitySV, filterHudScaleSV]);
 

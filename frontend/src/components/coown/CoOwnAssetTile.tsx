@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Radius } from '../../theme/designTokens';
@@ -76,7 +77,7 @@ export function CoOwnAssetTile({
             {/* Thumbnail */}
             <View style={styles.marketImageWrap}>
               {imageUri ? (
-                <CachedImage uri={imageUri} style={styles.marketImage} contentFit="cover" transition={200} />
+                <CachedImage uri={imageUri} style={styles.marketImage} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
               ) : (
                 <View style={[styles.marketImage, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
                   <Ionicons name="image-outline" size={16} color={colors.textMuted} />
@@ -159,7 +160,7 @@ export function CoOwnAssetTile({
     >
         <View style={styles.imageWrap}>
           {imageUri ? (
-            <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={250} />
+            <CachedImage uri={imageUri} style={styles.image} contentFit="cover" transition={Motion.transitions.mediaLoad.duration} />
           ) : (
             <View style={[styles.image, styles.imageFallback, { backgroundColor: colors.surfaceAlt }]}>
               <Ionicons name="image-outline" size={28} color={colors.textMuted} />

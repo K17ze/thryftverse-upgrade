@@ -163,7 +163,7 @@ export function RelatedItemsRail({
         {onSeeAll && items.length > 2 ? (
           <Pressable
             onPress={onSeeAll}
-            hitSlop={{ top: HitSlop.around(14), bottom: HitSlop.around(14), left: 8, right: 8 }}
+            hitSlop={HitSlop.around(IconSize.xs)}
             style={({ pressed }) => [styles.seeAllHitTarget, pressed && styles.seeAllPressed]}
             accessibilityLabel={`See all ${headerLabel.toLowerCase()}`}
             accessibilityRole="button"

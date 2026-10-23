@@ -9,6 +9,7 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Typography, Space, Radius, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { Motion } from '../../theme/motionTokens';
 
 interface TabItem {
   key: string;
@@ -22,7 +23,7 @@ interface MyProfileTabRailProps {
   onChange: (key: string) => void;
 }
 
-const TIMING_CONFIG = { duration: 220, easing: Easing.out(Easing.cubic) };
+const TIMING_CONFIG = { duration: Motion.transitions.tabSwitch.duration, easing: Easing.out(Easing.cubic) };
 
 /**
  * Self-profile tab rail with one shared animated underline.

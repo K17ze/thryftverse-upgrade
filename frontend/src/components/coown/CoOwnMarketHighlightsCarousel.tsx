@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -126,7 +127,7 @@ export function CoOwnMarketHighlightsCarousel({
           uri={item.imageUri ?? ''}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
-          transition={240}
+          transition={Motion.transitions.mediaLoad.duration}
           priority="high"
           emptyLabel={`${item.categoryLabel} · ${item.title}`}
           emptyIcon="diamond-outline"

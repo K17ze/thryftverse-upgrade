@@ -409,7 +409,9 @@ function DraggableSticker({
   );
 
   // ── Double-tap to reset ─────────────────────────────────────────────
-  // Resets position to center, scale to 1.0, rotation to 0 with spring
+  // Resets position to center, scale to 1.0, rotation to 0 with spring.
+  // The announcement is resolved on the JS thread: `t` is not a worklet.
+  const resetAnnouncement = t('stickerLayer.reset');
   const doubleTapGesture = useMemo(
     () =>
       Gesture.Tap()
@@ -434,9 +436,9 @@ function DraggableSticker({
             runOnJS(onTransformChange)(sticker.id, { scale: 1, rotation: 0 });
           }
           runOnJS(hapticMedium)();
-          runOnJS(AccessibilityInfo.announceForAccessibility)(t('stickerLayer.reset'));
+          runOnJS(AccessibilityInfo.announceForAccessibility)(resetAnnouncement);
         }),
-    [editable, containerWidth, containerHeight, translateX, translateY, scale, rotation, onPositionChange, onTransformChange, sticker.id, hapticMedium, reducedMotion, t]
+    [editable, containerWidth, containerHeight, translateX, translateY, scale, rotation, onPositionChange, onTransformChange, sticker.id, hapticMedium, reducedMotion, resetAnnouncement]
   );
 
   // ── Long-press context menu ─────────────────────────────────────────

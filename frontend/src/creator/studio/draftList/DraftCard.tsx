@@ -12,7 +12,7 @@ import Reanimated, {
   withTiming,
   withSpring,
   withDelay } from 'react-native-reanimated';
-import { IconGrammar } from '../../../theme/designTokens';
+import { Control, HitSlop, IconGrammar } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import type { DraftMeta } from '../../core/projectStore/drafts';
 import { formatRelativeTime } from '../../../utils/dateFormat';
@@ -95,6 +95,9 @@ export function DraftCard({
             accessibilityLabel={`Open draft ${item.title}`}
             accessibilityHint="Opens the draft for editing"
             accessibilityRole="button"
+            // The drawn box is the thumbnail itself (48pt); the derivation adds
+            // only what is left and grows automatically if the thumb shrinks.
+            hitSlop={HitSlop.around(finalThumbW)}
           >
             <Reanimated.View style={[thumbAnimatedStyle]}>
               {doc ? (
@@ -131,7 +134,9 @@ export function DraftCard({
             <Pressable
               onPress={onDuplicate}
               style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              // actionBtn declares Control.hit (44pt); 8pt of hand slop made the
+              // two adjacent buttons' hit areas overlap by 12pt. Derive instead.
+              hitSlop={HitSlop.around(Control.hit)}
               accessibilityLabel={`Duplicate draft ${item.title}`}
               accessibilityHint="Creates a copy of this draft"
               accessibilityRole="button"
@@ -141,7 +146,7 @@ export function DraftCard({
             <Pressable
               onPress={onDelete}
               style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={HitSlop.around(Control.hit)}
               accessibilityLabel={`Delete draft ${item.title}`}
               accessibilityHint="Shows the delete confirmation"
               accessibilityRole="button"

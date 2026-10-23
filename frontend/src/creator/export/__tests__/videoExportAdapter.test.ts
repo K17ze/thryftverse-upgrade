@@ -24,6 +24,7 @@ import {
   planSingleClipVideo,
   type OnDeviceVideoSaveCause,
 } from '../videoExportAdapter';
+import { isJsExportAvailable } from '../../../../modules/thryft-media-export/src';
 import type { CreatorDocument, CreatorLayer } from '../../core/projectStore/composition';
 
 const OUTPUT = { width: 1080, height: 1920 };
@@ -70,6 +71,26 @@ function doc(layers: CreatorLayer[], pages?: number, pageId = 'page_1'): Creator
     metadata: { caption: '', title: '', visibility: 'public', allowReplies: true, allowReactions: true, expiresInHours: 24, allowRemix: false },
     updatedAt: new Date().toISOString(),
   } as CreatorDocument;
+}
+
+function keyframed(layer: CreatorLayer): CreatorLayer {
+  return {
+    ...layer,
+    keyframes: [{
+      id: 'kf_1', layerId: layer.id,
+      property: 'opacity', timeMs: 0, value: 1, easing: 'linear',
+    }],
+  } as CreatorLayer;
+}
+
+function timed(id: string, startMs: number, endMs: number): CreatorLayer {
+  return { ...textLayer(id), timeRange: { startMs, endMs } } as CreatorLayer;
+}
+
+/** Layer ids the rasteriser saw, one entry per jsExportImage call. */
+function rasterisedRunIds(): string[][] {
+  return jsExportImageMock.mock.calls.map((call) =>
+    (JSON.parse(call[0] as string).pages[0].layers as { id: string }[]).map((l) => l.id));
 }
 
 function decline(document: CreatorDocument, cause: OnDeviceVideoSaveCause, queriedPageId = 'page_1') {
@@ -126,6 +147,9 @@ describe('planSingleClipVideo — the answer an interface asks before it offers 
     ['a focal-point reframe', () => doc([mediaLayer({ focalPoint: { x: 0.4, y: 0.4 } })]), 'video_edit_unsupported'],
     ['an animated sticker', () => doc([mediaLayer(), { ...textLayer('gif_1'), type: 'gif' } as CreatorLayer]), 'gif_overlay'],
     ['a layer the rasteriser cannot draw', () => doc([mediaLayer(), { ...textLayer('vote_1'), type: 'vote' } as CreatorLayer]), 'overlay_unsupported'],
+    ['a keyframed overlay', () => doc([mediaLayer(), keyframed(textLayer('text_1'))]), 'overlay_animated'],
+    ['a pinned overlay', () => doc([mediaLayer(), { ...textLayer('text_1'), pin: { layerId: 'media_1', anchor: { x: 0.5, y: 0.5 } } } as CreatorLayer]), 'overlay_animated'],
+    ['a keyframed clip', () => doc([keyframed(mediaLayer())]), 'overlay_animated'],
   ] as const)('refuses %s by name, not as a null', (_label, build, cause) => {
     decline(build(), cause);
   });
@@ -205,5 +229,93 @@ describe('buildSingleClipVideoRequest — the request the pipeline runs', () => 
     const built = await buildSingleClipVideoRequest(rejected, 'page_1', OUTPUT, 's6');
     expect(built).toEqual({ ok: false, cause: 'overlay_unsupported' });
     expect(jsExportImageMock).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Timed overlays — a layer's `timeRange` becomes a native visible window
+ * on the output timeline. The clip's default duration in these fixtures
+ * is 5000ms (no trim, no explicit videoDurationMs), so a window past
+ * 5000 clamp-empties and the layer drops; {0, 5000} is the whole clip
+ * and stays untimed.
+ */
+describe('buildSingleClipVideoRequest — timed overlay windows', () => {
+  beforeEach(() => {
+    jsExportImageMock.mockReset();
+    jsExportImageMock.mockResolvedValue({ uri: 'file:///cache/overlay.png' });
+  });
+
+  it('splits overlays into contiguous runs of identical window, preserving z-order', async () => {
+    const built = await buildSingleClipVideoRequest(
+      doc([mediaLayer(), textLayer('a'), timed('b', 1000, 3000), textLayer('c')]),
+      'page_1', OUTPUT, 's7');
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(jsExportImageMock).toHaveBeenCalledTimes(3);
+    expect(rasterisedRunIds()).toEqual([['a'], ['b'], ['c']]);
+    const overlays = built.request.overlays!;
+    expect(overlays.map((o) => o.id)).toEqual([
+      'media_1-overlays-0', 'media_1-overlays-1', 'media_1-overlays-2',
+    ]);
+    expect(overlays[0]).not.toHaveProperty('startMs');
+    expect(overlays[0]).not.toHaveProperty('endMs');
+    expect(overlays[1]).toMatchObject({ startMs: 1000, endMs: 3000 });
+    expect(overlays[2]).not.toHaveProperty('startMs');
+  });
+
+  it('rasterises adjacent layers sharing one window as a single run', async () => {
+    const built = await buildSingleClipVideoRequest(
+      doc([mediaLayer(), timed('a', 1000, 3000), timed('b', 1000, 3000)]),
+      'page_1', OUTPUT, 's8');
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(jsExportImageMock).toHaveBeenCalledOnce();
+    expect(rasterisedRunIds()).toEqual([['a', 'b']]);
+    expect(built.request.overlays).toHaveLength(1);
+    expect(built.request.overlays![0]).toMatchObject({
+      id: 'media_1-overlays-0', startMs: 1000, endMs: 3000,
+    });
+  });
+
+  it('keeps a window covering the whole clip untimed — same shape as before', async () => {
+    const built = await buildSingleClipVideoRequest(
+      doc([mediaLayer(), timed('a', 0, 5000)]),
+      'page_1', OUTPUT, 's9');
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(jsExportImageMock).toHaveBeenCalledOnce();
+    const overlay = built.request.overlays![0]!;
+    expect(overlay.id).toBe('media_1-overlays-0');
+    expect(overlay).not.toHaveProperty('startMs');
+    expect(overlay).not.toHaveProperty('endMs');
+  });
+
+  it('drops a layer whose window never intersects the clip', async () => {
+    const built = await buildSingleClipVideoRequest(
+      doc([mediaLayer(), timed('late', 6000, 9000), textLayer('visible')]),
+      'page_1', OUTPUT, 's10');
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(rasterisedRunIds()).toEqual([['visible']]);
+    expect(built.request.overlays).toHaveLength(1);
+  });
+
+  it('puts the window on the native text overlay when Skia is unavailable', async () => {
+    // Both the plan and the build consult isJsExportAvailable, so the
+    // unavailability must persist across calls, not just the first one.
+    vi.mocked(isJsExportAvailable).mockReturnValue(false);
+    try {
+      const built = await buildSingleClipVideoRequest(
+        doc([mediaLayer(), timed('text_1', 1000, 3000)]),
+        'page_1', OUTPUT, 's11');
+      expect(jsExportImageMock).not.toHaveBeenCalled();
+      expect(built.ok).toBe(true);
+      if (!built.ok) return;
+      expect(built.request.overlays![0]).toMatchObject({
+        kind: 'text', startMs: 1000, endMs: 3000,
+      });
+    } finally {
+      vi.mocked(isJsExportAvailable).mockReturnValue(true);
+    }
   });
 });

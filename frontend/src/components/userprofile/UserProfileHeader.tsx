@@ -1,4 +1,5 @@
 import React from 'react';
+import { ShopInventoryControls, type ShopInventoryControlsProps } from './ShopInventoryControls';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { SharedValue } from 'react-native-reanimated';
@@ -41,6 +42,7 @@ interface UserProfileHeaderProps {
   storefrontSummary: PublicProfileStorefrontSummary | null;
 
   shopRailItems: ShopRailItem[];
+  inventoryControls?: ShopInventoryControlsProps;
   followPending: boolean;
   isBlocked: boolean;
   scrollY: SharedValue<number>;
@@ -83,6 +85,7 @@ export function UserProfileHeader({
   storefrontSummary,
 
   shopRailItems,
+  inventoryControls,
   followPending,
   isBlocked,
   scrollY,
@@ -219,13 +222,6 @@ export function UserProfileHeader({
 
       {activeTab === 'Listings' ? (
         <>
-          {/* Curated shop window — featured rail leads the shop grid inside
-              the Listings tab (ShopRail returns null when empty), keeping
-              the tab rail pinned under the identity block. */}
-          <ShopRail
-            items={shopRailItems}
-            onPressItem={onPressShopItem}
-          />
           <View style={styles.segmentWrap}>
             <SegmentedControl
               segments={[{ key: 'forsale', label: t('segments.forSale') }, { key: 'sold', label: t('segments.sold') }]}
@@ -234,6 +230,10 @@ export function UserProfileHeader({
               reducedMotion={reducedMotion}
             />
           </View>
+          {inventoryControls ? <ShopInventoryControls {...inventoryControls} /> : null}
+          {/* Keep controls above the curated window so hiding featured items
+              during search cannot move the focused input. */}
+          <ShopRail items={shopRailItems} onPressItem={onPressShopItem} />
         </>
       ) : null}
 

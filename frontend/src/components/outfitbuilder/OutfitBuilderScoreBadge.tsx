@@ -8,6 +8,7 @@ import Reanimated, {
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Radius, Space, Stroke, Typography } from '../../theme/designTokens';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { Motion } from '../../theme/motionTokens';
 import { T } from '../ui/Text';
 
 export interface OutfitBuilderScoreBadgeProps {
@@ -24,9 +25,9 @@ function OutfitBuilderScoreBadgeImpl({ score }: OutfitBuilderScoreBadgeProps) {
       scale.value = 1;
       return;
     }
-    scale.value = withTiming(1.12, { duration: 150, easing: Easing.out(Easing.quad) });
+    scale.value = withTiming(1.12, { duration: Motion.duration.pressRelease, easing: Easing.out(Easing.quad) });
     const t = setTimeout(() => {
-      scale.value = withTiming(1, { duration: 150, easing: Easing.inOut(Easing.quad) });
+      scale.value = withTiming(1, { duration: Motion.duration.pressRelease, easing: Easing.inOut(Easing.quad) });
     }, 200);
     return () => clearTimeout(t);
   }, [score, reducedMotion]);

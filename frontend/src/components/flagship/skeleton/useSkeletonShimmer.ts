@@ -10,6 +10,7 @@ import {
 } from 'react-native-reanimated';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
+import { Motion } from '../../../theme/motionTokens';
 
 /**
  * useSkeletonShimmer — returns an animated style for a subtle opacity pulse
@@ -58,8 +59,8 @@ export function useSkeletonShimmer(disable = false) {
     // 1200ms infinite pulse — gentle "still loading" breath.
     opacity.value = withRepeat(
       withSequence(
-        withTiming(maxOpacity, { duration: 600, easing: Easing.inOut(Easing.ease) }),
-        withTiming(minOpacity, { duration: 600, easing: Easing.inOut(Easing.ease) }),
+        withTiming(maxOpacity, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.ease) }),
+        withTiming(minOpacity, { duration: Motion.transitions.shimmer.duration, easing: Easing.inOut(Easing.ease) }),
       ),
       -1,
       false,

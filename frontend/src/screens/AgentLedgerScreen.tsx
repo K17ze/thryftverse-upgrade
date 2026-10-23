@@ -31,7 +31,7 @@ import {
   FlagshipHeader,
   SkeletonBlock,
   SkeletonCircle } from '../components/flagship';
-import { Space, Radius, Control } from '../theme/designTokens';
+import { Space, Radius, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AppIcon } from '../components/common/AppIcon';
 import { IconSize, type IoniconsGlyphName } from '../theme/iconTokens';
@@ -386,7 +386,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
             onPress={() => void loadTrace(run.id)}
             accessibilityRole="button"
             accessibilityLabel={t('trace.retry')}
-            hitSlop={8}
+            hitSlop={HitSlop.around(16)}
             style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, marginTop: Space.xs / 2 })}
           >
             <Text style={[styles.traceRetryText, { color: colors.brand }]}>{t('trace.retry')}</Text>
@@ -649,7 +649,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
                         disabled={isBusy}
                         accessibilityRole="button"
                         accessibilityLabel={isApproving ? t('approvals.approving') : t('approvals.approveAction', { botName })}
-                        hitSlop={8}
+                        hitSlop={HitSlop.around(24)}
                         style={({ pressed }) => [
                           styles.actionBtn,
                           { opacity: isApproving ? 0.5 : pressed ? 0.7 : 1 },
@@ -664,7 +664,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
                         disabled={isBusy}
                         accessibilityRole="button"
                         accessibilityLabel={isRejecting ? t('approvals.rejecting') : t('approvals.rejectAction', { botName })}
-                        hitSlop={8}
+                        hitSlop={HitSlop.around(24)}
                         style={({ pressed }) => [
                           styles.actionBtn,
                           { opacity: isRejecting ? 0.5 : pressed ? 0.7 : 1 },
@@ -759,7 +759,7 @@ export default function AgentLedgerScreen({ navigation }: Props) {
                       disabled={cancellingId === run.id}
                       accessibilityRole="button"
                       accessibilityLabel={cancellingId === run.id ? t('cancel.cancelling') : t('cancel.cancelAction', { botName: name })}
-                      hitSlop={8}
+                      hitSlop={HitSlop.around(20)}
                       style={({ pressed }) => [
                         styles.cancelBtn,
                         { borderColor: colors.danger, opacity: cancellingId === run.id ? 0.5 : pressed ? 0.7 : 1 },

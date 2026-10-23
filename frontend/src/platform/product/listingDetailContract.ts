@@ -1,3 +1,4 @@
+import type { StorefrontPolicies } from '../../services/storefrontApi';
 import type { Listing, ListingSeller } from '../../services/listingsApi';
 
 export interface SellerTrustSummary {
@@ -135,6 +136,8 @@ export function deriveSellerBadges(trust: SellerTrustSummary | null): SellerBadg
 }
 
 export interface ListingCommerceContext {
+  /** Published shop text; never interpreted as eligibility or a delivery guarantee. */
+  sellerPolicies?: StorefrontPolicies | null;
   itemPrice: number | null;
   buyerProtectionFee?: number;
   shippingPrice?: number;
@@ -259,6 +262,7 @@ export function buildCommerceContext(
     shippingPayer: extras?.shippingPayer ?? null,
     estimatedDeliveryStart: extras?.estimatedDeliveryStart ?? null,
     estimatedDeliveryEnd: extras?.estimatedDeliveryEnd ?? null,
+    sellerPolicies: extras?.sellerPolicies ?? null,
     returnPolicy: extras?.returnPolicy ?? null,
     protectionPolicy: extras?.protectionPolicy ?? null,
     authenticity: extras?.authenticity ?? null,
@@ -351,7 +355,11 @@ export function buildCapabilities(
   const commerceTier = detectCommerceTier(category, priceGbp);
 
   let canBuy = !isOwner && isAvailable;
-  let canOffer = !isOwner && isAvailable;
+  // Seller opt-out (listings.accepts_offers, migration 378): `false` is a
+  // declared state — the offer path closes regardless of tier. undefined/
+  // null means the wire didn't project the flag (pre-migration rows default
+  // to accepting), so only an explicit false gates.
+  let canOffer = !isOwner && isAvailable && listing.acceptsOffers !== false;
   let canEnquire = false;
   let canRequestViewing = false;
 

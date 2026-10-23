@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Space, FontFamily, Control, Elevation, Stroke } from '../../theme/designTokens';
+import { Space, FontFamily, Control, Elevation, Stroke, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useNavigation } from '@react-navigation/native';
@@ -95,7 +95,7 @@ export function HomeHeader({
           {isGuest ? (
             <Pressable
               onPress={() => navigation.navigate('AuthLanding')}
-              hitSlop={{ top: 8, bottom: 8, left: 0, right: 0 }}
+              hitSlop={HitSlop.around(22)}
               accessibilityRole="link"
               accessibilityLabel="Browsing as guest. Tap to sign in."
               accessibilityHint="Opens the sign-in screen"

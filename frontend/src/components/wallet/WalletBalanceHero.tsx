@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
-import { IconGrammar } from '../../theme/designTokens';
+import { Control, HitSlop, IconGrammar } from '../../theme/designTokens';
 import { haptics } from '../../utils/haptics';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { formatWalletBalance } from './walletViewModels';
@@ -39,6 +39,9 @@ export function WalletBalanceHero({
         <Pressable
           onPress={() => { haptics.tap(); onTogglePrivacy(); }}
           style={styles.eyeToggle}
+          // eyeToggle already declares a Control.hit (44pt) transparent box; the
+          // derivation adds only what is left up to the 48pt target.
+          hitSlop={HitSlop.around(Control.hit)}
           accessibilityRole="button"
           accessibilityLabel={balanceHidden ? t('commerce:wallet.showBalance') : t('commerce:wallet.hideBalance')}
           accessibilityHint={t('commerce:wallet.a11y.togglesPrivacy')}

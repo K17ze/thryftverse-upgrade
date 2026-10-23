@@ -12,14 +12,14 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useHaptics } from '../../platform/haptics';
 import { REDUCED_SPRING } from '../../theme/motionTokens';
-import { Control, Radius, Space } from '../../theme/designTokens';
+import { Control, Radius, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 const ReanimatedView = Reanimated.View;
 
 const BOX_SIZE = 24;
 const BOX_RADIUS = 6;
-const BORDER_WIDTH = 1.5;
+const BORDER_WIDTH = Stroke.standard;
 const CHECK_PATH = 'M5 12.5 L10 17.5 L19 7';
 
 export interface AppCheckboxProps {

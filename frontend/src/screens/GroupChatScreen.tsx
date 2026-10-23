@@ -33,7 +33,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
 import { KeyboardStickyView } from '../platform/keyboard/KeyboardProvider';
-import { Space, Control, Radius } from '../theme/designTokens';
+import { Space, Control, Radius, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 
 
@@ -891,7 +891,7 @@ export default function GroupChatScreen({ navigation, route }: Props) {
                   </Caption>
                   <Pressable
                     onPress={handleUndoDelete}
-                    hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
+                    hitSlop={HitSlop.around(20)}
                     accessibilityRole="button"
                     accessibilityLabel="Undo message deletion"
                   >

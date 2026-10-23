@@ -227,7 +227,7 @@ export function TapOrganizeContent({
                       accessibilityLabel={`Remove ${item.title} from folder`}
                       accessibilityHint="Moves the item back to unfiled"
                       accessibilityRole="button"
-                      hitSlop={8}
+                      hitSlop={HitSlop.around(IconGrammar.metadata)}
                     >
                       <Ionicons name="remove-circle-outline" size={IconGrammar.metadata} color={colors.dangerText} />
                     </Pressable>

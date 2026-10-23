@@ -348,7 +348,6 @@ export function AccessibilityTransformSheet({
               accessibilityLabel="Apply transform"
               accessibilityHint="Applies the entered scale and rotation values"
               accessibilityRole="button"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Text style={[styles.applyBtnText, { color: colors.textPrimary }]}>
                 Apply
@@ -362,7 +361,6 @@ export function AccessibilityTransformSheet({
               accessibilityLabel="Reset transform"
               accessibilityHint="Restores scale to 100 percent and rotation to 0 degrees"
               accessibilityRole="button"
-              hitSlop={{ top: HitSlop.around(IconSize.md), bottom: HitSlop.around(IconSize.md), left: 8, right: 8 }}
             >
               <AppIcon name="refresh" size={IconSize.md} color="textInverse" opticalCenter={true} accessible={false} />
               <Text style={[styles.resetBtnText, { color: colors.textInverse }]}>

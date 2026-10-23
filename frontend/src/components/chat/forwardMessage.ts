@@ -25,7 +25,9 @@ export function isForwardableMessage(msg: Message | null | undefined): boolean {
   if (msg.mediaUri && (msg.mediaType === "image" || msg.mediaType === "video")) {
     return true;
   }
-  if (msg.voiceUri) return true;
+  // The server requires a duration for every voice message; a note whose
+  // duration never hydrated cannot be re-sent faithfully.
+  if (msg.voiceUri) return typeof msg.voiceDurationMs === 'number' && msg.voiceDurationMs > 0;
   if (msg.listing?.id) return true;
   return msg.type === undefined || msg.type === "text" ? Boolean(msg.text?.trim()) : false;
 }
@@ -52,7 +54,7 @@ export async function forwardMessageToConversation(
       text,
       undefined,
       undefined,
-      { type: msg.mediaType, mediaUri: msg.mediaUri },
+      { type: msg.mediaType, mediaUri: msg.mediaUri, forwardOfMessageId: msg.id },
       currentUserId,
     );
     return;
@@ -68,7 +70,9 @@ export async function forwardMessageToConversation(
         type: "voice",
         mediaUri: msg.voiceUri,
         voiceDurationMs: msg.voiceDurationMs,
-        voiceWaveform: msg.voiceWaveform },
+        voiceContainer: msg.voiceContainer,
+        voiceCodec: msg.voiceCodec,
+        forwardOfMessageId: msg.id },
       currentUserId,
     );
     return;

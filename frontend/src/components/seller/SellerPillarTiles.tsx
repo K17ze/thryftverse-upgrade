@@ -21,8 +21,6 @@ export interface SellerPillarTilesProps {
 
 interface ManageRow {
   id: string;
-  icon?: React.ComponentProps<typeof AppIcon>['concept'];
-  iconName?: React.ComponentProps<typeof AppIcon>['name'];
   label: string;
   /** Right-side context (balance, "3 to ship"). Absent renders nothing. */
   meta?: string;
@@ -36,7 +34,7 @@ interface ManageRow {
  * SellerPillarTiles — the hub's management links. eBay's Seller Hub ends
  * its overview with a plain list of destinations (Orders, Payments,
  * Marketing…), not a grid of equal tiles — so this is a flat hairline
- * row list on the canvas: 20pt icon, label, right-aligned context meta,
+ * row list on the canvas: label, right-aligned context meta,
  * chevron. Wallet and Orders carry their live context (balance, to-ship
  * count); the rest navigate clean.
  */
@@ -57,28 +55,28 @@ export const SellerPillarTiles: React.FC<SellerPillarTilesProps> = ({
 
   const rows: ManageRow[] = [
     {
-      id: 'orders', icon: 'package', label: 'Orders',
+      id: 'orders', label: 'Orders',
       meta: ordersMeta, badge: ordersBadge, onPress: onOpenOrders,
       accessibilityLabel:
         pendingOrdersCount > 0 ? `Orders, ${pendingOrdersCount} to ship` : 'Orders, up to date',
     },
     {
-      id: 'wallet', icon: 'wallet', label: 'Wallet',
+      id: 'wallet', label: 'Wallet',
       meta: walletBalanceLabel, onPress: onOpenWallet,
       accessibilityLabel: walletBalanceLabel
         ? `Wallet, ${walletBalanceLabel}`
         : 'Wallet, balances and payouts',
     },
     {
-      id: 'analytics', icon: 'trending', label: 'Analytics', onPress: onOpenAnalytics,
+      id: 'analytics', label: 'Analytics', onPress: onOpenAnalytics,
       accessibilityLabel: 'Analytics, store performance',
     },
     {
-      id: 'auctions', iconName: 'hammer-outline', label: 'Auctions', onPress: onOpenAuctions,
+      id: 'auctions', label: 'Auctions', onPress: onOpenAuctions,
       accessibilityLabel: 'Auctions, your auction centre',
     },
     {
-      id: 'closet', icon: 'bookmark', label: 'Closet', onPress: onOpenCloset,
+      id: 'closet', label: 'Closet', onPress: onOpenCloset,
       accessibilityLabel: 'Closet, saved pieces',
     },
   ];
@@ -98,11 +96,6 @@ export const SellerPillarTiles: React.FC<SellerPillarTilesProps> = ({
             accessibilityRole="button"
             accessibilityLabel={row.accessibilityLabel}
           >
-            {row.iconName ? (
-              <AppIcon name={row.iconName} size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
-            ) : (
-              <AppIcon concept={row.icon} size={IconSize.md} color="textSecondary" opticalCenter accessible={false} />
-            )}
             <Text style={styles.rowLabel} numberOfLines={1}>
               {row.label}
             </Text>

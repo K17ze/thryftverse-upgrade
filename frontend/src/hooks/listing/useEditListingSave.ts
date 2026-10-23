@@ -66,7 +66,7 @@ export function useEditListingSave({
   const [isSaving, setIsSaving] = useState(false);
   const [saveStage, setSaveStage] = useState<EditListingSaveStage>('idle');
 
-  const { title, description, price, originalPrice, minOfferPct, category, brand, size, condition, shippingMethod, shippingPayer } = values;
+  const { title, description, price, originalPrice, minOfferPct, acceptsOffers, category, brand, size, condition, shippingMethod, shippingPayer } = values;
 
   const handleSave = useCallback(async () => {
     const error = validate();
@@ -178,6 +178,7 @@ export function useEditListingSave({
         // '' clears the floor (PATCH null semantics); a set value is already
         // validated as an integer 0–100 by validateEditListingFields.
         minOfferPct: minOfferPct.trim() === '' ? null : Number(minOfferPct),
+        acceptsOffers,
         shippingMethod: shippingMethod || undefined,
         shippingPayer: shippingPayer || undefined,
         imageUrl: coverUri,
@@ -215,7 +216,7 @@ export function useEditListingSave({
     } finally {
       setIsSaving(false);
     }
-  }, [validate, isOwner, itemId, expectedUpdatedAt, title, description, price, brand, size, condition, category, originalPrice, minOfferPct, shippingMethod, shippingPayer, mediaItems, removedRemoteIds, setErrorMsg, setMediaItems, uploadQueueRef, showToast, navigation, queryClient, refreshListings, currentUser?.id, t]);
+  }, [validate, isOwner, itemId, expectedUpdatedAt, title, description, price, brand, size, condition, category, originalPrice, minOfferPct, acceptsOffers, shippingMethod, shippingPayer, mediaItems, removedRemoteIds, setErrorMsg, setMediaItems, uploadQueueRef, showToast, navigation, queryClient, refreshListings, currentUser?.id, t]);
 
   return { isSaving, saveStage, handleSave };
 }

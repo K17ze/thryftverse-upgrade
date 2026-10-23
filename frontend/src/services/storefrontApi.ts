@@ -41,6 +41,14 @@ export interface StorefrontPolicies {
   additional: string | null;
 }
 
+/** Immutable seller-authored text captured by the shipping-quote/order service. */
+export interface SellerPolicySnapshot {
+  storefrontId: string;
+  revision: number;
+  capturedAt: string;
+  policies: StorefrontPolicies;
+}
+
 export interface StorefrontResponse {
   id: string | null;
   sellerId: string;

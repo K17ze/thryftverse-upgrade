@@ -1,4 +1,5 @@
 ﻿import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { CheckoutSellerPolicies } from '../components/checkout/CheckoutSellerPolicies';
 import {
   View,
   Text,
@@ -59,6 +60,7 @@ import { useCheckoutSelectionActions } from '../hooks/checkout/useCheckoutSelect
 import { useSellerTrust } from '../platform/product/useListingQueries';
 import { formatShortDate } from '../utils/dateFormat';
 import {
+  resolveCheckoutSellerPolicyReview,
   buildPartialDataPrompt,
   computeCheckoutRowErrors,
   computeCheckoutStepCompletion,
@@ -156,6 +158,8 @@ export default function CheckoutScreen() {
     clearSavedPaymentMethod,
   });
 
+  const sellerPolicyReview = resolveCheckoutSellerPolicyReview(postageOption.quoteId, shippingQuotes, boundOrder);
+
   // Wallet balance for balance-at-checkout toggle.
   // useOnezePayment — when true, the buyer pays the full order total
   // directly from their 1ZE wallet via the oneze_internal gateway.
@@ -201,9 +205,9 @@ export default function CheckoutScreen() {
     paymentIssue,
     onezeRequiredIze,
     checkoutExpiresAt,
-    handlePay,
+    handlePay: payForCheckout,
     platformPayEligible,
-    handlePlatformPay,
+    handlePlatformPay: payWithPlatformWallet,
     cancelStaleOrder,
     handleCheckPaymentStatus,
     createdOrderIdRef,
@@ -269,13 +273,14 @@ export default function CheckoutScreen() {
   // The selector opens when more than one persisted server quote exists —
   // capability carriers alone aren't selectable (they carry no quoteId the
   // order route requires).
-  const canChangePostage = shippingQuotes.length > 1;
+  const canChangePostage = shippingQuotes.filter(quote => quote.quoteId?.trim()).length > 1;
   const allowCardPayments = isPaymentMethodAllowed(checkoutCapabilities, 'card');
 
   // Selection-change actions: each clears inline validation, cancels any
   // stale in-flight order, then navigates or opens a sheet.
   const {
     isSelectingPayment,
+    isSelectingDelivery,
     handleAddressPress,
     handleSelectPaymentMethod,
     handleAddCardSuccess,
@@ -301,7 +306,18 @@ export default function CheckoutScreen() {
     setDeliverySelectorVisible,
     setPostageOption,
     selectedQuoteId: postageOption.quoteId,
+    shippingQuotes,
+    interactionLocked: isInteractionLocked || isHydrating,
   });
+
+  // Every payment entry point observes the delivery-selection lock, including
+  // the inline retry action after a dismissed delivery sheet.
+  const handlePay = useCallback(async () => {
+    if (!isSelectingDelivery) await payForCheckout();
+  }, [isSelectingDelivery, payForCheckout]);
+  const handlePlatformPay = useCallback(() => {
+    if (!isSelectingDelivery) return payWithPlatformWallet();
+  }, [isSelectingDelivery, payWithPlatformWallet]);
 
   // Order-bound checkout (accepted offer / resumed order): the order is the
   // source of truth for price — the listing is paused server-side after a
@@ -985,6 +1001,12 @@ export default function CheckoutScreen() {
           />
         ) : null}
 
+        <CheckoutSellerPolicies
+          key={postageOption.quoteId ?? boundOrder?.id ?? 'no-policy'}
+          snapshot={sellerPolicyReview.snapshot}
+          reviewing={sellerPolicyReview.source === 'quote'}
+        />
+
         <Text style={[styles.termsText, t.termsText]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
           By tapping "Pay", you agree to our Terms of Sale and Privacy Policy.
         </Text>
@@ -1000,7 +1022,7 @@ export default function CheckoutScreen() {
         totalLabel={formatFromFiat(TOTAL, 'GBP')}
         onPressSummary={() => setBreakdownSheetVisible(true)}
         payLabel={payLabel}
-        payDisabled={!checkoutEligible || isInteractionLocked}
+        payDisabled={!checkoutEligible || isInteractionLocked || isSelectingDelivery}
         isSubmitting={isSubmitting}
         walletAvailable={walletAvailable}
         // Branded tender CTAs fail closed: unverified capabilities (null
@@ -1010,7 +1032,7 @@ export default function CheckoutScreen() {
         showGooglePay={Platform.OS === 'android' && platformPaySupported && isPaymentMethodAllowed(checkoutCapabilities, 'google_pay', false) && !isSubmitting}
         onPay={handlePay}
         onWalletPay={handlePlatformPay}
-        walletPayDisabled={!platformPayEligible || isInteractionLocked}
+        walletPayDisabled={!platformPayEligible || isInteractionLocked || isSelectingDelivery}
         reducedMotion={reducedMotionEnabled}
         onHeightChange={setFooterHeight}
       />
@@ -1040,6 +1062,9 @@ export default function CheckoutScreen() {
           setAddCardSheetVisible(true);
         }}
         deliverySelectorVisible={deliverySelectorVisible}
+        deliveryBusy={isSelectingDelivery || isInteractionLocked || isHydrating}
+        deliveryError={shippingError ?? capabilityError}
+        onRefreshDelivery={handleRefreshCheckout}
         onDismissDeliverySelector={() => setDeliverySelectorVisible(false)}
         shippingQuotes={shippingQuotes}
         selectedQuoteId={postageOption.quoteId}

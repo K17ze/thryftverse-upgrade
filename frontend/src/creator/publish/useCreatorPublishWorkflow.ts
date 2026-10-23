@@ -81,7 +81,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
   const { document, saveDraft, setDocument, updateMetadataLive } = useCreator();
   const currentUser = useStore((s) => s.currentUser);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { colors } = useAppTheme();
+  const { colors, resolvedTheme } = useAppTheme();
   const haptic = useHaptic();
   const { show: showToast } = useToast();
   const { t } = useAppTranslation('creator');
@@ -315,7 +315,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
       // The command is built by the shared pure `buildPublishCommand`
       // function so every publish path (publish now, schedule, retry)
       // produces an identical media contract.
-      const publishCommand = buildPublishCommand(workingDoc, serverMeta);
+      const publishCommand = buildPublishCommand(workingDoc, serverMeta, resolvedTheme);
 
       // ── Branch: schedule vs publish now ──
       // When scheduledFor is set, create a server-owned schedule row.
@@ -440,7 +440,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
         serverDocMetaRef,
       });
     }
-  }, [document, reduceMotion, spring, uploadManager, currentUser, haptic, showToast, vetoMessage, progressWidth, updateMetadataLive]);
+  }, [document, reduceMotion, spring, uploadManager, currentUser, haptic, showToast, vetoMessage, progressWidth, updateMetadataLive, resolvedTheme]);
 
   const handleRetry = useCallback(() => {
     haptic.medium();
@@ -475,6 +475,7 @@ export function useCreatorPublishWorkflow({ visible, onClose }: CreatorPublishSh
     setPublishState,
     setScheduleAttemptId,
     updateMetadataLive,
+    chromeTheme: resolvedTheme,
   });
 
   const { handleReloadFromServer, handleDuplicateAsNewDraft } = usePublishConflictHandlers({

@@ -8,6 +8,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import { useAppTheme } from '../../theme/ThemeContext';
+import { HitSlop } from '../../theme/designTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useFormattedPrice } from '../../hooks/useFormattedPrice';
 import { sanitizeDecimalInput } from '../../utils/currencyAuthoringFlows';
@@ -131,7 +132,7 @@ export function ConvertAmountStep({
                   Couldn't fetch quote.
                 </Text>
                 <Pressable
-                  hitSlop={8}
+                  hitSlop={HitSlop.around(16)}
                   onPress={onRetryQuote}
                   accessibilityRole="button"
                   accessibilityLabel="Retry quote fetch"

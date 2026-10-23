@@ -124,6 +124,26 @@ describe('BackendDataContext — cursor pagination', () => {
     expect(mockedFetchHomeFeed.mock.calls.length).toBe(callsBefore);
   });
 
+  it('issues one request when onEndReached fires twice before re-render', async () => {
+    // FlashList can call onEndReached back-to-back from the same closure;
+    // state alone has not flipped isLoadingMore yet, so the same cursor
+    // would be requested twice.
+    let release!: (v: ReturnType<typeof feedPage>) => void;
+    mockedFetchHomeFeed
+      .mockResolvedValueOnce(feedPage(['a'], 'cursor-2'))
+      .mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+
+    await mount();
+    const sameClosure = latest.loadMoreListings;
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    act(() => { first = sameClosure(); second = sameClosure(); });
+    await act(async () => { release(feedPage(['b'], null)); await Promise.all([first, second]); });
+
+    expect(mockedFetchHomeFeed.mock.calls.filter(([c]) => c === 'cursor-2')).toHaveLength(1);
+    expect(latest.listings.map((l) => l.id)).toEqual(['a', 'b']);
+  });
+
   it('resets isLoadingMore when the page fetch resolves to an error', async () => {
     mockedFetchHomeFeed
       .mockResolvedValueOnce(feedPage(['a'], 'cursor-2'))

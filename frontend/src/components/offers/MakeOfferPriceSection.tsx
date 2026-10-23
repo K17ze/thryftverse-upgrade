@@ -133,7 +133,6 @@ export function MakeOfferPriceSection({
           <Pressable
             style={styles.messageAction}
             onPress={onMessageSeller}
-            hitSlop={4}
             accessibilityRole="button"
             accessibilityLabel={t('offers:make.floor.a11yMessageSeller')}
             accessibilityHint={t('offers:make.a11y.opensChatSeller')}

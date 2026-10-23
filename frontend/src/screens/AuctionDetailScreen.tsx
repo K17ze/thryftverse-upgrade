@@ -276,7 +276,7 @@ export default function AuctionDetailScreen() {
     <Reanimated.View
       ref={a11yRef}
       testID="auction-detail-screen"
-      entering={reducedMotion ? FadeIn.duration(0) : FadeIn.duration(Motion.transitions.mediaLoad.duration)}
+      entering={reducedMotion ? FadeIn.duration(Motion.duration.instant) : FadeIn.duration(Motion.transitions.mediaLoad.duration)}
       style={[styles.container, { backgroundColor: colors.background }]}
     >
       <StatusBar style={isDark ? 'light' : 'dark'} />

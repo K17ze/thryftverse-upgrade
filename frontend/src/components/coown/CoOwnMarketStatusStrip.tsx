@@ -188,7 +188,7 @@ function PressableChip({
       accessibilityRole="button"
       accessibilityLabel={`Rights version ${label}. Tap to view.`}
       onPress={onPress}
-      hitSlop={{ top: HitSlop.around(10), bottom: HitSlop.around(10), left: 8, right: 8 }}
+      hitSlop={HitSlop.around(10)}
     >
       <Text style={[styles.chipText, { color: colors.textSecondary }]} numberOfLines={1}>
         {label}

@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Modal,
 } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import Reanimated, {
   SlideInDown,
@@ -163,13 +164,13 @@ function CommentLikeButton({
     if (!reducedMotion) {
       if (!liked) {
         scale.value = withSequence(
-          withTiming(1.25, { duration: 140, easing: Easing.out(Easing.quad) }),
-          withTiming(1, { duration: 120, easing: Easing.inOut(Easing.quad) }),
+          withTiming(1.25, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
+          withTiming(1, { duration: Motion.duration.fast, easing: Easing.inOut(Easing.quad) }),
         );
       } else {
         scale.value = withSequence(
-          withTiming(0.85, { duration: 80 }),
-          withTiming(1, { duration: 120, easing: Easing.out(Easing.quad) }),
+          withTiming(0.85, { duration: Motion.duration.touch }),
+          withTiming(1, { duration: Motion.duration.fast, easing: Easing.out(Easing.quad) }),
         );
       }
     }
@@ -967,7 +968,7 @@ export function LookCommentsSheet({
 
   return (
     <Reanimated.View
-      entering={SlideInDown.duration(280)}
+      entering={SlideInDown.duration(Motion.transitions.sheet.duration)}
       style={StyleSheet.absoluteFill}
     >
       <SafeAreaView style={styles.container} edges={['top']}>

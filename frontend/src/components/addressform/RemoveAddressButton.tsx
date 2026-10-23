@@ -14,7 +14,6 @@ export function RemoveAddressButton({ onPress }: { onPress: () => void }) {
     <Pressable
       style={styles.removeBtn}
       onPress={onPress}
-      hitSlop={{ top: 8, bottom: 8 }}
       accessibilityRole="button"
       accessibilityLabel="Remove delivery address"
     >

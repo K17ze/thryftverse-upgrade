@@ -110,6 +110,8 @@
       "removeBrand": "Remove brand {{value}}",
       "removeSize": "Remove size {{value}}",
       "removeCondition": "Remove the condition filter",
+      "openToOffers": "Open to offers",
+      "removeOffers": "Remove the offers filter",
       "clearAllA11y": "Clear all filters"
     }
   },
@@ -336,6 +338,7 @@
     },
     "clearAll": "Clear all",
     "clearAllA11y": "Clear all filters",
+    "openToOffers": "Open to offers",
     "applied": {
       "sort": "Sort: {{value}}",
       "removeSortA11y": "Remove the {{value}} sort",
@@ -1069,6 +1072,24 @@
     }
   },
   "profile": {
+    "shop": {
+      "searchPlaceholder": "Search this shop",
+      "searchHint": "Find items by title, brand, category or description",
+      "clearHint": "Show all items in this tab",
+      "sortHint": "Choose newest or price order",
+      "applySortHint": "Apply this order to the whole shop",
+      "clear": "Clear search",
+      "sort": "Sort items",
+      "sortA11y": "Sort items: {{sort}}",
+      "newest": "Newest",
+      "price_asc": "Price: low to high",
+      "price_desc": "Price: high to low",
+      "loading": "Loading shop items",
+      "retryMore": "Couldn’t load more. Retry",
+      "retryMoreHint": "Keep these items and try loading the next page again",
+      "noMatches": "No matching items",
+      "noMatchesFor": "No items match “{{query}}” in this part of the shop."
+    },
     "hero": {
       "ratedA11y": "Rated {{rating}}",
       "ratedWithCountA11y_one": "Rated {{rating}} from {{count}} review — view reviews",
@@ -1171,6 +1192,15 @@
     }
   },
   "listing": {
+    "sellerPolicies": {
+      "title": "Seller’s shop policies",
+      "checkoutReview": "Review costs and policies before checkout",
+      "shipping": "Shipping",
+      "returns": "Returns",
+      "additional": "Other shop information",
+      "show": "Show the seller’s published shop policies",
+      "hide": "Hide the seller’s shop policies"
+    },
     "manage": {
       "sellSimilar": "Sell similar",
       "endListing": "End listing"
@@ -2214,6 +2244,22 @@
     }
   },
   "commerce": {
+    "deliverySelector": {
+      "title": "Delivery options",
+      "close": "Close delivery options",
+      "choose": "Choose this delivery option",
+      "updatesTotal": "Your delivery choice updates the order total",
+      "updating": "Updating delivery…",
+      "empty": "No delivery options are available. Refresh to check again.",
+      "retry": "Retry delivery options",
+      "tracked": "Tracked",
+      "live": "Live quote",
+      "estimated": "Estimated"
+    },
+    "sellerPolicies": {
+      "quoteSource": "Shop policies saved with this quote",
+      "orderSource": "Shop policies saved with this order"
+    },
     "auction": {
       "create": {
         "emptyTitle": "No listings available",
@@ -5730,6 +5776,9 @@
       "submittedNote": "You can follow updates on the case details screen.",
       "sellerResponseTitle": "Next: seller response",
       "sellerResponseBody": "The seller has up to 3 days to respond.",
+      "existingReturnTitle": "A return is already open",
+      "existingReturnBody": "Your message was added to support. Track the open return on the order.",
+      "viewReturn": "View return",
       "outcomeNotReceived": "Next: We'll contact the seller to confirm dispatch.",
       "outcomeNotAsDescribed": "Next: We'll compare your photos against the listing.",
       "outcomeDamaged": "Next: We'll assess the damage and arrange a resolution.",

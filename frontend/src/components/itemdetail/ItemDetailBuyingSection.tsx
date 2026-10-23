@@ -1,3 +1,4 @@
+import { SellerPolicyDisclosure } from '../commerce/detail/SellerPolicyDisclosure';
 import React from 'react';
 import {
   CommerceDetailSection,
@@ -36,7 +37,7 @@ export interface ItemDetailBuyingSectionProps {
  * - `SustainabilityImpact` owns environmental impact (unchanged).
  *
  * Progressive disclosure — summaries visible, details expand on tap.
- * Sits after the seller.
+ * Sits before the seller's other-listings rail.
  */
 export function ItemDetailBuyingSection({
   purchaseSummary,
@@ -91,6 +92,7 @@ export function ItemDetailBuyingSection({
       <ShippingReturnsInfo
         commerce={commerce}
       />
+      <SellerPolicyDisclosure policies={commerce.sellerPolicies} />
       <SustainabilityImpact listingId={listingId} />
     </CommerceDetailSection>
   );

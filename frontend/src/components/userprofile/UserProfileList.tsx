@@ -3,6 +3,8 @@ import {
   View,
   StyleSheet,
   ActivityIndicator,
+  Pressable,
+  Text,
   Platform,
   RefreshControl,
   ScrollView,
@@ -10,6 +12,7 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { Space, DockConstants } from '../../theme/designTokens';
 import type { ListingApiItem } from '../../services/listingsApi';
 import type { LookApiItem } from '../../services/looksApi';
@@ -40,6 +43,7 @@ interface UserProfileListProps {
   scrollHandler: any;
   isRefreshing: boolean;
   isFetchingNextPage: boolean;
+  nextPageError?: boolean;
   onRefresh: () => void;
   onLoadMore: () => void;
   onContentSizeChange: () => void;
@@ -67,15 +71,22 @@ export function UserProfileList({
   scrollHandler,
   isRefreshing,
   isFetchingNextPage,
+  nextPageError,
   onRefresh,
   onLoadMore,
   onContentSizeChange,
 }: UserProfileListProps) {
   const { colors } = useAppTheme();
   const MUTED = colors.textMuted;
+  const { t } = useAppTranslation('profile');
 
   const listFooter = isFetchingNextPage ? (
     <View style={styles.loadMoreIndicator}><ActivityIndicator size="small" color={MUTED} /></View>
+  ) : nextPageError ? (
+    <Pressable onPress={onLoadMore} accessibilityRole="button" accessibilityLabel={t('shop.retryMore')} accessibilityHint={t('shop.retryMoreHint')}
+      style={({ pressed }) => [styles.loadMoreIndicator, { minHeight: 44, opacity: pressed ? 0.6 : 1 }]}>
+      <Text style={{ color: colors.textPrimary }}>{t('shop.retryMore')}</Text>
+    </Pressable>
   ) : <View style={{ height: DockConstants.singleActionHeight }} />;
 
   if (Platform.OS === 'web') {
@@ -84,6 +95,8 @@ export function UserProfileList({
         ref={(r: any) => { if (r && listRef.current !== r) listRef.current = r; }}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: 120 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
         onScroll={scrollHandler as any}
         scrollEventThrottle={16}
@@ -140,6 +153,8 @@ export function UserProfileList({
       numColumns={numColumns}
       {...(numColumns > 1 ? { columnWrapperStyle: { paddingHorizontal: gridPaddingH, gap: gridGap } } : {})}
       contentContainerStyle={{ paddingBottom: 120 }}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
       onScroll={scrollHandler}
       scrollEventThrottle={16}

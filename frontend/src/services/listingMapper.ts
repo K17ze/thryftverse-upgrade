@@ -78,6 +78,12 @@ export interface BackendListingRow {
   /** Server-computed floor in GBP (minOfferPct × current price). Emitted
    *  by the detail endpoint so clients never recompute the boundary. */
   offerFloorGbp?: number | null;
+  /** Seller offer opt-out (migration 378) — false = Make offer is closed.
+   *  Absent on pre-378 rows = platform default (accepting). */
+  acceptsOffers?: boolean | null;
+  /** Detail endpoints may project the capability under the domain name —
+   *  read tolerantly so either wire shape lands. */
+  openToOffers?: boolean | null;
 }
 
 /**
@@ -297,6 +303,12 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing {
       typeof row.offerFloorGbp === 'number' && Number.isFinite(row.offerFloorGbp)
         ? row.offerFloorGbp
         : null,
+    acceptsOffers:
+      typeof row.acceptsOffers === 'boolean'
+        ? row.acceptsOffers
+        : typeof row.openToOffers === 'boolean'
+          ? row.openToOffers
+          : null,
   };
 }
 

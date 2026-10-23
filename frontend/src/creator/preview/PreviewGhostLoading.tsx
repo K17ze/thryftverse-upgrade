@@ -49,10 +49,11 @@ function GhostCanvasBackground({
   height: number;
 }) {
   if (background.type === 'color') {
+    const backgroundColor = background.value;
     return (
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: background.value }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor }]}
       />
     );
   }

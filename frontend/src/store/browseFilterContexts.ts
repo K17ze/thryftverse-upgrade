@@ -8,6 +8,7 @@ export const DEFAULT_BROWSE_FILTERS: BrowseFilterState = {
   condition: 'Any',
   priceMin: null,
   priceMax: null,
+  openToOffers: false,
 };
 
 export interface BrowseFilterContextState {

@@ -10,7 +10,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Typography, Radius, Space, EditorMaterial, Stroke} from '../../theme/designTokens';
+import { Typography, Radius, Space, EditorMaterial, Stroke, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme } from '../../theme/ThemeContext';
@@ -360,7 +360,7 @@ export function CreatorEntryScreen({
           <Text style={styles.draftsSheetTitle}>Drafts</Text>
           <Pressable
             style={styles.draftsCloseBtn}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={HitSlop.around(Control.hit)}
             onPress={() => setShowDrafts(false)}
             accessibilityLabel="Close drafts"
             accessibilityHint="Closes the drafts view"

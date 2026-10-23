@@ -709,7 +709,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
                   <View key={tag} style={[styles.tagChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <Text style={[styles.tagText, { color: colors.brand }]}>{tag}</Text>
                     <Pressable
-                      hitSlop={{ top: HitSlop.around(IconSize.xs), bottom: HitSlop.around(IconSize.xs), left: 8, right: 8 }}
+                      hitSlop={HitSlop.around(IconSize.xs)}
                       onPress={() => handleRemoveTag(tag)}
                       style={({ pressed }) => pressed && { opacity: 0.5 }}
                       accessibilityRole="button"
@@ -732,7 +732,7 @@ export default function AIPoweredListingScreen({ navigation }: Props) {
                   />
                   {tagInput.trim().length > 0 && (
                     <Pressable
-                      hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+                      hitSlop={HitSlop.around(IconSize.sm)}
                       onPress={handleAddTag}
                       style={({ pressed }) => pressed && { opacity: 0.5 }}
                       accessibilityRole="button"
@@ -889,7 +889,7 @@ function SuggestionRow({ suggestion, onAccept, onDismiss, colors, styles, compac
           </Text>
         </Pressable>
         <Pressable
-          hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+          hitSlop={HitSlop.around(IconSize.sm)}
           onPress={onDismiss}
           style={({ pressed }) => pressed && { opacity: 0.5 }}
           accessibilityRole="button"
@@ -1131,7 +1131,7 @@ function ErrorBanner({ message, onRetry, onDismiss, colors, styles }: ErrorBanne
           {message}
         </Text>
         <Pressable
-          hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+          hitSlop={HitSlop.around(IconSize.sm)}
           onPress={onDismiss}
           style={({ pressed }) => pressed && { opacity: 0.5 }}
           accessibilityRole="button"

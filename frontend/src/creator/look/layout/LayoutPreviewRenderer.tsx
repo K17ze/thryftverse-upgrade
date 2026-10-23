@@ -5,6 +5,7 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Radius, Stroke } from '../../../theme/designTokens';
+import { Motion } from '../../../theme/motionTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { LayoutPreview } from './layoutTypes';
 
@@ -78,7 +79,7 @@ export function LayoutPreviewRenderer({
               contentFit="cover"
               contentPosition={contentPosition}
               recyclingKey={uri}
-              transition={0}
+              transition={Motion.duration.instant}
             />
           </View>
         );

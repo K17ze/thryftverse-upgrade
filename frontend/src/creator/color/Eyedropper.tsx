@@ -69,7 +69,7 @@ import {
   ActivityIndicator,
   ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Space, Radius, Typography, Stroke, Control } from '../../theme/designTokens';
+import { Space, Radius, Typography, Stroke, Control, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { IconGrammar } from '../../theme/designTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
@@ -155,7 +155,7 @@ export function Eyedropper({
         <Text style={styles.panelTitle}>Pick from media</Text>
         <Pressable
           onPress={handleCancel}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={HitSlop.around(IconGrammar.metadata)}
           accessibilityLabel="Close eyedropper"
           accessibilityHint="Closes without picking a color"
           accessibilityRole="button"
@@ -186,7 +186,7 @@ export function Eyedropper({
               accessibilityLabel={`Pick color ${toHexString(entry.color).toUpperCase()}`}
               accessibilityHint="Picks this color"
               accessibilityRole="button"
-              hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+              hitSlop={HitSlop.around(36)}
             />
           ))}
           {palette.length === 0 && (

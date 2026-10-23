@@ -58,6 +58,7 @@ export interface CreatorContextValue {
   removeLayer: (id: string) => void;
   duplicateLayer: (id: string) => void;
   reorderLayer: (id: string, direction: 'front' | 'forward' | 'backward' | 'back') => void;
+  moveLayerInStack: UseLayerOps['moveLayerInStack'];
   toggleLayerLock: (id: string) => void;
   toggleLayerVisibility: (id: string) => void;
 
@@ -376,6 +377,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
     removeLayer,
     duplicateLayer,
     reorderLayer,
+    moveLayerInStack,
     toggleLayerLock,
     toggleLayerVisibility,
     alignLayerToCenter,
@@ -515,6 +517,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       removeLayer,
       duplicateLayer,
       reorderLayer,
+      moveLayerInStack,
       toggleLayerLock,
       toggleLayerVisibility,
       updateMetadata,
@@ -592,6 +595,7 @@ export function CreatorProvider({ children, initialType, draftId, templateId, so
       removeLayer,
       duplicateLayer,
       reorderLayer,
+      moveLayerInStack,
       toggleLayerLock,
       toggleLayerVisibility,
       updateMetadata,

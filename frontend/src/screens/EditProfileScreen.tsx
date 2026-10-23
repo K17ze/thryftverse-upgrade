@@ -275,6 +275,10 @@ export default function EditProfileScreen() {
             additional: additionalPolicy.trim() || null,
           },
         });
+        // Published shop text is also projected by GET /listings/:id.
+        // Invalidate the detail prefix so mounted PDPs refetch and inactive
+        // ones cannot keep the previous policies for their five-minute TTL.
+        await queryClient.invalidateQueries({ queryKey: ['listing', 'detail'] });
         initialShopRef.current = {
           announcement,
           shipping: shippingPolicy,

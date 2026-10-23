@@ -459,6 +459,17 @@ describe('PinterestMasonryGrid — reduced motion (finding 20)', () => {
 // Saved state — a save toggle reaches the visible tile without a recycle
 // ============================================================================
 describe('PinterestMasonryGrid — saved state freshness', () => {
+  it('forwards the inspected photo from a listing tile to its navigation owner', async () => {
+    const onItemPress = vi.fn();
+    const listing = { id: 'photo-listing', title: 'Coat', images: ['cover.jpg', 'detail.jpg'], price: 40 };
+    const unit = { id: 'listing:photo-listing', type: 'listing', span: 1, listing } as unknown as DiscoveryFeedUnit;
+    const renderer = await renderGrid([unit], { onItemPress });
+    const tile = renderer.root.findAll(n => n.type === ('ProductDiscoveryTile' as unknown))[0];
+    await act(async () => tile.props.onPress('detail.jpg'));
+    expect(onItemPress).toHaveBeenCalledWith(listing, 'detail.jpg');
+    await act(async () => renderer.unmount());
+  });
+
   it('re-renders visible listing tiles when the saved set changes', async () => {
     const { useStore } = await import('../store/useStore');
     const previous = useStore.getState().savedProducts;

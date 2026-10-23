@@ -12,10 +12,12 @@ import { useAppTheme } from '../theme/ThemeContext';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { Space, Radius, FontFamily, DockConstants, Stroke, Control, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { Motion } from '../theme/motionTokens';
 import { RadiusRoleValue } from '../theme/surfaceRadiusRules';
 import { BottomSheetPicker } from '../components/BottomSheetPicker';
 import { AppIcon } from '../components/common/AppIcon';
 import { AppIconButton } from '../components/common/AppIconButton';
+import { AppSwitch } from '../components/primitives';
 import { IconSize } from '../theme/iconTokens';
 import { useIsGuest } from '../store/useStore';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -115,14 +117,14 @@ export default function SellScreen() {
   }, [pickerTaxonomy.condition, tListing]);
 
   const {
-    title, desc, price, originalPrice, minOfferPct, tags, tagInput, category, subcategory, brand, size, condition,
+    title, desc, price, originalPrice, minOfferPct, acceptsOffers, tags, tagInput, category, subcategory, brand, size, condition,
     shippingMethod, shippingPayer, shippingSheetOpen, listingMode,
     shareCountInput, sharePriceInput, offeringWindowHours, authPhotos,
     startingBid, reservePrice, auctionDurationHours,
   } = values;
 
   const {
-    setTitle, setDesc, setOriginalPrice, setMinOfferPct, setTagInput,
+    setTitle, setDesc, setOriginalPrice, setMinOfferPct, setAcceptsOffers, setTagInput,
     setShippingMethod, setShippingPayer, setShippingSheetOpen,
     setSharePriceInput, setOfferingWindowHours,
     setAuthPhotos, setStartingBid, setReservePrice, setAuctionDurationHours,
@@ -249,8 +251,8 @@ export default function SellScreen() {
           <View style={styles.navDraftStatus}>
             {draftSavedVisible ? (
               <Reanimated.View
-                entering={reducedMotion ? undefined : FadeIn.duration(200)}
-                exiting={reducedMotion ? undefined : FadeOut.duration(200)}
+                entering={reducedMotion ? undefined : FadeIn.duration(Motion.duration.railSwap)}
+                exiting={reducedMotion ? undefined : FadeOut.duration(Motion.duration.railSwap)}
                 style={styles.navDraftSavedRow}
               >
                 <AppIcon name="verified" focused size={IconSize.micro} color="successText" opticalCenter accessible={false} />
@@ -1014,12 +1016,33 @@ export default function SellScreen() {
                     )}
                     <View style={[styles.hairline, themed.hairline]} />
 
+                    {/* ── Accept offers ──
+                        Seller opt-out for the Make-offer path (migration
+                        378). Off closes offer creation server-side
+                        (OFFERS_DISABLED) and hides the CTA on the PDP;
+                        the floor below only makes sense while offers are
+                        on, so the row dims with the toggle. */}
+                    <AppSwitch
+                      value={acceptsOffers}
+                      onValueChange={setAcceptsOffers}
+                      label={t('listing.create.acceptsOffersLabel')}
+                      testID="sell-accepts-offers"
+                    />
+                    <Text style={[styles.fieldHelper, themed.fieldHelper]}>
+                      {acceptsOffers
+                        ? t('listing.create.acceptsOffersHelperOn')
+                        : t('listing.create.acceptsOffersHelperOff')}
+                    </Text>
+
                     {/* ── Minimum offer floor ──
                         Seller-declared % of list price below which offers are
                         rejected server-side (OFFER_BELOW_FLOOR). Optional —
                         empty means "no floor". The £ value shown is derived
-                        from the same price the payload sends. */}
-                    <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.minOfferLabel')}</Text>
+                        from the same price the payload sends. Only editable
+                        while offers are open — a floor on an unofferable
+                        listing is dead state. */}
+                    <View style={!acceptsOffers ? styles.fieldMuted : undefined}>
+                      <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.minOfferLabel')}</Text>
                     <View style={styles.priceInputRow}>
                       <TextInput
                         style={[styles.priceInput, themed.priceInput]}
@@ -1028,6 +1051,7 @@ export default function SellScreen() {
                         keyboardType="number-pad"
                         value={minOfferPct}
                         onChangeText={(v) => { setMinOfferPct(v.replace(/[^0-9]/g, '')); setErrors((p) => ({ ...p, minOfferPct: '' })); }}
+                        editable={acceptsOffers}
                         maxLength={3}
                         accessibilityLabel={t('listing.create.minOfferLabel')}
                       />
@@ -1048,6 +1072,7 @@ export default function SellScreen() {
                       return null;
                     })()}
                     {errors.minOfferPct ? <Text style={[styles.fieldError, themed.fieldError]}>{errors.minOfferPct}</Text> : null}
+                    </View>
                     <View style={[styles.hairline, themed.hairline]} />
                   </View>
                 )}
@@ -1412,6 +1437,10 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.regular,
     letterSpacing: TypographyV2.body.letterSpacing },
   pickerPlaceholder: {},
+  /* Whole-field mute for a disabled input block (offer floor while offers
+     are off) — dims label, input and helper as one unit. */
+  fieldMuted: {
+    opacity: 0.45 },
 
   /* -- price input -- */
   /* The price field is the financial center of the listing — larger

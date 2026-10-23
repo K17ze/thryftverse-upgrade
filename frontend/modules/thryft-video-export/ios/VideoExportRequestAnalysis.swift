@@ -90,6 +90,7 @@ enum VideoExportRequestAnalysis {
         if text.text.isEmpty {
           throw VideoExportFailure.invalidInput("text overlay '\(text.id)' has empty text.")
         }
+        try validateOverlayWindow(id: text.id, startMs: text.startMs, endMs: text.endMs)
       case .second(let sticker):
         if (sticker.stickerImageUri ?? "").isEmpty && (sticker.stickerSvg ?? "").isEmpty {
           throw VideoExportFailure.invalidInput(
@@ -100,6 +101,7 @@ enum VideoExportRequestAnalysis {
             "sticker overlay '\(sticker.id)' carries SVG markup only — the JS adapter must rasterise " +
             "it via Skia and pass stickerImageUri. Native export does not ship an SVG rasteriser.")
         }
+        try validateOverlayWindow(id: sticker.id, startMs: sticker.startMs, endMs: sticker.endMs)
       }
     }
 
@@ -116,6 +118,23 @@ enum VideoExportRequestAnalysis {
       trimStartMs: analysed.trimStartMs,
       trimEndMs: analysed.trimEndMs
     )
+  }
+
+  /// Visible window bounds must be sane before the compositor trusts them:
+  /// finite, non-negative, and non-empty when both ends are present.
+  private static func validateOverlayWindow(id: String, startMs: Double?, endMs: Double?) throws {
+    if let start = startMs, (!start.isFinite || start < 0) {
+      throw VideoExportFailure.invalidInput(
+        "overlay '\(id)' startMs (\(start)) must be finite and >= 0.")
+    }
+    if let end = endMs, (!end.isFinite || end < 0) {
+      throw VideoExportFailure.invalidInput(
+        "overlay '\(id)' endMs (\(end)) must be finite and >= 0.")
+    }
+    if let start = startMs, let end = endMs, end <= start {
+      throw VideoExportFailure.invalidInput(
+        "overlay '\(id)' endMs (\(end)) must be greater than startMs (\(start)).")
+    }
   }
 
   private static func resolvePath(_ request: AnalysedVideoExportRequest) -> VideoExportPath {

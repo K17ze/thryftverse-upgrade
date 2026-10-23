@@ -98,7 +98,7 @@ export default function ItemDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const { isSyncing, lastError, refreshListings } = useBackendData();
 
-  const { itemId, sectionKey, position, reasonCode, personalised } = route.params || {};
+  const { itemId, initialMediaUri, sectionKey, position, reasonCode, personalised } = route.params || {};
 
   // ── Product-query domain (listing, seller, recommendations, comparables,
   // price history, Q&A, analytics session) ──
@@ -181,7 +181,7 @@ export default function ItemDetailScreen() {
   const savedProduct = useProductSave(itemId ?? '', () => overlay.open.collection());
 
   // ── Media stage (active image index + full-screen viewer) ──
-  const media = useItemDetailMedia({ listing: item });
+  const media = useItemDetailMedia({ listing: item, listingId: itemId, initialMediaUri });
   const fullscreenVisible = media.isViewerVisible;
 
   const { formatFromFiat, fxRates, displayMode } = useFormattedPrice();
@@ -510,13 +510,20 @@ export default function ItemDetailScreen() {
           onOpenViewer={media.openViewer}
         />
 
-        {/* ── Zone E — Seller row (compact, links to profile) ──
-            Seller identity sits in the second viewport (after description,
-            before shipping). The buyer sees media, identity, trust facts,
-            description, then the seller — before shipping and similar
-            items. This is the evidence role: source credibility immediately
-            after the item evidence.
-            The seller section closes with a "More from this seller" rail. */}
+        {/* Purchase decisions precede the seller's other listings.
+            Costs and policies remain accessible before discovery rails. */}
+        <ItemDetailBuyingSection
+          purchaseSummary={purchaseSummary}
+          commerce={commerce}
+          listingId={item.id}
+          onShowPurchaseDetails={() => {
+            haptic.light();
+            overlay.open.purchaseDetails();
+          }}
+        />
+
+        {/* Seller identity and its working follow/message/shop actions,
+            followed by the seller's other listings. */}
         <ItemDetailSellerSection
           item={item}
           seller={seller}
@@ -540,20 +547,6 @@ export default function ItemDetailScreen() {
           onViewShop={handleViewSeller}
           onPressRailItem={(railItem, index) =>
             handlePressRecommendation(railItem, 'more_from_seller', index)}
-        />
-
-        {/* ── Zone F — Shipping & returns (collapsed by default) ──
-            Full commerce details: costs, delivery, protection, returns,
-            authenticity. Progressive disclosure — summary visible, details
-            expand on tap. Sits after the seller. */}
-        <ItemDetailBuyingSection
-          purchaseSummary={purchaseSummary}
-          commerce={commerce}
-          listingId={item.id}
-          onShowPurchaseDetails={() => {
-            haptic.light();
-            overlay.open.purchaseDetails();
-          }}
         />
 
         {/* ── Price history & market ──

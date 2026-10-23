@@ -79,20 +79,20 @@ function TypingDots({ color, size = 5 }: { color: string; size?: number }) {
 
   React.useEffect(() => {
     if (!isEnabled) return;
-    const config = { duration: 600 };
+    const config = { duration: Motion.duration.crawl };
     dot1.value = withRepeat(
-      withSequence(withTiming(1, { duration: 200 }), withTiming(0.3, config)),
+      withSequence(withTiming(1, { duration: Motion.duration.normal }), withTiming(0.3, config)),
       -1, false,
     );
     const t2 = setTimeout(() => {
       dot2.value = withRepeat(
-        withSequence(withTiming(1, { duration: 200 }), withTiming(0.3, config)),
+        withSequence(withTiming(1, { duration: Motion.duration.normal }), withTiming(0.3, config)),
         -1, false,
       );
     }, 200);
     const t3 = setTimeout(() => {
       dot3.value = withRepeat(
-        withSequence(withTiming(1, { duration: 200 }), withTiming(0.3, config)),
+        withSequence(withTiming(1, { duration: Motion.duration.normal }), withTiming(0.3, config)),
         -1, false,
       );
     }, 400);

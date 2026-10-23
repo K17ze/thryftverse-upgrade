@@ -1,6 +1,7 @@
 import React from 'react';
 import { Image as ExpoImage } from 'expo-image';
 import type { CreatorLayer } from '../../core/projectStore/composition';
+import { Motion } from '../../../theme/motionTokens';
 
 // ── GIF layer content ──────────────────────────────────────────────
 // Renders animated GIF using expo-image (supports animated GIF playback).
@@ -13,7 +14,7 @@ export function GifLayerContent({ layer }: { layer: Extract<CreatorLayer, { type
       contentFit="contain"
       cachePolicy="memory-disk"
       recyclingKey={payload.gifUrl}
-      transition={300}
+      transition={Motion.transitions.mediaLoad.duration}
       enforceEarlyResizing
       accessible
       accessibilityLabel={payload.altText || 'GIF sticker'}

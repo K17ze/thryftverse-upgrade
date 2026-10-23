@@ -33,6 +33,7 @@ import {
   Stroke,
   Control } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
+import { Motion } from '../theme/motionTokens';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { ImportedFieldDiff } from '../components/catalogImport/ImportedFieldDiff';
 import { ImportIssueNavigator } from '../components/catalogImport/ImportIssueNavigator';
@@ -400,7 +401,7 @@ export default function CatalogImportItemScreen() {
                 source={{ uri: media.previewUrl as string }}
                 style={styles.thumb}
                 contentFit="cover"
-                transition={120}
+                transition={Motion.duration.fast}
                 recyclingKey={media.id}
                 cachePolicy="memory-disk"
               />

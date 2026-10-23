@@ -210,15 +210,15 @@ export function CreatorCropSheet({
         stageOpacitySV.value = 1;
         stageScaleSV.value = 1;
       } else {
-        stageOpacitySV.value = withTiming(1, { duration: 220, easing: Motion.easing.entrance });
-        stageScaleSV.value = withTiming(1, { duration: 220, easing: Motion.easing.entrance });
+        stageOpacitySV.value = withTiming(1, { duration: Motion.transitions.listItem.duration, easing: Motion.easing.entrance });
+        stageScaleSV.value = withTiming(1, { duration: Motion.transitions.listItem.duration, easing: Motion.easing.entrance });
       }
     } else if (mountedRef.current) {
       if (reduceMotion) {
         stageOpacitySV.value = 0;
       } else {
-        stageOpacitySV.value = withTiming(0, { duration: 180 });
-        stageScaleSV.value = withTiming(0.98, { duration: 180 });
+        stageOpacitySV.value = withTiming(0, { duration: Motion.duration.normal });
+        stageScaleSV.value = withTiming(0.98, { duration: Motion.duration.normal });
       }
     }
   }, [visible, reduceMotion, stageOpacitySV, stageScaleSV]);

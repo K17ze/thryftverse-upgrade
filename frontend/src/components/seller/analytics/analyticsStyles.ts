@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import type { ThemeColors } from '../../../theme/ThemeContext';
-import { Space, Radius, Control, Elevation, FontFamily } from '../../../theme/designTokens';
+import { Space, Radius, Control, Elevation, FontFamily, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 
 export function createAnalyticsStyles(colors: ThemeColors) {
@@ -728,9 +728,9 @@ export function createAnalyticsStyles(colors: ThemeColors) {
     spectrumPinPoint: {
       width: 0,
       height: 0,
-      borderLeftWidth: 4,
-      borderRightWidth: 4,
-      borderTopWidth: 4,
+      borderLeftWidth: Stroke.emphasis,
+      borderRightWidth: Stroke.emphasis,
+      borderTopWidth: Stroke.emphasis,
       borderLeftColor: 'transparent',
       borderRightColor: 'transparent',
     },

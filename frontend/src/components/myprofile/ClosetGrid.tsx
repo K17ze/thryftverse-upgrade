@@ -13,6 +13,7 @@ import { FlashList } from '@shopify/flash-list';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, FontFamily, Control } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2, MAX_FONT_SCALE } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
@@ -53,7 +54,7 @@ export function ClosetGrid({
   return (
     <Reanimated.View
       key="listings"
-      entering={reducedMotion ? undefined : FadeIn.duration(200)}
+      entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.tabSwitch.duration)}
       style={{ backgroundColor: colors.background, paddingBottom: 100, paddingTop: Space.md }}
     >
       {/* ── Reorder surface — dedicated virtualized modal (FRESH-07) ──

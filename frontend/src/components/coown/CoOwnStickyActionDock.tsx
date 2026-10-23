@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Space, Elevation } from '../../theme/designTokens';
@@ -42,7 +43,7 @@ export function CoOwnStickyActionDock({
 
   if (animated && !reducedMotion) {
     return (
-      <Reanimated.View entering={FadeIn.duration(200)} style={styles.wrapper}>
+      <Reanimated.View entering={FadeIn.duration(Motion.duration.normal)} style={styles.wrapper}>
         {content}
       </Reanimated.View>
     );

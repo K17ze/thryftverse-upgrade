@@ -57,7 +57,8 @@ export function SolidSection({
         contentContainerStyle={styles.swatchRow}
       >
         {swatches.map((sw) => {
-          const isActive = activeSolidValue === sw.value;
+          const swatchColor = sw.value;
+          const isActive = activeSolidValue === swatchColor;
           return (
             <Pressable
               key={sw.id}
@@ -73,7 +74,7 @@ export function SolidSection({
                   isActive && styles.swatchActive,
                 ]}
               >
-                <View style={[styles.swatchFill, { backgroundColor: sw.value }]} />
+                <View style={[styles.swatchFill, { backgroundColor: swatchColor }]} />
               </View>
             </Pressable>
           );

@@ -52,6 +52,7 @@ export function AccessibilitySheets({
         layers={(page?.layers ?? []).map((l) => ({
           id: l.id,
           label: layerTypeLabel(l.type),
+          locked: l.locked,
           zIndex: l.zIndex,
         })) as ZOrderLayer[]}
         selectedLayerId={selectedLayerId}

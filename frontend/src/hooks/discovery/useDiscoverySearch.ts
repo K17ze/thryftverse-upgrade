@@ -80,6 +80,7 @@ export function useDiscoverySearch(initialQuery?: string) {
     condition: browseFilters.condition !== 'Any' ? browseFilters.condition : undefined,
     priceMin: browseFilters.priceMin ?? undefined,
     priceMax: browseFilters.priceMax ?? undefined,
+    acceptsOffers: browseFilters.openToOffers || undefined,
     sort: SEARCH_SORT_MAP[browseFilters.sort] ?? 'relevance',
   }), [browseFilters]);
 
@@ -89,7 +90,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     browseFilters.brands.length +
     browseFilters.sizes.length +
     (browseFilters.condition !== 'Any' ? 1 : 0) +
-    (browseFilters.priceMin != null || browseFilters.priceMax != null ? 1 : 0);
+    (browseFilters.priceMin != null || browseFilters.priceMax != null ? 1 : 0) +
+    (browseFilters.openToOffers ? 1 : 0);
 
   const clearSearchFilters = useCallback(() => {
     updateBrowseFilters({
@@ -99,6 +101,7 @@ export function useDiscoverySearch(initialQuery?: string) {
       condition: 'Any',
       priceMin: null,
       priceMax: null,
+      openToOffers: false,
     });
   }, [updateBrowseFilters]);
 
@@ -112,13 +115,14 @@ export function useDiscoverySearch(initialQuery?: string) {
       condition: browseFilters.condition,
       priceMin: browseFilters.priceMin,
       priceMax: browseFilters.priceMax,
+      openToOffers: browseFilters.openToOffers,
     }),
     [browseFilters],
   );
 
   /** Removes exactly one applied dimension — the chip contract. */
   const removeSearchFilter = useCallback(
-    (kind: 'brand' | 'size' | 'condition' | 'price', value?: string) => {
+    (kind: 'brand' | 'size' | 'condition' | 'price' | 'offers', value?: string) => {
       const update: Partial<BrowseFilterState> = {};
       if (kind === 'brand' && value != null) {
         update.brands = browseFilters.brands.filter((b) => b !== value);
@@ -129,6 +133,8 @@ export function useDiscoverySearch(initialQuery?: string) {
       } else if (kind === 'price') {
         update.priceMin = null;
         update.priceMax = null;
+      } else if (kind === 'offers') {
+        update.openToOffers = false;
       } else {
         return;
       }
@@ -163,6 +169,11 @@ export function useDiscoverySearch(initialQuery?: string) {
   // moved on, so a slow page-2 response from query A can never append into
   // query B's results or clobber its paging state.
   const searchEpochRef = useRef(0);
+  // Epoch whose next page is currently in flight (-1 = none). Synchronous,
+  // so back-to-back onEndReached calls from one render cannot double-fetch
+  // the same page; keyed by epoch so a new query is never blocked by a
+  // stale page request that is still pending.
+  const pageInFlightEpochRef = useRef(-1);
 
   // ── Search debounce ──
   useEffect(() => {
@@ -289,6 +300,8 @@ export function useDiscoverySearch(initialQuery?: string) {
     }
     const nextPage = searchPage + 1;
     const epoch = searchEpochRef.current;
+    if (pageInFlightEpochRef.current === epoch) return;
+    pageInFlightEpochRef.current = epoch;
     setIsSearchingMore(true);
     setSearchPageError(null);
     searchListingsFromApi(normalizedQuery, { ...searchFilters, page: nextPage })
@@ -341,6 +354,7 @@ export function useDiscoverySearch(initialQuery?: string) {
         setSearchPageError(t('errors.loadMoreFailed'));
       })
       .finally(() => {
+        if (pageInFlightEpochRef.current === epoch) pageInFlightEpochRef.current = -1;
         if (epoch === searchEpochRef.current) setIsSearchingMore(false);
       });
   }, [

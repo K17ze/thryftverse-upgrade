@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Space, Radius, Stroke, AvatarSize, ThumbSize } from '../../theme/designTokens';
+import { Space, Radius, Stroke, AvatarSize, ThumbSize, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { AppIcon } from '../common/AppIcon';
 import { IconSize } from '../../theme/iconTokens';
@@ -285,7 +285,7 @@ export const ProfileReviewRow = React.memo(function ProfileReviewRow({
           disabled={!canOpenListing}
           accessibilityRole={canOpenListing ? 'button' : undefined}
           accessibilityLabel={canOpenListing ? `Open listing ${item.listing!.title}` : undefined}
-          hitSlop={{ top: 6, bottom: 6, left: 0, right: 0 }}
+          hitSlop={HitSlop.around(18)}
         >
           <Ionicons name="bag-handle-outline" size={13} color={colors.textMuted} />
           <Text style={styles.reviewListingTitle} numberOfLines={1}>{item.listing.title}</Text>

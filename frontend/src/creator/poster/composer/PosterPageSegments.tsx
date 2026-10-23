@@ -86,7 +86,7 @@ export function PosterPageSegments({
             accessibilityHint={t('composer.frameHint')}
             accessibilityRole="button"
             accessibilityState={{ selected: i === activePageIndex }}
-            hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
+            hitSlop={{ top: 17, bottom: 17, left: 4, right: 4 }}
           >
             <View style={styles.pageSegmentTrack}>
               <View

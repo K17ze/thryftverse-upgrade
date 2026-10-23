@@ -52,6 +52,92 @@ export function resolvePayoutStatusConfig(status: PayoutStatus): PayoutStatusCon
   return PAYOUT_STATUS_CONFIG[status] ?? PAYOUT_STATUS_CONFIG.requested;
 }
 
+// ── Withdrawal timeline ───────────────────────────────────────────────
+//
+// One payout request expands into ordered steps. Completed steps carry the
+// server timestamp that evidences them; the open step has no time at all —
+// no carrier ETA is promised because no provider returns one to us.
+
+export type PayoutTimelineStepKey = 'requested' | 'sent' | 'arrived' | 'failed' | 'cancelled';
+
+export interface PayoutTimelineStep {
+  key: PayoutTimelineStepKey;
+  label: string;
+  /** ISO time of the evidence for a completed step; null while pending. */
+  at: string | null;
+  state: 'complete' | 'current' | 'upcoming' | 'terminal_failure';
+  detail?: string;
+}
+
+function readTransferCreatedAt(metadata: Record<string, unknown> | null | undefined): string | null {
+  const execution = metadata?.providerExecution;
+  if (!execution || typeof execution !== 'object') return null;
+  const at = (execution as Record<string, unknown>).transferCreatedAt
+    ?? (execution as Record<string, unknown>).confirmedAt;
+  return typeof at === 'string' && !Number.isNaN(Date.parse(at)) ? at : null;
+}
+
+export function buildPayoutTimeline(item: PayoutRequestPayload): PayoutTimelineStep[] {
+  const requested: PayoutTimelineStep = {
+    key: 'requested',
+    label: t('withdraw.timeline.requested'),
+    at: item.createdAt,
+    state: 'complete',
+  };
+  const sentAt = readTransferCreatedAt(item.metadata);
+
+  switch (item.status) {
+    case 'requested':
+      return [
+        requested,
+        { key: 'sent', label: t('withdraw.timeline.sent'), at: null, state: 'current' },
+        { key: 'arrived', label: t('withdraw.timeline.arrived'), at: null, state: 'upcoming' },
+      ];
+    case 'processing':
+      return [
+        requested,
+        // updatedAt is when the row entered processing when no provider time exists.
+        { key: 'sent', label: t('withdraw.timeline.sent'), at: sentAt ?? item.updatedAt, state: 'complete' },
+        { key: 'arrived', label: t('withdraw.timeline.arrived'), at: null, state: 'current' },
+      ];
+    case 'paid':
+      return [
+        requested,
+        // Manual confirmations can jump straight to paid: only show a sent
+        // time when the provider recorded one, never borrow the paid time.
+        { key: 'sent', label: t('withdraw.timeline.sent'), at: sentAt, state: 'complete' },
+        { key: 'arrived', label: t('withdraw.timeline.arrived'), at: item.updatedAt, state: 'complete' },
+      ];
+    case 'failed':
+      return [
+        requested,
+        ...(sentAt
+          ? [{ key: 'sent' as const, label: t('withdraw.timeline.sent'), at: sentAt, state: 'complete' as const }]
+          : []),
+        {
+          key: 'failed',
+          label: t('withdraw.timeline.failed'),
+          at: item.updatedAt,
+          state: 'terminal_failure',
+          detail: t('withdraw.timeline.fundsReturned'),
+        },
+      ];
+    case 'cancelled':
+      return [
+        requested,
+        {
+          key: 'cancelled',
+          label: t('withdraw.timeline.cancelled'),
+          at: item.updatedAt,
+          state: 'terminal_failure',
+          detail: t('withdraw.timeline.fundsReturned'),
+        },
+      ];
+    default:
+      return [requested];
+  }
+}
+
 export type WithdrawalsLoadState = 'idle' | 'loading' | 'loaded' | 'error';
 
 export interface WithdrawBankCopy {

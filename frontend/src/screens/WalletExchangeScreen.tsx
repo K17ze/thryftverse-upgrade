@@ -22,6 +22,7 @@ import {
 
 import { useAppTheme } from '../theme/ThemeContext';
 import {
+  HitSlop,
   IconGrammar,
   LetterSpacing,
   Radius,
@@ -702,7 +703,7 @@ export default function WalletExchangeScreen() {
                         {t('quoteFailed')}
                       </Text>
                       <Pressable
-                        hitSlop={8}
+                        hitSlop={HitSlop.around(16)}
                         onPress={handleRetryQuote}
                         accessibilityRole="button"
                         accessibilityLabel={t('a11y.retryQuote')}
@@ -753,7 +754,7 @@ export default function WalletExchangeScreen() {
                 {t('quoteFailed')}
               </Text>
               <Pressable
-                hitSlop={8}
+                hitSlop={HitSlop.around(16)}
                 onPress={handleRetryQuote}
                 accessibilityRole="button"
                 accessibilityLabel={t('a11y.retryQuote')}
@@ -1029,7 +1030,7 @@ function FxRateTimestamp({
       )}
       {isExpired && (
         <Pressable
-          hitSlop={8}
+          hitSlop={HitSlop.around(16)}
           onPress={onRefresh}
           accessibilityRole="button"
           accessibilityLabel={t('a11y.refreshRate')}

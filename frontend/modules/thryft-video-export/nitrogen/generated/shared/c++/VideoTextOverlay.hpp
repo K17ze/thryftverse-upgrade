@@ -58,10 +58,12 @@ namespace margelo::nitro::videoexport {
     std::string textColor     SWIFT_PRIVATE;
     std::optional<std::string> backgroundColor     SWIFT_PRIVATE;
     std::optional<VideoTextAlignment> alignment     SWIFT_PRIVATE;
+    std::optional<double> startMs     SWIFT_PRIVATE;
+    std::optional<double> endMs     SWIFT_PRIVATE;
 
   public:
     VideoTextOverlay() = default;
-    explicit VideoTextOverlay(std::string id, VideoOverlayKind kind, double x, double y, double width, double height, double rotationDeg, double opacity, std::string text, double fontSize, std::string textColor, std::optional<std::string> backgroundColor, std::optional<VideoTextAlignment> alignment): id(id), kind(kind), x(x), y(y), width(width), height(height), rotationDeg(rotationDeg), opacity(opacity), text(text), fontSize(fontSize), textColor(textColor), backgroundColor(backgroundColor), alignment(alignment) {}
+    explicit VideoTextOverlay(std::string id, VideoOverlayKind kind, double x, double y, double width, double height, double rotationDeg, double opacity, std::string text, double fontSize, std::string textColor, std::optional<std::string> backgroundColor, std::optional<VideoTextAlignment> alignment, std::optional<double> startMs, std::optional<double> endMs): id(id), kind(kind), x(x), y(y), width(width), height(height), rotationDeg(rotationDeg), opacity(opacity), text(text), fontSize(fontSize), textColor(textColor), backgroundColor(backgroundColor), alignment(alignment), startMs(startMs), endMs(endMs) {}
 
   public:
     friend bool operator==(const VideoTextOverlay& lhs, const VideoTextOverlay& rhs) = default;
@@ -89,7 +91,9 @@ namespace margelo::nitro {
         JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "fontSize"))),
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "textColor"))),
         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "backgroundColor"))),
-        JSIConverter<std::optional<margelo::nitro::videoexport::VideoTextAlignment>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "alignment")))
+        JSIConverter<std::optional<margelo::nitro::videoexport::VideoTextAlignment>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "alignment"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "startMs"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "endMs")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::videoexport::VideoTextOverlay& arg) {
@@ -107,6 +111,8 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "textColor"), JSIConverter<std::string>::toJSI(runtime, arg.textColor));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "backgroundColor"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.backgroundColor));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "alignment"), JSIConverter<std::optional<margelo::nitro::videoexport::VideoTextAlignment>>::toJSI(runtime, arg.alignment));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "startMs"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.startMs));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "endMs"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.endMs));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -130,6 +136,8 @@ namespace margelo::nitro {
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "textColor")))) return false;
       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "backgroundColor")))) return false;
       if (!JSIConverter<std::optional<margelo::nitro::videoexport::VideoTextAlignment>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "alignment")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "startMs")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "endMs")))) return false;
       return true;
     }
   };

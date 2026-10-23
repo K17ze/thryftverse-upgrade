@@ -113,7 +113,7 @@ function AuctionRunwayCardBase({
                 style={styles.watchBtn}
                 scaleValue={0.9}
                 onPress={onWatch}
-                hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+                hitSlop={HitSlop.around(IconSize.sm)}
                 accessibilityRole="button"
                 accessibilityLabel={isWatching ? 'Stop watching' : 'Watch this auction'}
               >
@@ -192,7 +192,7 @@ function AuctionRunwayCardBase({
               style={styles.watchBtn}
               scaleValue={0.9}
               onPress={onWatch}
-              hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }}
+              hitSlop={HitSlop.around(IconSize.sm)}
               accessibilityRole="button"
               accessibilityLabel={isWatching ? 'Stop watching' : 'Watch this auction'}
             >

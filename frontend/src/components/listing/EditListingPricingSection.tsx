@@ -4,6 +4,7 @@ import { useAppTheme } from '../../theme/ThemeContext';
 import { useCurrencyPref } from '../../hooks/useCurrencyPref';
 import { CURRENCIES } from '../../constants/currencies';
 import { AppIcon } from '../common/AppIcon';
+import { AppSwitch } from '../primitives';
 import type { SoldCompsResult } from '../../hooks/useSoldComps';
 import type { PriceVsMarket } from './editListingViewModels';
 import { t, getI18nLocale } from '../../i18n';
@@ -19,6 +20,10 @@ interface EditListingPricingSectionProps {
   /** Seller-declared minimum offer as % of list price (0–100). '' = none. */
   minOfferPct: string;
   onChangeMinOfferPct: (v: string) => void;
+  /** Seller offer opt-out (migration 378) — off closes Make offer
+   *  server-side and dims the floor input (dead state otherwise). */
+  acceptsOffers: boolean;
+  onChangeAcceptsOffers: (v: boolean) => void;
   hasValidPrice: boolean;
   hasDiscount: boolean;
   discountPercent: number;
@@ -42,6 +47,8 @@ export function EditListingPricingSection({
   onChangeOriginalPrice,
   minOfferPct,
   onChangeMinOfferPct,
+  acceptsOffers,
+  onChangeAcceptsOffers,
   hasValidPrice,
   hasDiscount,
   discountPercent,
@@ -152,20 +159,39 @@ export function EditListingPricingSection({
         </View>
       </View>
 
+      {/* Accept offers — seller opt-out for the Make-offer path. Off
+          hides the PDP CTA and rejects offer creation server-side; the
+          floor below is dead state while offers are closed, so the row
+          dims with the toggle. */}
+      <View style={styles.fieldGroup}>
+        <AppSwitch
+          value={acceptsOffers}
+          onValueChange={onChangeAcceptsOffers}
+          disabled={isEditingRestricted}
+          label={t('listing.create.acceptsOffersLabel')}
+          testID="edit-accepts-offers"
+        />
+        <Text style={[styles.soldCompsText, themed.soldCompsText]}>
+          {acceptsOffers
+            ? t('listing.create.acceptsOffersHelperOn')
+            : t('listing.create.acceptsOffersHelperOff')}
+        </Text>
+      </View>
+
       {/* Minimum offer floor — % of list price below which offers are
           rejected server-side (OFFER_BELOW_FLOOR). Empty = no floor. */}
-      <View style={styles.fieldGroup}>
+      <View style={[styles.fieldGroup, !acceptsOffers && styles.fieldMuted]}>
         <Text style={[styles.fieldLabel, themed.fieldLabel]}>{t('listing.create.minOfferLabel')}</Text>
         <View style={styles.priceRow}>
           <TextInput
-            style={[styles.fieldInput, themed.fieldInput, styles.priceInput, isEditingRestricted && styles.fieldInputDisabled]}
+            style={[styles.fieldInput, themed.fieldInput, styles.priceInput, (isEditingRestricted || !acceptsOffers) && styles.fieldInputDisabled]}
             value={minOfferPct}
             onChangeText={onChangeMinOfferPct}
             placeholder={t('listing.create.minOfferPlaceholder')}
             placeholderTextColor={colors.textMuted}
             keyboardType="number-pad"
             maxLength={3}
-            editable={!isEditingRestricted}
+            editable={!isEditingRestricted && acceptsOffers}
             accessibilityLabel={t('listing.create.minOfferLabel')}
           />
           <Text style={[styles.currencySymbol, themed.currencySymbol]}>%</Text>

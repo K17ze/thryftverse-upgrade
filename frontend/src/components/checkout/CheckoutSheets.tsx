@@ -42,6 +42,9 @@ interface Props {
   onShowAddCard: () => void;
   // Per-option delivery selector (server-issued shipping quotes)
   deliverySelectorVisible: boolean;
+  deliveryBusy?: boolean;
+  deliveryError?: string | null;
+  onRefreshDelivery: () => void | Promise<void>;
   onDismissDeliverySelector: () => void;
   shippingQuotes: ShippingQuoteItem[];
   selectedQuoteId: string | null;
@@ -69,6 +72,9 @@ export function CheckoutSheets({
   isSelectingPayment,
   onShowAddCard,
   deliverySelectorVisible,
+  deliveryBusy,
+  deliveryError,
+  onRefreshDelivery,
   onDismissDeliverySelector,
   shippingQuotes,
   selectedQuoteId,
@@ -101,6 +107,9 @@ export function CheckoutSheets({
         quotes={shippingQuotes}
         selectedQuoteId={selectedQuoteId}
         onSelect={onSelectDeliveryOption}
+        busy={deliveryBusy}
+        error={deliveryError}
+        onRefresh={onRefreshDelivery}
       />
       <CheckoutBreakdownSheet
         visible={breakdownSheetVisible}

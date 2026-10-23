@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Motion } from '../../theme/motionTokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { Radius, Space } from '../../theme/designTokens';
@@ -80,7 +81,7 @@ export const CoOwnCompactPositionCard = React.memo(function CoOwnCompactPosition
             uri={imageUri ?? ''}
             style={styles.image}
             contentFit="cover"
-            transition={220}
+            transition={Motion.transitions.mediaLoad.duration}
             emptyLabel={categoryLabel}
             emptyIcon="diamond-outline"
             focalPoint={focalPoint}

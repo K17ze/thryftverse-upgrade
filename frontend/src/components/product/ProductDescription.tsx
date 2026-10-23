@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Space } from '../../theme/designTokens';
+import { Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { useAppTheme } from '../../theme/ThemeContext';
 
@@ -27,7 +27,7 @@ export function ProductDescription({ description, maxLines = 4 }: ProductDescrip
       {description.length > 120 && (
         <Pressable
           onPress={() => setExpanded(!expanded)}
-          hitSlop={8}
+          hitSlop={HitSlop.around(16)}
           accessibilityLabel={expanded ? 'Show less' : 'Read more'}
           accessibilityRole="button"
         >

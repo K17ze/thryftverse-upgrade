@@ -9,6 +9,7 @@ import Reanimated, {
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Radius, Space } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 
 const ReanimatedView = Reanimated.View;
 
@@ -57,7 +58,7 @@ export function AppStoryProgress({
     progressSV.value = reducedMotion
       ? progress
       : withTiming(progress, {
-          duration: 120,
+          duration: Motion.duration.fast,
           easing: ReanimatedEasing.linear,
         });
   }, [progress, progressSV, reducedMotion]);

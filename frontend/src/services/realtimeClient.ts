@@ -1106,6 +1106,7 @@ export function useChatReadReceiptEvent(
 export function useChatMessageDeletedEvent(
   conversationId: string | undefined,
   onDeleted: (event: { messageId: string; conversationId: string; scope: 'me' | 'everyone'; deletedBy: string }) => void,
+  currentUserId?: string,
 ): void {
   const handlerRef = useRef(onDeleted);
   handlerRef.current = onDeleted;
@@ -1113,27 +1114,49 @@ export function useChatMessageDeletedEvent(
   const client = ctx?.client;
 
   const topic = conversationId ? chatConversationTopic(conversationId) : null;
+  // `scope: 'me'` tombstones are private — the backend publishes them on
+  // the actor's own user topic so only their other devices hear them.
+  const userTopic = conversationId && currentUserId ? chatUserTopic(currentUserId) : null;
 
   useEffect(() => {
     if (!topic || !client) return;
+    const topics = userTopic ? [topic, userTopic] : [topic];
 
-    client.subscribe([topic]);
-    const unsubscribe = client.on<ChatMessageDeletedPayload>(topic, (envelope) => {
-      if (envelope.type !== CHAT_MESSAGE_DELETED_EVENT) return;
-      const payload = envelope.payload;
+    const deliver = (payload: ChatMessageDeletedPayload) => {
       handlerRef.current({
         messageId: payload.messageId,
         conversationId: payload.conversationId,
         scope: payload.scope,
         deletedBy: payload.actorUserId,
       });
+    };
+
+    client.subscribe(topics);
+    const offConversation = client.on<ChatMessageDeletedPayload>(topic, (envelope) => {
+      if (envelope.type !== CHAT_MESSAGE_DELETED_EVENT) return;
+      // Only a delete-for-everyone is a shared fact. A 'me' event here
+      // (older server) belongs to someone else's private view — never
+      // remove the message from this participant's thread for it.
+      if (envelope.payload.scope !== 'everyone') return;
+      deliver(envelope.payload);
     });
+    const offUser = userTopic
+      ? client.on<ChatMessageDeletedPayload>(userTopic, (envelope) => {
+          if (envelope.type !== CHAT_MESSAGE_DELETED_EVENT) return;
+          const payload = envelope.payload;
+          if (payload.scope !== 'me') return;
+          if (payload.conversationId !== conversationId) return;
+          if (payload.actorUserId !== currentUserId) return;
+          deliver(payload);
+        })
+      : null;
 
     return () => {
-      unsubscribe();
-      client.unsubscribe([topic]);
+      offConversation();
+      offUser?.();
+      client.unsubscribe(topics);
     };
-  }, [client, topic]);
+  }, [client, topic, userTopic, conversationId, currentUserId]);
 }
 
 // ── Message edited event hook (P2-03) ───────────────────────────────

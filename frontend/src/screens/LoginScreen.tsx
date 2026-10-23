@@ -14,7 +14,7 @@ import { AnimatedPressable } from '../components/AnimatedPressable';
 import { markInteractive } from '../platform/monitoring';
 import { track } from '../analytics';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
-import { Control } from '../theme/designTokens';
+import { Control, HitSlop } from '../theme/designTokens';
 import {
   LoginTwoFactorFields,
   LoginSocialSection,
@@ -138,7 +138,7 @@ export default function LoginScreen() {
                 rightAction={
                   <Pressable
                     onPress={() => setShowPassword((v) => !v)}
-                    hitSlop={Control.hit / 4}
+                    hitSlop={HitSlop.around(20)}
                     accessibilityRole="button"
                     accessibilityLabel={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                   >

@@ -16,6 +16,9 @@ export function useSellFormState() {
    *  Raw input string; '' means "no floor" — maps to `minOfferPct` on the
    *  listing create/patch contract. */
   const [minOfferPct, setMinOfferPct] = useState('');
+  /** Seller offer opt-out (migration 378). Default true = platform norm;
+   *  false maps to `acceptsOffers: false` and closes the Make-offer path. */
+  const [acceptsOffers, setAcceptsOffers] = useState(true);
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [category, setCategory] = useState<string>('');
@@ -45,6 +48,7 @@ export function useSellFormState() {
     setPrice('');
     setOriginalPrice('');
     setMinOfferPct('');
+    setAcceptsOffers(true);
     setTags([]);
     setTagInput('');
     setCategory('');
@@ -73,6 +77,7 @@ export function useSellFormState() {
       price,
       originalPrice,
       minOfferPct,
+      acceptsOffers,
       tags,
       tagInput,
       category,
@@ -99,6 +104,7 @@ export function useSellFormState() {
       setPrice,
       setOriginalPrice,
       setMinOfferPct,
+      setAcceptsOffers,
       setTags,
       setTagInput,
       setCategory,

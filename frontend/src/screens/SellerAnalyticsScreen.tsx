@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, Pressable } from 'react-native';
-import { Space, Radius, Control } from '../theme/designTokens';
+import { Space, Radius, Control, HitSlop } from '../theme/designTokens';
 import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { EmptyState } from '../components/EmptyState';
 import { OfflineBanner } from '../components/OfflineBanner';
@@ -199,7 +199,7 @@ export default function SellerAnalyticsScreen() {
                 accessibilityLabel={`Period: ${opt.label}`}
                 accessibilityHint={`Filters analytics to the last ${opt.label}`}
                 accessibilityState={{ selected: isActive }}
-                hitSlop={{ top: 4, bottom: 4 }}
+                hitSlop={HitSlop.around(24)}
               >
                 <Text
                   style={[
@@ -226,7 +226,7 @@ export default function SellerAnalyticsScreen() {
               accessibilityLabel="Custom date range"
               accessibilityHint="Opens a date picker to select a custom analytics range"
               accessibilityState={{ selected: isCustom }}
-              hitSlop={{ top: 4, bottom: 4 }}
+              hitSlop={HitSlop.around(24)}
             >
               <Text
                 style={[

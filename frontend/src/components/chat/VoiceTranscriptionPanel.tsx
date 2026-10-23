@@ -180,7 +180,7 @@ export function VoiceTranscriptionPanel({
       <Pressable
         onPress={handleExpand}
         style={styles.trigger}
-        hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
+        hitSlop={HitSlop.around(IconSize.md)}
         accessibilityRole="button"
         accessibilityLabel="Show transcript for this voice message"
         accessibilityHint="Requests an automatic transcription. The text is derived, not the sender's own words."
@@ -230,7 +230,7 @@ export function VoiceTranscriptionPanel({
           <Pressable onPress={handleRetry} style={styles.retryBtn} accessibilityRole="button" accessibilityLabel="Retry transcription">
             <Text style={styles.retryText}>Retry</Text>
           </Pressable>
-          <Pressable onPress={handleCollapse} hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close transcript">
+          <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel="Close transcript">
             <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
           </Pressable>
         </View>
@@ -266,7 +266,7 @@ export function VoiceTranscriptionPanel({
         <Pressable
           onPress={() => handleRate('good')}
           style={[styles.rateBtn, userRating === 'good' && styles.rateBtnActive]}
-          hitSlop={{ top: HitSlop.around(IconSize.xs), bottom: HitSlop.around(IconSize.xs), left: 8, right: 8 }}
+          hitSlop={HitSlop.around(28)}
           accessibilityRole="button"
           accessibilityLabel="Mark transcription as accurate"
         >
@@ -279,7 +279,7 @@ export function VoiceTranscriptionPanel({
         <Pressable
           onPress={() => handleRate('bad')}
           style={[styles.rateBtn, userRating === 'bad' && styles.rateBtnActive]}
-          hitSlop={{ top: HitSlop.around(IconSize.xs), bottom: HitSlop.around(IconSize.xs), left: 8, right: 8 }}
+          hitSlop={HitSlop.around(28)}
           accessibilityRole="button"
           accessibilityLabel="Mark transcription as inaccurate"
         >
@@ -289,7 +289,7 @@ export function VoiceTranscriptionPanel({
             color={userRating === 'bad' ? colors.dangerText : colors.textMuted}
           />
         </Pressable>
-        <Pressable onPress={handleCollapse} hitSlop={{ top: HitSlop.around(IconSize.sm), bottom: HitSlop.around(IconSize.sm), left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close transcript">
+        <Pressable onPress={handleCollapse} hitSlop={HitSlop.around(IconSize.sm)} accessibilityRole="button" accessibilityLabel="Close transcript">
           <AppIcon name="close" size={IconSize.sm} color={colors.textMuted} />
         </Pressable>
       </View>

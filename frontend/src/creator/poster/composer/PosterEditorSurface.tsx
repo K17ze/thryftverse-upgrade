@@ -423,6 +423,7 @@ export function PosterEditorSurface({
           onAddPage={toolActions.handleAddFrame}
           onCollapse={() => { ui.setShowFrameTray(false); ui.setVideoInfoFrameIndex(null); }}
           onReorderPage={reorderPages}
+          onDeletePage={removePage}
           bottomOffset={insets.bottom + BOTTOM_CHROME_HEIGHT}
           onVideoBadgePress={(i) => {
             ui.setVideoInfoFrameIndex((prev) => (prev === i ? null : i));

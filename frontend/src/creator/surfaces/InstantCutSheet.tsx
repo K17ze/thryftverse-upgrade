@@ -32,6 +32,7 @@ import Reanimated, {
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Control, Elevation, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { autoCompose } from '../look/layout/autoCompose';
@@ -96,13 +97,13 @@ export function InstantCutSheet({
 
   React.useEffect(() => {
     if (visible) {
-      sheetOpacity.value = withTiming(1, { duration: 200 });
+      sheetOpacity.value = withTiming(1, { duration: Motion.duration.railSwap });
       sheetTranslateY.value = reducedMotion
         ? 0
         : withSpring(0, { damping: 22, stiffness: 200 });
     } else {
-      sheetOpacity.value = withTiming(0, { duration: 150 });
-      sheetTranslateY.value = withTiming(SCREEN_HEIGHT, { duration: 200, easing: Easing.in(Easing.cubic) });
+      sheetOpacity.value = withTiming(0, { duration: Motion.duration.deleteDismiss });
+      sheetTranslateY.value = withTiming(SCREEN_HEIGHT, { duration: Motion.duration.railSwap, easing: Easing.in(Easing.cubic) });
     }
   }, [visible, reducedMotion, sheetTranslateY, sheetOpacity]);
 

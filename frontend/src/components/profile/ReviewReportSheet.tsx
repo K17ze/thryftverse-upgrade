@@ -8,6 +8,7 @@ import {
 import { AnimatedPressable } from '../AnimatedPressable';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { Space, Radius, Typography } from '../../theme/designTokens';
+import { Motion } from '../../theme/motionTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { haptics } from '../../utils/haptics';
 import { reportReview, type ReviewReportReason } from '../../services/reviewApi';
@@ -121,7 +122,7 @@ export function ReviewReportSheet({
                 maxLength={500}
                 accessibilityLabel="Report details"
                 onFocus={() => {
-                  setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 200);
+                  setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), Motion.transitions.tabSwitch.duration);
                 }}
               />
             </View>

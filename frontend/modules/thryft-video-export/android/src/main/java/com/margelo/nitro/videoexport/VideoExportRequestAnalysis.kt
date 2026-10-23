@@ -87,6 +87,7 @@ object VideoExportRequestAnalysis {
           if (text.text.isEmpty()) {
             throw VideoExportException.invalidInput("text overlay '${text.id}' has empty text.")
           }
+          validateOverlayWindow(text.id, text.startMs, text.endMs)
         },
         second = { sticker ->
           val hasImage = !sticker.stickerImageUri.isNullOrEmpty()
@@ -101,6 +102,7 @@ object VideoExportRequestAnalysis {
                 "rasterise it via Skia and pass stickerImageUri. Native export does not ship " +
                 "an SVG rasteriser.")
           }
+          validateOverlayWindow(sticker.id, sticker.startMs, sticker.endMs)
         },
       )
     }
@@ -112,6 +114,23 @@ object VideoExportRequestAnalysis {
       trimEndMs = request.trimEndMs ?: Double.POSITIVE_INFINITY,
     )
     return analysed.copy(path = resolvePath(analysed))
+  }
+
+  /** Visible window bounds must be sane before the compositor trusts them:
+   *  finite, non-negative, and non-empty when both ends are present. */
+  private fun validateOverlayWindow(id: String, startMs: Double?, endMs: Double?) {
+    if (startMs != null && (!startMs.isFinite() || startMs < 0.0)) {
+      throw VideoExportException.invalidInput(
+        "overlay '$id' startMs ($startMs) must be finite and >= 0.")
+    }
+    if (endMs != null && (!endMs.isFinite() || endMs < 0.0)) {
+      throw VideoExportException.invalidInput(
+        "overlay '$id' endMs ($endMs) must be finite and >= 0.")
+    }
+    if (startMs != null && endMs != null && endMs <= startMs) {
+      throw VideoExportException.invalidInput(
+        "overlay '$id' endMs ($endMs) must be greater than startMs ($startMs).")
+    }
   }
 
   private fun resolvePath(request: AnalysedVideoExportRequest): VideoExportPath {

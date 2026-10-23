@@ -382,7 +382,7 @@ export function useCameraRecording({
       } else {
         countdownScale.value = 1;
         countdownOpacity.value = 1;
-        countdownOpacity.value = withDelay(800, withTiming(0, { duration: 0 }));
+        countdownOpacity.value = withDelay(800, withTiming(0, { duration: Motion.duration.instant }));
       }
       haptic.light(); // tick on each number
       await new Promise((r) => setTimeout(r, 1000));
@@ -419,7 +419,7 @@ export function useCameraRecording({
         } else {
           countdownScale.value = 1;
           countdownOpacity.value = 1;
-          countdownOpacity.value = withDelay(800, withTiming(0, { duration: 0 }));
+          countdownOpacity.value = withDelay(800, withTiming(0, { duration: Motion.duration.instant }));
         }
         haptic.light(); // tick on each number
         await new Promise((r) => setTimeout(r, 1000));

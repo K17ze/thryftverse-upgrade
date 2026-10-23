@@ -13,6 +13,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { CachedImage } from '../CachedImage';
 import { UploadProgressRing, useLingeringActive } from '../flagship/FlagshipProfileMedia';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { Motion } from '../../theme/motionTokens';
 
 const COVER_H = ProfileLayout.coverHeightEdit;
 const AVATAR_SIZE = AvatarSize.edit;
@@ -73,7 +74,7 @@ export function EditProfilePreview({
             uri={coverUri}
             style={[styles.coverImage, { width: SCREEN_W }]}
             contentFit="cover"
-            transition={300}
+            transition={Motion.transitions.mediaLoad.duration}
           />
         ) : (
           <View style={[styles.coverImage, styles.coverFallback, { width: SCREEN_W }]}>
@@ -128,7 +129,7 @@ export function EditProfilePreview({
               uri={avatarUri}
               style={styles.avatarImage}
               contentFit="cover"
-              transition={300}
+              transition={Motion.transitions.mediaLoad.duration}
             />
           ) : (
             <View style={[styles.avatarImage, styles.avatarFallback]}>

@@ -348,7 +348,7 @@ export default function SavedSearchesScreen({ navigation }: Props) {
                   <Pressable
                     style={styles.searchMain}
                     onPress={() => handleSearchPress(search)}
-                    hitSlop={{ top: HitSlop.around(20), bottom: HitSlop.around(20), left: 8, right: 8 }}
+                    hitSlop={HitSlop.around(36)}
                     accessibilityLabel={`Search for ${search.query}${newCount > 0 ? `, ${newCount} new matches` : ''}`}
                     accessibilityRole="button"
                   >

@@ -82,6 +82,12 @@ export function useEditorStyles(colors: ThemeColors) {
           height: Control.row,
           alignItems: 'center',
           justifyContent: 'center' },
+        shapeOption: {
+          minWidth: Control.hit,
+          height: Control.row,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: Space.sm },
         tabUnderline: {
           position: 'absolute',
           bottom: 0,

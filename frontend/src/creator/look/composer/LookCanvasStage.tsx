@@ -6,7 +6,7 @@ import {
   LayoutChangeEvent,
   ActivityIndicator } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
-import { Elevation } from '../../../theme/designTokens';
+import { Elevation, HitSlop } from '../../../theme/designTokens';
 import { useAppTheme } from '../../../theme/ThemeContext';
 import type { CreatorContextValue } from '../../studio/CreatorContext';
 import type { CreatorDocument, CreatorPage } from '../../core/projectStore/composition';
@@ -193,8 +193,9 @@ export function LookCanvasStage({
           <LayerFloatingMenu
             visible={floatingMenuVisible && !isManipulating && !layoutPreviewPage}
             actions={floatingMenuActions}
-            x={floatingMenuPos.x}
-            y={floatingMenuPos.y}
+            x={floatingMenuPos.x - canvasHorizontalOffset}
+            y={floatingMenuPos.y - canvasVerticalOffset}
+            bounds={{ width: canvasWidth, height: canvasHeight }}
           />
 
           {/* ── In-place text content editor (Snapchat/Instagram pattern) ── */}
@@ -264,7 +265,7 @@ export function LookCanvasStage({
             </Text>
             <Pressable
               onPress={handleRetrySourceLook}
-              hitSlop={{ top: 8, bottom: 8, left: 12, right: 12 }}
+              hitSlop={HitSlop.around(21)}
               accessibilityLabel="Retry loading source look"
               accessibilityHint="Reloads the source look"
               accessibilityRole="button"

@@ -79,6 +79,7 @@ function isBarcodeScanningAvailable(): boolean {
  * Corner points are normalized to 0..1 by dividing by frame dimensions.
  */
 function mapBarcodes(raw: BarcodeData[], frameWidth: number, frameHeight: number): Barcode[] {
+  'worklet';
   return raw.map((b): Barcode => {
     const corners = b.corners ?? [];
     const cornerPoints: Point[] = corners.map((c) => ({
@@ -99,6 +100,7 @@ function mapBarcodes(raw: BarcodeData[], frameWidth: number, frameHeight: number
  * preventing redundant React state updates.
  */
 function barcodeSignature(raw: BarcodeData[]): string {
+  'worklet';
   return raw
     .map((b) => b.rawValue ?? b.displayValue ?? '')
     .filter((v) => v.length > 0)

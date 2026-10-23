@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, type TextStyle } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, Pressable, StyleSheet, I18nManager, type TextLayoutEvent, type TextStyle } from 'react-native';
+import Svg, { Path as SvgPath } from 'react-native-svg';
 import Reanimated, {
   useSharedValue,
   useAnimatedStyle,
@@ -16,6 +17,7 @@ import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { Motion } from '../../../theme/motionTokens';
 import type { CreatorLayer } from '../../core/projectStore/composition';
 import { resolveTextTypography } from '../../../../modules/thryft-media-export/src/textTypography';
+import { buildCaptionHighlightPath, type CaptionLineRect } from '../../../../modules/thryft-media-export/src/captionHighlightPath';
 import { textColorSegments } from '../../../../modules/thryft-media-export/src/textColorRanges';
 import { toRgbaString } from '../../color/ColorMath';
 import { useCreatorFont } from '../../tools/text/useCreatorFont';
@@ -147,10 +149,49 @@ export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<Creato
     payload.alignment ? { textAlign: payload.alignment } : null,
   ].filter(Boolean) as TextStyle[];
 
-  const coloredText = payload.colorRanges?.length
+  const coloredText = useMemo(() => payload.colorRanges?.length
     ? textColorSegments(typewriterText, payload.colorRanges).map((segment, index) => (
       <Text key={index} style={segment.fill ? { color: toRgbaString(segment.fill) } : undefined}>{segment.text}</Text>
-    )) : typewriterText;
+    )) : typewriterText, [payload.colorRanges, typewriterText]);
+
+  /* Joined per-line highlight (Snap caption grammar): the text is measured
+   * through `onTextLayout` — RN reports each typographic line's origin and
+   * advance, the same geometry the Skia exporter reads from
+   * `paragraph.getLineMetrics()`. The authored padding pads every line
+   * rectangle; the path builder joins them into one silhouette. While the
+   * layout is unknown the shape is simply not drawn — the text itself is
+   * always visible. */
+  const highlightBg = payload.background?.style === 'highlight';
+  // Raw typographic lines (unpadded) — the padding lives in the memo so a
+  // padding edit redraws the shape even when the text layout does not refire.
+  const [rawLines, setRawLines] = useState<Array<{ x: number; y: number; width: number; height: number }> | null>(null);
+  const onTextLayout = useCallback((event: TextLayoutEvent) => {
+    setRawLines(event.nativeEvent.lines);
+  }, []);
+  const highlightPath = useMemo(() => {
+    if (!highlightBg || !payload.background || !rawLines || rawLines.length === 0) return null;
+    const padX = payload.background.paddingX * unitScale;
+    const padY = payload.background.paddingY * unitScale;
+    const highlightLines: CaptionLineRect[] = rawLines.map((line) => ({
+      left: line.x - padX,
+      top: line.y - padY,
+      right: line.x + line.width + padX,
+      bottom: line.y + line.height + padY,
+    }));
+    return {
+      d: buildCaptionHighlightPath(highlightLines, {
+        cornerRadius: Math.max(1, payload.background.radius * unitScale),
+        alignment: payload.alignment === 'justify' ? 'left' : payload.alignment,
+        rtl: I18nManager.isRTL,
+        snapUnit: typography.fontSize * 0.2,
+      }),
+      fill: toRgbaString(payload.background.color),
+      minX: Math.min(...highlightLines.map((l) => l.left)),
+      minY: Math.min(...highlightLines.map((l) => l.top)),
+      maxX: Math.max(...highlightLines.map((l) => l.right)),
+      maxY: Math.max(...highlightLines.map((l) => l.bottom)),
+    };
+  }, [highlightBg, rawLines, payload.background, payload.alignment, unitScale, typography.fontSize]);
 
   const textBody = strokeOffsets ? (
     <View>
@@ -172,22 +213,39 @@ export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<Creato
           {typewriterText}
         </Text>
       ))}
-      <Text allowFontScaling={false} style={[...textBase, effectStyle]}>
+      <Text allowFontScaling={false} onTextLayout={onTextLayout} style={[...textBase, effectStyle]}>
         {coloredText}
       </Text>
     </View>
   ) : (
-    <Text allowFontScaling={false} style={[...textBase, effectStyle, legacyOutline]}>
+    <Text allowFontScaling={false} onTextLayout={onTextLayout} style={[...textBase, effectStyle, legacyOutline]}>
       {coloredText}
     </Text>
   );
+
+  const textWithHighlight = highlightPath ? (
+    <View style={textStyles.highlightWrap}>
+      <Svg
+        style={[
+          textStyles.highlightSvg,
+          { left: highlightPath.minX, top: highlightPath.minY,
+            width: Math.max(1, highlightPath.maxX - highlightPath.minX),
+            height: Math.max(1, highlightPath.maxY - highlightPath.minY) },
+        ]}
+        viewBox={`${highlightPath.minX} ${highlightPath.minY} ${Math.max(1, highlightPath.maxX - highlightPath.minX)} ${Math.max(1, highlightPath.maxY - highlightPath.minY)}`}
+      >
+        <SvgPath d={highlightPath.d} fill={highlightPath.fill} />
+      </Svg>
+      {textBody}
+    </View>
+  ) : textBody;
 
   return (
     <View
       style={[
         textStyles.container, { paddingHorizontal: TEXT_LAYER_PAD_X * unitScale, paddingVertical: TEXT_LAYER_PAD_Y * unitScale },
         { opacity: payload.opacity ?? 1 },
-        payload.background
+        payload.background && !highlightBg
           ? {
               backgroundColor: toRgbaString(payload.background.color),
               borderRadius: payload.background.radius * unitScale,
@@ -211,13 +269,19 @@ export function TextLayerContent({ layer, canvasWidth }: { layer: Extract<Creato
           accessibilityHint="Loads the selected font without changing your text">
           <Text style={{ color: colors.scrimTextPrimary }}>Retry font</Text>
         </Pressable>
-      ) : font.ready ? <Reanimated.View style={animStyle}>{textBody}</Reanimated.View>
+      ) : font.ready ? <Reanimated.View style={animStyle}>{textWithHighlight}</Reanimated.View>
         : <View style={{ width: '50%', height: typography.fontSize, backgroundColor: colors.mediaOverlayScrim }} />}
     </View>
   );
 }
 
 const textStyles = StyleSheet.create({
+  highlightWrap: {
+    overflow: 'visible',
+  },
+  highlightSvg: {
+    position: 'absolute',
+  },
   container: {
     flex: 1,
     justifyContent: 'center',

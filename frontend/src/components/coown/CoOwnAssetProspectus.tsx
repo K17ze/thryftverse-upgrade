@@ -274,7 +274,7 @@ export function CoOwnAssetProspectus({ asset, onOpenRiskDisclosure }: CoOwnAsset
               <Pressable
                 key={doc.url}
                 onPress={() => void Linking.openURL(doc.url)}
-                hitSlop={{ top: HitSlop.around(12), bottom: HitSlop.around(12), left: 8, right: 8 }}
+                hitSlop={HitSlop.around(12)}
                 style={({ pressed }) => [styles.docChip, pressed && { opacity: 0.7 }]}
                 accessibilityRole="link"
                 accessibilityLabel={doc.accessibilityLabel}

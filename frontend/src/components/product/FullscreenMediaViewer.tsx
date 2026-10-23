@@ -28,6 +28,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Space, Radius, Control, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
+import { Motion } from '../../theme/motionTokens';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { isVideoUri } from '../../utils/media';
 import { CachedImage } from '../CachedImage';
@@ -151,7 +152,7 @@ function FullscreenImagePage({
         runOnJS(onClose)();
       } else {
         dismissY.value = withSpring(0, spring.entrance);
-        dismissOpacity.value = withTiming(1, { duration: 180 });
+        dismissOpacity.value = withTiming(1, { duration: Motion.duration.normal });
       }
       savedTranslateX.value = 0;
       savedTranslateY.value = 0;
@@ -411,8 +412,8 @@ export function FullscreenMediaViewer({
   return (
     <Reanimated.View
       style={styles.overlay}
-      entering={FadeIn.duration(200)}
-      exiting={FadeOut.duration(200)}
+      entering={FadeIn.duration(Motion.transitions.crossfade.duration)}
+      exiting={FadeOut.duration(Motion.transitions.crossfade.duration)}
       accessibilityViewIsModal
       importantForAccessibility="yes"
     >

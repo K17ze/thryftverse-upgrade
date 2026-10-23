@@ -122,6 +122,10 @@ export type RootStackParamList = {
   };
   ItemDetail: {
     itemId: string;
+    /** Media uri the buyer was viewing when they tapped through (discovery
+     *  gallery page N) — the PDP gallery opens on that photo instead of the
+     *  cover. Absent/ unmatched opens the cover. */
+    initialMediaUri?: string;
     /** Source feed section (e.g. 'for_you', 'following', 'browse', 'search'). */
     sectionKey?: string;
     /** Position of the item in the source feed (0-indexed). */
@@ -307,7 +311,8 @@ export type RootStackParamList = {
   ManageListing: { itemId: string; listingKind?: 'standard' | 'auction' | 'coown' };
   EditListing: { itemId: string; focus?: 'price' | 'shipping' | 'format' };
   Withdraw: undefined;
-  CategoryTree: { categoryPrefix: string };
+  /** No prefix (or '') opens the root index of top-level categories. */
+  CategoryTree: { categoryPrefix?: string } | undefined;
   // Phase 24 new screens
   /** Unified discovery surface — combines Galleria editorial, personalised
    *  listings, looks, mood boards, pulse and curated collections into one

@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { useAppTheme } from '../theme/ThemeContext';
-import { Space, Radius, Control, LetterSpacing, IconGrammar } from '../theme/designTokens';
+import { Space, Radius, Control, LetterSpacing, IconGrammar, HitSlop } from '../theme/designTokens';
 import { IconSize } from '../theme/iconTokens';
 import { AppIcon } from '../components/common/AppIcon';
 import { TypographyV2 } from '../theme/typography.v2';
@@ -343,14 +343,13 @@ export default function OrderReceiptScreen() {
               <Pressable
                 style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]}
                 onPress={handlePrint}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 accessibilityRole="button"
                 accessibilityLabel="Print receipt"
               >
                 <AppIcon name="print-outline" size={IconGrammar.standard} color="textPrimary" />
               </Pressable>
             )}
-            <Pressable style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]} onPress={handleShare} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel="Share receipt">
+            <Pressable style={({ pressed }) => [styles.headerBtn, pressed && styles.headerBtnPressed]} onPress={handleShare} accessibilityRole="button" accessibilityLabel="Share receipt">
               <AppIcon name="share-outline" size={IconGrammar.standard} color="textPrimary" />
             </Pressable>
           </View>
@@ -413,7 +412,7 @@ export default function OrderReceiptScreen() {
           <View style={styles.receiptHeader}>
             <Pressable
               onPress={handleCopyOrderId}
-              hitSlop={{ top: 8, bottom: 8 }}
+              hitSlop={HitSlop.around(IconSize.md)}
               accessibilityRole="button"
               accessibilityLabel={`Copy order ID ${shortOrderId}`}
             >
@@ -598,7 +597,6 @@ export default function OrderReceiptScreen() {
         <Pressable
           style={({ pressed }) => [styles.viewDetailBtn, pressed && styles.viewDetailBtnPressed]}
           onPress={() => navigation.replace('OrderDetail', { orderId })}
-          hitSlop={{ top: 8, bottom: 8 }}
           accessibilityRole="button"
           accessibilityLabel="View order details"
         >

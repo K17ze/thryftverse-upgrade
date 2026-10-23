@@ -196,7 +196,7 @@ export function InventoryRow({
             {promotion ? (
               <Pressable
                 onPress={onManagePromotions}
-                hitSlop={6}
+                hitSlop={HitSlop.around(16)}
                 accessibilityRole="button"
                 accessibilityLabel={`Promotion ${promotion.status}, ${promotion.dailyBudgetGbp} pounds per day — manage promotions`}
               >

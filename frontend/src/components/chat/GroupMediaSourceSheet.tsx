@@ -73,7 +73,7 @@ export function GroupMediaSourceSheet({
     } else if (rendered) {
       opacity.value = withTiming(0, { duration: Motion.duration.fast });
       translateY.value = withTiming(screenHeight * 0.5, { duration: Motion.duration.normal });
-      setTimeout(() => setRendered(false), 220);
+      setTimeout(() => setRendered(false), Motion.transitions.listItem.duration);
     }
   }, [visible, rendered, opacity, translateY, reducedMotion, screenHeight]);
 

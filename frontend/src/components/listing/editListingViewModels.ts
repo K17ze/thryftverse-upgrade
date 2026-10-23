@@ -37,6 +37,9 @@ export interface EditListingFieldValues {
   /** Seller-declared minimum offer as % of list price (0–100) — '' means
    *  "no floor" and PATCHes `minOfferPct: null`. */
   minOfferPct: string;
+  /** Seller offer opt-out (migration 378) — false PATCHes
+   *  `acceptsOffers: false` and closes the Make-offer path. */
+  acceptsOffers: boolean;
   category: string;
   brand: string;
   size: string;
@@ -77,6 +80,9 @@ export function hydrateEditListingFields(l: ListingApiItem): EditListingFieldVal
     price: String(l.priceGbp ?? ''),
     originalPrice: l.originalPriceGbp ? String(l.originalPriceGbp) : '',
     minOfferPct: l.minOfferPct != null ? String(l.minOfferPct) : '',
+    // Pre-378 rows never carry the flag — absent means the platform
+    // default (accepting), never a synthesized "off".
+    acceptsOffers: l.acceptsOffers !== false,
     category: l.category ? l.category.charAt(0).toUpperCase() + l.category.slice(1) : '',
     brand: l.brand ?? '',
     size: l.size ?? '',
@@ -144,6 +150,7 @@ export function computeEditListingHasChanges(
     fields.price !== String(listing.priceGbp ?? '') ||
     fields.originalPrice !== originalOriginalPrice ||
     fields.minOfferPct !== originalMinOfferPct ||
+    fields.acceptsOffers !== (listing.acceptsOffers !== false) ||
     fields.category !== originalCategory ||
     fields.brand !== (listing.brand ?? '') ||
     fields.size !== (listing.size ?? '') ||

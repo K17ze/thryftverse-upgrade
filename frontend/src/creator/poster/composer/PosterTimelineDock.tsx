@@ -30,7 +30,7 @@ import Reanimated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { IconGrammar, EditorCanvas } from '../../../theme/designTokens';
+import { IconGrammar, EditorCanvas, HitSlop } from '../../../theme/designTokens';
 import type { ThemeColors } from '../../../theme/ThemeContext';
 import { PressScale } from '../../shared/CreatorAnimations';
 import { useAppTranslation } from '../../../i18n/useAppTranslation';
@@ -255,7 +255,7 @@ export function PosterTimelineDock({
           accessibilityHint={undoLabel ? t('composer.undoNamed', { label: undoLabel }) : t('composer.undoHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canUndo }}
-          hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+          hitSlop={HitSlop.around(32)}
         >
           <Ionicons name="arrow-undo" size={IconGrammar.metadata} color={colors.scrimTextPrimary} />
         </PressScale>
@@ -267,7 +267,7 @@ export function PosterTimelineDock({
           accessibilityHint={redoLabel ? t('composer.redoNamed', { label: redoLabel }) : t('composer.redoHint')}
           accessibilityRole="button"
           accessibilityState={{ disabled: !canRedo }}
-          hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+          hitSlop={HitSlop.around(32)}
         >
           <Ionicons name="arrow-redo" size={IconGrammar.metadata} color={colors.scrimTextPrimary} />
         </PressScale>

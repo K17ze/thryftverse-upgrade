@@ -17,6 +17,7 @@ import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useAppTheme } from '../../theme/ThemeContext';
+import { Motion } from '../../theme/motionTokens';
 
 // Animated SVG circle for focus reticle color transition
 const ReanimatedCircle = Reanimated.createAnimatedComponent(SvgCircle);
@@ -84,7 +85,7 @@ export function FocusReticle({ focusPoint, size = DEFAULT_SIZE, onDismiss }: Foc
       withSpring(1, spring.lift),
       withDelay(
         1200,
-        withTiming(0, { duration: reducedMotion ? 0 : 300, easing: Easing.in(Easing.cubic) }),
+        withTiming(0, { duration: reducedMotion ? Motion.duration.instant : Motion.duration.slow, easing: Easing.in(Easing.cubic) }),
       ),
     );
 

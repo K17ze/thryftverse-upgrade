@@ -9,7 +9,7 @@ import {
 import { useAppTheme } from '../../theme/ThemeContext';
 import { BottomSheet } from '../BottomSheet';
 import { Headline, Meta } from '../ui/Text';
-import { Space, FontFamily } from '../../theme/designTokens';
+import { Space, FontFamily, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { RadiusRoleValue } from '../../theme/surfaceRadiusRules';
 import {
@@ -109,7 +109,7 @@ export function AuctionBidHistorySheet({
           <Text style={[styles.subSectionErrorText, { color: colors.textMuted }]}>Couldn't load bid history</Text>
           <Pressable
             onPress={onRetry}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={HitSlop.around(20)}
             style={({ pressed }) => pressed && { opacity: 0.5 }}
             accessibilityRole="button"
             accessibilityLabel="Retry loading bid history"
@@ -178,7 +178,7 @@ export function AuctionBidHistorySheet({
                     {canRetract && (
                       <Pressable
                         onPress={() => onRetractBid?.(bid)}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        hitSlop={HitSlop.around(16)}
                         style={({ pressed }) => pressed && { opacity: 0.5 }}
                         accessibilityRole="button"
                         accessibilityLabel="Retract your bid"

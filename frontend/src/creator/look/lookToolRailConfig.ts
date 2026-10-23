@@ -51,6 +51,9 @@ export interface LookToolRailParams {
   handleMultiBack: () => void;
   handleMultiDelete: () => void;
   handleMultiAlign: (alignment: 'center' | 'middle') => void;
+  /** Equal-gap distribution; offered only for 3+ selected layers. */
+  handleMultiDistribute?: (axis: 'horizontal' | 'vertical') => void;
+  selectedLayerIds?: string[];
 
   // ── State setters (for overflow / sheet tools) ──
   setCropTarget: (layer: CreatorLayer) => void;
@@ -525,6 +528,8 @@ function buildLookMultiSelectGroup(params: LookToolRailParams): ToolGroup {
     handleMultiBack,
     handleMultiDelete,
     handleMultiAlign,
+    handleMultiDistribute,
+    selectedLayerIds = [],
   } = params;
 
   // ── look-multi-select: Front, Back, Delete + align overflow ──
@@ -576,6 +581,29 @@ function buildLookMultiSelectGroup(params: LookToolRailParams): ToolGroup {
         accessibilityHint: 'Align selected layers to the vertical center of the selection',
         hapticFeedback: 'light',
       },
+      // Distribution needs three layers; with two it would be a silent no-op.
+      ...(handleMultiDistribute && selectedLayerIds.length >= 3
+        ? [
+            {
+              id: 'look-multi-distribute-h',
+              label: 'Space evenly across',
+              icon: 'reorder-four-outline' as const,
+              onPress: () => handleMultiDistribute('horizontal'),
+              accessibilityLabel: 'Space evenly across',
+              accessibilityHint: 'Gives the selected layers equal horizontal gaps',
+              hapticFeedback: 'light' as const,
+            },
+            {
+              id: 'look-multi-distribute-v',
+              label: 'Space evenly down',
+              icon: 'reorder-three-outline' as const,
+              onPress: () => handleMultiDistribute('vertical'),
+              accessibilityLabel: 'Space evenly down',
+              accessibilityHint: 'Gives the selected layers equal vertical gaps',
+              hapticFeedback: 'light' as const,
+            },
+          ]
+        : []),
     ],
   };
 }

@@ -21,6 +21,7 @@ import { useMotionConfig } from '../../../hooks/useMotionConfig';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
 import { AppIcon } from '../../../components/common/AppIcon';
 import { IconSize } from '../../../theme/iconTokens';
+import { Motion } from '../../../theme/motionTokens';
 import { formatDuration, type MediaAsset } from './mediaBrowserTypes';
 import type { MediaBrowserStyles } from './mediaBrowserStyles';
 
@@ -89,7 +90,7 @@ export function MediaGridItem({
           source={{ uri: asset.uri }}
           style={styles.mediaGridThumb}
           contentFit="cover"
-          transition={120}
+          transition={Motion.duration.fast}
           recyclingKey={asset.id}
         />
         {asset.mediaType === 'video' && (

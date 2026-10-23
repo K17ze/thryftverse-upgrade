@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { Radius, Space } from '../../theme/designTokens';
+import { Radius, Space, HitSlop } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import { IconSize } from '../../theme/iconTokens';
 import { FlagshipScreen, FlagshipHeader, FlagshipState, FlagshipMetricLine } from '../flagship';
@@ -243,7 +243,7 @@ function RowAction({
   return (
     <AnimatedPressable
       onPress={onPress}
-      hitSlop={8}
+      hitSlop={HitSlop.around(18)}
       scaleValue={0.97}
       hapticFeedback="light"
       accessibilityRole="button"

@@ -148,6 +148,10 @@ export interface BuildPosterToolRailInput {
   handleMultiDelete: () => void;
   /** Aligns all selected layers to the selection bounding box. */
   handleMultiAlign: (alignment: 'center' | 'middle') => void;
+  /** Equal-gap distribution; offered only for 3+ selected layers. */
+  handleMultiDistribute?: (axis: 'horizontal' | 'vertical') => void;
+  /** Current multi-selection — gates distribution (needs 3+). */
+  selectedLayerIds?: string[];
 
   /**
    * D1 — resolves tool-plugin slot contributions for a context + lane.
@@ -205,6 +209,8 @@ export function buildPosterToolRail({
   handleMultiBack,
   handleMultiDelete,
   handleMultiAlign,
+  handleMultiDistribute,
+  selectedLayerIds = [],
   resolveSlotItems,
 }: BuildPosterToolRailInput): ToolGroup[] {
   const mk = (
@@ -332,6 +338,11 @@ export function buildPosterToolRail({
     overflow: [
       mk('multi-align-center', 'Center horizontally', 'swap-horizontal-outline', () => handleMultiAlign('center'), 'Center horizontally', 'Aligns selected layers to the horizontal center of the selection'),
       mk('multi-align-middle', 'Center vertically', 'swap-vertical-outline', () => handleMultiAlign('middle'), 'Center vertically', 'Aligns selected layers to the vertical center of the selection'),
+      // Distribution needs three layers; with two it would be a silent no-op.
+      ...(handleMultiDistribute && selectedLayerIds.length >= 3 ? [
+        mk('multi-distribute-h', 'Space evenly across', 'reorder-four-outline', () => handleMultiDistribute('horizontal'), 'Space evenly across', 'Gives the selected layers equal horizontal gaps'),
+        mk('multi-distribute-v', 'Space evenly down', 'reorder-three-outline', () => handleMultiDistribute('vertical'), 'Space evenly down', 'Gives the selected layers equal vertical gaps'),
+      ] : []),
     ],
   };
 

@@ -17,7 +17,7 @@ export const lookComposerStyles = StyleSheet.create({
     paddingHorizontal: Space.md,
     paddingVertical: Space.smMd,
     paddingTop: Space.xxl,
-    borderLeftWidth: 3 },
+    borderLeftWidth: Stroke.emphasis },
   recoveryText: {
     flex: 1,
     fontSize: TypographyV2.body.size,

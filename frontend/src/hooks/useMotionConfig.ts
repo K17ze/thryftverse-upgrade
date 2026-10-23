@@ -49,11 +49,11 @@ export function useMotionConfig() {
     // valid config. Travel values are zeroed so nothing visibly moves.
     const transitions = reducedMotion
       ? {
-          listItem: { ...Motion.transitions.listItem, duration: 0, translateY: 0 },
-          sheet: { ...Motion.transitions.sheet, duration: 0, translateY: 0 },
-          tabSwitch: { ...Motion.transitions.tabSwitch, duration: 0, translateX: 0 },
-          crossfade: { ...Motion.transitions.crossfade, duration: 0 },
-          mediaLoad: { ...Motion.transitions.mediaLoad, duration: 0 },
+          listItem: { ...Motion.transitions.listItem, duration: Motion.duration.instant, translateY: 0 },
+          sheet: { ...Motion.transitions.sheet, duration: Motion.duration.instant, translateY: 0 },
+          tabSwitch: { ...Motion.transitions.tabSwitch, duration: Motion.duration.instant, translateX: 0 },
+          crossfade: { ...Motion.transitions.crossfade, duration: Motion.duration.instant },
+          mediaLoad: { ...Motion.transitions.mediaLoad, duration: Motion.duration.instant },
         }
       : Motion.transitions;
 

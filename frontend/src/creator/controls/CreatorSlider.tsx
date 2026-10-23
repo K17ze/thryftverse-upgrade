@@ -55,7 +55,7 @@ const NEUTRAL_TICK_WIDTH = 2;
 const NEUTRAL_TICK_HEIGHT = 16;
 const MIN_TOUCH_TARGET = 44;
 const HAPTIC_DEBOUNCE_MS = 80;
-const PRESS_DURATION_MS = 100;
+const PRESS_DURATION_MS = Motion.duration.touch;
 
 // ── Props ────────────────────────────────────────────────────────────
 
@@ -161,7 +161,7 @@ export function CreatorSlider({
       const clampedRatio = Math.max(0, Math.min(1, ratio));
       // Timing-based settle — no overshoot for utility UI.
       thumbPos.value = reduceMotion
-        ? withTiming(clampedRatio * width, { duration: 0 })
+        ? withTiming(clampedRatio * width, { duration: Motion.duration.instant })
         : withTiming(clampedRatio * width, { duration: Motion.duration.fast });
     }
     valueSV.value = value;
@@ -247,7 +247,7 @@ export function CreatorSlider({
             // Settle the thumb with timing, not a spring — no overshoot
             // for utility UI per AGENTS.md §4 / Design.md snap physics.
             thumbPos.value = reduceMotion
-              ? withTiming(thumbPos.value, { duration: 0 })
+              ? withTiming(thumbPos.value, { duration: Motion.duration.instant })
               : withTiming(thumbPos.value, { duration: Motion.duration.fast });
           }
           if (onCommit) {

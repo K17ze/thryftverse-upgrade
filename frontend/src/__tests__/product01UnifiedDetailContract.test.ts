@@ -205,6 +205,23 @@ describe('PRODUCT-01 direct adapter', () => {
     expect(direct.originalPrice).toBe(80.0);
     expect(direct.buyerProtectionTotal).toBe(48.5);
   });
+
+  it('keeps published seller text separate from undetermined platform eligibility', () => {
+    const sellerPolicies = { shipping: 'Dispatch on Fridays', returns: 'Contact the shop to discuss a return', additional: null };
+    const vm = buildDirectViewModel({ listing: baseListing, commerce: {
+      itemPrice: 45, buyerProtectionFee: 3.5, estimatedTotal: 48.5, currency: 'GBP',
+      shippingMethod: 'Standard', shippingPayer: 'buyer', protectionPolicy: null,
+      returnPolicy: { accepted: null, windowDays: null, summary: 'Confirmed at checkout' },
+      authenticity: null, sellerPolicies,
+    } });
+    if (vm.family !== 'direct') throw new Error('Expected direct listing');
+    expect(vm.commerce.sellerPolicies).toEqual(sellerPolicies);
+    expect(vm.commerce.returnPolicy?.accepted).toBeNull();
+    expect(vm.commerce.returnPolicy?.windowDays).toBeNull();
+    const oldPayload = buildDirectViewModel({ listing: baseListing });
+    if (oldPayload.family !== 'direct') throw new Error('Expected direct listing');
+    expect(oldPayload.commerce.sellerPolicies).toBeNull();
+  });
 });
 
 // ── Auction adapter ──────────────────────────────────────────────────────────

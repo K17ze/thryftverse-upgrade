@@ -17,7 +17,8 @@ export function useBrowseFilterStatus() {
     browseFilters.sizes.length > 0 ||
     browseFilters.condition !== 'Any' ||
     browseFilters.priceMin != null ||
-    browseFilters.priceMax != null;
+    browseFilters.priceMax != null ||
+    browseFilters.openToOffers === true;
 
   // Filtered-empty vs. regular empty: user-applied filters (brand, size,
   // condition, price, query, sort) produce a filtered-empty state
@@ -36,7 +37,8 @@ export function useBrowseFilterStatus() {
       sizes: [],
       condition: 'Any',
       priceMin: null,
-      priceMax: null });
+      priceMax: null,
+      openToOffers: false });
   }, [updateBrowseFilters]);
 
   return { hasActiveFilters, hasAnyFiltering, handleClearFilters };

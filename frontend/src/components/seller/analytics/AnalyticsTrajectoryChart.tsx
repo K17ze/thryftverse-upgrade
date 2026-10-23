@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useAppTheme } from '../../../theme/ThemeContext';
-import { Space, Radius, FontFamily, Control } from '../../../theme/designTokens';
+import { Space, Radius, FontFamily, Control, Stroke } from '../../../theme/designTokens';
 import { TypographyV2 } from '../../../theme/typography.v2';
 import { haptics } from '../../../utils/haptics';
 import { Canvas, Path, LinearGradient, vec, Skia, DashPathEffect } from '@shopify/react-native-skia';
@@ -226,14 +226,14 @@ export function AnalyticsTrajectoryChart({
                       path={linePath}
                       color={colors.brand}
                       style="stroke"
-                      strokeWidth={2.5}
+                      strokeWidth={Stroke.emphasis}
                     />
                     {prevLinePath ? (
                       <Path
                         path={prevLinePath}
                         color={colors.textMuted}
                         style="stroke"
-                        strokeWidth={1.5}
+                        strokeWidth={Stroke.standard}
                       >
                         <DashPathEffect intervals={[6, 4]} />
                       </Path>

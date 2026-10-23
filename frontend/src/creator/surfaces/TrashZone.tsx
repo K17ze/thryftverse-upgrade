@@ -59,7 +59,7 @@ export function TrashZone({ manipulationActiveSV, isInTrashZoneSV }: TrashZonePr
     return {
       transform: [
         { scale: withTiming(inside ? 1.18 : 1, {
-          duration: reducedMotion ? 0 : Motion.duration.normal,
+          duration: reducedMotion ? Motion.duration.instant : Motion.duration.normal,
           easing: Motion.easing.entrance,
         }) },
       ],

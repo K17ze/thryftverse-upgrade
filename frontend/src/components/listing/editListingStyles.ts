@@ -89,6 +89,10 @@ export const editListingStyles = StyleSheet.create({
     minHeight: Control.row + Space.sm },
   fieldInputDisabled: {
     opacity: 0.5 },
+  /* Whole-block mute for a field group whose control is closed by a
+     parent state (offer floor while offers are off). */
+  fieldMuted: {
+    opacity: 0.45 },
   hairline: {
     height: Stroke.hairline,
     marginVertical: Space.xs },

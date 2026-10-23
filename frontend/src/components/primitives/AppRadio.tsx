@@ -11,13 +11,13 @@ import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { useMotionConfig } from '../../hooks/useMotionConfig';
 import { useHaptics } from '../../platform/haptics';
 import { REDUCED_SPRING } from '../../theme/motionTokens';
-import { Control, Space } from '../../theme/designTokens';
+import { Control, Space, Stroke } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 
 const ReanimatedView = Reanimated.View;
 
 const OUTER_SIZE = 24;
-const OUTER_BORDER_WIDTH = 2;
+const OUTER_BORDER_WIDTH = Stroke.emphasis;
 const DOT_SIZE = 12;
 
 export interface AppRadioProps {

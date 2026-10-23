@@ -256,8 +256,14 @@ export function useOrderDetail(orderId: string): UseOrderDetailResult {
     if (orderMutation) return;
     setOrderMutation('deliver');
     try {
-      await deliverOrder(orderId);
-      show(t('orderDetail.toast.deliveryConfirmed'), 'success');
+      const result = await deliverOrder(orderId);
+      if (result.escrowHeld) {
+        // Receipt is recorded but the seller is not paid yet — saying only
+        // "Delivery confirmed" would imply the order is settled.
+        show(t(`orderDetail.toast.deliveryConfirmedHeld.${result.holdReason}`), 'info');
+      } else {
+        show(t('orderDetail.toast.deliveryConfirmed'), 'success');
+      }
       await refreshOrder(false);
     } catch (error) {
       show(parseApiError(error).message, 'error');

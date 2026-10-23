@@ -1,4 +1,6 @@
+import { SellerPolicyDisclosure } from '../commerce/detail/SellerPolicyDisclosure';
 import React from 'react';
+import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { View, Text, StyleSheet } from 'react-native';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { AppIcon } from '../common/AppIcon';
@@ -113,6 +115,7 @@ export function ItemDetailSheets({
   onOfferSent,
 }: ItemDetailSheetsProps) {
   const { colors } = useAppTheme();
+  const { t: translate } = useAppTranslation('listing');
   const { show } = useToast();
   const { requireAuth } = useSignupWall();
   const conversations = useStore((s) => s.conversations);
@@ -212,7 +215,7 @@ export function ItemDetailSheets({
               Costs, delivery & protection
             </Text>
             <Text style={[styles.purchaseSheetSubtitle, { color: colors.textMuted }]} maxFontSizeMultiplier={MAX_FONT_SCALE.content}>
-              Confirmed terms for this listing
+              {translate('sellerPolicies.checkoutReview')}
             </Text>
           </View>
           <AnimatedPressable
@@ -281,6 +284,7 @@ export function ItemDetailSheets({
                   : commerce.returnPolicy?.summary ?? 'Confirmed at checkout'
             }
           />
+          <SellerPolicyDisclosure key={item.id} policies={commerce.sellerPolicies} initiallyExpanded />
           {commerce.authenticity && commerce.authenticity.status !== 'not_offered' && (
             <CommerceDetailMetricRow
               label="Authenticity"

@@ -84,6 +84,10 @@ export interface VideoTextOverlay {
   backgroundColor?: string;
   /** Horizontal text alignment within the overlay box. */
   alignment?: VideoTextAlignment;
+  /** Visible window in output-timeline milliseconds (after trim/speed/freeze — the timeline the viewer sees). Omitted start = 0, omitted end = until the clip ends. The overlay is drawn when startMs <= t < endMs. */
+  startMs?: number;
+  /** Visible window in output-timeline milliseconds (after trim/speed/freeze — the timeline the viewer sees). Omitted start = 0, omitted end = until the clip ends. The overlay is drawn when startMs <= t < endMs. */
+  endMs?: number;
 }
 
 export interface VideoStickerOverlay {
@@ -113,6 +117,10 @@ export interface VideoStickerOverlay {
   /** file:// URI of the pre-rasterised sticker bitmap (PNG). Preferred by
    *  the native implementations — avoids shipping an SVG rasteriser. */
   stickerImageUri?: string;
+  /** Visible window in output-timeline milliseconds (after trim/speed/freeze — the timeline the viewer sees). Omitted start = 0, omitted end = until the clip ends. The overlay is drawn when startMs <= t < endMs. */
+  startMs?: number;
+  /** Visible window in output-timeline milliseconds (after trim/speed/freeze — the timeline the viewer sees). Omitted start = 0, omitted end = until the clip ends. The overlay is drawn when startMs <= t < endMs. */
+  endMs?: number;
 }
 
 /**

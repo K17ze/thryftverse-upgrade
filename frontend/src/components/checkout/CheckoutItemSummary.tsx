@@ -74,7 +74,7 @@ function CheckoutItemSummaryBase({
           {seller.id && onPressMessage ? (
             <Pressable
               onPress={onPressMessage}
-              hitSlop={{ top: HitSlop.around(16), bottom: HitSlop.around(16), left: 8, right: 8 }}
+              hitSlop={HitSlop.around(16)}
               accessibilityRole="button"
               accessibilityLabel="Message seller"
             >

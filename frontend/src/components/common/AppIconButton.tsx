@@ -154,7 +154,7 @@ export const AppIconButton = memo(function AppIconButton({
   const handlePressIn = useCallback(() => {
     if (disabled || loading) return;
     if (reducedMotion) {
-      scale.value = withTiming(0.97, { duration: 80 });
+      scale.value = withTiming(0.97, { duration: Motion.duration.touch });
     } else {
       scale.value = withSpring(0.97, Motion.spring.tap);
     }
@@ -163,7 +163,7 @@ export const AppIconButton = memo(function AppIconButton({
   const handlePressOut = useCallback(() => {
     if (disabled || loading) return;
     if (reducedMotion) {
-      scale.value = withTiming(1, { duration: 120 });
+      scale.value = withTiming(1, { duration: Motion.duration.fast });
     } else {
       scale.value = withSpring(1, Motion.spring.settle);
     }

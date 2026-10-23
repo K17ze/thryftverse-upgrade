@@ -18,7 +18,7 @@ public extension VideoStickerOverlay {
   /**
    * Create a new instance of `VideoStickerOverlay`.
    */
-  init(id: String, kind: VideoOverlayKind, x: Double, y: Double, width: Double, height: Double, rotationDeg: Double, opacity: Double, stickerSvg: String?, stickerImageUri: String?) {
+  init(id: String, kind: VideoOverlayKind, x: Double, y: Double, width: Double, height: Double, rotationDeg: Double, opacity: Double, stickerSvg: String?, stickerImageUri: String?, startMs: Double?, endMs: Double?) {
     self.init(std.string(id), kind, x, y, width, height, rotationDeg, opacity, { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = stickerSvg {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -28,6 +28,18 @@ public extension VideoStickerOverlay {
     }(), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = stickerImageUri {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = startMs {
+        return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = endMs {
+        return bridge.create_std__optional_double_(__unwrappedValue)
       } else {
         return .init()
       }
@@ -92,6 +104,30 @@ public extension VideoStickerOverlay {
       if bridge.has_value_std__optional_std__string_(self.__stickerImageUri) {
         let __unwrapped = bridge.get_std__optional_std__string_(self.__stickerImageUri)
         return String(__unwrapped)
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var startMs: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__startMs) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__startMs)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var endMs: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__endMs) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__endMs)
+        return __unwrapped
       } else {
         return nil
       }

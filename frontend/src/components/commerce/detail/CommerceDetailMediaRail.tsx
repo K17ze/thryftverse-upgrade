@@ -100,7 +100,6 @@ function RailControl({
       onPressOut={() => {
         pressed.value = withTiming(0, { duration: Motion.duration.fast });
       }}
-      hitSlop={12}
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityRole="button"

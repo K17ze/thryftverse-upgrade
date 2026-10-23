@@ -23,7 +23,7 @@ import { AppIcon } from '../components/common/AppIcon';
 import { IconSize } from '../theme/iconTokens';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { OfflineBanner } from '../components/OfflineBanner';
-import { Space } from '../theme/designTokens';
+import { Space, HitSlop } from '../theme/designTokens';
 import {
   SellerAuctionRow,
   SellerAuctionSummary,
@@ -216,7 +216,7 @@ export default function SellerAuctionCentreScreen() {
         <View style={styles.headerRow}>
           <AnimatedPressable
             onPress={handleBack}
-            hitSlop={{ top: 8, bottom: 8, left: 12, right: 8 }}
+            hitSlop={HitSlop.around(IconSize.lg)}
             accessibilityRole="button"
             accessibilityLabel="Go back"
             style={styles.headerIconBtn}
@@ -231,7 +231,7 @@ export default function SellerAuctionCentreScreen() {
           </View>
           <AnimatedPressable
             onPress={navigateToCreate}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 12 }}
+            hitSlop={HitSlop.around(IconSize.lg)}
             accessibilityRole="button"
             accessibilityLabel="Create new auction"
             style={styles.headerIconBtn}

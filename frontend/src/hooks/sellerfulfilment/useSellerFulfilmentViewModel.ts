@@ -52,6 +52,8 @@ export interface UseSellerFulfilmentViewModelResult {
   etaWindow: string | null;
   escrowFootnote: string | null;
   statusLabel: string;
+  /** The item check holds dispatch — the blocked notice names the check, not the status. */
+  verificationHold: boolean;
   shortOrderId: string;
 }
 
@@ -85,7 +87,8 @@ export function useSellerFulfilmentViewModel({
       hasTracking: Boolean(order.trackingNumber),
       fulfilmentSnapshot: order.fulfilmentSnapshot ?? null,
       shipByDate: order.shipByDate ?? null,
-      dispatchExtension: order.dispatchExtension ?? null });
+      dispatchExtension: order.dispatchExtension ?? null,
+      verificationBlocksDispatch: order.verificationBlocksDispatch ?? null });
   }, [order, isSeller, hasReview]);
   const canDispatch = capabilities?.canDispatch ?? false;
   const canProposeExtension = capabilities?.canProposeExtension ?? false;
@@ -123,6 +126,7 @@ export function useSellerFulfilmentViewModel({
 
   const shortOrderId = order ? order.id.slice(0, 8).toUpperCase() : '';
   const statusLabel = order ? humaniseStatus(order.status) : '';
+  const verificationHold = order?.verificationBlocksDispatch === true;
 
   return {
     isSeller,
@@ -144,6 +148,7 @@ export function useSellerFulfilmentViewModel({
     etaWindow,
     escrowFootnote,
     statusLabel,
+    verificationHold,
     shortOrderId,
   };
 }

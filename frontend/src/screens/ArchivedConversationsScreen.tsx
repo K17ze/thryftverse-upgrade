@@ -7,7 +7,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useStore } from '../store/useStore';
 import { useToast } from '../context/ToastContext';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
-import { Space } from '../theme/designTokens';
+import { Space, HitSlop } from '../theme/designTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { FlagshipScreen, FlagshipHeader, FlagshipState } from '../components/flagship';
@@ -151,7 +151,7 @@ export default function ArchivedConversationsScreen() {
             archivedConversations.length > 0 ? (
               <AnimatedPressable
                 onPress={handleClearAll}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                hitSlop={HitSlop.around(20)}
                 hapticFeedback="medium"
                 accessibilityLabel={t('archived.clearAllConversations')}
                 accessibilityRole="button"

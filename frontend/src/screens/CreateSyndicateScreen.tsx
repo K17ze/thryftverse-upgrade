@@ -23,6 +23,7 @@ import { IconSize, type IoniconsGlyphName } from '../theme/iconTokens';
 import { AppInput } from '../components/ui/AppInput';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { Space, Radius, DockConstants, Control, Stroke, LetterSpacing } from '../theme/designTokens';
+import { Motion } from '../theme/motionTokens';
 import { TypographyV2 } from '../theme/typography.v2';
 import { useBackendData } from '../context/BackendDataContext';
 import { useQueryClient } from '@tanstack/react-query';
@@ -470,7 +471,7 @@ export default function CreateCoOwnScreen() {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]} showsVerticalScrollIndicator={false}>
         {/* ── Stage 1: Select listing ── */}
         {stage === 'select' && (
-          <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(250)}>
+          <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.mediaLoad.duration)}>
             <CoOwnIssueStudioStep
               stepNumber={1}
               totalSteps={3}
@@ -547,7 +548,7 @@ export default function CreateCoOwnScreen() {
 
         {/* ── Stage 2: Configure units and price ── */}
         {stage === 'configure' && (
-          <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(250)}>
+          <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.mediaLoad.duration)}>
             <CoOwnIssueStudioStep
               stepNumber={2}
               totalSteps={3}
@@ -742,7 +743,7 @@ export default function CreateCoOwnScreen() {
 
         {/* ── Stage 3: Review and issue ── */}
         {stage === 'review' && (
-          <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(250)}>
+          <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.mediaLoad.duration)}>
             <CoOwnIssueStudioStep
               stepNumber={3}
               totalSteps={3}
@@ -810,7 +811,7 @@ export default function CreateCoOwnScreen() {
 
         {/* ── Stage 4: Recourse agreement — seller signs personal liability ── */}
         {stage === 'recourse' && (
-          <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(250)}>
+          <Reanimated.View entering={reducedMotion ? undefined : FadeIn.duration(Motion.transitions.mediaLoad.duration)}>
             <CoOwnIssueStudioStep
               stepNumber={4}
               totalSteps={4}

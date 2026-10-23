@@ -386,7 +386,7 @@ export default function VerificationResponseScreen() {
                   <Pressable
                     style={styles.photoRemoveBtn}
                     onPress={() => handleRemovePhoto(index)}
-                    hitSlop={{ top: HitSlop.around(22), bottom: HitSlop.around(22), left: 8, right: 8 }}
+                    hitSlop={HitSlop.around(22)}
                     accessibilityRole="button"
                     accessibilityLabel={`Remove photo ${index + 1}`}
                   >

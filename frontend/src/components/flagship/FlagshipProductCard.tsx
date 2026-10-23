@@ -81,7 +81,6 @@ export function FlagshipProductCard({
               onToggleSave();
             }}
             style={styles.saveBtn}
-            hitSlop={12}
             accessibilityLabel={saved ? 'Remove from saved' : 'Save item'}
             accessibilityRole="button"
             accessibilityState={{ selected: saved }}

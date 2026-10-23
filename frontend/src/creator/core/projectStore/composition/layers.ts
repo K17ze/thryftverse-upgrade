@@ -140,6 +140,10 @@ const TextLayerPayloadSchema = z.object({
     radius: z.number().min(0).default(4),
     paddingX: z.number().min(0).default(8),
     paddingY: z.number().min(0).default(4),
+    // Silhouette: absent/'block' = one rounded rect around the text box
+    // (what every historical layer drew), 'highlight' = per-line joined
+    // shape with rounded step corners (Snap-style caption highlight).
+    style: z.enum(['block', 'highlight']).optional(),
   }).optional(),
   // Backward compat: legacy backgroundColor string.
   backgroundColor: z.string().optional(),
