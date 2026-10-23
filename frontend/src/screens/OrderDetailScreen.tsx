@@ -33,6 +33,8 @@ import { TransactionBreakdown } from '../components/orders/TransactionBreakdown'
 import { OrderSupportSection } from '../components/orders/OrderSupportSection';
 import { OrderAuthenticationSection } from '../components/orders/OrderAuthenticationSection';
 import { ReturnCaseCard } from '../components/orders/ReturnCaseCard';
+import { FullscreenMediaViewer } from '../components/product/FullscreenMediaViewer';
+import { returnCaseEvidenceViewerMedia } from '../components/returns/ReturnCaseClaimFacts';
 import { useReturnCase } from '../hooks/useReturnCase';
 import { useReturnCaseActions } from '../hooks/useReturnCaseActions';
 import { OrderSaleReceiptSection } from '../components/orders/OrderSaleReceiptSection';
@@ -80,6 +82,12 @@ export default function OrderDetailScreen() {
   // at when they came from their own list of returns, otherwise the order's
   // current one. Null when neither exists.
   const { returnCase, refresh: refreshReturnCase } = useReturnCase(orderId, returnCaseId);
+  // A return's attachments are opened in the app's own media viewer, mounted here
+  // rather than inside the card because the card sits in this page's scroll and a
+  // full-size attachment is not part of a scrolling column. Only which one the reader
+  // asked for is held here; the list itself is resolved from the case at the moment
+  // the viewer opens, by the same owner the card's tiles read.
+  const [returnAttachmentIndex, setReturnAttachmentIndex] = React.useState<number | null>(null);
   // Live-sale receipt (W28-A) — null is the verdict for a non-live order;
   // the section mounts nothing then, so the read is free for plain orders.
   const { receipt: saleReceipt } = useOrderSaleReceipt(orderId);
@@ -471,6 +479,7 @@ export default function OrderDetailScreen() {
               isStepInSubmitting={isStepInSubmitting}
               onStepIn={handleStepIn}
               onOpenLabel={(url) => { void handleOpenShippingLabel(url); }}
+              onOpenAttachment={setReturnAttachmentIndex}
               formatPrice={(amountGbp) => formatFromFiat(amountGbp, 'GBP', fiatOpts)}
               onAction={(action) => void handleReturnCaseAction(action)}
               isActionSubmitting={returnCaseActions.isSubmitting}
@@ -521,6 +530,21 @@ export default function OrderDetailScreen() {
         confirmSheetBusy={orderMutation != null || isStepInSubmitting || returnCaseActions.isSubmitting}
         onDismissConfirmSheet={dismissConfirmSheet}
       />
+
+      {/* A return's attachment, opened full size from the filmstrip the case card
+          states. This is the same viewer the item page, the auction page and the look
+          page use, mounted at the top of the page tree so it covers the sticky footer
+          the way any other full-size media does: a buyer's photograph of a flaw is
+          media like any other, and a second viewer built for returns would be a second
+          set of rules for the same thing. */}
+      {returnCase && returnAttachmentIndex !== null ? (
+        <FullscreenMediaViewer
+          media={returnCaseEvidenceViewerMedia(returnCase, isBuyer ? 'buyer' : 'seller')}
+          initialIndex={returnAttachmentIndex}
+          visible
+          onClose={() => setReturnAttachmentIndex(null)}
+        />
+      ) : null}
     </OrderDetailChrome>
   );
 }

@@ -20,34 +20,42 @@
  * `maximumPhotosAllowed`, `minimumPhotosRequired`, `photoInstruction` and
  * `photoRequiredMessage` (evidence_id ev_105b4798…), and
  * `ReturnPhotoModuleTransformer` (ev_c11073c6…) turns it into UI state with an
- * `imageLoaderFactory`, a `nonFatalReporter` and a `returnMediaGalleryComposeEvent`
- * — an attachment that fails to load is a failed attachment, not a broken page. The
- * per-cell shape is `PhotoCellUxState` (ev_33746e00…): a loading state, an
- * authenticated URL, an index and a total for the accessibility label. ThryftVerse
- * already has that machinery in CachedImage — a pending tile, and a failed load that
- * says it failed instead of leaving a blank square — so this component uses it and
- * owns only the attribution and the count, which utils/returnCase.ts words.
+ * `imageLoaderFactory`, a `nonFatalReporter` and a
+ * `returnMediaGalleryComposeEvent`. The per-cell shape is `PhotoCellUxState`
+ * (ev_33746e00…): a loading state, an authenticated URL, an index and a total for
+ * the accessibility label. What a tap opens is the most instructive part: that
+ * compose event is constructed from
+ * `viewitem.mediagallery.MediaGalleryFragmentFactoryImpl` and its
+ * `MediaGalleryFragmentTransitionHelperImpl` (ev_a8a8e0c5…) — eBay opens a
+ * return's evidence in the same media gallery it uses to show a listing's photos,
+ * with a transition from the cell that was tapped. It does not own a
+ * returns-specific viewer. This section follows the same decision: attachments open
+ * in components/product/FullscreenMediaViewer.tsx, the viewer the item detail page,
+ * the auction page and the look page already use, and the host that can honour the
+ * tap is the one that supplies it.
  *
  * Nothing here is inferred. The entitlement is a copy of the basis row and only
  * appears while a decision on the merits is open; the statement appears only when a
  * buyer actually wrote one, and it is quoted as theirs; attachments are named by
- * whose they are and where they sit in the list, so a tile that could not be loaded
- * is still a known part of the record. No fact here is shown as a badge, a chip or a
+ * whose they are and where they sit in the list, so a tile that failed to load is
+ * still a known part of the record. No fact here is shown as a badge, a chip or a
  * colour: these are sentences about a case, and the sheet they sit in is the
  * containment.
  */
 
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CachedImage } from '../CachedImage';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { FontFamily, Radius, Space } from '../../theme/designTokens';
+import { FontFamily, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import {
   describeReturnCaseEntitlement,
+  describeReturnCaseEvidence,
   describeReturnCaseStatement,
-  returnCaseEvidenceLabel,
 } from '../../utils/returnCase';
+import { haptics } from '../../utils/haptics';
+import type { ProductMediaItem } from '../../platform/product/productDetailViewModel';
 import type { ReturnCase } from '../../services/returnsApi';
 
 /** The width at which a photograph of an item is worth looking at, and the width
@@ -60,6 +68,37 @@ const EVIDENCE_TILE = 132;
  *  told, in the open, that what they are reading is shorter than what was written. */
 const STATEMENT_LINES = 6;
 
+/**
+ * What a host is given to open one of these attachments full size.
+ *
+ * The tiles and the viewer are one list in one order with one set of names: a viewer
+ * that opened a different attachment from the one that was tapped, or named it
+ * differently, would be worse than no viewer at all — the reader would be looking at
+ * something else and calling it the same thing. `contain`, because evidence is what a
+ * decision is being made on and a flaw cropped out of the frame is no longer in the
+ * record anybody is judging. The label the owner words for each attachment is handed
+ * over as the viewer's alt text, so a screen reader is told what it is being shown
+ * rather than which position in a strip is active.
+ *
+ * eBay reaches the same shape from the other side: a tap on a return photo opens
+ * through `AfterSalesMediaGalleryComposeEvent`, which is constructed from the item
+ * surface's own `viewitem.mediagallery.MediaGalleryFragmentFactoryImpl` and its
+ * transition helper (ev_a8a8e0c5…). The reference does not keep a second media
+ * contract for returns either.
+ */
+export function returnCaseEvidenceViewerMedia(
+  caseFacts: Pick<ReturnCase, 'evidenceMediaUrls'>,
+  viewerRole: 'buyer' | 'seller',
+): ProductMediaItem[] {
+  return describeReturnCaseEvidence(caseFacts, viewerRole).map((attachment) => ({
+    id: `${attachment.index}-${attachment.uri}`,
+    uri: attachment.uri,
+    kind: attachment.isVideo ? 'video' : 'image',
+    fit: 'contain',
+    altText: attachment.label,
+  }));
+}
+
 export interface ReturnCaseClaimFactsProps {
   /** The case's own substance, exactly as its read carries it. */
   caseFacts: Pick<
@@ -68,20 +107,27 @@ export interface ReturnCaseClaimFactsProps {
   >;
   /** Which side of the case is reading, because attribution is part of the fact. */
   viewerRole: 'buyer' | 'seller';
+  /**
+   * Supplied only by a host that can open the attachment. An attachment that looks
+   * tappable and is not is the same defect as a chevron that leads nowhere (§11), so
+   * the affordance appears exactly where it can be honoured, and nowhere else.
+   */
+  onOpenAttachment?: (index: number) => void;
 }
 
 export function ReturnCaseClaimFacts({
   caseFacts,
   viewerRole,
+  onOpenAttachment,
 }: ReturnCaseClaimFactsProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const entitlement = describeReturnCaseEntitlement(caseFacts);
   const statement = describeReturnCaseStatement(caseFacts, viewerRole);
-  const attachments = (caseFacts.evidenceMediaUrls ?? []).filter(
-    (url) => typeof url === 'string' && url.trim().length > 0,
-  );
+  // Resolved once, here: the tiles, the labels and the viewer the host opens all
+  // read the same list, in the same order, with the same count.
+  const attachments = describeReturnCaseEvidence(caseFacts, viewerRole);
 
   // A case with no basis wording, no written account and no attachments says
   // nothing here. An empty section is a claim about the case, and it would be a
@@ -121,29 +167,61 @@ export function ReturnCaseClaimFacts({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.strip}
         >
-          {attachments.map((url, index) => (
-            <CachedImage
-              // The evidence route appends to the recorded list, so the same
-              // attachment can legitimately appear twice; the position in the
-              // record is what makes each one addressable.
-              key={`${index}-${url}`}
-              uri={url}
-              style={styles.tile}
-              contentFit="cover"
-              downscaleWidth={EVIDENCE_TILE}
-              accessibilityRole="image"
-              accessibilityLabel={returnCaseEvidenceLabel(
-                index,
-                attachments.length,
-                viewerRole,
-              )}
-              // CachedImage's own failure treatment, used truthfully: the
-              // attachment is still part of the record, only its preview is not
-              // available. A blank square would read as an empty case.
-              emptyIcon="image-outline"
-              emptyLabel="No preview"
-            />
-          ))}
+          {attachments.map((attachment) => {
+            // The evidence route appends to the recorded list, so the same
+            // attachment can legitimately appear twice; the position in the
+            // record is what makes each one addressable.
+            const key = `${attachment.index}-${attachment.uri}`;
+            const openable = onOpenAttachment !== undefined;
+            const image = (
+              <CachedImage
+                uri={attachment.uri}
+                style={styles.tile}
+                contentFit="cover"
+                downscaleWidth={EVIDENCE_TILE}
+                // The tile is never announced on its own. The element that carries
+                // the label — the control when there is one, the tile's own box
+                // when there is not — says what this attachment is and whose it is.
+                accessible={false}
+                // CachedImage's own failure treatment, used truthfully: the
+                // attachment is still part of the record, only its preview is not
+                // available. A blank square would read as an empty case.
+                emptyIcon="image-outline"
+                emptyLabel="No preview"
+              />
+            );
+
+            if (!openable) {
+              return (
+                <View key={key} accessible accessibilityLabel={attachment.label}>
+                  {image}
+                </View>
+              );
+            }
+
+            return (
+              <Pressable
+                key={key}
+                onPress={() => {
+                  // The press language every return control in this app uses: the
+                  // haptic belongs with the control that was pressed.
+                  haptics.tap();
+                  onOpenAttachment(attachment.index);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={attachment.label}
+                accessibilityHint={
+                  attachment.isVideo
+                    ? 'Opens the video attachment full size'
+                    : 'Opens the attachment full size, with pinch and double-tap to zoom'
+                }
+                hitSlop={HitSlop.around(4)}
+                style={({ pressed }) => [styles.tileTarget, pressed && styles.tilePressed]}
+              >
+                {image}
+              </Pressable>
+            );
+          })}
         </ScrollView>
       ) : null}
     </View>
@@ -190,6 +268,14 @@ function createStyles(colors: ThemeColors) {
       height: EVIDENCE_TILE,
       borderRadius: Radius.lg,
       backgroundColor: colors.surfaceAlt,
+    },
+    // A press says "this opens", it does not resize, re-round or re-space the
+    // attachment. The whole tile reacts, and only its brightness changes.
+    tileTarget: {
+      borderRadius: Radius.lg,
+    },
+    tilePressed: {
+      opacity: 0.86,
     },
   });
 }

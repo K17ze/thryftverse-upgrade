@@ -32,6 +32,7 @@ import {
   describeReturnCaseShipment,
   describeReturnCaseAccount,
   describeReturnCaseEntitlement,
+  describeReturnCaseEvidence,
   describeReturnCaseStatement,
   returnCaseEvidenceLabel,
   returnCaseShipmentCorrection,
@@ -1191,5 +1192,52 @@ describe('the substance a return case is decided on', () => {
       .toBe('Evidence attachment 3 of 4 the buyer added to this return');
     expect(returnCaseEvidenceLabel(3, 4, 'buyer'))
       .toBe('Evidence attachment 4 of 4 you added to this return');
+  });
+
+  it('resolves attachments as the record holds them, not as a surface would prefer them', () => {
+    const attachments = describeReturnCaseEvidence(
+      claimFacts({
+        evidenceMediaUrls: [
+          'https://cdn.test/seam.jpg',
+          '   ',
+          '',
+          'https://cdn.test/lining.mp4',
+          'https://cdn.test/seam.jpg',
+        ],
+      }),
+      'seller',
+    );
+
+    // A blank entry is not an attachment, so it is not counted as one. A repeat is a
+    // repeat in the record: a surface that quietly de-duplicates tells the reader the
+    // buyer sent fewer things than they sent, on the very evidence a decision rests
+    // on. The total each one is named with is the total that is actually there.
+    expect(attachments.map((item) => item.uri)).toEqual([
+      'https://cdn.test/seam.jpg',
+      'https://cdn.test/lining.mp4',
+      'https://cdn.test/seam.jpg',
+    ]);
+    expect(attachments.map((item) => item.index)).toEqual([0, 1, 2]);
+    expect(attachments.map((item) => item.total)).toEqual([3, 3, 3]);
+    expect(attachments.map((item) => item.label)).toEqual([
+      'Evidence attachment 1 of 3 the buyer added to this return',
+      'Evidence attachment 2 of 3 the buyer added to this return',
+      'Evidence attachment 3 of 3 the buyer added to this return',
+    ]);
+
+    // What is called a video is decided by the same URI rule the app's media viewer
+    // uses to decide what it is playing, not by what a surface would find convenient.
+    expect(attachments.map((item) => item.isVideo)).toEqual([false, true, false]);
+
+    // The same attachments, named to the reader who added them.
+    expect(
+      describeReturnCaseEvidence(
+        claimFacts({ evidenceMediaUrls: ['https://cdn.test/seam.jpg'] }),
+        'buyer',
+      ).map((item) => item.label),
+    ).toEqual(['Evidence attachment 1 of 1 you added to this return']);
+
+    // A case with no attachments has no attachments, and nothing is said about them.
+    expect(describeReturnCaseEvidence(claimFacts({}), 'buyer')).toEqual([]);
   });
 });

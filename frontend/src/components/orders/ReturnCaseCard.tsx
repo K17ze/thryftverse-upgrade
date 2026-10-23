@@ -24,6 +24,11 @@ interface Props {
   isStepInSubmitting: boolean;
   onStepIn: () => void;
   onOpenLabel: (url: string) => void;
+  /** Supplied only by a page that can show an attachment full size. The card is
+       mounted inside the order page's scroll, so the viewer itself belongs to the
+       page; what the card can do is hand the request up, and show the affordance
+       only where it can be honoured. */
+  onOpenAttachment?: (index: number) => void;
   formatPrice: (amountGbp: number) => string;
   /** Legal state-machine transition dispatch — wired to returnsApi in the
    *  parent. When absent the card renders status only. */
@@ -61,6 +66,7 @@ export function ReturnCaseCard({
   isStepInSubmitting,
   onStepIn,
   onOpenLabel,
+  onOpenAttachment,
   formatPrice,
   onAction,
   isActionSubmitting = false }: Props) {
@@ -182,6 +188,7 @@ export function ReturnCaseCard({
       <ReturnCaseClaimFacts
         caseFacts={returnCase}
         viewerRole={isBuyer ? 'buyer' : 'seller'}
+        onOpenAttachment={onOpenAttachment}
       />
 
       {/* What this return records about its parcel — the same sentence the

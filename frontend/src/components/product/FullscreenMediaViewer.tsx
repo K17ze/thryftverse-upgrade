@@ -209,6 +209,13 @@ function FullscreenImagePage({
             contentFit="contain"
             focalPoint={item.focalPoint ?? undefined}
             downscaleWidth={Math.round(width * 2)}
+            /* A full-size image in this viewer was silent to a screen reader: the
+               strip below named which position was showing, never what the image
+               was. Where the caller supplies words for it — a listing's alt text, a
+               return's attachment label — they are said; where it does not, nothing
+               is invented. */
+            accessibilityRole={item.altText ? 'image' : undefined}
+            accessibilityLabel={item.altText ?? undefined}
           />
         </Reanimated.View>
       </Reanimated.View>

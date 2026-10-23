@@ -43,13 +43,14 @@
  * described afterwards.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { ReturnCaseActions } from '../orders/ReturnCaseActions';
 import { ReturnCaseHistory } from './ReturnCaseHistory';
-import { ReturnCaseClaimFacts } from './ReturnCaseClaimFacts';
+import { ReturnCaseClaimFacts, returnCaseEvidenceViewerMedia } from './ReturnCaseClaimFacts';
 import { ReturnCaseShipmentFacts } from './ReturnCaseShipmentFacts';
+import { FullscreenMediaViewer } from '../product/FullscreenMediaViewer';
 import type { OrderRole } from '../orders/orderCapabilities';
 import {
   getReturnCaseStatusLabel,
@@ -106,8 +107,22 @@ export function ReturnCaseActionSheet<T>({
   const shipmentCorrection = returnCase ? returnCaseShipmentCorrection(returnCase) : null;
   const canAct = legalMove !== null || shipmentCorrection !== null;
 
+  // Which attachment the reader asked to see full size, and what the viewer is
+  // given. Both come from describeReturnCaseEvidence, so the tiles in this sheet and
+  // the pages in the viewer are the same list in the same order: a viewer that
+  // opened a different attachment from the one that was tapped would be worse than
+  // no viewer at all. The viewer belongs here, beside the sheet rather than inside
+  // it, because a full-size attachment is not part of a scrolling panel — it is the
+  // screen for a moment, and the sheet's own scroll is not its container.
+  const [attachmentIndex, setAttachmentIndex] = useState<number | null>(null);
+  const media = useMemo(
+    () => (returnCase ? returnCaseEvidenceViewerMedia(returnCase, role) : []),
+    [returnCase, role],
+  );
+
   return (
-    <BottomSheet visible onDismiss={onDismiss} snapPoint={0.7}>
+    <>
+      <BottomSheet visible onDismiss={onDismiss} snapPoint={0.7}>
       <View style={styles.sheet}>
         <Text style={styles.title} numberOfLines={2}>
           {title}
@@ -125,8 +140,14 @@ export function ReturnCaseActionSheet<T>({
           // no surface has ever shown them, so a seller has been declining returns
           // without knowing the buyer paid for protection on the order, without the
           // sentence the buyer wrote, and without their photographs — and a buyer has
-          // been re-reading a case without ever seeing what they submitted.
-          <ReturnCaseClaimFacts caseFacts={returnCase} viewerRole={role} />
+          // been re-reading a case without ever seeing what they submitted. The
+          // attachments are tappable because this sheet can open them: full size, in
+          // the same viewer the item page, the auction page and the look page use.
+          <ReturnCaseClaimFacts
+            caseFacts={returnCase}
+            viewerRole={role}
+            onOpenAttachment={setAttachmentIndex}
+          />
         ) : null}
 
         {returnCase ? (
@@ -207,7 +228,22 @@ export function ReturnCaseActionSheet<T>({
           />
         ) : null}
       </View>
-    </BottomSheet>
+      </BottomSheet>
+
+      {media.length > 0 && attachmentIndex !== null ? (
+        // Opened beside the sheet, not inside it: a full-size attachment fills the
+        // window, keeps its own close control, names which attachment is showing and
+        // how many there are, and offers pinch and double-tap zoom. Closing it comes
+        // back to the sheet with the case still open, which is the point — looking
+        // closely at an attachment was never a different place.
+        <FullscreenMediaViewer
+          media={media}
+          initialIndex={attachmentIndex}
+          visible
+          onClose={() => setAttachmentIndex(null)}
+        />
+      ) : null}
+    </>
   );
 }
 

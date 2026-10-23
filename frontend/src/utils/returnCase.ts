@@ -14,6 +14,7 @@ import {
   type ReturnCaseStatus,
 } from '../services/returnsApi';
 import { formatFullDateTime, formatRelativeTime, formatShortDate } from './dateFormat';
+import { isVideoUri } from './media';
 
 export type RefundAmountError = 'required' | 'invalid' | 'exceeds_total';
 
@@ -1001,4 +1002,51 @@ export function returnCaseEvidenceLabel(
   return viewerRole === 'buyer'
     ? `Evidence attachment ${ordinal} you added to this return`
     : `Evidence attachment ${ordinal} the buyer added to this return`;
+}
+
+/** One attachment, in the position the case record holds it in, with the words a
+ *  surface is allowed to say about it. */
+export interface ReturnCaseEvidenceAttachment {
+  readonly uri: string;
+  readonly index: number;
+  readonly total: number;
+  /** The label for this one attachment, already named for the reader looking at it. */
+  readonly label: string;
+  /** Whether the record's own URI says this is a moving picture. */
+  readonly isVideo: boolean;
+}
+
+/**
+ * The attachments a buyer added to a case, resolved once so that the row of tiles,
+ * the full-size viewer and the words on both cannot disagree.
+ *
+ * A surface that filtered this list its own way would be deciding what the buyer
+ * submitted: a blank entry is not an attachment, so it goes; a repeat is a repeat in
+ * the record, so it stays, because a surface that silently de-duplicates tells the
+ * reader the buyer sent fewer things than they sent. The ordinal and total travel
+ * with each entry for the same reason a tracking number is stated complete — the
+ * count is part of what the attachment means.
+ *
+ * `isVideo` comes from the app's own URI rule (utils/media.ts isVideoUri), the same
+ * rule the media viewer uses to decide what it is playing, so no surface labels a
+ * moving picture a photograph. eBay's evidence module reaches the same conclusion
+ * through `ReturnPhotoModuleTransformer`, which hands the cells an
+ * `imageLoaderFactory` and a `returnMediaGalleryComposeEvent` (its own
+ * AfterSalesMediaGalleryComposeEvent) rather than leaving each cell to guess.
+ */
+export function describeReturnCaseEvidence(
+  caseFacts: Pick<ReturnCase, 'evidenceMediaUrls'>,
+  viewerRole: 'buyer' | 'seller',
+): ReturnCaseEvidenceAttachment[] {
+  const urls = (caseFacts.evidenceMediaUrls ?? []).filter(
+    (url) => typeof url === 'string' && url.trim().length > 0,
+  );
+  const total = urls.length;
+  return urls.map((uri, index) => ({
+    uri,
+    index,
+    total,
+    label: returnCaseEvidenceLabel(index, total, viewerRole),
+    isVideo: isVideoUri(uri),
+  }));
 }
