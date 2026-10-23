@@ -69,16 +69,6 @@ export function readListingShareReference(value: unknown): { listingId: string }
   return { listingId: listingId.trim() };
 }
 
-/**
- * True when a stored card predates this contract: it carries the sender's copy of
- * the seller without the server's `sellerId`, so its facts still need resolving.
- */
-export function listingShareNeedsFacts(value: unknown): boolean {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const share = value as Record<string, unknown>;
-  return typeof share.listingId === 'string' && typeof share.sellerId !== 'string';
-}
-
 interface ListingFactRow extends QueryResultRow {
   id: string;
   title: string;

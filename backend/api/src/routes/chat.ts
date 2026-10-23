@@ -21,7 +21,6 @@ import { evaluateRisk, recordExecution } from '../lib/riskDecision.js';
 import { scanMessageForScamPatterns } from '../lib/messageScamScanner.js';
 import { recordConsumerReport } from '../lib/safetyCaseService.js';
 import {
-  listingShareNeedsFacts,
   readListingShareReference,
   resolveListingShareFacts,
   type ListingShareFacts,
@@ -876,22 +875,21 @@ async function serializeChatMessageRows(
     }
   }
 
-  // Shared-listing cards written before the server owned their facts carry the
-  // sender's copy of the item and its seller. Resolve the trading facts for those
-  // rows in one batch — the same treatment the poster backfill above gets — so a
-  // card in an older conversation states what the item and the seller are now,
-  // rather than what one app once chose to write about them.
-  const legacyListingIds = rows
-    .map((r) => {
-      const share = (r.metadata ?? {}).listingShare;
-      return listingShareNeedsFacts(share) ? readListingShareReference(share) : null;
-    })
+  // A shared-listing card is a claim about now, not about then: it states a price, a cover
+  // image, a sold state and a seller's standing, and every one of those changes in the
+  // listing tables. So the read path resolves every card from durable state in one batch,
+  // whether the row was written before or after the server took ownership of card facts - a
+  // card that stops being re-resolved starts restating what was true when it was sent.
+  // The copy stored on the message is what a card falls back to when this read cannot be
+  // made, not what it prefers.
+  const sharedListingIds = rows
+    .map((r) => readListingShareReference((r.metadata ?? {}).listingShare))
     .filter((reference): reference is { listingId: string } => reference !== null)
     .map((reference) => reference.listingId);
   const listingFacts = new Map<string, ListingShareFacts>();
-  if (legacyListingIds.length > 0) {
+  if (sharedListingIds.length > 0) {
     try {
-      for (const [listingId, facts] of await resolveListingShareFacts(db, legacyListingIds)) {
+      for (const [listingId, facts] of await resolveListingShareFacts(db, sharedListingIds)) {
         listingFacts.set(listingId, facts);
       }
     } catch {
@@ -908,9 +906,11 @@ async function serializeChatMessageRows(
     if (resolvedPoster && typeof metadata.posterUri !== 'string') {
       metadata.posterUri = resolvedPoster;
     }
-    if (listingShareNeedsFacts(metadata.listingShare)) {
-      const reference = readListingShareReference(metadata.listingShare);
-      const facts = reference ? listingFacts.get(reference.listingId) : undefined;
+    const cardReference = readListingShareReference(metadata.listingShare);
+    if (cardReference) {
+      const facts = listingFacts.get(cardReference.listingId);
+      // No entry means the listing row is gone: the message genuinely shared something, and
+      // it keeps what it shared rather than becoming an empty bubble.
       if (facts) metadata.listingShare = { ...(metadata.listingShare as Record<string, unknown>), ...facts };
     }
     const baseReturn: Record<string, unknown> = {

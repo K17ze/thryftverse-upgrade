@@ -23,8 +23,13 @@
  * (lib/listingChatCardFacts.ts):
  *  - a send that names a listing stores the title, price, sold state, cover and
  *    seller standing the database holds, not the values the sending app claimed;
- *  - a card stored before that contract existed is resolved on read, in one
- *    batch, exactly as a missing poster is.
+ *  - a send that names a listing stores the title, price, sold state, cover and
+ *    seller standing the database holds, not the values the sending app claimed;
+ *  - every shared card is re-read from the listings table on read, in one batch, so
+ *    a card states what the item and its seller are now rather than what was true
+ *    when the card was written;
+ *  - when that read cannot be made, the card keeps the copy both people were shown
+ *    instead of disappearing from the conversation it is part of.
  */
 
 import assert from "node:assert/strict";
@@ -67,8 +72,26 @@ const LISTING_ROW = {
   review_count: "12",
 };
 
-interface FakeAsset {
-  id: string;
+/** A second listing in the same conversation, with its own current facts. Read tests
+ *  use it to prove one batch serves every card in the page. */
+const LISTING_ID_2 = "listing-2";
+const LISTING_ROW_2 = {
+  id: LISTING_ID_2,
+  title: "Barbour Bedale Waxed Cotton Jacket",
+  price_gbp: "139.50",
+  original_price_gbp: null,
+  brand: "Barbour",
+  size: "L",
+  condition: "Used — Good",
+  status: "available",
+  seller_id: OTHER,
+  seller_username: SELLER_NAME,
+  cover_image: "https://cdn.test/listing-2/cover.jpg",
+  avg_rating: "4.90",
+  review_count: "208",
+};
+
+interface FakeAsset {  id: string;
   owner_id: string;
   canonical_url: string;
   status: string;
@@ -85,6 +108,9 @@ interface FakeDbOptions {
   forwardableAttachments?: Set<string>;
   /** Listings keyed by id — drives the shared-listing card fact lookup. */
   listings?: Map<string, Record<string, unknown>>;
+  /** When true the card-facts read fails outright, the way an older schema without
+   *  the review lifecycle tables or listing_images would fail it. */
+  listingFactsUnavailable?: boolean;
 }
 
 function fakeDb(options: FakeDbOptions = {}) {
@@ -187,6 +213,9 @@ function fakeDb(options: FakeDbOptions = {}) {
 
       // ── Shared-listing card facts (lib/listingChatCardFacts) ──
       if (/FROM listings l\s+LEFT JOIN users u/i.test(text)) {
+        if (options.listingFactsUnavailable) {
+          throw new Error('relation "listing_images" does not exist');
+        }
         const ids = (params?.[0] as string[]) ?? [];
         const resolved = ids
           .map((id) => listings.get(id))
@@ -632,10 +661,15 @@ test("POST messages with an unknown listingId stores no card rather than an unve
   }
 });
 
-// ── 8. Legacy listing cards are resolved on read, in one batch ──
+// ── 8. Every shared card is re-read from current facts, in one batch ──
 
-test("GET messages resolves listing cards stored before the server owned their facts", async () => {
-  const { app, db } = await buildApp({ listings: new Map([[LISTING_ID, LISTING_ROW]]) });
+test("GET messages re-reads shared listing cards from what the item is now, not from what a card once said", async () => {
+  const { app, db } = await buildApp({
+    listings: new Map<string, Record<string, unknown>>([
+      [LISTING_ID, LISTING_ROW],
+      [LISTING_ID_2, LISTING_ROW_2],
+    ]),
+  });
   const seed = (id: string, listingShare: Record<string, unknown>) => {
     db.messages.set(id, {
       id,
@@ -656,6 +690,7 @@ test("GET messages resolves listing cards stored before the server owned their f
     });
   };
   try {
+    // A card written before the server owned card facts: one client's description of the item.
     seed("msg-share-legacy", {
       listingId: LISTING_ID,
       title: "A title one client wrote",
@@ -663,15 +698,26 @@ test("GET messages resolves listing cards stored before the server owned their f
       sellerRating: 5.0,
       sellerReviewCount: 1,
     });
-    seed("msg-share-owned", {
+    // A card the server itself authored earlier - and the listing has since been repriced,
+    // sold, and gathered reviews. A stored copy of an out-of-date truth is still out of date:
+    // the card claims a price and a sold state to a buyer reading it today.
+    seed("msg-share-stale", {
       listingId: LISTING_ID,
       title: LISTING_ROW.title,
-      price: 4200,
+      price: 3900,
+      image: "https://cdn.test/listing-1/cover-2024.jpg",
       sellerId: OTHER,
       sellerUsername: SELLER_NAME,
-      sellerRating: 4.6,
-      sellerReviewCount: 12,
-      isSold: true,
+      sellerRating: 4.1,
+      sellerReviewCount: 9,
+      isSold: false,
+    });
+    // A different listing shared in the same page of messages.
+    seed("msg-share-other", {
+      listingId: LISTING_ID_2,
+      title: "A second typed title",
+      price: 1,
+      isSold: false,
     });
 
     const res = await app.inject({
@@ -684,21 +730,108 @@ test("GET messages resolves listing cards stored before the server owned their f
       ok: boolean;
       items: Array<{ id: string; metadata?: Record<string, unknown> }>;
     };
-    const legacy = body.items.find((i) => i.id === "msg-share-legacy");
-    assert.ok(legacy, "expected the legacy shared card in the list");
-    const share = legacy!.metadata?.listingShare as Record<string, unknown>;
-    assert.equal(share.title, LISTING_ROW.title);
-    assert.equal(share.price, 4200);
-    assert.equal(share.sellerId, OTHER);
+    const shareOf = (id: string): Record<string, unknown> => {
+      const item = body.items.find((i) => i.id === id);
+      assert.ok(item, `expected ${id} in the list`);
+      const share = item!.metadata?.listingShare as Record<string, unknown>;
+      assert.ok(share, `expected a card on ${id}`);
+      return share;
+    };
+
+    const legacy = shareOf("msg-share-legacy");
+    assert.equal(legacy.title, LISTING_ROW.title);
+    assert.equal(legacy.price, 4200);
+    assert.equal(legacy.sellerId, OTHER);
+    assert.equal(legacy.sellerRating, 4.6);
+    assert.equal(legacy.sellerReviewCount, 12);
+    assert.equal(legacy.isSold, true);
+
+    const stale = shareOf("msg-share-stale");
+    assert.equal(stale.price, 4200, "the repriced listing, not the price the card stored");
+    assert.equal(stale.originalPrice, 18000);
+    assert.equal(stale.image, LISTING_ROW.cover_image, "the cover the listing carries now");
+    assert.equal(stale.sellerRating, 4.6, "the standing the seller has now");
+    assert.equal(stale.sellerReviewCount, 12);
+    assert.equal(stale.isSold, true, "the listing sold after the card was written");
+
+    const other = shareOf("msg-share-other");
+    assert.equal(other.title, LISTING_ROW_2.title);
+    assert.equal(other.price, 13950);
+    assert.equal(other.sellerRating, 4.9);
+    assert.equal(other.sellerReviewCount, 208);
+    assert.equal(other.isSold, false);
+
+    // Three cards, two listings, one query.
+    const factsCalls = db.calls.filter((c) => /FROM listings l\s+LEFT JOIN users u/i.test(c.text));
+    assert.equal(factsCalls.length, 1);
+    assert.deepEqual(
+      [...new Set((factsCalls[0]!.params?.[0] as string[]) ?? [])].sort(),
+      [LISTING_ID, LISTING_ID_2],
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+// A card is part of the conversation whether or not its facts can be read today. When the
+// lookup fails - an older schema without listing_images or the review lifecycle tables - the
+// card keeps the copy both people were shown rather than disappearing, and nothing is invented
+// in its place.
+test("a shared card whose facts cannot be read keeps the copy both people were shown", async () => {
+  const { app, db } = await buildApp({
+    listings: new Map([[LISTING_ID, LISTING_ROW]]),
+    listingFactsUnavailable: true,
+  });
+  db.messages.set("msg-share-unreadable", {
+    id: "msg-share-unreadable",
+    conversation_id: CONV,
+    sender_type: "user",
+    sender_user_id: OTHER,
+    sender_bot_id: null,
+    body: "Shared a listing",
+    body_ciphertext: null,
+    key_version: null,
+    metadata: {
+      listingShare: {
+        listingId: LISTING_ID,
+        title: LISTING_ROW.title,
+        price: 4200,
+        sellerId: OTHER,
+        sellerUsername: SELLER_NAME,
+        sellerRating: 4.6,
+        sellerReviewCount: 12,
+        isSold: true,
+      },
+    },
+    created_at: "2026-01-03T00:00:00.000Z",
+    client_message_id: null,
+    reply_to_message_id: null,
+    deleted_for_everyone_at: null,
+    edit_version: 0,
+    edited_at: null,
+  });
+  try {
+    const res = await app.inject({
+      method: "GET",
+      url: `/chat/conversations/${CONV}/messages`,
+      headers: auth,
+    });
+    assert.equal(res.statusCode, 200, res.body);
+    const body = res.json() as {
+      ok: boolean;
+      items: Array<{ id: string; metadata?: Record<string, unknown> }>;
+    };
+    const item = body.items.find((i) => i.id === "msg-share-unreadable");
+    assert.ok(item, "the message and its card survive an unreadable fact");
+    const share = item!.metadata?.listingShare as Record<string, unknown>;
     assert.equal(share.sellerRating, 4.6);
     assert.equal(share.sellerReviewCount, 12);
     assert.equal(share.isSold, true);
-
-    // A card the server already authored is left alone, and two rows asking for
-    // the same facts cost one lookup.
-    const factsCalls = db.calls.filter((c) => /FROM listings l\s+LEFT JOIN users u/i.test(c.text));
-    assert.equal(factsCalls.length, 1);
-    assert.deepEqual(factsCalls[0]!.params?.[0], [LISTING_ID]);
+    // The read was attempted; the fallback is a recovery, not a skipped lookup.
+    assert.ok(
+      db.calls.some((c) => /FROM listings l\s+LEFT JOIN users u/i.test(c.text)),
+      "expected the card-facts read to be attempted",
+    );
   } finally {
     await app.close();
   }
