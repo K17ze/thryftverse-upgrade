@@ -88,6 +88,103 @@ interface ListingFactRow extends QueryResultRow {
 const MINOR_UNITS = 100;
 
 /**
+ * The published-review aggregate, correlated on `l.seller_id`. One rule, interpolated by every
+ * chat query that states a standing: the average excludes `is_auto` rows so an automated 5★
+ * never moves a score, while the count includes them because they render in the review list the
+ * reader sees. Same filter `routes/sellers.ts` uses for the public seller profile, so a card and
+ * a profile cannot disagree about the same seller.
+ */
+const PUBLISHED_REVIEW_AGGREGATE = `
+        (
+          SELECT AVG(r.rating) FILTER (WHERE NOT r.is_auto)::numeric(3,2)
+            FROM order_reviews r
+            LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+           WHERE r.seller_id = l.seller_id
+             AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+        ) AS avg_rating,
+        (
+          SELECT COUNT(*)::text
+            FROM order_reviews r
+            LEFT JOIN review_publication_state ps ON ps.review_id = r.id
+           WHERE r.seller_id = l.seller_id
+             AND COALESCE(ps.state, 'published') IN ('published', 'restored')
+        ) AS review_count`;
+
+export interface ListingSellerStanding {
+  listingId: string;
+  sellerId: string;
+  sellerUsername: string | null;
+  /** null when the seller has no scored review — never a fabricated 0.0. */
+  sellerRating: number | null;
+  sellerReviewCount: number;
+}
+
+/** Fail-closed for both halves of a standing: no scored review means no rating, and no rating
+ *  means the surface says nothing about a score. A 0.0 here would be a number the server made
+ *  up — order_reviews.rating is CHECK (rating >= 1 AND rating <= 5). */
+function standingOf(row: {
+  seller_id: string;
+  seller_username: string | null;
+  avg_rating: string | number | null;
+  review_count: string | number | null;
+}): Omit<ListingSellerStanding, 'listingId'> {
+  const avgRating = row.avg_rating === null ? null : Number(row.avg_rating);
+  return {
+    sellerId: row.seller_id,
+    sellerUsername: row.seller_username ?? null,
+    sellerRating: avgRating !== null && Number.isFinite(avgRating) ? avgRating : null,
+    sellerReviewCount: Number(row.review_count ?? 0) || 0,
+  };
+}
+
+interface SellerStandingRow extends QueryResultRow {
+  listing_id: string;
+  seller_id: string;
+  seller_username: string | null;
+  avg_rating: string | number | null;
+  review_count: string | number | null;
+}
+
+/**
+ * The standing of the seller of each listing in a batch, in one query, keyed by listing id. A
+ * conversation's item card states a price and a status for the thing on the table; the standing
+ * is the matching fact about the person the reader is dealing with, read with the identical
+ * eligibility rule the shared-listing card uses so the two can never disagree about one seller.
+ * A throw means the standing could not be read at all — callers degrade the claim, never the
+ * conversation.
+ */
+export async function resolveListingSellerStandings(
+  client: DbQueryable,
+  listingIds: readonly string[],
+): Promise<Map<string, ListingSellerStanding>> {
+  const unique = Array.from(new Set(listingIds.filter((id) => typeof id === 'string' && id.trim() !== '')));
+  const standings = new Map<string, ListingSellerStanding>();
+  if (unique.length === 0) return standings;
+
+  const result = await client.query<SellerStandingRow>(
+    `SELECT
+        l.id AS listing_id, l.seller_id, u.username AS seller_username,${PUBLISHED_REVIEW_AGGREGATE}
+      FROM listings l
+      INNER JOIN users u ON u.id = l.seller_id
+      WHERE l.id = ANY($1::text[])`,
+    [unique],
+  );
+
+  for (const row of result.rows) {
+    standings.set(row.listing_id, {
+      listingId: row.listing_id,
+      ...standingOf({
+        seller_id: row.seller_id,
+        seller_username: row.seller_username,
+        avg_rating: row.avg_rating,
+        review_count: row.review_count,
+      }),
+    });
+  }
+  return standings;
+}
+
+/**
  * Resolve the trading facts for a batch of listing ids in one query. A throw means
  * the facts could not be read at all (an older schema without the review
  * lifecycle tables, for instance); callers decide what an unreadable fact is worth
@@ -108,21 +205,7 @@ export async function resolveListingShareFacts(
         COALESCE(
           CASE WHEN cover_media.media_type = 'video' THEN cover_media.poster_url END,
           l.image_url
-        ) AS cover_image,
-        (
-          SELECT AVG(r.rating) FILTER (WHERE NOT r.is_auto)::numeric(3,2)
-            FROM order_reviews r
-            LEFT JOIN review_publication_state ps ON ps.review_id = r.id
-           WHERE r.seller_id = l.seller_id
-             AND COALESCE(ps.state, 'published') IN ('published', 'restored')
-        ) AS avg_rating,
-        (
-          SELECT COUNT(*)::text
-            FROM order_reviews r
-            LEFT JOIN review_publication_state ps ON ps.review_id = r.id
-           WHERE r.seller_id = l.seller_id
-             AND COALESCE(ps.state, 'published') IN ('published', 'restored')
-        ) AS review_count
+        ) AS cover_image,${PUBLISHED_REVIEW_AGGREGATE}
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
       LEFT JOIN LATERAL (
@@ -139,9 +222,9 @@ export async function resolveListingShareFacts(
   for (const row of result.rows) {
     const priceGbp = Number(row.price_gbp);
     const originalPriceGbp = row.original_price_gbp === null ? null : Number(row.original_price_gbp);
-    const avgRating = row.avg_rating === null ? null : Number(row.avg_rating);
     facts.set(row.id, {
       listingId: row.id,
+      ...standingOf(row),
       title: row.title,
       price: Number.isFinite(priceGbp) ? Math.round(priceGbp * MINOR_UNITS) : 0,
       originalPrice:
@@ -156,13 +239,6 @@ export async function resolveListingShareFacts(
       // deleted or never published stays what the conversation last saw, and a
       // "Sold" label on it would be invented.
       isSold: row.status === 'sold',
-      sellerId: row.seller_id,
-      sellerUsername: row.seller_username ?? null,
-      // Fail-closed: no scored review means no rating, and no rating means the
-      // surface says nothing about a score. A 0.0 here would be a number the
-      // server made up — order_reviews.rating is CHECK (rating >= 1 AND rating <= 5).
-      sellerRating: avgRating !== null && Number.isFinite(avgRating) ? avgRating : null,
-      sellerReviewCount: Number(row.review_count ?? 0) || 0,
     });
   }
 

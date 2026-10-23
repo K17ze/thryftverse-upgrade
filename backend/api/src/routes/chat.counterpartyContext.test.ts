@@ -45,6 +45,19 @@ const DM_NEVER = "conv-dm-never"; // seller ↔ stranger, no shared orders
 const DM_REVERSE = "conv-dm-reverse"; // seller bought FROM reverse-seller once
 const GROUP = "conv-group";
 
+/** The item the repeat-buyer thread is about. A marketplace DM is bound to a listing, and
+ *  the context card the client renders for it states that item's facts. */
+const ITEM_ID = "l-item";
+const CONTEXT_LISTING = {
+  id: ITEM_ID,
+  title: "Barbour Bedale Waxed Cotton Jacket",
+  price_gbp: "120.00",
+  image_url: null,
+  status: "available",
+  condition: null,
+  seller_id: SELLER,
+};
+
 interface FakeConversation {
   id: string;
   type: "dm" | "group";
@@ -60,15 +73,22 @@ interface FakeOrder {
   status: string;
 }
 
-function fakeDb(options: { removedBetweenReads?: Set<string> } = {}) {
+function fakeDb(
+  options: {
+    removedBetweenReads?: Set<string>;
+    /** How the seller-standing read answers: scored, unscored, or not at all. */
+    sellerStanding?: "scored" | "unscored" | "unreadable";
+  } = {},
+) {
   const calls: Array<{ text: string; params?: unknown[] }> = [];
+  const sellerStanding = options.sellerStanding ?? "scored";
   // Ids whose conversation row is gone by the time the detail projection runs while the
   // membership row was still there for the permission query — the shape a disband or a
   // delete by the other side leaves mid-request.
   const removedBetweenReads = options.removedBetweenReads ?? new Set<string>();
 
   const conversations = new Map<string, FakeConversation>([
-    [DM_REPEAT, { id: DM_REPEAT, type: "dm", owner_id: SELLER, item_id: null }],
+    [DM_REPEAT, { id: DM_REPEAT, type: "dm", owner_id: SELLER, item_id: ITEM_ID }],
     [DM_NEVER, { id: DM_NEVER, type: "dm", owner_id: SELLER, item_id: null }],
     [DM_REVERSE, { id: DM_REVERSE, type: "dm", owner_id: REVERSE_SELLER, item_id: null }],
     [GROUP, { id: GROUP, type: "group", owner_id: SELLER, item_id: null }],
@@ -209,7 +229,42 @@ function fakeDb(options: { removedBetweenReads?: Set<string> } = {}) {
         return { rows: rows as unknown as T[], rowCount: rows.length } as QueryResult<T>;
       }
 
-      // ── Context batch side-queries: offers/listings/orders-by-listing,
+      // ── Context batch: the item a thread is bound to ──
+      if (/FROM listings WHERE id = ANY\(\$1/.test(text)) {
+        const ids = (params?.[0] as string[]) ?? [];
+        const rows = ids.includes(ITEM_ID) ? [CONTEXT_LISTING] : [];
+        return { rows: rows as unknown as T[], rowCount: rows.length } as QueryResult<T>;
+      }
+
+      // ── Context batch: the standing of that item's seller ──
+      if (/l\.id AS listing_id/.test(text)) {
+        if (sellerStanding === "unreadable") {
+          throw new Error('relation "review_publication_state" does not exist');
+        }
+        const rows =
+          sellerStanding === "scored"
+            ? [
+                {
+                  listing_id: ITEM_ID,
+                  seller_id: SELLER,
+                  seller_username: "thrift_repairs",
+                  avg_rating: "4.80",
+                  review_count: "34",
+                },
+              ]
+            : [
+                {
+                  listing_id: ITEM_ID,
+                  seller_id: SELLER,
+                  seller_username: "thrift_repairs",
+                  avg_rating: null,
+                  review_count: "0",
+                },
+              ];
+        return { rows: rows as unknown as T[], rowCount: rows.length } as QueryResult<T>;
+      }
+
+      // ── Context batch side-queries: offers/orders-by-listing,
       //    bot installs, per-user state, blocks, relationship states,
       //    unread counts — none of them feed the counterparty field. ──
       return { rows: [] as T[], rowCount: 0 } as QueryResult<T>;
@@ -218,7 +273,12 @@ function fakeDb(options: { removedBetweenReads?: Set<string> } = {}) {
   return db;
 }
 
-async function buildApp(options: { removedBetweenReads?: Set<string> } = {}) {
+async function buildApp(
+  options: {
+    removedBetweenReads?: Set<string>;
+    sellerStanding?: "scored" | "unscored" | "unreadable";
+  } = {},
+) {
   const db = fakeDb(options);
   const app = Fastify();
 
@@ -390,4 +450,104 @@ test("a conversation removed between the access check and the detail read answer
   // leaves the screen instead of rendering a header with nothing in it.
   assert.equal(body.conversation, undefined);
   assert.ok(/NOT_FOUND/i.test(JSON.stringify(body)), res.body);
+});
+
+// The conversation item card is the surface both people keep looking at while they talk about an
+// item, and it states a price and a status for that item. It stated nothing about the person the
+// reader is trading with, however many published reviews they had. eBay's conversation object
+// carries the item card as part of the conversation (MemberConversation.itemCard,
+// ev_60cb0403e2ce020480185d43621b3c9994690aaf6e35109820f7e37a86836125) and its header carries
+// identity and a transient signal only — TitleBar, 12 fields, no reputation field
+// (ev_8358d1922512131f88124d28d8bc5470c6637385bc16264f811d729f8332ea79). Trust belongs on the
+// card. The standing here is read with the same published-review rule the shared-listing card
+// uses, so the two cannot disagree about one seller.
+interface DetailPayload {
+  conversation: {
+    context?: {
+      listing?: {
+        id: string;
+        title: string;
+        price: number;
+        sellerId?: string;
+        sellerUsername?: string;
+        sellerRating?: number | null;
+        sellerReviewCount?: number;
+      };
+    } | null;
+  };
+}
+
+test("a thread bound to a listing states its seller's published standing", async () => {
+  const { app } = await buildApp();
+  const res = await app.inject({
+    method: "GET",
+    url: `/chat/conversations/${DM_REPEAT}`,
+    headers: auth,
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  const listing = (res.json() as DetailPayload).conversation.context?.listing;
+  assert.ok(listing, res.body);
+  assert.equal(listing.id, ITEM_ID);
+  assert.equal(listing.sellerId, SELLER);
+  assert.equal(listing.sellerUsername, "thrift_repairs");
+  assert.equal(listing.sellerRating, 4.8);
+  assert.equal(listing.sellerReviewCount, 34);
+});
+
+test("a seller with no published review is stated without a rating, never a zero", async () => {
+  const { app } = await buildApp({ sellerStanding: "unscored" });
+  const res = await app.inject({
+    method: "GET",
+    url: `/chat/conversations/${DM_REPEAT}`,
+    headers: auth,
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  const listing = (res.json() as DetailPayload).conversation.context?.listing;
+  assert.ok(listing, res.body);
+  // null is the answer "no scored review exists": the client renders no star. A 0.0 would read
+  // as the worst possible score.
+  assert.equal(listing.sellerRating, null);
+  assert.equal(listing.sellerReviewCount, 0);
+  assert.equal(listing.price, 120);
+});
+
+test("a standing that cannot be read costs the card its standing line, not the conversation", async () => {
+  const { app } = await buildApp({ sellerStanding: "unreadable" });
+  const res = await app.inject({
+    method: "GET",
+    url: `/chat/conversations/${DM_REPEAT}`,
+    headers: auth,
+  });
+  // The review lifecycle tables are not this route's subject; an older schema must not turn a
+  // thread into a 500.
+  assert.equal(res.statusCode, 200, res.body);
+  const listing = (res.json() as DetailPayload).conversation.context?.listing;
+  assert.ok(listing, res.body);
+  assert.equal(listing.title, CONTEXT_LISTING.title);
+  assert.equal(listing.price, 120);
+  assert.equal(listing.sellerRating, undefined);
+  assert.equal(listing.sellerReviewCount, undefined);
+});
+
+test("the inbox list resolves every thread's seller standing in one read", async () => {
+  const { app, db } = await buildApp();
+  const res = await app.inject({
+    method: "GET",
+    url: "/chat/conversations",
+    headers: auth,
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  const body = res.json() as {
+    items: Array<{
+      id: string;
+      context?: { listing?: { sellerRating?: number | null } } | null;
+    }>;
+  };
+  const byId = new Map(body.items.map((i) => [i.id, i]));
+  assert.equal(byId.get(DM_REPEAT)?.context?.listing?.sellerRating, 4.8);
+  // Threads with no item of their own ask for no standing: only one batch runs, for the item
+  // ids the list actually names.
+  const standingQueries = db.calls.filter((c) => /AS listing_id/.test(c.text));
+  assert.equal(standingQueries.length, 1);
+  assert.deepEqual(standingQueries[0]?.params, [[ITEM_ID]]);
 });

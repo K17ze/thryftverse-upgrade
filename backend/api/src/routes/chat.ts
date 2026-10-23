@@ -22,7 +22,9 @@ import { scanMessageForScamPatterns } from '../lib/messageScamScanner.js';
 import { recordConsumerReport } from '../lib/safetyCaseService.js';
 import {
   readListingShareReference,
+  resolveListingSellerStandings,
   resolveListingShareFacts,
+  type ListingSellerStanding,
   type ListingShareFacts,
 } from '../lib/listingChatCardFacts.js';
 
@@ -194,6 +196,14 @@ interface ConversationContextShape {
     /** Listing owner — lets clients pick the right quick-reply role and
      *  gate seller affordances without a second fetch. */
     sellerId?: string;
+    /** The owner's published standing, read with the same eligibility rule the
+     *  shared-listing card uses. A conversation's item card states a price and a
+     *  status for the item; without this it says nothing about the person the
+     *  reader is trading with, however many reviews that person has. Absent, or a
+     *  null rating with no reviews, means the surface states no standing. */
+    sellerUsername?: string;
+    sellerRating?: number | null;
+    sellerReviewCount?: number;
   };
   offer?: {
     id: string;
@@ -263,7 +273,7 @@ async function resolveConversationsContextBatch(
   const itemIds = [...new Set(entries.map((e) => e.itemId).filter((id): id is string => id !== null))];
   const conversationIds = entries.map((e) => e.conversationId);
 
-  const [listingRows, offerRows, orderRows, counterpartyRows] = await Promise.all([
+  const [listingRows, offerRows, orderRows, counterpartyRows, sellerStandingsById] = await Promise.all([
     itemIds.length
       ? queryable.query<{
           id: string;
@@ -333,6 +343,14 @@ async function resolveConversationsContextBatch(
        GROUP BY cm.conversation_id`,
       [actorUserId, conversationIds]
     ),
+    // The standing of each thread's seller, read with the same published-review rule the
+    // shared-listing card uses. Isolated on purpose: a schema without the review lifecycle
+    // tables must cost the card its standing line, not the whole conversation list.
+    itemIds.length
+      ? resolveListingSellerStandings(queryable, itemIds).catch(
+          () => new Map<string, ListingSellerStanding>(),
+        )
+      : Promise.resolve(new Map<string, ListingSellerStanding>()),
   ]);
 
   const listingById = new Map<string, { title: string; price: number; image_url: string | null; status: string; condition: string | null; seller_id: string | null }>();
@@ -395,6 +413,14 @@ async function resolveConversationsContextBatch(
         condition: listingData.condition ?? undefined,
         sellerId: listingData.seller_id ?? undefined,
       };
+      // The standing is a separate claim from the item's, and it is only made when it was
+      // read: no row and no number is a card with no standing line, not a card with a zero.
+      const standing = sellerStandingsById.get(entry.itemId!);
+      if (standing) {
+        context.listing.sellerUsername = standing.sellerUsername ?? undefined;
+        context.listing.sellerRating = standing.sellerRating ?? null;
+        context.listing.sellerReviewCount = standing.sellerReviewCount;
+      }
     }
 
     const offerData = offerByConversationId.get(entry.conversationId);
