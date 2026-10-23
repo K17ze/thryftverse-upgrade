@@ -17,6 +17,7 @@ import { RETURN_WITHDRAWAL_OPTIONS, type ReturnWithdrawalReason } from '../../se
 // this surface already offers.
 import {
   RETURN_CASE_WITHDRAWABLE_STATUSES,
+  describeReturnCaseEvidenceRoom,
   returnCaseShipmentCorrection,
 } from '../../utils/returnCase';
 import type { OrderRole } from './orderCapabilities';
@@ -107,18 +108,25 @@ interface Props {
  */
 function ReturnEvidenceForm({
   isSubmitting,
+  room,
   onCancel,
   onSubmit,
 }: {
   isSubmitting: boolean;
+  /** How many more attachments this case can still hold. The picker is capped to
+   *  the smaller of that and this app's per-submission cap, so a file list never
+   *  offers a count the record would refuse, and the count line it shows is the
+   *  room that is really there. */
+  room: number;
   onCancel: () => void;
   onSubmit: (urls: string[]) => void;
 }) {
   const { colors } = useAppTheme();
   const { show } = useToast();
   const styles = useMemo(() => createStyles(), []);
+  const maxFiles = Math.min(SUPPORT_EVIDENCE_MAX_FILES, Math.max(1, room));
   const evidence = useSupportEvidenceFiles({
-    maxFiles: SUPPORT_EVIDENCE_MAX_FILES,
+    maxFiles,
     show,
   });
 
@@ -193,6 +201,14 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
   const styles = useMemo(() => createStyles(), []);
   const status: ReturnCaseStatus = returnCase.status;
   const isBuyer = role === 'buyer';
+  // Whether this case can take more attachments, and how many, is answered by the
+  // owner that mirrors the append route's own rules — the states it accepts, the
+  // reader it accepts, and the room its contracts leave. Nothing here decides a
+  // limit of its own.
+  const evidenceRoom = describeReturnCaseEvidenceRoom(
+    returnCase,
+    isBuyer ? 'buyer' : 'seller',
+  );
 
   const openForm = (kind: FormKind, presetReason = '') => {
     haptics.tap();
@@ -464,7 +480,12 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
   // ── Buyer transitions ──
   return (
     <View style={styles.container}>
-      {(status === 'requested' || status === 'evidence_review') && activeForm !== 'evidence' && (
+      {/* The append control is offered only where the record will take what it adds.
+          describeReturnCaseEvidenceRoom answers with the states the route accepts, the
+          reader the route accepts, and the room the contracts leave; a case holding
+          its full set of attachments gets no button that can only produce a refusal,
+          and a seller never sees a control the server answers 403. */}
+      {evidenceRoom?.canAdd === true && activeForm !== 'evidence' && (
         <ActionRow
           label="Add evidence"
           icon="camera-outline"
@@ -576,6 +597,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
       {activeForm === 'evidence' ? (
         <ReturnEvidenceForm
           isSubmitting={isSubmitting}
+          room={evidenceRoom?.room ?? 0}
           onCancel={() => setActiveForm(null)}
           onSubmit={(urls) => submit({ type: 'evidence', urls })}
         />

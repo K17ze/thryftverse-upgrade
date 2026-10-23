@@ -1050,3 +1050,68 @@ export function describeReturnCaseEvidence(
     isVideo: isVideoUri(uri),
   }));
 }
+
+/**
+ * The most attachments one return case will hold.
+ *
+ * This is the server's number, not a product rule this application invented: both of
+ * its contracts cap the list at 20 — `evidenceMediaUrls: z.array(z.string().url()).max(20)`
+ * at creation and the same `.max(20)` on an append (backend
+ * src/routes/returns.ts:976 and :1249). A surface that offered more room than the
+ * record has would offer a submission the record refuses, and the reader would learn
+ * the limit by being turned away. services/supportEvidence.ts documents the same
+ * convention for the tighter ticket cap, and the server re-checks it on every write
+ * regardless of what is stated here.
+ *
+ * eBay's evidence module carries the ceiling in the same place the control is
+ * rendered: `aftersales.rtn.wiremodel.PhotoModule` holds `maximumPhotosAllowed`,
+ * `minimumPhotosRequired`, `photoInstruction` and `photoRequiredReturnReasons`
+ * (ev_105b4798c0680bd2fe23bad782d6824b68cb560be405dfa607c80b5a11b1b379) — the
+ * limit is known to the thing that picks the photographs, not discovered at submit.
+ * What that reference has and this application does not is a *minimum* per reason:
+ * the server here states no expected count, so nothing here says one (§11).
+ */
+export const RETURN_CASE_EVIDENCE_LIMIT = 20;
+
+/** The states the server accepts an append in — the same two the route checks
+ *  (returns.ts:1292-1294). Evidence belongs to a case whose facts are still the
+ *  buyer's to change. */
+export const RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES: ReadonlySet<ReturnCaseStatus> =
+  new Set<ReturnCaseStatus>(['requested', 'evidence_review']);
+
+/** How much room a case has left, and whether this reader is the one who may use it. */
+export interface ReturnCaseEvidenceRoom {
+  /** How many more attachments this case will still take. */
+  readonly room: number;
+  /** Whether a control should be offered at all. */
+  readonly canAdd: boolean;
+}
+
+/**
+ * The room a case still has for attachments, and whether this reader may use it.
+ *
+ * Both halves are the server's rules, read from the record's own facts: only the
+ * buyer can upload (returns.ts:1285-1289 answers anyone else with 403), and only
+ * while the case is at `requested` or `evidence_review`. The arithmetic is the
+ * server's too — capacity is counted from the list as stored, because that is what
+ * the server counts, while the tiles a reader sees are counted by
+ * describeReturnCaseEvidence, which drops entries that are not attachments. Those
+ * two numbers are allowed to differ, and neither is used for the other's job.
+ *
+ * A case that is full, or a reader who cannot add anything, returns null rather than
+ * a room of zero: `ReturnCaseActions` renders the append control from this, so a
+ * null here is what keeps a control that the record would refuse off the surface
+ * (§11) — a button that only ever produces an error is the defect that section
+ * names.
+ */
+export function describeReturnCaseEvidenceRoom(
+  caseFacts: Pick<ReturnCase, 'status' | 'evidenceMediaUrls'>,
+  viewerRole: 'buyer' | 'seller',
+): ReturnCaseEvidenceRoom | null {
+  if (viewerRole !== 'buyer') return null;
+  if (!RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES.has(caseFacts.status)) return null;
+
+  const held = Array.isArray(caseFacts.evidenceMediaUrls) ? caseFacts.evidenceMediaUrls.length : 0;
+  const room = Math.max(0, RETURN_CASE_EVIDENCE_LIMIT - held);
+  return { room, canAdd: room > 0 };
+}

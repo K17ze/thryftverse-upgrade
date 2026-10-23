@@ -1247,7 +1247,11 @@ type CaseSellerState =
       holidayModeUntil: string | null;
     };
 
-function buildReturnCaseDb(seller: CaseSellerState, stalledAt: Date) {
+function buildReturnCaseDb(
+  seller: CaseSellerState,
+  stalledAt: Date,
+  over: Record<string, unknown> = {},
+) {
   const statements: string[] = [];
   const row: Record<string, unknown> = {
     id: 'rc_1',
@@ -1281,6 +1285,10 @@ function buildReturnCaseDb(seller: CaseSellerState, stalledAt: Date) {
     row.seller_holiday_mode = seller.holidayMode;
     row.seller_holiday_mode_until = seller.holidayModeUntil;
   }
+  // One row serves the reads and the mutations: a test that wants the case at a
+  // different state, or already holding attachments, asks for it here rather than
+  // growing a second fixture that the two would disagree with.
+  Object.assign(row, over);
   const client = {
     async query(sql: string) {
       const normalized = sql.replace(/\s+/g, ' ').trim();
@@ -1290,6 +1298,11 @@ function buildReturnCaseDb(seller: CaseSellerState, stalledAt: Date) {
       }
       if (normalized.includes('FROM return_cases')) {
         return { rowCount: 1, rows: [row] };
+      }
+      // appendDomainEvent reads back the row it wrote (lib/domainOutbox.ts,
+      // RETURNING id), so a harness that lets a route write has to answer it.
+      if (normalized.startsWith('INSERT INTO domain_outbox')) {
+        return { rowCount: 1, rows: [{ id: 'evt_1' }] };
       }
       return { rowCount: 0, rows: [] };
     },
@@ -1703,4 +1716,107 @@ test('the returns list answers its own continuation instead of leaving the reade
   assert.equal(last.result.items.length, 1);
   assert.equal(last.result.hasMore, false);
   assert.equal(last.result.nextOffset, null);
+});
+
+// ── POST /return-cases/:id/evidence — an append is recorded, not only applied ──
+// A return is decided on its evidence, and both parties read that decision back from
+// the case's own account. The route wrote the photographs into the row, but wrote
+// them into the account only when a status happened to change. That is exactly the
+// state a buyer is *not* in when they add a second lot — already at evidence_review
+// because the first was not enough — so the upload applied, recorded nothing the
+// seller could read, and emitted no outbox event for the party who is being asked to
+// decide on evidence that changed under them. The notice policy in routes/returns.ts
+// already says the seller should hear ("later uploads stay put. Either way the seller
+// has new evidence to read"); these read the statements the route issues, because
+// whether a fact reaches a record is decided there.
+
+async function appendReturnEvidence(
+  status: string,
+  existingEvidence: string[],
+  added: string[],
+) {
+  const { app, handlers } = createRouteHarness();
+  const built = buildReturnCaseDb({ resolveSeller: false }, new Date(), {
+    status,
+    evidence_media_urls: existingEvidence,
+  });
+  registerReturnCaseReads(app, built.db);
+  const handler = handlers.get('POST /return-cases/:returnCaseId/evidence');
+  assert.ok(handler, 'the evidence route must be registered');
+  const reply = createReply();
+  const result = await handler(
+    { params: { returnCaseId: 'rc_1' }, body: { evidenceMediaUrls: added } },
+    reply,
+  );
+  const accountLines = built.statements.filter((sql) =>
+    sql.startsWith('INSERT INTO return_case_events'),
+  );
+  const outboxEvents = built.statements.filter((sql) =>
+    sql.startsWith('INSERT INTO domain_outbox'),
+  );
+  return { result, reply, accountLines, outboxEvents };
+}
+
+test('a first upload writes one account line and one notice, not a pair of each', async () => {
+  const { result, accountLines, outboxEvents } = await appendReturnEvidence(
+    'requested',
+    [],
+    ['https://cdn.test/seam.jpg'],
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 'evidence_review');
+  assert.deepEqual(result.evidenceMediaUrls, ['https://cdn.test/seam.jpg']);
+  assert.equal(accountLines.length, 1);
+  assert.equal(outboxEvents.length, 1);
+});
+
+test('an upload at evidence_review is recorded too, so the seller is not deciding on evidence nobody wrote down', async () => {
+  const { result, accountLines, outboxEvents } = await appendReturnEvidence(
+    'evidence_review',
+    ['https://cdn.test/first.jpg'],
+    ['https://cdn.test/second.jpg', 'https://cdn.test/lining.mp4'],
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 'evidence_review');
+  assert.deepEqual(result.evidenceMediaUrls, [
+    'https://cdn.test/first.jpg',
+    'https://cdn.test/second.jpg',
+    'https://cdn.test/lining.mp4',
+  ]);
+
+  // The state is the same and the case is not: two attachments have arrived. A
+  // record of a case is a record of what was done to it, and this is the only
+  // place either party can see that it changed.
+  assert.equal(accountLines.length, 1);
+  assert.equal(outboxEvents.length, 1);
+});
+
+test('a seller is not offered the buyer\'s upload: the append stays the buyer\'s act', async () => {
+  const { app, handlers } = createRouteHarness();
+  const built = buildReturnCaseDb({ resolveSeller: false }, new Date(), {
+    status: 'evidence_review',
+    evidence_media_urls: [],
+  });
+  registerReturnRoutes({
+    app,
+    db: built.db,
+    resolveAuthenticatedUserId: () => 'seller_1',
+    ensureUserExists: async () => {},
+  });
+  const handler = handlers.get('POST /return-cases/:returnCaseId/evidence');
+  assert.ok(handler);
+  const reply = createReply();
+  const result = await handler(
+    { params: { returnCaseId: 'rc_1' }, body: { evidenceMediaUrls: ['https://cdn.test/x.jpg'] } },
+    reply,
+  );
+  assert.equal(reply.statusCode, 403);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'Only the buyer can upload evidence');
+  // A refusal records nothing: the seller did not add anything, and an account of a
+  // case is not allowed to contain a thing that did not happen.
+  assert.equal(
+    built.statements.filter((sql) => sql.startsWith('INSERT INTO return_case_events')).length,
+    0,
+  );
 });

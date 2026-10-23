@@ -33,6 +33,7 @@ import {
   describeReturnCaseAccount,
   describeReturnCaseEntitlement,
   describeReturnCaseEvidence,
+  describeReturnCaseEvidenceRoom,
   describeReturnCaseStatement,
   returnCaseEvidenceLabel,
   returnCaseShipmentCorrection,
@@ -1239,5 +1240,52 @@ describe('the substance a return case is decided on', () => {
 
     // A case with no attachments has no attachments, and nothing is said about them.
     expect(describeReturnCaseEvidence(claimFacts({}), 'buyer')).toEqual([]);
+  });
+
+  it('only offers an attachment to a reader and a case that can still take one', () => {
+    // The room is the server's arithmetic, not a product rule this client invented:
+    // both contracts cap a case at 20 attachments, and only the buyer may append one,
+    // at 'requested' or 'evidence_review' (backend src/routes/returns.ts). Held at
+    // the number rather than at the constant, so drift at either end is found here.
+    expect(describeReturnCaseEvidenceRoom(claimFacts({ status: 'requested' }), 'buyer'))
+      .toEqual({ room: 20, canAdd: true });
+
+    // A seller is not the reader the route accepts — it answers anyone else with 403 —
+    // and a case whose facts are no longer the buyer's to change is not open.
+    expect(describeReturnCaseEvidenceRoom(claimFacts({ status: 'requested' }), 'seller')).toBeNull();
+    for (const status of ['approved', 'reverse_shipped', 'inspected', 'refund_confirmed', 'closed'] as const) {
+      expect(
+        describeReturnCaseEvidenceRoom(claimFacts({ status }), 'buyer'),
+        `${status} is not open for evidence`,
+      ).toBeNull();
+    }
+
+    const held = (count: number) =>
+      Array.from({ length: count }, (_, index) => `https://cdn.test/${index}.jpg`);
+
+    expect(
+      describeReturnCaseEvidenceRoom(
+        claimFacts({ status: 'evidence_review', evidenceMediaUrls: held(19) }),
+        'buyer',
+      ),
+    ).toEqual({ room: 1, canAdd: true });
+
+    // A full case has no room, and the control that would only produce a refusal is
+    // what the surface is not allowed to offer (§11).
+    expect(
+      describeReturnCaseEvidenceRoom(
+        claimFacts({ status: 'evidence_review', evidenceMediaUrls: held(20) }),
+        'buyer',
+      ),
+    ).toEqual({ room: 0, canAdd: false });
+
+    // A record already holding more than the cap is a record, not an error to
+    // correct here: the answer is that nothing more fits, never a negative room.
+    expect(
+      describeReturnCaseEvidenceRoom(
+        claimFacts({ status: 'evidence_review', evidenceMediaUrls: held(23) }),
+        'buyer',
+      ),
+    ).toEqual({ room: 0, canAdd: false });
   });
 });

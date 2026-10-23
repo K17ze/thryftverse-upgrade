@@ -627,6 +627,39 @@ test('describeReturnCaseNotice: a corrected tracking is not announced as another
   assert.match(dispatch?.body ?? '', /sent the item back/);
 });
 
+test('describeReturnCaseNotice: a later upload at evidence_review is still news to the seller', () => {
+  // The route can now reach this branch, because an append is recorded whether or
+  // not a status moved — the same way a corrected tracking number writes a
+  // same-state line. The state says nothing new. The evidence did, and the seller is
+  // the party who has to read it before deciding.
+  const secondLot = describeReturnCaseNotice({
+    fromStatus: 'evidence_review',
+    toStatus: 'evidence_review',
+    actorRole: 'buyer',
+  });
+  assert.equal(secondLot?.audience, 'seller');
+  assert.equal(secondLot?.eventType, 'resolution_status_changed');
+  assert.equal(secondLot?.requiresAction, true);
+  assert.match(secondLot?.title ?? '', /evidence/i);
+  // The word the record uses is the word the notice uses. This app's evidence flow
+  // takes photographs, video and documents, and a notice that names one of them
+  // when any of them arrived is a notice about something that did not happen.
+  assert.match(secondLot?.body ?? '', /added evidence/i);
+  // Not a new request, and not a decision: neither sentence belongs here.
+  assert.doesNotMatch(secondLot?.body ?? '', /respond within|declined|approved/i);
+
+  // The first upload reaches the same policy from the other side, and says the same
+  // thing about the same act.
+  const first = describeReturnCaseNotice({
+    fromStatus: 'requested',
+    toStatus: 'evidence_review',
+    actorRole: 'buyer',
+  });
+  assert.equal(first?.audience, 'seller');
+  assert.equal(first?.title, secondLot?.title);
+  assert.equal(first?.body, secondLot?.body);
+});
+
 test('resolveRefundCardState: unresolved executions announce nothing', () => {
   for (const status of ['pending', 'failed', 'unknown'] as const) {
     assert.equal(

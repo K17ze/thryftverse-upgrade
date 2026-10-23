@@ -588,7 +588,7 @@ export function describeReturnCaseNotice(input: {
         audience: 'seller',
         eventType: 'resolution_status_changed',
         title: 'New return evidence',
-        body: 'The buyer added photos to their return request.',
+        body: 'The buyer added evidence to their return request.',
         requiresAction: true,
       };
     // A decision is made by the seller or an operator, and it is the buyer's
@@ -1304,9 +1304,9 @@ export function registerReturnRoutes({
       const previousStatus = returnCase.status;
       const newUrls = [...returnCase.evidence_media_urls, ...payload.evidenceMediaUrls];
 
-      // If currently 'requested', move to 'evidence_review' to signal review.
-      const nextStatus: ReturnCaseStatus =
-        previousStatus === 'requested' ? 'evidence_review' : 'evidence_review';
+      // An accepted upload always leaves the case in evidence review, whether it was
+      // already there or not.
+      const nextStatus: ReturnCaseStatus = 'evidence_review';
 
       await client.query(
         `UPDATE return_cases
@@ -1317,18 +1317,26 @@ export function registerReturnRoutes({
         [returnCaseId, newUrls, nextStatus],
       );
 
-      if (previousStatus !== nextStatus) {
-        await recordTransition(
-          client,
-          returnCaseId,
-          previousStatus,
-          nextStatus,
-          authUserId,
-          'buyer',
-          'Additional evidence uploaded',
-          { addedCount: payload.evidenceMediaUrls.length },
-        );
-      }
+      // Every accepted append is recorded, not only the one that changed a status.
+      // What the seller is being asked to decide on is the evidence, not the state
+      // code: an append that wrote nothing left the case's own account without the
+      // fact a decision rests on, and the notice policy in this file already says as
+      // much - "later uploads stay put. Either way the seller has new evidence to
+      // read" - a policy this route never let it reach, because the only path to a
+      // notice is the event this guard skipped. A line whose two states are the same
+      // is not new to this file either: a corrected tracking number is recorded
+      // exactly that way (resolveReverseShipmentDecision / 'correct'), and both
+      // parties read those lines through the case's account.
+      await recordTransition(
+        client,
+        returnCaseId,
+        previousStatus,
+        nextStatus,
+        authUserId,
+        'buyer',
+        'Additional evidence uploaded',
+        { addedCount: payload.evidenceMediaUrls.length },
+      );
 
       await client.query('COMMIT');
 
