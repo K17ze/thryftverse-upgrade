@@ -8,8 +8,10 @@
  * sits under the card in the same grammar as the bubbles.
  *
  * The seller dock states who the listing belongs to and — when the card's own
- * record carries a standing — what that seller's published reputation is, in the
- * same rating-then-count grammar the PDP and auction seller rows use.
+ * record carries a standing — what that seller's published reputation is. The
+ * standing itself is rendered by the shared line (components/ui/SellerStandingLine)
+ * so this card and the thread's item strip say it the same way, in the same
+ * rating-then-count grammar the rest of the trust surfaces use.
  */
 
 import Link from 'next/link';
@@ -18,7 +20,11 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { ClientTime } from '@/components/ui/ClientTime';
 import { Icon } from '@/components/ui/Icon';
-import { formatCount, formatPrice } from '@/lib/utils/format';
+import {
+  SellerStandingLine,
+  stateableSellerStanding,
+} from '@/components/ui/SellerStandingLine';
+import { formatPrice } from '@/lib/utils/format';
 import { useResolvedUsers } from '@/lib/hooks/home-modules';
 import { MessageActions, ReadReceipt, formatMessageTime } from './MessageBubble';
 
@@ -62,15 +68,13 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
   // seller's published reviews and how many there are
   // (backend/api/src/lib/listingChatCardFacts.ts). Both facts arrive together or
   // not at all — a score with no reviews behind it is a placeholder, not a
-  // reputation (same rule as the passport sheet and the structured-data seller
-  // row) — and an absent one renders nothing rather than a default.
-  const standing =
-    typeof listing?.sellerRating === 'number' &&
-    Number.isFinite(listing.sellerRating) &&
-    typeof listing?.sellerReviewCount === 'number' &&
-    listing.sellerReviewCount > 0
-      ? { rating: listing.sellerRating, reviewCount: listing.sellerReviewCount }
-      : null;
+  // reputation — and an absent one renders nothing rather than a default. The
+  // question "is there anything to state here?" is asked once, by the same reader
+  // that renders the line, because the dock below is composed from its answer.
+  const standing = stateableSellerStanding({
+    rating: listing?.sellerRating,
+    reviewCount: listing?.sellerReviewCount,
+  });
 
   const tile = (
     <div className="flex items-center gap-3 p-3">
@@ -159,15 +163,12 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
                     </span>
                   </span>
                 ) : null}
-                {standing ? (
-                  <p className="mt-0.5 flex items-center gap-1 text-caption text-text-secondary">
-                    <Icon name="star" filled size={12} className="text-rating-star" />
-                    <span className="tnum">{standing.rating.toFixed(1)}</span>
-                    <span className="tnum">
-                      · {formatCount(standing.reviewCount)} reviews
-                    </span>
-                  </p>
-                ) : null}
+                <SellerStandingLine
+                  facts={{
+                    rating: listing?.sellerRating,
+                    reviewCount: listing?.sellerReviewCount,
+                  }}
+                />
               </div>
               {offerable ? (
                 <button

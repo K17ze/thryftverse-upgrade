@@ -547,6 +547,13 @@ export interface Conversation {
     isSold?: boolean;
     /** Listing owner — resolves the quick-reply role seat. */
     sellerId?: string;
+    /** The owner's published standing, read server-side from the same published-review
+     *  rule the shared listing card in this thread uses. Both belong together: a score
+     *  without its count is the half that carries no meaning (§36.3). Absent means the
+     *  standing was not read — nothing renders. A null rating with no reviews means the
+     *  same thing stated honestly: no one has said anything about this seller yet. */
+    sellerRating?: number | null;
+    sellerReviewCount?: number;
   };
   messages: Message[];
   isRequest?: boolean;

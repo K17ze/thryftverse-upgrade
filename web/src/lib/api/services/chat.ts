@@ -80,6 +80,10 @@ type ApiConversationPayloadFull = ApiConversationPayload & {
       imageUrl?: string | null;
       status?: string;
       sellerId?: string;
+      /** The listing owner's published standing (backend resolveListingSellerStandings) —
+       *  the same published-review rule the shared listing card reads with. */
+      sellerRating?: number | null;
+      sellerReviewCount?: number;
     } | null;
     offer?: { status?: string } | null;
     order?: { status?: string } | null;
@@ -106,6 +110,20 @@ function attachMarketplaceMeta(
   // exactly as they do on fixtures. A sold listing's price is stale
   // upstream, so `isSold` rides the server status verbatim.
   if (!conversation.listing && typeof listingId === 'string') {
+    // The standing is the server's reading of the listing owner's published reviews, stated
+    // beside the item it belongs to. Keys are copied only when the payload named them: an
+    // absent standing renders nothing, while `0` would read as "no reviews" and a defaulted
+    // score as the worst one on the platform (§11).
+    const standing: Pick<NonNullable<Conversation['listing']>, 'sellerRating' | 'sellerReviewCount'> = {};
+    if (ctxListing?.sellerRating === null || typeof ctxListing?.sellerRating === 'number') {
+      const rating = ctxListing.sellerRating;
+      standing.sellerRating =
+        typeof rating === 'number' && Number.isFinite(rating) ? rating : null;
+    }
+    if (typeof ctxListing?.sellerReviewCount === 'number') {
+      standing.sellerReviewCount = ctxListing.sellerReviewCount;
+    }
+
     conversation.listing = {
       id: listingId,
       title: typeof ctxListing?.title === 'string' ? ctxListing.title : '',
@@ -113,6 +131,7 @@ function attachMarketplaceMeta(
       image: typeof ctxListing?.imageUrl === 'string' ? ctxListing.imageUrl : undefined,
       isSold: listingStatus === 'sold',
       sellerId: typeof listingSellerId === 'string' ? listingSellerId : undefined,
+      ...standing,
     };
   }
 

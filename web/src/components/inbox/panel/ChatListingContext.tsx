@@ -9,6 +9,7 @@
 import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { SellerStandingLine } from '@/components/ui/SellerStandingLine';
 import { formatPrice } from '@/lib/utils/format';
 
 interface ListingContextData {
@@ -17,6 +18,9 @@ interface ListingContextData {
   price: number;
   image?: string;
   isSold?: boolean;
+  /** The listing owner's published standing, from the server's own reading of their reviews. */
+  sellerRating?: number | null;
+  sellerReviewCount?: number;
 }
 
 interface ChatListingContextProps {
@@ -47,6 +51,17 @@ export function ChatListingContext({ listing }: ChatListingContextProps) {
             <span className="text-caption font-semibold text-text-muted">Sold</span>
           ) : null}
         </p>
+        {/* The item this thread is about has an owner, and the reader deciding whether to trade
+            with them should be able to see what that record says without leaving the thread. The
+            strip stated the item and nothing about the person. This is where a marketplace card
+            carries trust (§36.3: search card → PDP → checkout), and it is why eBay's chat
+            surface puts it on `MemberConversation.itemCard` rather than in `TitleBar`. */}
+        <SellerStandingLine
+          facts={{
+            rating: listing.sellerRating,
+            reviewCount: listing.sellerReviewCount,
+          }}
+        />
       </div>
       <Link
         href={`/item/${listing.id}`}
