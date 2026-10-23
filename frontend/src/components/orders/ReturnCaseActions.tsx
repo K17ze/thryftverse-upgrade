@@ -8,6 +8,7 @@ import { AppInput } from '../ui/AppInput';
 import { haptics } from '../../utils/haptics';
 import type { ReturnCase, ReturnCaseStatus, ReturnRemedy } from '../../services/returnsApi';
 import { RETURN_WITHDRAWAL_OPTIONS, type ReturnWithdrawalReason } from '../../services/returnsApi';
+import { returnCaseShipmentCorrection } from '../../utils/returnCase';
 import type { OrderRole } from './orderCapabilities';
 import { useSupportEvidenceFiles } from '../../hooks/support/useSupportEvidenceFiles';
 import { SupportEvidenceFileList } from '../support/SupportEvidenceFileList';
@@ -87,6 +88,10 @@ interface ActionRowProps {
   onPress: () => void;
   disabled?: boolean;
   danger?: boolean;
+  /** What pressing this row does, for a reader who cannot see the form it opens.
+   *  Optional because most of these rows submit directly, and saying so would be
+   *  noise; a row that opens a prefilled form is the case where it is not. */
+  hint?: string;
 }
 
 interface Props {
@@ -199,18 +204,32 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
     setActiveForm(kind);
   };
 
+  // The shipment form opens the same way whether it is filling in a fact or
+  // changing one, and it starts from what the case records. At 'approved' those
+  // columns are empty, so the form is empty. At 'reverse_shipped' they hold the
+  // reference this reader is here to fix, and asking them to retype a tracking
+  // number they can already see on the card above the form would be busywork.
+  const openShipmentForm = () => {
+    haptics.tap();
+    setCarrierText(returnCase.returnCarrier ?? '');
+    setTrackingText(returnCase.returnTrackingNumber ?? '');
+    setLabelUrlText(returnCase.returnLabelUrl ?? '');
+    setActiveForm('shipment');
+  };
+
   const submit = (action: ReturnCaseAction) => {
     haptics.tap();
     onAction(action);
   };
 
-  const ActionRow = ({ label, icon, onPress, disabled, danger }: ActionRowProps) => (
+  const ActionRow = ({ label, icon, onPress, disabled, danger, hint }: ActionRowProps) => (
     <Pressable
       style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}
       onPress={onPress}
       disabled={disabled || isSubmitting}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={hint}
       accessibilityState={{ busy: isSubmitting }}
     >
       <Ionicons name={icon} size={18} color={danger ? colors.dangerText : colors.brand} aria-hidden={true} />
@@ -256,6 +275,51 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
     </View>
   );
 
+  // Restating the parcel a case already records is not a move on the state table -
+  // the case stays where it is - so it appears in neither role's action map. It is
+  // offered here, at the case's own action surface, in the words the same helper
+  // the other surfaces use gives it, and only in the states where the server would
+  // accept it (utils/returnCase.ts mirrors decideReverseShipment).
+  const shipmentCorrection = returnCaseShipmentCorrection(returnCase);
+
+  // Either party may record the reverse shipment once the return is approved
+  // (POST /return-cases/:id/reverse-shipment accepts buyer, seller or
+  // operator). Usually the buyer, who holds the item, posts it back; a seller
+  // may instead supply the tracking for a label they issued.
+  const shipmentForm = activeForm === 'shipment' ? (
+    <FormShell
+      submitLabel={shipmentCorrection ? 'Save the corrected tracking' : 'Save tracking'}
+      submitDisabled={!carrierText.trim() || !trackingText.trim()}
+      onSubmit={() =>
+        submit({
+          type: 'reverse_shipment',
+          carrier: carrierText.trim(),
+          trackingNumber: trackingText.trim(),
+          labelUrl: labelUrlText.trim() || undefined,
+        })
+      }
+    >
+      <AppInput appearance="outline" placeholder="Carrier (e.g. Royal Mail)" value={carrierText} onChangeText={setCarrierText} maxLength={100} />
+      <AppInput appearance="outline" placeholder="Tracking number" value={trackingText} onChangeText={setTrackingText} maxLength={200} autoCapitalize="characters" />
+      {isBuyer ? null : (
+        <AppInput appearance="outline" placeholder="Return label URL (optional)" value={labelUrlText} onChangeText={setLabelUrlText} keyboardType="url" autoCapitalize="none" />
+      )}
+    </FormShell>
+  ) : null;
+
+  // The row is secondary by design: at 'reverse_shipped' the step the reader owes
+  // is the one beside it - confirm the parcel arrived, or wait for them to do so.
+  // This is the repair, not the obligation, and it is only mounted where the case
+  // actually has a parcel recorded.
+  const shipmentRow = shipmentCorrection && activeForm !== 'shipment' ? (
+    <ActionRow
+      label={shipmentCorrection.label}
+      icon="cube-outline"
+      onPress={openShipmentForm}
+      hint="Opens the tracking this return records, already filled in so it can be changed"
+    />
+  ) : null;
+
   // ── Seller transitions ──
   if (!isBuyer) {
     return (
@@ -279,15 +343,18 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           <ActionRow
             label="Add return tracking"
             icon="cube-outline"
-            onPress={() => openForm('shipment')}
+            onPress={openShipmentForm}
           />
         )}
         {status === 'reverse_shipped' && (
-          <ActionRow
-            label="Item received"
-            icon="archive-outline"
-            onPress={() => submit({ type: 'receipt' })}
-          />
+          <>
+            <ActionRow
+              label="Item received"
+              icon="archive-outline"
+              onPress={() => submit({ type: 'receipt' })}
+            />
+            {shipmentRow}
+          </>
         )}
         {status === 'received' && (
           <ActionRow
@@ -327,24 +394,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           </FormShell>
         ) : null}
 
-        {activeForm === 'shipment' ? (
-          <FormShell
-            submitLabel="Save tracking"
-            submitDisabled={!carrierText.trim() || !trackingText.trim()}
-            onSubmit={() =>
-              submit({
-                type: 'reverse_shipment',
-                carrier: carrierText.trim(),
-                trackingNumber: trackingText.trim(),
-                labelUrl: labelUrlText.trim() || undefined,
-              })
-            }
-          >
-            <AppInput appearance="outline" placeholder="Carrier (e.g. Royal Mail)" value={carrierText} onChangeText={setCarrierText} maxLength={100} />
-            <AppInput appearance="outline" placeholder="Tracking number" value={trackingText} onChangeText={setTrackingText} maxLength={200} autoCapitalize="characters" />
-            <AppInput appearance="outline" placeholder="Return label URL (optional)" value={labelUrlText} onChangeText={setLabelUrlText} keyboardType="url" autoCapitalize="none" />
-          </FormShell>
-        ) : null}
+        {shipmentForm}
 
         {activeForm === 'inspection' ? (
           <FormShell
@@ -425,6 +475,15 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           onPress={() => openForm('evidence')}
         />
       )}
+      {status === 'approved' && activeForm !== 'shipment' && (
+        <ActionRow
+          label="I've sent it back — add tracking"
+          icon="cube-outline"
+          onPress={openShipmentForm}
+        />
+      )}
+      {shipmentRow}
+      {shipmentForm}
       {status === 'remedy_proposed' && (
         <View style={styles.remedySummary}>
           <Text style={[styles.remedySummaryTitle, { color: colors.textPrimary }]}>

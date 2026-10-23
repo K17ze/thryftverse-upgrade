@@ -30,6 +30,7 @@ import {
   sellerReturnAction,
   resolveReturnCaseClaim,
   describeReturnCaseShipment,
+  returnCaseShipmentCorrection,
   RETURN_CASE_CLAIM_WORDS,
   type ReturnCaseClaimBasis,
 } from '../utils/returnCase';
@@ -658,6 +659,37 @@ describe('a return’s parcel is stated the same way on both sides of it', () =>
         status: 'reverse_shipped',
         returnCarrier: '   ',
         returnTrackingNumber: '',
+      }),
+    ).toBeNull();
+  });
+
+  it('offers the correction only while the parcel is still the fact everyone is acting on', () => {
+    const recorded = { returnCarrier: 'Royal Mail', returnTrackingNumber: 'RM123456789GB' };
+
+    // 'reverse_shipped' is the state where a reference on the case is the thing the
+    // seller is using to identify a delivery, so a wrong one has to be fixable.
+    expect(returnCaseShipmentCorrection({ status: 'reverse_shipped', ...recorded })).toEqual({
+      label: 'Correct the tracking',
+    });
+
+    // Before that state nothing is recorded, and recording a parcel is already an
+    // action both role maps name. After a receipt the tracking belongs to a delivery
+    // the seller has confirmed; an appeal and a close are settled records.
+    const notOpenToChange = [
+      'requested', 'evidence_review', 'approved', 'rejected', 'received', 'inspected',
+      'remedy_proposed', 'remedy_accepted', 'appealed', 'refund_confirmed', 'closed',
+    ] as const;
+    for (const status of notOpenToChange) {
+      expect(returnCaseShipmentCorrection({ status, ...recorded })).toBeNull();
+    }
+
+    // With nothing recorded there is no reference to correct, which is the same
+    // nothing the row itself renders.
+    expect(
+      returnCaseShipmentCorrection({
+        status: 'reverse_shipped',
+        returnCarrier: null,
+        returnTrackingNumber: null,
       }),
     ).toBeNull();
   });

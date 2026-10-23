@@ -61,6 +61,7 @@ import {
   RETURN_CASE_CLAIM_WORDS,
   RETURN_CASE_HAS_OUTCOME_STATUSES,
   describeReturnCaseShipment,
+  returnCaseShipmentCorrection,
 } from '../../utils/returnCase';
 import { returnCaseActionLine, type ReturnCaseAwaiting } from '../orders/orderCapabilities';
 import { ReturnCaseShipmentFacts } from './ReturnCaseShipmentFacts';
@@ -133,7 +134,15 @@ export function ReturnCaseLedgerRow({
   // surface behind it can honour, and a case whose next move belongs to somebody
   // else â€” the seller opening a parcel, Thryft deciding an appeal, money already
   // on its way â€” offers none.
-  const legalAction = viewerRole === 'buyer' ? buyerReturnAction(item.status) : null;
+  // A restatement of the parcel is added to that gate for one reason: this row
+  // states the tracking, so it is where a buyer finds out it is wrong, and the
+  // surface it opens renders the control that fixes it against the same endpoint
+  // the server accepts it on. It is not a step the reader owes, which is why it is
+  // a separate helper rather than another entry in the action map - the row would
+  // otherwise be blaming them for a delay they caused by mistyping a number.
+  const legalAction = viewerRole === 'buyer'
+    ? buyerReturnAction(item.status) ?? returnCaseShipmentCorrection(item)
+    : null;
 
   // Where the row already states the step the reader owes â€” the line the order
   // row prints for the same case â€” that statement becomes the control, so the

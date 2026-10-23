@@ -27,6 +27,7 @@ import {
   computeStepInEligibleAt,
   confirmReturnCaseRefund,
   describeReturnCaseNotice,
+  decideReverseShipment,
   evaluateReturnRequestEligibility,
   returnCaseAwaitingPartySql,
   summariseOrderReturnCase,
@@ -542,6 +543,88 @@ test('resolveRefundCardState: a partial refund announces order_partially_refunde
   assert.equal(resolveRefundCardState('succeeded', 56.7, 56.7), 'order_refunded');
   // Two partial refunds whose cumulative sum reaches the total → full card.
   assert.equal(resolveRefundCardState('succeeded', 56.7, 56.7), 'order_refunded');
+});
+
+// The reverse-shipment route is asked for two different acts with the same three
+// fields, and only one of them is a move on the state table. These are the
+// decisions routes/returns.ts makes for itself.
+test('decideReverseShipment: recording a parcel, correcting one, and changing nothing are three answers', () => {
+  // Typed as the resolver's own input so the fixture follows the owner's contract
+  // instead of restating it here.
+  const notYetSent: Parameters<typeof decideReverseShipment>[0] = {
+    status: 'approved',
+    returnCarrier: null,
+    returnTrackingNumber: null,
+    returnLabelUrl: null,
+  };
+  assert.equal(
+    decideReverseShipment(notYetSent, { carrier: 'Royal Mail', trackingNumber: 'RM123456789GB', labelUrl: null }),
+    'record',
+  );
+
+  const onItsWay: Parameters<typeof decideReverseShipment>[0] = {
+    status: 'reverse_shipped',
+    returnCarrier: 'Royal Mail',
+    returnTrackingNumber: 'RM123456789GB',
+    returnLabelUrl: null,
+  };
+  assert.equal(
+    decideReverseShipment(onItsWay, { carrier: 'Evri', trackingNumber: 'XM0011223344GB', labelUrl: null }),
+    'correct',
+  );
+
+  // A double tap, a re-opened form, a retry after a dropped response. The record
+  // already says this, so the answer is that nothing changed - and the label is
+  // part of the record, so adding one is a change even when the two facts match.
+  assert.equal(
+    decideReverseShipment(onItsWay, { carrier: 'Royal Mail', trackingNumber: 'RM123456789GB', labelUrl: null }),
+    'unchanged',
+  );
+  assert.equal(
+    decideReverseShipment(onItsWay, { carrier: 'Royal Mail', trackingNumber: 'RM123456789GB', labelUrl: 'https://cdn.test/return-label.pdf' }),
+    'correct',
+  );
+
+  // Past the point where the parcel is in question: the seller has stated it
+  // arrived, the record is under review, or the case has ended.
+  const settled: Array<'requested' | 'evidence_review' | 'rejected' | 'received' | 'inspected' | 'remedy_proposed' | 'remedy_accepted' | 'appealed' | 'refund_confirmed' | 'closed'> = [
+    'requested', 'evidence_review', 'rejected', 'received', 'inspected',
+    'remedy_proposed', 'remedy_accepted', 'appealed', 'refund_confirmed', 'closed',
+  ];
+  for (const status of settled) {
+    assert.equal(
+      decideReverseShipment({ ...onItsWay, status }, { carrier: 'Evri', trackingNumber: 'XM0011223344GB', labelUrl: null }),
+      'refuse',
+      `${status} must not accept a restated shipment`,
+    );
+  }
+});
+
+test('describeReturnCaseNotice: a corrected tracking is not announced as another dispatch', () => {
+  const correction = describeReturnCaseNotice({
+    fromStatus: 'reverse_shipped',
+    toStatus: 'reverse_shipped',
+    actorRole: 'buyer',
+  });
+  assert.equal(correction?.audience, 'seller');
+  assert.match(correction?.title ?? '', /tracking/i);
+  assert.doesNotMatch(correction?.body ?? '', /sent the item back/i);
+  // The seller is still the party who has to confirm the parcel.
+  assert.equal(correction?.requiresAction, true);
+
+  // Whoever restated it already knows what they wrote.
+  assert.equal(
+    describeReturnCaseNotice({ fromStatus: 'reverse_shipped', toStatus: 'reverse_shipped', actorRole: 'seller' }),
+    null,
+  );
+
+  // The dispatch itself keeps its own wording.
+  const dispatch = describeReturnCaseNotice({
+    fromStatus: 'approved',
+    toStatus: 'reverse_shipped',
+    actorRole: 'buyer',
+  });
+  assert.match(dispatch?.body ?? '', /sent the item back/);
 });
 
 test('resolveRefundCardState: unresolved executions announce nothing', () => {

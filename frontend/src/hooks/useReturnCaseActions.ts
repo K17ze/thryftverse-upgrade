@@ -94,14 +94,22 @@ export function useReturnCaseActions(
           });
           message = action.decision === 'approved' ? 'Return approved.' : 'Return declined.';
           break;
-        case 'reverse_shipment':
-          await provideReturnShipment(returnCaseId, {
+        case 'reverse_shipment': {
+          const shipment = await provideReturnShipment(returnCaseId, {
             carrier: action.carrier,
             trackingNumber: action.trackingNumber,
             labelUrl: action.labelUrl,
           });
-          message = 'Return tracking added.';
+          // A first recording and a correction are submitted from the same form, and
+          // a call that changed nothing is submitted from it just as easily. What
+          // the record says it took is what the reader is told.
+          message = shipment.decision === 'correct'
+            ? 'Return tracking corrected.'
+            : shipment.decision === 'unchanged'
+              ? 'That is already the tracking on this return.'
+              : 'Return tracking added.';
           break;
+        }
         case 'receipt':
           await confirmReturnReceipt(returnCaseId);
           message = 'Return marked as received.';

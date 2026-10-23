@@ -373,14 +373,28 @@ export async function respondToReturnCase(
   );
 }
 
+/**
+ * What the case's record said the call did.
+ *
+ * The endpoint is asked for two different acts with the same three fields — put a
+ * parcel into the network, or restate one that is already in it — and the server
+ * decides which one it received (routes/returns.ts decideReverseShipment), including
+ * the case where what was asked for is what is already recorded. 'unchanged' is
+ * reported rather than folded into 'record' because a caller that said "added" for
+ * all three would claim a change that did not happen (§11).
+ */
+export type ReverseShipmentDecision = 'record' | 'correct' | 'unchanged';
+
 /** Seller provides return shipping details — carrier + tracking, and
  *  optionally a hosted return label URL. Moves the case to
- *  'reverse_shipped'. */
+ *  'reverse_shipped', or restates the parcel on a case that is already there;
+ *  `decision` says which of the two the record took it to be. */
 export async function provideReturnShipment(
   returnCaseId: string,
   input: { carrier: string; trackingNumber: string; labelUrl?: string },
 ): Promise<{
   ok: true;
+  decision: ReverseShipmentDecision;
   returnCaseId: string;
   status: ReturnCaseStatus;
   returnCarrier: string;

@@ -37,6 +37,7 @@ import {
   getReturnCaseStatusLabel,
   buyerReturnAction,
   sellerReturnAction,
+  returnCaseShipmentCorrection,
 } from '../../utils/returnCase';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { HitSlop, Radius, Space } from '../../theme/designTokens';
@@ -78,6 +79,14 @@ export function ReturnCaseActionSheet<T>({
   const legalMove = returnCase
     ? (role === 'buyer' ? buyerReturnAction(returnCase.status) : sellerReturnAction(returnCase.status))
     : null;
+  // Restating the parcel a case records is not a move on the state table, so it is
+  // in neither role's action map - and a buyer at 'reverse_shipped' has no legal
+  // move left at all. Opening the controls anyway, for that one act, is the
+  // difference between a sheet that lets a reader fix a tracking they typed wrong
+  // and a sheet that tells them nothing is needed from them while their seller is
+  // watching for a parcel under the wrong reference.
+  const shipmentCorrection = returnCase ? returnCaseShipmentCorrection(returnCase) : null;
+  const canAct = legalMove !== null || shipmentCorrection !== null;
 
   return (
     <BottomSheet visible onDismiss={onDismiss} snapPoint={0.7}>
@@ -139,7 +148,7 @@ export function ReturnCaseActionSheet<T>({
         ) : null}
 
         {state.phase === 'ready' && returnCase ? (
-          legalMove ? (
+          canAct ? (
             <ReturnCaseActions
               returnCase={returnCase}
               role={role}

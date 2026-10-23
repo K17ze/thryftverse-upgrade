@@ -470,3 +470,29 @@ export function describeReturnCaseShipment(
       : `Return tracking ${reference}`,
   };
 }
+
+/**
+ * Whether the parcel a return records may still be restated, and what a control
+ * that does it should be called.
+ *
+ * Mirrors decideReverseShipment (backend src/routes/returns.ts), the server's own
+ * answer to the same question: 'reverse_shipped' is the state in which a case
+ * carries a reference that everyone is still acting on - the seller is looking for
+ * a parcel under it - so a participant who stated it wrongly must be able to
+ * restate it. Nothing is offered before that state, because recording a parcel for
+ * the first time is a different act and is already named in BUYER_RETURN_ACTIONS
+ * and SELLER_RETURN_ACTIONS; nothing is offered after it, because once a receipt
+ * has been recorded the tracking belongs to a delivery somebody has confirmed.
+ *
+ * Deliberately kept out of those two maps. They name the step a reader is owed an
+ * answer about, and a correction is not owed. A row or a queue that presented it as
+ * an obligation would tell someone they are holding their own return up because
+ * they mistyped a number, which is not what is happening.
+ */
+export function returnCaseShipmentCorrection(
+  caseFacts: Pick<ReturnCase, 'status' | 'returnCarrier' | 'returnTrackingNumber'>,
+): { label: string } | null {
+  if (caseFacts.status !== 'reverse_shipped') return null;
+  if (!caseFacts.returnCarrier?.trim() && !caseFacts.returnTrackingNumber?.trim()) return null;
+  return { label: 'Correct the tracking' };
+}

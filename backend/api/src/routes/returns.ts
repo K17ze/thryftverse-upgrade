@@ -453,6 +453,59 @@ export const BUYER_WITHDRAWABLE_STATUSES: readonly ReturnCaseStatus[] = [
 ];
 
 /**
+ * What a reverse-shipment call actually means for the case it is aimed at.
+ *
+ * A POST /return-cases/:id/reverse-shipment always carries the same three fields,
+ * and it can be asked of a case that has not posted its parcel back yet and of one
+ * that already has. Those are two different acts, and only one of them is a move on
+ * the state table, so the route has to be able to say which one it is being asked
+ * to perform.
+ *
+ * 'record' - the parcel has not been posted back. The call dispatches it, and
+ * VALID_TRANSITIONS decides whether that move is legal from here.
+ *
+ * 'correct' - the case is already 'reverse_shipped' and nobody has confirmed the
+ * parcel arrived. The reference on the case is the fact the seller is using to
+ * identify a delivery that is on its way, so a participant may restate the carrier,
+ * the reference or the label without the case going anywhere. VALID_TRANSITIONS has
+ * no 'reverse_shipped -> reverse_shipped' move on purpose - a parcel cannot be
+ * dispatched twice - so this boundary belongs here, beside the decision about who
+ * may act, and not in the state machine.
+ *
+ * 'unchanged' - the caller asked for facts the record already holds. A double tap,
+ * a re-opened form, a retry after a dropped response. Nothing is written and no
+ * event is recorded: an event saying the shipment changed when it did not is a
+ * false statement in the case's own timeline, and an UPDATE would move the case
+ * through queues ordered by updated_at for no reason.
+ *
+ * 'refuse' - 'received' and 'inspected', where the seller has stated the parcel
+ * arrived: the tracking behind that statement belongs to a completed delivery, and
+ * quietly rewriting it would contradict a fact the seller already recorded.
+ * 'appealed' and 'closed' are settled for a different reason - the record is under
+ * review, or it has ended.
+ */
+export type ReverseShipmentDecision = 'record' | 'correct' | 'unchanged' | 'refuse';
+
+export function decideReverseShipment(
+  current: {
+    status: ReturnCaseStatus;
+    returnCarrier: string | null;
+    returnTrackingNumber: string | null;
+    returnLabelUrl: string | null;
+  },
+  next: { carrier: string; trackingNumber: string; labelUrl: string | null },
+): ReverseShipmentDecision {
+  const identical =
+    (current.returnCarrier ?? '') === next.carrier
+    && (current.returnTrackingNumber ?? '') === next.trackingNumber
+    && (current.returnLabelUrl ?? null) === next.labelUrl;
+
+  if (current.status === 'reverse_shipped') return identical ? 'unchanged' : 'correct';
+  if (current.status === 'approved') return 'record';
+  return 'refuse';
+}
+
+/**
  * Why a buyer ended their own request, as a code rather than a paragraph — the
  * shape eBay's buyer-initiated close uses (ReturnCloseRequestParams carries a
  * `close_reason` code and separate `comments`). The seller is told why their
@@ -561,6 +614,20 @@ export function describeReturnCaseNotice(input: {
       // The route lets either party record the shipment; the seller recording
       // it already knows, so only a buyer or operator entry is news to them.
       if (actorRole === 'seller') return null;
+      if (fromStatus === 'reverse_shipped') {
+        // The same call against a case that already has a parcel recorded: the
+        // shipment was restated, not dispatched. The seller is waiting on a
+        // delivery they will identify by its reference, so a correction is worth
+        // saying - and it is not the same sentence as 'the item has been sent',
+        // which would report a dispatch that did not just happen.
+        return {
+          audience: 'seller',
+          eventType: 'resolution_status_changed',
+          title: 'Return tracking updated',
+          body: 'The tracking on a return you are waiting for was corrected. Confirm it when the parcel arrives.',
+          requiresAction: true,
+        };
+      }
       return {
         audience: 'seller',
         eventType: 'resolution_status_changed',
@@ -1591,13 +1658,49 @@ export function registerReturnRoutes({
 
       const previousStatus = returnCase.status;
       const targetStatus: ReturnCaseStatus = 'reverse_shipped';
+      // The same three fields are asked for whether or not this case has posted its
+      // parcel back, and those are different acts. decideReverseShipment says which
+      // one this call is; the state table still decides the one that is a move.
+      const decision = decideReverseShipment(
+        {
+          status: previousStatus,
+          returnCarrier: returnCase.return_carrier,
+          returnTrackingNumber: returnCase.return_tracking_number,
+          returnLabelUrl: returnCase.return_label_url,
+        },
+        {
+          carrier: payload.carrier,
+          trackingNumber: payload.trackingNumber,
+          labelUrl: payload.labelUrl ?? null,
+        },
+      );
 
-      if (!validateTransition(previousStatus, targetStatus)) {
+      if (decision === 'unchanged') {
+        // The record already says this. Nothing is written - no UPDATE, so the case
+        // does not move through a queue ordered by updated_at, and no timeline
+        // event claiming a shipment changed. The caller is told the case is as it
+        // already was, which is the truth of the call.
+        await client.query('ROLLBACK');
+        return {
+          ok: true,
+          decision,
+          returnCaseId,
+          status: previousStatus,
+          returnCarrier: returnCase.return_carrier ?? payload.carrier,
+          returnTrackingNumber: returnCase.return_tracking_number ?? payload.trackingNumber,
+        };
+      }
+
+      if (decision === 'refuse' || (decision === 'record' && !validateTransition(previousStatus, targetStatus))) {
         await client.query('ROLLBACK');
         reply.code(409);
         return {
           ok: false,
-          error: `Cannot transition from '${previousStatus}' to '${targetStatus}'`,
+          error: decision === 'refuse'
+            ? returnCase.return_tracking_number
+              ? 'The parcel on this return is already accounted for. Its tracking is not open to change.'
+              : `Cannot transition from '${previousStatus}' to '${targetStatus}'`
+            : `Cannot transition from '${previousStatus}' to '${targetStatus}'`,
         };
       }
 
@@ -1624,6 +1727,9 @@ export function registerReturnRoutes({
         ],
       );
 
+      // A correction leaves the status where it is - the UPDATE writes the value it
+      // already holds - and says what it replaced, so the timeline row can be read
+      // as the account of a change rather than as a duplicate dispatch.
       await recordTransition(
         client,
         returnCaseId,
@@ -1631,14 +1737,22 @@ export function registerReturnRoutes({
         targetStatus,
         authUserId,
         actorRole,
-        'Reverse shipment dispatched',
-        { carrier: payload.carrier, trackingNumber: payload.trackingNumber },
+        decision === 'correct' ? 'Reverse shipment details corrected' : 'Reverse shipment dispatched',
+        decision === 'correct'
+          ? {
+            carrier: payload.carrier,
+            trackingNumber: payload.trackingNumber,
+            replacedCarrier: returnCase.return_carrier,
+            replacedTrackingNumber: returnCase.return_tracking_number,
+          }
+          : { carrier: payload.carrier, trackingNumber: payload.trackingNumber },
       );
 
       await client.query('COMMIT');
 
       return {
         ok: true,
+        decision,
         returnCaseId,
         status: targetStatus,
         returnCarrier: payload.carrier,
