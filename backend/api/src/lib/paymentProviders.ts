@@ -432,6 +432,28 @@ function normalizeStripeEvent(event: Stripe.Event, rawBody: string): NormalizedW
     };
   }
 
+  // Stripe Connect payout transfers (lib/stripePayouts.ts) carry our payout
+  // request id in transfer metadata. A FULL reversal means the money came
+  // back from the connected account, so the request fails and the ledger
+  // releases withdrawal_pending to the seller. Partial reversals stay
+  // unmapped (ops reconciliation), and the transfer's net amount is not a
+  // comparable money figure for the gross payout request, so `money` is
+  // cleared rather than tripping the canonical amount check.
+  if (eventType === 'transfer.reversed') {
+    const payoutRequestId = asString(metadata.thryftverse_payout_request_id);
+    const amount = asNumber(dataObject.amount);
+    const amountReversed = asNumber(dataObject.amount_reversed);
+    if (payoutRequestId && amount !== undefined && amount > 0 && amountReversed === amount) {
+      normalized.payoutRequestId = payoutRequestId;
+      normalized.payoutStatus = 'failed';
+      normalized.providerIntentRef = asString(dataObject.id);
+      normalized.money = undefined;
+      normalized.rawProviderAmount = undefined;
+      normalized.providerAmountUnit = undefined;
+      normalized.conversionTrace = undefined;
+    }
+  }
+
   if (eventType.startsWith('charge.dispute.')) {
     const disputeStatus: ProviderDisputeStatus =
       eventType === 'charge.dispute.closed'

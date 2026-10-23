@@ -101,6 +101,9 @@ export interface ListingDocument {
   currency: string;
   status: string;
   createdAt: string;
+  /** Seller offer opt-out (migration 378). Undefined on pre-migration docs
+   *  reads as the platform default (offers allowed). */
+  acceptsOffers?: boolean;
 }
 
 export interface SearchQuery {
@@ -111,6 +114,7 @@ export interface SearchQuery {
     size?: string;
     minPrice?: number;
     maxPrice?: number;
+    acceptsOffers?: boolean;
   };
   limit?: number;
   offset?: number;
@@ -147,6 +151,7 @@ function toIndexedListing(doc: ListingDocument): IndexedListing {
     viewCount: 0,
     saleCount: 0,
     sellerUsername: null,
+    acceptsOffers: doc.acceptsOffers,
   };
 }
 
@@ -169,6 +174,7 @@ function fromInMemoryResult(result: InMemorySearchResult): SearchResult {
       currency: 'GBP',
       status: 'active',
       createdAt: result.createdAt,
+      acceptsOffers: result.acceptsOffers,
     },
   };
 }
@@ -205,6 +211,7 @@ export class InMemorySearchAdapter implements SearchAdapter {
         size: query.filters?.size,
         priceMin: query.filters?.minPrice,
         priceMax: query.filters?.maxPrice,
+        acceptsOffers: query.filters?.acceptsOffers,
       },
       limit: query.limit,
       offset: query.offset,
@@ -442,6 +449,9 @@ export class MeilisearchSearchAdapter implements SearchAdapter {
     if (f?.size) filterExpressions.push(`sizes = "${f.size}"`);
     if (f?.minPrice !== undefined) filterExpressions.push(`price >= ${f.minPrice}`);
     if (f?.maxPrice !== undefined) filterExpressions.push(`price <= ${f.maxPrice}`);
+    // Seller opt-out column (migration 378) — indexed as a filterable attr
+    // by searchSync's configureSearchIndex.
+    if (f?.acceptsOffers === true) filterExpressions.push('acceptsOffers = true');
 
     let response: { hits?: Array<Record<string, unknown> & { _rankingScore?: number }> };
     try {

@@ -159,6 +159,13 @@ interface CompositionLayer {
   /** URI of the alpha-mask PNG for true cutout (BaseLayerSchema.maskRef). */
   maskRef?: string;
   payload: Record<string, unknown>;
+  /**
+   * The document's chrome theme, copied onto each layer by `parseDocument` so
+   * the sticker builder can resolve its palette without every overlay path
+   * (still, static video overlay, animated overlay) threading it through.
+   * Absent on a layer built outside a parsed document → dark.
+   */
+  chromeTheme?: StickerChromeTheme;
 }
 
 interface CompositionPage {
@@ -182,6 +189,8 @@ interface CompositionDocument {
   canvas: {
     aspectRatio: number;
     background: CompositionBackground;
+    /** The theme the author composed sticker chrome in (see `stickerChromePalette`). */
+    chromeTheme: StickerChromeTheme;
   };
   pages: CompositionPage[];
   metadata?: { coverPageIndex?: number };
@@ -414,6 +423,10 @@ function parseDocument(doc: unknown): CompositionDocument | null {
     ? { ...rawBackground, value: resolveAsset(rawBackground.blurAssetId) }
     : rawBackground;
 
+  // Only the exact published value selects the light palette; anything else
+  // (absent on legacy documents, malformed, unknown) keeps the dark palette
+  // every published frame used before the field existed.
+  const chromeTheme: StickerChromeTheme = c['chromeTheme'] === 'light' ? 'light' : 'dark';
   const parsedPages: CompositionPage[] = pages.map((raw) => {
     const page = raw as Record<string, unknown>;
     const layers = Array.isArray(page['layers']) ? page['layers'] : [];
@@ -422,13 +435,13 @@ function parseDocument(doc: unknown): CompositionDocument | null {
       layers: foldAdjustmentLayers(
         layers.map(parseLayer).filter((l): l is CompositionLayer => l !== null)
           .map((layer) => layer.maskRef ? { ...layer, maskRef: resolveAsset(layer.maskRef) } : layer),
-      ),
+      ).map((layer) => ({ ...layer, chromeTheme })),
     };
   });
 
   return {
     type: str(root['type'], 'look'),
-    canvas: { aspectRatio, background },
+    canvas: { aspectRatio, background, chromeTheme },
     pages: parsedPages,
     metadata: root['metadata'] as CompositionDocument['metadata'] | undefined,
   };
@@ -1359,18 +1372,67 @@ function escapeXml(text: string): string {
 // `layer.scale`, which on the canvas grows the sticker's box while the
 // chrome inside stays a constant point size.
 
-const STICKER_SURFACE = '#141414';
-const STICKER_SURFACE_ALT = '#1C1C1C';
-const STICKER_BORDER = '#262626';
-const STICKER_TEXT = '#FFFFFF';
-const STICKER_TEXT_SECONDARY = '#A3A3A3';
-const STICKER_TEXT_MUTED = '#8C8C8C';
-const STICKER_BRAND = '#F4F0E8';
-const STICKER_SUCCESS = '#215634';
-const STICKER_SUCCESS_SUBTLE = 'rgba(33,86,52,0.10)';
-const STICKER_SUCCESS_BORDER = 'rgba(33,86,52,0.20)';
-const STICKER_SUCCESS_TEXT = '#4BB377';
-const STICKER_DANGER_TEXT = '#EF6461';
+/**
+ * The theme a document's sticker chrome was composed in. The canvas paints
+ * card surfaces, outlines and secondary ink from the live theme, so a frame
+ * composed in the light theme and published in the dark palette shows chrome
+ * the author never saw. The client records the theme on
+ * `canvas.chromeTheme`; legacy documents without it publish in dark, the only
+ * palette this renderer had before the field existed.
+ */
+export type StickerChromeTheme = 'dark' | 'light';
+
+interface StickerChromePalette {
+  surface: string;
+  surfaceAlt: string;
+  border: string;
+  text: string;
+  textSecondary: string;
+  textMuted: string;
+  brand: string;
+  success: string;
+  successSubtle: string;
+  successBorder: string;
+  successText: string;
+  dangerText: string;
+}
+
+/** Byte-for-byte the published theme values (`coreTokens.generated.ts`
+ * `color.dark` / `color.light`); `stickerCardParity.test.ts` holds them to it. */
+const STICKER_CHROME_PALETTES: Readonly<Record<StickerChromeTheme, StickerChromePalette>> = {
+  dark: {
+    surface: '#141414',
+    surfaceAlt: '#1C1C1C',
+    border: '#262626',
+    text: '#FFFFFF',
+    textSecondary: '#A3A3A3',
+    textMuted: '#8C8C8C',
+    brand: '#F4F0E8',
+    success: '#215634',
+    successSubtle: 'rgba(33,86,52,0.10)',
+    successBorder: 'rgba(33,86,52,0.20)',
+    successText: '#4BB377',
+    dangerText: '#EF6461',
+  },
+  light: {
+    surface: '#F5F5F5',
+    surfaceAlt: '#EFEFEF',
+    border: '#E5E5E5',
+    text: '#000000',
+    textSecondary: '#595959',
+    textMuted: '#6A6A6A',
+    brand: '#111111',
+    success: '#215634',
+    successSubtle: 'rgba(33,86,52,0.08)',
+    successBorder: 'rgba(33,86,52,0.16)',
+    successText: '#215634',
+    dangerText: '#9b0202',
+  },
+};
+
+export function stickerChromePalette(theme: StickerChromeTheme | undefined): StickerChromePalette {
+  return STICKER_CHROME_PALETTES[theme === 'light' ? 'light' : 'dark'];
+}
 // The danger *ground* a SOLD badge is filled with. `colors.danger` is the one
 // marketplace colour both published themes publish identically (`#9b0202` in
 // `coreTokens.generated.ts:33,83`), so it can be pinned here the way the other
@@ -1933,6 +1995,20 @@ export function buildStickerLayerSvg(
   let layerW = Math.max(1, Math.round(layer.width * canvasWidth * layer.scale));
   let layerH = Math.max(1, Math.round(layer.height * canvasHeight * layer.scale));
   const p = layer.payload;
+  // Chrome in the theme the document was composed in, not a fixed dark palette.
+  const chrome = stickerChromePalette(layer.chromeTheme);
+  const STICKER_SURFACE = chrome.surface;
+  const STICKER_SURFACE_ALT = chrome.surfaceAlt;
+  const STICKER_BORDER = chrome.border;
+  const STICKER_TEXT = chrome.text;
+  const STICKER_TEXT_SECONDARY = chrome.textSecondary;
+  const STICKER_TEXT_MUTED = chrome.textMuted;
+  const STICKER_BRAND = chrome.brand;
+  const STICKER_SUCCESS = chrome.success;
+  const STICKER_SUCCESS_SUBTLE = chrome.successSubtle;
+  const STICKER_SUCCESS_BORDER = chrome.successBorder;
+  const STICKER_SUCCESS_TEXT = chrome.successText;
+  const STICKER_DANGER_TEXT = chrome.dangerText;
   // Both opacity fields apply: the canvas paints `payload.opacity` inside
   // the content view on top of the layer container's `layer.opacity`, and
   // the device export multiplies `layer.opacity * (p.opacity ?? 1)`.

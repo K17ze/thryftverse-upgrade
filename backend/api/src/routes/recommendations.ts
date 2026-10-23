@@ -18,6 +18,11 @@ import {
   type NearestMediaEmbeddingsResult,
 } from '../lib/mediaEmbeddings.js';
 import { deserialiseEmbedding } from '../workers/handlers/mediaEmbeddingUtils.js';
+import {
+  loadListingMedia,
+  listingImageUrls,
+  type ListingMediaItem,
+} from '../lib/media/listingMediaProjection.js';
 
 // Interaction actions that mark a listing as a positive item-to-item
 // retrieval anchor. Negative/weak signals (rapid_skip, not_interested,
@@ -396,10 +401,14 @@ function fallbackDecision(
  * follows the feed-route convention of width/height and is emitted only
  * when both geometry dimensions are known.
  */
-function toApiListing(row: ListingRow) {
+function toApiListing(row: ListingRow, mediaItems: ListingMediaItem[] = []) {
+  const images = listingImageUrls(mediaItems, row.image_url);
+  const primaryMedia = mediaItems[0];
+  const mediaWidth = primaryMedia?.width ?? row.media_width;
+  const mediaHeight = primaryMedia?.height ?? row.media_height;
   const mediaAspectRatio =
-    row.media_width != null && row.media_height != null && row.media_height > 0
-      ? row.media_width / row.media_height
+    mediaWidth != null && mediaHeight != null && mediaHeight > 0
+      ? mediaWidth / mediaHeight
       : null;
   return {
     id: row.id,
@@ -414,10 +423,12 @@ function toApiListing(row: ListingRow) {
     priceGbp: Number(row.price_gbp),
     originalPriceGbp:
       row.original_price_gbp == null ? null : Number(row.original_price_gbp),
-    imageUrl: row.image_url,
+    imageUrl: images[0] ?? row.image_url,
+    images,
+    media: mediaItems,
     mediaAspectRatio,
-    mediaWidth: row.media_width,
-    mediaHeight: row.media_height,
+    mediaWidth,
+    mediaHeight,
     status: row.status,
     createdAt: row.created_at,
     seller: {
@@ -1601,20 +1612,26 @@ export function registerRecommendationRoutes({
       resultCount: result.recommendations.length,
     });
     const listingById = new Map(eligibleListingRows.map((row) => [row.id, row]));
-    const items = result.recommendations.flatMap((recommendation) => {
+    const servedRecommendations = result.recommendations.flatMap((recommendation) => {
       const listing = listingById.get(recommendation.listing_id);
-      return listing
-        ? [{
-            score: recommendation.score,
-            model: recommendation.model,
-            policy: recommendation.policy,
-            position: recommendation.position,
-            reasonCodes: recommendation.reason_codes,
-            componentScores: recommendation.component_scores,
-            listing: toApiListing(listing),
-          }]
-        : [];
+      return listing ? [{ recommendation, listing }] : [];
     });
+    // Project canonical listing media for only the emitted slate. This is a
+    // single bounded batch shared by cache, decision-service and fallback
+    // results; media never enters the recommendation cache or ranking inputs.
+    const mediaByListing = await loadListingMedia(
+      db,
+      servedRecommendations.map(({ listing }) => listing.id),
+    );
+    const items = servedRecommendations.map(({ recommendation, listing }) => ({
+      score: recommendation.score,
+      model: recommendation.model,
+      policy: recommendation.policy,
+      position: recommendation.position,
+      reasonCodes: recommendation.reason_codes,
+      componentScores: recommendation.component_scores,
+      listing: toApiListing(listing, mediaByListing.get(listing.id) ?? []),
+    }));
 
     return {
       source: usedCache ? 'cache' : result.source,

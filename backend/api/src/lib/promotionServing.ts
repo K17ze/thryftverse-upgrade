@@ -74,6 +74,9 @@ export interface PromotionContextFilters {
   priceMax?: number | null;
   /** Restrict to sustainability grades A/B (search's sustainableOnly). */
   sustainableOnly?: boolean | null;
+  /** eBay "Accepts offers" parity — listings.accepts_offers (migration
+   *  378). A Sponsored unit never bypasses a buyer-set offer filter. */
+  acceptsOffers?: boolean | null;
 }
 
 export interface FetchPromotedOptions {
@@ -107,6 +110,9 @@ export interface PromotedListingRow {
   auction_ends_at: string | null;
   auction_bid_count: number | null;
   auction_current_bid_gbp: number | string | null;
+  /** Seller offer opt-out column (migration 378) — carried so Sponsored
+   *  units emit the same openToOffers truth organic rows do. */
+  accepts_offers: boolean | null;
   created_at: string;
 }
 
@@ -696,6 +702,9 @@ export async function fetchPromotedListingsForQuery(
   if (filters?.sustainableOnly) {
     clauses.push(`l.sustainability_grade IN ('A', 'B')`);
   }
+  if (filters?.acceptsOffers) {
+    clauses.push(`l.accepts_offers = true`);
+  }
 
   params.push(limit);
 
@@ -706,6 +715,7 @@ export async function fetchPromotedListingsForQuery(
             l.id, l.seller_id, l.title, l.description, l.price_gbp,
             l.image_url, l.status, l.category, l.brand, l.size,
             l.condition, l.original_price_gbp, l.shipping_method, l.shipping_payer,
+            l.accepts_offers,
             live_a.ends_at AS auction_ends_at,
             live_a.bid_count AS auction_bid_count,
             live_a.current_bid_gbp AS auction_current_bid_gbp,
@@ -738,6 +748,7 @@ export async function fetchPromotedListingsForQuery(
       original_price_gbp: row.original_price_gbp,
       shipping_method: row.shipping_method,
       shipping_payer: row.shipping_payer,
+      accepts_offers: row.accepts_offers,
       auction_ends_at: row.auction_ends_at,
       auction_bid_count: row.auction_bid_count,
       auction_current_bid_gbp: row.auction_current_bid_gbp,

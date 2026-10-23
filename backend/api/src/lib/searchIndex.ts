@@ -28,6 +28,10 @@ export interface IndexedListing {
   viewCount: number;
   saleCount: number;
   sellerUsername: string | null;
+  /** Seller offer opt-out (migration 378). Undefined on documents indexed
+   *  before the field existed — treated as true (offers were the platform
+   *  default before the opt-out shipped). */
+  acceptsOffers?: boolean;
 }
 
 export interface SearchFilters {
@@ -37,6 +41,8 @@ export interface SearchFilters {
   priceMin?: number;
   priceMax?: number;
   location?: string;
+  /** eBay "Accepts offers" — keep only rows the seller hasn't opted out. */
+  acceptsOffers?: boolean;
 }
 
 export type SortOption = 'relevance' | 'recent' | 'price_asc' | 'price_desc';
@@ -50,6 +56,9 @@ export interface SearchResult {
   imageUrl: string | null;
   createdAt: string;
   rank: number;
+  /** Seller offer opt-out passthrough — undefined on legacy docs reads as
+   *  the pre-migration default (offers allowed). */
+  acceptsOffers?: boolean;
   seller: {
     id: string;
     username: string | null;
@@ -577,6 +586,16 @@ export class SearchIndex {
       );
     }
 
+    if (filters.acceptsOffers === true) {
+      result = new Set(
+        Array.from(result).filter((listingId) => {
+          const data = this.listings.get(listingId);
+          // Undefined predates the column — pre-opt-out rows accept offers.
+          return data?.listing.acceptsOffers !== false;
+        }),
+      );
+    }
+
     if (filters.location) {
       // Location filter would require geo data; for now, filter by
       // seller username containing the location string as a proxy.
@@ -704,6 +723,7 @@ export class SearchIndex {
       imageUrl: listing.imageUrl,
       createdAt: listing.createdAt,
       rank: data.termFrequencies.size > 0 ? 1 : 0,
+      acceptsOffers: listing.acceptsOffers,
       seller: listing.sellerUsername
         ? {
             id: listing.sellerId,

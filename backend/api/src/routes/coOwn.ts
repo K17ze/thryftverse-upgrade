@@ -2071,23 +2071,28 @@ app.get('/co-own/assets', async (request) => {
     // ordering, which drifts as markets trade; a bounded offset keeps page
     // boundaries simple and the client dedupes boundary rows by id.
     cursor: z.string().max(64).optional(),
-    // Free-text filter over title + issuer jurisdiction — the hub's market
+    // Free-text filter over title, category, issuer username and jurisdiction.
     // search. Without it the client can only filter already-loaded pages.
     search: z.string().max(200).optional(),
+    segment: z.enum(['offerings', 'trading']).optional(),
     // Server-side ordering — the hub's sort control must be true across
     // all pages, not a client re-sort of whatever pages happened to load.
     sort: z
-      .enum(['volume', 'price_asc', 'price_desc', 'newest'])
+      .enum(['volume', 'price_asc', 'price_desc', 'newest', 'movers'])
       .default('volume'),
   });
   const parsedQuery = querySchema.parse(request.query);
   const openOnly = parseQueryBoolean(parsedQuery.openOnly, false);
   const { limit, issuerId, search, sort } = parsedQuery;
+  const haltState = await getOnezeMintBurnHaltState();
+  const isReconciliationHalted = haltState.halted;
   const orderClause =
     sort === 'price_asc'
       ? 'ORDER BY sa.unit_price_gbp ASC, sa.id ASC'
       : sort === 'price_desc'
         ? 'ORDER BY sa.unit_price_gbp DESC, sa.id ASC'
+        : sort === 'movers'
+          ? 'ORDER BY ABS(sa.market_move_pct_24h) DESC NULLS LAST, sa.id DESC'
         : sort === 'newest'
           ? 'ORDER BY sa.created_at DESC, sa.id DESC'
           : 'ORDER BY sa.volume_24h_gbp DESC, sa.created_at DESC, sa.id DESC';
@@ -2120,6 +2125,17 @@ app.get('/co-own/assets', async (request) => {
     whereConditions.push('sa.is_open = TRUE');
   }
 
+  // Match computeOfferingStatus / computeMarketStatus before pagination.
+  // Filtering page rows afterwards can hide matching markets on later pages.
+  if (parsedQuery.segment === 'offerings') {
+    whereConditions.push('sa.is_open = TRUE AND sa.available_units > 0');
+  } else if (parsedQuery.segment === 'trading') {
+    whereConditions.push(isReconciliationHalted ? 'FALSE' : `sa.is_open = TRUE AND sa.available_units = 0
+      AND NOT EXISTS (SELECT 1 FROM coown_corporate_actions ca
+        WHERE ca.asset_id = sa.id AND ca.action_type = 'exit'
+          AND ca.status IN ('announced', 'executing'))`);
+  }
+
   if (issuerId) {
     whereParams.push(issuerId);
     whereConditions.push(`sa.issuer_id = $${whereParams.length}`);
@@ -2131,7 +2147,7 @@ app.get('/co-own/assets', async (request) => {
     const escaped = searchTerm.replace(/[\\%_]/g, (ch) => `\\${ch}`);
     whereParams.push(`%${escaped}%`);
     whereConditions.push(
-      `(sa.title ILIKE $${whereParams.length} OR sa.issuer_jurisdiction ILIKE $${whereParams.length} OR u.username ILIKE $${whereParams.length})`,
+      `(sa.title ILIKE $${whereParams.length} OR sa.issuer_jurisdiction ILIKE $${whereParams.length} OR u.username ILIKE $${whereParams.length} OR l.category ILIKE $${whereParams.length})`,
     );
   }
 
@@ -2209,11 +2225,7 @@ app.get('/co-own/assets', async (request) => {
     whereParams
   );
 
-  // The 1ZE reconciliation halt is a global runtime state, not per-asset, so it
-  // is fetched once and applied to every row's marketStatus projection.
-  const haltState = await getOnezeMintBurnHaltState();
-  const isReconciliationHalted = haltState.halted;
-
+  // Use the same halt snapshot for query membership and lifecycle projection.
   const hasMore = result.rows.length > limit;
   const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
 

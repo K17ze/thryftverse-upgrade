@@ -22,6 +22,9 @@ export interface ListingFilterInput {
   priceMax?: number;
   includeSold?: boolean;
   sustainableOnly?: boolean;
+  /** eBay "Accepts offers" — keep only listings whose seller has not
+   *  opted out (listings.accepts_offers, migration 378). */
+  acceptsOffers?: boolean;
 }
 
 // URL query values are strings: Boolean('false') would widen visibility.
@@ -160,6 +163,9 @@ export async function buildListingPredicate(
   if (filters.priceMin !== undefined) conditions.push(`l.price_gbp >= ${bind(filters.priceMin)}`);
   if (filters.priceMax !== undefined) conditions.push(`l.price_gbp <= ${bind(filters.priceMax)}`);
   if (filters.sustainableOnly) conditions.push(`l.sustainability_grade IN ('A', 'B')`);
+  // Offer opt-out is a seller-editable flag, mode-independent: browse and
+  // search apply the same "seller still takes offers" truth.
+  if (filters.acceptsOffers) conditions.push(`l.accepts_offers = true`);
   conditions.push(reachExcludedSql('u').trim().replace(/^AND\s+/, ''));
   return { conditions, args };
 }

@@ -97,7 +97,19 @@ type HarnessState = {
   i2iListings: ListingRow[];
   followedListings: ListingRow[];
   impressionInserts: unknown[][];
+  mediaRows: ReturnType<typeof mediaRow>[];
+  mediaQueries: string[][];
 };
+
+function mediaRow(listingId: string, uri: string, sortOrder: number, video = false) {
+  return {
+    id: `${listingId}-${sortOrder}`, listing_id: listingId, image_url: uri, sort_order: sortOrder,
+    media_width: 1200, media_height: 1600, media_type: video ? 'video' : 'image',
+    poster_url: video ? `${uri}-poster.jpg` : null, poster_verified_at: null,
+    image_blurhash: null, focal_x: '0.25', focal_y: '0.4',
+    media_asset_id: `${listingId}-asset-${sortOrder}`, asset_blurhash: null, lqip: null,
+  };
+}
 
 function listing(id: string, overrides: Partial<ListingRow> = {}): ListingRow {
   return {
@@ -164,6 +176,8 @@ function makeState(overrides: Partial<HarnessState> = {}): HarnessState {
     i2iListings: [],
     followedListings: [],
     impressionInserts: [],
+    mediaRows: [],
+    mediaQueries: [],
     ...overrides,
   };
 }
@@ -174,6 +188,18 @@ function resultOf(rows: unknown[]) {
 
 function makeDb(state: HarnessState) {
   const query = vi.fn(async (text: string, params?: unknown[]) => {
+    if (text.includes('FROM listing_images li') && text.includes('AS media_asset_id')) {
+      const ids = params?.[0] as string[];
+      state.mediaQueries.push(ids);
+      return resultOf(state.mediaRows.filter(row => ids.includes(row.listing_id)));
+    }
+    if (text.includes('FROM media_derivatives')) {
+      const ids = params?.[0] as string[];
+      return resultOf(ids.map(id => ({
+        media_asset_id: id, variant: 'webp_400', content_type: 'image/webp',
+        width: 400, height: 533, canonical_url: `https://img.example/${id}-400.webp`,
+      })));
+    }
     if (text.includes('FROM user_intent_versions')) return resultOf([]);
     if (text.includes('user_intent_mutations')) return resultOf(state.mutations);
     if (text.includes('recommendation_topic_projection')) return resultOf([]);
@@ -225,13 +251,13 @@ function makeRedis(): Redis {
   } as unknown as Redis;
 }
 
-async function buildApp(state: HarnessState): Promise<FastifyInstance> {
+async function buildApp(state: HarnessState, redis = makeRedis()): Promise<FastifyInstance> {
   const app = Fastify();
   const db = makeDb(state);
   registerRecommendationRoutes({
     app,
     db: db as unknown as Pool,
-    redis: makeRedis(),
+    redis,
     decisionServiceUrl: 'http://decision.invalid',
     decisionServiceTimeoutMs: 50,
     decisionServiceToken: 'test-decision-token',
@@ -281,6 +307,79 @@ beforeEach(() => {
       throw new Error('decision service unavailable in test');
     }),
   );
+});
+
+describe('ranked listing media projection', () => {
+  it.each(['fallback', 'cache', 'decision_service'])('serves complete galleries through the %s path with one bounded media batch', async (source) => {
+    const state = makeState({
+      listings: [listing('jacket'), listing('video'), listing('legacy')],
+      mediaRows: [
+        mediaRow('jacket', 'https://img.example/cover.jpg', 0),
+        mediaRow('jacket', 'https://img.example/detail.jpg', 1),
+        mediaRow('video', 'https://media.example/opaque-stream', 0, true),
+      ],
+    });
+    const decision = {
+      decision: {
+        request_id: 'test-request-media', policy_version: 'recommendation-heuristic-v2.0',
+        feature_schema_version: 'recommendation-features-v2',
+        capability_level: 'heuristic_baseline', trained_model: false, generated_at: new Date().toISOString(),
+        candidate_count: 3, eligible_count: 3, result_count: 3,
+        exploration_rate: 0, cold_start: false, diagnostics: {},
+      },
+      recommendations: state.listings.map((row, index) => ({
+        listing_id: row.id, score: 0.8, model: 'test-model', policy: 'exploit', position: index + 1,
+        reason_codes: ['test'], component_scores: {},
+      })),
+    };
+    const redis = makeRedis();
+    if (source === 'cache') {
+      vi.mocked(redis.get).mockImplementation(async key => String(key).startsWith('recommendations:v2:') ? JSON.stringify(decision) : null);
+    } else if (source === 'decision_service') {
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json(decision)));
+    }
+    const app = await buildApp(state, redis);
+    try {
+      const response = await app.inject({ method: 'GET', url: '/recommendations/user_1' });
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.source).toBe(source);
+      expect(state.mediaQueries).toHaveLength(1);
+      expect(new Set(state.mediaQueries[0])).toEqual(new Set(body.items.map((entry: { listing: { id: string } }) => entry.listing.id)));
+      const jacket = body.items.find((entry: { listing: { id: string } }) => entry.listing.id === 'jacket').listing;
+      expect(jacket.images).toEqual(['https://img.example/cover.jpg', 'https://img.example/detail.jpg']);
+      expect(jacket.media).toHaveLength(2);
+      expect(jacket.media[1]).toMatchObject({
+        uri: 'https://img.example/detail.jpg', kind: 'image', sortOrder: 1,
+        focalPoint: { x: 0.25, y: 0.4 }, derivatives: [expect.objectContaining({ variant: 'webp_400' })],
+      });
+      expect(jacket.mediaAspectRatio).toBe(0.75);
+      const video = body.items.find((entry: { listing: { id: string } }) => entry.listing.id === 'video').listing;
+      expect(video.images).toEqual(['https://media.example/opaque-stream-poster.jpg']);
+      expect(video.media[0]).toMatchObject({ kind: 'video', uri: 'https://media.example/opaque-stream' });
+      const legacy = body.items.find((entry: { listing: { id: string } }) => entry.listing.id === 'legacy').listing;
+      expect(legacy.images).toEqual(['https://img.example/legacy.jpg']);
+      expect(legacy.media).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('does not load or expose media for suppressed recommendations', async () => {
+    const state = makeState({
+      listings: [listing('hidden'), listing('visible')],
+      interactions: [hideInteraction('hidden', new Date().toISOString())],
+      mediaRows: [mediaRow('hidden', 'hidden.jpg', 0), mediaRow('visible', 'visible.jpg', 0)],
+    });
+    const app = await buildApp(state);
+    try {
+      const body = await serve(app);
+      expect(body.items.map(entry => entry.listing.id)).toEqual(['visible']);
+      expect(state.mediaQueries).toEqual([['visible']]);
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 describe('recommendation retrieval lineage', () => {

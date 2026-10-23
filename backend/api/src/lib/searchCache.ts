@@ -59,6 +59,8 @@ export interface SearchQueryParams {
     sustainableOnly?: boolean;
     /** Include sold rows in the match (status IN ('active','sold')). */
     includeSold?: boolean;
+    /** eBay "Accepts offers" — listings.accepts_offers (migration 378). */
+    acceptsOffers?: boolean;
   };
   sort?: 'relevance' | 'recent' | 'price_asc' | 'price_desc' | 'most_liked' | 'ending_soon';
   page?: number;
@@ -136,6 +138,7 @@ export interface PriceHistogramQueryParams {
     priceMax?: number;
     sustainableOnly?: boolean;
     includeSold?: boolean;
+    acceptsOffers?: boolean;
   };
 }
 

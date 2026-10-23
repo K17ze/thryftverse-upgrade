@@ -525,3 +525,79 @@ test("a producer can raise one event to an action, but never quieten an action t
   assert.equal(opened.requiresAction, true);
   assert.equal(opened.attention, "action");
 });
+
+// ── Preferences POST alias ───────────────────────────────────────────────────
+// Native clients POST preference writes; the alias must run the identical
+// PUT handler — same schema, same upsert transaction, same error contract.
+
+test("POST /notifications/preferences persists toggles like PUT", async () => {
+  const clientCalls: { text: string; params: unknown[] }[] = [];
+  const db = {
+    query: () => ({ rows: [], rowCount: 0 }),
+    connect: async () => ({
+      query: async (text: string, params?: unknown[]) => {
+        clientCalls.push({ text, params: params ?? [] });
+        return { rows: [], rowCount: 1 };
+      },
+      release: () => {},
+    }),
+  } as unknown as Pool;
+  const app = await createTestApp(db);
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/notifications/preferences",
+    headers: authHeaders("user_1"),
+    payload: { preferences: { messages: false } },
+  });
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().ok, true);
+  const upsert = clientCalls.find((c) =>
+    c.text.includes("INSERT INTO notification_preferences"),
+  );
+  assert.ok(upsert, "POST must issue the same preference upsert as PUT");
+  assert.deepEqual(upsert.params, ["user_1", "messages", false]);
+  assert.ok(
+    clientCalls.some((c) => c.text === "BEGIN") &&
+      clientCalls.some((c) => c.text === "COMMIT"),
+    "POST writes must run inside the same transaction as PUT",
+  );
+
+  await app.close();
+});
+
+test("POST /notifications/preferences rejects unknown categories like PUT", async () => {
+  const db = createMockDb(() => undefined);
+  const app = await createTestApp(db);
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/notifications/preferences",
+    headers: authHeaders("user_1"),
+    payload: { preferences: { not_a_category: true } },
+  });
+
+  assert.equal(response.statusCode, 400);
+  const payload = response.json();
+  assert.equal(payload.ok, false);
+  assert.equal(payload.code, "INVALID_PREFERENCE_CATEGORY");
+
+  await app.close();
+});
+
+test("POST /notifications/preferences requires auth", async () => {
+  const db = createMockDb(() => undefined);
+  const app = await createTestApp(db);
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/notifications/preferences",
+    payload: { preferences: { messages: false } },
+  });
+
+  assert.equal(response.statusCode, 401);
+  assert.equal(response.json().code, "UNAUTHORIZED");
+
+  await app.close();
+});

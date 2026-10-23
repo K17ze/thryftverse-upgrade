@@ -481,6 +481,31 @@ async function enrichLooks(
   });
 }
 
+// ── Related-looks keyset cursor ────────────────────────────────────
+
+type RelatedLooksCursor = { overlap: number; createdAt: string; id: string };
+
+/** Opaque to clients: base64url of `overlap|createdAt|id`. */
+export function encodeRelatedLooksCursor(cursor: RelatedLooksCursor): string {
+  return Buffer.from(`${cursor.overlap}|${cursor.createdAt}|${cursor.id}`, 'utf8').toString('base64url');
+}
+
+/**
+ * Malformed cursors restart from the first page rather than 500 — the
+ * client treats the cursor as opaque and may hold one minted before this
+ * format (a bare ISO timestamp), which also lands here.
+ */
+export function decodeRelatedLooksCursor(raw: string | undefined): RelatedLooksCursor | null {
+  if (!raw) return null;
+  const parts = Buffer.from(raw, 'base64url').toString('utf8').split('|');
+  if (parts.length !== 3) return null;
+  const [overlapRaw, createdAt, id] = parts;
+  const overlap = Number(overlapRaw);
+  if (!Number.isInteger(overlap) || overlap < 0) return null;
+  if (Number.isNaN(Date.parse(createdAt)) || !id) return null;
+  return { overlap, createdAt, id };
+}
+
 // ── Look access control ────────────────────────────────────────────
 
 type LookAccessRow = {
@@ -1200,9 +1225,10 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
     const { lookId } = lookIdParamsSchema.parse(request.params);
     const viewerUserId = request.authUser?.userId ?? null;
     const query = z.object({
-      cursor: z.string().datetime().optional(),
+      cursor: z.string().max(200).optional(),
       limit: z.coerce.number().int().min(1).max(60).default(24),
     }).parse(request.query ?? {});
+    const cursor = decodeRelatedLooksCursor(query.cursor);
 
     // 1. Get the source look's tag listing_ids
     const sourceTags = await db.query<{ listing_id: string | null }>(
@@ -1237,36 +1263,44 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
       conditions.push(`l.visibility = 'public'`);
     }
 
-    if (query.cursor) {
-      conditions.push(`l.created_at < $${argIdx++}::timestamptz`);
-      args.push(query.cursor);
-    }
-
-    let orderBy = 'l.created_at DESC';
+    // Rank key: (tag overlap DESC, created_at DESC, id DESC). The cursor
+    // carries the whole key — a created_at-only cursor under an overlap-first
+    // order skips older high-overlap looks and repeats newer low-overlap ones.
     let relatedSelect = '';
-
+    let overlapExpr = '0';
     if (sourceListingIds.length > 0) {
-      // Tag overlap ranking — looks sharing more tagged listings rank higher
       relatedSelect = `
         LEFT JOIN (
-          SELECT look_id, COUNT(*) AS overlap_count
+          SELECT look_id, COUNT(*)::int AS overlap_count
           FROM look_tags
-          WHERE listing_id = ANY($${argIdx}::text[])
+          WHERE listing_id = ANY($${argIdx++}::text[])
           GROUP BY look_id
         ) overlap ON overlap.look_id = l.id
       `;
       args.push(sourceListingIds);
-      orderBy = 'COALESCE(overlap.overlap_count, 0) DESC, l.created_at DESC';
+      overlapExpr = 'COALESCE(overlap.overlap_count, 0)';
     }
 
-    const looksResult = await db.query<LookRow>(
+    if (cursor) {
+      const o = argIdx++;
+      const c = argIdx++;
+      const i = argIdx++;
+      conditions.push(
+        `(${overlapExpr} < $${o}::int
+          OR (${overlapExpr} = $${o}::int AND (l.created_at, l.id) < ($${c}::timestamptz, $${i}::text)))`,
+      );
+      args.push(cursor.overlap, cursor.createdAt, cursor.id);
+    }
+
+    const looksResult = await db.query<LookRow & { related_overlap: number; related_created_at: string }>(
       `
-      SELECT ${LOOK_SELECT_COLUMNS}
+      SELECT ${LOOK_SELECT_COLUMNS}, ${overlapExpr} AS related_overlap,
+        to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS related_created_at
       FROM looks l
       LEFT JOIN users u ON u.id = l.creator_id
       ${relatedSelect}
       WHERE ${conditions.join(' AND ')}
-      ORDER BY ${orderBy}
+      ORDER BY ${overlapExpr} DESC, l.created_at DESC, l.id DESC
       LIMIT $${argIdx}
       `,
       [...args, query.limit + 1]
@@ -1275,8 +1309,15 @@ export const registerLookRoutes = ({ app, db, resolveAuthenticatedUserId }: Look
     const hasMore = looksResult.rows.length > query.limit;
     const pageRows = hasMore ? looksResult.rows.slice(0, query.limit) : looksResult.rows;
     const items = await enrichLooks(db, pageRows, viewerUserId);
-    const nextCursor = hasMore
-      ? pageRows[pageRows.length - 1]?.created_at ?? null
+    const last = pageRows[pageRows.length - 1];
+    const nextCursor = hasMore && last
+      ? encodeRelatedLooksCursor({
+          overlap: Number(last.related_overlap) || 0,
+          // Microsecond text from Postgres: a JS Date would truncate to ms and
+          // skip same-millisecond siblings at the page boundary.
+          createdAt: last.related_created_at,
+          id: last.id,
+        })
       : null;
 
     return { items, nextCursor };

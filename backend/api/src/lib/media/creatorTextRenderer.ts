@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import sharp, { type OverlayOptions } from 'sharp';
 import { fontConfigFamily, resolveTextTypography, TEXT_BOX_DEFAULTS } from './textTypography.js';
 import { textColorSegments, type TextColorRange } from './textColorRanges.js';
+import { buildCaptionHighlightPath, type CaptionLineRect } from './captionHighlightPath.js';
 
 const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -13,9 +14,9 @@ function rgba(value: unknown, fallback = { r: 255, g: 255, b: 255, alpha: 1 }) {
     b: Math.round(clamp(number(c.b, 1), 0, 1) * 255), alpha: clamp(number(c.a, 1), 0, 1) };
 }
 function pangoForegroundAlpha(alpha: number): number {
-  // Pango accepts foreground alpha as an integer in 1..65536. Keep the full
-  // float range precision rather than quantizing through an 8-bit RGBA color.
-  return Math.max(1, Math.min(65536, Math.round(clamp(alpha, 0, 1) * 65536)));
+  // Supported builds can reject the documented upper bound of 65536. Stay
+  // inside 16 bits without quantizing through an 8-bit RGBA color.
+  return Math.max(1, Math.min(65535, Math.round(clamp(alpha, 0, 1) * 65535)));
 }
 
 /**
@@ -65,15 +66,20 @@ export async function renderAuthoredText(layer: AuthoredTextLayer, canvasWidth: 
   const fontSize = Math.max(1, typography.fontSize);
   const lineHeight = clamp(typography.lineHeight, 0.8, 3);
   const background = p.background && typeof p.background === 'object' ? p.background as Record<string, unknown> : undefined;
+  const highlightBg = background?.style === 'highlight';
   // The inset the paragraph width is derived from, taken from the published
   // text system rather than repeated here: the canvas, the on-device exporter
   // and this renderer all subtract the same inset from the same box, so the
   // same caption wraps at the same width wherever it is drawn. The values are
   // the document schema's own defaults (8/4), which is what
   // `migrations.ts` writes when it turns a legacy `backgroundColor` into a
-  // `background` object.
-  const paddingX = Math.max(0, number(background?.paddingX, TEXT_BOX_DEFAULTS.paddingX) * unit);
-  const paddingY = Math.max(0, number(background?.paddingY, TEXT_BOX_DEFAULTS.paddingY) * unit);
+  // `background` object. For the joined 'highlight' silhouette the authored
+  // padding pads each line rectangle instead of the wrap box — same rule the
+  // editor canvas and the device exporter apply.
+  const bgPadX = Math.max(0, number(background?.paddingX, TEXT_BOX_DEFAULTS.paddingX) * unit);
+  const bgPadY = Math.max(0, number(background?.paddingY, TEXT_BOX_DEFAULTS.paddingY) * unit);
+  const paddingX = highlightBg ? TEXT_BOX_DEFAULTS.paddingX * unit : bgPadX;
+  const paddingY = highlightBg ? TEXT_BOX_DEFAULTS.paddingY * unit : bgPadY;
   const align: 'left' | 'right' | 'centre' = p.alignment === 'left' ? 'left' : p.alignment === 'right' ? 'right' : 'centre';
   const rawText = typeof p.text === 'string' ? p.text : '';
   const text = typography.uppercase ? rawText.toUpperCase() : rawText;
@@ -117,6 +123,63 @@ export async function renderAuthoredText(layer: AuthoredTextLayer, canvasWidth: 
   const x = align === 'left' ? paddingX : align === 'right' ? width - paddingX - info.width : (width - info.width) / 2;
   const y = Math.max(paddingY, (height - info.height) / 2);
   const overlays: OverlayOptions[] = [];
+  /* Joined highlight underlay. sharp's Pango text API does not expose line
+   * metrics, so the per-line boxes are recovered from the rendered glyph
+   * bitmap itself: rows containing ink form bands (one per line, gaps split
+   * at their midpoint to approximate the typographic line box), and each
+   * band's column extremes give the line's horizontal extent — the same
+   * inputs the canvas and device renderers read from their layout engines.
+   * The shared path builder then traces the identical silhouette. */
+  if (highlightBg && background) {
+    const { data: raw, info: rawInfo } = await sharp(opaqueFill).raw().toBuffer({ resolveWithObject: true });
+    const ch = rawInfo.channels;
+    const ink = (px: number) => raw[px * ch + ch - 1]! > 8;
+    const bands: Array<[number, number]> = [];
+    let bandStart = -1;
+    for (let row = 0; row < rawInfo.height; row++) {
+      let hasInk = false;
+      for (let col = 0; col < rawInfo.width; col++) {
+        if (ink(row * rawInfo.width + col)) { hasInk = true; break; }
+      }
+      if (hasInk && bandStart < 0) bandStart = row;
+      else if (!hasInk && bandStart >= 0) { bands.push([bandStart, row - 1]); bandStart = -1; }
+    }
+    if (bandStart >= 0) bands.push([bandStart, rawInfo.height - 1]);
+    const rects: CaptionLineRect[] = [];
+    for (let i = 0; i < bands.length; i++) {
+      const [bandTop, bandBottom] = bands[i]!;
+      let colMin = rawInfo.width; let colMax = -1;
+      for (let row = bandTop; row <= bandBottom; row++) {
+        for (let col = 0; col < rawInfo.width; col++) {
+          if (ink(row * rawInfo.width + col)) {
+            if (col < colMin) colMin = col;
+            if (col > colMax) colMax = col;
+          }
+        }
+      }
+      if (colMax < colMin) continue;
+      const lineTop = i === 0 ? bandTop : Math.round((bands[i - 1]![1] + bandTop) / 2);
+      const lineBottom = i === bands.length - 1 ? bandBottom : Math.round((bandBottom + bands[i + 1]![0]) / 2);
+      rects.push({
+        left: x + colMin - bgPadX,
+        top: y + lineTop - bgPadY,
+        right: x + colMax + 1 + bgPadX,
+        bottom: y + lineBottom + 1 + bgPadY,
+      });
+    }
+    const d = buildCaptionHighlightPath(rects, {
+      cornerRadius: Math.max(1, number(background.radius, TEXT_BOX_DEFAULTS.radius) * unit),
+      alignment: align === 'centre' ? 'center' : align,
+      rtl: false,
+      snapUnit: fontSize * 0.2,
+    });
+    if (d) {
+      const bg = rgba(background.color);
+      overlays.push({ input: Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><path d="${d}" fill="rgba(${bg.r},${bg.g},${bg.b},${bg.alpha})"/></svg>`),
+        left: 0, top: 0 });
+    }
+  }
   const place = async (input: Buffer, left: number, top: number) => {
     const meta = await sharp(input).metadata();
     const sx = Math.max(0, -Math.round(left)), sy = Math.max(0, -Math.round(top));
@@ -146,11 +209,12 @@ export async function renderAuthoredText(layer: AuthoredTextLayer, canvasWidth: 
   }
   await place(bitmap, x, y);
   let result = await sharp({ create: { width, height, channels: 4,
-    background: background ? rgba(background.color, { r: 0, g: 0, b: 0, alpha: 0 }) :
+    background: highlightBg ? { r: 0, g: 0, b: 0, alpha: 0 } :
+      background ? rgba(background.color, { r: 0, g: 0, b: 0, alpha: 0 }) :
       typeof p.backgroundColor === 'string' ? p.backgroundColor : { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite(overlays).png().toBuffer();
   const radius = Math.max(0, number(background?.radius, background ? TEXT_BOX_DEFAULTS.radius : 0) * unit);
-  if (radius > 0) result = await sharp(result).composite([{ input: Buffer.from(
+  if (radius > 0 && !highlightBg) result = await sharp(result).composite([{ input: Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" rx="${radius}" fill="white"/></svg>`), blend: 'dest-in' }]).png().toBuffer();
   const opacity = clamp(layer.opacity * number(p.opacity, 1), 0, 1);
   if (opacity < 1) result = await sharp(result).composite([{ input: Buffer.from(

@@ -39,6 +39,9 @@ interface ListingRow {
   condition: string | null;
   created_at: string;
   updated_at?: string;
+  /** Seller offer opt-out (migration 378) — indexed so acceptsOffers can
+   *  filter at the engine instead of post-filtering result pages. */
+  accepts_offers?: boolean;
 }
 
 interface MeiliTask {
@@ -70,6 +73,7 @@ function rowToDocument(row: ListingRow): ListingDocument {
     currency: 'GBP',
     status: row.status,
     createdAt: row.created_at,
+    acceptsOffers: row.accepts_offers,
   };
 }
 
@@ -120,6 +124,7 @@ export async function configureSearchIndex(
       'condition',
     ]));
     track(await index.updateFilterableAttributes([
+      'acceptsOffers',
       'category',
       'condition',
       'price',
@@ -256,7 +261,8 @@ export async function syncListingsToSearchIndex(
         `
           SELECT
             id, title, description, price_gbp::text, status,
-            category, brand, size, condition, created_at::text
+            category, brand, size, condition, created_at::text,
+            accepts_offers
           FROM listings
           WHERE status = 'active' AND ($1::text IS NULL OR id > $1)
           ORDER BY id
@@ -316,7 +322,7 @@ export async function syncSingleListing(
         SELECT
           id, title, description, price_gbp::text, status,
           category, brand, size, condition, created_at::text,
-          updated_at::text
+          updated_at::text, accepts_offers
         FROM listings
         WHERE id = $1
         LIMIT 1
@@ -413,7 +419,8 @@ export async function syncListingsToLocalFallback(
         `
           SELECT
             id, title, description, price_gbp::text, status,
-            category, brand, size, condition, created_at::text
+            category, brand, size, condition, created_at::text,
+            accepts_offers
           FROM listings
           WHERE status = 'active' AND ($1::text IS NULL OR id > $1)
           ORDER BY id
@@ -901,6 +908,7 @@ export async function syncListingsChangedSince(
           SELECT
             id, title, description, price_gbp::text, status,
             category, brand, size, condition, created_at::text,
+            accepts_offers,
             updated_at::text
           FROM listings
           WHERE (updated_at, id) > ($1::timestamptz, $2::text)

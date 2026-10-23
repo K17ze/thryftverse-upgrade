@@ -49,6 +49,8 @@ interface FakeDbOptions {
   assets?: Map<string, FakeAsset>;
   /** Poster resolved via chat_message_attachments → media_assets joins. */
   attachmentPosters?: Map<string, string>;
+  /** Live attachments visible to a user: `${messageId}|${assetId}|${userId}`. */
+  forwardableAttachments?: Set<string>;
 }
 
 function fakeDb(options: FakeDbOptions = {}) {
@@ -74,6 +76,13 @@ function fakeDb(options: FakeDbOptions = {}) {
       if (/FROM media_assets WHERE canonical_url = \$1/i.test(text)) {
         const asset = assets.get(String(params?.[0]));
         return ok(asset ? [asset] : []);
+      }
+
+      // ── Forward source check: attachment ⋈ message ⋈ membership ──
+      if (/JOIN chat_members cm ON cm\.conversation_id = m\.conversation_id/i.test(text)) {
+        const [messageId, assetId, userId] = params as [string, string, string];
+        const visible = options.forwardableAttachments?.has(`${messageId}|${assetId}|${userId}`) ?? false;
+        return ok(visible ? [{ "?column?": 1 }] : []);
       }
 
       // ── Conversation access: chat_conversations ⋈ chat_members ──
@@ -299,6 +308,67 @@ test("POST messages with a media asset owned by another user returns 403 and ins
   } finally {
     await app.close();
   }
+});
+
+// ── 3b. Forwarding media received in a thread the sender belongs to ──
+
+const foreignVideo = (): Map<string, FakeAsset> => new Map([
+  [VIDEO_URI, {
+    id: VIDEO_ASSET,
+    owner_id: OTHER,
+    canonical_url: VIDEO_URI,
+    status: "published",
+    media_kind: "video",
+    poster_url: POSTER_URL,
+  }],
+]);
+
+async function forward(dbOptions: FakeDbOptions, forwardOfMessageId?: string) {
+  const { app, db } = await buildApp(dbOptions);
+  try {
+    const res = await app.inject({
+      method: "POST",
+      url: `/chat/conversations/${CONV}/messages`,
+      headers: { ...auth, "content-type": "application/json" },
+      payload: { type: "video", mediaUri: VIDEO_URI, ...(forwardOfMessageId ? { forwardOfMessageId } : {}) },
+    });
+    return {
+      status: res.statusCode,
+      body: res.body,
+      inserted: db.calls.some((c) => /INSERT INTO chat_messages\b/i.test(c.text)),
+      attachment: db.calls.find((c) => /INSERT INTO chat_message_attachments/i.test(c.text)),
+    };
+  } finally {
+    await app.close();
+  }
+}
+
+test("forwarding another user's video from a message the sender can see is sent and binds the same asset", async () => {
+  const result = await forward(
+    { assets: foreignVideo(), forwardableAttachments: new Set([`msg-src|${VIDEO_ASSET}|${ME}`]) },
+    "msg-src",
+  );
+  assert.notEqual(result.status, 403, result.body);
+  assert.equal(result.inserted, true);
+  assert.equal(result.attachment?.params?.[2], VIDEO_ASSET);
+});
+
+test("a forward naming a message the sender cannot see, or a different asset, is still refused", async () => {
+  // Source message exists, but only for a user other than the sender.
+  const notMember = await forward(
+    { assets: foreignVideo(), forwardableAttachments: new Set([`msg-src|${VIDEO_ASSET}|${OTHER}`]) },
+    "msg-src",
+  );
+  assert.equal(notMember.status, 403);
+  assert.equal(notMember.inserted, false);
+
+  // Sender can see msg-src, but it carries a different asset than the one claimed.
+  const wrongAsset = await forward(
+    { assets: foreignVideo(), forwardableAttachments: new Set([`msg-src|asset-other|${ME}`]) },
+    "msg-src",
+  );
+  assert.equal(wrongAsset.status, 403);
+  assert.equal(wrongAsset.inserted, false);
 });
 
 // ── 4. Voice send with a non-audio asset → 422, no orphan row ──

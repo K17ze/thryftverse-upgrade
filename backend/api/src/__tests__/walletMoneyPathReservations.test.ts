@@ -1049,6 +1049,54 @@ test('convert path gates on spendable units, not the gross balance', () => {
   );
 });
 
+test('convert path withholds the spread once — it never debits it from the fiat pocket', () => {
+  const convert = sliceBetween(
+    "app.post('/wallet/convert-1ze-to-fiat'",
+    "app.post('/wallet/buy-1ze'"
+  );
+
+  // The quote already nets the spread out of what the customer receives:
+  // walletMoneyPath.ts resolveOnezeToFiatConversionQuote computes
+  // `netRedemption = principalAmount - feeAmount`. So the pocket must be
+  // credited that net and never charged the fee as well. Charging it twice moved
+  // the pocket by principal - 2*fee, and because a fiat pocket cannot go
+  // negative (applyWalletLedgerDelta), it rejected the whole conversion with
+  // WALLET_INSUFFICIENT_BALANCE for any customer holding 1ZE but no fiat — the
+  // ordinary case for a seller spending sale proceeds.
+  const fiatLegs = [
+    ...convert.matchAll(/asset: 'FIAT'[\s\S]{0,240}?amount: (-?[A-Za-z0-9_.]+)/g),
+  ].map((match) => match[1]);
+  assert.deepEqual(
+    fiatLegs,
+    ['netFiatAmountMinor'],
+    'the conversion credits the net fiat exactly once and debits nothing'
+  );
+
+  // Withholding the spread must not cost the platform its share: the fee is
+  // still recognised, as revenue, from the same netted figure.
+  assert.ok(
+    convert.includes("'revenue_fx'") && convert.includes('redemption_platform_fee'),
+    'the spread is still recognised as platform revenue'
+  );
+});
+
+test('burn path never debits a fiat fee that nothing credits', () => {
+  const burn = sliceBetween(
+    "app.post('/wallet/1ze/burn'",
+    "app.post('/wallet/convert-1ze-to-fiat'"
+  );
+
+  // The burn moves 1ZE only: it credits the fiat pocket nowhere, so a FIAT fee
+  // debit here removed the spread from the customer's balance in exchange for
+  // nothing at all — on top of the spread already withheld from `fiatAmount`
+  // (`principalAmount - feeAmount`).
+  assert.equal(
+    /asset: 'FIAT'/.test(burn),
+    false,
+    'the burn route must not move fiat at all'
+  );
+});
+
 test('withdrawal accept asserts spendable before the WITHDRAWAL_RESERVED debit', () => {
   const accept = sliceBetween(
     "app.post('/wallet/1ze/withdrawals/:withdrawalId/accept'",

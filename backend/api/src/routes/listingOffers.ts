@@ -409,8 +409,9 @@ export const registerListingOfferRoutes = ({
         price_gbp: string;
         status: string;
         min_offer_pct: number | null;
+        accepts_offers: boolean;
       }>(
-        `SELECT id, seller_id, price_gbp::text, status, min_offer_pct
+        `SELECT id, seller_id, price_gbp::text, status, min_offer_pct, accepts_offers
          FROM listings
          WHERE id = $1
          LIMIT 1
@@ -432,6 +433,19 @@ export const registerListingOfferRoutes = ({
         await client.query('ROLLBACK');
         reply.code(400);
         return { ok: false, error: 'Cannot make an offer on your own listing' };
+      }
+      // Seller offer opt-out (migration 378): the listing exists and is
+      // buyable, but its seller closed offers — reject inside the lock so a
+      // concurrent PATCH cannot opt out between the check and the insert.
+      if (listing.accepts_offers === false) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: 'This seller is not accepting offers on this listing',
+          code: 'OFFERS_DISABLED',
+          messageSeller: true,
+        };
       }
 
       // Holiday mode is a hard pause — the product tells buyers "listings
@@ -995,8 +1009,9 @@ export const registerListingOfferRoutes = ({
       status: string;
       price_gbp: string;
       min_offer_pct: number | null;
+      accepts_offers: boolean;
     }>(
-      `SELECT status, price_gbp::text, min_offer_pct
+      `SELECT status, price_gbp::text, min_offer_pct, accepts_offers
        FROM listings
        WHERE id = $1
        LIMIT 1`,
@@ -1015,6 +1030,16 @@ export const registerListingOfferRoutes = ({
         accepted: false,
         reason: 'listing_unavailable',
         ...(floorPriceGbp !== null ? { floorPriceGbp } : {}),
+      };
+    }
+    // Seller opt-out previews the same truth POST enforces — the composer
+    // can swap straight to "Message seller" instead of a dead submission.
+    if (listing.accepts_offers === false) {
+      return {
+        ok: true,
+        accepted: false,
+        reason: 'offers_disabled',
+        messageSeller: true,
       };
     }
     if (floorPriceGbp !== null && amount < floorPriceGbp) {

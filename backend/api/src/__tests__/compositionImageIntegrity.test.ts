@@ -6,7 +6,16 @@ vi.mock('../lib/safeRemoteMediaFetch.js', () => ({ fetchPinnedRemoteMedia: fetch
 vi.mock('../lib/s3.js', () => ({ createMultipartUpload: vi.fn(), uploadPartObject: vi.fn(),
   completeMultipartUpload: vi.fn(), abortMultipartUpload: vi.fn(), putBinaryObject: vi.fn() }));
 
-import { renderComposition, isCompositionNonTrivial } from '../lib/media/compositionRenderer.js';
+import { renderComposition, isCompositionNonTrivial, stickerChromePalette } from '../lib/media/compositionRenderer.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+type ThemeTokens = Record<string, string>;
+// Loaded at run time: the compiled tokens live outside this package's rootDir.
+const loadThemeTokens = async (): Promise<Record<'dark' | 'light', ThemeTokens>> => {
+  const file = fileURLToPath(new URL('../../../../packages/tokens/dist/coreTokens.generated.ts', import.meta.url));
+  const tokens = await import(pathToFileURL(file).href) as { CORE_TOKENS: { color: Record<'dark' | 'light', ThemeTokens> } };
+  return tokens.CORE_TOKENS.color;
+};
 
 const photo = 'https://cdn.example.com/photo.png';
 const mask = 'https://cdn.example.com/mask.png';
@@ -198,5 +207,54 @@ describe('composition image integrity with real pixel compositing', () => {
     doc.pages[0].layers[0].payload.mediaType = 'video';
     expect(await renderComposition(doc, photo, options)).toBeNull();
     expect(fetchMedia).not.toHaveBeenCalled();
+  });
+
+  describe('sticker chrome follows the theme the document was composed in', () => {
+    // A mention pill centred on a full-canvas photo; the sample point sits inside the pill,
+    // left of the handle text, so it reads the card surface and nothing else.
+    const withMention = (chromeTheme?: string) => {
+      const doc = document();
+      if (chromeTheme !== undefined) Object.assign(doc.canvas, { chromeTheme });
+      doc.pages[0].layers.push({ id: 'mention', type: 'mention', hidden: false, opacity: 1,
+        x: 0.5, y: 0.5, width: 0.6, height: 0.12, scale: 1, rotation: 0, zIndex: 1,
+        payload: { username: 'a' } } as never);
+      return doc;
+    };
+    const surfaceAt = async (chromeTheme?: string) => {
+      const result = await renderComposition(withMention(chromeTheme), photo, options);
+      expect(result).not.toBeNull();
+      const { data, info } = await sharp(result!.buffer).raw().toBuffer({ resolveWithObject: true });
+      const offset = (540 * info.width + 260) * info.channels;
+      return [data[offset]!, data[offset + 1]!, data[offset + 2]!];
+    };
+    const near = (actual: number[], hex: string) => {
+      const expected = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      actual.forEach((channel, i) => expect(Math.abs(channel - expected[i]!)).toBeLessThanOrEqual(6));
+    };
+
+    it('carries the published token values for both themes', async () => {
+      // The renderer's palette is a copy of the compiled tokens; drift would publish chrome the app never shows.
+      const color = await loadThemeTokens();
+      for (const theme of ['dark', 'light'] as const) {
+        const token = color[theme];
+        const palette = stickerChromePalette(theme);
+        expect({ ...palette }).toEqual({
+          surface: token.surface, surfaceAlt: token.surfaceAlt, border: token.border,
+          text: token.textPrimary, textSecondary: token.textSecondary, textMuted: token.textMuted,
+          brand: token.brand, success: token.success, successSubtle: token.successSubtle,
+          successBorder: token.successBorder, successText: token.successText, dangerText: token.dangerText,
+        });
+      }
+    });
+
+    it('paints the light surface for a document composed in the light theme', async () => {
+      near(await surfaceAt('light'), '#F5F5F5');
+    });
+
+    it('paints the dark surface for a dark document, a legacy document and an unknown value', async () => {
+      near(await surfaceAt('dark'), '#141414');
+      near(await surfaceAt(undefined), '#141414');
+      near(await surfaceAt('sepia'), '#141414');
+    });
   });
 });

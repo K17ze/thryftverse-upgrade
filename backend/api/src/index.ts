@@ -22,7 +22,14 @@ import {
 } from './lib/apiVersioning.js';
 import { validateCompositionDocument } from './lib/compositionValidation.js';
 import { settleCreatorEarningEntries } from './lib/creatorPayoutSettlement.js';
+import {
+  loadPublishedSellerPolicies,
+  loadPublishedSellerPolicySnapshot,
+  sellerPolicySnapshotFromMetadata,
+  sellerPolicySnapshotFromOrderSnapshot,
+} from './lib/storefrontPolicies.js';
 import { buildListingSortPlan } from './lib/listingSort.js';
+import { buildUserListingQuery, userListingQuerySchema } from './lib/userListingQuery.js';
 import { buildListingPredicate, listingCsvValues, listingWireBoolean } from './lib/listingPredicates.js';
 import { performUserErasure } from './lib/userErasure.js';
 import {
@@ -438,6 +445,7 @@ import {
   markVerificationSlaStarted,
   orderVerificationColumnsAvailable,
   rebindPreVerifiedRecordToOrder,
+  verificationBlocksDispatch,
   verificationBlocksEscrowRelease,
   verificationTablesAvailable,
 } from './lib/verificationRecord.js';
@@ -17788,6 +17796,9 @@ app.get('/listings', async (request, reply) => {
     // browse, so rejecting any of them fails the whole listing fetch.
     sort: z.enum(['newest', 'price_asc', 'price_desc', 'most_liked', 'recommended', 'ending_soon']).optional().default('newest'),
     sustainableOnly: listingWireBoolean,
+    // The filter sheet's "Accepts offers" toggle (eBay parity) — server-side
+    // truth on listings.accepts_offers, migration 378.
+    acceptsOffers: listingWireBoolean,
     limit: z.coerce.number().int().min(1).max(200).optional().default(100),
     cursor: z.string().optional(),
     // Bookmarkable page anchor — `?page=N` deep links land on a real
@@ -17818,6 +17829,7 @@ app.get('/listings', async (request, reply) => {
     priceMax: params.maxPrice,
     includeSold: params.includeSold,
     sustainableOnly: params.sustainableOnly,
+    acceptsOffers: params.acceptsOffers,
   });
 
   // Snapshot the filter conditions before the cursor predicate joins —
@@ -17868,6 +17880,7 @@ app.get('/listings', async (request, reply) => {
     original_price_gbp: number | string | null;
     shipping_method: string | null;
     shipping_payer: string | null;
+    accepts_offers: boolean;
     created_at: string;
     seller_username: string | null;
     like_count: number;
@@ -17879,7 +17892,7 @@ app.get('/listings', async (request, reply) => {
       SELECT
         l.id, l.seller_id, l.title, l.description, l.price_gbp, l.image_url,
         l.status, l.category, l.subcategory, l.brand, l.size, l.condition, l.original_price_gbp, l.created_at,
-        l.shipping_method, l.shipping_payer,
+        l.shipping_method, l.shipping_payer, l.accepts_offers,
         u.username AS seller_username,
         COALESCE(li.like_count, 0) AS like_count,
         a.ends_at AS auction_ends_at,
@@ -17988,6 +18001,10 @@ app.get('/listings', async (request, reply) => {
         // quote-priced at checkout), so none is emitted.
         shippingMethod: row.shipping_method,
         shippingPayer: row.shipping_payer,
+        // Seller-declared offerability (migration 378) — the tile/filter
+        // contract's `openToOffers` field; a false row is a real opt-out,
+        // not an absent claim.
+        openToOffers: row.accepts_offers,
         seller: row.seller_username
           ? {
               id: row.seller_id,
@@ -18060,6 +18077,7 @@ app.post('/listings', {
         shippingMethod: { type: 'string', minLength: 1 },
         shippingPayer: { type: 'string', minLength: 1 },
         minOfferPct: { type: ['integer', 'null'], minimum: 0, maximum: 100 },
+        acceptsOffers: { type: 'boolean' },
         materialComposition: { type: 'string', minLength: 1, maxLength: 500 },
         weightKg: { type: 'number', exclusiveMinimum: 0, maximum: 1000 },
         attributes: {
@@ -18091,6 +18109,9 @@ app.post('/listings', {
     // Seller-declared offer floor — % of the current list price below which
     // POST offers reject with OFFER_BELOW_FLOOR. 0 or null = no floor.
     minOfferPct: z.number().int().min(0).max(100).nullable().optional(),
+    // Seller offer opt-out (migration 378) — false means POST offers reject
+    // with OFFERS_DISABLED. Absent = platform default (offers allowed).
+    acceptsOffers: z.boolean().optional(),
     // Seller-declared sustainability inputs (migration: material_composition
     // / weight_kg columns). These were declared on the frontend create body
     // but silently stripped here — wired through now.
@@ -18361,9 +18382,9 @@ app.post('/listings', {
           id, seller_id, title, description, price_gbp, image_url,
           status, pause_source, category, subcategory, brand, size, condition,
           original_price_gbp, shipping_method, shipping_payer, min_offer_pct,
-          material_composition, weight_kg, attributes
+          material_composition, weight_kg, attributes, accepts_offers
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::jsonb, $21)
         ON CONFLICT (id) DO UPDATE
         SET title = EXCLUDED.title,
             description = EXCLUDED.description,
@@ -18385,6 +18406,7 @@ app.post('/listings', {
             material_composition = COALESCE(EXCLUDED.material_composition, listings.material_composition),
             weight_kg = COALESCE(EXCLUDED.weight_kg, listings.weight_kg),
             attributes = COALESCE(EXCLUDED.attributes, listings.attributes),
+            accepts_offers = COALESCE(EXCLUDED.accepts_offers, listings.accepts_offers),
             updated_at = NOW()
         WHERE listings.seller_id = EXCLUDED.seller_id
         RETURNING id
@@ -18410,6 +18432,9 @@ app.post('/listings', {
         payload.shippingMethod ?? null,
         payload.shippingPayer ?? null,
         payload.minOfferPct ?? null,
+        // accepts_offers is NOT NULL DEFAULT true — an absent field keeps
+        // the platform default, it can never insert NULL.
+        payload.acceptsOffers ?? true,
         payload.materialComposition ?? null,
         payload.weightKg ?? null,
         payload.attributes !== undefined ? JSON.stringify(payload.attributes) : null,
@@ -18705,6 +18730,7 @@ app.get('/listings/:listingId', async (request, reply) => {
     weight_kg: number | string | null;
     attributes: Record<string, unknown> | null;
     min_offer_pct: number | null;
+    accepts_offers: boolean;
     seller_username: string | null;
   }>(
     `
@@ -18714,7 +18740,7 @@ app.get('/listings/:listingId', async (request, reply) => {
         l.original_price_gbp, l.shipping_method, l.shipping_payer, l.created_at,
         l.updated_at, l.media_frozen_at,
         l.sustainability_grade, l.material_composition, l.weight_kg,
-        l.attributes, l.min_offer_pct,
+        l.attributes, l.min_offer_pct, l.accepts_offers,
         u.username AS seller_username
       FROM listings l
       LEFT JOIN users u ON u.id = l.seller_id
@@ -18747,7 +18773,10 @@ app.get('/listings/:listingId', async (request, reply) => {
     }
   }
 
-  const mediaByListing = await loadListingMedia(readDb, [listingId]);
+  const [mediaByListing, sellerPolicies] = await Promise.all([
+    loadListingMedia(readDb, [listingId]),
+    loadPublishedSellerPolicies(readDb, row.seller_id),
+  ]);
   const listingMedia = mediaByListing.get(listingId) ?? [];
 
   const itemPrice = Number(row.price_gbp);
@@ -18883,6 +18912,9 @@ app.get('/listings/:listingId', async (request, reply) => {
       // the offer-quote endpoint and POST offers enforce the same number.
       minOfferPct: row.min_offer_pct,
       offerFloorGbp: computeOfferFloorGbp(itemPrice, row.min_offer_pct),
+      // Seller offer opt-out (migration 378) — false is a declared "no
+      // offers" state; the PDP gate and the ?offers=1 filter read this.
+      openToOffers: row.accepts_offers,
       seller: row.seller_username
         ? {
             id: row.seller_id,
@@ -18913,6 +18945,7 @@ app.get('/listings/:listingId', async (request, reply) => {
       currency: 'GBP',
       shippingMethod: row.shipping_method,
       shippingPayer: row.shipping_payer,
+      sellerPolicies,
       protectionPolicy: {
         available: true,
         label: 'Buyer Protection',
@@ -19992,6 +20025,9 @@ app.patch('/listings/:listingId', async (request, reply) => {
   // Seller-declared offer floor — null clears it (0 and NULL both mean
   // "no floor" per migration 362).
   add('min_offer_pct', payload.minOfferPct);
+  // Seller offer opt-out (migration 378) — false closes the listing to
+  // offers; POST /listings/:id/offers then rejects with OFFERS_DISABLED.
+  add('accepts_offers', payload.acceptsOffers);
   const imageSetIndex = sets.findIndex((entry) => entry.startsWith('image_url ='));
 
   // Media-manifest fields carry no column write of their own — they are
@@ -20797,56 +20833,13 @@ registerSellerHubRoutes({ app, readDb, db });
 registerPromotionRoutes({ app, db, redis, fraudShadowService });
 
 app.get('/users/:userId/listings', async (request) => {
-  const paramsSchema = z.object({ userId: z.string().min(2) });
-  const querySchema = z.object({
-    status: z.enum(['draft', 'active', 'paused', 'sold', 'deleted']).optional(),
-    limit: z.coerce.number().int().min(1).max(200).default(60),
-    cursor: z.string().max(500).optional(),
-  });
-
-  const { userId } = paramsSchema.parse(request.params);
-  const { status, limit, cursor } = querySchema.parse(request.query);
-
-  // Seller reach (lib/sellerReach.ts): a suspended seller's listings are
-  // excluded from distribution — this rail is the public storefront listing
-  // surface, so buyers see no sellable items. The seller themselves (or an
-  // admin) still sees their own inventory: reach restricts distribution,
-  // not the owner's view of their own stock.
+  const { userId } = z.object({ userId: z.string().min(2) }).parse(request.params);
+  const input = userListingQuerySchema.parse(request.query);
+  const { limit } = input;
   const viewerUserId = request.authUser?.userId ?? null;
   const viewerIsOwner = viewerUserId === userId || request.authUser?.role === 'admin';
-
-  const conditions: string[] = ['l.seller_id = $1'];
-  const args: unknown[] = [userId];
-
-  if (status) {
-    conditions.push(`l.status = $${args.length + 1}`);
-    args.push(status);
-  }
-
-  // Public-status scope — drafts, paused, deleted and risk-held rows are
-  // owner-only inventory. Without this gate a storefront fetch (or an
-  // explicit `?status=draft`) emitted private rows to any viewer.
-  if (!viewerIsOwner) {
-    conditions.push(`l.status IN ('active', 'reserved', 'sold')`);
-  }
-
-  // Keyset pagination — the client's cursor contract was previously dropped
-  // by Zod and the response never emitted nextCursor, which silently
-  // truncated seller inventories beyond the first page.
-  if (cursor) {
-    try {
-      const decoded = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf-8')) as {
-        ts?: unknown;
-        id?: unknown;
-      };
-      if (typeof decoded.ts === 'string' && typeof decoded.id === 'string') {
-        conditions.push(`(l.created_at, l.id) < ($${args.length + 1}::timestamptz, $${args.length + 2})`);
-        args.push(decoded.ts, decoded.id);
-      }
-    } catch {
-      // Malformed cursors are ignored — the first page is the safe fallback.
-    }
-  }
+  const listingQuery = buildUserListingQuery(userId, viewerIsOwner, input);
+  const { conditions, args } = listingQuery;
 
   const result = await readDb.query<{
     id: string;
@@ -20886,7 +20879,7 @@ app.get('/users/:userId/listings', async (request) => {
       LEFT JOIN auctions live_a ON live_a.listing_id = l.id AND live_a.status = 'live'
       WHERE ${conditions.join(' AND ')}
         ${viewerIsOwner ? '' : reachExcludedSql('u')}
-      ORDER BY l.created_at DESC, l.id DESC
+      ORDER BY ${listingQuery.orderBy}
       LIMIT $${args.length + 1}
     `,
     [...args, limit + 1]
@@ -20896,7 +20889,7 @@ app.get('/users/:userId/listings', async (request) => {
   const pageRows = hasMore ? result.rows.slice(0, limit) : result.rows;
   const lastRow = pageRows[pageRows.length - 1];
   const nextCursor = hasMore && lastRow
-    ? Buffer.from(JSON.stringify({ ts: lastRow.created_at, id: lastRow.id }), 'utf-8').toString('base64url')
+    ? listingQuery.nextCursor(lastRow)
     : null;
 
   const listingIds = pageRows.map((r) => r.id);
@@ -23763,26 +23756,12 @@ app.post('/wallet/1ze/burn', async (request, reply) => {
       // Record the platform spread as a separate FEE entry so it is transparent
       // and auditable. The fee is credited to the platform revenue_fx account.
       if (feeAmount > 0) {
-        const feeAmountMinor = Math.round(feeAmount * 100);
-        await applyWalletLedgerDelta(client, {
-          walletId: burnWallet.id,
-          txId: walletTxId,
-          asset: 'FIAT',
-          fiatCurrency,
-          amount: -feeAmountMinor,
-          kind: 'FEE',
-          refType: 'platform_fx_fee',
-          refId: operationId,
-          anchorValueInInr: pricingQuote.anchorValueInInr,
-          metadata: {
-            feeBps,
-            feeType: 'redemption_spread',
-            feeAmount,
-            fiatCurrency,
-            operationId,
-          },
-        });
-
+        // NOTE: no FIAT fee debit here — see the same note in
+        // POST /wallet/convert-1ze-to-fiat. `fiatAmount` is already
+        // `principalAmount - feeAmount` (line 23585), so the spread is already
+        // withheld from the redemption value; and this route credits the fiat
+        // pocket nowhere, so a debit here removed the fee from the customer's
+        // balance in exchange for nothing at all.
         // Credit the platform revenue_fx ledger account
         const revenueFxAccountId = await ensureLedgerAccount(client, 'platform', 'platform', 'revenue_fx', fiatCurrency);
         const platformFeeGbp = fiatCurrency === 'GBP'
@@ -24121,26 +24100,15 @@ app.post('/wallet/convert-1ze-to-fiat', async (request, reply) => {
     // Record the platform spread as a separate FEE entry so it is transparent
     // and auditable. The fee is credited to the platform revenue_fx account.
     if (feeAmount > 0) {
-      const feeAmountMinor = Math.round(feeAmount * 100);
-      await applyWalletLedgerDelta(client, {
-        walletId: wallet.id,
-        txId,
-        asset: 'FIAT',
-        fiatCurrency,
-        amount: -feeAmountMinor,
-        kind: 'FEE',
-        refType: 'platform_fx_fee',
-        refId: operationId,
-        anchorValueInInr: pricingQuote.anchorValueInInr,
-        metadata: {
-          feeBps,
-          feeType: 'redemption_spread',
-          feeAmount,
-          fiatCurrency,
-          operationId,
-        },
-      });
-
+      // NOTE: the spread is deliberately NOT debited from the customer's fiat
+      // pocket here. `netRedemption` is already `principalAmount - feeAmount`
+      // (walletMoneyPath.ts resolveOnezeToFiatConversionQuote), so the credit
+      // below delivers exactly the quoted net. Debiting the fee a second time
+      // moved the pocket by principal - 2*fee, and because a fiat pocket cannot
+      // go negative (applyWalletLedgerDelta) it failed the entire conversion
+      // with WALLET_INSUFFICIENT_BALANCE for anyone holding 1ZE but no fiat —
+      // the common case for a seller spending sale proceeds. The platform's
+      // share is recorded once, as revenue_fx, immediately below.
       // Credit the platform revenue_fx ledger account
       const revenueFxAccountId = await ensureLedgerAccount(client, 'platform', 'platform', 'revenue_fx', fiatCurrency);
       const platformFeeGbp = fiatCurrency === 'GBP'
@@ -34134,7 +34102,17 @@ app.post('/shipping/quote', async (request, reply) => {
       'SELECT seller_id, shipping_payer FROM listings WHERE id = $1 LIMIT 1',
       [payload.listingId]
     );
-    sellerId = sellerId ?? listing.rows[0]?.seller_id ?? null;
+    const listingSellerId = listing.rows[0]?.seller_id;
+    if (!listingSellerId) {
+      reply.code(404);
+      return { ok: false, error: 'Listing not found' };
+    }
+    if (sellerId && sellerId !== listingSellerId) {
+      reply.code(400);
+      return { ok: false, error: 'Seller does not match this listing' };
+    }
+    // The listing owns seller identity for postage and policy provenance.
+    sellerId = listingSellerId;
     listingShippingPayer = listing.rows[0]?.shipping_payer === 'seller' ? 'seller' : 'buyer';
   }
 
@@ -34258,6 +34236,9 @@ app.post('/shipping/quote', async (request, reply) => {
   });
 
   const quoteExpiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+  const sellerPolicySnapshot = payload.listingId && sellerId
+    ? await loadPublishedSellerPolicySnapshot(db, sellerId)
+    : null;
   const quotes = await Promise.all(quoteResult.quotes.map(async (quote) => {
     const quoteId = createRuntimeId('shipq');
     const quoteSnapshot = {
@@ -34272,6 +34253,7 @@ app.post('/shipping/quote', async (request, reply) => {
       // seller re-flagging the listing produces a different quote hash,
       // so a stale quote can never bill postage the new flag wouldn't.
       shippingPayer: listingShippingPayer,
+      sellerPolicySnapshot,
       currency: 'GBP',
       source: quote.source,
       expiresAt: quoteExpiresAt,
@@ -34280,6 +34262,7 @@ app.post('/shipping/quote', async (request, reply) => {
       .createHash('sha256')
       .update(JSON.stringify(quoteSnapshot))
       .digest('hex');
+    const quoteMetadata = { ...quote.metadata, sellerPolicySnapshot };
     if (payload.listingId && sellerId) {
       await db.query(
         `INSERT INTO commerce_shipping_quotes (
@@ -34306,7 +34289,7 @@ app.post('/shipping/quote', async (request, reply) => {
           typeof quote.metadata.quoteRef === 'string'
             ? quote.metadata.quoteRef
             : null,
-          toJsonString(quote.metadata),
+          toJsonString(quoteMetadata),
           quoteExpiresAt,
         ]
       );
@@ -34324,12 +34307,13 @@ app.post('/shipping/quote', async (request, reply) => {
       // stays the carrier quote (the label still costs that).
       buyerPostageGbp: listingShippingPayer === 'seller' ? 0 : quote.priceGbp,
       shippingPayer: listingShippingPayer,
+      sellerPolicySnapshot,
       etaMinDays: quote.etaMinDays,
       etaMaxDays: quote.etaMaxDays,
       tracking: quote.tracking,
       live: quote.live,
       source: quote.source,
-      metadata: quote.metadata,
+      metadata: quoteMetadata,
     };
   }));
 
@@ -34665,6 +34649,7 @@ function serializeCheckoutOrder(row: CheckoutOrderRow) {
     // before postage model v2 (they bill per-item, nothing to explain).
     postageModel: row.postage_model ?? 'per_item',
     postage: postageBreakdownFromSnapshot(row.quote_snapshot),
+    sellerPolicySnapshot: sellerPolicySnapshotFromOrderSnapshot(row.quote_snapshot),
     totalGbp: Number(row.total_gbp),
     status: row.status,
     addressId: row.address_id,
@@ -35064,10 +35049,11 @@ app.post('/orders', async (request, reply) => {
       quote_hash: string;
       expires_at: string;
       used_order_id: string | null;
+      metadata: unknown;
     }>(
       `SELECT
          id, buyer_id, seller_id, listing_id, address_id,
-         carrier_id, price_gbp, quote_hash, expires_at::text, used_order_id
+         carrier_id, price_gbp, quote_hash, expires_at::text, used_order_id, metadata
        FROM commerce_shipping_quotes
        WHERE id = $1
        LIMIT 1
@@ -35146,6 +35132,8 @@ app.post('/orders', async (request, reply) => {
     const verificationAutoIncluded =
       !verificationRequested && subtotalGbp >= config.verificationAutoIncludeGbp;
     const quoteSnapshot = {
+      // Copy the buyer-visible, persisted quote; never re-read live shop text here.
+      sellerPolicySnapshot: sellerPolicySnapshotFromMetadata(shippingQuote.metadata),
       source: 'direct',
       listingId: listing.id,
       subtotalGbp,
@@ -35634,10 +35622,11 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       quote_hash: string;
       expires_at: string;
       used_order_id: string | null;
+      metadata: unknown;
     }>(
       `SELECT
          id, buyer_id, seller_id, listing_id, address_id,
-         carrier_id, price_gbp, quote_hash, expires_at::text, used_order_id
+         carrier_id, price_gbp, quote_hash, expires_at::text, used_order_id, metadata
        FROM commerce_shipping_quotes
        WHERE id = $1
        LIMIT 1
@@ -35733,6 +35722,8 @@ app.patch('/orders/:orderId/checkout', async (request, reply) => {
       !buyerFlagRequested && subtotalGbp >= config.verificationAutoIncludeGbp;
     const verificationNowRequested = buyerFlagRequested || verificationAutoIncluded;
     const quoteSnapshot = {
+      // Copy the buyer-visible, persisted quote; never re-read live shop text here.
+      sellerPolicySnapshot: sellerPolicySnapshotFromMetadata(shippingQuote.metadata),
       source: 'checkout_completion',
       orderId,
       listingId: order.listing_id,
@@ -36847,6 +36838,10 @@ app.get('/orders/:orderId', async (request, reply) => {
   // whether to fetch it.
   let verificationRecordId: string | null = null;
   let verificationPath: 'remote_check' | 'pre_verified' | null = null;
+  // The same predicate POST /orders/:id/ship enforces. Null when there is
+  // no record or the tables are absent — the client renders nothing rather
+  // than guessing a hold.
+  let verificationBlocksDispatchFlag: boolean | null = null;
   if (await orderVerificationColumnsAvailable(db)) {
     const gateRow = await db.query<{
       verification_record_id: string | null;
@@ -36861,6 +36856,12 @@ app.get('/orders/:orderId', async (request, reply) => {
     const rawPath = gateRow.rows[0]?.verification_path;
     verificationPath =
       rawPath === 'remote_check' || rawPath === 'pre_verified' ? rawPath : null;
+    if (verificationRecordId && (await verificationTablesAvailable(db))) {
+      const record = await getVerificationRecordForOrder(db, orderId);
+      verificationBlocksDispatchFlag = record
+        ? verificationBlocksDispatch(record)
+        : null;
+    }
   }
 
   // Dispatch-extension state: accepted rows shift shipByDate; a pending row
@@ -37012,6 +37013,7 @@ app.get('/orders/:orderId', async (request, reply) => {
       // on orders written before postage model v2.
       postageModel: row.postage_model ?? 'per_item',
       postage: postageBreakdownFromSnapshot(row.quote_snapshot),
+      sellerPolicySnapshot: sellerPolicySnapshotFromOrderSnapshot(row.quote_snapshot),
       totalGbp: Number(row.total_gbp),
       status: row.status,
       addressId: row.address_id,
@@ -37024,6 +37026,7 @@ app.get('/orders/:orderId', async (request, reply) => {
       verificationRequested: row.verification_requested === true,
       verificationRecordId,
       verificationPath,
+      verificationBlocksDispatch: verificationBlocksDispatchFlag,
       // Checkout-reservation contract: the listing-hold deadline a bound
       // checkout counts down, plus the reservation's own identity/state so
       // the client can tell an active hold from a released one.
@@ -37450,6 +37453,7 @@ app.get('/users/:userId/orders', async (request) => {
         // without a detail fetch.
         postageModel: row.postage_model ?? 'per_item',
         postage: postageBreakdownFromSnapshot(row.quote_snapshot),
+        sellerPolicySnapshot: sellerPolicySnapshotFromOrderSnapshot(row.quote_snapshot),
         totalGbp: Number(row.total_gbp),
         checkoutExpiresAt,
         reservationId: row.reservation_id,
@@ -44807,6 +44811,205 @@ app.post('/poster-stickers/:stickerId/vote', async (request, reply) => {
     options: optionResults,
     totalVotes,
   };
+});
+
+// POST /poster-stickers/:stickerId/poll-vote â€” poll option vote
+app.post('/poster-stickers/:stickerId/poll-vote', async (request, reply) => {
+  const actorUserId = resolveAuthenticatedUserId(request);
+  const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
+  const { stickerId } = paramsSchema.parse(request.params);
+  const bodySchema = z.object({ optionId: z.string().min(1).max(60) });
+  const { optionId } = bodySchema.parse(request.body);
+
+  const stickerResult = await db.query<{
+    id: string;
+    frame_id: string;
+    type: string;
+    payload: string;
+  }>(
+    `SELECT id, frame_id, type, payload FROM poster_stickers WHERE id = $1 LIMIT 1`,
+    [stickerId]
+  );
+  if (!stickerResult.rowCount) {
+    reply.code(404);
+    return { ok: false, error: 'Sticker not found' };
+  }
+  const sticker = stickerResult.rows[0];
+  if (sticker.type !== 'poll') {
+    reply.code(400);
+    return { ok: false, error: 'Sticker is not a poll' };
+  }
+
+  const accessible = await getAccessiblePosterFrame(sticker.frame_id, actorUserId);
+  if (!accessible) {
+    reply.code(404);
+    return { ok: false, error: 'Frame not found' };
+  }
+
+  const payload = typeof sticker.payload === 'string' ? JSON.parse(sticker.payload) : sticker.payload;
+  const options = payload?.options as Array<{ id: string; label: string }> | undefined;
+  if (!options || !options.some((o) => o.id === optionId)) {
+    reply.code(400);
+    return { ok: false, error: 'Invalid option' };
+  }
+
+  // Votes for every option-bearing sticker type share poster_style_votes —
+  // it keys on (sticker_id, user_id), so the type check lives at the route.
+  await db.query(
+    `INSERT INTO poster_style_votes (sticker_id, user_id, option_id)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (sticker_id, user_id) DO UPDATE SET option_id = EXCLUDED.option_id`,
+    [stickerId, actorUserId, optionId]
+  );
+
+  const votesResult = await db.query<{ option_id: string; count: string }>(
+    `SELECT option_id, COUNT(*)::text AS count FROM poster_style_votes WHERE sticker_id = $1 GROUP BY option_id`,
+    [stickerId]
+  );
+  const voteCounts = new Map<string, number>();
+  let totalVotes = 0;
+  for (const v of votesResult.rows) {
+    voteCounts.set(v.option_id, Number(v.count));
+    totalVotes += Number(v.count);
+  }
+
+  const optionResults = (options ?? []).map((o) => ({
+    id: o.id,
+    label: o.label,
+    voteCount: voteCounts.get(o.id) ?? 0,
+    percentage: totalVotes > 0 ? Math.round(((voteCounts.get(o.id) ?? 0) / totalVotes) * 100) : 0,
+  }));
+
+  return {
+    selectedOptionId: optionId,
+    options: optionResults,
+    totalVotes,
+  };
+});
+
+// POST /poster-stickers/:stickerId/quiz-vote â€” quiz answer vote + reveal
+app.post('/poster-stickers/:stickerId/quiz-vote', async (request, reply) => {
+  const actorUserId = resolveAuthenticatedUserId(request);
+  const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
+  const { stickerId } = paramsSchema.parse(request.params);
+  const bodySchema = z.object({ optionId: z.string().min(1).max(60) });
+  const { optionId } = bodySchema.parse(request.body);
+
+  const stickerResult = await db.query<{
+    id: string;
+    frame_id: string;
+    type: string;
+    payload: string;
+  }>(
+    `SELECT id, frame_id, type, payload FROM poster_stickers WHERE id = $1 LIMIT 1`,
+    [stickerId]
+  );
+  if (!stickerResult.rowCount) {
+    reply.code(404);
+    return { ok: false, error: 'Sticker not found' };
+  }
+  const sticker = stickerResult.rows[0];
+  if (sticker.type !== 'quiz') {
+    reply.code(400);
+    return { ok: false, error: 'Sticker is not a quiz' };
+  }
+
+  const accessible = await getAccessiblePosterFrame(sticker.frame_id, actorUserId);
+  if (!accessible) {
+    reply.code(404);
+    return { ok: false, error: 'Frame not found' };
+  }
+
+  const payload = typeof sticker.payload === 'string' ? JSON.parse(sticker.payload) : sticker.payload;
+  const options = payload?.options as Array<{ id: string; label: string }> | undefined;
+  if (!options || !options.some((o) => o.id === optionId)) {
+    reply.code(400);
+    return { ok: false, error: 'Invalid option' };
+  }
+  const correctOptionId = typeof payload?.correctOptionId === 'string' ? payload.correctOptionId : null;
+  if (!correctOptionId) {
+    reply.code(400);
+    return { ok: false, error: 'Quiz sticker has no correct option' };
+  }
+
+  await db.query(
+    `INSERT INTO poster_style_votes (sticker_id, user_id, option_id)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (sticker_id, user_id) DO UPDATE SET option_id = EXCLUDED.option_id`,
+    [stickerId, actorUserId, optionId]
+  );
+
+  const votesResult = await db.query<{ option_id: string; count: string }>(
+    `SELECT option_id, COUNT(*)::text AS count FROM poster_style_votes WHERE sticker_id = $1 GROUP BY option_id`,
+    [stickerId]
+  );
+  const voteCounts = new Map<string, number>();
+  let totalVotes = 0;
+  for (const v of votesResult.rows) {
+    voteCounts.set(v.option_id, Number(v.count));
+    totalVotes += Number(v.count);
+  }
+
+  const optionResults = (options ?? []).map((o) => ({
+    id: o.id,
+    label: o.label,
+    voteCount: voteCounts.get(o.id) ?? 0,
+    percentage: totalVotes > 0 ? Math.round(((voteCounts.get(o.id) ?? 0) / totalVotes) * 100) : 0,
+  }));
+
+  // The reveal is only emitted here — a viewer who never voted never learns
+  // correctOptionId from this contract.
+  return {
+    selectedOptionId: optionId,
+    options: optionResults,
+    totalVotes,
+    isCorrect: optionId === correctOptionId,
+    correctOptionId,
+  };
+});
+
+// POST /poster-stickers/:stickerId/answer â€” question-sticker answer
+app.post('/poster-stickers/:stickerId/answer', async (request, reply) => {
+  const actorUserId = resolveAuthenticatedUserId(request);
+  const paramsSchema = z.object({ stickerId: z.string().min(2).max(120) });
+  const { stickerId } = paramsSchema.parse(request.params);
+  const bodySchema = z.object({ answer: z.string().trim().min(1).max(1000) });
+  const { answer } = bodySchema.parse(request.body);
+
+  const stickerResult = await db.query<{
+    id: string;
+    frame_id: string;
+    type: string;
+  }>(
+    `SELECT id, frame_id, type FROM poster_stickers WHERE id = $1 LIMIT 1`,
+    [stickerId]
+  );
+  if (!stickerResult.rowCount) {
+    reply.code(404);
+    return { ok: false, error: 'Sticker not found' };
+  }
+  const sticker = stickerResult.rows[0];
+  if (sticker.type !== 'question') {
+    reply.code(400);
+    return { ok: false, error: 'Sticker is not a question' };
+  }
+
+  const accessible = await getAccessiblePosterFrame(sticker.frame_id, actorUserId);
+  if (!accessible) {
+    reply.code(404);
+    return { ok: false, error: 'Frame not found' };
+  }
+
+  // Answers land in poster_replies like frame replies, minus the
+  // allow_replies gate — answering is the question sticker's purpose.
+  const answerId = `ans_${crypto.randomUUID()}`;
+  await db.query(
+    `INSERT INTO poster_replies (id, frame_id, story_id, author_id, creator_id, body)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [answerId, sticker.frame_id, accessible.story.id, actorUserId, accessible.story.creator_id, answer]
+  );
+
+  return { ok: true };
 });
 
 // GET /poster-stories/:storyId/activity â€” creator activity

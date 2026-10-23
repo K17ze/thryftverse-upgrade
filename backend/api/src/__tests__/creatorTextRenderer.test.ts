@@ -235,6 +235,31 @@ describe('authored text server pixels', () => {
     await expect(renderAuthoredText(doc, 360, 450)).rejects.toThrow('UTF-16 offset');
   });
 
+  it('combines selected fill alpha with layer and payload opacity exactly once', async () => {
+    const doc = layer();
+    doc.opacity = 0.4;
+    doc.payload.opacity = 0.6;
+    doc.payload.text = 'Red Blue';
+    doc.payload.fill = { space: 'srgb', r: 0, g: 0, b: 1, a: 1 };
+    doc.payload.colorRanges = [{ start: 0, end: 3, fill: { space: 'srgb', r: 1, g: 0, b: 0, a: 0.5 } }];
+    const pixels = await colorCoverage(await renderAuthoredText(doc, 360, 450));
+    expect(pixels.red.count).toBeGreaterThan(20);
+    expect(pixels.blue.count).toBeGreaterThan(20);
+    expect(pixels.red.maxAlpha).toBeGreaterThanOrEqual(29);
+    expect(pixels.red.maxAlpha).toBeLessThanOrEqual(32);
+    expect(pixels.blue.maxAlpha).toBeGreaterThanOrEqual(59);
+    expect(pixels.blue.maxAlpha).toBeLessThanOrEqual(63);
+  });
+
+  it('keeps an empty range list transparent while retaining a separately authored outline', async () => {
+    const doc = layer();
+    doc.payload.fill = { space: 'srgb', r: 1, g: 1, b: 1, a: 0 };
+    doc.payload.colorRanges = [];
+    expect((await alphaBounds(await renderAuthoredText(doc, 360, 450))).visible).toBe(0);
+    doc.payload.stroke = { color: { r: 1, g: 0, b: 0, a: 1 }, width: 2 };
+    expect((await alphaBounds(await renderAuthoredText(doc, 360, 450))).visible).toBeGreaterThan(100);
+  });
+
   it('retains an outline when the fill is transparent and applies opacity once', async () => {
     const doc = layer(); doc.payload.fill = { r: 1, g: 1, b: 1, a: 0 };
     doc.payload.stroke = { color: { r: 1, g: 0, b: 0, a: 1 }, width: 2 };

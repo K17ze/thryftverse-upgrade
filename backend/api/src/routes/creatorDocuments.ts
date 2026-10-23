@@ -13,6 +13,7 @@ import {
   projectMediaReadiness,
 } from '../lib/mediaLifecycle.js';
 import { renderComposition } from '../lib/media/compositionRenderer.js';
+import { MAX_TEXT_COLOR_RANGES } from '../lib/media/textColorRanges.js';
 
 type CreatorDocumentsRouteDependencies = {
   app: FastifyInstance;
@@ -71,6 +72,12 @@ const TextLayerPayloadSchema = z.object({
   textStyle: z.enum(['headline', 'editorial', 'clean', 'compact', 'handwritten', 'bubble', 'deco', 'poster', 'squeeze', 'signature']).default('clean'),
   // Canonical fill as structured RGBA
   fill: ColorSchema.optional(),
+  colorRanges: z.array(z.object({
+    start: z.number().int().min(0),
+    end: z.number().int().min(0),
+    fill: ColorSchema,
+  }).refine(range => range.end > range.start, 'A text color range must contain text'))
+    .max(MAX_TEXT_COLOR_RANGES).optional(),
   // Backward compat: legacy textColor string
   textColor: z.string().optional(),
   // Background/pill with real color + padding + radius

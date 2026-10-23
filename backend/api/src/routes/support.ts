@@ -8,14 +8,19 @@ import {
   appendMessage,
   listMessages,
   resolveConversation,
+  updateOwnershipState,
 } from '../support/conversationService.js';
 import {
   createCase,
+  getCase,
   getCaseForUser,
   listCasesForUser,
   appendCaseEvent,
   listCaseEvents,
+  updateCaseState,
 } from '../support/caseService.js';
+import { assertTransition } from '../support/caseStateMachine.js';
+import { createSlaRecord } from '../support/slaService.js';
 import { projectContext } from '../support/contextProjectionService.js';
 import { searchKnowledge, getArticleBySlug } from '../support/knowledgeService.js';
 import { createHandoff } from '../support/handoffService.js';
@@ -632,6 +637,26 @@ export const registerSupportRoutes = ({
       return { ok: false, error: 'Case not found', code: 'CASE_NOT_FOUND' };
     }
 
+    // An appeal is a reopen, not a note on the timeline. The ops desk lists
+    // cases by `operational_state` (operatorSupport.ts), and the SLA breach
+    // sweep skips `resolved`/`closed` (slaService.ts), so appending the event
+    // alone left the case terminal and invisible to the only queue that exists
+    // while the customer was already shown "Appeal submitted". The transition
+    // this performs is the one the state machine declares for exactly this
+    // reason: `closed: ['triaged', 'queued']` in caseStateMachine.ts.
+    if (caseRow.operationalState !== 'resolved' && caseRow.operationalState !== 'closed') {
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'Only a resolved or closed case can be appealed',
+        code: 'CASE_NOT_APPEALABLE',
+      };
+    }
+
+    // Guarded the same way the operator path and resolution-acceptance guard
+    // their transitions, before any mutation.
+    assertTransition(caseRow.operationalState, 'queued');
+
     const event = await appendCaseEvent(
       db,
       id,
@@ -641,8 +666,26 @@ export const registerSupportRoutes = ({
       { reason: body.reason },
     );
 
+    // Back into the queue, with the response clock re-armed: createSlaRecord
+    // upserts on case_id and clears paused/breached timestamps, so an appeal
+    // starts a fresh deadline rather than inheriting a breached one.
+    await updateCaseState(db, id, 'queued');
+    await createSlaRecord(db, id);
+
+    if (caseRow.assignedOperatorId) {
+      await queueUserNotification({
+        userId: caseRow.assignedOperatorId,
+        title: 'Case appealed',
+        body: 'The customer appealed the decision; the case is back in the queue.',
+        eventType: 'support.appeal_requested',
+        actorUserId: userId,
+        payload: { caseId: id },
+        route: { screen: 'SupportCaseDetail', params: { caseId: id } },
+      });
+    }
+
     reply.code(201);
-    return { ok: true, event };
+    return { ok: true, event, operationalState: 'queued' };
   });
 
   // ── 12b. POST /orders/:orderId/cases ─────────────────────────────────
@@ -821,6 +864,99 @@ export const registerSupportRoutes = ({
     } finally {
       client.release();
     }
+  });
+
+  // ── 12c. POST /support/cases/:id/accept-resolution ───────────────────
+  //
+  // Customer-side counterpart to POST /ops/support/cases/:id/resolve: once
+  // the ops desk has resolved a case, the owner can accept the outcome,
+  // which closes the case. The event/transition/notification shape mirrors
+  // the operator path in routes/operatorSupport.ts, scoped to the customer.
+  app.post('/support/cases/:id/accept-resolution', async (request, reply) => {
+    const userId = request.authUser?.userId;
+    if (!userId) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized', code: 'UNAUTHORIZED' };
+    }
+
+    const { id } = caseIdParamsSchema.parse(request.params);
+
+    // getCase (not getCaseForUser): a non-owner must see 403, which is
+    // indistinguishable from 404 under the owner-scoped fetch.
+    const caseRow = await getCase(db, id);
+
+    if (!caseRow) {
+      reply.code(404);
+      return { ok: false, error: 'Case not found', code: 'CASE_NOT_FOUND' };
+    }
+
+    if (caseRow.userId !== userId) {
+      reply.code(403);
+      return {
+        ok: false,
+        error: 'Only the case owner can accept a resolution',
+        code: 'CASE_NOT_PERMITTED',
+      };
+    }
+
+    if (caseRow.operationalState === 'closed') {
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'This case is already closed',
+        code: 'CASE_CLOSED',
+      };
+    }
+
+    if (caseRow.operationalState !== 'resolved') {
+      reply.code(409);
+      return {
+        ok: false,
+        error: 'This case can only be accepted after it has been resolved',
+        code: 'CASE_NOT_RESOLVED',
+      };
+    }
+
+    // Guard the resolved → closed transition the same way the operator
+    // path does before mutating.
+    assertTransition(caseRow.operationalState, 'closed');
+
+    // Public timeline event so the customer-visible history records the
+    // acceptance.
+    await appendCaseEvent(
+      db,
+      id,
+      'resolution_accepted',
+      userId,
+      'customer',
+      {},
+      true,
+    );
+
+    // Acceptance is final: the case closes.
+    await updateCaseState(db, id, 'closed');
+
+    // If the case has a linked conversation, mark it resolved too —
+    // mirrors the operator resolve path.
+    if (caseRow.conversationId) {
+      await updateOwnershipState(db, caseRow.conversationId, 'resolved');
+    }
+
+    // The case event model has no queue target for the ops desk, so only
+    // the assigned operator (when one exists) is notified.
+    if (caseRow.assignedOperatorId) {
+      await queueUserNotification({
+        userId: caseRow.assignedOperatorId,
+        title: 'Resolution accepted',
+        body: 'The customer accepted the resolution; the case is now closed.',
+        eventType: 'support.resolution_accepted',
+        actorUserId: userId,
+        payload: { caseId: id },
+        route: { screen: 'SupportCaseDetail', params: { caseId: id } },
+      });
+    }
+
+    return { ok: true, caseId: id, status: 'closed' };
   });
 
   // ── 13. GET /support/actions/:id ─────────────────────────────────────

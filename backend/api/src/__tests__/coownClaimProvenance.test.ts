@@ -59,7 +59,7 @@ function createReply() {
   };
 }
 
-function register(handlersDb: Pool) {
+function register(handlersDb: Pool, halted = false) {
   const { app, handlers } = createRouteHarness();
   registerCoOwnRoutes({
     app,
@@ -78,7 +78,7 @@ function register(handlersDb: Pool) {
     parseQueryBoolean: () => false,
     appendComplianceAuditSafe: async () => {},
     queueUserNotification: async () => 'notif_1',
-    getOnezeMintBurnHaltState: async () => ({ halted: false }),
+    getOnezeMintBurnHaltState: async () => ({ halted }),
     ledgerTablesAvailable: async () => false,
     ensureLedgerAccount: async () => 1,
     appendLedgerEntry: async () => {},
@@ -120,6 +120,52 @@ function buildRecordingDb(matchers: Array<{ match: RegExp; rows: Record<string, 
 }
 
 // ── lib: provenance helpers ──
+
+test('catalogue sorting applies before the page boundary and preserves escaped search parameters', async () => {
+  const { db, calls } = buildRecordingDb([]);
+  const handlers = register(db);
+  const handler = handlers.get('GET /co-own/assets')!;
+  const response = await handler({ query: { sort: 'movers', limit: 20, search: '50%_watch',
+    cursor: Buffer.from('20').toString('base64') } }, createReply());
+  const query = calls.find(call => call.sql.includes('FROM coOwn_assets sa'))!;
+  assert.ok(query.sql.includes('ORDER BY ABS(sa.market_move_pct_24h) DESC NULLS LAST, sa.id DESC LIMIT'));
+  assert.deepEqual(query.params, ['%50\\%\\_watch%', 21, 20]);
+  assert.deepEqual(response.items, []);
+  assert.equal(response.nextCursor, null);
+});
+
+test('catalogue rejects unrecognised ordering before querying the database', async () => {
+  const { db, calls } = buildRecordingDb([]);
+  const handlers = register(db);
+  await assert.rejects(() => handlers.get('GET /co-own/assets')!({ query: { sort: 'untrusted SQL' } }, createReply()));
+  assert.equal(calls.length, 0);
+});
+
+test('catalogue lifecycle filters precede pagination and exclude exits from trading', async () => {
+  for (const segment of ['offerings', 'trading']) {
+    const { db, calls } = buildRecordingDb([]);
+    const handlers = register(db);
+    await handlers.get('GET /co-own/assets')!({ query: { segment, limit: 20 } }, createReply());
+    const query = calls.find(call => call.sql.includes('FROM coOwn_assets sa'))!;
+    const where = query.sql.slice(query.sql.lastIndexOf('WHERE sa.listing_tier'));
+    assert.ok(where.includes(segment === 'offerings' ? 'sa.available_units > 0' : 'sa.available_units = 0'));
+    assert.ok(where.includes('sa.is_open = TRUE'));
+    if (segment === 'trading') assert.ok(where.includes('AND NOT EXISTS'));
+    assert.ok(where.indexOf('sa.available_units') < where.indexOf('ORDER BY'));
+    assert.deepEqual(query.params, [21, 0]);
+  }
+});
+
+test('trading catalogue fails closed during reconciliation and rejects unknown segments', async () => {
+  const { db, calls } = buildRecordingDb([]);
+  const handlers = register(db, true);
+  await handlers.get('GET /co-own/assets')!({ query: { segment: 'trading' } }, createReply());
+  const query = calls.find(call => call.sql.includes('FROM coOwn_assets sa'))!;
+  assert.ok(query.sql.includes("WHERE sa.listing_tier IN ('listed', 'badged') AND FALSE ORDER BY"));
+  calls.length = 0;
+  await assert.rejects(() => handlers.get('GET /co-own/assets')!({ query: { segment: 'unknown' } }, createReply()));
+  assert.equal(calls.length, 0);
+});
 
 test('resolveClaimProvenance returns null when there is no claim at all', () => {
   assert.equal(resolveClaimProvenance('issuer_reported', false), null);

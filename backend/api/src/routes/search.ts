@@ -65,6 +65,9 @@ const searchQuerySchema = z.object({
   size: z.string().min(1).optional(),
   minPrice: z.coerce.number().min(0).optional(),
   maxPrice: z.coerce.number().min(0).optional(),
+  // eBay "Accepts offers" — listings.accepts_offers (migration 378). Item
+  // scope only; inert for people/boards like the other item filters.
+  acceptsOffers: z.coerce.boolean().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(24),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -316,7 +319,7 @@ export function registerSearchRoutes({
       return { ok: false, error: 'Invalid search query', details: parsed.error.flatten() };
     }
 
-    const { q, scope, category, condition, size, minPrice, maxPrice, limit, offset } = parsed.data;
+    const { q, scope, category, condition, size, minPrice, maxPrice, acceptsOffers, limit, offset } = parsed.data;
     const viewerUserId = request.authUser?.userId ?? null;
 
     // Sellers/creators blocked in either direction must not surface in any
@@ -389,6 +392,7 @@ export function registerSearchRoutes({
         size,
         minPrice,
         maxPrice,
+        acceptsOffers,
       },
       limit: fetchLimit,
       offset: 0,

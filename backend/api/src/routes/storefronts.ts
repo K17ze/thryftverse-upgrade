@@ -3,6 +3,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { reachExcludedSql, reachJoinSql } from '../lib/sellerReach.js';
+import { normalizeStorefrontPolicies, type StorefrontPolicies } from '../lib/storefrontPolicies.js';
+export type { StorefrontPolicies } from '../lib/storefrontPolicies.js';
 
 // ── Storefront route dependencies ─────────────────────────────────────
 // Mirrors the pattern used by sellers.ts and creatorPublications.ts.
@@ -71,12 +73,6 @@ export interface StorefrontSectionResponse {
   sortOrder: number;
 }
 
-export interface StorefrontPolicies {
-  shipping: string | null;
-  returns: string | null;
-  additional: string | null;
-}
-
 export interface StorefrontResponse {
   id: string;
   sellerId: string;
@@ -93,17 +89,6 @@ export interface StorefrontResponse {
 }
 
 // ── Helper: serialize a storefront row + sections into response shape ──
-
-// Normalizes the JSONB policies bag to the closed key set. Unknown or
-// non-string values are dropped rather than leaked into the contract.
-function normalizePolicies(raw: unknown): StorefrontPolicies {
-  const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const pick = (key: keyof StorefrontPolicies): string | null => {
-    const value = source[key];
-    return typeof value === 'string' && value.trim().length > 0 ? value : null;
-  };
-  return { shipping: pick('shipping'), returns: pick('returns'), additional: pick('additional') };
-}
 
 async function serializeStorefront(
   readDb: Pool,
@@ -156,7 +141,7 @@ async function serializeStorefront(
     status: sf.status as 'draft' | 'published' | 'paused',
     revision: sf.revision,
     announcement: sf.announcement,
-    policies: normalizePolicies(sf.policies),
+    policies: normalizeStorefrontPolicies(sf.policies),
     coverAssetId: sf.cover_asset_id,
     logoAssetId: sf.logo_asset_id,
     sections: sectionsResult.rows.map((s) => ({

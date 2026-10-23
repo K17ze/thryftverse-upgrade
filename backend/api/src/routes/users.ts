@@ -13,6 +13,7 @@ import {
   loadListingMedia,
   listingImageUrls,
 } from '../lib/media/listingMediaProjection.js';
+import { normalizeStorefrontPolicies } from '../lib/storefrontPolicies.js';
 
 // ── ProfileUserRow (mirrors the type in index.ts) ────────────────────
 type ProfileUserRow = {
@@ -1961,20 +1962,10 @@ async function loadStorefrontSummary(
     [sf.id]
   );
 
-  const policySource = sf.policies && typeof sf.policies === 'object' ? (sf.policies as Record<string, unknown>) : {};
-  const policyValue = (key: string): string | null => {
-    const value = policySource[key];
-    return typeof value === 'string' && value.trim().length > 0 ? value : null;
-  };
-
   return {
     storefront: {
       announcement: sf.announcement,
-      policies: {
-        shipping: policyValue('shipping'),
-        returns: policyValue('returns'),
-        additional: policyValue('additional'),
-      },
+      policies: normalizeStorefrontPolicies(sf.policies),
       sections: sectionsResult.rows.map((s) => ({
         kind: s.kind,
         title: s.title,

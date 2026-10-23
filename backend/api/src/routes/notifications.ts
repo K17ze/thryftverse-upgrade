@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
 import {
@@ -701,7 +701,10 @@ export const registerNotificationRoutes = ({
     };
   });
 
-  app.put("/notifications/preferences", async (request, reply) => {
+  const upsertNotificationPreferences = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) => {
     const authUserId = request.authUser?.userId;
     if (!authUserId) {
       return unauthorized(reply);
@@ -814,7 +817,11 @@ export const registerNotificationRoutes = ({
     }
 
     return { ok: true };
-  });
+  };
+
+  app.put("/notifications/preferences", upsertNotificationPreferences);
+  // Native clients POST preference writes; the contract is identical to PUT.
+  app.post("/notifications/preferences", upsertNotificationPreferences);
 
   app.post("/notifications/push/test", async (request, reply) => {
     const authUserId = request.authUser?.userId;

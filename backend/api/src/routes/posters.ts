@@ -182,18 +182,24 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
           downloadMediaUrl = receipt.public_url;
         }
       } else {
-        console.warn(
-          '[posters] DEPRECATION: POST /posters called without mediaFinalizationId — relying on client-supplied mediaUrl'
-        );
+        // Media posters must be backed by an upload receipt this actor owns.
+        // A bare client-supplied URL has no provenance (any host, any
+        // content, no moderation scan), so it is refused rather than stored.
+        reply.code(422);
+        return {
+          ok: false,
+          error: 'mediaFinalizationId is required for media posters',
+          code: 'MEDIA_RECEIPT_REQUIRED',
+        };
       }
 
       if (!mediaUrl) {
-        reply.code(400);
-        return { ok: false, error: 'mediaUrl or mediaFinalizationId required' };
+        reply.code(422);
+        return { ok: false, error: 'Media finalization receipt has no URL', code: 'MEDIA_RECEIPT_MISMATCH' };
       }
     }
 
-    await db.query(
+    const upsert = await db.query(
       `
         INSERT INTO posters (id, creator_id, media_url, caption, text_overlay, background_color, layout, status, expiry_hours, content_type, moodboard_id, media_type, poster_url, download_media_url)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
@@ -210,6 +216,8 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
             media_type = EXCLUDED.media_type,
             poster_url = EXCLUDED.poster_url,
             download_media_url = EXCLUDED.download_media_url
+        -- A client-chosen id must never let one creator overwrite another's poster.
+        WHERE posters.creator_id = EXCLUDED.creator_id
       `,
       [
         payload.id,
@@ -228,6 +236,11 @@ export const registerPosterRoutes = ({ app, db, resolveAuthenticatedUserId }: Po
         downloadMediaUrl,
       ]
     );
+
+    if (!upsert.rowCount) {
+      reply.code(409);
+      return { ok: false, error: 'Poster id is already in use', code: 'POSTER_ID_CONFLICT' };
+    }
 
     if (moodboardId) {
       await db.query(

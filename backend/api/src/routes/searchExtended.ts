@@ -64,6 +64,8 @@ const searchListingsQuerySchema = z.object({
    *  beyond active rows. */
   includeSold: listingWireBoolean,
   sustainableOnly: listingWireBoolean,
+  // eBay "Accepts offers" — listings.accepts_offers (migration 378).
+  acceptsOffers: listingWireBoolean,
   sort: z.enum(['relevance', 'recent', 'price_asc', 'price_desc', 'most_liked', 'ending_soon']).default('relevance'),
   page: z.coerce.number().int().min(1).max(100).default(1),
 });
@@ -93,12 +95,13 @@ export async function computeSearchResults(
   categories: string[] | undefined = undefined,
   conditions: string[] | undefined = undefined,
   includeSold: boolean = false,
+  acceptsOffers: boolean = false,
 ): Promise<Omit<CachedSearchResult, 'cachedAt' | 'fromCache' | 'stale'>> {
   const offset = (page - 1) * limit;
 
   const filterInput: ListingFilterInput = {
     q, category, categories, condition, conditions, size, brands, sizes,
-    priceMin, priceMax, sustainableOnly, includeSold,
+    priceMin, priceMax, sustainableOnly, includeSold, acceptsOffers,
   };
   const primaryPredicate = await buildListingPredicate(dbPool, 'search', 'primary', filterInput);
   const filterIdx = primaryPredicate.args.length + 1;
@@ -165,6 +168,7 @@ export async function computeSearchResults(
     category: string | null;
     shipping_method?: string | null;
     shipping_payer?: string | null;
+    accepts_offers?: boolean | null;
     like_count?: string | number | null;
     ends_at?: string | null;
     auction_ends_at?: string | null;
@@ -188,6 +192,7 @@ export async function computeSearchResults(
         l.category,
         l.shipping_method,
         l.shipping_payer,
+        l.accepts_offers,
         live_a.ends_at AS auction_ends_at,
         live_a.bid_count AS auction_bid_count,
         live_a.current_bid_gbp AS auction_current_bid_gbp${extraSelects.length ? `, ${extraSelects.join(', ')}` : ''}
@@ -268,6 +273,7 @@ export async function computeSearchResults(
             : Number(row.auction_current_bid_gbp),
         shippingMethod: row.shipping_method ?? null,
         shippingPayer: row.shipping_payer ?? null,
+        openToOffers: row.accepts_offers ?? null,
         seller: row.seller_username
           ? {
               id: row.seller_id,
@@ -317,6 +323,7 @@ export async function computeSearchResults(
     category: string | null;
     shipping_method?: string | null;
     shipping_payer?: string | null;
+    accepts_offers?: boolean | null;
     auction_ends_at?: string | null;
     auction_bid_count?: number | null;
     auction_current_bid_gbp?: number | string | null;
@@ -325,7 +332,7 @@ export async function computeSearchResults(
       SELECT l.id, l.seller_id, l.title, l.description, l.price_gbp::text, l.image_url, l.created_at::text,
         u.username AS seller_username,
         l.brand, l.size, l.condition, l.category,
-        l.shipping_method, l.shipping_payer,
+        l.shipping_method, l.shipping_payer, l.accepts_offers,
         live_a.ends_at AS auction_ends_at,
         live_a.bid_count AS auction_bid_count,
         live_a.current_bid_gbp AS auction_current_bid_gbp${extraSelects.length ? `, ${extraSelects.join(', ')}` : ''}
@@ -407,6 +414,7 @@ export async function computeSearchResults(
           : Number(row.auction_current_bid_gbp),
       shippingMethod: row.shipping_method ?? null,
       shippingPayer: row.shipping_payer ?? null,
+      openToOffers: row.accepts_offers ?? null,
       seller: row.seller_username
         ? {
             id: row.seller_id,
@@ -456,6 +464,7 @@ const priceHistogramQuerySchema = z.object({
   priceMax: z.coerce.number().min(0).optional(),
   includeSold: listingWireBoolean,
   sustainableOnly: listingWireBoolean,
+  acceptsOffers: listingWireBoolean,
   /** Requested bucket count — the plan clamps it to ≤ 30 regardless. */
   buckets: z.coerce.number().int().min(1).max(120).default(20),
 });
@@ -602,6 +611,9 @@ type SearchListingItem = {
   currentBidGbp: number | null;
   shippingMethod: string | null;
   shippingPayer: string | null;
+  /** Seller offer opt-out (migration 378) — boolean when the row declared
+   *  it, null on promoted-unit passthroughs that predate the column. */
+  openToOffers: boolean | null;
   seller: { id: string; username: string; avatar: null; rating: null; reviewCount: null; location: null } | null;
   promoted?: boolean;
   disclosure?: string;
@@ -643,6 +655,7 @@ function toPromotedSearchItem(
         : Number(row.auction_current_bid_gbp),
     shippingMethod: row.shipping_method ?? null,
     shippingPayer: row.shipping_payer ?? null,
+    openToOffers: row.accepts_offers ?? null,
     seller: null,
   };
 }
@@ -676,6 +689,7 @@ export const registerSearchExtendedRoutes = ({
       priceMin?: number;
       priceMax?: number;
       sustainableOnly?: boolean;
+      acceptsOffers?: boolean;
     },
   ): Promise<SearchListingItem[]> => {
     try {
@@ -696,6 +710,7 @@ export const registerSearchExtendedRoutes = ({
           priceMin: filters.priceMin ?? null,
           priceMax: filters.priceMax ?? null,
           sustainableOnly: filters.sustainableOnly ?? null,
+          acceptsOffers: filters.acceptsOffers ?? null,
         },
         viewerId,
         limit: 4,
@@ -754,7 +769,7 @@ export const registerSearchExtendedRoutes = ({
   };
 
   app.get('/search/listings', async (request) => {
-    const { q, limit, category, condition, size, categories, conditions, brands, sizes, priceMin, priceMax, includeSold, sustainableOnly, sort, page, facetEncoding } =
+    const { q, limit, category, condition, size, categories, conditions, brands, sizes, priceMin, priceMax, includeSold, sustainableOnly, acceptsOffers, sort, page, facetEncoding } =
       searchListingsQuerySchema.parse(request.query);
     const searchPolicyVersion = 'listing-search-postgres-v3.2';
     const startTime = Date.now();
@@ -779,6 +794,7 @@ export const registerSearchExtendedRoutes = ({
       priceMin,
       priceMax,
       sustainableOnly,
+      acceptsOffers,
     };
 
     // Build cache params from the normalized query
@@ -795,6 +811,7 @@ export const registerSearchExtendedRoutes = ({
         priceMin,
         priceMax,
         sustainableOnly,
+        acceptsOffers,
         includeSold,
       },
       sort,
@@ -806,7 +823,7 @@ export const registerSearchExtendedRoutes = ({
     const revalidate = async (): Promise<void> => {
       const freshResult = await computeSearchResults(
         readDb, q, limit, category, condition, size, brandList, sizeList, priceMin, priceMax, sort, page,
-        searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold,
+        searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold, acceptsOffers,
       );
       await setCachedSearchResult(redis, cacheParams, freshResult);
     };
@@ -838,7 +855,7 @@ export const registerSearchExtendedRoutes = ({
     // ── Cache miss: compute results from DB ──
     const computed = await computeSearchResults(
       readDb, q, limit, category, condition, size, brandList, sizeList, priceMin, priceMax, sort, page,
-      searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold,
+      searchPolicyVersion, sustainableOnly, categoryList, conditionList, includeSold, acceptsOffers,
     );
 
     const responseTimeMs = Date.now() - startTime;
@@ -895,6 +912,7 @@ export const registerSearchExtendedRoutes = ({
         priceMax,
         includeSold: p.includeSold,
         sustainableOnly: p.sustainableOnly,
+        acceptsOffers: p.acceptsOffers,
       });
     } catch (err) {
       request.log.warn({ err }, 'catalogue facet query failed');
@@ -946,6 +964,7 @@ export const registerSearchExtendedRoutes = ({
       priceMax,
       includeSold: p.includeSold,
       sustainableOnly: p.sustainableOnly,
+      acceptsOffers: p.acceptsOffers,
     };
 
     const cacheParams: PriceHistogramQueryParams = {
@@ -966,6 +985,7 @@ export const registerSearchExtendedRoutes = ({
         priceMax,
         includeSold: p.includeSold,
         sustainableOnly: p.sustainableOnly,
+        acceptsOffers: p.acceptsOffers,
       },
     };
 

@@ -59,6 +59,10 @@ export const listingPatchSchema = z.object({
   // below which POST offers reject with OFFER_BELOW_FLOOR. Nullable so the
   // floor can be cleared; 0 and null both mean "no floor".
   minOfferPct: z.number().int().min(0).max(100).nullable().optional(),
+  // Seller offer opt-out (migration 378) — false rejects future offers with
+  // OFFERS_DISABLED. Distinct from the floor: this controls WHETHER offers
+  // exist; the floor constrains HOW MUCH they may be.
+  acceptsOffers: z.boolean().optional(),
   // ── Media manifest (edit-listing save) ──────────────────────────────
   // The edit flow sends the full desired media state: final order of
   // listing_images row ids, remote rows to delete, and the row that should
@@ -122,6 +126,7 @@ export const LISTING_EDIT_PATCH_COLUMNS: Record<keyof ListingEditPatch, string> 
   shippingMethod: 'shipping_method',
   shippingPayer: 'shipping_payer',
   minOfferPct: 'min_offer_pct',
+  acceptsOffers: 'accepts_offers',
 };
 
 export type ListingFieldPatchResult =

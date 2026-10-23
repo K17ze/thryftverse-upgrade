@@ -1,4 +1,4 @@
-﻿import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
@@ -669,6 +669,7 @@ interface ChatMessageRow {
   deleted_for_everyone_at: string | null;
   edit_version: number;
   edited_at: string | null;
+  moderation_state?: string | null;
 }
 
 function formatReactionsMap(
@@ -892,6 +893,12 @@ async function serializeChatMessageRows(
       reactions: formatReactionsMap(reactionsByMessage, row.id),
       readBy,
       isReadByMe: readBy.includes(actorUserId),
+      // Only the sender's own refetch carries this, and only when the row
+      // was held — recipients never see a quarantined row at all.
+      moderationState:
+        row.sender_user_id === actorUserId && row.moderation_state === 'quarantined'
+          ? 'quarantined'
+          : undefined,
       scamWarning: metadata.scamWarning === true || undefined,
     };
     const saves = savesByMessage.get(row.id);
@@ -2249,7 +2256,7 @@ app.get('/chat/conversations/:conversationId/messages', async (request) => {
                 m.body_ciphertext, m.key_version,
                 m.metadata, m.created_at::text, m.client_message_id,
                 m.reply_to_message_id, m.deleted_for_everyone_at,
-                m.edit_version, m.edited_at::text
+                m.edit_version, m.edited_at::text, m.moderation_state
          FROM chat_messages m
          WHERE m.conversation_id = $1
            AND m.deleted_for_everyone_at IS NULL
@@ -2281,7 +2288,7 @@ app.get('/chat/conversations/:conversationId/messages', async (request) => {
                 m.body_ciphertext, m.key_version,
                 m.metadata, m.created_at::text, m.client_message_id,
                 m.reply_to_message_id, m.deleted_for_everyone_at,
-                m.edit_version, m.edited_at::text
+                m.edit_version, m.edited_at::text, m.moderation_state
          FROM chat_messages m
          WHERE m.conversation_id = $1
            AND m.deleted_for_everyone_at IS NULL
@@ -2430,6 +2437,7 @@ app.post('/chat/conversations/:conversationId/messages', {
         metadata: { type: 'object' },
         clientMessageId: { type: 'string', minLength: 1, maxLength: 120 },
         replyToMessageId: { type: 'string', minLength: 2, maxLength: 120 },
+        forwardOfMessageId: { type: 'string', minLength: 2, maxLength: 120 },
       },
       additionalProperties: false,
     },
@@ -2452,6 +2460,9 @@ app.post('/chat/conversations/:conversationId/messages', {
       metadata: z.record(z.unknown()).optional(),
       clientMessageId: z.string().trim().min(1).max(120).optional(),
       replyToMessageId: z.string().trim().min(2).max(120).optional(),
+      // Forwarding someone else's attachment: names the source message so
+      // the ownership check can accept an asset the sender can already see.
+      forwardOfMessageId: z.string().trim().min(2).max(120).optional(),
     })
     .superRefine((val, ctx) => {
       const isMedia = val.type === 'image' || val.type === 'video';
@@ -2583,8 +2594,28 @@ app.post('/chat/conversations/:conversationId/messages', {
     }
     mediaAsset = assetResult.rows[0];
     if (mediaAsset.owner_id !== actorUserId) {
-      reply.code(403);
-      return { ok: false, error: 'Media asset does not belong to the sender' };
+      // A forward re-shares an asset the sender received rather than owns.
+      // Accept it only when the named source message is live, carries this
+      // exact asset, and sits in a conversation the sender belongs to: the
+      // sender can already see the media there, so the forward reveals
+      // nothing new. Any other foreign asset stays rejected.
+      const forwardable = payload.forwardOfMessageId
+        ? await db.query(
+            `SELECT 1
+             FROM chat_message_attachments att
+             JOIN chat_messages m ON m.id = att.message_id
+             JOIN chat_members cm ON cm.conversation_id = m.conversation_id AND cm.user_id = $3
+             WHERE att.message_id = $1
+               AND att.media_asset_id = $2
+               AND m.deleted_for_everyone_at IS NULL
+             LIMIT 1`,
+            [payload.forwardOfMessageId, mediaAsset.id, actorUserId],
+          )
+        : null;
+      if (!forwardable?.rowCount) {
+        reply.code(403);
+        return { ok: false, error: 'Media asset does not belong to the sender' };
+      }
     }
     // Voice messages require an audio-kind asset. Reject if the sender
     // claims type:'voice' but the asset is not audio — this catches a
@@ -3417,8 +3448,12 @@ app.delete('/chat/conversations/:conversationId/messages/:messageId', async (req
     [messageId, actorUserId]
   );
 
+  // A per-user tombstone is private to the actor: publish it only on the
+  // actor's own user topic (their other devices). Broadcasting it on the
+  // conversation topic made every participant's client drop the message
+  // and told them the actor had hidden it.
   publishRealtimeEvent({
-    topic: `chat.conversation:${conversationId}`,
+    topic: `chat.user:${actorUserId}`,
     type: 'chat.message.deleted',
     payload: { conversationId, messageId, scope: 'me', actorUserId },
   });
