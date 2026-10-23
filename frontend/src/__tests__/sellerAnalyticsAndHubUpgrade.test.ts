@@ -906,6 +906,36 @@ describe('Seller Hub and Analytics Upgrade Verification', () => {
       }
     });
 
+    it('keeps one account of a case on both of the surfaces that open it', () => {
+      // Every transition of a case is recorded with who made it, from which state to
+      // which, and what they said about it, and both case reads carry it beside the
+      // case (backend GET /orders/:orderId/return-case and GET /return-cases/:id).
+      // The order page and the case sheet are where a return is decided and where a
+      // refusal is read, so a record one of them holds while the other shows nothing
+      // is the same defect as a card that words a case in its own words: the two
+      // surfaces describe one case differently. Both mount the same component, and
+      // neither is allowed to phrase the record or read its columns itself.
+      const card = fs.readFileSync(
+        path.resolve(__dirname, '../components/orders/ReturnCaseCard.tsx'), 'utf8');
+      const sheet = fs.readFileSync(
+        path.resolve(__dirname, '../components/returns/ReturnCaseActionSheet.tsx'), 'utf8');
+      for (const surface of [card, sheet]) {
+        expect(surface).toContain('ReturnCaseHistory');
+        // Naming the owner in a comment is documentation; importing it is a surface
+        // taking the record's wording into its own hands.
+        expect(surface).not.toMatch(/import\s*\{[^}]*describeReturnCaseAccount[^}]*\}/);
+        expect(surface).not.toMatch(/\bactorRole\b|\bmetadata\./);
+      }
+
+      // And the order page hands on the record its own read already carried, rather
+      // than holding it in the hook: the events are taken from the same call that
+      // yields the case, and passed to the card that renders them.
+      const orderScreen = fs.readFileSync(
+        path.resolve(__dirname, '../screens/OrderDetailScreen.tsx'), 'utf8');
+      expect(orderScreen).toContain('events: returnCaseEvents');
+      expect(orderScreen).toContain('events={returnCaseEvents}');
+    });
+
     it('accounts for what passed the seller during a declared absence', () => {
       // Going away pauses new orders; it does not pause a claim a buyer already
       // opened. The hub already says the order half out loud, so the returns

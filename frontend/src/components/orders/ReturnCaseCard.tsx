@@ -10,15 +10,24 @@ import {
   getReturnCaseStatusLabel,
   resolveSellerAbsenceNotice,
 } from '../../utils/returnCase';
-import type { ReturnCase } from '../../services/returnsApi';
+import type { ReturnCase, ReturnCaseEvent } from '../../services/returnsApi';
 import { RETURN_CASE_CLOSED_STATUSES } from '../../services/returnsApi';
 import { ReturnCaseActions, type ReturnCaseAction } from './ReturnCaseActions';
 import { ReturnCaseClaimFacts } from '../returns/ReturnCaseClaimFacts';
+import { ReturnCaseHistory } from '../returns/ReturnCaseHistory';
 import { ReturnCaseShipmentFacts } from '../returns/ReturnCaseShipmentFacts';
 import { readerLocale } from '../../utils/readerLocale';
 
 interface Props {
   returnCase: ReturnCase;
+  /** The case's own account of what has been done to it, carried by the same read
+   *  that carried the case: both case reads return `events`
+   *  (GET /orders/:orderId/return-case and GET /return-cases/:id). It is required
+   *  rather than optional because a card that decides a case without it is the
+   *  surface where that omission costs most — the reason a seller gave for refusing,
+   *  the words a buyer used when they asked, the correction that replaced a tracking
+   *  reference. */
+  events: readonly ReturnCaseEvent[];
   /** Only the buyer can request platform step-in. */
   isBuyer: boolean;
   isStepInSubmitting: boolean;
@@ -57,11 +66,21 @@ function formatDateTime(iso: string): string {
  * action sheet reads, because a card that worded a case in its own words is how two
  * surfaces end up describing one case differently.
  *
+ * What has already been done to the case is rendered by
+ * components/returns/ReturnCaseHistory.tsx, last, in the same order the case sheet
+ * uses: everything above this card's account is what the case is and what it asks of
+ * the reader, and the record is read after that. It is mounted here for the same
+ * reason it is mounted there. A buyer who was refused has the seller's reason for
+ * refusing on the page they read the refusal on; a seller about to decide sees the
+ * account their own decision will be read back from. Before this, the order page held
+ * those events in its hook and showed none of them.
+ *
  * Step-in copy is truthful by construction: the window shown is the
  * server-computed `stepInEligibleAt`, not a locally assumed duration.
  */
 export function ReturnCaseCard({
   returnCase,
+  events,
   isBuyer,
   isStepInSubmitting,
   onStepIn,
@@ -211,6 +230,16 @@ export function ReturnCaseCard({
           formatPrice={formatPrice}
         />
       ) : null}
+
+      {/* What has been done to the case, last, by the same component the case sheet
+          mounts and from the same owner that words it. The controls stay above the
+          record they are acting on. An account this client cannot read renders
+          nothing — the component decides that, not this card. */}
+      <ReturnCaseHistory
+        events={events}
+        viewerRole={isBuyer ? 'buyer' : 'seller'}
+        formatPrice={formatPrice}
+      />
     </View>
   );
 }

@@ -80,8 +80,11 @@ export default function OrderDetailScreen() {
 
   // The return case this screen is about: the exact case the reader was pointed
   // at when they came from their own list of returns, otherwise the order's
-  // current one. Null when neither exists.
-  const { returnCase, refresh: refreshReturnCase } = useReturnCase(orderId, returnCaseId);
+  // current one. Null when neither exists. The events are the case's own account,
+  // and they arrive with the case on both of its reads — this page is where a
+  // seller decides and where a buyer reads a refusal, so it hands that record to
+  // the card instead of holding it unused.
+  const { returnCase, events: returnCaseEvents, refresh: refreshReturnCase } = useReturnCase(orderId, returnCaseId);
   // A return's attachments are opened in the app's own media viewer, mounted here
   // rather than inside the card because the card sits in this page's scroll and a
   // full-size attachment is not part of a scrolling column. Only which one the reader
@@ -475,6 +478,7 @@ export default function OrderDetailScreen() {
           <>
             <ReturnCaseCard
               returnCase={returnCase}
+              events={returnCaseEvents}
               isBuyer={isBuyer}
               isStepInSubmitting={isStepInSubmitting}
               onStepIn={handleStepIn}
