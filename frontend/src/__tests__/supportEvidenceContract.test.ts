@@ -210,14 +210,34 @@ describe('D15 wiring guards — real endpoint, real consumers', () => {
   });
 
   it('the claims surfaces mount the typed file list through the shared hook', () => {
-    for (const screen of [
-      '../screens/AppealScreen.tsx',
-      '../screens/OrderSupportScreen.tsx',
-      '../components/orders/ReturnCaseActions.tsx',
+    // What this guard exists for: no claims surface hand-rolls its own file picker, and none of
+    // them hands the server a row the upload pipeline has not confirmed. Two of the three mount
+    // the shared list directly. The order-support flow composes it through the section that
+    // decides what a claim needs as evidence by return reason or ticket topic
+    // (components/support/OrderSupportEvidenceSection.tsx:158), and the screen's own comment at
+    // OrderSupportScreen.tsx:514-517 says that is deliberate — the screen passes the hook result
+    // to the section at OrderSupportScreen.tsx:519-523. Checking for a direct mount there fails
+    // on code that is more correct than the assertion, so the guard follows the chain each
+    // surface actually takes and fails if any link in it is removed.
+    for (const surface of [
+      { file: '../screens/AppealScreen.tsx', via: null as string | null },
+      { file: '../components/orders/ReturnCaseActions.tsx', via: null as string | null },
+      {
+        file: '../screens/OrderSupportScreen.tsx',
+        via: '../components/support/OrderSupportEvidenceSection.tsx',
+      },
     ]) {
-      const src = readSrc(screen);
-      expect(src, screen).toContain('useSupportEvidenceFiles');
-      expect(src, screen).toContain('SupportEvidenceFileList');
+      const src = readSrc(surface.file);
+      expect(src, surface.file).toContain('useSupportEvidenceFiles');
+      if (surface.via) {
+        expect(src, `${surface.file} renders the shared evidence section`).toContain('<OrderSupportEvidenceSection');
+        expect(src, `${surface.file} hands the section its upload state`).toContain('evidence={evidence}');
+        const composed = readSrc(surface.via);
+        expect(composed, surface.via).toContain('SupportEvidenceFileList');
+        expect(composed, `${surface.via} types what it is handed`).toContain('UseSupportEvidenceFilesResult');
+      } else {
+        expect(src, surface.file).toContain('SupportEvidenceFileList');
+      }
     }
   });
 
