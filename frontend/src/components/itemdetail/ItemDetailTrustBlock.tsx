@@ -19,6 +19,22 @@
  *     profile (which hosts the Reviews tab) is navigable.
  *
  * Nothing here is inferred or fabricated — a missing field omits the row.
+ *
+ * The glyph on the leading edge of each row is part of that design, not an
+ * ornament: on a flat band separated only by hairlines it is what keeps a
+ * protection promise, a checkout guarantee, a tenure fact and a review count
+ * distinguishable at a glance. `TrustRowSpec.icon` is a closed union rather
+ * than a free string so a novelty metaphor cannot enter this band, and the
+ * glyph is `decorative` — the row already states the fact, and a labelled row
+ * must not also read out a private-use codepoint (components/common/AppIcon.tsx
+ * documents `decorative` as what a row's leading icon needs). This band was
+ * present in the first version of this file and was dropped by commit
+ * `babbfc56`, a mechanical hit-area and motion-token sweep that says nothing
+ * about it; src/__tests__/itemDetailTrustBlock.test.tsx has been red on it
+ * ever since. It is restored here at the 16pt metadata band this file's own
+ * styles comment still names, with `IconSize.xs` kept for the disclosure
+ * chevron so the mark of a fact and the affordance that drills into it are
+ * two different weights.
  */
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
@@ -48,8 +64,18 @@ export interface ItemDetailTrustBlockProps {
   onViewSeller?: () => void;
 }
 
+/** The band's glyph vocabulary, closed on purpose. A trust row may carry one of
+ *  these four outline marks and nothing else: each names the kind of fact the row
+ *  states, and the union is what stops a decorative metaphor reaching this band. */
+type TrustGlyph =
+  | 'shield-checkmark-outline'
+  | 'lock-closed-outline'
+  | 'calendar-outline'
+  | 'star-outline';
+
 interface TrustRowSpec {
   key: string;
+  icon: TrustGlyph;
   label: string;
   detail?: string;
   trailing?: string;
@@ -82,6 +108,10 @@ export function ItemDetailTrustBlock({
   if (commerce?.protectionPolicy?.available) {
     rows.push({
       key: 'buyerProtection',
+      // The shield is the protection-program mark this app already uses on the
+      // checkout and trust-dossier surfaces; the row is not entitled to a metaphor
+      // of its own.
+      icon: 'shield-checkmark-outline',
       label: commerce.protectionPolicy.label || t('detail.trust.buyerProtection'),
       detail: commerce.protectionPolicy.summary || undefined,
       onPress: onShowPurchaseDetails,
@@ -94,6 +124,9 @@ export function ItemDetailTrustBlock({
   if (canTransact) {
     rows.push({
       key: 'secureCheckout',
+      // A closed lock is what this claim actually is: card entry is handled by
+      // Stripe, and the row says no more than the checkout surfaces do.
+      icon: 'lock-closed-outline',
       label: t('detail.trust.secureCheckout'),
       detail: t('detail.trust.secureCheckoutDetail'),
     });
@@ -102,6 +135,7 @@ export function ItemDetailTrustBlock({
   if (memberSinceLabel) {
     rows.push({
       key: 'memberSince',
+      icon: 'calendar-outline',
       label: t('detail.trust.memberSince', { date: memberSinceLabel }),
     });
   }
@@ -109,6 +143,10 @@ export function ItemDetailTrustBlock({
   if (seller?.reviewCount != null && seller.reviewCount > 0 && onViewSeller) {
     rows.push({
       key: 'reviews',
+      // The mark here is the subject of the destination — the seller's reviews —
+      // not a rating. The count is stated as text; this glyph claims nothing about
+      // the score, and no star is drawn on a row that carries no rating.
+      icon: 'star-outline',
       label: t('detail.trust.seeAllReviews'),
       trailing: String(seller.reviewCount),
       onPress: onViewSeller,
@@ -124,6 +162,17 @@ export function ItemDetailTrustBlock({
         const isLast = index === rows.length - 1;
         const content = (
           <>
+            {/* Leading glyph, first thing in the row. `decorative` hides it from
+                assistive tech: a labelled row already states the fact, and a
+                private-use codepoint read out inside it is noise
+                (components/common/AppIcon.tsx:80-89). */}
+            <AppIcon
+              name={row.icon}
+              size={IconSize.sm}
+              color={colors.textSecondary}
+              decorative
+              style={styles.rowGlyph}
+            />
             <View style={styles.labelCluster}>
               <Text
                 style={[styles.label, { color: colors.textPrimary }]}
@@ -150,7 +199,7 @@ export function ItemDetailTrustBlock({
                 <AppIcon
                   name="chevron-forward"
                   size={IconSize.xs}
-                  color="textMuted"
+                  color={colors.textMuted}
                   accessible={false}
                 />
               </View>
@@ -191,7 +240,10 @@ export function ItemDetailTrustBlock({
 
 const styles = StyleSheet.create({
   // Flat canvas + hairlines — same grammar as the Zone C dossier and the
-  // disclosure rows: no cards, no chips, one glyph band (16pt metadata).
+  // disclosure rows: no cards, no chips. One 16pt outline glyph marks the fact a
+  // row states; the IconSize.xs chevron on a drillable row stays a step lighter
+  // so the mark of a fact and the affordance that opens its terms are not the
+  // same weight (AGENTS.md §4, icon grammar).
   container: {
     marginHorizontal: Space.md,
     marginTop: Space.md,
@@ -203,6 +255,11 @@ const styles = StyleSheet.create({
     gap: Space.sm,
     paddingVertical: Space.sm + 2,
     minHeight: Control.row,
+  },
+  // The mark holds its width against a wrapping summary line; it is positioned by
+  // the row's own alignment, not by a container of its own.
+  rowGlyph: {
+    flexShrink: 0,
   },
   rowSeparated: {
     borderBottomWidth: StyleSheet.hairlineWidth,

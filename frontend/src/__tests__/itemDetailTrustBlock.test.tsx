@@ -206,6 +206,41 @@ describe('ItemDetailTrustBlock', () => {
       expect(icon.props.size).toBeLessThanOrEqual(IconSize.sm);
       expect(icon.props.size).toBeGreaterThanOrEqual(IconSize.xs);
     }
+
+    // The band is only a grammar if the mark belongs to the row it states. Four
+    // correct glyphs in the wrong four places would satisfy the assertions above,
+    // and a reader would be told the wrong thing about a fact they are reading.
+    const glyphsOn = (key: string) =>
+      findRows(renderer, key).flatMap((row) =>
+        row.findAll((node) => String(node.type) === 'Ionicons').map((i) => i.props.name),
+      );
+    // A drillable row carries both: its mark, then the disclosure affordance that
+    // opens the terms it points at. A static row carries the mark only.
+    expect(glyphsOn('buyerProtection')).toEqual(['shield-checkmark-outline', 'chevron-forward']);
+    expect(glyphsOn('secureCheckout')).toEqual(['lock-closed-outline']);
+    expect(glyphsOn('memberSince')).toEqual(['calendar-outline']);
+    expect(glyphsOn('reviews')).toEqual(['star-outline', 'chevron-forward']);
+
+    // A row that goes nowhere gets no disclosure affordance: the chevron is a
+    // promise about what pressing does, and these two rows have no onPress.
+    expect(glyphsOn('secureCheckout')).not.toContain('chevron-forward');
+    expect(glyphsOn('memberSince')).not.toContain('chevron-forward');
+
+    // Every mark in this band is decorative. Each row states its fact as text, and
+    // the pressable rows carry an accessibilityLabel, so a glyph announced inside
+    // them is a private-use codepoint read out loud.
+    for (const icon of icons) {
+      let node: TestRenderer.ReactTestInstance | null = icon.parent;
+      let hidden = false;
+      while (node) {
+        if (node.props.accessibilityElementsHidden === true || node.props.importantForAccessibility === 'no-hide-descendants') {
+          hidden = true;
+          break;
+        }
+        node = node.parent;
+      }
+      expect(hidden, `glyph ${icon.props.name} is not hidden from accessibility`).toBe(true);
+    }
     act(() => renderer.unmount());
   });
 });
