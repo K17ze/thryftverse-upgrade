@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 
-import { fetchPublicProfile, unblockUser, PublicProfileUser } from "../../services/profileApi";
+import { unblockUser, PublicProfileUser } from "../../services/profileApi";
+import { usePublicProfileQuery } from "../../platform/server/usePublicProfileQuery";
 import { usePeerPresence } from "../../services/realtimeClient";
 
 import { useToast } from "../../context/ToastContext";
 import { useStore, type User } from "../../store/useStore";
 
 import { t, getI18nLocale } from "../../i18n";
+import { useAppTranslation } from "../../i18n/useAppTranslation";
 import { formatRelativeTime } from "../../utils/dateFormat";
+import { describeSellerStanding } from "../../utils/sellerStanding";
 
+import type { ChatHeaderSignal } from "../../domain/chatHeaderSignal";
 import type { Conversation } from "../../domain";
 
 export interface UseChatHeaderDataOptions {
@@ -30,7 +34,13 @@ export interface UseChatHeaderDataResult {
   sellerHandle: string;
   avatarUri: string | null;
   topBarTitle: string;
-  topBarSubtitle: string;
+  /**
+   * The one thing this header is allowed to state about the conversation, typed by what it
+   * claims (domain/chatHeaderSignal.ts). Presence when the backend reports presence; the
+   * peer's published seller record when the system has nothing live to say; a neutral label
+   * when it has neither. It is never a placeholder standing in for an unknown.
+   */
+  topBarSignal: ChatHeaderSignal;
   topBarInitials: string;
   /** True only while the backend confirms the DM peer is online. */
   isPartnerOnline: boolean;
@@ -58,6 +68,9 @@ export function useChatHeaderData({
   const profileMediaOverrides = useStore(
     (state) => state.profileMediaOverrides,
   );
+  // The seller's standing is worded by the catalogue, in the same namespace the item card,
+  // the seller card and the listing card use it from (utils/sellerStanding.ts).
+  const { t: catalogue } = useAppTranslation("commerce");
 
   const resolvedPartnerId = useMemo(() => {
     if (isGroup) return null;
@@ -88,23 +101,13 @@ export function useChatHeaderData({
     isGroup ? null : resolvedPartnerId,
   );
 
-  const [partnerProfile, setPartnerProfile] = useState<PublicProfileUser | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    setPartnerProfile(null);
-    if (!resolvedPartnerId) return () => { active = false; };
-    fetchPublicProfile(resolvedPartnerId)
-      .then((profile) => {
-        if (active) setPartnerProfile(profile);
-      })
-      .catch(() => {
-        // The conversation remains usable when a public profile is unavailable.
-      });
-    return () => {
-      active = false;
-    };
-  }, [resolvedPartnerId]);
+  // The partner's record is read through the same server query the profile page and the
+  // creator header use (platform/server/usePublicProfileQuery → GET the profile aggregate),
+  // not through a fetch owned by this screen. One cache key, one authority: the same person
+  // resolves to the same record whoever is looking, and the standing the header states is the
+  // aggregate's published review facts rather than anything this screen assembled.
+  const profileQuery = usePublicProfileQuery(isGroup ? null : resolvedPartnerId);
+  const partnerProfile: PublicProfileUser | null = profileQuery.data ?? null;
 
   const partnerSummary = resolvedPartnerId
     ? conversation?.participantProfiles?.find((participant) => participant.id === resolvedPartnerId)
@@ -147,6 +150,21 @@ export function useChatHeaderData({
   const topBarTitle = isGroup
     ? (conversation?.title ?? t('chat.groupChatLabel'))
     : sellerHandle;
+  // The standing comes from the profile aggregate's published review facts - the same
+  // ratingAverage / reviewCount pair the seller's own profile page renders. A null
+  // ratingAverage means the record states nothing, and describeSellerStanding returns null, so
+  // the header states nothing either: no zero, no invented number (§11).
+  const partnerStanding = useMemo(
+    () =>
+      isGroup
+        ? null
+        : describeSellerStanding(catalogue, {
+            rating: profileQuery.aggregate?.stats?.ratingAverage,
+            reviewCount: profileQuery.aggregate?.stats?.reviewCount,
+          }),
+    [catalogue, isGroup, profileQuery.aggregate],
+  );
+
   // Presence subtitle is only derived from a real backend signal: "Online"
   // while the peer is connected, "Active {time}" from their persisted
   // last-seen, and the plain context label when presence is unknown or the
@@ -163,11 +181,28 @@ export function useChatHeaderData({
 
   const isPartnerOnline = !isGroup && peerPresence?.isOnline === true;
 
-  const topBarSubtitle = isTyping
-    ? 'typing…'
-    : isGroup
-      ? `${conversation?.participantIds?.length ?? 0} members`
-      : presenceSubtitle ?? t('chat.marketplaceChatLabel');
+  // One line, filled by the strongest thing the system can truthfully say. A live presence
+  // fact outranks a standing because it is about this conversation right now; the standing is
+  // what takes the line when nothing live is known — replacing the generic label that used to
+  // stand there — and the neutral label remains only when neither is known.
+  const topBarSignal = useMemo<ChatHeaderSignal>(() => {
+    if (isTyping) return { kind: 'typing', text: 'typing…' };
+    if (isGroup) {
+      return {
+        kind: 'members',
+        text: `${conversation?.participantIds?.length ?? 0} members`,
+      };
+    }
+    if (presenceSubtitle) return { kind: 'presence', text: presenceSubtitle };
+    if (partnerStanding) {
+      return {
+        kind: 'standing',
+        text: partnerStanding.phrase,
+        spoken: partnerStanding.spoken,
+      };
+    }
+    return { kind: 'none', text: t('chat.marketplaceChatLabel') };
+  }, [conversation?.participantIds, isGroup, isTyping, partnerStanding, presenceSubtitle]);
   const topBarInitials = isGroup
     ? (conversation?.title
         ?.split(" ")
@@ -184,7 +219,7 @@ export function useChatHeaderData({
     sellerHandle,
     avatarUri,
     topBarTitle,
-    topBarSubtitle,
+    topBarSignal,
     topBarInitials,
     isPartnerOnline,
     isPartnerBlocked,

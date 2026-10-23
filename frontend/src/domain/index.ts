@@ -33,6 +33,8 @@ export { parseMessageCommerceState } from './conversation';
 
 export type { ConversationContext } from './conversationContext';
 
+export type { ChatHeaderSignal, ChatHeaderSignalKind } from './chatHeaderSignal';
+
 export type {
   ChatAgentConfig,
   ChatBot,

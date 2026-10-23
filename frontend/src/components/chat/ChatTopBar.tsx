@@ -11,10 +11,17 @@ import { CachedImage } from '../CachedImage';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
 import { colorForId } from '../../utils/avatarColor';
 import { AVATAR_INITIALS_TEXT } from '../../constants/colors';
+import type { ChatHeaderSignal } from '../../domain/chatHeaderSignal';
 
 interface ChatTopBarProps {
   title: string;
-  subtitle?: string;
+  /**
+   * The one thing this header states about the conversation, typed by what it claims.
+   * A `standing` signal is rendered with the same star glyph and metadata type the listing
+   * card in this conversation uses, and is read out by its `spoken` phrase rather than its
+   * digits. Nothing is drawn when no signal is passed - the header does not fill itself in.
+   */
+  signal?: ChatHeaderSignal | null;
   avatarUrl?: string | null;
   initials?: string;
   /**
@@ -48,7 +55,7 @@ interface ChatTopBarProps {
 
 export function ChatTopBar({
   title,
-  subtitle,
+  signal,
   avatarUrl,
   initials,
   avatarSeedId,
@@ -187,8 +194,32 @@ export function ChatTopBar({
                   />
                 ) : null}
               </View>
-              {subtitle ? (
-                <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text>
+              {signal ? (
+                signal.kind === 'standing' ? (
+                  // Same glyph, type and colour as the standing row on the listing card in
+                  // this conversation: the same fact about the same person reads the same way
+                  // on both surfaces. The digits are read out as the phrase that names them.
+                  <View style={styles.signalRow}>
+                    <AppIcon
+                      name="star"
+                      variant="filled"
+                      size={IconSize.micro}
+                      color={colors.warningText}
+                    />
+                    <Text
+                      style={styles.signalText}
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={2}
+                      accessibilityLabel={signal.spoken ?? signal.text}
+                    >
+                      {signal.text}
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={2}>
+                    {signal.text}
+                  </Text>
+                )
               ) : null}
             </View>
           </AnimatedPressable>
@@ -342,6 +373,20 @@ const createStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textMuted,
     marginTop: Space.xxs,
     letterSpacing: TypographyV2.meta.letterSpacing },
+  signalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs,
+    marginTop: Space.xxs,
+    minWidth: 0 },
+  // The header's line, whichever claim it carries: same type, same colour, same measure as
+  // the plain subtitle above it. Only the glyph differs.
+  signalText: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textMuted,
+    letterSpacing: TypographyV2.meta.letterSpacing,
+    flexShrink: 1 },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -23,6 +23,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { RootStackParamList } from '../navigation/types';
+import type { ChatHeaderSignal } from '../domain/chatHeaderSignal';
 import { useAppTheme, type ThemeColors } from '../theme/ThemeContext';
 import { useChatPreferences } from '../hooks/useChatPreferences';
 import { chatThemeBackground } from '../services/chatPreferencesApi';
@@ -765,9 +766,11 @@ export default function GroupChatScreen({ navigation, route }: Props) {
   const keyExtractor = useCallback((item: Message) => item.id, []);
 
   const memberCount = conversation?.participantIds?.length ?? 0;
-  const headerSubtitle = remoteTyping && typingLabel
-    ? typingLabel
-    : `${memberCount} members`;
+  // A group header states what a group header can state: who is typing now, or how many
+  // people are in the room. There is no single counterparty whose record to show.
+  const headerSignal: ChatHeaderSignal = remoteTyping && typingLabel
+    ? { kind: 'typing', text: typingLabel }
+    : { kind: 'members', text: `${memberCount} members` };
 
   // ─── Loading / error states ─────────────────────────────────────────
   const showLoading = isSyncing && messages.length === 0;
@@ -778,7 +781,7 @@ export default function GroupChatScreen({ navigation, route }: Props) {
       <View style={styles.screenRoot}>
         <ChatTopBar
           title={conversation?.title ?? groupName}
-          subtitle={headerSubtitle}
+          signal={headerSignal}
           avatarUrl={conversation?.avatar ?? null}
           avatarSeedId={groupId}
           variant="group"

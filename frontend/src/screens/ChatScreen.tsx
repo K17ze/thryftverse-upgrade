@@ -434,7 +434,7 @@ export default function ChatScreen({ navigation, route }: Props) {
     partnerSummary,
     avatarUri,
     topBarTitle,
-    topBarSubtitle,
+    topBarSignal,
     topBarInitials,
     isPartnerOnline,
     isPartnerBlocked,
@@ -599,7 +599,7 @@ export default function ChatScreen({ navigation, route }: Props) {
       <View style={styles.screenRoot}>
         <ChatTopBar
           title={topBarTitle}
-          subtitle={topBarSubtitle}
+          signal={topBarSignal}
           avatarUrl={avatarUri}
           initials={topBarInitials}
           avatarSeedId={isGroup ? conversation?.id : resolvedPartnerId ?? undefined}
