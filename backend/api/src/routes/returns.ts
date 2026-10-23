@@ -531,6 +531,50 @@ export const WITHDRAWAL_REASON_LABELS: Record<ReturnWithdrawalReason, string> = 
   other: 'Something else',
 };
 
+/**
+ * Why a return was opened, as a code rather than a paragraph — the counterpart of the
+ * withdrawal vocabulary above, and the shape the reference applications use for the
+ * same act: eBay composes a return request through
+ * `aftersales.rtn.transformer.composable.ReturnReasonSelectionModuleTransformer` over a
+ * `ReturnReasonSelectionModule` the server supplies, and its evidence module carries
+ * `photoInstructionReturnReasons` and `photoRequiredReturnReasons`
+ * (ev_105b4798c0680bd2fe23bad782d6824b68cb560be405dfa607c80b5a11b1b379) - a reason
+ * chosen from a list, with the buyer's own words kept beside it.
+ *
+ * Until now this route accepted `reason: z.string().min(1).max(200)`, so the field that
+ * says why a case exists held whatever a client happened to put in it. The merchant
+ * dashboard sent a category id from its own picker (web/src/lib/data/fixtures-commerce.ts
+ * RETURN_REASONS); the app sent the literal string 'return' for every case it opened
+ * (frontend src/screens/OrderSupportScreen.tsx). A case opened because an item arrived
+ * damaged and a case opened over a size were recorded identically, so nothing downstream
+ * - a seller deciding, a count of what returns are actually about, a surface naming a
+ * case to either party - could read the reason back. The categories are already this
+ * product's, in the sheet buyers already use; this is the place they stop being one
+ * client's invention.
+ *
+ * The buyer's own account is not displaced: `description` (max 2000) still carries it,
+ * exactly as `comments` sits beside `close_reason` on the reference. 'changed_mind' is a
+ * catch-all with a prompt, not a way of filing a case with nothing said about it - the
+ * form asks for the note, and this route refuses it without one.
+ *
+ * These codes are the contract. The wording of each one stays with the surfaces that show
+ * it (RETURN_REQUEST_OPTIONS in the app, RETURN_REASONS in the merchant dashboard), the
+ * same split the withdrawal vocabulary above already uses, and for the same reason the
+ * migration records: a vocabulary duplicated into the storage layer means every change has
+ * to be made twice. A case created before this rule keeps what it was given; a client
+ * reading one says nothing about its category rather than dressing an unknown up as one.
+ */
+export const RETURN_REQUEST_REASONS = [
+  'not_as_described',
+  'damaged',
+  'wrong_item',
+  'authenticity',
+  'missing_contents',
+  'changed_mind',
+] as const;
+
+export type ReturnRequestReason = typeof RETURN_REQUEST_REASONS[number];
+
 export type ReturnCaseNoticeAudience = 'buyer' | 'seller' | 'both';
 
 export interface ReturnCaseNotice {
@@ -970,18 +1014,34 @@ export function registerReturnRoutes({
     }
 
     const paramsSchema = z.object({ orderId: z.string().min(4).max(64) });
-    const bodySchema = z.object({
-      reason: z.string().min(1).max(200),
-      description: z.string().max(2000).optional(),
-      evidenceMediaUrls: z.array(z.string().url()).max(20).default([]),
-      /**
-       * Optional partial-refund request in GBP major units. Must be positive
-       * and no greater than the order's paid total (validated against
-       * orders.total_gbp below). Omitted means the buyer requests a full
-       * refund.
-       */
-      requestedAmountGbp: z.number().positive().max(100000).optional(),
-    });
+    const bodySchema = z
+      .object({
+        /**
+         * A code from RETURN_REQUEST_REASONS, not prose. The buyer's own account of
+         * what happened belongs in `description`; what lives in this field is the thing
+         * a case can be counted, filtered and read back through. Same shape as the
+         * withdrawal route below (z.enum + a refine), so the two halves of a return —
+         * opening one and ending one — state their reasons the same way.
+         */
+        reason: z.enum(RETURN_REQUEST_REASONS),
+        description: z.string().max(2000).optional(),
+        evidenceMediaUrls: z.array(z.string().url()).max(20).default([]),
+        /**
+         * Optional partial-refund request in GBP major units. Must be positive
+         * and no greater than the order's paid total (validated against
+         * orders.total_gbp below). Omitted means the buyer requests a full
+         * refund.
+         */
+        requestedAmountGbp: z.number().positive().max(100000).optional(),
+      })
+      // The catch-all is the one category that says nothing on its own, so it is the
+      // one the buyer has to fill in. Mirrors the withdrawal rule that keeps 'other'
+      // from becoming a way of filing a case with nothing said about it.
+      .refine(
+        (value) =>
+          value.reason !== 'changed_mind' || (value.description ?? '').trim().length > 0,
+        { message: 'description is required when the reason is changed_mind', path: ['description'] },
+      );
 
     const { orderId } = paramsSchema.parse(request.params);
     const payload = bodySchema.parse(request.body ?? {});

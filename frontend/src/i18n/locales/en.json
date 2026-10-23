@@ -5753,6 +5753,7 @@
       "photosAttachedToast_one": "{{count}} photo attached.",
       "photosAttachedToast_other": "{{count}} photos attached.",
       "photoUploadError": "Unable to upload photo(s). Try again.",
+      "returnReason": "Why are you returning this?",
       "refundAmount": "Refund amount",
       "refundAmountPaid": "You paid {{amount}}. Keep the full amount or enter a partial refund.",
       "refundAmountFallback": "Enter the refund amount in GBP.",

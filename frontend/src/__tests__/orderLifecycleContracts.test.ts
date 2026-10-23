@@ -12,6 +12,8 @@
  *     and status-gated (no 'not received' before shipment).
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   resolveCapabilities,
@@ -34,6 +36,7 @@ import {
   describeReturnCaseEntitlement,
   describeReturnCaseEvidence,
   describeReturnCaseEvidenceRoom,
+  describeReturnCaseReason,
   describeReturnCaseStatement,
   returnCaseEvidenceLabel,
   returnCaseShipmentCorrection,
@@ -41,6 +44,7 @@ import {
   type ReturnCaseClaimBasis,
 } from '../utils/returnCase';
 import {
+  RETURN_REQUEST_OPTIONS,
   type ReturnBasis,
   type ReturnCaseEvent,
   type ReturnCaseStatus,
@@ -1078,12 +1082,16 @@ describe('describeReturnCaseAccount', () => {
 function claimFacts(over: {
   basis?: ReturnBasis;
   status?: ReturnCaseStatus;
+  reason?: string;
   description?: string | null;
   evidenceMediaUrls?: string[];
 }) {
   return {
     basis: over.basis ?? 'statutory',
     status: over.status ?? 'requested',
+    // An empty reason is what an unclassified case looks like to this client, and it is
+    // the default so a fixture has to ask to be given a category.
+    reason: over.reason ?? '',
     description: over.description ?? null,
     evidenceMediaUrls: over.evidenceMediaUrls ?? [],
   };
@@ -1287,5 +1295,63 @@ describe('the substance a return case is decided on', () => {
         'buyer',
       ),
     ).toEqual({ room: 0, canAdd: false });
+  });
+
+  it('names the reason a case was opened under, and says nothing about one it cannot name', () => {
+    // The categories are the server's: RETURN_REQUEST_REASONS in backend
+    // src/routes/returns.ts, validated by z.enum at POST /orders/:orderId/return-request.
+    // Before that contract existed the route accepted up to 200 characters of prose, the
+    // merchant dashboard sent a category id from its own picker, and this app sent the
+    // literal string 'return' for every case it opened - which is why no surface could
+    // say what a case was about.
+    const damaged = describeReturnCaseReason(claimFacts({ reason: 'damaged' }));
+    expect(damaged?.label).toBe('Arrived damaged');
+    expect(damaged?.guidance).toContain('damaged in transit');
+
+    // A category is named in the words every surface of this product already uses for
+    // it. Two clients naming one case two ways is the defect the shared list closes.
+    for (const [code, label] of [
+      ['not_as_described', 'Item not as described'],
+      ['wrong_item', 'Wrong item sent'],
+      ['authenticity', 'Authenticity concern'],
+      ['missing_contents', 'Missing contents'],
+      ['changed_mind', 'Other reason'],
+    ] as const) {
+      expect(describeReturnCaseReason(claimFacts({ reason: code }))?.label, code).toBe(label);
+    }
+
+    // Fail-closed on a value the list does not name. A case opened before the taxonomy
+    // existed keeps whatever it was given, and calling that a category would be claiming
+    // a thing the record never said (§11) - the buyer's own account still carries the
+    // section in that case.
+    for (const unclassified of ['return', 'Not as described', 'arrived damaged yesterday', '', '   ']) {
+      expect(describeReturnCaseReason(claimFacts({ reason: unclassified })), unclassified).toBeNull();
+    }
+  });
+
+  it('keeps this clients reason list the one the server validates', () => {
+    // The codes are the contract and each client writes its own wording for them, so the
+    // lists have to be checked against each other rather than trusted. If the server
+    // gains a category this app does not carry, a case opened under it would be accepted
+    // on write and read back as unclassified - the exact drift a mirror only survives
+    // without.
+    const serverSource = fs.readFileSync(
+      path.resolve(__dirname, '../../../backend/api/src/routes/returns.ts'),
+      'utf8',
+    );
+    const declared = serverSource.match(
+      /export const RETURN_REQUEST_REASONS = \[([\s\S]*?)\] as const/,
+    );
+    expect(declared, 'the server no longer declares the list this client mirrors').not.toBeNull();
+    const codes = [...(declared as RegExpExecArray)[1].matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
+    expect(codes.length).toBeGreaterThanOrEqual(6);
+    expect(RETURN_REQUEST_OPTIONS.map((option) => option.code)).toEqual(codes);
+
+    // Every category the server accepts has to be offerable, or the picker would refuse a
+    // request the API takes (§11 in the other direction: a control that cannot lead to a
+    // case the record would hold).
+    for (const code of codes) {
+      expect(RETURN_REQUEST_OPTIONS.some((option) => option.code === code), code).toBe(true);
+    }
   });
 });

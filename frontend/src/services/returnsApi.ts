@@ -59,6 +59,48 @@ export const RETURN_WITHDRAWAL_OPTIONS = [
 export type ReturnWithdrawalReason = (typeof RETURN_WITHDRAWAL_OPTIONS)[number]['code'];
 
 /**
+ * Why a return is being opened, as a code the record can be read back through, with the
+ * buyer's own account kept separate in the request.
+ *
+ * The owner of this vocabulary is the server — RETURN_REQUEST_REASONS in backend
+ * src/routes/returns.ts, which validates the code (`z.enum`) before an order row is even
+ * locked, and migration 380_return_request_reason_taxonomy.sql, which moved the values this
+ * route used to accept out of the column. What the server owns is the code; the wording of
+ * each category belongs to the surfaces that show it, which is the split the withdrawal
+ * vocabulary above already uses. This list is that wording for this app, and the server
+ * re-checks every write.
+ *
+ * It is also what the two clients of this API already agree on. The merchant dashboard has
+ * offered these categories since before this list existed
+ * (web/src/lib/data/fixtures-commerce.ts RETURN_REASONS, sent as `reason: input.reasonId`
+ * in web/src/lib/hooks/queries.ts) — the mobile app is the surface that was left sending
+ * the literal string 'return' for every case, which is why a case could not state its own
+ * reason to either party. The labels here match the dashboard's so one case is not named
+ * two ways by two clients.
+ *
+ * The reference composes this as server-supplied selection data, not a client list:
+ * `aftersales.rtn.wiremodel.ReturnReasonSelectionModule` carries a single domain field
+ * `reasonsSelection: aftersales.common.wiremodel.SelectionComponent` (verified against the
+ * shipped base.apk, ev_329a6fdfb40d355902374c3b5d28dc832c75dc0b3b7a8ec9d338ea74d56280f0),
+ * composed by `ReturnReasonSelectionModuleTransformer`, and its evidence module keys its
+ * guidance off the chosen reason (`PhotoModule.photoInstructionReturnReasons`,
+ * `photoRequiredReturnReasons`).
+ *
+ * 'changed_mind' is the catch-all and the server requires a description with it, so the
+ * category cannot become a way of opening a case with nothing said about it.
+ */
+export const RETURN_REQUEST_OPTIONS = [
+  { code: 'not_as_described', label: 'Item not as described', guidance: 'Differs from the listing photos or description' },
+  { code: 'damaged', label: 'Arrived damaged', guidance: 'Broken or damaged in transit' },
+  { code: 'wrong_item', label: 'Wrong item sent', guidance: 'A different item arrived' },
+  { code: 'authenticity', label: 'Authenticity concern', guidance: 'The item may not be genuine' },
+  { code: 'missing_contents', label: 'Missing contents', guidance: 'Something is missing from the parcel' },
+  { code: 'changed_mind', label: 'Other reason', guidance: 'Anything else — tell us what happened' },
+] as const;
+
+export type ReturnRequestReason = (typeof RETURN_REQUEST_OPTIONS)[number]['code'];
+
+/**
  * The statuses that end a return case. Mirror of the server's
  * RETURN_CASE_CLOSED_STATUSES (backend src/routes/returns.ts), where the decision
  * actually lives; the client cannot import that module, so this is the one place
@@ -161,7 +203,9 @@ export interface ReturnCaseRead {
 }
 
 export interface RequestReturnInput {
-  reason: string;
+  /** A category the server recognises, never free text: see RETURN_REQUEST_OPTIONS.
+   *  The buyer's own words belong in `description`. */
+  reason: ReturnRequestReason;
   description?: string;
   evidenceMediaUrls?: string[];
   /** Partial refund request in GBP. Omit for a full refund request. */

@@ -41,6 +41,28 @@
  * still a known part of the record. No fact here is shown as a badge, a chip or a
  * colour: these are sentences about a case, and the sheet they sit in is the
  * containment.
+ *
+ * The reason a case was opened is the fourth of these facts, and it is the one the
+ * record has been holding all along without being able to say. `return_cases.reason`
+ * is NOT NULL and was free text: the creation route accepted any string up to 200
+ * characters, the merchant dashboard sent a category id from the picker its buyers
+ * already use, and this app sent the literal string 'return' for every case it
+ * opened. A surface could not name what a case was about because the field that
+ * exists to say it said the same thing about a damaged item and a wrong size. The
+ * categories now belong to the server - RETURN_REQUEST_REASONS in returns.ts,
+ * validated by z.enum before an order row is locked, with
+ * 380_return_request_reason_taxonomy.sql moving the values that column used to hold.
+ * eBay keeps this as server-supplied selection data rather than a client's list:
+ * `aftersales.rtn.wiremodel.ReturnReasonSelectionModule` carries one domain field,
+ * `reasonsSelection: aftersales.common.wiremodel.SelectionComponent` (verified against
+ * the shipped base.apk, ev_329a6fdfb40d355902374c3b5d28dc832c75dc0b3b7a8ec9d338ea74d56280f0),
+ * composed by `ReturnReasonSelectionModuleTransformer`, and the evidence module beside
+ * it keys its guidance off the chosen reason. A category is shown here as one line,
+ * above the person's own words and never instead of them: a category says what a case
+ * is about, a sentence says what happened, and the two are different facts. A value
+ * this client's list does not name - a case opened before the taxonomy existed -
+ * renders nothing, because claiming a category the record never stated is the kind of
+ * lie §11 is about.
  */
 
 import React, { useMemo } from 'react';
@@ -52,6 +74,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import {
   describeReturnCaseEntitlement,
   describeReturnCaseEvidence,
+  describeReturnCaseReason,
   describeReturnCaseStatement,
 } from '../../utils/returnCase';
 import { haptics } from '../../utils/haptics';
@@ -103,7 +126,7 @@ export interface ReturnCaseClaimFactsProps {
   /** The case's own substance, exactly as its read carries it. */
   caseFacts: Pick<
     ReturnCase,
-    'basis' | 'status' | 'description' | 'evidenceMediaUrls'
+    'basis' | 'status' | 'reason' | 'description' | 'evidenceMediaUrls'
   >;
   /** Which side of the case is reading, because attribution is part of the fact. */
   viewerRole: 'buyer' | 'seller';
@@ -123,21 +146,45 @@ export function ReturnCaseClaimFacts({
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
+  // The category first, then the person's own account of it: one says what the case is
+  // about, the other says what happened, and a reader is entitled to both in that order.
+  const reason = describeReturnCaseReason(caseFacts);
   const entitlement = describeReturnCaseEntitlement(caseFacts);
   const statement = describeReturnCaseStatement(caseFacts, viewerRole);
   // Resolved once, here: the tiles, the labels and the viewer the host opens all
   // read the same list, in the same order, with the same count.
   const attachments = describeReturnCaseEvidence(caseFacts, viewerRole);
 
-  // A case with no basis wording, no written account and no attachments says
-  // nothing here. An empty section is a claim about the case, and it would be a
-  // false one.
-  if (entitlement === null && statement === null && attachments.length === 0) {
+  // A case with no category it can name, no basis wording, no written account and no
+  // attachments says nothing here. An empty section is a claim about the case, and it
+  // would be a false one.
+  if (
+    reason === null
+    && entitlement === null
+    && statement === null
+    && attachments.length === 0
+  ) {
     return null;
   }
 
   return (
     <View style={styles.section}>
+      {reason !== null ? (
+        // One line, and one weight: a category is named so the reader knows what they
+        // are deciding, not advertised. Its meaning travels with it because a name
+        // without a meaning is a label, and §4 is unambiguous about those.
+        <View
+          style={styles.reason}
+          accessible
+          accessibilityLabel={`${reason.label}. ${reason.guidance}.`}
+        >
+          <Text accessibilityElementsHidden style={styles.reasonLabel}>{reason.label}</Text>
+          <Text accessibilityElementsHidden style={styles.reasonGuidance}>
+            {reason.guidance}
+          </Text>
+        </View>
+      ) : null}
+
       {entitlement !== null ? (
         <Text style={styles.entitlement}>{entitlement}</Text>
       ) : null}
@@ -232,6 +279,24 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     section: {
       gap: Space.smPlus,
+    },
+    // The category is a name and one line of meaning, set deliberately below the
+    // strength of the buyer's own words: what happened outranks how it was filed.
+    reason: {
+      gap: Space.xxs,
+    },
+    reasonLabel: {
+      fontSize: TypographyV2.caption.size,
+      lineHeight: TypographyV2.caption.lineHeight + 2,
+      fontFamily: FontFamily.medium,
+      color: colors.textPrimary,
+    },
+    reasonGuidance: {
+      fontSize: TypographyV2.meta.size,
+      lineHeight: TypographyV2.meta.lineHeight + 2,
+      fontFamily: FontFamily.regular,
+      letterSpacing: TypographyV2.meta.letterSpacing,
+      color: colors.textMuted,
     },
     entitlement: {
       fontSize: TypographyV2.meta.size,

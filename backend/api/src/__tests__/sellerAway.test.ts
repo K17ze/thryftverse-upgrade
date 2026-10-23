@@ -9,7 +9,7 @@ import { isEffectivelyAway, fetchSellerAwayState } from '../lib/sellerAway.js';
 import { registerListingOfferRoutes } from '../routes/listingOffers.js';
 import { registerUserRoutes } from '../routes/users.js';
 import { registerSellerHubRoutes, returnCaseWindowBoundsDuringAway } from '../routes/sellerHub.js';
-import { registerReturnRoutes, SELLER_RESPONSE_WINDOW_MS, returnCaseOpenSql } from '../routes/returns.js';
+import { registerReturnRoutes, RETURN_REQUEST_REASONS, SELLER_RESPONSE_WINDOW_MS, returnCaseOpenSql } from '../routes/returns.js';
 
 /**
  * Holiday mode is a hard pause — the product tells buyers "listings are
@@ -1819,4 +1819,157 @@ test('a seller is not offered the buyer\'s upload: the append stays the buyer\'s
     built.statements.filter((sql) => sql.startsWith('INSERT INTO return_case_events')).length,
     0,
   );
+});
+
+// ── The reason a return is opened: a category the record can be read back through ──
+//
+// return_cases.reason is NOT NULL and used to hold whatever a client put there. The
+// creation route accepted z.string().max(200); the merchant dashboard sent a category id
+// from the picker its buyers already use (web RETURN_REASONS -> reason: input.reasonId);
+// the mobile app sent the literal string 'return' for every case it opened. A case opened
+// because an item arrived damaged and a case opened because a size was wrong were filed
+// identically, so the field that exists to say what a case is about said nothing about
+// any of them. These tests sit at the route, which is where the vocabulary is decided:
+// RETURN_REQUEST_REASONS is what a request has to name, the buyer's own account stays in
+// description, and the catch-all is the one category that cannot be filed without it.
+
+/**
+ * The creation route reads an order, checks that nothing is already occupying it, and
+ * writes a case. The case-read fixture above answers FROM return_cases with the case it
+ * is describing, which is the opposite of what creation needs - an order and no case - so
+ * this fixture is its own. It records parameters, because the fact being tested is what
+ * lands in the column.
+ */
+function buildReturnRequestDb(order: Record<string, unknown> = {}) {
+  const statements: { sql: string; params: unknown[] }[] = [];
+  const row: Record<string, unknown> = {
+    id: 'order_1',
+    buyer_id: 'buyer_1',
+    seller_id: 'seller_1',
+    buyer_protection_fee_gbp: 0,
+    total_gbp: 42.5,
+    status: 'delivered',
+    delivered_at: new Date(Date.now() - 2 * 24 * 3_600_000).toISOString(),
+    created_at: new Date(Date.now() - 9 * 24 * 3_600_000).toISOString(),
+  };
+  Object.assign(row, order);
+  const client = {
+    async query(sql: string, params: unknown[] = []) {
+      const normalized = sql.replace(/\s+/g, ' ').trim();
+      statements.push({ sql: normalized, params });
+      if (normalized.includes('FROM orders')) {
+        return { rowCount: 1, rows: [row] };
+      }
+      if (normalized.startsWith('INSERT INTO domain_outbox')) {
+        return { rowCount: 1, rows: [{ id: 'evt_1' }] };
+      }
+      return { rowCount: 0, rows: [] };
+    },
+    release() {},
+  };
+  return {
+    db: { async connect() { return client; } } as unknown as Pool,
+    statements,
+  };
+}
+
+async function openReturnRequest(body: Record<string, unknown>) {
+  const built = buildReturnRequestDb();
+  const { app, handlers } = createRouteHarness();
+  registerReturnRoutes({
+    app,
+    db: built.db,
+    resolveAuthenticatedUserId: () => 'buyer_1',
+    ensureUserExists: async () => {},
+  });
+  const handler = handlers.get('POST /orders/:orderId/return-request');
+  assert.ok(handler);
+  const reply = createReply();
+  return {
+    run: () => handler({ params: { orderId: 'order_1' }, body }, reply),
+    reply,
+    statements: built.statements,
+  };
+}
+
+function reasonColumn(params: unknown[]): unknown {
+  // INSERT INTO return_cases (id, order_id, buyer_id, seller_id, basis, status, reason,
+  //   description, evidence_media_urls, return_window_deadline, requested_amount_gbp)
+  // VALUES ($1..$5, 'requested', $6, $7, $8, $9, $10): 'requested' is a literal in the
+  // statement, so the reason column is bound at $6, which is index 5 of the parameters.
+  return params[5];
+}
+
+test('a return request names a reason from the servers list, and that is what the case is filed under', async () => {
+  for (const code of RETURN_REQUEST_REASONS) {
+    const { run, reply, statements } = await openReturnRequest({
+      reason: code,
+      description: 'The item is not what the listing described.',
+    });
+    const result = await run();
+    assert.equal(reply.statusCode, 200, code);
+    assert.equal(result.ok, true, code);
+
+    const caseInsert = statements.find((entry) => entry.sql.startsWith('INSERT INTO return_cases'));
+    assert.ok(caseInsert, code);
+    assert.equal(reasonColumn(caseInsert.params), code, code);
+
+    // The same category is what the account of a case opens with. A reason stated to
+    // the record and invented differently for the reader is the drift this contract
+    // exists to prevent. recordTransition writes the metadata as $8, JSON-encoded
+    // (returns.ts), so the fact is read back as the fact was written.
+    const eventInsert = statements.find((entry) =>
+      entry.sql.startsWith('INSERT INTO return_case_events'),
+    );
+    assert.ok(eventInsert, code);
+    const metadata = eventInsert.params[7];
+    assert.equal(typeof metadata, 'string', code);
+    assert.equal(
+      (JSON.parse(metadata as string) as Record<string, unknown>).reason,
+      code,
+      code,
+    );
+  }
+});
+
+test('a reason typed as prose is refused before the order is touched', async () => {
+  const { run, statements } = await openReturnRequest({
+    reason: 'Arrived damaged and the sleeve was torn',
+    description: 'The sleeve was torn on arrival.',
+  });
+  // zod reports this as invalid_enum_value, which is the stable part of it.
+  await assert.rejects(run, /invalid_enum_value/i);
+  // Nothing reached the database: the refusal is the contract holding, not a write that
+  // was later unwound. The column stops being a place sentences go.
+  assert.equal(statements.length, 0);
+});
+
+test('the word return is not a reason: every case the app used to open said nothing', async () => {
+  const { run, statements } = await openReturnRequest({
+    reason: 'return',
+    description: 'It is the wrong size for me.',
+  });
+  // zod reports this as invalid_enum_value, which is the stable part of it.
+  await assert.rejects(run, /invalid_enum_value/i);
+  assert.equal(statements.length, 0);
+});
+
+test('the catch-all cannot file a case with nothing said about it', async () => {
+  const blank = await openReturnRequest({ reason: 'changed_mind' });
+  await assert.rejects(blank.run, /description is required/i);
+  assert.equal(blank.statements.length, 0);
+
+  const whitespace = await openReturnRequest({ reason: 'changed_mind', description: '   ' });
+  await assert.rejects(whitespace.run, /description is required/i);
+
+  const stated = await openReturnRequest({
+    reason: 'changed_mind',
+    description: 'It turned out to be the wrong size, and I would rather keep the money.',
+  });
+  const result = await stated.run();
+  assert.equal(stated.reply.statusCode, 200);
+  assert.equal(result.ok, true);
+  assert.equal(reasonColumn(stated.statements.find(
+    (entry) => entry.sql.startsWith('INSERT INTO return_cases'),
+  )!.params), 'changed_mind');
 });

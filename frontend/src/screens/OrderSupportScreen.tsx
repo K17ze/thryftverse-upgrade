@@ -14,11 +14,12 @@ import { FlagshipScreen, FlagshipHeader } from '../components/flagship';
 import { KeyboardAwareScrollView } from '../platform/keyboard/KeyboardProvider';
 import { AnimatedPressable } from '../components/AnimatedPressable';
 import { AppButton } from '../components/ui/AppButton';
+import { ReturnReasonChoice } from '../components/returns/ReturnReasonChoice';
 import { AppInput } from '../components/ui/AppInput';
 import { useHaptic } from '../hooks/useHaptic';
 import { Caption, Meta } from '../components/ui/Text';
 import { CommerceOrder, getOrder } from '../services/commerceApi';
-import { requestReturn } from '../services/returnsApi';
+import { requestReturn, type ReturnRequestReason } from '../services/returnsApi';
 import { validateRequestedRefundAmount } from '../utils/returnCase';
 import { filterSupportTopics, SUPPORT_TOPIC_RULES, type SupportTopicRule } from '../utils/supportTopics';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
@@ -151,6 +152,14 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
     show,
     haptic: { light: haptic.light },
   });
+  // The reason a return is opened is a category the record has to carry, not a
+  // sentence. This screen is the only surface in the app that opens a return, and it
+  // used to send the literal string 'return' as the reason for every case it opened,
+  // while the merchant dashboard sent a category id from the picker its buyers already
+  // use. The list is the server's (RETURN_REQUEST_REASONS, validated by z.enum in
+  // backend src/routes/returns.ts); RETURN_REQUEST_OPTIONS is this client's rendering
+  // mirror of it, and nothing is preselected: an unanswered question is not an answer.
+  const [returnReason, setReturnReason] = useState<ReturnRequestReason | null>(null);
   // Partial refund request — only shown for the 'return' topic. Prefilled
   // with the order total; the buyer can lower it for a partial refund.
   const [refundAmountText, setRefundAmountText] = useState('');
@@ -214,7 +223,13 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
   // In-flight uploads block submit (the URL isn't verified yet) and failed
   // rows block it too — the user must retry or detach the file explicitly;
   // silently submitting without their chosen evidence is the dishonest path.
-  const canSubmit = selectedTopic && details.trim().length > 10 && !isSubmitting && !isSubmitted && !evidence.isUploading && !evidence.hasFailedFiles;
+  // A return with no stated reason is a case nobody can tell anything about, and the
+  // route would refuse it: the reason is validated before the order row is even locked.
+  // A submit control that could only produce that rejection is the §11 defect, so the
+  // reason is part of what makes the form submittable.
+  const returnRequestIncomplete = selectedTopic === 'return' && returnReason === null;
+  const canSubmit = selectedTopic && details.trim().length > 10 && !returnRequestIncomplete
+    && !isSubmitting && !isSubmitted && !evidence.isUploading && !evidence.hasFailedFiles;
 
   // Reason-specific evidence: only show the photo section when the chosen
   // reason actually needs it (or allows it as optional for "other").
@@ -273,9 +288,20 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
       // order; that is a valid state, so the ticket still proceeds.
       let existingReturn = false;
       if (selectedTopic === 'return') {
+        if (returnReason === null) {
+          // canSubmit already refuses this submission. The guard stays because a case is
+          // never opened with a reason invented here: the category is chosen or nothing
+          // is sent at all.
+          setIsSubmitting(false);
+          haptic.light();
+          return;
+        }
         try {
           await requestReturn(orderId, {
-            reason: 'return',
+            // The category the buyer chose, not a word this screen invented. The route
+            // validates it before it touches the order row, and the buyer's own account
+            // travels beside it in description — which is what the case is decided on.
+            reason: returnReason,
             description: details.trim(),
             evidenceMediaUrls: evidence.uploadedUrls.length > 0 ? evidence.uploadedUrls : undefined,
             requestedAmountGbp });
@@ -309,7 +335,7 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
       const parsed = parseApiError(err);
       show(parsed.message, 'error');
     }
-  }, [canSubmit, haptic, createSupportTicketOnApi, orderId, selectedTopic, details, evidence.uploadedUrls, show, order, refundAmountText, formatFromFiat, t]);
+  }, [canSubmit, returnReason, haptic, createSupportTicketOnApi, orderId, selectedTopic, details, evidence.uploadedUrls, show, order, refundAmountText, formatFromFiat, t]);
 
   return (
     <FlagshipScreen
@@ -440,6 +466,14 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
               </View>
             );
           })()}
+
+          {/* Why the return was opened, asked before anything that describes it. The
+              category is what the record carries and what the seller is told; the
+              buyer's own account of what happened is the description below. Both are
+              facts and neither stands in for the other. */}
+          {!isSubmitted && selectedTopic === 'return' && (
+            <ReturnReasonChoice question={t('orderSupport.returnReason')} selected={returnReason} onSelect={setReturnReason} />
+          )}
 
           <View>
             <View style={styles.detailsCard}>

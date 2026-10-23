@@ -6,6 +6,7 @@
 
 import {
   RETURN_CASE_CLOSED_STATUSES,
+  RETURN_REQUEST_OPTIONS,
   type ReturnBasis,
   type ReturnCase,
   type ReturnCaseEvent,
@@ -923,6 +924,56 @@ export function describeReturnCaseAccount(
  * on evidence, was declined, was appealed or has been closed is still a case somebody
  * is reading a decision in, so the entitlement stays there.
  */
+/** The reason a return was opened, named from the category the record holds. */
+export interface ReturnCaseReasonLine {
+  readonly code: string;
+  /** What the category is called, in the words every surface of this product uses for
+   *  it — the same strings the merchant dashboard's picker has always shown. */
+  readonly label: string;
+  /** One line saying what the category means, so a name is never the only thing a
+   *  reader is given. */
+  readonly guidance: string;
+}
+
+/**
+ * The reason a return was raised, stated from the category the case record carries.
+ *
+ * `return_cases.reason` used to hold whatever a client put there: the creation route
+ * accepted free text, the dashboard sent a category id from its own picker, and this app
+ * sent the literal string 'return' for every case it opened. That is why no surface could
+ * say what a case was about — the field that exists to say it said the same thing about a
+ * damaged item and a wrong size. The categories are now the server's (RETURN_REQUEST_REASONS
+ * in backend src/routes/returns.ts, validated by z.enum), mirrored here the way the
+ * withdrawal vocabulary already is, so one case is not named differently by two clients.
+ *
+ * This is not a summary of the buyer's account and never replaces it: what they wrote is a
+ * separate column and is quoted by describeReturnCaseStatement. A category names what a
+ * case is about; a person's sentence is what happened. Both are shown because they are
+ * different facts.
+ *
+ * Fail-closed on a value this list does not name. A case opened before the taxonomy exists
+ * keeps whatever it was given, and a surface that dressed that up as a category would be
+ * claiming a thing the record never said (§11) — so it says nothing here and lets the
+ * buyer's own words carry the section.
+ */
+const RETURN_CASE_REASON_LABELS: Partial<Record<string, { label: string; guidance: string }>> =
+  Object.fromEntries(
+    RETURN_REQUEST_OPTIONS.map((option) => [
+      option.code,
+      { label: option.label, guidance: option.guidance },
+    ]),
+  );
+
+export function describeReturnCaseReason(
+  caseFacts: Pick<ReturnCase, 'reason'>,
+): ReturnCaseReasonLine | null {
+  const code = typeof caseFacts.reason === 'string' ? caseFacts.reason.trim() : '';
+  if (code.length === 0) return null;
+  const named = RETURN_CASE_REASON_LABELS[code];
+  if (!named) return null;
+  return { code, label: named.label, guidance: named.guidance };
+}
+
 const RETURN_CASE_ENTITLEMENT_LINES: Record<ReturnBasis, string> = {
   protection:
     'Buyer protection was paid for on this order, and this return was opened under it.',
