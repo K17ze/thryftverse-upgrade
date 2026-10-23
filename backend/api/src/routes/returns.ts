@@ -575,6 +575,82 @@ export const RETURN_REQUEST_REASONS = [
 
 export type ReturnRequestReason = typeof RETURN_REQUEST_REASONS[number];
 
+/**
+ * What each reason asks for as evidence before the case can be decided, expressed as a
+ * minimum number of photographs. Absent means the reason does not turn on a photograph of
+ * the item, and nothing is asked for.
+ *
+ * The reference states this on the server, not in the screen. eBay's evidence module for a
+ * return carries `getMinimumPhotosRequired(): java.lang.Integer` - a nullable value, so a
+ * flow may require none - `getMaximumPhotosAllowed(): int`, `getPhotoRequiredMessage()` and
+ * the two lists that decide which reasons it applies to, `getPhotoRequiredReturnReasons()`
+ * and `getPhotoInstructionReturnReasons()`
+ * (com.ebay.mobile.aftersales.rtn.wiremodel.PhotoModule, verified against the shipped
+ * base.apk, ev_105b4798c0680bd2fe23bad782d6824b68cb560be405dfa607c80b5a11b1b379). The same
+ * flow also composes a status message around the media step as its own module
+ * (`aftersales.rtn.wiremodel.DigitalMediaModule`, whose only domain field is
+ * `responseMessage: StatusMessageModule`,
+ * ev_bd9cdaf76db9c67f4fb07bba66b178528dfed2dfec00b7c8b2d3dcfa3354bb05), and in its dispute
+ * flow evidence is a record with its own identity rather than a list of addresses
+ * (`aftersales.paymentdispute.wiremodel.EvidenceModel` - `evidenceId: String`,
+ * `notification: Message`, ev_88bf313b857c501cb6b6a27c12e438deab0887e18a827fb5e3946c75f4eb9ad4).
+ * The reason a case was opened and the evidence that would decide it are one decision in
+ * that design, taken by the server and read by every surface.
+ *
+ * Here they were not. The app's own screen held the policy in a map beside the form
+ * (EVIDENCE_GUIDANCE in frontend src/screens/OrderSupportScreen.tsx), and it said
+ * `return: { needsPhotos: false }` while the same screen showed a photograph picker for the
+ * topics 'damaged', 'not_as_described' and 'wrong_item'. So the identical claim - an item
+ * arrived damaged - was asked for photographs when it was filed as a complaint and given no
+ * picker at all when it was filed as a return, and every return the app opened carried no
+ * evidence because the control that would have filled it was never rendered. The record then
+ * had nothing to say about what was missing.
+ *
+ * The minimums are product judgement, and they follow from what each claim actually turns
+ * on: a condition claim is about the item and the packaging it arrived in (2); a wrong-item
+ * claim is a comparison between what arrived and the label on it (2); an authenticity claim
+ * is decided by detail - a label, a hallmark, a serial - and not by a general view of the
+ * item (2); a description claim needs one clear photograph of the item as it arrived (1); a
+ * missing-contents claim is proved by what is present, laid out (1). 'changed_mind' disputes
+ * nothing about the item, so it asks for nothing, which is what the reference's nullable
+ * minimum means.
+ *
+ * Stating it here is the first half; refusing a case for it is the second, and that is
+ * deliberately not done yet. The merchant dashboard opens returns with no evidence today, a
+ * statutory claim is not void because a buyer has no camera, and there is no live
+ * environment in which to see what a new refusal would cost. The fact is on the record and
+ * in front of both parties now; the enforcement is a decision to make against a running
+ * system, not one to guess at here.
+ */
+export const RETURN_REQUEST_MEDIA_REQUIREMENTS: Partial<Record<ReturnRequestReason, number>> = {
+  not_as_described: 1,
+  damaged: 2,
+  wrong_item: 2,
+  authenticity: 2,
+  missing_contents: 1,
+};
+
+export interface ReturnCaseEvidenceExpectation {
+  minimumCount: number;
+}
+
+/**
+ * The evidence a case's own reason asks for, resolved from the reason it was filed under.
+ * Null for a reason this vocabulary does not name - a catch-all, or a case created before
+ * the taxonomy existed - so a surface says nothing rather than inventing a requirement for
+ * a record it cannot read (§11).
+ */
+export function evidenceExpectationForReason(
+  reason: string | null | undefined,
+): ReturnCaseEvidenceExpectation | null {
+  const code = typeof reason === 'string' ? reason.trim() : '';
+  const minimum = (RETURN_REQUEST_MEDIA_REQUIREMENTS as Record<string, number | undefined>)[code];
+  if (typeof minimum !== 'number' || minimum <= 0) {
+    return null;
+  }
+  return { minimumCount: minimum };
+}
+
 export type ReturnCaseNoticeAudience = 'buyer' | 'seller' | 'both';
 
 export interface ReturnCaseNotice {
@@ -835,6 +911,12 @@ function serializeReturnCase(row: ReturnCaseRow) {
     reason: row.reason,
     description: row.description,
     evidenceMediaUrls: row.evidence_media_urls,
+    /** What this case's reason asks for as evidence, resolved from RETURN_REQUEST_MEDIA_
+     *  REQUIREMENTS above. Null when the reason asks for nothing or is not a reason this
+     *  vocabulary can read. A surface states a shortfall only from this value - never from
+     *  its own opinion about what a return should have included - and says nothing when it
+     *  is null (§11). */
+    evidenceExpectation: evidenceExpectationForReason(row.reason),
     returnWindowDeadline: row.return_window_deadline,
     returnCarrier: row.return_carrier,
     returnTrackingNumber: row.return_tracking_number,
@@ -1212,6 +1294,10 @@ export function registerReturnRoutes({
         returnWindowDeadline: returnWindowDeadline.toISOString(),
         requestedAmountGbp,
         stepInEligibleAt: computeStepInEligibleAt('requested', new Date().toISOString()),
+        /** The same expectation the case carries, returned with the case that now holds it.
+         *  A buyer who opened a case short of what its reason asks for is told so by the
+         *  record they just created; no client works the number out on its own. */
+        evidenceExpectation: evidenceExpectationForReason(payload.reason),
       };
     } catch (error) {
       await client.query('ROLLBACK');
@@ -1405,6 +1491,12 @@ export function registerReturnRoutes({
         returnCaseId,
         status: nextStatus,
         evidenceMediaUrls: newUrls,
+        // The same number the case read and the creation response carry. This is the
+        // response a client gets right after adding an attachment, so it is the one place a
+        // surface can learn whether the case is still short of what its reason asks for -
+        // without any client working the arithmetic out for itself, which is what this app's
+        // own evidence map used to do, wrongly.
+        evidenceExpectation: evidenceExpectationForReason(returnCase.reason),
       };
     } catch (error) {
       await client.query('ROLLBACK');

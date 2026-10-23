@@ -88,14 +88,28 @@ export type ReturnWithdrawalReason = (typeof RETURN_WITHDRAWAL_OPTIONS)[number][
  *
  * 'changed_mind' is the catch-all and the server requires a description with it, so the
  * category cannot become a way of opening a case with nothing said about it.
+ *
+ * `evidence` mirrors the photographs the server's RETURN_REQUEST_MEDIA_REQUIREMENTS asks for
+ * before a claim of that kind can be decided, with this app's instruction for what to put in
+ * them. The reference keeps that requirement on the server too: eBay's return evidence module
+ * exposes `getMinimumPhotosRequired(): java.lang.Integer` - nullable, so a flow may ask for
+ * none - alongside `getPhotoRequiredMessage()` and the reason lists it applies to,
+ * `getPhotoRequiredReturnReasons()` and `getPhotoInstructionReturnReasons()`
+ * (ev_105b4798c0680bd2fe23bad782d6824b68cb560be405dfa607c80b5a11b1b379). Before this, the
+ * app's own screen held the policy in a map beside the form and it said a return needed no
+ * photographs while the same screen showed a picker for a complaint about damage: the same
+ * claim, asked differently depending on which door it came through. `null` here means the
+ * claim does not turn on a photograph, which is what the server's absence of an entry means.
+ * It is a mirror of a server list, the same way the labels are, and the guard in
+ * __tests__/orderLifecycleContracts.test.ts fails if the two lists drift.
  */
 export const RETURN_REQUEST_OPTIONS = [
-  { code: 'not_as_described', label: 'Item not as described', guidance: 'Differs from the listing photos or description' },
-  { code: 'damaged', label: 'Arrived damaged', guidance: 'Broken or damaged in transit' },
-  { code: 'wrong_item', label: 'Wrong item sent', guidance: 'A different item arrived' },
-  { code: 'authenticity', label: 'Authenticity concern', guidance: 'The item may not be genuine' },
-  { code: 'missing_contents', label: 'Missing contents', guidance: 'Something is missing from the parcel' },
-  { code: 'changed_mind', label: 'Other reason', guidance: 'Anything else — tell us what happened' },
+  { code: 'not_as_described', label: 'Item not as described', guidance: 'Differs from the listing photos or description', evidence: { minimumCount: 1, hintKey: 'orderSupport.evidenceHintDiscrepancy' } },
+  { code: 'damaged', label: 'Arrived damaged', guidance: 'Broken or damaged in transit', evidence: { minimumCount: 2, hintKey: 'orderSupport.evidenceHintDamage' } },
+  { code: 'wrong_item', label: 'Wrong item sent', guidance: 'A different item arrived', evidence: { minimumCount: 2, hintKey: 'orderSupport.evidenceHintWrongItem' } },
+  { code: 'authenticity', label: 'Authenticity concern', guidance: 'The item may not be genuine', evidence: { minimumCount: 2, hintKey: 'orderSupport.evidenceHintAuthenticity' } },
+  { code: 'missing_contents', label: 'Missing contents', guidance: 'Something is missing from the parcel', evidence: { minimumCount: 1, hintKey: 'orderSupport.evidenceHintContents' } },
+  { code: 'changed_mind', label: 'Other reason', guidance: 'Anything else — tell us what happened', evidence: null },
 ] as const;
 
 export type ReturnRequestReason = (typeof RETURN_REQUEST_OPTIONS)[number]['code'];
@@ -126,6 +140,12 @@ export interface ReturnCase {
   reason: string;
   description: string | null;
   evidenceMediaUrls: string[];
+  /** What this case's own reason asks for as evidence, supplied by the server
+   *  (RETURN_REQUEST_MEDIA_REQUIREMENTS and evidenceExpectationForReason in backend
+   *  src/routes/returns.ts). Null means the reason asks for nothing; absent means this read
+   *  predates the field. Either way a surface says nothing about a shortfall - it never
+   *  forms its own opinion about what a return should have included (§11). */
+  evidenceExpectation?: { minimumCount: number } | null;
   returnWindowDeadline: string | null;
   returnCarrier: string | null;
   returnTrackingNumber: string | null;
@@ -220,6 +240,9 @@ interface ReturnRequestResponse {
   returnWindowDeadline: string;
   requestedAmountGbp: number | null;
   stepInEligibleAt: string | null;
+  /** The requirement travels with the case it just opened: the same field every case read
+   *  carries, so a surface does not have to fetch the case again to know what it asked for. */
+  evidenceExpectation: { minimumCount: number } | null;
 }
 
 interface OrderReturnCaseResponse {
@@ -405,7 +428,17 @@ export async function requestReturnStepIn(
 export async function submitReturnEvidence(
   returnCaseId: string,
   evidenceMediaUrls: string[],
-): Promise<{ ok: true; returnCaseId: string; status: ReturnCaseStatus }> {
+): Promise<{
+  ok: true;
+  returnCaseId: string;
+  status: ReturnCaseStatus;
+  /** The whole list the case now holds, not only what this call added. */
+  evidenceMediaUrls: string[];
+  /** What the case's reason asks for, stated by the same read that states it everywhere
+   *  else. This is the response a surface has just attached to, so it is the one where
+   *  "still short of what this claim needs" can be answered without any client arithmetic. */
+  evidenceExpectation: { minimumCount: number } | null;
+}> {
   return fetchJson(
     `/return-cases/${encodeURIComponent(returnCaseId)}/evidence`,
     {

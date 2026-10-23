@@ -74,6 +74,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import {
   describeReturnCaseEntitlement,
   describeReturnCaseEvidence,
+  describeReturnCaseEvidenceShortfall,
   describeReturnCaseReason,
   describeReturnCaseStatement,
 } from '../../utils/returnCase';
@@ -126,7 +127,7 @@ export interface ReturnCaseClaimFactsProps {
   /** The case's own substance, exactly as its read carries it. */
   caseFacts: Pick<
     ReturnCase,
-    'basis' | 'status' | 'reason' | 'description' | 'evidenceMediaUrls'
+    'basis' | 'status' | 'reason' | 'description' | 'evidenceMediaUrls' | 'evidenceExpectation'
   >;
   /** Which side of the case is reading, because attribution is part of the fact. */
   viewerRole: 'buyer' | 'seller';
@@ -154,6 +155,10 @@ export function ReturnCaseClaimFacts({
   // Resolved once, here: the tiles, the labels and the viewer the host opens all
   // read the same list, in the same order, with the same count.
   const attachments = describeReturnCaseEvidence(caseFacts, viewerRole);
+  // What the reason asked for, against what the record holds. The requirement is the
+  // server's, so this is arithmetic on two facts the case already carries and not an
+  // opinion about what a return should have included.
+  const evidenceShortfall = describeReturnCaseEvidenceShortfall(caseFacts);
 
   // A case with no category it can name, no basis wording, no written account and no
   // attachments says nothing here. An empty section is a claim about the case, and it
@@ -162,6 +167,7 @@ export function ReturnCaseClaimFacts({
     reason === null
     && entitlement === null
     && statement === null
+    && evidenceShortfall === null
     && attachments.length === 0
   ) {
     return null;
@@ -270,6 +276,16 @@ export function ReturnCaseClaimFacts({
             );
           })}
         </ScrollView>
+      ) : null}
+
+      {evidenceShortfall !== null ? (
+        // The requirement the case's own reason carries, stated against what the record
+        // actually holds. It is arithmetic on two facts the server already states, and it
+        // says nothing about how the case ends - a seller deciding, and the buyer
+        // following along, are both entitled to know the case is short of what its reason
+        // asks for before anyone rules on it. Set in the same register as the category's
+        // own meaning: a fact about the record, not a warning.
+        <Text style={styles.reasonGuidance}>{evidenceShortfall.line}</Text>
       ) : null}
     </View>
   );

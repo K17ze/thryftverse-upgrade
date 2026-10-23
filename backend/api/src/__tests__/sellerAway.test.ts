@@ -1323,9 +1323,13 @@ function registerReturnCaseReads(app: FastifyInstance, db: Pool) {
   });
 }
 
-async function readOrderReturnCase(seller: CaseSellerState, stalledAt: Date) {
+async function readOrderReturnCase(
+  seller: CaseSellerState,
+  stalledAt: Date,
+  over: Record<string, unknown> = {},
+) {
   const { app, handlers } = createRouteHarness();
-  const built = buildReturnCaseDb(seller, stalledAt);
+  const built = buildReturnCaseDb(seller, stalledAt, over);
   registerReturnCaseReads(app, built.db);
   const handler = handlers.get('GET /orders/:orderId/return-case');
   assert.ok(handler);
@@ -1734,11 +1738,13 @@ async function appendReturnEvidence(
   status: string,
   existingEvidence: string[],
   added: string[],
+  over: Record<string, unknown> = {},
 ) {
   const { app, handlers } = createRouteHarness();
   const built = buildReturnCaseDb({ resolveSeller: false }, new Date(), {
     status,
     evidence_media_urls: existingEvidence,
+    ...over,
   });
   registerReturnCaseReads(app, built.db);
   const handler = handlers.get('POST /return-cases/:returnCaseId/evidence');
@@ -1972,4 +1978,101 @@ test('the catch-all cannot file a case with nothing said about it', async () => 
   assert.equal(reasonColumn(stated.statements.find(
     (entry) => entry.sql.startsWith('INSERT INTO return_cases'),
   )!.params), 'changed_mind');
+});
+
+// ── What a reason asks for as evidence ──
+//
+// Naming the category only pays for itself if the record can say what would decide it. The
+// reference states that on the server: eBay's return evidence module carries
+// getMinimumPhotosRequired() as a nullable Integer - a flow may require none - beside
+// getPhotoRequiredReturnReasons(), the reasons it applies to, and getPhotoRequiredMessage()
+// for a case that is short of it (PhotoModule, ev_105b4798c0680bd2fe23bad782d6824b68cb560be405dfa607c80b5a11b1b379).
+// Thryftverse had the requirement in a screen instead, and had it backwards: the app's
+// evidence map said `return: { needsPhotos: false }` while showing a photograph picker for a
+// complaint about the same damage, so no return this app opened carried any evidence at all.
+
+test('a case read states the evidence its own reason asks for', async () => {
+  const stalledAt = new Date(Date.now() - 30 * 60_000);
+
+  const damaged = await readOrderReturnCase(
+    { resolveSeller: false },
+    stalledAt,
+    { reason: 'damaged' },
+  );
+  assert.equal(damaged.reply.statusCode, 200);
+  assert.deepEqual(damaged.result.returnCase.evidenceExpectation, { minimumCount: 2 });
+
+  const notAsDescribed = await readOrderReturnCase(
+    { resolveSeller: false },
+    stalledAt,
+    { reason: 'not_as_described' },
+  );
+  assert.deepEqual(notAsDescribed.result.returnCase.evidenceExpectation, { minimumCount: 1 });
+});
+
+test('a reason that asks for nothing, or a reason the record cannot name, is stated as asking for nothing', async () => {
+  const stalledAt = new Date(Date.now() - 30 * 60_000);
+
+  // The catch-all disputes nothing about the item. A nullable minimum is how the reference
+  // says the same thing, and an absent entry is how this vocabulary does.
+  const changedMind = await readOrderReturnCase(
+    { resolveSeller: false },
+    stalledAt,
+    { reason: 'changed_mind' },
+  );
+  assert.equal(changedMind.result.returnCase.evidenceExpectation, null);
+
+  // A case filed before the taxonomy existed keeps the prose it was given. The read neither
+  // invents a category for it nor invents a requirement for it (§11).
+  for (const unclassifiable of ['return', 'Not as described', 'arrived damaged yesterday', '']) {
+    const legacy = await readOrderReturnCase(
+      { resolveSeller: false },
+      stalledAt,
+      { reason: unclassifiable },
+    );
+    assert.equal(legacy.result.returnCase.evidenceExpectation, null, unclassifiable);
+  }
+});
+
+test('a case opened short of what its reason asks for is told so by the record it just created', async () => {
+  const short = await openReturnRequest({
+    reason: 'damaged',
+    description: 'The sleeve was torn in transit.',
+    evidenceMediaUrls: ['https://cdn.test/torn-sleeve.jpg'],
+  });
+  const created = await short.run();
+  assert.equal(short.reply.statusCode, 200);
+  // The requirement travels with the case that now holds it. A client is left nothing to
+  // work out on its own, which is exactly the mistake the app's local evidence map made.
+  assert.deepEqual(created.evidenceExpectation, { minimumCount: 2 });
+
+  const optional = await openReturnRequest({
+    reason: 'changed_mind',
+    description: 'It was the wrong size and I would rather have the money back.',
+  });
+  assert.equal((await optional.run()).evidenceExpectation, null);
+});
+
+test('the evidence append answers with what the case still needs, not only with what it now holds', async () => {
+  const short = await appendReturnEvidence(
+    'requested',
+    ['https://cdn.test/tear.jpg', 'https://cdn.test/tag.jpg'],
+    ['https://cdn.test/sleeve.jpg'],
+    { reason: 'wrong_item' },
+  );
+  assert.equal(short.reply.statusCode, 200);
+  assert.equal(short.result.evidenceMediaUrls.length, 3);
+  // A case holding three attachments and a reason that asks for two is not short of anything,
+  // and the response says so with the same number every other read of this case carries.
+  assert.deepEqual(short.result.evidenceExpectation, { minimumCount: 2 });
+
+  // A dispute the buyer is entitled to open without a photograph of the item stays that way
+  // after an upload: the response states no requirement it did not state before.
+  const nothingRequired = await appendReturnEvidence(
+    'requested',
+    [],
+    ['https://cdn.test/size-label.jpg'],
+    { reason: 'changed_mind' },
+  );
+  assert.equal(nothingRequired.result.evidenceExpectation, null);
 });

@@ -974,6 +974,51 @@ export function describeReturnCaseReason(
   return { code, label: named.label, guidance: named.guidance };
 }
 
+/**
+ * What a case's reason asked for as evidence, and what the case actually holds.
+ *
+ * The requirement is the server's, not this client's: RETURN_REQUEST_MEDIA_REQUIREMENTS in
+ * backend src/routes/returns.ts states the minimum each kind of claim turns on, and
+ * evidenceExpectationForReason puts it on every case read. That is the shape the reference
+ * uses too — eBay's return evidence module carries `minimumPhotosRequired` as a nullable
+ * Integer beside `photoRequiredReturnReasons` and a message for the case that is short of it
+ * (ev_105b4798c0680bd2fe23bad7824b68cb560be405dfa607c80b5a11b1b379) — and it matters here
+ * because this app's own screen used to hold the policy locally and had it backwards: a
+ * return was recorded as needing no photographs at all, so every return the app opened
+ * carried none, while a complaint about the same damage was shown a picker.
+ *
+ * Null, deliberately, in three cases: the reason asks for nothing, the reason is one this
+ * client cannot read, or the read predates the field. All three leave a surface with nothing
+ * true to say about a shortfall, and it says nothing (§11). Null also when the case has what
+ * its reason asked for — a case that is not short of evidence has nothing to report about
+ * evidence.
+ */
+export interface ReturnCaseEvidenceShortfall {
+  readonly minimumCount: number;
+  readonly attachedCount: number;
+  readonly shortBy: number;
+  /** Stated as what the record holds, never as a prediction about how the case ends. */
+  readonly line: string;
+}
+
+export function describeReturnCaseEvidenceShortfall(
+  caseFacts: Pick<ReturnCase, 'evidenceExpectation' | 'evidenceMediaUrls'>,
+): ReturnCaseEvidenceShortfall | null {
+  const expectation = caseFacts.evidenceExpectation;
+  if (!expectation || typeof expectation.minimumCount !== 'number' || expectation.minimumCount <= 0) {
+    return null;
+  }
+  const attached = Array.isArray(caseFacts.evidenceMediaUrls) ? caseFacts.evidenceMediaUrls.length : 0;
+  if (attached >= expectation.minimumCount) return null;
+  const minimum = expectation.minimumCount;
+  return {
+    minimumCount: minimum,
+    attachedCount: attached,
+    shortBy: minimum - attached,
+    line: `This reason asks for ${minimum} ${minimum === 1 ? 'photograph' : 'photographs'}. ${attached} ${attached === 1 ? 'has' : 'have'} been attached.`,
+  };
+}
+
 const RETURN_CASE_ENTITLEMENT_LINES: Record<ReturnBasis, string> = {
   protection:
     'Buyer protection was paid for on this order, and this return was opened under it.',

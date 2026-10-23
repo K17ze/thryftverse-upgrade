@@ -36,6 +36,7 @@ import {
   describeReturnCaseEntitlement,
   describeReturnCaseEvidence,
   describeReturnCaseEvidenceRoom,
+  describeReturnCaseEvidenceShortfall,
   describeReturnCaseReason,
   describeReturnCaseStatement,
   returnCaseEvidenceLabel,
@@ -49,6 +50,7 @@ import {
   type ReturnCaseEvent,
   type ReturnCaseStatus,
 } from '../services/returnsApi';
+import { resolveOrderSupportEvidenceAsk } from '../components/support/OrderSupportEvidenceSection';
 
 // The notice-reading guards below import the returns signal hook. Its subscription
 // machinery is not what is under test here, so the realtime seam is stubbed the way
@@ -1352,6 +1354,129 @@ describe('the substance a return case is decided on', () => {
     // case the record would hold).
     for (const code of codes) {
       expect(RETURN_REQUEST_OPTIONS.some((option) => option.code === code), code).toBe(true);
+    }
+  });
+
+  it('keeps the evidence a reason asks for the number the server states it at', () => {
+    // Naming a category only pays for itself if the record can also say what would decide
+    // it. That decision is the server's - RETURN_REQUEST_MEDIA_REQUIREMENTS in backend
+    // src/routes/returns.ts - and this app mirrors it so the form can ask for it before a
+    // case is opened. A mirror is only safe while something checks it, and the reason this
+    // one exists is that the app used to hold the policy in its own screen and hold it
+    // backwards: OrderSupportScreen's map said `return: { needsPhotos: false }` while the
+    // same screen showed a photograph picker for a complaint about the same damage, so no
+    // return this app opened ever carried any evidence.
+    const serverSource = fs.readFileSync(
+      path.resolve(__dirname, '../../../backend/api/src/routes/returns.ts'),
+      'utf8',
+    );
+    const stated = serverSource.match(
+      /export const RETURN_REQUEST_MEDIA_REQUIREMENTS[^=]*= \{([\s\S]*?)\n\};/,
+    );
+    expect(stated, 'the server no longer states what each reason asks for as evidence').not.toBeNull();
+    const requirements = new Map(
+      [...(stated as RegExpExecArray)[1].matchAll(/^\s*([a-z_]+):\s*(\d+),?$/gm)].map(
+        (match) => [match[1], Number(match[2])] as const,
+      ),
+    );
+    expect(requirements.size).toBeGreaterThanOrEqual(5);
+
+    for (const option of RETURN_REQUEST_OPTIONS) {
+      const minimum = requirements.get(option.code);
+      if (minimum === undefined) {
+        // No entry on the server means the claim does not turn on a photograph of the item.
+        // The client says the same thing by carrying nothing, rather than inventing a
+        // requirement to hang a picker on.
+        expect(option.evidence, option.code).toBeNull();
+        continue;
+      }
+      expect(option.evidence?.minimumCount, option.code).toBe(minimum);
+    }
+
+    // The same claim about the item is asked the same way whether it arrives as a complaint
+    // or as a return. That is the defect this section exists to remove: OrderSupportScreen
+    // showed a photograph picker, with copy about photographing the damage, to a complaint
+    // that an item arrived damaged, and showed nothing at all to a return opened for the same
+    // item in the same condition.
+    for (const claim of ['not_as_described', 'damaged', 'wrong_item'] as const) {
+      const asTicket = resolveOrderSupportEvidenceAsk(claim, null);
+      const asReturn = resolveOrderSupportEvidenceAsk('return', claim);
+      expect(asTicket?.required, claim).toBe(true);
+      expect(asReturn?.required, claim).toBe(true);
+      expect(asReturn?.hintKey, claim).toBe(asTicket?.hintKey);
+    }
+
+    // A claim that turns on nothing the buyer can photograph is still offered the picker,
+    // and named as optional. And a return whose reason has not been answered is not a claim
+    // yet, so nothing is asked for it (§11).
+    expect(resolveOrderSupportEvidenceAsk('return', 'changed_mind')?.required).toBe(false);
+    expect(resolveOrderSupportEvidenceAsk('return', 'changed_mind')?.minimumCount).toBeNull();
+    for (const unanswered of [
+      ['return', null],
+      [null, null],
+      ['a_topic_this_product_does_not_have', null],
+    ] as const) {
+      expect(resolveOrderSupportEvidenceAsk(unanswered[0], unanswered[1]), unanswered.join('/')).toBeNull();
+    }
+  });
+
+  it('only asks for evidence with copy that actually exists', () => {
+    // A hint key that resolves to nothing renders the key. On a form where a person is
+    // deciding what to photograph, that is a visible defect and not a translation detail, so
+    // the keys the reason list hands the form are checked against the catalog the form reads.
+    const catalog = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, '../i18n/locales/en.json'), 'utf8'),
+    ) as Record<string, Record<string, Record<string, string>>>;
+
+    for (const option of RETURN_REQUEST_OPTIONS) {
+      const hintKey = option.evidence?.hintKey;
+      if (!hintKey) continue;
+      const key = hintKey.split('.').pop() as string;
+      expect(catalog.support?.orderSupport?.[key], hintKey).toEqual(expect.any(String));
+      expect((catalog.support.orderSupport[key] ?? '').trim().length).toBeGreaterThan(10);
+    }
+  });
+
+  it('states a case is short of evidence only from what the record says it asked for', () => {
+    // The requirement arrives on the case read (evidenceExpectationForReason in backend
+    // src/routes/returns.ts). This resolver does arithmetic on that and on the attachments
+    // the same read carries, and nothing else: it is not allowed to decide what a return
+    // should have included.
+    const short = describeReturnCaseEvidenceShortfall({
+      evidenceExpectation: { minimumCount: 2 },
+      evidenceMediaUrls: ['https://cdn.test/damage.jpg'],
+    });
+    expect(short?.shortBy).toBe(1);
+    expect(short?.attachedCount).toBe(1);
+    expect(short?.line).toContain('2 photographs');
+    expect(short?.line).toContain('1 has been attached');
+    // A fact about the record, never a prediction about how the case ends.
+    expect(short?.line).not.toMatch(/will|likely|refus|reject/i);
+
+    expect(describeReturnCaseEvidenceShortfall({
+      evidenceExpectation: { minimumCount: 1 },
+      evidenceMediaUrls: [],
+    })?.line).toContain('1 photograph. 0 have been attached');
+
+    // A case that holds what its reason asked for has nothing to report about evidence.
+    for (const urls of [
+      ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'],
+      Array.from({ length: 6 }, (_, index) => `https://cdn.test/${index}.jpg`),
+    ]) {
+      expect(describeReturnCaseEvidenceShortfall({
+        evidenceExpectation: { minimumCount: 2 },
+        evidenceMediaUrls: urls,
+      })).toBeNull();
+    }
+
+    // Null and absent are the same answer to a surface: the reason asks for nothing, the
+    // reason is one this client cannot read, or the read predates the field. In none of
+    // those is there anything true to say (§11).
+    for (const expectation of [null, undefined, { minimumCount: 0 }, { minimumCount: -1 }]) {
+      expect(describeReturnCaseEvidenceShortfall({
+        evidenceExpectation: expectation,
+        evidenceMediaUrls: [],
+      }), JSON.stringify(expectation)).toBeNull();
     }
   });
 });

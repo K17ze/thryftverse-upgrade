@@ -27,7 +27,10 @@ import { normaliseOrderStatus } from '../components/orders/orderCapabilities';
 import { CachedImage } from '../components/CachedImage';
 import { getListingCoverUri } from '../utils/media';
 import { useSupportEvidenceFiles } from '../hooks/support/useSupportEvidenceFiles';
-import { SupportEvidenceFileList } from '../components/support/SupportEvidenceFileList';
+import {
+  ORDER_SUPPORT_EVIDENCE_SLOTS,
+  OrderSupportEvidenceSection,
+} from '../components/support/OrderSupportEvidenceSection';
 import { parseApiError, ApiRequestError } from '../lib/apiClient';
 import { AppIcon } from '../components/common/AppIcon';
 import { useAppTranslation } from '../i18n/useAppTranslation';
@@ -77,20 +80,6 @@ const TOPIC_DESC_KEY: Record<string, string> = {
   return: 'orderSupport.topicReturnDesc',
   payment_issue: 'orderSupport.topicPaymentDesc',
   other: 'orderSupport.topicOtherDesc' };
-
-/**
- * Reason-specific evidence guidance.
- * The report (§11.4) requires that we only ask for evidence needed by the
- * chosen reason — no accusatory photo theatre for change-of-mind returns.
- */
-const EVIDENCE_GUIDANCE: Record<string, { needsPhotos: boolean; hintKey: string | null }> = {
-  not_received: { needsPhotos: false, hintKey: null },
-  not_as_described: { needsPhotos: true, hintKey: 'orderSupport.evidenceHintDiscrepancy' },
-  damaged: { needsPhotos: true, hintKey: 'orderSupport.evidenceHintDamage' },
-  wrong_item: { needsPhotos: true, hintKey: 'orderSupport.evidenceHintWrongItem' },
-  return: { needsPhotos: false, hintKey: null },
-  payment_issue: { needsPhotos: false, hintKey: null },
-  other: { needsPhotos: false, hintKey: 'orderSupport.evidenceHintOptional' } };
 
 /**
  * Per-topic "what happens next" body — process descriptions only, never a
@@ -145,10 +134,11 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
   const [order, setOrder] = React.useState<CommerceOrder | null>(null);
   // Typed evidence file list — per-file uploading/uploaded/failed state with
   // server file ids (eBay AfterSalesFileListUploader parity, docs 121 D15).
-  // The ticket contract accepts at most 5 evidence URLs; this surface keeps
-  // the established 3-file product cap.
+  // The ticket contract accepts at most 5 evidence URLs; this surface keeps the
+  // established 3-file product cap, and the cap is the same constant the evidence
+  // section reports against.
   const evidence = useSupportEvidenceFiles({
-    maxFiles: 3,
+    maxFiles: ORDER_SUPPORT_EVIDENCE_SLOTS,
     show,
     haptic: { light: haptic.light },
   });
@@ -231,10 +221,11 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
   const canSubmit = selectedTopic && details.trim().length > 10 && !returnRequestIncomplete
     && !isSubmitting && !isSubmitted && !evidence.isUploading && !evidence.hasFailedFiles;
 
-  // Reason-specific evidence: only show the photo section when the chosen
-  // reason actually needs it (or allows it as optional for "other").
-  const evidenceConfig = selectedTopic ? EVIDENCE_GUIDANCE[selectedTopic] : null;
-  const showEvidence = !!(evidenceConfig && (evidenceConfig.needsPhotos || selectedTopic === 'other'));
+  // What a claim needs as evidence is decided by components/support/OrderSupportEvidenceSection
+  // from the reason a return is opened under, or from a ticket topic's own guidance. It is
+  // not decided here: this screen used to hold a map keyed by topic that said a return needed
+  // no photographs while showing a picker for the same claim filed as a complaint, and the
+  // control that fills a case's evidence was therefore never rendered for a return.
 
 
   const handleSubmit = useCallback(async () => {
@@ -520,30 +511,16 @@ export default function OrderSupportScreen({ navigation, route }: Props) {
             </View>
           )}
 
-          {/* Evidence upload — reason-specific. Hidden entirely for reasons
-              that don't need photos (no accusatory photo theatre). */}
-          {!isSubmitted && showEvidence && evidenceConfig && (
-            <View>
-              <Meta color={colors.textMuted} style={styles.sectionLabel}>
-                {evidenceConfig.needsPhotos
-                  ? t('orderSupport.evidence')
-                  : t('orderSupport.evidenceOptional')}
-              </Meta>
-              <View style={styles.evidenceCard}>
-                {evidenceConfig.hintKey ? (
-                  <Text style={styles.evidenceHint}>{t(evidenceConfig.hintKey)}</Text>
-                ) : null}
-                <SupportEvidenceFileList
-                  files={evidence.files}
-                  maxFiles={3}
-                  canAdd={evidence.canAdd}
-                  onAddPhotos={evidence.pickPhotos}
-                  onAddDocument={evidence.pickDocument}
-                  onRetry={evidence.retryFile}
-                  onRemove={evidence.removeFile}
-                />
-              </View>
-            </View>
+          {/* What a claim needs as evidence is the claim's own business, and it is asked for
+              by components/support/OrderSupportEvidenceSection: by the reason a return is
+              opened under, or by a ticket topic's guidance. The section renders nothing when
+              there is nothing to ask. */}
+          {!isSubmitted && (
+            <OrderSupportEvidenceSection
+              topic={selectedTopic}
+              returnReason={returnReason}
+              evidence={evidence}
+            />
           )}
 
           {isSubmitted && submittedTicketId && (
@@ -725,12 +702,6 @@ function createStyles(colors: ThemeColors) {
     color: colors.textMuted,
     textAlign: 'right',
     marginTop: Space.xs },
-  evidenceHint: {
-    fontSize: TypographyV2.meta.size,
-    fontFamily: TypographyV2.meta.fontFamily,
-    color: colors.textSecondary,
-    lineHeight: TypographyV2.meta.lineHeight,
-    marginBottom: Space.sm },
   outcomePreview: {
     paddingHorizontal: Space.sm },
   outcomePreviewText: {
@@ -829,7 +800,5 @@ function createStyles(colors: ThemeColors) {
     fontSize: TypographyV2.body.size,
     fontFamily: TypographyV2.body.fontFamily,
     color: colors.textPrimary },
-  evidenceCard: {
-    padding: Space.md },
  });
 }
