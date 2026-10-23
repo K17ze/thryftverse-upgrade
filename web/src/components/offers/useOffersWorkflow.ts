@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/Toast';
 import {
   isStandingOffer,
+  type OfferBoardRow,
   type OfferRowAction,
 } from '@/components/orders/OfferRow';
 import type { OfferConfirm } from '@/components/offers/OfferConfirmSheet';
@@ -24,8 +25,8 @@ import { formatPrice } from '@/lib/utils/format';
 
 export type OfferTab = 'received' | 'sent';
 
-export const offersQueryKey = (viewerId: string) =>
-  ['offers', 'lifecycle', viewerId] as const;
+export const offersQueryKey = (viewerId: string, listingId: string | null = null) =>
+  ['offers', 'lifecycle', viewerId, listingId ?? 'all'] as const;
 
 export function useOffersWorkflow() {
   const router = useRouter();
@@ -38,12 +39,18 @@ export function useOffersWorkflow() {
   const scopedListingId = searchParams.get('listing');
 
   const offersQuery = useQuery({
-    queryKey: offersQueryKey(viewerId),
+    queryKey: offersQueryKey(viewerId, scopedListingId),
     enabled: DATA_MODE === 'live' && viewerId !== '',
-    queryFn: async ({ signal }): Promise<CommerceOffer[]> => {
-      const rows = await commerceService.fetchOffers(signal);
+    queryFn: async ({ signal }): Promise<OfferBoardRow[]> => {
+      // Per-listing read when the board is scoped — GET
+      // /listings/:id/offers narrows server-side (the seller sees every
+      // offer on their listing, a buyer only their own). The
+      // /users/me/offers read + client filter is the fixture fallback.
+      const rows = scopedListingId
+        ? await commerceService.fetchListingOffers(scopedListingId, undefined, signal)
+        : await commerceService.fetchOffers(signal);
       return rows.map(
-        (o): CommerceOffer => ({
+        (o): OfferBoardRow => ({
           id: o.id,
           listingId: o.listingId,
           buyerId: o.buyerId,
@@ -57,6 +64,10 @@ export function useOffersWorkflow() {
           updatedAt: o.updatedAt ?? o.createdAt,
           expiresAt: o.expiresAt,
           conversationId: o.conversationId ?? null,
+          parentOfferId: o.parentOfferId ?? null,
+          metadata: o.metadata ?? null,
+          reservationStatus: o.reservationStatus ?? null,
+          expiredAt: o.expiredAt ?? null,
           ...(o.orderId ? { orderId: o.orderId } : {}),
         }),
       );
@@ -71,7 +82,7 @@ export function useOffersWorkflow() {
     return () => clearTimeout(t);
   }, []);
 
-  const offers: CommerceOffer[] | null =
+  const offers: OfferBoardRow[] | null =
     DATA_MODE === 'live' ? offersQuery.data ?? null : fixtureOffers;
   const loadError = DATA_MODE === 'live' && offersQuery.isError;
 
@@ -126,7 +137,8 @@ export function useOffersWorkflow() {
   const patch = (id: string, partial: Partial<CommerceOffer>) => {
     const stamp = new Date().toISOString();
     if (DATA_MODE === 'live') {
-      queryClient.setQueryData<CommerceOffer[]>(offersQueryKey(viewerId), (prev) =>
+      queryClient.setQueryData<OfferBoardRow[]>(
+        offersQueryKey(viewerId, scopedListingId), (prev) =>
         prev?.map((o) => (o.id === id ? { ...o, ...partial, updatedAt: stamp } : o)),
       );
       return;

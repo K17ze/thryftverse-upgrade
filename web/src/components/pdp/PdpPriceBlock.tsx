@@ -30,7 +30,7 @@
 import { useState } from 'react';
 import type { Listing } from '@/lib/contracts/domain';
 import { Icon } from '@/components/ui/Icon';
-import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import { listingIdentity } from '@/lib/utils/listingAlt';
 import { CONDITION_META } from './PdpAbout';
 
@@ -47,6 +47,9 @@ export function PdpPriceBlock({
   hasSizeGuide,
   onOpenSizeGuide,
 }: PdpPriceBlockProps) {
+  // Display-currency pref — converts the price hero / struck original /
+  // all-in total post-hydration; source GBP until a real rate exists.
+  const { formatPrice } = useDisplayCurrency();
   const hasPriceDrop =
     typeof listing.originalPrice === 'number' && listing.originalPrice > listing.price;
   const discountPercent = hasPriceDrop

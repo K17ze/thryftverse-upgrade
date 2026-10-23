@@ -18,7 +18,7 @@
  * for the option list, role="radiogroup" with roving tabindex.
  */
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RadioMark } from '@/components/ui/CheckMark';
 import { Sheet } from '@/components/ui/Sheet';
 import { Icon } from '@/components/ui/Icon';
@@ -27,7 +27,7 @@ import {
   type CheckoutDeliveryQuote,
 } from '@/lib/data/fixtures-checkout';
 import { SELLER_COVERED_POSTAGE_LABEL } from './checkoutViewModel';
-import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 
 /** Per-parcel view-model — the page resolves quotes (fixture catalogue or
  *  live /shipping/quote rows) into this shape so the component never
@@ -105,12 +105,39 @@ function onRadioGroupKeyDown(event: React.KeyboardEvent<HTMLElement>) {
 export function DeliveryPicker({
   parcels,
   onSelect,
+  onRefresh,
+  onOpenChange,
 }: {
   parcels: ParcelDeliveryVm[];
   onSelect: (sellerId: string, quote: CheckoutDeliveryQuote) => void;
+  /** Refetches the live quotes — the empty state's retry affordance
+   *  (native onRefreshDelivery). Absent in fixture mode. */
+  onRefresh?: () => void;
+  /** Reports the option sheet opening/closing — the page holds this as
+   *  its isSelectingDelivery lock, the native flow's gate on every pay
+   *  entry point while a delivery selection is in flight. */
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [openFor, setOpenFor] = useState<string | null>(null);
+  // Display-currency pref — quote prices are display amounts the shopper
+  // compares (the billing stays GBP); converts post-hydration.
+  const { formatPrice } = useDisplayCurrency();
+  const [openFor, setOpenForState] = useState<string | null>(null);
+  const setOpenFor = useCallback(
+    (sellerId: string | null) => {
+      setOpenForState(sellerId);
+      onOpenChange?.(sellerId != null);
+    },
+    [onOpenChange],
+  );
   const active = parcels.find((p) => p.sellerId === openFor) ?? null;
+
+  // If the parcel behind the open sheet disappears (bag/group churn),
+  // release the lock — a closed-but-latched sheet would hold pay off.
+  useEffect(() => {
+    if (openFor && !parcels.some((p) => p.sellerId === openFor)) {
+      setOpenFor(null);
+    }
+  }, [openFor, parcels, setOpenFor]);
 
   if (parcels.length === 0) return null;
 
@@ -119,7 +146,13 @@ export function DeliveryPicker({
       <h2 className="text-section-title font-semibold text-text-primary">Delivery</h2>
       <ul className="mt-1 divide-y divide-border-subtle">
         {parcels.map((parcel) => {
-          const switchable = !parcel.sellerCovered && parcel.quotes.length > 1;
+          // The selector opens only when more than one PERSISTED quote
+          // exists (native canChangePostage) — capability-only carriers
+          // carry no quoteId the order route accepts, so they never
+          // count toward a changeable pick.
+          const switchable =
+            !parcel.sellerCovered &&
+            parcel.quotes.filter((q) => q.quoteId.trim().length > 0).length > 1;
           const quote = parcel.selected;
           const parcelName = parcel.sellerName ? `@${parcel.sellerName}` : 'Seller';
           const itemCountLabel =
@@ -218,56 +251,87 @@ export function DeliveryPicker({
       >
         {active ? (
           <div>
-            <div
-              role="radiogroup"
-              aria-label="Delivery options"
-              onKeyDown={onRadioGroupKeyDown}
-              className="divide-y divide-border-subtle px-5"
-            >
-              {active.quotes.map((quote) => {
-                const selected = quote.quoteId === active.selected?.quoteId;
-                const meta = quoteMeta(quote);
-                // Live: the price the parcel is actually billed for this
-                // option — Σ per-item. Absent while unresolved → '—'.
-                const optionCharge = active.optionChargesGbp
-                  ? active.optionChargesGbp[quote.quoteId] != null
-                    ? formatPrice(active.optionChargesGbp[quote.quoteId]!)
-                    : '—'
-                  : formatPrice(quote.priceFromGbp);
-                return (
+            {active.quotes.length === 0 ? (
+              /* Empty state — the sheet can outlive its quote list when a
+                 refresh drains the options (native CheckoutDeliverySelector). */
+              <div className="px-5 py-6">
+                <p role="status" className="text-body text-text-secondary">
+                  {active.quotePending
+                    ? 'Updating delivery…'
+                    : 'No delivery options are available. Refresh to check again.'}
+                </p>
+                {!active.quotePending && onRefresh ? (
                   <button
-                    key={quote.quoteId}
                     type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    aria-label={`${quoteTitle(quote)}, ${optionCharge}, ${meta}${selected ? ', selected' : ''}`}
-                    tabIndex={selected || active.quotes[0]?.quoteId === quote.quoteId ? 0 : -1}
-                    onClick={() => {
-                      onSelect(active.sellerId, quote);
-                      setOpenFor(null);
-                    }}
-                    className="pressable flex w-full items-center gap-3 py-3 text-left"
+                    onClick={onRefresh}
+                    className="pressable mt-2 min-h-11 font-semibold text-brand underline underline-offset-2"
                   >
-                    <RadioMark checked={selected} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-body text-text-primary">
-                        {quoteTitle(quote)}
-                      </span>
-                      <span className="block text-meta text-text-secondary">{meta}</span>
-                    </span>
-                    <span className="tnum shrink-0 text-body font-semibold text-text-primary">
-                      {optionCharge}
-                    </span>
+                    Retry delivery options
                   </button>
-                );
-              })}
-            </div>
-            <p className="flex items-center justify-center gap-1.5 border-t border-border-subtle py-2.5 text-meta text-text-muted">
-              <Icon name="info" size={14} />
-              {active.chargedItemCount && active.chargedItemCount > 1
-                ? `Postage is charged per item — ${active.chargedItemCount} items in this parcel`
-                : 'Delivery price updates the order total'}
-            </p>
+                ) : null}
+              </div>
+            ) : (
+              <div
+                role="radiogroup"
+                aria-label="Delivery options"
+                onKeyDown={onRadioGroupKeyDown}
+                className="divide-y divide-border-subtle px-5"
+              >
+                {active.quotes.map((quote) => {
+                  const selected = quote.quoteId === active.selected?.quoteId;
+                  const meta = quoteMeta(quote);
+                  // Busy while the parcel's quotes re-resolve, or the row
+                  // is a capability-only carrier with no persisted quoteId
+                  // — the order route can't bind it, so it can't be picked.
+                  const disabled =
+                    active.quotePending === true || quote.quoteId.trim().length === 0;
+                  // Live: the price the parcel is actually billed for this
+                  // option — Σ per-item. Absent while unresolved → '—'.
+                  const optionCharge = active.optionChargesGbp
+                    ? active.optionChargesGbp[quote.quoteId] != null
+                      ? formatPrice(active.optionChargesGbp[quote.quoteId]!)
+                      : '—'
+                    : formatPrice(quote.priceFromGbp);
+                  return (
+                    <button
+                      key={quote.quoteId}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={`${quoteTitle(quote)}, ${optionCharge}, ${meta}${selected ? ', selected' : ''}`}
+                      tabIndex={selected || active.quotes[0]?.quoteId === quote.quoteId ? 0 : -1}
+                      disabled={disabled}
+                      onClick={() => {
+                        onSelect(active.sellerId, quote);
+                        setOpenFor(null);
+                      }}
+                      className="pressable flex w-full items-center gap-3 py-3 text-left disabled:opacity-45"
+                    >
+                      <RadioMark checked={selected} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-body text-text-primary">
+                          {quoteTitle(quote)}
+                        </span>
+                        <span className="block text-meta text-text-secondary">{meta}</span>
+                      </span>
+                      <span className="tnum shrink-0 text-body font-semibold text-text-primary">
+                        {optionCharge}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {active.quotes.length > 0 ? (
+              <p className="flex items-center justify-center gap-1.5 border-t border-border-subtle py-2.5 text-meta text-text-muted">
+                <Icon name="info" size={14} />
+                {active.quotePending
+                  ? 'Updating delivery…'
+                  : active.chargedItemCount && active.chargedItemCount > 1
+                    ? `Postage is charged per item — ${active.chargedItemCount} items in this parcel`
+                    : 'Delivery price updates the order total'}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </Sheet>

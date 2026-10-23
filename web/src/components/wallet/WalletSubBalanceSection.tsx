@@ -13,7 +13,7 @@
 
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
-import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import { formatIze } from './convertViewModel';
 import type { WalletPendingBalanceItem } from '@/lib/api/services/commerce';
 
@@ -55,6 +55,10 @@ export function WalletSubBalanceSection({
   currency,
   balanceHidden = false,
 }: WalletSubBalanceSectionProps) {
+  // Display-currency pref — the fiat hold rows convert post-hydration;
+  // the wallet's own currency renders until a real rate exists. 1ZE legs
+  // stay in units (a token position, not a fiat price).
+  const { formatPrice } = useDisplayCurrency();
   const mask = (val: string) => (balanceHidden ? '••••••' : val);
   const gbp = (v: number) => mask(formatPrice(v, currency));
   const ize = (v: number) => mask(`${formatIze(v)} 1ZE`);

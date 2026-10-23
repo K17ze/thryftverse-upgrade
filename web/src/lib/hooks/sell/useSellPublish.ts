@@ -6,6 +6,7 @@
  */
 
 import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Listing, ListingCondition, User } from '@/lib/contracts/domain';
 import type { SignupAction } from '@/components/auth/SignupWall';
@@ -15,8 +16,10 @@ import * as listingsService from '@/lib/api/services/listings';
 import { invalidateListingSurfaces } from '@/lib/queryFamilies';
 import { recordListing, updateListing } from '@/lib/data/fixtures-commerce';
 import {
+  composeDescriptionWithTags,
   DESCRIPTION_MIN,
   isSizeRequiredCategory,
+  parseMinOfferPct,
   parsePriceInput,
   type SellDraft,
   type SellErrors,
@@ -34,6 +37,7 @@ export const ERROR_FIELD_IDS: Record<string, string> = {
   description: 'sell-field-description',
   price: 'sell-field-price',
   originalPrice: 'sell-field-original-price',
+  minOfferPct: 'sell-field-min-offer',
 };
 
 interface UseSellPublishOptions {
@@ -45,6 +49,20 @@ interface UseSellPublishOptions {
   ensureMediaUpload: (url: string) => Promise<ResolvedMedia>;
   committedRef: React.MutableRefObject<Set<string>>;
   clearPersistedDraft: () => void;
+  /**
+   * Server-draft recovery linkage — the listings row created as
+   * `status: 'draft'` on the first publish attempt (native recovery
+   * context parity). On retry/resume the row is PATCHed to 'active'
+   * rather than recreated; persistence writes it onto the stored draft.
+   */
+  serverListingIdRef?: React.MutableRefObject<string | null>;
+  /**
+   * Persists the draft immediately (the persistence hook's flushDraft).
+   * Called when a publish fails after the draft row exists server-side,
+   * so the linkage lands on the localStorage snapshot without waiting
+   * for the debounced autosave.
+   */
+  persistDraftNow?: () => void;
   errors: SellErrors;
   setErrors: React.Dispatch<React.SetStateAction<SellErrors>>;
 }
@@ -58,9 +76,12 @@ export function useSellPublish({
   ensureMediaUpload,
   committedRef,
   clearPersistedDraft,
+  serverListingIdRef,
+  persistDraftNow,
   setErrors,
 }: UseSellPublishOptions) {
   const qc = useQueryClient();
+  const router = useRouter();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
@@ -108,6 +129,13 @@ export function useSellPublish({
         e.originalPrice =
           'Original price should be higher than your price — it shows as the "was" price';
       }
+    }
+
+    // Offer floor — the backend contract is an integer 0–100; the input
+    // strips non-digits but 3 chars still allow >100, so it gates here
+    // (native parseMinOfferPct, same error copy).
+    if (!parseMinOfferPct(draft.minOfferPct).ok) {
+      e.minOfferPct = 'Enter a whole number between 0 and 100.';
     }
     return e;
   };
@@ -159,9 +187,20 @@ export function useSellPublish({
           }
 
           const originalPrice = parsePriceInput(draft.originalPrice);
+          // Offer floor — validated as an integer 0–100 upstream; '' is
+          // null on the wire (no floor), same as native's buildServerPatch.
+          const floorPct = parseMinOfferPct(draft.minOfferPct);
           const fields = {
             title: draft.title.trim(),
-            description: draft.description.trim(),
+            // The listings wire has no tags column — discovery tags and
+            // seller-asserted sustainability claims persist as hashtags in
+            // the description body (native composeDescriptionWithTags;
+            // the AI-listing screen folds sustainabilityTags the same
+            // way). Without this both fields were silently dropped.
+            description: composeDescriptionWithTags(draft.description.trim(), [
+              ...draft.tags,
+              ...draft.sustainabilityTags,
+            ]),
             priceGbp: parsePriceInput(draft.price) ?? 0,
             originalPriceGbp: originalPrice != null && originalPrice > 0 ? originalPrice : undefined,
             category: draft.category,
@@ -170,6 +209,8 @@ export function useSellPublish({
             condition,
             shippingMethod: draft.shippingMethod || undefined,
             shippingPayer: draft.shippingPayer || undefined,
+            minOfferPct: floorPct.ok ? floorPct.value : null,
+            acceptsOffers: draft.acceptsOffers,
           };
 
           const attachMedia = async (listingId: string) => {
@@ -215,27 +256,60 @@ export function useSellPublish({
           } else {
             const sellerId = user?.id;
             if (!sellerId) throw new Error('Sign in to publish this listing.');
-            const cover = resolved.find((m) => m.kind === 'image');
-            if (!cover?.publicUrl || !cover.finalizationId) {
-              throw new Error(
-                'Add a photo for the cover — a video can’t be the listing cover.',
-              );
+
+            // Draft-first create: the row lands as `status: 'draft'` (the
+            // backend's documented draft path — creates bypass activation
+            // completeness), media attaches while it's still private, and
+            // the activation PATCH flips it 'active' so the publish gate
+            // (risk hold, validation) is the single source of truth — the
+            // same shape the native pipeline runs for a resumed draft. A
+            // publish interrupted after the create leaves a resumable
+            // server draft; the linkage rides the localStorage record via
+            // serverListingIdRef so a retry PATCHes the same row instead
+            // of minting a twin.
+            let listingId = serverListingIdRef?.current ?? null;
+            const resumedServerDraft = listingId != null;
+            if (!listingId) {
+              const cover = resolved.find((m) => m.kind === 'image');
+              if (!cover?.publicUrl || !cover.finalizationId) {
+                throw new Error(
+                  'Add a photo for the cover — a video can’t be the listing cover.',
+                );
+              }
+              publishIdRef.current ??= crypto.randomUUID();
+              const created = await listingsService.createListing({
+                id: publishIdRef.current,
+                sellerId,
+                ...fields,
+                subcategory: draft.subcategory || undefined,
+                imageUrl: cover.publicUrl,
+                coverFinalizationId: cover.finalizationId,
+                status: 'draft',
+              });
+              listingId = created.listingId;
+              if (serverListingIdRef) serverListingIdRef.current = listingId;
             }
-            publishIdRef.current ??= crypto.randomUUID();
-            const { listingId, status } = await listingsService.createListing({
-              id: publishIdRef.current,
-              sellerId,
+
+            // Attachment ids are positional upserts — a retry re-drives
+            // the same rows rather than duplicating media.
+            await attachMedia(listingId);
+
+            const resumedCover = resumedServerDraft
+              ? resolved.find((m) => m.kind === 'image' && m.finalizationId)
+              : undefined;
+            const activation = await listingsService.patchListing(listingId, {
               ...fields,
-              subcategory: draft.subcategory || undefined,
-              imageUrl: cover.publicUrl,
-              coverFinalizationId: cover.finalizationId,
+              ...(resumedCover
+                ? {
+                    imageUrl: resumedCover.publicUrl,
+                    coverFinalizationId: resumedCover.finalizationId,
+                  }
+                : {}),
               status: 'active',
             });
-            publishedId = listingId;
-            publishedStatus = status;
-            if (status !== 'risk_pending') {
-              await attachMedia(listingId);
-            }
+            publishedId = activation.listingId;
+            publishedStatus = activation.status;
+            publishedUpdatedAt = activation.updatedAt;
           }
 
           draft.photos.forEach((url) => committedRef.current.add(url));
@@ -254,6 +328,8 @@ export function useSellPublish({
                 category: fields.category,
                 status: (publishedStatus as Listing['status']) ?? editing.status,
                 updatedAt: publishedUpdatedAt ?? editing.updatedAt,
+                openToOffers: fields.acceptsOffers,
+                minOfferPct: fields.minOfferPct,
               }
             : {
                 id: publishedId,
@@ -283,6 +359,8 @@ export function useSellPublish({
                 status: (publishedStatus as Listing['status']) ?? 'active',
                 shippingMethod: fields.shippingMethod ?? null,
                 shippingPayer: fields.shippingPayer ?? null,
+                openToOffers: fields.acceptsOffers,
+                minOfferPct: fields.minOfferPct,
               };
 
           if (draft.sustainabilityTags.length) {
@@ -292,7 +370,21 @@ export function useSellPublish({
           }
 
           publishIdRef.current = null;
+          if (serverListingIdRef) serverListingIdRef.current = null;
           invalidatePublishedReads();
+
+          // Auction / Co-Own — the dedicated create flows own the format
+          // setup, so publish hands off once the item is listed (native:
+          // publish → navigate to CreateAuction / CreateCoOwn).
+          if (!editing && draft.listingMode !== 'sell_now') {
+            router.push(
+              draft.listingMode === 'auction'
+                ? '/auctions/create'
+                : '/co-own/create',
+            );
+            return;
+          }
+
           setPublishedListing(published);
           setPreviewOpen(false);
           window.scrollTo({ top: 0 });
@@ -301,10 +393,18 @@ export function useSellPublish({
             error,
             'Could not publish — try again.',
           );
+          // A draft-first row already exists server-side — persist the
+          // linkage onto the localStorage draft now so this session's
+          // retry and the next session's resume both publish over the
+          // same row instead of minting a twin.
+          const hasServerDraft = Boolean(serverListingIdRef?.current);
+          if (hasServerDraft) persistDraftNow?.();
           setPublishError(
-            parsed.isNetworkError
-              ? 'Could not publish — check your connection and try again.'
-              : parsed.message,
+            hasServerDraft
+              ? `${parsed.isNetworkError ? 'Could not publish — check your connection.' : parsed.message} Your listing is saved as a draft — resume it to finish publishing.`
+              : parsed.isNetworkError
+                ? 'Could not publish — check your connection and try again.'
+                : parsed.message,
           );
         } finally {
           setPublishing(false);
@@ -338,10 +438,21 @@ export function useSellPublish({
       listing.shippingMethod = draft.shippingMethod || null;
       listing.shippingPayer = draft.shippingPayer || null;
       listing.originalPrice = parsePriceInput(draft.originalPrice) ?? undefined;
+      listing.openToOffers = draft.acceptsOffers;
+      listing.minOfferPct = draft.minOfferPct.trim() === '' ? null : Number(draft.minOfferPct);
       (listing as Listing & { sustainabilityTags?: string[] }).sustainabilityTags =
         draft.sustainabilityTags.length ? [...draft.sustainabilityTags] : undefined;
       clearPersistedDraft();
       invalidatePublishedReads();
+      // Same publish-then-hand-off as live mode — the dedicated create
+      // flow owns the format setup after the item exists.
+      if (!editing && draft.listingMode !== 'sell_now') {
+        setPublishing(false);
+        router.push(
+          draft.listingMode === 'auction' ? '/auctions/create' : '/co-own/create',
+        );
+        return;
+      }
       setPublishedListing(listing);
       setPreviewOpen(false);
       setPublishing(false);
@@ -351,6 +462,7 @@ export function useSellPublish({
 
   const resetPublishState = () => {
     publishIdRef.current = null;
+    if (serverListingIdRef) serverListingIdRef.current = null;
     setPublishedListing(null);
     setPublishError(null);
   };

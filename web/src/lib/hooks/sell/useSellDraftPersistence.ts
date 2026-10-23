@@ -20,12 +20,24 @@
  *
  * Storage shape (versioned):
  *   { version: 1, savedAt: ISO, editId: string | null,
- *     draftId: string | null, ...draft fields }
+ *     draftId: string | null, serverListingId: string | null,
+ *     ...draft fields }
+ *
+ * `serverListingId` is the publish recovery linkage: the publish pipeline
+ * creates the listings row as status 'draft' first, so a failed/interrupted
+ * attempt leaves a resumable server draft. The next session's resume
+ * restores the id and publishes over the same row (PATCH → 'active') —
+ * no duplicate listings, no lost work.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Listing, ListingCondition, User } from '@/lib/contracts/domain';
-import { EMPTY_DRAFT, parsePriceInput, type SellDraft } from '@/components/sell/constants';
+import {
+  EMPTY_DRAFT,
+  isListingMode,
+  parsePriceInput,
+  type SellDraft,
+} from '@/components/sell/constants';
 import {
   canonicalCategoryId,
   canonicalCondition,
@@ -49,6 +61,16 @@ export interface PersistedSellDraft {
    * written before drafts unified across surfaces.
    */
   draftId?: string | null;
+  /**
+   * Server-side draft linkage — the listings row the publish attempt
+   * created as `status: 'draft'` before activation. Persisted so a later
+   * session's resume publishes over the same row (native recovery-context
+   * parity) instead of minting a twin. Null when no server row exists yet
+   * and always null on edit-mode records (editId is already the linkage).
+   */
+  serverListingId?: string | null;
+  /** Sale format chosen in the composer (Sell now / Auction / Co-Own). */
+  listingMode?: string;
   photos: string[];
   title: string;
   brand: string;
@@ -64,6 +86,9 @@ export interface PersistedSellDraft {
   /** Seller-asserted sustainability attributes (native SustainabilityTags
    *  parity) — claims, not platform-verified facts. */
   sustainabilityTags?: string[];
+  /** Seller offer opt-out + floor (native acceptsOffers/minOfferPct). */
+  acceptsOffers?: boolean;
+  minOfferPct?: string;
   shippingMethod: string;
   shippingPayer: string;
 }
@@ -72,12 +97,17 @@ export function toPersistedDraft(
   draft: SellDraft,
   editId: string | null,
   draftId: string | null,
+  serverListingId?: string | null,
 ): PersistedSellDraft {
   return {
     version: 1,
     savedAt: new Date().toISOString(),
     editId,
     draftId,
+    // Edit-mode records link through editId — the server-draft id only
+    // exists on the create path.
+    serverListingId: editId ? null : (serverListingId ?? null),
+    listingMode: draft.listingMode,
     // blob: refs are kept — they still resolve within the session that
     // created them, so navigating away and back keeps previews. Refs dead
     // after a reload are filtered on resume via livePhotosOnly().
@@ -93,6 +123,8 @@ export function toPersistedDraft(
     price: draft.price,
     originalPrice: draft.originalPrice,
     sustainabilityTags: [...draft.sustainabilityTags],
+    acceptsOffers: draft.acceptsOffers,
+    minOfferPct: draft.minOfferPct,
     shippingMethod: draft.shippingMethod,
     shippingPayer: draft.shippingPayer,
   };
@@ -106,6 +138,9 @@ export function draftFromPersisted(record: PersistedSellDraft): SellDraft {
   const category = canonicalCategoryId(record.category);
   return {
     ...EMPTY_DRAFT,
+    // Unknown/absent formats restore as the default — sell_now is the
+    // only mode this composer finishes itself.
+    listingMode: isListingMode(record.listingMode) ? record.listingMode : 'sell_now',
     photos: record.photos ?? [],
     title: record.title ?? '',
     brand: record.brand ?? '',
@@ -118,6 +153,10 @@ export function draftFromPersisted(record: PersistedSellDraft): SellDraft {
     price: record.price ?? '',
     originalPrice: record.originalPrice ?? '',
     sustainabilityTags: record.sustainabilityTags ?? [],
+    // Pre-offer-controls records carry no flag — the platform default is
+    // accepting offers, never a synthesized "off".
+    acceptsOffers: record.acceptsOffers ?? true,
+    minOfferPct: record.minOfferPct ?? '',
     shippingMethod: (record.shippingMethod || '') as SellDraft['shippingMethod'],
     shippingPayer: (record.shippingPayer || '') as SellDraft['shippingPayer'],
   };
@@ -139,7 +178,13 @@ export function hasDraftContent(record: PersistedSellDraft | null): record is Pe
       record.tags.length ||
       record.price.trim() ||
       (record.originalPrice ?? '').trim() ||
-      (record.sustainabilityTags?.length ?? 0),
+      (record.sustainabilityTags?.length ?? 0) ||
+      (record.minOfferPct ?? '').trim() ||
+      record.acceptsOffers === false ||
+      (record.listingMode != null && record.listingMode !== 'sell_now') ||
+      // An interrupted publish leaves a real server draft — resumable
+      // content even if the seller's local fields were thin.
+      record.serverListingId,
   );
 }
 
@@ -230,6 +275,10 @@ export function draftRecordToListing(record: PersistedSellDraft, seller: User): 
     description: record.description.trim(),
     createdAt: record.savedAt,
     status: 'draft',
+    openToOffers: record.acceptsOffers ?? true,
+    minOfferPct: record.minOfferPct?.trim()
+      ? Number(record.minOfferPct.trim())
+      : null,
     shippingMethod: record.shippingMethod || null,
     shippingPayer: record.shippingPayer || null,
     // Seller-asserted claims ride outside the shared contract — the same
@@ -259,6 +308,13 @@ interface UseSellDraftPersistenceOptions {
    * the import store in sync with the localStorage snapshot.
    */
   onWriteRecord?: (record: PersistedSellDraft | null, draftId: string | null) => void;
+  /**
+   * Server-draft linkage owned by the publish path — the listings row id
+   * created as `status: 'draft'`. Written into every record so a later
+   * session's resume restores the linkage; restored/cleared here so the
+   * publisher never mints a twin row.
+   */
+  serverListingIdRef?: React.MutableRefObject<string | null>;
 }
 
 export function useSellDraftPersistence({
@@ -267,6 +323,7 @@ export function useSellDraftPersistence({
   draftId,
   dirty,
   onWriteRecord,
+  serverListingIdRef,
 }: UseSellDraftPersistenceOptions) {
   const [pendingDraft, setPendingDraft] = useState<PersistedSellDraft | null>(null);
   const [draftSavedVisible, setDraftSavedVisible] = useState(false);
@@ -310,7 +367,12 @@ export function useSellDraftPersistence({
   }, []);
 
   const writeNow = useCallback(() => {
-    const record = toPersistedDraft(draftRef.current, editIdRef.current, currentDraftId());
+    const record = toPersistedDraft(
+      draftRef.current,
+      editIdRef.current,
+      currentDraftId(),
+      serverListingIdRef?.current ?? null,
+    );
     const recordDraftId = record.draftId ?? null;
     if (hasDraftContent(record)) {
       writeSellDraft(record);
@@ -319,7 +381,7 @@ export function useSellDraftPersistence({
       clearSellDraft();
       onWriteRef.current?.(null, recordDraftId);
     }
-  }, [currentDraftId]);
+  }, [currentDraftId, serverListingIdRef]);
 
   /* -- debounced auto-save on draft change -- */
   useEffect(() => {
@@ -330,8 +392,15 @@ export function useSellDraftPersistence({
       initialMountRef.current = false;
       return;
     }
+    // Only seller-authored state persists. Param seeds (?from / ?similar)
+    // and async hydration land with dirty=false — writing them would mint
+    // a shelf draft (and a banner on the next visit) for a page view the
+    // seller never edited. Non-dirty changes also keep their hands off a
+    // pending snapshot: the banner's resume/discard decides it, not a
+    // seed. Explicit paths bypass this gate — flushDraft ("Save draft &
+    // exit") and the unmount flush both check dirty themselves.
+    if (!dirty) return;
     if (pendingDraft) {
-      if (!dirty) return;
       // The user started typing over the banner — the live draft wins.
       setPendingDraft(null);
     }
@@ -355,22 +424,30 @@ export function useSellDraftPersistence({
     [writeNow],
   );
 
-  /** Applies nothing itself — returns the stored draft for the owner to set. */
+  /**
+   * Applies nothing itself — returns the stored draft for the owner to
+   * set. Restores the server-draft linkage into serverListingIdRef so a
+   * resumed publish reuses the same listings row (recovery parity).
+   */
   const resumeDraft = useCallback((): SellDraft | null => {
     const record = pendingRef.current;
     if (!record) return null;
+    if (serverListingIdRef) {
+      serverListingIdRef.current = record.serverListingId ?? null;
+    }
     setPendingDraft(null);
     return draftFromPersisted(record);
-  }, []);
+  }, [serverListingIdRef]);
 
   const discardDraft = useCallback(() => {
     // The offered record's shelf id wins — discarding deletes that draft.
     const id =
       pendingRef.current?.draftId ?? draftIdRef.current ?? generatedDraftIdRef.current;
     setPendingDraft(null);
+    if (serverListingIdRef) serverListingIdRef.current = null;
     clearSellDraft();
     onWriteRef.current?.(null, id ?? null);
-  }, []);
+  }, [serverListingIdRef]);
 
   /** "Save draft & exit" — bypass the debounce and persist immediately. */
   const flushDraft = useCallback(() => {
@@ -378,14 +455,15 @@ export function useSellDraftPersistence({
     writeNow();
   }, [writeNow]);
 
-  /** Publish / abandon — the draft's job is done. */
+  /** Publish / abandon — the draft's job is done, linkage included. */
   const clearPersistedDraft = useCallback(() => {
     clearedRef.current = true;
     const id = draftIdRef.current ?? generatedDraftIdRef.current;
     setPendingDraft(null);
+    if (serverListingIdRef) serverListingIdRef.current = null;
     clearSellDraft();
     onWriteRef.current?.(null, id ?? null);
-  }, []);
+  }, [serverListingIdRef]);
 
   return {
     pendingDraft,

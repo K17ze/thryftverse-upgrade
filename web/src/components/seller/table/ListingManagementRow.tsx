@@ -284,6 +284,20 @@ export function ListingActionsCell({
         </button>
       ) : null}
 
+      {/* Sell similar — the native inventory overflow's one creation
+          verb (eBay seller_hub grammar): seeds a fresh draft from this
+          listing at /sell?similar=<id>. Drafts keep the composer's
+          Resume path; held rows are view-only, no owner verbs. */}
+      {row.status === 'active' || row.status === 'paused' || row.status === 'sold' ? (
+        <Link
+          href={`/sell?similar=${listing.id}`}
+          className="pressable inline-flex h-9 items-center rounded-md px-2 text-caption font-medium text-text-primary hover:bg-surface-alt"
+          aria-label={`Sell similar — a new listing like ${listing.title}`}
+        >
+          Sell similar
+        </Link>
+      ) : null}
+
       {draft ? (
         <>
           <Link

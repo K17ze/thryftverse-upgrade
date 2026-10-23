@@ -60,6 +60,12 @@ export function PdpActions({
   // Sold/unavailable CTAs deep-link the item's real category — never a
   // generic /explore dead end when the taxonomy knows where this lives.
   const similarHref = useSimilarBrowseHref(listing);
+  // Seller offer opt-out (migration 378): `false` is a declared state —
+  // the CTA disappears and a quiet line names the missing affordance so a
+  // buyer who saw offers elsewhere doesn't hunt for one that can't exist.
+  // undefined/null means the wire didn't project it — pre-migration rows
+  // default to offers allowed (platform behaviour before the flag).
+  const offersOpen = listing.openToOffers !== false;
   // The image-side recovery, empty when the listing carries no image.
   const cover = getListingCoverUri(listing.images);
   const visualSearchHref = cover
@@ -76,6 +82,17 @@ export function PdpActions({
           Manage listing
         </Button>
         <OfferToLikers listing={listing} />
+        {/* Sell similar — the owner lane's quiet wayfinding verb (same
+            grammar as "Search by photo" on the sold lane): seeds a new
+            draft from this listing, full field map because it's their
+            own. The verb that matters most when this one has sold. */}
+        <Link
+          href={`/sell?similar=${listing.id}`}
+          className="pressable -ml-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-md px-2 text-caption font-semibold text-text-secondary hover:text-text-primary"
+        >
+          <Icon name="repeat" size={16} />
+          Sell similar
+        </Link>
       </div>
     );
   }
@@ -211,7 +228,7 @@ export function PdpActions({
           Buy now
         </Button>
 
-        {!activeOffer ? (
+        {!activeOffer && offersOpen ? (
           <Button
             variant="outline"
             size="lg"
@@ -223,6 +240,14 @@ export function PdpActions({
           </Button>
         ) : null}
       </div>
+
+      {/* Offers opted out — name the absent affordance once, quietly; the
+          message channel below remains the negotiation path. */}
+      {!activeOffer && !offersOpen ? (
+        <p className="text-caption text-text-secondary">
+          This seller isn&apos;t accepting offers on this item — buy it at the listed price or message them.
+        </p>
+      ) : null}
 
       {/* Quiet commerce row — bag + message, both below the pair. */}
       <div className="flex items-center justify-center">

@@ -26,6 +26,8 @@ import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StateGate } from '@/components/flagship/StateGate';
+import { PosterVideoFrame } from '@/components/poster/viewer/PosterVideoFrame';
+import { isVideoUri } from '@/lib/utils/media';
 
 const FRAME_MS = 5000;
 const HOLD_MS = 180;
@@ -71,6 +73,10 @@ export default function PosterHighlightPage({
   const [frame, setFrame] = useState(0);
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [mediaError, setMediaError] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const holdTimer = useRef<number | null>(null);
   const heldRef = useRef(false);
   const suppressClick = useRef(false);
@@ -78,6 +84,17 @@ export default function PosterHighlightPage({
   const frames = useMemo(() => highlight?.frames ?? [], [highlight]);
   const frameCount = frames.length;
   const isLast = frame >= frameCount - 1;
+  const activeFrame = frames[Math.min(frame, Math.max(0, frameCount - 1))];
+  const videoSrc = activeFrame?.playbackUrl ?? activeFrame?.mediaUrl ?? '';
+  const isVideo =
+    !!activeFrame &&
+    (activeFrame.mediaType === 'video' || (!!videoSrc && isVideoUri(videoSrc)));
+
+  // A new frame restarts both meters.
+  useEffect(() => {
+    setVideoProgress(0);
+    setMediaError(false);
+  }, [frame]);
 
   const next = useCallback(() => {
     setProgress(0);
@@ -89,9 +106,10 @@ export default function PosterHighlightPage({
     setFrame((f) => Math.max(f - 1, 0));
   }, []);
 
-  // Auto-advance — halts on the final frame, pauses while held.
+  // Auto-advance — image frames run the wall clock; video frames advance
+  // on media end via PosterVideoFrame, never a fake duration.
   useEffect(() => {
-    if (frameCount <= 1 || isLast || paused) return;
+    if (isVideo || frameCount <= 1 || isLast || paused) return;
     const started = Date.now() - progress * FRAME_MS;
     const interval = setInterval(() => {
       const p = (Date.now() - started) / FRAME_MS;
@@ -104,7 +122,7 @@ export default function PosterHighlightPage({
     }, 50);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frame, frameCount, isLast, paused, next]);
+  }, [frame, frameCount, isLast, isVideo, paused, next]);
 
   // Keyboard parity — arrows step frames, Escape closes.
   useEffect(() => {
@@ -194,7 +212,7 @@ export default function PosterHighlightPage({
     notFound();
   }
 
-  const active = frames[Math.min(frame, frameCount - 1)];
+  const active = activeFrame ?? frames[0];
   const isSingle = frameCount <= 1;
 
   return (
@@ -222,16 +240,47 @@ export default function PosterHighlightPage({
         />
       ) : null}
       <div className="relative h-full w-full max-w-compact lg:max-w-160">
-        <AppImage
-          key={active.frameId}
-          src={active.mediaUrl}
-          alt={active.caption ?? highlight.title}
-          fill
-          priority
-          className="h-full w-full"
-          imgClassName="object-cover"
-          sizes="(max-width: 560px) 100vw, 560px"
-        />
+        {/* Stage — video frames play real <video> (muted autoplay,
+            scrubber + end-driven advance); stills render as before. */}
+        {isVideo ? (
+          <PosterVideoFrame
+            key={active.frameId}
+            src={videoSrc}
+            poster={active.mediaUrl !== videoSrc ? active.mediaUrl : null}
+            muted={muted}
+            paused={paused}
+            onProgress={setVideoProgress}
+            onEnded={next}
+            onError={() => setMediaError(true)}
+            videoRef={videoRef}
+          />
+        ) : (
+          <AppImage
+            key={active.frameId}
+            src={active.mediaUrl}
+            alt={active.caption ?? highlight.title}
+            fill
+            priority
+            className="h-full w-full"
+            imgClassName="object-cover"
+            sizes="(max-width: 560px) 100vw, 560px"
+          />
+        )}
+
+        {mediaError ? (
+          <div className="absolute inset-0 z-elevated flex flex-col items-center justify-center gap-3 bg-scrim-ink">
+            <p className="text-body text-scrim-text-secondary">
+              Couldn&apos;t play this frame
+            </p>
+            <button
+              type="button"
+              onClick={() => setMediaError(false)}
+              className="pressable rounded-md bg-overlay px-4 py-2.5 text-body font-semibold text-scrim-text-primary"
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
 
         {/* Tap zones — prev/third, next/two-thirds; hold pauses */}
         {!isSingle ? (
@@ -275,9 +324,22 @@ export default function PosterHighlightPage({
               onMedia
               onClick={() => router.back()}
             />
-            <h1 className="clamp-1 flex-1 pr-11 text-center text-body font-semibold text-scrim-text-primary">
+            {/* pr-11 balances the lone close button; with the mute control
+                on video frames both sides carry a 44px target already. */}
+            <h1
+              className={`clamp-1 flex-1 text-center text-body font-semibold text-scrim-text-primary ${isVideo ? '' : 'pr-11'}`}
+            >
               {highlight.title}
             </h1>
+            {isVideo ? (
+              <IconButton
+                name={muted ? 'volumeMute' : 'volumeHigh'}
+                aria-label={muted ? 'Unmute' : 'Mute'}
+                aria-pressed={!muted}
+                onMedia
+                onClick={() => setMuted((m) => !m)}
+              />
+            ) : null}
           </div>
 
           {!isSingle ? (
@@ -301,9 +363,11 @@ export default function PosterHighlightPage({
                         i < frame
                           ? '100%'
                           : i === frame
-                            ? isLast
-                              ? '100%'
-                              : `${Math.min(progress * 100, 100)}%`
+                            ? isVideo
+                              ? `${Math.min(videoProgress * 100, 100)}%`
+                              : isLast
+                                ? '100%'
+                                : `${Math.min(progress * 100, 100)}%`
                             : '0%',
                     }}
                   />
@@ -315,6 +379,27 @@ export default function PosterHighlightPage({
 
         {/* Caption + frame counter — bottom scrim */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-media-overlay-scrim to-transparent px-4 pb-5 pt-14">
+          {/* Video scrubber — a real range over the media timeline;
+              hidden when the clip can't report a positive duration. */}
+          {isVideo && !mediaError ? (
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.001}
+              value={videoProgress}
+              aria-label="Seek"
+              className="pointer-events-auto mb-2 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-scrim-text-primary/30 accent-scrim-text-primary"
+              onChange={(e) => {
+                const el = videoRef.current;
+                const frac = Number(e.target.value);
+                if (el && Number.isFinite(el.duration) && el.duration > 0) {
+                  el.currentTime = frac * el.duration;
+                }
+                setVideoProgress(frac);
+              }}
+            />
+          ) : null}
           {active.caption ? (
             <p className="clamp-2 text-body font-medium text-scrim-text-primary">
               {active.caption}

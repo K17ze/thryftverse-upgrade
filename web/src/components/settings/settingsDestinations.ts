@@ -12,7 +12,7 @@
 import type { AppIconName } from '@/components/ui/Icon';
 
 /** Sheets the settings index can open in place of a route. */
-export type SettingsSheetId = 'language' | 'verification' | 'report' | 'age' | 'accent' | 'density';
+export type SettingsSheetId = 'language' | 'verification' | 'report' | 'age' | 'accent' | 'density' | 'currency';
 
 const SHEET_IDS: readonly SettingsSheetId[] = [
   'language',
@@ -21,6 +21,7 @@ const SHEET_IDS: readonly SettingsSheetId[] = [
   'age',
   'accent',
   'density',
+  'currency',
 ];
 
 /** Validates an untrusted value (e.g. the ?sheet= deep-link param the
@@ -81,6 +82,7 @@ export const SETTINGS_DESTINATIONS: SettingsDestination[] = [
   { id: 'theme', label: 'Dark theme', section: 'Experience', icon: 'moon', keywords: 'appearance light mode display', target: { kind: 'theme' } },
   { id: 'accent', label: 'Accent colour', section: 'Experience', icon: 'palette', keywords: 'color appearance highlight brand sage clay slate plum', target: { kind: 'sheet', sheet: 'accent' } },
   { id: 'density', label: 'Density', section: 'Experience', icon: 'layers', keywords: 'compact regular editorial layout spacing room', target: { kind: 'sheet', sheet: 'density' } },
+  { id: 'currency', label: 'Local currency', section: 'Experience', icon: 'globe', keywords: 'currency gbp usd eur exchange money display price conversion', target: { kind: 'sheet', sheet: 'currency' } },
   { id: 'personalisation', label: 'Personalisation', section: 'Experience', icon: 'options', keywords: 'content preferences audience gender size brand members discovery feed', target: { kind: 'route', href: '/settings/personalisation' } },
   { id: 'recommendations', label: 'Recommendations', section: 'Experience', icon: 'sparkles', keywords: 'assisted ai suggestions listing photo enhancement title price autocomplete chat agents negotiation confidence', target: { kind: 'route', href: '/settings/recommendations' } },
   { id: 'language', label: 'Language', section: 'Experience', icon: 'language', keywords: 'locale region english', target: { kind: 'sheet', sheet: 'language' } },

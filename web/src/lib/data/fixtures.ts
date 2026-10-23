@@ -197,6 +197,14 @@ export const LISTINGS: Listing[] = [
       'Beautiful YSL wool sweater in great condition. Barely worn, no signs of wear. Ribbed cuffs and hem, classic fit. From a smoke-free home.',
     createdAt: '2026-09-18T10:00:00Z',
     shippingMethod: 'Royal Mail Tracked 48',
+    sellerPolicies: {
+      shipping:
+        'Dispatched within 2 working days, Royal Mail Tracked 48. Happy to combine postage on bundles — message me first.',
+      returns:
+        '14-day returns if the item isn’t as described. Buyer pays return postage; refund issued on arrival.',
+      additional:
+        'Every piece is checked under daylight before listing and stored folded — no hangers on knitwear.',
+    },
     sustainabilityGrade: 'A',
   },
   {
@@ -288,6 +296,12 @@ export const LISTINGS: Listing[] = [
     description: '90s 501s, perfect wash and fade. Button fly, no repairs needed.',
     createdAt: '2026-09-12T16:00:00Z',
     shippingPayer: 'seller',
+    sellerPolicies: {
+      shipping: null,
+      returns:
+        'No returns on vintage denim — measurements are in the photos, please check them against a pair you own.',
+      additional: null,
+    },
     sustainabilityGrade: 'A',
   },
   {

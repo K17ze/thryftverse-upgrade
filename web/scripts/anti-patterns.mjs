@@ -232,6 +232,11 @@ const RAW_HEX_ALLOWLIST = new Map([
   ['theme/tokens.ts', 'token definitions — the hex -> CSS-var source of truth'],
   ['lib/accent/accent.ts', 'accent palette definitions — token-tier data, not component styling'],
   ['lib/data/fixtures-content.ts', 'fixture theme data (poster/board covers) — seed content, not UI styling'],
+  ['lib/data/fixtures-posters.ts', 'fixture authored CreatorDocument data — document palette, not UI styling'],
+  // authored document tier — CreatorDocument contract defaults + palette
+  // constants render user-authored content verbatim; theming does not apply
+  ['lib/creator/document.ts', 'CreatorDocument contract — authored default/palette constants, not theme styling'],
+  ['components/poster/composition/PosterCompositionCanvas.tsx', 'renders authored document colors verbatim — content, not chrome'],
   // print media — @media print ink colours, CSS vars intentionally avoided
   ['components/orders/OrderReceipt.tsx', '@media print stylesheet — literal ink colours'],
   ['app/seller-hub/fulfilment/label/page.tsx', '@media print stylesheet — fulfilment label ink colours'],
@@ -674,6 +679,9 @@ check('gradient-on-chrome', 'gradient on a non-media container — scrims are th
   const SEGMENT = /'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`/g;
   for (const f of files) {
     if (/skeleton/i.test(rel(f))) continue; // shimmer sheens are their own grammar
+    // The composition canvas renders document-authored gradient backgrounds —
+    // user content (bg.type === 'gradient'), not chrome decoration.
+    if (rel(f) === 'components/poster/composition/PosterCompositionCanvas.tsx') continue;
     const s = stripComments(readFileSync(f, 'utf8'));
     for (const m of s.matchAll(SEGMENT)) {
       const seg = m[1] ?? m[2] ?? m[3] ?? '';

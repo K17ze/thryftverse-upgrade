@@ -7,6 +7,38 @@ import type { AppIconName } from '@/components/ui/Icon';
 export const MAX_PHOTOS = 10;
 export const MAX_TAGS = 8;
 export const DESCRIPTION_MAX = 600;
+
+// ============================================================================
+// LISTING MODE — the mobile ListingModeSelector vocabulary. Web keeps the
+// auction and Co-Own specifics in their own create flows (/auctions/create,
+// /co-own/create), so the draft carries only the chosen format: publish
+// lists the item first, then routes onward to the matching flow — the same
+// publish-then-navigate shape the native pipeline uses.
+// ============================================================================
+
+export type ListingMode = 'sell_now' | 'auction' | 'co_own';
+
+export interface ListingModeOption {
+  key: ListingMode;
+  label: string;
+  /** One-line mode description — the native selector's copy verbatim. */
+  description: string;
+  icon: AppIconName;
+}
+
+export const LISTING_MODES: ListingModeOption[] = [
+  { key: 'sell_now', label: 'Sell now', icon: 'payout', description: 'List at a fixed price for immediate purchase.' },
+  { key: 'auction', label: 'Auction', icon: 'auction', description: 'Let buyers bid over a set duration.' },
+  { key: 'co_own', label: 'Co-Own', icon: 'people', description: 'Offer fractional shares to investors.' },
+];
+
+export function isListingMode(value: unknown): value is ListingMode {
+  return value === 'sell_now' || value === 'auction' || value === 'co_own';
+}
+
+export function listingModeOption(mode: ListingMode): ListingModeOption {
+  return LISTING_MODES.find((m) => m.key === mode) ?? LISTING_MODES[0];
+}
 /**
  * Publishable-description floor. Raised above the contract's 10-char
  * minimum (which accepts "blue top" — noise, not a description): a real
@@ -18,6 +50,9 @@ export const DESCRIPTION_MIN = 40;
 
 /** The whole listing draft — one flat object owned by SellFlow. */
 export interface SellDraft {
+  /** Sale format — `sell_now` publishes here; `auction`/`co_own` publish
+   *  the listing then hand off to the dedicated create flow. */
+  listingMode: ListingMode;
   photos: string[];
   title: string;
   brand: string;
@@ -47,9 +82,17 @@ export interface SellDraft {
    *  shippingMethod/shippingPayer (mobile ShippingPickerSheet). */
   shippingMethod: ShippingMethod | '';
   shippingPayer: ShippingPayer | '';
+  /** Seller offer opt-out — the listings.accepts_offers column
+   *  (migration 378); mobile's "Accept offers" switch. Default on. */
+  acceptsOffers: boolean;
+  /** Seller-declared offer floor as % of price (0–100), '' = no floor —
+   *  listings.min_offer_pct (migration 362). Only meaningful while
+   *  acceptsOffers is on. */
+  minOfferPct: string;
 }
 
 export const EMPTY_DRAFT: SellDraft = {
+  listingMode: 'sell_now',
   photos: [],
   title: '',
   brand: '',
@@ -64,6 +107,8 @@ export const EMPTY_DRAFT: SellDraft = {
   sustainabilityTags: [],
   shippingMethod: '',
   shippingPayer: '',
+  acceptsOffers: true,
+  minOfferPct: '',
 };
 
 export type SellErrors = Partial<
@@ -75,6 +120,7 @@ export type SellErrors = Partial<
     | 'description'
     | 'price'
     | 'originalPrice'
+    | 'minOfferPct'
     | 'photos',
     string
   >

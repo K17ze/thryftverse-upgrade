@@ -1,6 +1,5 @@
 import React from 'react';
 import { Icon } from '@/components/ui/Icon';
-import { ShopRail } from '@/components/profile/ShopRail';
 import { ProfileShopLinks } from './ProfileShopLinks';
 import { formatDate } from '@/lib/utils/format';
 import type { User } from '@/lib/contracts/domain';
@@ -96,7 +95,10 @@ export function ProfileInfoBanners({
         </div>
       ) : null}
 
-      {closetVisible ? <ShopRail ownerId={user.id} /> : null}
+      {/* The curated featured rail lives inside the For sale tab now —
+          the shop-local search/sort controls must sit above it so hiding
+          it while browsing never moves the focused input (native
+          UserProfileHeader grammar). */}
 
       <div className="lg:hidden">
         <ProfileShopLinks user={user} closetVisible={closetVisible}

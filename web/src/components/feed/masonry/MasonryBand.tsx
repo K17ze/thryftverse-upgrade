@@ -219,6 +219,14 @@ export function Band({
 }) {
   const continuous = dense ?? columns >= 4;
   const segments = useMemo(() => segmentBand(units, columns), [units, columns]);
+  // Segmented branch: the width observer sits on the first padded `cols`
+  // grid, not the unpadded band wrapper. contentRect excludes padding, so
+  // only the grid reports the true track total. Measured heights are cached
+  // under a width-derived key (measurementCache keyFor) and written from each
+  // cell's own contentRect; observing the wrapper inflated the read key by
+  // 2·padding/columns, so the cache never hit on segmented (mobile) walls and
+  // every tile kept its estimated row span.
+  const firstColsSegmentIndex = segments.findIndex((segment) => segment.kind === 'cols');
   // Keep the focused band's neighbours in DOM so Tab follows served order
   // even when the user wheels away from the focused object.
   const [focusWithin, setFocusWithin] = useState(false);
@@ -451,7 +459,7 @@ export function Band({
 
   return (
     <div
-      ref={bandRef}
+      ref={firstColsSegmentIndex === -1 ? bandRef : undefined}
       onFocusCapture={() => setFocusWithin(true)}
       onBlurCapture={onBandBlur}
       role="list"
@@ -486,6 +494,7 @@ export function Band({
         return (
           <div
             key={`cols-${si}`}
+            ref={si === firstColsSegmentIndex ? bandRef : undefined}
             className="px-1.5 sm:px-2 lg:px-4"
             style={{
               display: 'grid',

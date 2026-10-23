@@ -3,8 +3,11 @@
 /**
  * BuyPanel — the sticky commerce column orchestrator.
  * Brand eyebrow → title → price hero with buyer-protection line →
- * seller card → CTA grammar (Buy now, Make an offer, Add to bag, Message) →
- * demand signal → quiet actions row → shipping + protection disclosure → bundle upsell.
+ * CTA grammar (Buy now, Make an offer, Add to bag, Message) →
+ * demand signal → quiet actions row → delivery + policies + protection
+ * disclosure → seller card → bundle upsell. The costs section precedes
+ * seller identity — the mobile ItemDetailScreen order (purchase
+ * decisions precede seller discovery).
  * Factored into domain components:
  * - useBuyPanelWorkflow: state, store hooks, auth gate, offer/alert mutations
  * - PdpPriceBlock: price, discounts, size guide trigger
@@ -103,15 +106,6 @@ export function BuyPanel({ listing }: BuyPanelProps) {
         isSold={isSold}
         hasSizeGuide={Boolean(sizeGuide)}
         onOpenSizeGuide={() => setSizeGuideOpen(true)}
-      />
-
-      <PdpSellerCard
-        seller={seller}
-        sellerTrust={sellerTrust}
-        isOwner={isOwner}
-        sellerBlocked={sellerBlocked}
-        canMessage={caps.canMessage}
-        onMessage={handleMessage}
       />
 
       <PdpActions
@@ -240,6 +234,20 @@ export function BuyPanel({ listing }: BuyPanelProps) {
           </button>
         ) : null}
       </PdpShippingInfo>
+
+      {/* Seller identity follows the costs/delivery block — the mobile
+          ItemDetailScreen renders the buying section before the seller
+          section, so purchase decisions precede seller discovery. The
+          seller's own rails (bundle upsell here, the closet-preview
+          PdpRails at page level) stay after the card. */}
+      <PdpSellerCard
+        seller={seller}
+        sellerTrust={sellerTrust}
+        isOwner={isOwner}
+        sellerBlocked={sellerBlocked}
+        canMessage={caps.canMessage}
+        onMessage={handleMessage}
+      />
 
       {sellerBlocked ? null : <BundleUpsellRow listing={listing} />}
 

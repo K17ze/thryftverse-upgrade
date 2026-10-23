@@ -32,6 +32,11 @@ import type {
 } from '@/lib/api/services/notifications';
 import type { PrivacyConsent } from '@/lib/api/services/users';
 import type { EmailPreferences } from '@/lib/api/services/users';
+import {
+  DEFAULT_CURRENCY_CODE,
+  toSupportedCurrency,
+  type SupportedCurrencyCode,
+} from '@/lib/constants/currencies';
 
 export type NotificationPrefKey =
   // Essential (email only, locked on)
@@ -361,6 +366,17 @@ interface SettingsPrefsState {
   sustainability: SustainabilityPrefs;
   setSustainability: (patch: Partial<SustainabilityPrefs>) => void;
 
+  // ── Display currency (mobile CurrencyContext.currencyCode) ──
+  /**
+   * The reader's preferred display currency — a display pref only, never
+   * a settlement currency: listings, charges and payouts stay
+   * GBP-denominated; lib/currency converts for presentation when a real
+   * rate exists (fixture table in fixture mode, GET /fx/rates live) and
+   * renders the source currency untouched when none does.
+   */
+  preferredCurrency: SupportedCurrencyCode;
+  setPreferredCurrency: (code: SupportedCurrencyCode) => void;
+
   // ── Age self-declaration (mobile AgeVerificationScreen) ──
   /** ISO timestamp of the "I'm 18 or older" declaration; null = not declared. */
   ageConfirmedAt: string | null;
@@ -568,6 +584,15 @@ export const useSettingsPrefs = create<SettingsPrefsState>()(
       setSustainability: (patch) =>
         set((s) => ({ sustainability: { ...s.sustainability, ...patch } })),
 
+      preferredCurrency: DEFAULT_CURRENCY_CODE,
+      // Guard the write, not just the type — a stale persisted value or a
+      // caller that widened a raw string must never land an unknown code
+      // the registry can't format.
+      setPreferredCurrency: (code) => {
+        const supported = toSupportedCurrency(code);
+        if (supported) set({ preferredCurrency: supported });
+      },
+
       ageConfirmedAt: null,
       confirmAge: () => set({ ageConfirmedAt: new Date().toISOString() }),
       resetAgeConfirmation: () => set({ ageConfirmedAt: null }),
@@ -609,6 +634,7 @@ export const useSettingsPrefs = create<SettingsPrefsState>()(
         reduceMotion: s.reduceMotion,
         highContrast: s.highContrast,
         sustainability: s.sustainability,
+        preferredCurrency: s.preferredCurrency,
         ageConfirmedAt: s.ageConfirmedAt,
       }),
     },

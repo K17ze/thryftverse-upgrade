@@ -1,15 +1,16 @@
 'use client';
 
 /**
- * AddMoneySheet — high-conversion multi-rail wallet deposit flow.
- * Supports custom amounts, quick preset chips, payment rail selection
- * (Open Banking / FPS, Debit Card, Apple Pay, 1ZE Transfer),
- * fee transparency, and instant settlement into the wallet ledger.
+ * AddMoneySheet — wallet top-up entry point.
  *
- * Fixture-mode demo only. There is no top-up endpoint in this build, so
- * the sheet self-guards against live mode (WalletView also gates the
- * mount behind TOP_UP_AVAILABLE), rails/fees are illustrative, and the
- * confirmation writes a demo-labelled session entry — the copy says so.
+ * Fixture mode keeps the authored multi-rail demo (Open Banking / FPS,
+ * Debit Card, Apple Pay, 1ZE Transfer — all illustrative; the
+ * confirmation writes a demo-labelled session entry and the copy says
+ * so). Live mode mounts AddMoneyLiveFlow — the real mint flow native
+ * runs: debounced createIzeMintQuote preview → confirm on the same
+ * intent → the provider's actual collection surface (hosted-checkout
+ * redirect handoff + settlement poll, the native PaymentSheet handoff
+ * state, or buy-1ze from the fiat pocket). See AddMoneyLiveFlow.
  */
 
 import { useState } from 'react';
@@ -25,6 +26,7 @@ import { DATA_MODE } from '@/lib/api/client';
 import { useSession } from '@/lib/session/SessionProvider';
 import { formatPrice } from '@/lib/utils/format';
 import { CURRENCIES } from '@/lib/constants/currencies';
+import { AddMoneyLiveFlow } from './AddMoneyLiveFlow';
 import type { WalletLedgerEntry } from './ledgerViewModel';
 import type { WalletData } from './useWalletData';
 import { walletKeys } from './walletKeys';
@@ -34,6 +36,9 @@ interface AddMoneySheetProps {
   open: boolean;
   onClose: () => void;
   currency: string;
+  /** Position-read reconciliation state ('reconciled' | 'reconciling' |
+   *  'break') — the live flow halts mint writes on 'break'. */
+  izeReconciliation?: string | null;
 }
 
 type DepositMethod = 'bank_transfer' | 'card' | 'apple_pay' | 'ize_transfer';
@@ -85,20 +90,17 @@ const DEPOSIT_METHODS: {
 
 const PRESETS = [20, 50, 100, 250];
 
-export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
+export function AddMoneySheet({ open, onClose, currency, izeReconciliation = null }: AddMoneySheetProps) {
   const { show } = useToast();
   const queryClient = useQueryClient();
   const { user } = useSession();
+  const isLive = DATA_MODE === 'live';
 
   const [amountStr, setAmountStr] = useState('50');
   const [method, setMethod] = useState<DepositMethod>('bank_transfer');
   const [step, setStep] = useState<'input' | 'processing' | 'success'>('input');
   // Handler-created timer — tracked so it can't fire after unmount.
   const { scheduleTimeout } = useTimeoutRef();
-
-  // No top-up endpoint exists — this sheet is a fixture-mode demo surface
-  // and must never mount against the live wallet.
-  if (DATA_MODE === 'live') return null;
 
   const numericAmount = Number(amountStr) || 0;
   // The deposit field prefixes the wallet's own currency symbol — never a
@@ -150,6 +152,14 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
 
   return (
     <Sheet open={open} onClose={resetAndClose} title="Add money to wallet" maxWidth={520}>
+      {isLive ? (
+        <AddMoneyLiveFlow
+          open={open}
+          onClose={resetAndClose}
+          currency={currency}
+          izeReconciliation={izeReconciliation}
+        />
+      ) : (
       <div className="px-5 py-5">
         {step === 'input' && (
           <div>
@@ -322,6 +332,7 @@ export function AddMoneySheet({ open, onClose, currency }: AddMoneySheetProps) {
           </div>
         )}
       </div>
+      )}
     </Sheet>
   );
 }

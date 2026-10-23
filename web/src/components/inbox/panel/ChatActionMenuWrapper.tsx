@@ -33,6 +33,10 @@ interface ChatActionMenuWrapperProps {
   onReport: (m: Message) => void;
   onCopyText: (text: string) => void;
   onStartEdit: (m: Message) => void;
+  /** "Ask agent about this" — a deployed agent exists or a group manager
+   *  can reach the deployment surface (workflow's askAgentable). */
+  askAgentable: boolean;
+  onAskAgent: (m: Message) => void;
   onRequestConfirm: (config: ConfirmSheetState) => void;
   onClose: () => void;
 }
@@ -57,6 +61,8 @@ export function ChatActionMenuWrapper({
   onReport,
   onCopyText,
   onStartEdit,
+  askAgentable,
+  onAskAgent,
   onRequestConfirm,
   onClose,
 }: ChatActionMenuWrapperProps) {
@@ -123,6 +129,16 @@ export function ChatActionMenuWrapper({
       onEdit={
         !menuFailed && editable(menuMessage)
           ? () => onStartEdit(menuMessage)
+          : undefined
+      }
+      onAskAgent={
+        // Text-only invocation — askAgent stages the message body, so a
+        // tombstone or media-only bubble never shows a dead row.
+        !menuFailed &&
+        askAgentable &&
+        Boolean(menuMessage.text) &&
+        !menuMessage.isDeleted
+          ? () => onAskAgent(menuMessage)
           : undefined
       }
       onDeleteForMe={

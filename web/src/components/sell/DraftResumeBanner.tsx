@@ -38,6 +38,11 @@ export function DraftResumeBanner({ record, onResume, onDiscard }: DraftResumeBa
         {photoCaveat ? (
           <span className="text-text-muted"> · device photos may need re-adding</span>
         ) : null}
+        {/* Interrupted publish — the row reached the server but the flow
+            didn't finish; resume continues from it rather than duplicating. */}
+        {record.serverListingId && !editing ? (
+          <span className="text-warning-text"> · publish unfinished — resume continues</span>
+        ) : null}
       </p>
       <div className="flex shrink-0 items-center gap-2">
         <Button variant="outline" size="sm" onClick={onResume}>

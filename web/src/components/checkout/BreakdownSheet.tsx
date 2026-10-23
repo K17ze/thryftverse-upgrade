@@ -26,7 +26,7 @@ import {
   type DeliverySelection,
 } from '@/components/checkout/checkoutViewModel';
 import type { CheckoutDeliveryQuote } from '@/lib/data/fixtures-checkout';
-import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 
 function Line({
   label,
@@ -103,6 +103,10 @@ export function BreakdownSheet({
    *  reads "—" rather than a fabricated flat-fee figure. */
   liveDelivery?: boolean;
 }) {
+  // Display-currency pref — every ledger line (items, postage, fee,
+  // discount, total) converts post-hydration; GBP until a real rate
+  // exists. The pay CTA keeps the GBP charge amount.
+  const { formatPrice } = useDisplayCurrency();
   const groups = sellerGroups(items);
   const postagePending =
     liveDelivery && postagePendingFor(items, delivery, liveQuotes, combinedPostage);

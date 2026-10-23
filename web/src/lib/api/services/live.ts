@@ -5,7 +5,7 @@
  * backend does not echo a per-viewer flag (same merge as mobile).
  */
 
-import { fetchJson, parseApiError } from '../http';
+import { ApiRequestError, fetchJson, parseApiError } from '../http';
 import type { LiveSession } from '@/lib/data/fixtures-media';
 
 interface BackendStreamRoom {
@@ -42,6 +42,9 @@ interface BackendStreamRoom {
   thumbnailHeight?: number | null;
   thumbnail_width?: number | null;
   thumbnail_height?: number | null;
+  /** Migration 357 — aggregate like (heart) counter. Absent on
+   *  unmigrated schemas; the surface renders it only when present. */
+  likeCount?: number | null;
   reminded?: boolean | null;
 }
 
@@ -116,6 +119,7 @@ function mapRoom(room: BackendStreamRoom): LiveSession {
     scheduledAt: scheduledStartAt,
     endedAt: room.endedAt,
     durationMinutes,
+    likeCount: room.likeCount != null ? Number(room.likeCount) : undefined,
     currentItemTitle: room.currentLotTitle ?? undefined,
     currentBid: room.currentLotPriceMinor != null ? room.currentLotPriceMinor / 100 : undefined,
     recordingUrl: room.recordingUrl ?? null,
@@ -320,6 +324,36 @@ export async function sendStreamChatMessage(
   return res.message;
 }
 
+// ── Stream likes (hearts) — POST /streaming/sessions/:id/like mirrors
+//    mobile likeStream: one heart per call, the server rate-limits per
+//    viewer (15-tap burst, 4/s sustained refill) and returns the new
+//    aggregate. The `live.like` broadcast on the session topic is the
+//    authoritative readback for every viewer — the response total is the
+//    sender's own immediate confirmation. A rejected heart (rate limit,
+//    auth, not-live) is silent: the count simply doesn't move. ─────────
+
+interface BackendLikeResponse {
+  ok: boolean;
+  totalLikes?: number;
+  error?: string;
+  code?: string;
+}
+
+export async function likeStream(
+  sessionId: string,
+): Promise<{ success: boolean; totalLikes: number }> {
+  try {
+    const res = await fetchJson<BackendLikeResponse>(
+      `/streaming/sessions/${encodeURIComponent(sessionId)}/like`,
+      { method: 'POST' },
+    );
+    return { success: res.ok === true, totalLikes: res.totalLikes ?? 0 };
+  } catch {
+    // Never fabricate a bump — a failed send shows no count change.
+    return { success: false, totalLikes: 0 };
+  }
+}
+
 // ── Chat message report — POST /streaming/sessions/:sessionId/chat/
 //    :messageId/report, bridged into the safety case graph (subject is the
 //    message; severity>=3 reasons can auto-limit the author). Owns its own
@@ -466,6 +500,10 @@ export interface LiveLot {
   highBid: number;
   highBidderId: string | null;
   winnerId: string | null;
+  /** The settlement order once one exists — the winner's checkout link
+   *  (the order is reservation-bound, so checkout resumes it by id).
+   *  Null until settle/buy-now creates it. */
+  orderId: string | null;
   /** Bid count where the projection reports it — the queue aggregate has
    *  none, so queue rows carry null rather than a fake zero. */
   bidCount: number | null;
@@ -473,6 +511,10 @@ export interface LiveLot {
   minIncrement: number;
   /** Reserve floor — never rendered as a number, only met/not-met. */
   reservePrice: number | null;
+  /** Migration 357 — the host's fixed buy-now price. Null means
+   *  auction-only: absence is a real signal, so no buy-now affordance
+   *  renders off a missing field. */
+  buyNowPrice: number | null;
   title: string;
   imageUrl: string;
   /** Server-set auto-close deadline. Null means the host closes it by
@@ -515,10 +557,14 @@ interface BackendLotAggregate {
   status: LiveLotStatus;
   startPriceMinor: number;
   reservePriceMinor: number | null;
+  /** Migration 357 — host-declared fixed buy-now price (minor units);
+   *  null/absent = auction-only. */
+  buyNowPriceMinor?: number | null;
   minIncrementMinor: number;
   highBidMinor: number;
   highBidderId: string | null;
   winnerId: string | null;
+  orderId?: string | null;
   opensAt: string | null;
   closesAt: string | null;
   extensionCount: number;
@@ -542,9 +588,11 @@ function mapBackendLot(lot: BackendLotAggregate): LiveLot {
     highBid: lot.highBidMinor / 100,
     highBidderId: lot.highBidderId,
     winnerId: lot.winnerId,
+    orderId: lot.orderId ?? null,
     bidCount: null,
     minIncrement: lot.minIncrementMinor / 100,
     reservePrice: lot.reservePriceMinor != null ? lot.reservePriceMinor / 100 : null,
+    buyNowPrice: lot.buyNowPriceMinor != null ? lot.buyNowPriceMinor / 100 : null,
     title: lot.snapshot?.title ?? '',
     imageUrl: lot.snapshot?.imageUrl ?? '',
     closesAt: lot.closesAt,
@@ -572,6 +620,9 @@ export interface BackendCurrentLot {
   lotId?: string | null;
   lotStatus?: string | null;
   winnerId?: string | null;
+  /** Settlement order link — projected for the winner's checkout path
+   *  (lot_order_id on the live_lots join). */
+  orderId?: string | null;
   highBidderId?: string | null;
   /** Masked handle for the current high bidder (`m***e`) — stamped on
    *  the event payload's lot for the post-resolution leader too. */
@@ -582,6 +633,9 @@ export interface BackendCurrentLot {
   extensionCount?: number;
   minIncrementMinor?: number | null;
   startPriceMinor?: number | null;
+  /** Migration 357 — fixed buy-now price in minor units; null when the
+   *  lot is auction-only (mapCurrentLotRow.buyNowPriceMinor). */
+  buyNowPriceMinor?: number | null;
   /** Migration 359 — same projection rule as the lot-aggregate snapshot. */
   postagePayer?: string | null;
   shippingMethod?: string | null;
@@ -654,6 +708,7 @@ export function mapCurrentLotWire(
     highBid: lot.currentPrice,
     highBidderId: lot.highBidderId ?? null,
     winnerId: lot.winnerId ?? null,
+    orderId: lot.orderId ?? (sameLot ? prev.orderId : null),
     bidCount: lot.bidCount ?? null,
     minIncrement:
       lot.minIncrementMinor != null
@@ -662,6 +717,15 @@ export function mapCurrentLotWire(
           ? prev.minIncrement
           : 1,
     reservePrice: sameLot ? prev.reservePrice : null,
+    // Join-sparse frames (post-bid, live.bid.placed) project null — the
+    // same-lot merge keeps the scheduled price; a cold read's null stays
+    // null because auction-only is a real state, never a guess.
+    buyNowPrice:
+      lot.buyNowPriceMinor != null
+        ? lot.buyNowPriceMinor / 100
+        : sameLot
+          ? prev.buyNowPrice
+          : null,
     title: lot.title ?? (sameLot ? prev.title : ''),
     imageUrl: lot.imageUrl ?? (sameLot ? prev.imageUrl : ''),
     closesAt: lot.closesAt ?? null,
@@ -925,4 +989,117 @@ export async function settleStreamLot(
     orderId: res.order?.id ?? null,
     reservationId: res.checkout?.reservationId ?? null,
   };
+}
+
+// ── Buy-now during stream — POST /streaming/sessions/:id/lots/:lotId/
+//    buy-now (liveLotEngine.ts §8). Fixed-price purchase of an open lot:
+//    the caller pays the host-declared buy_now_price_minor outright, the
+//    lot flips to 'sold' with them as winner, and the reservation-bound
+//    order is created through the same sold-lot checkout path settle
+//    uses — 201 + { lot: mapLotRow, order, checkout:{reservationId,…} }.
+//    Mirrors the mobile buyNowDuringStream contract. ─────────────────
+
+interface BackendBuyNowLotResponse {
+  ok: boolean;
+  /** True when the caller's earlier buy-now already committed — the
+   *  route resolves the existing order (winner + order anchored on the
+   *  lot) instead of failing LOT_SOLD, so the re-check is a safe read. */
+  idempotent?: boolean;
+  lot?: BackendLotAggregate;
+  order?: { id: string; status?: string };
+  checkout?: {
+    reservationId?: string;
+    expiresAt?: string;
+    quoteVersion?: number;
+    quoteHash?: string;
+  };
+}
+
+export interface StreamBuyNowResult {
+  success: boolean;
+  /** Truthful delta fields from the sold-lot aggregate — merge over the
+   *  pinned lot; absent fields keep their previous values (the realtime
+   *  lot.sold / lot.order_created frames converge the rest). */
+  lot: Partial<LiveLot> | null;
+  /** The created order — the checkout hand-off identity (same shape as
+   *  winner settlement). */
+  orderId: string | null;
+  reservationId: string | null;
+  idempotent?: boolean;
+  /** The server's rejection reason on a definitive refusal — surfaced
+   *  verbatim, never flattened to "Purchase failed". */
+  error?: string;
+}
+
+/** Buy the pinned lot at its fixed price. `lotId` is the live_lots
+ *  aggregate id (`currentLot.id` carries it whenever the join projected
+ *  one — same identity rule native applies to settle).
+ *
+ *  Outcome grammar mirrors the other money writes: a 4xx verdict is
+ *  definitive (LOT_SOLD, BUY_NOW_NOT_AVAILABLE, window closed, seller
+ *  self-buy) and returns its reason; a transport failure or 5xx may
+ *  still have committed server-side, so it rethrows for the caller's
+ *  unknown-outcome path instead of reporting a false failure. */
+export async function buyStreamLotNow(
+  sessionId: string,
+  lotId: string,
+): Promise<StreamBuyNowResult> {
+  try {
+    const res = await fetchJson<BackendBuyNowLotResponse>(
+      `/streaming/sessions/${encodeURIComponent(sessionId)}/lots/${encodeURIComponent(lotId)}/buy-now`,
+      { method: 'POST' },
+    );
+    if (!res.ok) {
+      return {
+        success: false,
+        lot: null,
+        orderId: null,
+        reservationId: null,
+        error: 'Purchase could not be completed',
+      };
+    }
+    const agg = res.lot;
+    const lot: Partial<LiveLot> | null = agg
+      ? {
+          id: agg.id,
+          listingId: agg.listingId,
+          status: agg.status,
+          winnerId: agg.winnerId ?? null,
+          orderId: agg.orderId ?? null,
+          highBidderId: agg.highBidderId ?? null,
+          // The sold lot's committed price is the buy-now price the
+          // server wrote into high_bid_minor.
+          highBid: agg.highBidMinor / 100,
+          ...(agg.snapshot?.title ? { title: agg.snapshot.title } : {}),
+          ...(agg.snapshot?.imageUrl ? { imageUrl: agg.snapshot.imageUrl } : {}),
+        }
+      : null;
+    return {
+      success: true,
+      lot,
+      orderId: res.order?.id ?? agg?.orderId ?? null,
+      reservationId: res.checkout?.reservationId ?? null,
+      idempotent: res.idempotent === true,
+    };
+  } catch (error) {
+    if (
+      error instanceof ApiRequestError &&
+      error.status !== undefined &&
+      error.status < 500
+    ) {
+      // Deterministic server rejection — a real verdict, safe to surface.
+      return {
+        success: false,
+        lot: null,
+        orderId: null,
+        reservationId: null,
+        error: parseApiError(error, 'Purchase could not be completed').message,
+      };
+    }
+    // The write's fate is indistinguishable — the purchase may have
+    // committed before the response was lost. Rethrow so the caller can
+    // render the unknown-outcome state; the route's idempotent replay
+    // makes the re-check resolve the order rather than double-charge.
+    throw error;
+  }
 }

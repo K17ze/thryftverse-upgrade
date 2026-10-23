@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
 import { SettingsRow } from './SettingsRow';
-import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import type { User } from '@/lib/contracts/domain';
 import type { WalletData } from '@/components/wallet/useWalletData';
 
@@ -30,6 +30,9 @@ export function SettingsIdentityRow({
   walletPending = false,
   onSignIn,
 }: SettingsIdentityRowProps) {
+  // Display-currency pref — converts the balance post-hydration when a
+  // real rate exists; the wallet's own currency renders otherwise.
+  const { formatPrice } = useDisplayCurrency();
   if (isGuest || !user) {
     return (
       <div className="mb-8 border-y border-border-subtle">

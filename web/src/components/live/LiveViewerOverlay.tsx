@@ -27,6 +27,7 @@ import { LiveLotDock } from './LiveLotDock';
 import { LivePlayer } from './LivePlayer';
 import { LiveProductRail } from './LiveProductRail';
 import { LiveReactions } from './LiveReactions';
+import { ReminderToggle } from './ReminderToggle';
 import { useLiveChat } from './useLiveChat';
 import { useLivePresence } from './useLivePresence';
 import { useLiveRoom } from './useLiveRoom';
@@ -80,7 +81,16 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
     const prev = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        // A stacked aria-modal (the lot detail sheet, the signup wall —
+        // Sheet portals above z-overlay) owns the first Escape; the room
+        // exits only once it is again the topmost dialog.
+        if (
+          document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 1
+        )
+          return;
+        onClose();
+      }
       if (e.key === 'Tab' && dialogRef.current) {
         const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
@@ -193,7 +203,9 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
       className="fixed inset-0 z-overlay bg-scrim-ink"
       role="dialog"
       aria-modal="true"
-      aria-label={`${live ? 'Live' : 'Replay'} — ${session.title}`}
+      aria-label={`${
+        live ? 'Live' : session.status === 'upcoming' ? 'Scheduled show' : 'Replay'
+      } — ${session.title}`}
     >
       {/* The stage — real media on live backend sessions (LiveKit track,
           replay video, or an honest state line); fixture sessions keep the
@@ -282,6 +294,15 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
                 </MediaBadge>
               ) : null}
             </>
+          ) : session.status === 'upcoming' ? (
+            /* Scheduled — the same honesty rule the player's state note
+               carries: the start time is the room's own field, absent
+               stays a bare label rather than a fabricated clock. */
+            <MediaBadge icon="clock" className="uppercase tracking-wide">
+              {session.scheduledAt
+                ? `Starts ${formatScheduled(session.scheduledAt)}`
+                : 'Scheduled'}
+            </MediaBadge>
           ) : (
             <MediaBadge icon="play" className="uppercase tracking-wide">
               {session.durationMinutes != null
@@ -317,13 +338,25 @@ export function LiveViewerOverlay({ session, onClose }: LiveViewerOverlayProps) 
                 onClick={() => setChatOpen((o) => !o)}
                 className="md:hidden"
               />
-              <LiveReactions session={session} />
+              <LiveReactions
+                session={session}
+                likeCount={room.likeCount}
+                onLikeTotal={room.setLikeCount}
+              />
             </div>
           </div>
 
           <h2 className="clamp-1 mt-3 text-body font-semibold text-scrim-text-primary sm:mt-4 sm:text-item-title">
             {session.title}
           </h2>
+          {/* Scheduled shows carry the reminder affordance — the same
+              ReminderToggle the Coming-up rail uses, on the scrim
+              palette. The stage note above already states the time. */}
+          {session.status === 'upcoming' ? (
+            <div className="mt-2.5">
+              <ReminderToggle session={session} onMedia />
+            </div>
+          ) : null}
           {/* In-show lot auction — live backend sessions only; the dock
               hides itself on fixture/demo shows rather than faking a
               queue. */}

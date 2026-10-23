@@ -6,7 +6,8 @@ import type {
 } from '@/lib/contracts/domain';
 import { Avatar } from '@/components/ui/Avatar';
 import { Icon } from '@/components/ui/Icon';
-import { formatPrice } from '@/lib/utils/format';
+import { formatPrice, type DisplayPriceTarget } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import { isUsableUri } from '@/lib/utils/media';
 import { SELLER_COVERED_POSTAGE_LABEL } from '@/lib/commerce/postage';
 import { hasFreeDelivery } from '@/components/filters/filterTypes';
@@ -27,7 +28,10 @@ const AUCTION_FINAL_MS = 5 * 60_000;
  * uses; the tile is a snapshot, not a live clock — hydration is
  * suppressed on the time text rather than faking a stable render.
  */
-function auctionMeta(item: DiscoveryListingSummary): {
+function auctionMeta(
+  item: DiscoveryListingSummary,
+  display?: DisplayPriceTarget,
+): {
   text: string;
   tone: string;
 } | null {
@@ -36,7 +40,9 @@ function auctionMeta(item: DiscoveryListingSummary): {
   if (!Number.isFinite(endsAt)) return null;
   const msToEnd = endsAt - Date.now();
   const parts: string[] = [];
-  if (typeof item.currentBid === 'number') parts.push(formatPrice(item.currentBid));
+  if (typeof item.currentBid === 'number') {
+    parts.push(formatPrice(item.currentBid, 'GBP', display));
+  }
   if (typeof item.bidCount === 'number') {
     parts.push(`${item.bidCount} ${item.bidCount === 1 ? 'bid' : 'bids'}`);
   }
@@ -68,9 +74,10 @@ interface TileMetadataProps {
  * TileMetadata — coherent-identity grammar (eBay item-tile v2.2):
  * disclosure → brand+title as one identity line (brand merged only where it
  * adds information, on the authored commerce rung `item-title` 16/600) →
- * price + struck original + free delivery + offerability as the single
- * cost line (`price-list` 16/700) → (authenticity) size · condition →
- * auction market state → seller/demand footer.
+ * price + struck original + the demand signal as ONE wrapping baseline row
+ * (`price-list` 16/700 — "£86  £110 · ♥ 120", the native HomeDiscoveryCard
+ * grammar) → (authenticity) size · condition → auction market state →
+ * seller-attribution footer.
  * The two objects a tile carries are "what it is" then "what it costs",
  * weight-differentiated 600/700 at one size — the pairing the type scale
  * in app/globals.css authorises for the commerce rung and the tile is the
@@ -92,16 +99,22 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
     typeof item.originalPrice === 'number' &&
     item.price != null &&
     item.originalPrice > item.price;
+  // Display-currency pref — converts the price row + struck original +
+  // auction bid post-hydration; GBP renders until a real rate exists.
+  const { formatPrice: formatDisplayPrice, target: displayTarget } =
+    useDisplayCurrency();
   const facts = [item.size, item.condition].filter(Boolean).join(' · ');
   const sellerHandle = seller?.username?.trim() || null;
-  const auction = auctionMeta(item);
+  const auction = auctionMeta(item, displayTarget);
 
   const identity = listingIdentity(item.title, item.brand ?? null);
 
-  // Demand row (F6) — one competitive signal per tile, strongest first:
+  // Demand signal (F6) — one competitive proof per tile, strongest first:
   // offers on the table > board saves > likes, thresholded at 2 so a
   // lone like or a fabricated "0 offers" never renders. Counts come from
   // the wire's engagement rollup; absent fields pick the next signal.
+  // It rides the price row (the native shared price/social-proof row) —
+  // not its own footer line.
   const demand: { icon: 'heart' } | { icon?: never; label: string } | null =
     typeof item.activeOfferCount === 'number' && item.activeOfferCount >= 2
       ? { label: `${item.activeOfferCount} active offers` }
@@ -176,22 +189,42 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
       <p className="identity-budget text-item-title text-text-primary" title={identity}>
         {identity}
       </p>
-      {item.price != null ? (
-        <p className="mt-1 flex items-baseline gap-x-1.5">
-          <span className="tnum text-price-list text-text-primary">
-            {formatPrice(item.price)}
-          </span>
-          {hasPriceDrop ? (
-            <s className="tnum text-caption text-text-muted">
-              <span className="sr-only">Was </span>
-              {formatPrice(item.originalPrice!)}
-            </s>
+      {/* Price + social proof share ONE wrapping baseline row (native
+          HomeDiscoveryCard grammar — "£86  £110 · ♥ 120"): the payable
+          price and its struck original on the price rung, then the demand
+          signal as a muted cluster, all baseline-aligned with ~8px column /
+          ~2px row gaps so a wrapped cluster drops cleanly to its own line.
+          Wrapping is now deliberate — what the baseline diagnosis banned was
+          postage joining the cost line mid-flow, not a cluster taking a
+          second line of its own. The demand cluster is decorative like the
+          facts row: the tile's aria-label already announces the likes. */}
+      {item.price != null || demand ? (
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          {item.price != null ? (
+            <span className="flex items-baseline gap-x-1.5">
+              <span className="tnum text-price-list text-text-primary">
+                {formatDisplayPrice(item.price)}
+              </span>
+              {hasPriceDrop ? (
+                <s className="tnum text-caption text-text-muted">
+                  <span className="sr-only">Was </span>
+                  {formatDisplayPrice(item.originalPrice!)}
+                </s>
+              ) : null}
+            </span>
           ) : null}
-          {/* Only the price and its struck original live here — the line is
-              also no longer allowed to wrap. The code has always said the
-              price line carries only the price; `flex-wrap` is what made it
-              carry postage too, and a wrapped cost line is a second way a row
-              loses its baseline. */}
+          {demand ? (
+            demand.icon === 'heart' ? (
+              <span className="flex items-center gap-1 text-caption text-text-muted">
+                <Icon name="heart" filled size={11} className="shrink-0" />
+                <span className="tnum">{item.likes}</span>
+              </span>
+            ) : (
+              <span className="tnum min-w-0 truncate text-caption text-text-muted">
+                {demand.label}
+              </span>
+            )
+          ) : null}
         </p>
       ) : null}
       {factsLine || isVerifiedAuthentic ? (
@@ -220,43 +253,26 @@ export function TileMetadata({ item, seller }: TileMetadataProps) {
           </span>
         </p>
       ) : null}
-      {/* Footer meta — one muted line carrying seller attribution (when
-          the wall opted in) and the strongest demand signal (F6: offers
-          on the table > board saves > likes, each real and ≥2 — a lone
-          like is noise, not proof). Honest gating: only a real handle
-          and a real count render — live rows may carry neither, and a
+      {/* Footer meta — the demand signal moved up onto the price row, so
+          this line now carries only the quiet seller attribution (when the
+          wall opted in). Honest gating: only a real handle renders — a
           seller with no username is no identity. Decorative like the
           facts row: the tile's aria-label already announces "by @handle". */}
-      {sellerHandle || demand ? (
+      {sellerHandle ? (
         // <div>, not <p> — Avatar's root is a div, and a block inside a
         // paragraph is invalid HTML that React flags as a hydration risk.
         <div className="mt-0.5 flex items-center gap-1.5 text-caption text-text-muted">
-          {sellerHandle ? (
-            <>
-              {seller != null && isUsableUri(seller.avatar) ? (
-                <Avatar src={seller.avatar} name={seller.username} size={16} />
-              ) : null}
-              <span className="min-w-0 truncate">@{sellerHandle}</span>
-              {seller?.verified === true ? (
-                <Icon
-                  name="verified"
-                  size={11}
-                  filled
-                  className="shrink-0 text-commerce-trust"
-                />
-              ) : null}
-            </>
+          {seller != null && isUsableUri(seller.avatar) ? (
+            <Avatar src={seller.avatar} name={seller.username} size={16} />
           ) : null}
-          {sellerHandle && demand ? <span aria-hidden>·</span> : null}
-          {demand ? (
-            demand.icon === 'heart' ? (
-              <span className="flex shrink-0 items-center gap-1">
-                <Icon name="heart" size={12} className="shrink-0" />
-                <span className="tnum">{item.likes}</span>
-              </span>
-            ) : (
-              <span className="tnum min-w-0 truncate">{demand.label}</span>
-            )
+          <span className="min-w-0 truncate">@{sellerHandle}</span>
+          {seller?.verified === true ? (
+            <Icon
+              name="verified"
+              size={11}
+              filled
+              className="shrink-0 text-commerce-trust"
+            />
           ) : null}
         </div>
       ) : null}

@@ -32,6 +32,14 @@ export function useChatInteractions({
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [replyTarget, setReplyTarget] = useState<Message | null>(null);
+  // External composer prefill — a nonce-tagged request the Composer
+  // consumes once (the "Ask agent about this" @-mention grammar and any
+  // other surface that stages text without sending). `null` = nothing
+  // staged; the nonce makes repeat fills of the same text re-fire.
+  const [composerPrefill, setComposerPrefill] = useState<{
+    text: string;
+    nonce: number;
+  } | null>(null);
   const [msgMenu, setMsgMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
   const [confirm, setConfirm] = useState<ConfirmSheetState>(CLOSED_CONFIRM);
@@ -43,6 +51,7 @@ export function useChatInteractions({
     setSearchOpen(false);
     setQuery('');
     setReplyTarget(null);
+    setComposerPrefill(null);
     setMsgMenu(null);
     setEditing(null);
     setConfirm(CLOSED_CONFIRM);
@@ -86,6 +95,13 @@ export function useChatInteractions({
 
   const replyMessage = useCallback((m: Message) => setReplyTarget(m), []);
 
+  /** Stage text into the composer — fills the input, never sends
+   *  (mirrors mobile onPrefillComposer → setInput). */
+  const prefillComposer = useCallback(
+    (text: string) => setComposerPrefill({ text, nonce: Date.now() }),
+    [],
+  );
+
   const reactAt = useCallback(
     (m: Message, anchor: { x: number; y: number }) => {
       setMsgMenu({ id: m.id, x: anchor.x, y: anchor.y });
@@ -118,6 +134,8 @@ export function useChatInteractions({
     replyTarget,
     setReplyTarget,
     replyMessage,
+    composerPrefill,
+    prefillComposer,
     msgMenu,
     setMsgMenu,
     reactAt,

@@ -10,7 +10,8 @@ export function catalogueFacetRequest(scope: Scope, filters: ListingFilters): Ca
   return { query: scope.query?.trim() || undefined, category: scope.category && scope.category !== 'All' ? scope.category : undefined,
     subcategory: scope.subcategory, categories: [...filters.categories].sort(), conditions: [...filters.conditions].sort(),
     brands: [...filters.brands].sort(), sizes: [...filters.sizes].sort(), priceMin: filters.priceMin ?? undefined,
-    priceMax: filters.priceMax ?? undefined, includeSold: filters.includeSold };
+    priceMax: filters.priceMax ?? undefined, includeSold: filters.includeSold,
+    acceptsOffers: filters.openToOffers || undefined };
 }
 
 /** Consume the results owner's deferred snapshot; never capture a newer filter

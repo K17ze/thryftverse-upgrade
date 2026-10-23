@@ -23,10 +23,16 @@ import type { PhotoMediaEntry } from './useSellMediaUpload';
 interface UseSellEffectsOptions {
   editing: Listing | null;
   draftListing: Listing | null;
+  /** True when draftListing resolved to a real server listings row (live
+   *  mode) — its id is the publish-over target, relinked below. */
+  draftIsServerRow?: boolean;
   pendingDraft: PersistedSellDraft | null;
   editId: string | null;
   draftParam: string | null;
   router: AppRouterInstance;
+  /** Shared server-draft linkage (publish + persistence) — hydration
+   *  writes the resolved server row id so resume PATCHes it. */
+  serverListingIdRef?: React.MutableRefObject<string | null>;
   revokeAllUncommitted: () => void;
   updateMedia: (url: string, patch: Partial<PhotoMediaEntry> | null) => void;
   resetAutoFill: () => void;
@@ -42,10 +48,12 @@ interface UseSellEffectsOptions {
 export function useSellEffects({
   editing,
   draftListing,
+  draftIsServerRow = false,
   pendingDraft,
   editId,
   draftParam,
   router,
+  serverListingIdRef,
   revokeAllUncommitted,
   updateMedia,
   resetAutoFill,
@@ -65,6 +73,9 @@ export function useSellEffects({
     hydratedEditIdRef.current = current;
     revokeAllUncommitted();
     setDraft(editing ? draftFromListing(editing) : EMPTY_DRAFT);
+    // Edit mode publishes over editing.id — the create-path server-draft
+    // linkage doesn't apply.
+    if (serverListingIdRef) serverListingIdRef.current = null;
     editing?.media?.forEach((m: ListingMediaRecord) => {
       if (m.uri) {
         updateMedia(m.uri, {
@@ -79,7 +90,7 @@ export function useSellEffects({
     resetAutoFill();
     resetPublishState();
     window.scrollTo({ top: 0 });
-  }, [editing, updateMedia, revokeAllUncommitted, resetAutoFill, resetPublishState, setDraft, setErrors, setDirty]);
+  }, [editing, updateMedia, revokeAllUncommitted, resetAutoFill, resetPublishState, serverListingIdRef, setDraft, setErrors, setDirty]);
 
   // Hydrate on draft param change
   const hydratedDraftIdRef = useRef<string | null>(null);
@@ -90,13 +101,29 @@ export function useSellEffects({
     if (!current || !draftListing) return;
     revokeAllUncommitted();
     setDraft(draftFromListing(draftListing));
+    // Server-draft media is already attached — mark it existing-remote so
+    // publish reuses the rows instead of re-running the upload pipeline.
+    draftListing.media?.forEach((m: ListingMediaRecord) => {
+      if (m.uri) {
+        updateMedia(m.uri, {
+          kind: m.kind === 'video' ? 'video' : 'image',
+          poster: m.poster ?? null,
+          existingRemote: true,
+        });
+      }
+    });
     setDraftSourceId(current);
+    // A server draft row hydrates with its own id as the publish-over
+    // target; a local shelf/import draft carries no server row yet.
+    if (serverListingIdRef) {
+      serverListingIdRef.current = draftIsServerRow ? draftListing.id : null;
+    }
     setErrors({});
     setDirty(false);
     resetAutoFill();
     resetPublishState();
     window.scrollTo({ top: 0 });
-  }, [draftListing, revokeAllUncommitted, resetAutoFill, resetPublishState, setDraft, setDraftSourceId, setErrors, setDirty]);
+  }, [draftListing, draftIsServerRow, serverListingIdRef, revokeAllUncommitted, updateMedia, resetAutoFill, resetPublishState, setDraft, setDraftSourceId, setErrors, setDirty]);
 
   const bannerDraft =
     pendingDraft &&

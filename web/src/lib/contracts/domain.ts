@@ -4,6 +4,7 @@
  */
 
 import type { CheckoutVerification, VerificationPath } from './verification';
+import type { SellerPolicySnapshot, StorefrontPolicies } from '../api/services/storefront';
 
 export type ListingCondition =
   | 'New with tags'
@@ -104,6 +105,11 @@ export interface Listing {
    *  buyable listing), so absence is the platform default — read through
    *  `listingOpenToOffers`, never as a bare truthy check. */
   openToOffers?: boolean | null;
+  /** Seller-declared offer floor — % of list price below which offers are
+   *  rejected server-side (OFFER_BELOW_FLOOR). 0/null = no floor. The
+   *  server-computed GBP floor rides beside it so clients never recompute. */
+  minOfferPct?: number | null;
+  offerFloorGbp?: number | null;
   shippingMethod?: string | null;
   shippingPayer?: string | null;
   /** Delivery charge in GBP when the buyer pays postage — the live
@@ -146,6 +152,9 @@ export interface Listing {
     label?: string | null;
     summary?: string | null;
   } | null;
+  /** Published shop text (commerce block `sellerPolicies`); never
+   *  interpreted as eligibility or a delivery guarantee. */
+  sellerPolicies?: StorefrontPolicies | null;
 }
 
 /** Production discovery-tile contract — mirrors contracts/DiscoveryListingSummary.ts. */
@@ -926,6 +935,9 @@ export interface CommerceOrder extends Omit<Order, 'status'> {
   shippingCarrierId?: string | null;
   dispatchExtension?: DispatchExtension | null;
   fulfilmentSnapshot?: FulfilmentSnapshot | null;
+  /** Frozen quote-time shop policies (commerceApi.ts CommerceOrder) —
+   *  absent on orders placed before the snapshot contract existed. */
+  sellerPolicySnapshot?: SellerPolicySnapshot | null;
   /**
    * Wire fee split (GBP) — GET /orders/:id carries the real charge lines.
    * Present on live reads; fixture orders derive the same split from the

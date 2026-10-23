@@ -11,7 +11,7 @@
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
-import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import { CURRENCIES } from '@/lib/constants/currencies';
 import { usePayoutAccounts } from './withdraw/usePayoutAccounts';
 
@@ -57,6 +57,10 @@ export function WalletBalanceHero({
 }: WalletBalanceHeroProps) {
   const { defaultDestination, isLoading: payoutsLoading, isError: payoutsError } =
     usePayoutAccounts();
+  // Display-currency pref — the hero balance + pending notice convert
+  // post-hydration when a real rate exists; the wallet's own currency
+  // renders otherwise (funds stay GBP — display only).
+  const { formatPrice } = useDisplayCurrency();
 
   return (
     <section aria-label="Balance" className="px-4 pt-8 sm:px-6 md:pt-10">

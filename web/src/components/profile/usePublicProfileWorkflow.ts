@@ -17,6 +17,7 @@ import { useInboxSafety } from '@/components/inbox/inboxSafety';
 import { useSettingsPrefs } from '@/lib/store/settingsPrefs';
 import { useToast } from '@/components/ui/Toast';
 import { useOwnerBoards } from '@/components/profile/useOwnerBoards';
+import type { UserListingSort } from '@/lib/api/services/listings';
 import type { ProfileStatKey } from '@/components/profile/ProfileHero';
 import { closetMosaicCells, CLOSET_MOSAIC_MIN } from '@/components/closet';
 import { getListingCoverUri } from '@/lib/utils/media';
@@ -43,17 +44,39 @@ export function usePublicProfileWorkflow() {
   } = usePublicProfileByUsername(username);
   const user = aggregate?.user ?? null;
 
-  const {
-    data: listings,
-    isPending: listingsLoading,
-    isError: listingsError,
-    isFetching: listingsFetching,
-    refetch: retryListings,
-    hasNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    fetchNextPage,
-  } = useSellerListingsPaged(user?.id ?? '');
+  // Shop inventory browse state (native useShopInventorySearch parity):
+  // the field value is immediate; the debounced query is what reaches
+  // the listings wire (~300ms trailing, clear applies instantly) and the
+  // state resets with the seller.
+  const [shopSearchText, setShopSearchText] = useState('');
+  const [shopQuery, setShopQuery] = useState('');
+  const [shopSort, setShopSort] = useState<UserListingSort>('newest');
+  useEffect(() => {
+    setShopSearchText('');
+    setShopQuery('');
+    setShopSort('newest');
+  }, [user?.id]);
+  useEffect(() => {
+    const next = shopSearchText.trim();
+    if (!next) {
+      setShopQuery('');
+      return;
+    }
+    const timer = setTimeout(() => setShopQuery(next), 300);
+    return () => clearTimeout(timer);
+  }, [shopSearchText]);
+  const shopSearchDebouncing = shopSearchText.trim() !== shopQuery;
+  const clearShopSearch = () => {
+    setShopSearchText('');
+    setShopQuery('');
+  };
+  // Browsing = a settled search term or a non-default sort. The curated
+  // rail only earns its place on the unfiltered for-sale view.
+  const isBrowsing = Boolean(shopQuery) || shopSort !== 'newest';
+  const shopBrowse = { q: shopQuery || undefined, sort: shopSort };
+
+  const forSaleQuery = useSellerListingsPaged(user?.id ?? '', 'active', shopBrowse);
+  const soldListingsQuery = useSellerListingsPaged(user?.id ?? '', 'sold', shopBrowse);
 
   const { data: reviews, isPending: reviewsLoading, isError: reviewsError, isFetching: reviewsFetching, refetch: retryReviews } = useReviews(user?.id ?? '');
   const { data: reviewSummary } = useReviewSummary(user?.id ?? '');
@@ -69,8 +92,8 @@ export function usePublicProfileWorkflow() {
   }, [user?.id, me?.id, router]);
 
   const closetThumbs = useMemo(
-    () => (listings ?? []).slice(0, 3).map((l) => getListingCoverUri(l.images)),
-    [listings],
+    () => (forSaleQuery.data ?? []).slice(0, 3).map((l) => getListingCoverUri(l.images)),
+    [forSaleQuery.data],
   );
 
   const looksQuery = useQuery({
@@ -92,9 +115,12 @@ export function usePublicProfileWorkflow() {
   const boardsQuery = useOwnerBoards(user?.id ?? '', false, aggregate?.canViewSocialContent !== false);
   const boards = boardsQuery.boards;
 
-  const closetListings = listings ?? [];
-  const forSale = closetListings.filter((l) => !l.isSold);
-  const soldListings = closetListings.filter((l) => l.isSold);
+  // Each segment reads its own server-scoped page walk — the server's
+  // status filter replaces the old client-side isSold split, so a sold
+  // search never waits behind pages of for-sale rows.
+  const forSale = forSaleQuery.data ?? [];
+  const soldListings = soldListingsQuery.data ?? [];
+  const closetListings = [...forSale, ...soldListings];
   const reviewRows = reviews ?? [];
 
   // Closet counts come from the aggregate's server totals
@@ -156,6 +182,18 @@ export function usePublicProfileWorkflow() {
 
   const activeTab: ProfileTabKey = tabs.some((t) => t.key === tab) ? tab : 'about';
 
+  // The shop tab that's actually on screen owns the exposed loading /
+  // error / pagination truth (native `activeQuery` selection).
+  const shopListingsQuery = activeTab === 'sold' ? soldListingsQuery : forSaleQuery;
+  const listingsLoading = shopListingsQuery.isPending;
+  const listingsError = shopListingsQuery.isError;
+  const listingsFetching = shopListingsQuery.isFetching;
+  const retryListings = shopListingsQuery.refetch;
+  const hasNextPage = shopListingsQuery.hasNextPage;
+  const isFetchingNextPage = shopListingsQuery.isFetchingNextPage;
+  const isFetchNextPageError = shopListingsQuery.isFetchNextPageError;
+  const fetchNextPage = shopListingsQuery.fetchNextPage;
+
   const onStatPress = (stat: ProfileStatKey) => {
     setTab(stat === 'sold' ? 'sold' : stat === 'reviews' ? 'reviews' : 'items');
     requestAnimationFrame(() =>
@@ -215,6 +253,14 @@ export function usePublicProfileWorkflow() {
     reviewsFetching,
     retryReviews,
     sellerTrust,
+    shopSearchText,
+    setShopSearchText,
+    clearShopSearch,
+    shopSort,
+    setShopSort,
+    shopQuery,
+    shopSearchDebouncing,
+    isBrowsing,
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,

@@ -25,6 +25,7 @@ import { SettingsRow } from './SettingsRow';
 import { DeleteAccountRow } from './DataView';
 import { SettingsSearch } from './SettingsSearch';
 import { SettingsIdentityRow } from './SettingsIdentityRow';
+import { SettingsHealthPills } from './SettingsHealthPills';
 import { SettingsExperienceSection } from './SettingsExperienceSection';
 import { SettingsModals } from './SettingsModals';
 import { SettingsRouteSync } from './SettingsRouteSync';
@@ -34,6 +35,8 @@ import { useSession } from '@/lib/session/SessionProvider';
 import { useToast } from '@/components/ui/Toast';
 import { useWalletData } from '@/components/wallet/useWalletData';
 import { useHydrated } from '@/lib/store/useStore';
+import { useSettingsPrefs } from '@/lib/store/settingsPrefs';
+import { DEFAULT_CURRENCY_CODE, toSupportedCurrency } from '@/lib/constants/currencies';
 import { useDensity } from '@/lib/density';
 import { useAccent } from '@/lib/accent';
 import { useLocale } from '@/lib/i18n/useLocale';
@@ -67,6 +70,11 @@ export function SettingsView() {
   const hydrated = useHydrated();
   const { density, setDensity } = useDensity();
   const { accent, setAccent } = useAccent();
+  // Display-currency pref — persisted slice; a foreign stored value
+  // resolves to the default rather than reaching the formatters.
+  const storedCurrency = useSettingsPrefs((s) => s.preferredCurrency);
+  const setPreferredCurrency = useSettingsPrefs((s) => s.setPreferredCurrency);
+  const currencyCode = toSupportedCurrency(storedCurrency) ?? DEFAULT_CURRENCY_CODE;
 
   // Hydrate from the document + stored key — the pre-paint resolver in
   // layout.tsx already applied stored/system theme, then keep this view
@@ -182,6 +190,11 @@ export function SettingsView() {
             onSignIn={() => router.push('/auth')}
           />
 
+          {/* Account-health pills — completed security steps only, each
+              derived from real session/account state (mobile
+              SettingsHealthPills grammar). */}
+          <SettingsHealthPills />
+
           <SettingsSection
             id={settingsSectionId('Your account')}
             title="Your account"
@@ -293,6 +306,7 @@ export function SettingsView() {
             hydrated={hydrated}
             accent={accent}
             density={density}
+            currencyCode={currencyCode}
             language={language}
             onOpenSheet={setSheet}
           />
@@ -366,6 +380,8 @@ export function SettingsView() {
         onSelectAccent={setAccent}
         density={density}
         onSelectDensity={setDensity}
+        currency={currencyCode}
+        onSelectCurrency={setPreferredCurrency}
       />
     </>
   );

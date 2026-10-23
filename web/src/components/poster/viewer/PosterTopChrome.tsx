@@ -19,7 +19,15 @@ interface PosterTopChromeProps {
   authorUsername: string | null;
   authorHref: string | null;
   createdAt?: string;
-  isOwn: boolean;
+  /** Owner tier — kept in the signature for the owner-aware chrome row
+   *  (the overflow now renders for every viewer; owner/non-owner rows
+   *  split inside the options sheet). */
+  isOwn?: boolean;
+  /** Video frames only — mute toggle sits in the control row (native
+   *  topControlRow parity); hidden for image/text frames. */
+  isVideo?: boolean;
+  muted?: boolean;
+  onToggleMute?: () => void;
   onShare: () => void;
   onOpenOptions: () => void;
   onClose: () => void;
@@ -34,7 +42,9 @@ export function PosterTopChrome({
   authorUsername,
   authorHref,
   createdAt,
-  isOwn,
+  isVideo,
+  muted,
+  onToggleMute,
   onShare,
   onOpenOptions,
   onClose,
@@ -78,9 +88,7 @@ export function PosterTopChrome({
                     i < frame
                       ? '100%'
                       : i === frame
-                        ? frame === frameCount - 1
-                          ? '100%'
-                          : `${Math.min(progress * 100, 100)}%`
+                        ? `${Math.min(progress * 100, 100)}%`
                         : '0%',
                 }}
               />
@@ -101,15 +109,24 @@ export function PosterTopChrome({
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-2.5">{authorRow}</div>
         )}
-        <IconButton name="share" aria-label="Share poster" onMedia onClick={onShare} />
-        {isOwn ? (
+        {isVideo ? (
           <IconButton
-            name="more"
-            aria-label="Story options"
+            name={muted ? 'volumeMute' : 'volumeHigh'}
+            aria-label={muted ? 'Unmute' : 'Mute'}
+            aria-pressed={!muted}
             onMedia
-            onClick={onOpenOptions}
+            onClick={onToggleMute}
           />
         ) : null}
+        <IconButton name="share" aria-label="Share poster" onMedia onClick={onShare} />
+        {/* The overflow is for every viewer — owners get archive/delete,
+            non-owners get report; copy-link and download are shared. */}
+        <IconButton
+          name="more"
+          aria-label="Story options"
+          onMedia
+          onClick={onOpenOptions}
+        />
         <IconButton name="close" aria-label="Close poster" onMedia onClick={onClose} />
       </div>
     </div>

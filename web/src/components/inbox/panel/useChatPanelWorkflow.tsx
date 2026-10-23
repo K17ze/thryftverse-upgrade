@@ -46,6 +46,10 @@ import { useChatOptimisticQueue } from './useChatOptimisticQueue';
 import { useChatMessageFeed } from './useChatMessageFeed';
 import { useChatCommerceWorkflow } from './useChatCommerceWorkflow';
 import { useChatInteractions } from './useChatInteractions';
+import { useChatServerSearch } from './useChatServerSearch';
+import { useConversationAgents } from '../useConversationAgents';
+import { getAgentSuggestions } from '@/lib/api/services/conversationAgents';
+import { isMine, isSystem } from './ChatStreamUtils';
 import { computeChatSubtitle } from './chatSubtitle';
 
 export function useChatPanelWorkflow(conversationId: string) {
@@ -174,6 +178,24 @@ export function useChatPanelWorkflow(conversationId: string) {
   const groupReadOnly = isGroup && capabilities != null && !capabilities.canSendMessages;
   const composerOpen = !counterpartyBlocked && !groupReadOnly && !pendingRequest;
 
+  // Deployed chat agents — feeds the suggested-replies bar and the
+  // "Ask agent about this" context action. Same deployment read the
+  // group info page makes (shared query key, no extra traffic); the
+  // fetch only runs while the composer can actually send.
+  const agentsQuery = useConversationAgents(
+    conversationId,
+    hydrated && !isGuest && composerOpen,
+  );
+  const deployments = useMemo(
+    () => agentsQuery.data?.deployments ?? [],
+    [agentsQuery.data?.deployments],
+  );
+
+  // Server-side message search — live mode searches the full history;
+  // fixture/offline/failure falls back to the loaded-window filter in
+  // the feed (serverMatches stays null in every non-live case).
+  const serverSearch = useChatServerSearch(conversationId, interactions.query);
+
   // Raw messages for safety/role analysis
   const rawMessages = useMemo(() => {
     return [...history.older, ...(conversation?.messages ?? []), ...pending];
@@ -215,6 +237,7 @@ export function useChatPanelWorkflow(conversationId: string) {
     historyOlder: history.older,
     pending,
     query: interactions.query,
+    serverMatchIds: serverSearch.serverMatches?.ids ?? null,
     pin,
     composerOpen,
     receiptsEnabled,
@@ -242,6 +265,54 @@ export function useChatPanelWorkflow(conversationId: string) {
     senderNameFor,
     previewTextFor,
   });
+
+  // Agent-suggested replies — deterministic suggestion grammar over the
+  // deployed agents, answering the last incoming message (mobile
+  // getAgentSuggestions port). The bar only shows while the composer is
+  // empty; that gate lives in the Composer where the text state lives.
+  const lastIncomingText = useMemo(
+    () =>
+      [...messages]
+        .reverse()
+        .find((m) => !isMine(m) && !isSystem(m) && !m.isDeleted && m.text)
+        ?.text ?? '',
+    [messages],
+  );
+  const suggestedReplies = useMemo(
+    () => getAgentSuggestions(deployments, lastIncomingText),
+    [deployments, lastIncomingText],
+  );
+  const suggestionsAgentName = deployments[0]?.botName;
+
+  // "Ask agent about this" — native spec-16 invocation: with a deployed
+  // agent the message text is staged into the composer behind the
+  // agent's invocation grammar (@slug mention, /command hint, or bare
+  // text for always-on agents); with none, group managers are routed to
+  // the info page's agent section (the web's real deployment surface —
+  // no fabricated picker).
+  const askAgentable =
+    deployments.length > 0 ||
+    (isGroup && capabilities?.canManage === true);
+  const askAgent = useCallback(
+    (m: Message) => {
+      const text = (m.text ?? '').trim();
+      if (!text) return;
+      const primary = deployments[0];
+      if (primary) {
+        const trigger = primary.agentConfig?.triggerMode ?? 'mention';
+        const invocation =
+          trigger === 'command'
+            ? primary.commandHint
+            : trigger === 'always'
+              ? ''
+              : `@${primary.botSlug}`;
+        interactions.prefillComposer(`${invocation} ${text}`.trim());
+      } else {
+        router.push(`/inbox/${conversationId}/info`);
+      }
+    },
+    [deployments, interactions, router, conversationId],
+  );
 
   const { toggleReaction, togglePollVote } = threadActions;
   const toggleReactionFor = useCallback(
@@ -294,6 +365,7 @@ export function useChatPanelWorkflow(conversationId: string) {
     history,
     loadOlder,
     searchQuery,
+    serverSearch,
     matches,
     groups,
     unreadAnchorId,
@@ -337,6 +409,11 @@ export function useChatPanelWorkflow(conversationId: string) {
     quickReplyRole,
     senderNameFor,
     previewTextFor,
+    deployments,
+    suggestedReplies,
+    suggestionsAgentName,
+    askAgentable,
+    askAgent,
     ...interactions,
     ...commerce,
   };

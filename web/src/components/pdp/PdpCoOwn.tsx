@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { useCoOwnAssetForListing } from '@/lib/hooks/coown-queries';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
-import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import { PdpSectionTitle } from './PdpSectionTitle';
 
 interface PdpCoOwnProps {
@@ -23,6 +23,9 @@ interface PdpCoOwnProps {
 }
 
 export function PdpCoOwn({ listingId }: PdpCoOwnProps) {
+  // Display-currency pref — the issuance unit price is a display figure;
+  // GBP until a real rate exists.
+  const { formatPrice } = useDisplayCurrency();
   const { data } = useCoOwnAssetForListing(listingId);
   // null (no binding), 404 and error all resolve to "no asset" — the
   // section never blocks the PDP and never fabricates a market link.

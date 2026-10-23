@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * useSellHydration — manages target resolution for ?edit=<id> and ?draft=<id>
- * routes in SellFlow, as well as inventory retrieval for the edit picker.
+ * useSellHydration — manages target resolution for ?edit=<id>, ?draft=<id>
+ * and the sell-similar seeds (?from=<id> / ?similar=<id>) in SellFlow, as
+ * well as inventory retrieval for the edit picker.
  */
 
 import { useMemo } from 'react';
@@ -22,6 +23,11 @@ interface UseSellHydrationOptions {
    *  fields from ANY listing (not ownership-gated — the source is a
    *  reference, not a record being republished). */
   fromId: string | null;
+  /** ?similar=<id> — the native "Sell similar" on the seller's own piece.
+   *  Resolves through the same detail read as ?from; the caller decides
+   *  seed depth from ownership (the ?relist= gate), so this hook only
+   *  resolves the listing. */
+  similarId: string | null;
   user: User | null;
   sessionLoading: boolean;
 }
@@ -30,6 +36,7 @@ export function useSellHydration({
   editId,
   draftParam,
   fromId,
+  similarId,
   user,
   sessionLoading,
 }: UseSellHydrationOptions) {
@@ -67,17 +74,50 @@ export function useSellHydration({
   );
   const editNotFound = Boolean(editId && !editing && !editLoading);
 
+  // ?draft=<id> — the draft-resume target. In live mode the id can be a
+  // real listings row left at status 'draft' by an interrupted publish
+  // (the seller hub links draft rows here), so it resolves through the
+  // same owner-gated fetch ?edit= uses — but only while the row is still
+  // a draft. An already-active id isn't a draft target (it's an edit),
+  // and a foreign or terminal row resolves to not-found, never an
+  // accidental publish-over.
+  const draftQuery = useQuery({
+    queryKey: ['sell-draft-listing', draftParam],
+    queryFn: ({ signal }) => listingsService.fetchListingById(draftParam ?? '', signal),
+    enabled: DATA_MODE === 'live' && Boolean(draftParam) && !editId,
+  });
+
+  const liveDraftListing = useMemo(() => {
+    const listing = draftQuery.data;
+    if (!listing || listing.status !== 'draft') return null;
+    return user && listing.sellerId === user.id ? listing : null;
+  }, [draftQuery.data, user]);
+
   const draftListing = useMemo(() => {
     if (!draftParam || editId) return null;
+    // Local shelf + import drafts exist in both modes; the server draft
+    // row is live-mode only. Prefer the server row — it's the
+    // publish-over target, the local shelf copy is its mirror.
     return (
-      (DATA_MODE === 'live' ? null : sellerDraftById(draftParam)) ??
+      liveDraftListing ??
+      sellerDraftById(draftParam) ??
       (importDrafts.data ?? []).find((d) => d.id === draftParam) ??
       null
     );
-  }, [draftParam, editId, importDrafts.data]);
+  }, [draftParam, editId, liveDraftListing, importDrafts.data]);
 
-  const draftLoading = Boolean(draftParam && !draftListing && importDrafts.isLoading);
-  const draftNotFound = Boolean(draftParam && !draftListing && !importDrafts.isLoading);
+  const draftLoading = Boolean(
+    draftParam &&
+      !draftListing &&
+      (importDrafts.isLoading ||
+        (DATA_MODE === 'live' && (draftQuery.isLoading || sessionLoading))),
+  );
+  const draftNotFound = Boolean(
+    draftParam &&
+      !draftListing &&
+      !importDrafts.isLoading &&
+      (DATA_MODE !== 'live' || (!draftQuery.isLoading && !sessionLoading)),
+  );
 
   // ?from=<id> — the reference listing for a sell-similar draft. Unlike
   // ?edit it is NOT ownership-gated (any listing can seed a new draft)
@@ -98,6 +138,31 @@ export function useSellHydration({
   );
   const fromNotFound = Boolean(fromId && !editId && !fromListing && !fromLoading);
 
+  // ?similar=<id> — the deep sell-similar source. Same resolution shape
+  // as ?from (any listing id resolves here; ownership gates seed DEPTH
+  // in the workflow, the same check ?relist= runs before prefilling).
+  const similarQuery = useQuery({
+    queryKey: ['sell-similar-listing', similarId],
+    queryFn: ({ signal }) => listingsService.fetchListingById(similarId ?? '', signal),
+    // A draft target outranks the seed — no fetch it can never use.
+    enabled:
+      DATA_MODE === 'live' && Boolean(similarId) && !editId && !draftParam,
+  });
+  const similarListing = useMemo(() => {
+    if (!similarId || editId) return null;
+    if (DATA_MODE === 'live') return similarQuery.data ?? null;
+    return listingById(similarId) ?? null;
+  }, [similarId, editId, similarQuery.data]);
+  const similarLoading = Boolean(
+    similarId &&
+      !editId &&
+      DATA_MODE === 'live' &&
+      (similarQuery.isLoading || sessionLoading),
+  );
+  const similarNotFound = Boolean(
+    similarId && !editId && !similarListing && !similarLoading,
+  );
+
   const ownListings = useMemo(
     () =>
       (DATA_MODE === 'live' ? (myListings.data ?? []) : (myListings.data ?? MY_LISTINGS)).filter(
@@ -111,11 +176,17 @@ export function useSellHydration({
     editLoading,
     editNotFound,
     draftListing,
+    /** True when the draft target resolved to a real server listings row —
+     *  publish resumes it with a PATCH instead of creating a twin. */
+    draftIsServerRow: Boolean(liveDraftListing),
     draftLoading,
     draftNotFound,
     fromListing,
     fromLoading,
     fromNotFound,
+    similarListing,
+    similarLoading,
+    similarNotFound,
     ownListings,
     importDrafts,
   };

@@ -6,9 +6,12 @@ import type { PosterTag } from '@/lib/data/fixtures-posters';
 
 interface PosterHotspotsProps {
   tags: PosterTag[];
+  /** Tap telemetry — the workflow records the click against the frame id
+   *  (fire-and-forget); the listing link still navigates normally. */
+  onTagPress?: (tagId: string) => void;
 }
 
-export function PosterHotspots({ tags }: PosterHotspotsProps) {
+export function PosterHotspots({ tags, onTagPress }: PosterHotspotsProps) {
   if (tags.length === 0) return null;
 
   return (
@@ -17,6 +20,7 @@ export function PosterHotspots({ tags }: PosterHotspotsProps) {
         <Link
           key={tag.id}
           href={`/item/${tag.listingId}`}
+          onClick={() => onTagPress?.(tag.id)}
           className="group absolute z-elevated"
           style={{ left: `${tag.x * 100}%`, top: `${tag.y * 100}%` }}
           aria-label={`Shop ${tag.label}`}

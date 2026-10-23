@@ -20,9 +20,12 @@ interface ReminderToggleProps {
   session: LiveSession;
   /** Rail cards run compact; timeline rows use the same geometry. */
   className?: string;
+  /** Scrim palette for the media-overlay placement (viewer stage) —
+   *  same grammar as IconButton's onMedia. */
+  onMedia?: boolean;
 }
 
-export function ReminderToggle({ session, className = '' }: ReminderToggleProps) {
+export function ReminderToggle({ session, className = '', onMedia = false }: ReminderToggleProps) {
   const { show } = useToast();
   const { reminded, toggle } = useLiveReminders();
   const isReminded = reminded.has(session.id) || session.reminderSet === true;
@@ -51,9 +54,13 @@ export function ReminderToggle({ session, className = '' }: ReminderToggleProps)
       }}
       aria-pressed={isReminded}
       className={`pressable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3.5 text-caption font-semibold ${
-        isReminded
-          ? 'bg-brand-subtle text-text-primary'
-          : 'border border-border bg-transparent text-text-primary hover:border-text-muted'
+        onMedia
+          ? isReminded
+            ? 'bg-scrim-text-primary/15 text-scrim-text-primary'
+            : 'border border-scrim-text-primary/25 bg-transparent text-scrim-text-primary hover:border-scrim-text-secondary'
+          : isReminded
+            ? 'bg-brand-subtle text-text-primary'
+            : 'border border-border bg-transparent text-text-primary hover:border-text-muted'
       } ${className ?? ''}`}
     >
       <Icon name={isReminded ? 'check' : 'notifications'} size={14} filled={isReminded} />

@@ -11,7 +11,12 @@ import Link from 'next/link';
 import type { Listing } from '@/lib/contracts/domain';
 import type { CheckoutTotals } from '@/lib/commerce/postage';
 import type { CheckoutDeliveryQuote } from '@/lib/data/fixtures-checkout';
-import { postagePendingFor, type DeliverySelection } from './checkoutViewModel';
+import {
+  postagePendingFor,
+  type DeliverySelection,
+  type SellerPolicyReviewVm,
+} from './checkoutViewModel';
+import { CheckoutSellerPolicies } from './CheckoutSellerPolicies';
 import type { LiveBundleSellerLine } from '@/lib/commerce/bundlePricing';
 import { CHECKOUT_STAGE_LABELS, type CheckoutPayStage } from './CheckoutProgress';
 import { OrderSummary } from './OrderSummary';
@@ -34,6 +39,11 @@ interface CheckoutAsideProps {
    *  the summary's "Combined postage" lines only exist off this map. */
   combinedBySeller?: ReadonlyMap<string, boolean>;
   effectiveDelivery: DeliverySelection;
+  /** Immutable seller-policy snapshots bound to the selected artifact —
+   *  one block per distinct snapshot (native CheckoutSellerPolicies:
+   *  quote-sourced "saved with this quote" wins; the bound order's
+   *  "saved with this order" is the fallback). Empty in fixture mode. */
+  sellerPolicyReviews?: SellerPolicyReviewVm[];
   /** Live mode — per-item quote map (listingId → quotes). Postage is
    *  billed per order (one per item), so every parcel/ledger figure is
    *  derived from this, never once per parcel. */
@@ -64,6 +74,7 @@ export function CheckoutAside({
   bundleBySeller = null,
   combinedBySeller,
   effectiveDelivery,
+  sellerPolicyReviews = [],
   liveQuotes,
   verification,
   autoVerified,
@@ -227,6 +238,18 @@ export function CheckoutAside({
           {dispatchDays === 1 ? 'day' : 'days'} of payment — tracking lands on your order.
         </span>
       </p>
+
+      {/* Seller's shop policies — the immutable snapshot the selected
+          quote (or bound order) captured, rendered just above the terms
+          like the native review block. Keyed by artifact so a fresh
+          quote remounts the disclosure collapsed. */}
+      {sellerPolicyReviews.map((review) => (
+        <CheckoutSellerPolicies
+          key={review.key}
+          snapshot={review.snapshot}
+          reviewing={review.reviewing}
+        />
+      ))}
 
       {/* Legal sale terms */}
       <p className="mt-2 text-caption text-text-muted">

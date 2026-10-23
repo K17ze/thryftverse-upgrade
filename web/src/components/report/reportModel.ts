@@ -7,11 +7,11 @@
 
 import type { AppIconName } from '@/components/ui/Icon';
 
-export type ReportTargetType = 'listing' | 'user';
+export type ReportTargetType = 'listing' | 'user' | 'poster';
 
 export interface ReportTarget {
   type: ReportTargetType;
-  /** Listing id or user id the report is filed against. */
+  /** Listing id, user id, or poster frame id the report is filed against. */
   id: string;
   /** Human context for the confidential line — listing title or @username. */
   label?: string;
@@ -128,7 +128,9 @@ export const REPORT_REASONS: ReportReasonOption[] = [
 ];
 
 export function reportTitleFor(type: ReportTargetType): string {
-  return type === 'user' ? 'Report account' : 'Report listing';
+  if (type === 'user') return 'Report account';
+  if (type === 'poster') return 'Report story';
+  return 'Report listing';
 }
 
 // ── DSA notice-and-action (illegal content) ─────────────────────────────────

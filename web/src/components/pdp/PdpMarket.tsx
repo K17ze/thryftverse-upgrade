@@ -32,7 +32,8 @@ import Link from 'next/link';
 import { AppImage } from '@/components/ui/AppImage';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
-import { formatPrice, timeAgo } from '@/lib/utils/format';
+import { timeAgo } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import { PdpSectionTitle } from './PdpSectionTitle';
 
 interface PdpMarketProps {
@@ -91,6 +92,10 @@ interface InsightRow {
 }
 
 export function PdpMarket({ listing }: PdpMarketProps) {
+  // Display-currency pref — the whole market ledger (list price, comps,
+  // bids, last sale) is read-only evidence, so every figure converts
+  // post-hydration; GBP until a real rate exists.
+  const { formatPrice } = useDisplayCurrency();
   const {
     priceEvents, soldComps, isLoading, priceHistoryStatus,
     isPriceHistoryFetching, retryPriceHistory,

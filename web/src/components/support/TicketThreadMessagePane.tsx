@@ -25,6 +25,7 @@ export function TicketThreadMessagePane({
     contestReason,
     setContestReason,
     contestBusy,
+    acceptBusy,
     submitContest,
     handleAccept,
     closed,
@@ -119,31 +120,25 @@ export function TicketThreadMessagePane({
             </div>
           ) : (
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-              {DATA_MODE !== 'live' ? (
-                <Button
-                  variant="primary"
-                  size="md"
-                  icon="check"
-                  onClick={handleAccept}
-                >
-                  Accept resolution
-                </Button>
-              ) : null}
               <Button
-                variant={DATA_MODE === 'live' ? 'primary' : 'outline'}
+                variant="primary"
+                size="md"
+                icon="check"
+                onClick={() => void handleAccept()}
+                disabled={acceptBusy}
+              >
+                {acceptBusy ? 'Accepting…' : 'Accept resolution'}
+              </Button>
+              <Button
+                variant="outline"
                 size="md"
                 onClick={() => setContesting(true)}
+                disabled={acceptBusy}
               >
                 Contest decision
               </Button>
             </div>
           )}
-          {DATA_MODE === 'live' && !contesting ? (
-            <p className="mt-3 text-caption text-text-muted">
-              Accepting a resolution isn&apos;t available on web yet — contest it here or accept it
-              in the Thryftverse app.
-            </p>
-          ) : null}
         </section>
       ) : null}
 

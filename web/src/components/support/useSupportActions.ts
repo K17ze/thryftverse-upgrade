@@ -7,6 +7,7 @@ import type {
 } from '@/lib/contracts/support';
 import { topicById } from '@/lib/contracts/support';
 import { DATA_MODE } from '@/lib/api/client';
+import { parseApiError } from '@/lib/api/http';
 import * as supportService from '@/lib/api/services/support';
 import { useSession } from '@/lib/session/SessionProvider';
 import {
@@ -214,10 +215,48 @@ export function useSupportActions() {
       if (body != null) deliver(ticketId, messageId, body);
     },
 
-    /** Fixture mode only — no accept endpoint exists yet, so live cases
-     *  keep the proposed resolution without a fake cache write. */
-    acceptResolution: (ticketId: string): void => {
-      if (DATA_MODE === 'live') return;
+    /**
+     * Accept a proposed resolution — live mode POSTs
+     * /support/cases/:id/accept-resolution. On success the cache converges
+     * to closed and the detail read refetches so the real case_closed
+     * event lands in the log. A 409 CASE_CLOSED means the case closed
+     * elsewhere — converge to the same closed state. CASE_NOT_RESOLVED
+     * means the decision changed under us — refetch and report honestly,
+     * no fake write. Fixture mode writes the equivalent local transition.
+     */
+    acceptResolution: async (
+      ticketId: string,
+    ): Promise<'accepted' | 'already_closed' | 'not_resolved' | 'failed'> => {
+      const convergeClosed = () =>
+        mapTicket(ticketId, (ticket) => ({
+          ...ticket,
+          status: 'closed' as const,
+          operationalState: 'closed',
+          updatedAt: new Date().toISOString(),
+        }));
+
+      if (DATA_MODE === 'live') {
+        try {
+          await supportService.acceptCaseResolution(ticketId);
+          convergeClosed();
+          invalidateTicket(ticketId);
+          return 'accepted';
+        } catch (error) {
+          const parsed = parseApiError(error);
+          if (parsed.status === 409 && parsed.code === 'CASE_CLOSED') {
+            // Already closed server-side — converge, don't error.
+            convergeClosed();
+            invalidateTicket(ticketId);
+            return 'already_closed';
+          }
+          if (parsed.status === 409 && parsed.code === 'CASE_NOT_RESOLVED') {
+            // Decision moved under us — pull the real state back in.
+            invalidateTicket(ticketId);
+            return 'not_resolved';
+          }
+          return 'failed';
+        }
+      }
       const now = new Date().toISOString();
       mapTicket(ticketId, (ticket) => ({
         ...ticket,
@@ -239,6 +278,7 @@ export function useSupportActions() {
         ],
         updatedAt: now,
       }));
+      return 'accepted';
     },
 
     /**

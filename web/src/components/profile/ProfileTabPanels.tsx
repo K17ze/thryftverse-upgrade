@@ -2,9 +2,10 @@ import React from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListEnd } from '@/components/ui/ListEnd';
-import { ClosetListingsSection } from '@/components/closet';
 import { LooksGrid, LooksGridSkeleton } from '@/components/profile/LooksGrid';
-import { ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
+import { ClosetGrid, ClosetGridSkeleton } from '@/components/profile/ClosetGrid';
+import { ShopInventoryControls } from '@/components/profile/ShopInventoryControls';
+import { ShopRail } from '@/components/profile/ShopRail';
 import { BoardCard, BoardGrid } from '@/components/profile/BoardGrid';
 import { BoardResults } from '@/components/profile/BoardResults';
 import { ProfileAbout, type StorefrontPolicies } from '@/components/profile/ProfileAbout';
@@ -13,6 +14,7 @@ import { boardHref } from '@/components/profile/profileViewModel';
 import { useBoardCoverThumbs } from '@/components/profile/boardMedia';
 import type { OwnerBoard, OwnerBoardsResult } from '@/components/profile/useOwnerBoards';
 import type { ProfileTabKey } from './usePublicProfileWorkflow';
+import type { UserListingSort } from '@/lib/api/services/listings';
 import type { Listing, Look, Review, User } from '@/lib/contracts/domain';
 
 /** A failed refresh retains known rows; a failed first read cannot imply empty. */
@@ -81,6 +83,20 @@ export function PublicBoardCard({ board }: { board: OwnerBoard }) {
   );
 }
 
+/** Shop-local browse state (native useShopInventorySearch parity): the
+ *  field text is immediate, `query` is the debounced term the listings
+ *  query actually runs, and `isBrowsing` gates the curated rail. */
+export interface ShopBrowseControls {
+  searchText: string;
+  query: string;
+  isDebouncing: boolean;
+  isBrowsing: boolean;
+  sort: UserListingSort;
+  onSearchChange: (value: string) => void;
+  onClearSearch: () => void;
+  onSortChange: (sort: UserListingSort) => void;
+}
+
 export function ProfileTabPanels({
   activeTab,
   user,
@@ -90,6 +106,8 @@ export function ProfileTabPanels({
   listingsError,
   listingsFetching,
   onRetryListings,
+  shopBrowse,
+  showShopRail,
   shopTotal,
   hasNextPage,
   isFetchingNextPage,
@@ -118,6 +136,10 @@ export function ProfileTabPanels({
   listingsError: boolean;
   listingsFetching: boolean;
   onRetryListings: () => void;
+  shopBrowse: ShopBrowseControls;
+  /** The curated featured rail only renders on the for-sale tab and only
+   *  when the shop itself is viewable. */
+  showShopRail?: boolean;
   shopTotal?: number;
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
@@ -140,8 +162,12 @@ export function ProfileTabPanels({
 }) {
   const shopTab: 'items' | 'sold' = activeTab === 'sold' ? 'sold' : 'items';
   const shopItems = shopTab === 'sold' ? soldListings : forSale;
-  // The marker rides inside ClosetListingsSection's footer so a
-  // closet-filter-empty result never carries a sign-off under it.
+  // While the next term is still debouncing the settled grid is stale —
+  // show the loading skeleton instead of rows the input no longer
+  // describes (native visibleListData grammar).
+  const visibleItems = shopBrowse.isDebouncing ? [] : shopItems;
+  // The marker only signs off a grid that actually shows items, so an
+  // empty result never carries a "you've reached the end" under it.
   const closetExhausted = !(
     hasNextPage ||
     isFetchingNextPage ||
@@ -151,49 +177,81 @@ export function ProfileTabPanels({
   return (
     <>
       {activeTab === 'items' || activeTab === 'sold' ? (
-        <ProfileReadGate label="listings" isLoading={listingsLoading} isError={listingsError && !isFetchNextPageError}
-          isFetching={listingsFetching} hasData={shopItems.length > 0}
-          onRetry={onRetryListings} skeleton={<ClosetGridSkeleton />}>
-          {shopItems.length === 0 && (shopTotal ?? 0) > 0 && (hasNextPage || isFetchNextPageError) ? (
-            <p role="status" className="px-4 py-6 text-body text-text-muted sm:px-6">These items haven&apos;t loaded yet. Load the next page to continue.</p>
-          ) : (
-          <ClosetListingsSection
-            key={shopTab}
-            items={shopItems}
-            isLoading={listingsLoading}
-            emptyIcon={shopTab === 'sold' ? 'pricetag' : 'bag'}
-            emptyTitle={shopTab === 'sold' ? 'Nothing sold yet' : 'Nothing for sale'}
-            emptySubtitle={
-              shopTab === 'sold'
-                ? `@${user.username} hasn't sold anything recently.`
-                : `@${user.username} has no active listings right now.`
-            }
-            stickyToolbar
-            footer={closetExhausted ? <ListEnd /> : undefined}
+        <>
+          <ShopInventoryControls
+            searchText={shopBrowse.searchText}
+            onSearchChange={shopBrowse.onSearchChange}
+            sort={shopBrowse.sort}
+            onSortChange={shopBrowse.onSortChange}
           />
-          )}
-
-          {/* Closet pagination — the service's nextCursor drives Load
-              more; a failed page gets an honest retry, an exhausted
-              closet ends with the section's footer marker. */}
-          {hasNextPage || isFetchingNextPage || isFetchNextPageError ? (
-            <div className="mt-6 flex flex-col items-center gap-2">
-              {isFetchNextPageError ? <p role="status" className="text-meta text-warning-text">Couldn&apos;t load the next page. Loaded items remain available.</p> : null}
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={isFetchingNextPage}
-                onClick={onFetchNextPage}
-              >
-                {isFetchingNextPage
-                  ? 'Loading…'
-                  : isFetchNextPageError
-                    ? 'Couldn’t load more — try again'
-                    : 'Load more'}
-              </Button>
-            </div>
+          {/* Controls sit above the curated window so hiding it while
+              browsing never moves the focused input — and the rail only
+              earns its place on the unfiltered for-sale view (native
+              shopRailItems grammar). */}
+          {shopTab === 'items' && showShopRail && !shopBrowse.isBrowsing ? (
+            <ShopRail ownerId={user.id} />
           ) : null}
-        </ProfileReadGate>
+          <ProfileReadGate label="listings" isLoading={listingsLoading || shopBrowse.isDebouncing} isError={listingsError && !isFetchNextPageError}
+            isFetching={listingsFetching} hasData={visibleItems.length > 0}
+            onRetry={onRetryListings} skeleton={<ClosetGridSkeleton />}>
+            {visibleItems.length === 0 && shopBrowse.query ? (
+              <EmptyState
+                icon="search"
+                title="No matching items"
+                subtitle={`No items match “${shopBrowse.query}” in this part of the shop.`}
+                actionLabel="Clear search"
+                onAction={shopBrowse.onClearSearch}
+                compact
+                announce
+              />
+            ) : visibleItems.length === 0 && (shopTotal ?? 0) > 0 && (hasNextPage || isFetchNextPageError) ? (
+              <p role="status" className="px-4 py-6 text-body text-text-muted sm:px-6">These items haven&apos;t loaded yet. Load the next page to continue.</p>
+            ) : (
+              <>
+                {/* Grid order is the server's verbatim — featured items
+                    live in the rail only, never re-ranked into the grid. */}
+                <ClosetGrid
+                  key={shopTab}
+                  items={visibleItems}
+                  emptyIcon={shopTab === 'sold' ? 'pricetag' : 'bag'}
+                  emptyTitle={shopTab === 'sold' ? 'Nothing sold yet' : 'Nothing for sale'}
+                  emptySubtitle={
+                    shopTab === 'sold'
+                      ? `@${user.username} hasn't sold anything recently.`
+                      : `@${user.username} has no active listings right now.`
+                  }
+                />
+                {closetExhausted && visibleItems.length > 0 ? <ListEnd /> : null}
+              </>
+            )}
+
+            {/* Closet pagination — the service's nextCursor drives Load
+                more; a failed page gets a 44px retry footer, an
+                exhausted closet ends with the ListEnd marker above. */}
+            {hasNextPage || isFetchingNextPage || isFetchNextPageError ? (
+              <div className="mt-6 flex flex-col items-center gap-2">
+                {isFetchNextPageError ? (
+                  <button
+                    type="button"
+                    onClick={onFetchNextPage}
+                    className="pressable min-h-11 px-4 text-body font-medium text-text-primary"
+                  >
+                    Couldn&apos;t load more. Retry
+                  </button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isFetchingNextPage}
+                    onClick={onFetchNextPage}
+                  >
+                    {isFetchingNextPage ? 'Loading…' : 'Load more'}
+                  </Button>
+                )}
+              </div>
+            ) : null}
+          </ProfileReadGate>
+        </>
       ) : null}
 
       {activeTab === 'looks' ? (

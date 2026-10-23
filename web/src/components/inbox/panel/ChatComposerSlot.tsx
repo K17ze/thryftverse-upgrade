@@ -3,6 +3,7 @@
 import { Composer } from '../Composer';
 import type { Message } from '@/lib/contracts/domain';
 import type { SendChatMessageInput } from '@/lib/hooks/queries';
+import type { SuggestedReply } from '@/lib/api/services/conversationAgents';
 
 interface ChatComposerSlotProps {
   conversationId: string;
@@ -23,6 +24,11 @@ interface ChatComposerSlotProps {
   onEditSubmit: (id: string, text: string) => void;
   onCancelEdit: () => void;
   onToggleBlocked: (participantId: string) => void;
+  /** Agent-suggested replies — the Composer owns the empty-text gate. */
+  suggestions: SuggestedReply[];
+  suggestionsAgentName?: string;
+  /** Nonce-tagged external text staging ("Ask agent about this"). */
+  prefill: { text: string; nonce: number } | null;
 }
 
 /**
@@ -51,6 +57,9 @@ export function ChatComposerSlot({
   onEditSubmit,
   onCancelEdit,
   onToggleBlocked,
+  suggestions,
+  suggestionsAgentName,
+  prefill,
 }: ChatComposerSlotProps) {
   return (
     <>
@@ -114,6 +123,9 @@ export function ChatComposerSlot({
           }
           onEditSubmit={onEditSubmit}
           onCancelEdit={onCancelEdit}
+          suggestions={suggestions}
+          suggestionsAgentName={suggestionsAgentName}
+          prefill={prefill}
         />
       )}
     </>

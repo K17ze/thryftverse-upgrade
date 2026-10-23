@@ -96,6 +96,10 @@ export interface BackendListingRow {
    *  Read tolerantly so a future payload lands without a contract edit. */
   acceptsOffers?: boolean | null;
   openToOffers?: boolean | null;
+  /** Seller-declared offer floor (migration 362) — listings.min_offer_pct
+   *  serialized camel, plus the server-computed GBP floor. */
+  minOfferPct?: number | string | null;
+  offerFloorGbp?: number | string | null;
   shippingMethod?: string | null;
   shippingPayer?: string | null;
   /** Flat delivery/returns fields — present when a payload projects the
@@ -391,6 +395,8 @@ export function mapBackendListingToListing(row: BackendListingRow): Listing | nu
     promotionId: row.promoted === true ? nonBlank(row.promotionId) : undefined,
     sustainabilityGrade: row.sustainabilityGrade ?? null,
     attributes: normalizeAttributes(row.attributes),
+    minOfferPct: toFinitePrice(row.minOfferPct),
+    offerFloorGbp: toFinitePrice(row.offerFloorGbp),
   };
 }
 
@@ -1106,6 +1112,9 @@ const EVENT_KIND_MAP: Record<string, NotificationKind> = {
   payment_failed: 'order',
   smart_sell_decision: 'order',
   saved_search_match: 'saved_search_match',
+  // Live-lot outbid files under Auctions in the native filter tabs —
+  // the 'live_' prefix would otherwise fall through to 'system'.
+  live_outbid: 'auction',
 };
 
 function eventKind(eventType: string | undefined): NotificationKind {
@@ -1390,6 +1399,8 @@ export interface CommerceUserOrderApi {
   shippingCarrierId?: string | null;
   fulfilmentSnapshot?: CommerceOrder['fulfilmentSnapshot'];
   dispatchExtension?: CommerceOrder['dispatchExtension'];
+  /** Frozen quote-time shop policies — absent on pre-contract orders. */
+  sellerPolicySnapshot?: CommerceOrder['sellerPolicySnapshot'];
   hasReview?: boolean;
   hasOpenResolution?: boolean;
   /** Seller SLA defect record (migration 284) — detail read only. */
@@ -1428,6 +1439,7 @@ export function mapCommerceUserOrder(o: CommerceUserOrderApi): CommerceOrder {
     shippingCarrierId: o.shippingCarrierId ?? null,
     fulfilmentSnapshot: o.fulfilmentSnapshot ?? null,
     dispatchExtension: o.dispatchExtension ?? null,
+    sellerPolicySnapshot: o.sellerPolicySnapshot ?? null,
     // Fee split + fulfilment timestamps — detail read carries them; the
     // summary resolves these first and only derives when absent.
     subtotalGbp: o.subtotalGbp,

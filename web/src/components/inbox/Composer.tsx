@@ -11,13 +11,16 @@
  *  - VoiceRecordingBar
  *  - QuickReplyMenu
  *  - ComposerInputBar
+ *  - SuggestedRepliesBar
  *  - useTypingSignal
  *  - useVoiceRecorder
  *  - useComposerEditStash
+ *  - useComposerStateSync
  */
 
 import { useCallback, useRef, useState, useEffect } from 'react';
 import type { SendChatMessageInput } from '@/lib/hooks/queries';
+import type { SuggestedReply } from '@/lib/api/services/conversationAgents';
 import { useToast } from '@/components/ui/Toast';
 import { useQuickRepliesData } from '@/lib/hooks/chat-queries';
 import { useHydrated } from '@/lib/store/useStore';
@@ -26,9 +29,11 @@ import { useChatDrafts } from './useChatDrafts';
 import { VoiceRecordingBar } from './composer/VoiceRecordingBar';
 import { StagedAttachmentPreview, type StagedAttachment } from './composer/StagedAttachmentPreview';
 import { ComposerBanners, type ComposerReply } from './composer/ComposerBanners';
+import { SuggestedRepliesBar } from './composer/SuggestedRepliesBar';
 import { useTypingSignal } from './composer/useTypingSignal';
 import { useVoiceRecorder } from './composer/useVoiceRecorder';
 import { useComposerEditStash } from './composer/useComposerEditStash';
+import { useComposerStateSync } from './composer/useComposerStateSync';
 import { ComposerInputBar } from './composer/ComposerInputBar';
 
 const MAX_HEIGHT = 128;
@@ -43,6 +48,13 @@ export interface ComposerProps {
   onCancelEdit?: () => void;
   threadId?: string;
   quickReplyRole?: 'buyer' | 'seller' | null;
+  /** Agent-suggested replies for the empty-composer bar. */
+  suggestions?: SuggestedReply[];
+  /** Name of the deployed agent suggesting — rides the bar's label. */
+  suggestionsAgentName?: string;
+  /** External text staging — a nonce-tagged request (the "Ask agent
+   *  about this" grammar) consumed once per nonce. */
+  prefill?: { text: string; nonce: number } | null;
 }
 
 export function Composer({
@@ -55,6 +67,9 @@ export function Composer({
   onCancelEdit,
   threadId,
   quickReplyRole = null,
+  suggestions = [],
+  suggestionsAgentName,
+  prefill = null,
 }: ComposerProps) {
   const toast = useToast();
   const [value, setValue] = useState('');
@@ -68,6 +83,15 @@ export function Composer({
   // flagged text is gone so editing away and back re-warns.
   const [draftWarning, setDraftWarning] = useState<ChatSafetyWarning | null>(null);
   const [draftWarningDismissed, setDraftWarningDismissed] = useState(false);
+  // The suggestion bar's × hides it for this conversation session; a
+  // thread switch re-arms it (the sanctioned derive-state-on-prop-change
+  // reset, same as the edit stash below).
+  const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
+  const suggestionThread = useRef(threadId);
+  if (suggestionThread.current !== threadId) {
+    suggestionThread.current = threadId;
+    if (suggestionsDismissed) setSuggestionsDismissed(false);
+  }
 
   const fileRef = useRef<HTMLInputElement>(null);
   const docFileRef = useRef<HTMLInputElement>(null);
@@ -109,6 +133,44 @@ export function Composer({
     areaRef,
   });
 
+  // Cross-device draft sync — the server state hydrates an untouched
+  // composer and keystrokes upsert back (live mode only; fixtures keep
+  // the localStorage draft path).
+  const { clearServerDraft } = useComposerStateSync({
+    threadId,
+    value,
+    setValue,
+    grow,
+  });
+
+  // External prefill — "Ask agent about this" stages text through a
+  // nonce-tagged request consumed once. An in-progress edit unwinds
+  // first: the fill lands on the commit where the composer is free, so
+  // staged text can never ride an edit submit.
+  const consumedPrefillNonce = useRef<number | null>(null);
+  const unwindForNonce = useRef<number | null>(null);
+  useEffect(() => {
+    if (!prefill || consumedPrefillNonce.current === prefill.nonce) return;
+    if (activeEdit) {
+      if (unwindForNonce.current !== prefill.nonce) {
+        unwindForNonce.current = prefill.nonce;
+        cancelEdit();
+      }
+      return;
+    }
+    consumedPrefillNonce.current = prefill.nonce;
+    setValue(prefill.text);
+    // Programmatic fills re-scan like a quick-reply pick — a staged text
+    // carrying risky grammar still warns.
+    setDraftWarning(detectComposerSafetyWarning(prefill.text));
+    setDraftWarningDismissed(false);
+    noteKeystroke(prefill.text);
+    requestAnimationFrame(() => {
+      grow();
+      areaRef.current?.focus();
+    });
+  }, [prefill, activeEdit, cancelEdit, noteKeystroke, grow]);
+
   // Picking a reply focuses the input — the quoted bar is the staging
   // area; sending clears it via the parent.
   useEffect(() => {
@@ -147,6 +209,9 @@ export function Composer({
     setValue('');
     setStaged(null);
     if (threadId) setDraft(threadId, '');
+    // The server-side draft row goes away on send (mobile grammar) —
+    // debounced upserts re-arm from a clean slate.
+    clearServerDraft();
     // The draft is gone — the warning and its dismissal go with it.
     setDraftWarning(null);
     setDraftWarningDismissed(false);
@@ -245,6 +310,19 @@ export function Composer({
         />
 
         <StagedAttachmentPreview staged={staged} onClear={clearStaged} />
+
+        {/* Agent-suggested replies — visible only while the field is
+            empty: a typed draft is stronger intent than a suggestion.
+            A pick fills the composer (never sends); × dismisses the bar
+            for this thread. */}
+        {!recording && !value.trim() && !suggestionsDismissed ? (
+          <SuggestedRepliesBar
+            suggestions={suggestions}
+            onSelect={(reply) => handleQuickReply(reply.text)}
+            onDismiss={() => setSuggestionsDismissed(true)}
+            agentName={suggestionsAgentName}
+          />
+        ) : null}
 
         {recording ? (
           <VoiceRecordingBar

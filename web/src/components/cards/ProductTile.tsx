@@ -8,9 +8,9 @@
  * on touch), and a ≤4-frame photo pager on hover-capable pointers
  * (dots + edge chevrons + swipe — TilePhotoPager). Single-image tiles
  * keep the 3% media-zoom; touch keeps the single-image tile. Metadata budget:
- * identity on a reserved two-line budget → price (+ struck original) →
- * size·condition · free delivery · offerability → auction state → seller/demand
- * footer. Media stays bare (Vinted/Grailed grammar) — the single exception is
+ * identity on a reserved two-line budget → price (+ struck original) +
+ * demand signal sharing one wrapping baseline row → size·condition · free
+ * delivery · offerability → auction state → seller-attribution footer. Media stays bare (Vinted/Grailed grammar) — the single exception is
  * the paid-placement disclosure, which is a property of the placement and not
  * of the item, so it rides the media as a MediaBadge bottom-left rather than
  * occupying a line in the caption: keeping it out of the caption is what makes
@@ -285,7 +285,7 @@ function ProductTileImpl({
         <TileQuickActions item={item} />
       </div>
 
-      {/* Info — metadata budget: identity (two-line budget) → price → size·condition · free delivery · offerability → auction state → seller/likes footer. The paid-placement disclosure is on the media above, not in this block. */}
+      {/* Info — metadata budget: identity (two-line budget) → price + demand on one wrapping baseline row → size·condition · free delivery · offerability → auction state → seller footer. The paid-placement disclosure is on the media above, not in this block. */}
       {!visualOnly ? (
         <TileMetadata item={item} seller={showSellerMeta ? seller : null} />
       ) : null}

@@ -32,6 +32,31 @@ import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 
 export type OfferRowAction = 'accept' | 'counter' | 'decline' | 'cancel';
 
+/**
+ * Wire-carried fields the fixture CommerceOffer type predates — all
+ * optional so fixture rows stay valid; the live mapper
+ * (services/commerce.mapOffer → useOffersWorkflow) fills them.
+ */
+export interface OfferWireFields {
+  /** listing_offers.parent_offer_id — the round this row superseded;
+   *  carried for chain consumers even though negotiationKey's
+   *  (listing, buyer, seller) grouping is what the history line walks. */
+  parentOfferId?: string | null;
+  /** Server-authored metadata — source === 'offer_to_likers' marks the
+   *  seller's fan-out to wishlist likers. */
+  metadata?: Record<string, unknown> | null;
+  /** Accept-side checkout reservation state when the wire carries it
+   *  (active | converted | expired | cancelled). */
+  reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
+  /** Server-stamped expiry instant (expired_at) — distinct from the
+   *  expiresAt deadline the countdown reads. */
+  expiredAt?: string | null;
+}
+
+/** A board row = the fixture-shaped CommerceOffer plus the wire fields
+ *  the live offer mapper carries — every fixture row stays assignable. */
+export type OfferBoardRow = CommerceOffer & OfferWireFields;
+
 /** The lg board grid — thumb | item | counterparty | offer | status |
  *  actions. Status and actions are FIXED tracks so every row's columns
  *  align (auto tracks would size per-row and break the board); exported
@@ -129,6 +154,71 @@ function expiryToneClass(expiresAt: string, nowMs: number): string {
   return 'text-text-muted';
 }
 
+// ── Counter chains (port of mobile components/offers/offerChains.ts) ──────
+//
+// The server persists every round of a negotiation as its own
+// listing_offers row, linked by parent_offer_id and stamped with
+// counter_round (0 = the buyer's opening offer) plus offered_by_user_id.
+// The list derives round/actor history here rather than asking the API
+// for a shape it does not have.
+
+/**
+ * One negotiation = one (listing, buyer, seller) triple. The backend only
+ * permits one pending offer per buyer/listing at a time and every counter
+ * reuses the same triple, so this key groups a whole counter chain
+ * without needing to walk parent_offer_id pointers.
+ */
+export function offerNegotiationKey(
+  offer: Pick<CommerceOffer, 'listingId' | 'buyerId' | 'sellerId'>,
+): string {
+  return `${offer.listingId}|${offer.buyerId}|${offer.sellerId}`;
+}
+
+/**
+ * Who authored a round. offeredByUserId is written by the server on every
+ * insert (counter route and offers-to-likers fan-out included); buyerId
+ * is the pre-migration fallback — the backend's own rule.
+ */
+export function offerAuthorId(offer: CommerceOffer): string {
+  return offer.offeredByUserId || offer.buyerId;
+}
+
+/** True when this row came from the seller's offer-to-likers fan-out. */
+export function isLikerOffer(offer: OfferBoardRow): boolean {
+  return offer.metadata?.source === 'offer_to_likers';
+}
+
+/**
+ * Compact "£18 you · £24 Alice" history line for the rounds before this
+ * one — mirror of mobile chainHistorySummary. counter_round is the
+ * server's own ordering; created_at only breaks defensive ties. Returns
+ * null when there is no earlier round — the row renders no history line.
+ */
+export function chainHistorySummary(
+  offer: CommerceOffer,
+  all: CommerceOffer[],
+  formatAmount: (gbp: number) => string,
+  authorLabel: (authorId: string) => string,
+): string | null {
+  const key = offerNegotiationKey(offer);
+  const prior = all
+    .filter(
+      (row) =>
+        offerNegotiationKey(row) === key &&
+        row.counterRound < offer.counterRound &&
+        row.id !== offer.id,
+    )
+    .sort(
+      (a, b) =>
+        a.counterRound - b.counterRound ||
+        Date.parse(a.createdAt) - Date.parse(b.createdAt),
+    );
+  if (prior.length === 0) return null;
+  return prior
+    .map((row) => `${formatAmount(row.amount)} ${authorLabel(offerAuthorId(row))}`)
+    .join(' · ');
+}
+
 /**
  * CounterLadder — the negotiation so far, from real offer fields: the
  * listing's asking price, then the standing move attributed to its author
@@ -169,7 +259,11 @@ function CounterLadder({
 }
 
 interface OfferRowProps {
-  offer: CommerceOffer;
+  offer: OfferBoardRow;
+  /** Every row on the board — the chain-history line walks sibling
+   *  rounds of the same negotiation (server returns one row per round).
+   *  Absent means the row renders without cross-round history. */
+  chainOffers?: OfferBoardRow[];
   direction: 'received' | 'sent';
   viewerId: string;
   /** Shared clock from the parent so every row's expiry ticks together. */
@@ -177,7 +271,7 @@ interface OfferRowProps {
   onAction: (offer: CommerceOffer, action: OfferRowAction) => void;
 }
 
-export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferRowProps) {
+export function OfferRow({ offer, chainOffers, direction, viewerId, nowMs, onAction }: OfferRowProps) {
   const LIVE = DATA_MODE === 'live';
   // Live rows resolve the real listing + counterparty (GET /listings/:id,
   // GET /sellers/:id); fixture rows read the catalogue. A live id that
@@ -212,6 +306,26 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
     live && offer.expiresAt
       ? formatOfferTimeLeft(Date.parse(offer.expiresAt) - nowMs)
       : null;
+
+  // Seller-authored fan-out to wishlist likers — the server stamps it in
+  // metadata.source; the row labels it like the native meta line does.
+  const liker = isLikerOffer(offer);
+
+  // "Earlier: £18 you · £24 @name" — the prior rounds of this negotiation
+  // when sibling rows resolve (live mode returns one row per round).
+  // A negotiation is two-party by contract, so every non-viewer author
+  // is the row's counterparty: its resolved name labels their rounds,
+  // with an honest role word while a name is still unresolved (native
+  // OffersScreen authorLabelFor grammar).
+  const chainSummary = chainOffers?.length
+    ? chainHistorySummary(offer, chainOffers, formatPrice, (authorId) => {
+        if (authorId === viewerId) return 'you';
+        const resolved = LIVE
+          ? seller.data?.username
+          : userById(authorId)?.username;
+        return resolved ?? (authorId === offer.sellerId ? 'Seller' : 'Buyer');
+      })
+    : null;
 
   /* The right-aligned trailing cluster — the resolved role/state action set,
      or the accepted-deal receipt line when the negotiation is done. It renders
@@ -295,10 +409,18 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
               <Icon name="clock" size={12} />
               {timeAgo(offer.updatedAt)}
             </span>
+            {liker ? <span className="text-text-muted">Private offer</span> : null}
           </p>
-          {/* Counter history — a compact ladder once a round has happened;
-              a fresh offer stays a fresh offer. */}
-          {offer.counterRound > 0 ? (
+          {/* Chain history — the real per-round record once sibling rows
+              resolve; the single-row ladder is the fixture model's
+              fallback, where the standing counter lives on the same row
+              instead of superseding into a fresh one. A fresh offer
+              stays a fresh offer. */}
+          {chainSummary ? (
+            <p className="tnum mt-1 clamp-1 text-meta text-text-muted">
+              Earlier: {chainSummary}
+            </p>
+          ) : offer.counterRound > 0 ? (
             <CounterLadder offer={offer} ownMove={ownMove} awaitingMe={awaitingMe} />
           ) : null}
           {/* Ball-in-court — the negotiation never leaves the reader
@@ -328,6 +450,7 @@ export function OfferRow({ offer, direction, viewerId, nowMs, onAction }: OfferR
           <p className="clamp-1 text-body text-text-secondary">
             {direction === 'received' ? 'From' : 'To'}{' '}
             <span className="font-medium text-text-primary">@{counterpartyName}</span>
+            {liker ? <span className="text-text-muted"> · Private offer</span> : null}
           </p>
           <p className="mt-0.5 flex items-center gap-1 text-caption text-text-muted">
             <Icon name="clock" size={12} />

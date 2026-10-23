@@ -39,6 +39,10 @@ export interface MessageActionsMenuProps {
   onSave?: () => void;
   onCopy?: () => void;
   onEdit?: () => void;
+  /** Agent invocation — stages the message into the composer behind the
+   *  deployed agent's grammar (the mobile spec-16 row); absent when no
+   *  agent path exists or the message carries no text. */
+  onAskAgent?: () => void;
   onReport?: () => void;
   /** Discard a failed pending send — local only, no server edge. */
   onRemove?: () => void;
@@ -76,6 +80,7 @@ export function MessageActionsMenu({
   onSave,
   onCopy,
   onEdit,
+  onAskAgent,
   onReport,
   onRemove,
   onDeleteForMe,
@@ -194,6 +199,7 @@ export function MessageActionsMenu({
     onSave,
     onEdit,
     onCopy,
+    onAskAgent,
     onReport,
     onRemove,
     onDeleteForMe,
@@ -342,6 +348,16 @@ export function MessageActionsMenu({
           onClick={pick(onCopy)}
         >
           Copy
+        </button>
+      ) : null}
+      {onAskAgent ? (
+        <button
+          type="button"
+          role="menuitem"
+          className={item}
+          onClick={pick(onAskAgent)}
+        >
+          Ask agent about this
         </button>
       ) : null}
       {onReport ? (

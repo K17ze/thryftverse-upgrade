@@ -1,16 +1,87 @@
 /** Formatting utilities — mirrors useFormattedPrice / time helpers. */
 
+import { currencyMinorExponent } from '@/lib/api/services/fx';
+import { convertFiat, type FxRates } from '@/lib/currency/rates';
+import {
+  CURRENCIES,
+  toSupportedCurrency,
+  type SupportedCurrencyCode,
+} from '@/lib/constants/currencies';
+
+/**
+ * A reader's display-currency target for price conversion — what
+ * `useDisplayCurrency()` hands `formatPrice`/`formatFromFiat`.
+ */
+export interface DisplayPriceTarget {
+  /** Preferred display currency (the persisted pref). */
+  currency: SupportedCurrencyCode;
+  /** Units-per-USD table; null/undefined = no rate — render the source
+   *  currency, never a number built on a rate that doesn't exist. */
+  rates?: FxRates | null;
+}
+
+/**
+ * Currency-aware amount format — the registry locale for supported codes
+ * (native formatFiatAmount parity: JPY renders ¥1,234, not ¥1,234.00),
+ * en-GB for anything else. Fraction digits honour the ISO minor-unit
+ * exponent, capped at the app's 2-dp grammar.
+ */
+function formatCurrencyAmount(value: number, code: SupportedCurrencyCode): string {
+  const meta = CURRENCIES[code];
+  const digits = Math.min(2, currencyMinorExponent(code));
+  return new Intl.NumberFormat(meta.locale, {
+    style: 'currency',
+    currency: code,
+    minimumFractionDigits: value % 1 === 0 ? 0 : digits,
+    maximumFractionDigits: digits,
+  }).format(value);
+}
+
 export function formatPrice(
   amount: number | null | undefined,
   currency = 'GBP',
+  display?: DisplayPriceTarget,
 ): string {
   if (amount == null) return '';
+  if (display) return formatFromFiat(amount, currency, display);
   return new Intl.NumberFormat('en-GB', {
     style: 'currency',
     currency,
     minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(amount);
+}
+
+/**
+ * Convert a fiat amount from a known source currency into the reader's
+ * display currency and format — the web port of native
+ * useFormattedPrice().formatFromFiat (listings are GBP-denominated).
+ *
+ * HONESTY CONTRACT — conversion happens only when the target differs
+ * from the source AND the rates table prices both legs. Any other path
+ * renders the source amount unconverted (the GBP grammar the app ships
+ * today): no rate → no fabricated number.
+ */
+export function formatFromFiat(
+  amount: number | null | undefined,
+  sourceCurrency: string = 'GBP',
+  display?: DisplayPriceTarget,
+): string {
+  if (amount == null) return '';
+  const source = toSupportedCurrency(sourceCurrency);
+  const target = display?.currency;
+
+  if (source && target && CURRENCIES[target]) {
+    const converted = convertFiat(amount, source, target, display?.rates);
+    if (converted != null) {
+      return formatCurrencyAmount(converted, target);
+    }
+    // No honest conversion (a missing leg — only reachable when the
+    // target differs from the source) — render the source untouched.
+    return formatPrice(amount, source);
+  }
+
+  return formatPrice(amount, sourceCurrency);
 }
 
 export function formatCount(n: number | null | undefined): string {

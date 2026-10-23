@@ -60,6 +60,8 @@ export function useLiveRoom(session: LiveSession | null) {
 
   const {
     viewerCount,
+    likeCount,
+    setLikeCount,
     messages,
     endSummary,
     outbid,
@@ -86,6 +88,11 @@ export function useLiveRoom(session: LiveSession | null) {
     /** SSE-verified count when the channel is up; the session row's
      *  server count otherwise — never a simulated drift. */
     viewerCount: live ? viewerCount ?? session?.viewers ?? null : null,
+    /** Server heart aggregate — seeded from the row, converged by
+     *  `live.like`; null in fixture mode. */
+    likeCount: live ? likeCount : null,
+    /** Own-send writeback for the paced like sender. */
+    setLikeCount,
     messages,
     /** `live.bid.placed` displaced this viewer — the dock's outbid
      *  state; null once they lead again or the lot rotates. */

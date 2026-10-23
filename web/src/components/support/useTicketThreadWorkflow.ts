@@ -41,6 +41,7 @@ export function useTicketThreadWorkflow(ticketId: string) {
   const [contesting, setContesting] = useState(false);
   const [contestReason, setContestReason] = useState('');
   const [contestBusy, setContestBusy] = useState(false);
+  const [acceptBusy, setAcceptBusy] = useState(false);
 
   const ticket = useMemo(
     () => (tickets ?? []).find((t) => t.id === ticketId) ?? null,
@@ -95,10 +96,18 @@ export function useTicketThreadWorkflow(ticketId: string) {
     show('Specialist requested — they reply in this thread.', 'success');
   };
 
-  const handleAccept = () => {
-    if (!ticket) return;
-    acceptResolution(ticket.id);
-    show('Resolution accepted — case closed.', 'success');
+  const handleAccept = async () => {
+    if (!ticket || acceptBusy) return;
+    setAcceptBusy(true);
+    const result = await acceptResolution(ticket.id);
+    setAcceptBusy(false);
+    if (result === 'accepted' || result === 'already_closed') {
+      show('Resolution accepted — case closed.', 'success');
+    } else if (result === 'not_resolved') {
+      show('This case is no longer awaiting a decision — we refreshed it for you.', 'info');
+    } else {
+      show('Could not accept the resolution — try again.', 'error');
+    }
   };
 
   const submitContest = async () => {
@@ -158,6 +167,7 @@ export function useTicketThreadWorkflow(ticketId: string) {
     contestReason,
     setContestReason,
     contestBusy,
+    acceptBusy,
     loadEarlier,
     send,
     handleRetry,

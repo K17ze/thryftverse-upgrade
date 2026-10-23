@@ -17,6 +17,51 @@ import {
 import { parsePriceInput, protectionFeeGbp } from './sellPricing';
 
 /**
+ * Compose the persisted listing description — verbatim port of the mobile
+ * `composeDescriptionWithTags` (utils/sellScreenLogic.ts). The listings
+ * contract has no `tags` column: the durable, searchable representation of
+ * collected tags (and seller-asserted sustainability labels, folded the
+ * same way in the native AI-listing flow) is hashtags in the description
+ * body. Without this every collected tag was silently dropped at publish.
+ */
+export function composeDescriptionWithTags(description: string, tags: string[]): string {
+  const cleaned = tags
+    .map((tag) =>
+      tag
+        .trim()
+        .toLowerCase()
+        .replace(/^#+/, '')
+        .replace(/\s+/g, '_')
+        // Hashtag charset — punctuation like hyphens would split the token.
+        .replace(/[^a-z0-9_]+/g, ''))
+    .filter(Boolean);
+  if (cleaned.length === 0) return description;
+  const hashtags = cleaned.map((tag) => `#${tag}`).join(' ');
+  return description ? `${description}\n\n${hashtags}` : hashtags;
+}
+
+/**
+ * Parse the seller-declared minimum-offer field — verbatim port of the
+ * mobile `parseMinOfferPct`. The contract is an integer 0–100, or null
+ * when the seller leaves the field empty (no floor). Rejects non-integers
+ * and out-of-range values so a malformed floor never reaches the write
+ * path.
+ */
+export function parseMinOfferPct(
+  raw: string,
+): { ok: true; value: number | null } | { ok: false } {
+  const trimmed = raw.trim();
+  if (trimmed === '') return { ok: true, value: null };
+  const n = Number(trimmed);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n < 0 || n > 100) {
+    return { ok: false };
+  }
+  // 0 is preserved verbatim — the contract treats 0 and null alike
+  // ("no floor"), so the value the seller typed is what gets sent.
+  return { ok: true, value: n };
+}
+
+/**
  * Prefill the draft from an existing listing — the ?edit=<id> path.
  * Taxonomy values are canonicalised on the way in: the draft only ever
  * carries ids the pickers can emit, so re-publishing an edited listing
@@ -33,6 +78,10 @@ export function draftFromListing(listing: Listing): SellDraft {
     ? listing.media.map((m) => m.uri)
     : listing.images;
   return {
+    // Editing an existing listing can't change its sale format — the
+    // auction/Co-Own surfaces manage their own state, so edits always
+    // compose as sell_now.
+    listingMode: 'sell_now',
     photos: stagedUris.filter(Boolean),
     title: listing.title ?? '',
     brand: listing.brand ?? '',
@@ -50,6 +99,10 @@ export function draftFromListing(listing: Listing): SellDraft {
     sustainabilityTags: listingSustainabilityTags(listing),
     shippingMethod: isShippingMethod(listing.shippingMethod) ? listing.shippingMethod : '',
     shippingPayer: isShippingPayer(listing.shippingPayer) ? listing.shippingPayer : '',
+    // Pre-378 rows carry no flag — absent reads as the platform default
+    // (accepting), never a synthesized "off".
+    acceptsOffers: listing.openToOffers !== false,
+    minOfferPct: listing.minOfferPct != null ? String(listing.minOfferPct) : '',
   };
 }
 
@@ -73,6 +126,27 @@ export function draftFromSimilarListing(listing: Listing): SellDraft {
     price: '',
     originalPrice: '',
   };
+}
+
+/**
+ * Seed a NEW draft from one of the seller's OWN listings — the
+ * ?similar=<id> path, the native "Sell similar" on your own piece (sold
+ * one, listing another like it). Same ownership gate the auction
+ * ?relist= prefill runs: because the source is the seller's own record,
+ * the full `draftFromListing` field set is honest to carry — title,
+ * description, price as a starting hint (editable, never republished
+ * untouched), taxonomy, tags, sustainability claims, shipping and the
+ * offer prefs.
+ *
+ * Two deliberate differences from ?edit=: there is no publish-over
+ * target (this composes a new listing, always), and the photos stage as
+ * unverified remote seeds — `attachListingImage` requires a fresh
+ * finalization the source listing's media rows can't supply, so publish
+ * re-fetches each URI through the verified presign→finalize pipeline
+ * rather than borrowing another listing's attachments.
+ */
+export function draftFromOwnSimilarListing(listing: Listing): SellDraft {
+  return draftFromListing(listing);
 }
 
 /**

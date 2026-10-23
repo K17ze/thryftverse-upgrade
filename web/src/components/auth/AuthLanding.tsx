@@ -2,36 +2,64 @@
 
 /**
  * /auth — auth landing. Tabs to the sub-flows, email continue (→ signup
- * with the address prefilled), quiet social paths, terms line.
+ * with the address prefilled), quiet social paths, passkey + magic-link
+ * sign-in in live mode, terms line. Mirrors the native AuthLandingScreen
+ * affordances: one email path, real OAuth when provisioned, a passkey
+ * link, and a sign-in-by-email-link entry.
  */
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { AuthField } from '@/components/auth/AuthField';
 import { SocialButtons } from '@/components/auth/SocialButtons';
 import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
+import * as authService from '@/lib/api/services/auth';
+import * as securityService from '@/lib/api/services/security';
+import {
+  isAppleOAuthConfigured,
+  isGoogleOAuthConfigured,
+  requestAppleIdentityToken,
+  requestGoogleIdToken,
+} from './oauthClients';
 import { sanitizeReturnTo, withReturnTo } from './returnTo';
+
+const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 function AuthLandingInner() {
   const router = useRouter();
-  const { signIn } = useSession();
+  const { signIn, refreshSession } = useSession();
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
   const [socialLoading, setSocialLoading] = useState<'google' | 'apple' | null>(null);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [magicLink, setMagicLink] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [authError, setAuthError] = useState<string | null>(null);
   const isLive = DATA_MODE === 'live';
   // `?next=` carries the gated destination through the whole auth flow.
   const next = sanitizeReturnTo(useSearchParams().get('next'));
+
+  // WebAuthn support reads `window` — probing during render would disagree
+  // with the SSR pass, so the affordance waits for mount before it renders.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  // Capability gates — a path that can't run honestly doesn't render.
+  const passkeySupported = mounted && isLive && securityService.isPasskeySupported();
+  const googleConfigured = isLive && isGoogleOAuthConfigured();
+  const appleConfigured = isLive && isAppleOAuthConfigured();
+  const showSocialButtons = !isLive || googleConfigured || appleConfigured;
 
   const continueWithEmail = (e: React.FormEvent) => {
     e.preventDefault();
     const normalized = email.trim();
     // Empty continues to the signup form (it validates); invalid input
     // is caught here so the prefill never carries a bad address.
-    if (normalized && !/^\S+@\S+\.\S+$/.test(normalized)) {
+    if (normalized && !EMAIL_RE.test(normalized)) {
       setEmailError('Enter a valid email address');
       return;
     }
@@ -43,16 +71,78 @@ function AuthLandingInner() {
     );
   };
 
-  // Fixture mode only — there is no OAuth handshake, so this signs into
-  // the bundled demo member. The caption below discloses exactly that;
-  // the buttons never pretend a real Google/Apple flow ran.
+  // Fixture mode signs into the bundled demo member — the caption below
+  // discloses exactly that. Live mode runs the real provider SDK for the
+  // ID token, then the backend verifies it; either leg can fail honestly.
   const socialSignIn = (provider: 'google' | 'apple') => {
+    if (!isLive) {
+      setSocialLoading(provider);
+      window.setTimeout(() => {
+        signIn();
+        router.push(next ?? '/');
+      }, 700);
+      return;
+    }
     setSocialLoading(provider);
-    window.setTimeout(() => {
-      signIn();
-      router.push(next ?? '/');
-    }, 700);
+    setAuthError(null);
+    const acquire = provider === 'google' ? requestGoogleIdToken : requestAppleIdentityToken;
+    const exchange =
+      provider === 'google'
+        ? authService.loginWithGoogleIdToken
+        : authService.loginWithAppleIdentityToken;
+    void acquire()
+      .then((token) => exchange(token))
+      .then(() => refreshSession())
+      .then(() => router.push(next ?? '/'))
+      .catch((err: unknown) => {
+        setAuthError(
+          err instanceof Error ? err.message : 'Social sign-in failed. Try again.',
+        );
+      })
+      .finally(() => setSocialLoading(null));
   };
+
+  // Discoverable-credential (usernameless) passkey sign-in — same ceremony
+  // as native: server options → authenticator → server verify → session.
+  const passkeySignIn = () => {
+    if (passkeyLoading) return;
+    setPasskeyLoading(true);
+    setAuthError(null);
+    void securityService
+      .loginWithPasskey()
+      .then(() => refreshSession())
+      .then(() => router.push(next ?? '/'))
+      .catch((err: unknown) => {
+        setAuthError(
+          err instanceof Error ? err.message : 'Passkey sign-in failed. Try again.',
+        );
+      })
+      .finally(() => setPasskeyLoading(false));
+  };
+
+  // Passwordless entry — reuses the email field; the link lands back on
+  // /auth/magic-link which consumes it (and answers a 2FA challenge there
+  // when the account demands one).
+  const sendMagicLink = () => {
+    const normalized = email.trim();
+    if (!EMAIL_RE.test(normalized)) {
+      setEmailError('Enter your email address to get a sign-in link');
+      return;
+    }
+    setMagicLink('sending');
+    setAuthError(null);
+    void authService
+      .requestMagicLink(normalized)
+      .then(() => setMagicLink('sent'))
+      .catch((err: unknown) => {
+        setMagicLink('idle');
+        setAuthError(
+          err instanceof Error ? err.message : 'Could not send a sign-in link. Try again.',
+        );
+      });
+  };
+
+  const busy = socialLoading !== null || passkeyLoading || magicLink === 'sending';
 
   return (
     <AuthShell destination={next ?? '/'}>
@@ -71,6 +161,12 @@ function AuthLandingInner() {
         </Link>
       </nav>
 
+      {authError ? (
+        <p role="alert" className="mt-6 text-caption text-danger-text">
+          {authError}
+        </p>
+      ) : null}
+
       <form onSubmit={continueWithEmail} className="mt-8" noValidate>
         <AuthField
           label="Email"
@@ -83,20 +179,31 @@ function AuthLandingInner() {
           onChange={(e) => {
             setEmail(e.target.value);
             setEmailError(null);
+            setMagicLink('idle');
           }}
         />
-        <Button type="submit" variant="primary" size="lg" fullWidth className="mt-4">
+        <Button type="submit" variant="primary" size="lg" fullWidth className="mt-4" disabled={busy}>
           Continue
         </Button>
+        {isLive ? (
+          magicLink === 'sent' ? (
+            <p role="status" className="mt-3 text-caption text-text-muted">
+              Check your inbox — a sign-in link is on its way to {email.trim()}.
+            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={sendMagicLink}
+              disabled={busy}
+              className="pressable mt-3 inline-flex min-h-11 items-center text-caption font-medium text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50"
+            >
+              {magicLink === 'sending' ? 'Sending' : 'Email me a sign-in link instead'}
+            </button>
+          )
+        ) : null}
       </form>
 
-      {isLive ? (
-        // No OAuth endpoints exist on the wire contract — dead buttons
-        // would dead-end, so live mode says so plainly instead.
-        <p className="mt-6 text-caption text-text-muted">
-          Social sign-in isn&rsquo;t available yet — use your email address to continue.
-        </p>
-      ) : (
+      {showSocialButtons ? (
         <>
           <div className="my-6 flex items-center gap-4" aria-hidden>
             <span className="h-px flex-1 bg-border-subtle" />
@@ -106,15 +213,38 @@ function AuthLandingInner() {
 
           <SocialButtons
             loading={socialLoading}
+            providers={{
+              google: !isLive || googleConfigured,
+              apple: !isLive || appleConfigured,
+            }}
             onGoogle={() => socialSignIn('google')}
             onApple={() => socialSignIn('apple')}
           />
-          <p className="mt-3 text-caption text-text-muted">
-            Demo preview — no real Google/Apple sign-in runs; continuing
-            signs you into the bundled demo member.
-          </p>
+          {!isLive ? (
+            <p className="mt-3 text-caption text-text-muted">
+              Demo preview — no real Google/Apple sign-in runs; continuing
+              signs you into the bundled demo member.
+            </p>
+          ) : null}
         </>
+      ) : (
+        <p className="mt-6 text-caption text-text-muted">
+          Google and Apple sign-in aren&rsquo;t set up on this deployment —
+          continue with email, a sign-in link, or a passkey.
+        </p>
       )}
+
+      {passkeySupported ? (
+        <button
+          type="button"
+          onClick={passkeySignIn}
+          disabled={busy}
+          className="pressable mt-6 inline-flex min-h-11 items-center gap-2 text-body font-medium text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50"
+        >
+          <Icon name="fingerprint" size={18} />
+          {passkeyLoading ? 'Waiting for your device' : 'Sign in with a passkey'}
+        </button>
+      ) : null}
 
       <p className="mt-8 text-caption text-text-muted">
         By continuing, you agree to our{' '}

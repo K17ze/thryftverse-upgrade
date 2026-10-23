@@ -12,6 +12,7 @@ import { formatPrice } from '@/lib/utils/format';
 import { useTaxonomy } from '@/lib/hooks/sell/useTaxonomy';
 import { categoryNodeName } from './taxonomy';
 import {
+  listingModeOption,
   missingPublishFields,
   parsePriceInput,
   postageSummary,
@@ -40,6 +41,11 @@ export function ReviewSection({ draft, editing, onPreview }: ReviewSectionProps)
   const missing = missingPublishFields(draft);
 
   const specs: [string, string][] = [];
+  // Sell now is the default and needs no row — a non-default format is
+  // declared so publish-then-hand-off is legible before committing.
+  if (draft.listingMode !== 'sell_now') {
+    specs.push(['Format', listingModeOption(draft.listingMode).label]);
+  }
   if (categoryName) specs.push(['Category', subcategoryName ? `${categoryName} — ${subcategoryName}` : categoryName]);
   if (draft.size) specs.push(['Size', draft.size]);
   if (draft.condition) specs.push(['Condition', draft.condition]);

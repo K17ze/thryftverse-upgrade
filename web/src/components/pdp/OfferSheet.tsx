@@ -15,8 +15,16 @@ import { UnknownOutcomeState } from '@/components/flagship/UnknownOutcomeState';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { DATA_MODE } from '@/lib/api/client';
+import {
+  fetchOfferQuote,
+  offerBelowFloorFromError,
+} from '@/lib/api/services/commerce';
 import type { Listing } from '@/lib/contracts/domain';
-import { MAX_OFFER_DISCOUNT_PCT, minOfferAmount } from '@/lib/commerce/offerRules';
+import {
+  MAX_OFFER_DISCOUNT_PCT,
+  listingOfferFloor,
+  minOfferAmount,
+} from '@/lib/commerce/offerRules';
 import { protectionFeeFor } from '@/lib/data/fixtures-commerce';
 import { formatPrice } from '@/lib/utils/format';
 import { getListingCoverUri } from '@/lib/utils/media';
@@ -29,12 +37,18 @@ const DEFAULT_EXPIRY_HOURS = 48;
 interface OfferSheetProps {
   open: boolean;
   onClose: () => void;
-  listing: Pick<Listing, 'id' | 'title' | 'price' | 'images' | 'priceWithProtection'>;
+  listing: Pick<
+    Listing,
+    'id' | 'title' | 'price' | 'images' | 'priceWithProtection' | 'minOfferPct' | 'offerFloorGbp'
+  >;
   /** Counter mode — the standing offer you're answering. */
   counterTo?: { amount: number; label?: string } | null;
   /** amount + the chosen expiry — callers thread both into the
-   *  create/counter payload (expiryHours is a real contract field). */
-  onSend: (amount: number, expiryHours: number) => void;
+   *  create/counter payload (expiryHours is a real contract field).
+   *  A caller that returns the send's promise lets the sheet map a 422
+   *  OFFER_BELOW_FLOOR back to the compose step with the server's real
+   *  floor; void senders keep their own error surface. */
+  onSend: (amount: number, expiryHours: number) => void | Promise<unknown>;
   /** Write in flight — the confirm button locks so a double-tap can't
    *  fire a second create while the first outcome is unresolved. */
   busy?: boolean;
@@ -63,6 +77,10 @@ export function OfferSheet({
   const [error, setError] = useState('');
   const [expiryHours, setExpiryHours] = useState<number>(DEFAULT_EXPIRY_HOURS);
   const [reviewing, setReviewing] = useState(false);
+  /** Freshest server-quoted floor (GBP). The debounced offer-quote read
+   *  refreshes it while the buyer types; the listing payload's floor is
+   *  the seed, and OFFER_BELOW_FLOOR on submit re-seeds it. */
+  const [quotedFloorGbp, setQuotedFloorGbp] = useState<number | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -70,6 +88,7 @@ export function OfferSheet({
       setError('');
       setExpiryHours(DEFAULT_EXPIRY_HOURS);
       setReviewing(false);
+      setQuotedFloorGbp(null);
     }
   }, [open]);
 
@@ -78,13 +97,42 @@ export function OfferSheet({
     return Number.isFinite(n) ? n : NaN;
   }, [value]);
 
+  // Advisory price-quote check — debounced on the entered GBP amount
+  // (mirrors useMakeOfferSubmission). Opening offers only: counter rounds
+  // negotiate against the live thread, not the seller's listing floor, so
+  // the quote is skipped for them — the submit path's OFFER_BELOW_FLOOR
+  // catch stays the authoritative backstop for the buyer-floor the
+  // counter route still enforces. Failures are silent: the write enforces.
+  useEffect(() => {
+    if (DATA_MODE !== 'live' || counterTo || !open) return;
+    if (!Number.isFinite(numeric) || numeric <= 0) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetchOfferQuote(listing.id, numeric)
+        .then((quote) => {
+          if (cancelled) return;
+          setQuotedFloorGbp(
+            typeof quote.floorPriceGbp === 'number' ? quote.floorPriceGbp : null,
+          );
+        })
+        .catch(() => {});
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, counterTo, listing.id, numeric]);
+
   const valid = Number.isFinite(numeric) && numeric > 0;
   const discountPct = valid ? Math.round(((listing.price - numeric) / listing.price) * 100) : 0;
-  /** Offer floor — first offers can't undercut the ask by more than
-   *  MAX_OFFER_DISCOUNT_PCT (marketplace −40% norm, lib/commerce/offerRules).
-   *  Counters are exempt: once a thread exists the floor is between the
-   *  two parties and the server. */
-  const floor = minOfferAmount(listing.price);
+  /** Offer floor — a seller-declared floor (fresh quote first, then the
+   *  listing payload's offerFloorGbp/minOfferPct) outranks the marketplace
+   *  −40% heuristic, which only fills in when the seller set no floor.
+   *  Counters skip the client gate: the server still floor-checks a
+   *  buyer-authored counter, and OFFER_BELOW_FLOOR maps back here. */
+  const listingFloor = listingOfferFloor(listing);
+  const sellerFloor = quotedFloorGbp ?? listingFloor;
+  const floor = sellerFloor ?? minOfferAmount(listing.price);
   const belowFloor = !counterTo && valid && numeric < floor;
   // Buyer Protection scales with the AGREED amount — the fee is computed
   // on the offer, never the ask, so "You pay if accepted" stays honest.
@@ -116,11 +164,39 @@ export function OfferSheet({
     }
     if (belowFloor) {
       setError(
-        `The lowest offer we can send is ${formatPrice(floor)} — offers can be up to ${MAX_OFFER_DISCOUNT_PCT}% below asking.`,
+        sellerFloor != null
+          ? `The seller isn't accepting offers below ${formatPrice(floor)}.`
+          : `The lowest offer we can send is ${formatPrice(floor)} — offers can be up to ${MAX_OFFER_DISCOUNT_PCT}% below asking.`,
       );
       return;
     }
     setReviewing(true);
+  };
+
+  /**
+   * Send. A promise-returning onSend lets the sheet adopt the server's
+   * floor on a 422 OFFER_BELOW_FLOOR — the seller may have moved it
+   * between the last quote and this submit (native useMakeOfferSubmission
+   * grammar). The floor is a routing signal, not an error with a retry:
+   * adopt it verbatim, drop back to compose, and let the floor notice
+   * state the real minimum. Every other failure stays caller-owned.
+   */
+  const confirmSend = () => {
+    const result = onSend(Math.round(numeric * 100) / 100, expiryHours);
+    if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') return;
+    void Promise.resolve(result).catch((submitError: unknown) => {
+      const belowFloorError = offerBelowFloorFromError(submitError);
+      if (!belowFloorError) return;
+      if (belowFloorError.floorPriceGbp != null) {
+        setQuotedFloorGbp(belowFloorError.floorPriceGbp);
+      }
+      setReviewing(false);
+      setError(
+        belowFloorError.floorPriceGbp != null
+          ? `The seller isn't accepting offers below ${formatPrice(belowFloorError.floorPriceGbp)}.`
+          : "This seller isn't accepting offers below their minimum.",
+      );
+    });
   };
 
   const itemRow = (
@@ -230,7 +306,7 @@ export function OfferSheet({
                 className="flex-1"
                 disabled={busy}
                 aria-busy={busy}
-                onClick={() => onSend(Math.round(numeric * 100) / 100, expiryHours)}
+                onClick={confirmSend}
               >
                 {busy ? 'Sending…' : (
                   <>
@@ -294,12 +370,16 @@ export function OfferSheet({
                 {error}
               </p>
             ) : belowFloor ? (
-              /* Live floor feedback as they type — stated once, no nag. */
+              /* Live floor feedback as they type — the seller's own floor
+                 wording when the wire/quote declares one, the marketplace
+                 heuristic otherwise. Stated once, no nag. */
               <p className="tnum mt-1.5 text-caption text-text-secondary">
-                Lowest we can send is {formatPrice(floor)}.
+                {sellerFloor != null
+                  ? `The seller isn't accepting offers below ${formatPrice(floor)}.`
+                  : `Lowest we can send is ${formatPrice(floor)}.`}
               </p>
             ) : null}
-            {!counterTo ? (
+            {!counterTo && sellerFloor == null ? (
               <p className="mt-1.5 text-meta text-text-muted">
                 Offers can be up to {MAX_OFFER_DISCOUNT_PCT}% below asking.
               </p>

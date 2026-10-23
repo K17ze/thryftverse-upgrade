@@ -37,6 +37,14 @@ export function ProfileClient() {
     listingsError,
     listingsFetching,
     retryListings,
+    shopSearchText,
+    setShopSearchText,
+    clearShopSearch,
+    shopSort,
+    setShopSort,
+    shopQuery,
+    shopSearchDebouncing,
+    isBrowsing,
     forSale,
     soldListings,
     forSaleTotal,
@@ -152,6 +160,17 @@ export function ProfileClient() {
                 listingsError={listingsError}
                 listingsFetching={listingsFetching}
                 onRetryListings={() => void retryListings()}
+                shopBrowse={{
+                  searchText: shopSearchText,
+                  query: shopQuery,
+                  isDebouncing: shopSearchDebouncing,
+                  isBrowsing,
+                  sort: shopSort,
+                  onSearchChange: setShopSearchText,
+                  onClearSearch: clearShopSearch,
+                  onSortChange: setShopSort,
+                }}
+                showShopRail={closetVisible}
                 shopTotal={activeTab === 'sold' ? soldTotal : forSaleTotal}
                 hasNextPage={hasNextPage}
                 isFetchingNextPage={isFetchingNextPage}

@@ -10,7 +10,8 @@
 import Link from 'next/link';
 import type { Transaction } from '@/lib/contracts/domain';
 import { Icon, type AppIconName } from '@/components/ui/Icon';
-import { formatPrice, formatDate } from '@/lib/utils/format';
+import { formatDate } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 
 const TYPE_META: Record<
   Transaction['type'],
@@ -39,6 +40,9 @@ interface TransactionListProps {
 }
 
 export function TransactionList({ transactions, currency }: TransactionListProps) {
+  // Display-currency pref — row amounts convert post-hydration; the
+  // wallet's own currency renders until a real rate exists.
+  const { formatPrice } = useDisplayCurrency();
   const groups = groupByDate(transactions);
 
   return (

@@ -28,6 +28,7 @@ import { ChatSafetyBanner } from './ChatSafetyBanner';
 import { ChatHeader } from './panel/ChatHeader';
 import { ChatSearchRail } from './panel/ChatSearchRail';
 import { ChatListingContext } from './panel/ChatListingContext';
+import { ChatTransactionStrip } from './panel/ChatTransactionStrip';
 import { MessageRequestBanner } from './panel/MessageRequestBanner';
 import { PinnedMessageBar } from './panel/PinnedMessageBar';
 import { ChatMessageList } from './panel/ChatMessageList';
@@ -143,6 +144,13 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
               : undefined
           }
         />
+      ) : null}
+
+      {/* Active-order strip — marketplace threads only: the order match
+          comes off the linked listing, and the strip self-nulls while
+          the read is in flight or when no order exists. */}
+      {conversation.listing?.id ? (
+        <ChatTransactionStrip listingId={conversation.listing.id} />
       ) : null}
 
       {/* Message stream — the relative wrapper anchors the jump pill
@@ -279,6 +287,8 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
         onTogglePin={workflow.togglePin}
         onReport={workflow.reportMessage}
         onCopyText={workflow.copyMessageText}
+        askAgentable={workflow.askAgentable}
+        onAskAgent={workflow.askAgent}
         onStartEdit={(m) => {
           // One composer staging at a time — a staged edit
           // replaces a staged reply (the reply bar would hide
@@ -312,6 +322,9 @@ export function ChatPanel({ conversationId }: { conversationId: string }) {
         }}
         onCancelEdit={() => workflow.setEditing(null)}
         onToggleBlocked={workflow.toggleBlocked}
+        suggestions={workflow.suggestedReplies}
+        suggestionsAgentName={workflow.suggestionsAgentName}
+        prefill={workflow.composerPrefill}
       />
 
 

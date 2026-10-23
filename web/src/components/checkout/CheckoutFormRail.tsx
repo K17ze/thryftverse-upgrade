@@ -25,6 +25,9 @@ interface CheckoutFormRailProps {
   addressSaveError: string | null;
   parcels: ParcelDeliveryVm[];
   onSelectDelivery: (sellerId: string, quote: CheckoutDeliveryQuote) => void;
+  /** Reports the delivery option sheet opening/closing — the workflow's
+   *  isSelectingDelivery lock (native gates every pay entry on it). */
+  onDeliveryOpenChange?: (open: boolean) => void;
   selectedAddress: Address | null;
   onRetryQuotes: () => void;
   paymentMethods: PaymentMethod[];
@@ -58,6 +61,7 @@ export function CheckoutFormRail({
   addressSaveError,
   parcels,
   onSelectDelivery,
+  onDeliveryOpenChange,
   selectedAddress,
   onRetryQuotes,
   paymentMethods,
@@ -109,6 +113,8 @@ export function CheckoutFormRail({
       <DeliveryPicker
         parcels={parcels}
         onSelect={onSelectDelivery}
+        onRefresh={DATA_MODE === 'live' ? onRetryQuotes : undefined}
+        onOpenChange={onDeliveryOpenChange}
       />
       {DATA_MODE === 'live' &&
       !!selectedAddress &&

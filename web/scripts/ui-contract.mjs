@@ -181,11 +181,14 @@ if (want('rail-arrows-touch-hidden')) {
       (acc, l) =>
         acc +
         [...l.parentElement.querySelectorAll('button[aria-label*="Scroll"]')].filter((b) => {
-          // Effective visibility: the touch hide lives on the arrow's
-          // wrapper (`[hover:none]:hidden`) — display is not inherited, so
-          // the leaf's own display can't see it. Walk the ancestor chain.
+          // Effective visibility: Rail gates its edge chevrons with an
+          // opacity-0 + pointer-events-none wrapper (revealed only on
+          // hover-capable pointers or keyboard focus) — display is not
+          // inherited, so the leaf's own style can't see it. Walk the
+          // ancestor chain for display/visibility/opacity.
           for (let el = b; el && el !== document.body; el = el.parentElement) {
-            if (getComputedStyle(el).display === 'none') return false;
+            const cs = getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
           }
           return true;
         }).length,
@@ -414,8 +417,18 @@ if (want('header-focused-320-guest')) {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.waitForTimeout(600);
   const m = await headerAudit(page);
-  const signIn = page.locator('header button[aria-label="Sign in"]');
-  const n = await signIn.count();
+  // The sign-in entry has one face per viewport chrome: the header keeps it
+  // on routes without the mobile tab bar; routes WITH the tab bar move it
+  // to the "Sign in" tab (chrome.tabs.signIn → /auth). Count whichever the
+  // active chrome exposes — exactly one must exist.
+  // Header utilities navigate, so they're links (IconButton href grammar),
+  // not buttons.
+  let signIn = page.locator('header [aria-label="Sign in"]');
+  let n = await signIn.count();
+  if (n === 0) {
+    signIn = page.locator('nav[aria-label="Primary"] a[href="/auth"]');
+    n = await signIn.count();
+  }
   if (n > 0) {
     await signIn.first().click();
     await page.waitForTimeout(1200);
@@ -478,7 +491,11 @@ if (want('home-products-before-lead')) {
   const { ctx, page } = await open('/', 390, 844);
   const m = await page.evaluate(() => {
     const tile = document.querySelector('article a[href^="/item/"]');
-    const startHere = document.querySelector('section[aria-label="Start here"]');
+    // ModuleSection names its region via aria-labelledby (heading text),
+    // not a redundant aria-label — find the band by its heading.
+    const startHere = [...document.querySelectorAll('section')].find(
+      (s) => s.querySelector('h2')?.textContent.trim() === 'Start here',
+    );
     return {
       tile: !!tile,
       startHere: !!startHere,
@@ -514,11 +531,16 @@ if (want('search-products-before-adjunct')) {
 
 if (want('tile-identity-price-order')) {
   const { ctx, page } = await open('/browse', 1440, 900);
+  // TileMetadata grammar: identity on the `item-title` rung (16/600) →
+  // price + struck original + demand on one baseline row → the facts leaf
+  // carries size · condition · Free delivery · Offers welcome merged (one
+  // line, ellipsis-budgeted) → auction market state → seller footer.
+  // extra/freePost are therefore asserted INSIDE the facts leaf.
   const EXPECTED = [
-    { id: 'l8', identity: 'Chanel Quilted Leather Shoulder Bag', price: '£2,450', facts: 'Very good', extra: 'or Best Offer', disclosure: 'Sponsored' },
-    { id: 'l1', identity: 'Yves Saint Laurent Wool Sweater', price: '£200', was: '£350', facts: 'M · Very good', extra: 'or Best Offer' },
+    { id: 'l8', identity: 'Chanel Quilted Leather Shoulder Bag', price: '£2,450', facts: 'Very good', extra: 'Offers welcome', disclosure: 'Sponsored' },
+    { id: 'l1', identity: 'Yves Saint Laurent Wool Sweater', price: '£200', was: '£350', facts: 'M · Very good', extra: 'Offers welcome' },
     { id: 'l3', identity: 'Polo Ralph Lauren Harrington Jacket', price: '£85', was: '£160', facts: 'L · Good' },
-    { id: 'l5', identity: "Vintage Levi's 501 Jeans", price: '£38', facts: 'W32 L32 · Good', extra: 'or Best Offer', freePost: 'Free delivery — covered by seller' },
+    { id: 'l5', identity: "Vintage Levi's 501 Jeans", price: '£38', facts: 'W32 L32 · Good', extra: 'Offers welcome', freePost: 'Free delivery' },
     { id: 'l4', identity: 'Nike Air Jordan 1 Retro High OG', price: '£145', facts: 'UK 9 · Very good', auction: '£132 · 14 bids' },
   ];
   const rows = await page.$$eval('article', (arts) =>
@@ -551,22 +573,23 @@ if (want('tile-identity-price-order')) {
     const identIdx = at((l) => l.t === exp.identity);
     const priceIdx = at((l) => l.t === exp.price && l.fs === 16 && Number(l.fw) >= 700);
     const factsIdx = at((l) => l.t.includes(exp.facts));
-    const extraIdx = exp.extra ? at((l) => l.t === exp.extra) : -2;
-    const freeIdx = exp.freePost ? at((l) => l.t === exp.freePost) : -2;
+    const factsLeaf = row.leaves[factsIdx]?.t ?? '';
     const auctionIdx = exp.auction
       ? at((l) => l.t.startsWith(exp.auction) && /Ends in/.test(l.t))
       : -2;
     const discIdx = exp.disclosure ? at((l) => l.t === exp.disclosure) : -2;
     const struck = exp.was ? row.struck.find((s) => s.t.includes(exp.was)) : null;
     const ok =
-      identIdx >= 0 && row.leaves[identIdx]?.fs === 15 &&
+      identIdx >= 0 && row.leaves[identIdx]?.fs === 16 &&
       priceIdx > identIdx &&
       factsIdx > priceIdx && row.leaves[factsIdx]?.fs >= 13 &&
       (!exp.was || (struck != null && struck.fs >= 13)) &&
-      (!exp.extra || (extraIdx > factsIdx && row.leaves[extraIdx]?.fs >= 13)) &&
-      (!exp.freePost || (freeIdx > priceIdx && row.leaves[freeIdx]?.fs >= 13)) &&
+      (!exp.extra || factsLeaf.includes(exp.extra)) &&
+      (!exp.freePost || factsLeaf.includes(exp.freePost)) &&
       (!exp.auction || (auctionIdx > factsIdx && row.leaves[auctionIdx]?.fs >= 13)) &&
       (!exp.disclosure || (discIdx >= 0 && discIdx < identIdx));
+    const extraIdx = exp.extra && factsLeaf.includes(exp.extra) ? factsIdx : -1;
+    const freeIdx = exp.freePost && factsLeaf.includes(exp.freePost) ? factsIdx : -1;
     detail[exp.id] = { ok, identIdx, priceIdx, factsIdx, extraIdx, freeIdx, auctionIdx, struck: struck?.t };
     if (!ok) allOk = false;
   }

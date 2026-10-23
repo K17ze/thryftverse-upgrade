@@ -12,16 +12,25 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import type { LiveSession } from '@/lib/data/fixtures-media';
 import { AppImage } from '@/components/ui/AppImage';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { useSession } from '@/lib/session/SessionProvider';
 import { DATA_MODE } from '@/lib/api/client';
+import { parseApiError } from '@/lib/api/http';
 import * as liveService from '@/lib/api/services/live';
+import {
+  isOutcomeAmbiguous,
+  UnknownOutcomeState,
+} from '@/components/flagship/UnknownOutcomeState';
 import { useLiveLots } from './useLiveLots';
+import { LiveItemSheet } from './LiveItemSheet';
+import { bidderLabel, LotCountdown } from './lotDisplay';
 import {
   BidContractLegend,
   liveLotContractRows,
@@ -49,22 +58,6 @@ function newClientBidId(): string {
   });
 }
 
-/** Fallback mask for wires that predate the server's masked-handle
- *  projection — a real identity segment, never an invented handle. The
- *  current-lot projection now carries `bidderHandleMasked` (eBay grammar,
- *  `m***e`), which wins whenever it's present. */
-function maskedBidder(userId: string): string {
-  return `bidder ${userId.slice(0, 4)}…`;
-}
-
-/** The leader/winner display handle — the server's masked handle when
- *  the wire carries it for that id, else the id-masked fallback. */
-function bidderLabel(lot: liveService.LiveLot, userId: string): string {
-  return lot.highBidderId === userId && lot.bidderHandle
-    ? lot.bidderHandle
-    : maskedBidder(userId);
-}
-
 /** A typed custom bid — the contract's own validation floor is "≥ next
  *  increment" (streaming.ts BID_TOO_LOW), so anything at or above the
  *  computed next bid is a legal explicit amount. Returns null when the
@@ -72,70 +65,6 @@ function bidderLabel(lot: liveService.LiveLot, userId: string): string {
 function parseCustomBid(raw: string): number | null {
   const n = Number(raw.replace(/[£,\s]/g, ''));
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
-}
-
-/** The lot engine's fixed anti-snipe policy
- *  (backend/api/src/routes/liveLotEngine.ts:126–128 — not per-show
- *  configurable, so stating it is honest, not assumed): a bid inside the
- *  final 30s pushes closes_at out by 30s, at most 5 times. */
-const LOT_SNIPE_WINDOW_MS = 30_000;
-const LOT_SNIPE_STEP_S = 30;
-const LOT_MAX_EXTENSIONS = 5;
-
-/** Honest close countdown — only rendered while the server has set an
- *  auto-close deadline. A host-closed lot shows no clock. The extension
- *  count is the lot engine's own number: once it lands, the clock admits
- *  the close already moved; at the cap it stops promising more time. */
-function LotCountdown({
-  closesAt,
-  extensionCount,
-}: {
-  closesAt: string;
-  extensionCount: number;
-}) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  const leftMs = Date.parse(closesAt) - now;
-  if (leftMs <= 0) return null;
-  const total = Math.floor(leftMs / 1000);
-  const mm = Math.floor(total / 60);
-  const ss = String(total % 60).padStart(2, '0');
-  const capReached = extensionCount >= LOT_MAX_EXTENSIONS;
-  return (
-    <span
-      role="timer"
-      aria-label={`Closes in ${mm}:${ss}. ${
-        capReached
-          ? 'The extension limit is reached — the lot ends on time.'
-          : `Bids in the last ${LOT_SNIPE_WINDOW_MS / 1000} seconds extend the close by ${LOT_SNIPE_STEP_S} seconds.${
-              extensionCount > 0
-                ? ` Extension ${extensionCount} of ${LOT_MAX_EXTENSIONS} used.`
-                : ''
-            }`
-      }`}
-      className={`tnum inline-flex items-center gap-1 text-meta font-semibold ${
-        leftMs < LOT_SNIPE_WINDOW_MS
-          ? 'text-scrim-danger'
-          : 'text-scrim-text-secondary'
-      }`}
-    >
-      <Icon name="clock" size={12} />
-      {mm}:{ss}
-      {extensionCount > 0 ? (
-        <span
-          aria-hidden
-          className={`font-medium ${
-            capReached ? 'text-scrim-danger' : 'text-scrim-text-secondary'
-          }`}
-        >
-          · {capReached ? 'final' : `ext ${extensionCount}/${LOT_MAX_EXTENSIONS}`}
-        </span>
-      ) : null}
-    </span>
-  );
 }
 
 export function LiveLotDock({
@@ -150,13 +79,29 @@ export function LiveLotDock({
 }) {
   const realShow =
     DATA_MODE === 'live' && session.status === 'live' && session.isDemo !== true;
-  const { currentLot, queue } = useLiveLots(realShow ? session.id : null, realShow ? 'live' : false);
+  const { currentLot, queue, settled } = useLiveLots(
+    realShow ? session.id : null,
+    realShow ? 'live' : false,
+  );
   const qc = useQueryClient();
+  const router = useRouter();
   const { show } = useToast();
   const { user } = useSession();
   const { requireAuth, wall } = useSignupWall();
   const [bidding, setBidding] = useState(false);
+  const [settling, setSettling] = useState(false);
+  const [buyingNow, setBuyingNow] = useState(false);
+  /** Set when the settle write's fate is indistinguishable — the order
+   *  may have committed before the response was lost. Rendered as the
+   *  canonical unknown-outcome state, never a blind retry. */
+  const [settleUnknown, setSettleUnknown] = useState(false);
+  /** Same unknown-outcome contract for buy-now — a lost purchase
+   *  response may still have committed the sale + order server-side. */
+  const [buyNowUnknown, setBuyNowUnknown] = useState(false);
   const [contractOpen, setContractOpen] = useState(false);
+  /** The lot detail sheet (native LiveItemSheet) — opened from the card's
+   *  own details glyph; the lot identity zone stays the /item/ link. */
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [customDraft, setCustomDraft] = useState('');
   const [maxOpen, setMaxOpen] = useState(false);
@@ -176,6 +121,8 @@ export function LiveLotDock({
     setMaxOpen(false);
     setMaxDraft('');
     setArmedMax(null);
+    setSettleUnknown(false);
+    setBuyNowUnknown(false);
   }, [currentLot?.id]);
 
   if (!realShow) return null;
@@ -196,6 +143,29 @@ export function LiveLotDock({
       outbid.lotId === currentLot.id ||
       outbid.lotId === currentLot.listingId) &&
     currentLot.highBidderId !== user.id;
+
+  // The winner's settle path — the sold lot on the table is theirs.
+  // `orderId` on the merged lot means the order already exists (settle
+  // is idempotent server-side): the CTA links straight to checkout
+  // rather than re-posting.
+  const viewerWon =
+    currentLot != null &&
+    currentLot.status === 'sold' &&
+    user != null &&
+    currentLot.winnerId === user.id;
+
+  // Fixed-price buy-now — rendered only while the lot is genuinely
+  // purchasable: live on the table, carrying a real host-declared price
+  // (absent → auction-only, no affordance, never a fabricated figure),
+  // the auction hasn't already outrun the fixed price (the server 409s
+  // BUY_NOW_NOT_AVAILABLE at that point — a dead CTA is dishonest
+  // chrome), and the viewer isn't the host selling the lot.
+  const buyNowPrice = lotLive && currentLot != null ? currentLot.buyNowPrice : null;
+  const canBuyNow =
+    currentLot != null &&
+    buyNowPrice != null &&
+    currentLot.highBid < buyNowPrice &&
+    !(user != null && user.id === session.sellerId);
 
   const bid = async (lot: liveService.LiveLot, amount: number, ceiling?: number) => {
     if (bidding || !requireAuth('place_bid')) return;
@@ -293,13 +263,127 @@ export function LiveLotDock({
     void bid(currentLot, floor, ceiling);
   };
 
+  /** The winner-settle path — POST /lots/:lotId/settle creates the
+   *  reservation-bound order (idempotent: an existing order id comes
+   *  straight back), then checkout resumes it by `?order=`. The settle
+   *  route wants the live_lots aggregate id — the settled queue row's
+   *  is authoritative; the merged current-lot frame's `id` carries it
+   *  whenever the join projected one (same rule native applies:
+   *  `currentLot.lotId ?? currentLot.id`). */
+  const settle = async () => {
+    if (!viewerWon || currentLot == null || settling) return;
+    if (!requireAuth('purchase')) return;
+    const lotId =
+      settled.find((l) => l.listingId === currentLot.listingId)?.id ??
+      currentLot.id;
+    setSettling(true);
+    try {
+      const result = await liveService.settleStreamLot(session.id, lotId);
+      const orderId = result.orderId ?? currentLot.orderId;
+      if (orderId) {
+        setSettleUnknown(false);
+        // Stamp the order link onto the merged lot so a remount of the
+        // won state renders the direct checkout link, not a re-post.
+        qc.setQueryData<liveService.LiveLot | null>(
+          ['live-current-lot', session.id],
+          (prev) => (prev ? { ...prev, orderId } : prev),
+        );
+        router.push(`/checkout?order=${encodeURIComponent(orderId)}`);
+      } else {
+        // Definitive no-order response — a real failure, reported as one.
+        show("Checkout couldn't start — try again", 'error');
+      }
+    } catch (error) {
+      if (isOutcomeAmbiguous(error)) {
+        // The write may have committed before the response was lost —
+        // an unknown outcome, not a failure. The check is the same
+        // idempotent POST (server no-ops on an existing order), which
+        // doubles as the safe read.
+        setSettleUnknown(true);
+      } else {
+        show(
+          parseApiError(error, "Checkout couldn't start — try again").message,
+          'error',
+        );
+      }
+    } finally {
+      setSettling(false);
+    }
+  };
+
+  /** Buy-now during stream — purchases the lot on the table at the
+   *  host's fixed price (POST /lots/:lotId/buy-now). The route wants
+   *  the live_lots aggregate id: the merged current-lot frame's `id`
+   *  carries it whenever the join projected one (same identity rule
+   *  native applies, `currentLot.lotId ?? currentLot.id`).
+   *
+   *  On success the lot is already sold server-side — merging the
+   *  aggregate delta flips the dock into its existing sold/winner
+   *  branch this frame (no duplicate resolution logic), and the
+   *  reservation-bound order hands off to checkout by `?order=` —
+   *  identical machinery to winner-settle. An ambiguous failure gets
+   *  the canonical unknown-outcome state: the re-check re-runs the
+   *  same POST, which the route resolves idempotently (winner + order
+   *  anchored on the lot) rather than charging twice. */
+  const buyNow = async () => {
+    if (currentLot == null || buyingNow) return;
+    if (!requireAuth('purchase')) return;
+    setBuyingNow(true);
+    try {
+      const result = await liveService.buyStreamLotNow(session.id, currentLot.id);
+      // A verdict landed — definitive answers always clear the
+      // unknown-outcome state (a re-check resolving LOT_SOLD is the
+      // ambiguity answered, not a failure to report twice).
+      setBuyNowUnknown(false);
+      if (!result.success) {
+        show(result.error ?? 'Purchase could not be completed', 'error');
+        return;
+      }
+      if (result.lot) {
+        const delta = result.lot;
+        qc.setQueryData<liveService.LiveLot | null>(
+          ['live-current-lot', session.id],
+          (prev) => (prev ? { ...prev, ...delta } : prev),
+        );
+      }
+      void qc.invalidateQueries({ queryKey: ['live-current-lot', session.id] });
+      void qc.invalidateQueries({ queryKey: ['live-lots', session.id] });
+      const orderId = result.orderId ?? result.lot?.orderId ?? null;
+      if (orderId) {
+        router.push(`/checkout?order=${encodeURIComponent(orderId)}`);
+      } else {
+        // Sold without an order link — the purchase is real (the sold
+        // merge already landed); only the checkout hand-off is absent.
+        show('Purchase confirmed', 'success');
+      }
+    } catch (error) {
+      if (isOutcomeAmbiguous(error)) {
+        setBuyNowUnknown(true);
+      } else {
+        show(
+          parseApiError(error, 'Purchase could not be completed — try again').message,
+          'error',
+        );
+      }
+    } finally {
+      setBuyingNow(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         {/* Flat grammar — solid scrim backing + hairline, no blur chrome. */}
         {currentLot != null ? (
           <div className="w-full rounded-lg border border-scrim-text-primary/10 bg-media-overlay-scrim sm:max-w-90">
-            <div className="flex items-center gap-3 p-2.5">
+            <div className="flex items-center">
+              {/* The lot identity is the item-detail handoff — thumb +
+                  text ride one link so the lot's listing page is one tab
+                  stop (native's LiveItemSheet surface). */}
+              <Link
+                href={`/item/${encodeURIComponent(currentLot.listingId)}`}
+                className="pressable flex min-w-0 flex-1 items-center gap-3 p-2.5"
+              >
               {currentLot.imageUrl ? (
                 <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-scrim-text-primary/10">
                   <AppImage
@@ -394,8 +478,22 @@ export function LiveLotDock({
                   <p className="text-meta font-semibold text-warning-text">Reserve not met</p>
                 ) : null}
               </div>
+              </Link>
+              {/* Lot detail sheet — native's card-tap affordance as its
+                  own control: the identity zone above already carries the
+                  /item/ link, so the sheet gets a separate glyph rather
+                  than a button nested inside an anchor. onMediaQuiet is
+                  the chrome for controls inside a scrim surface. */}
+              <IconButton
+                name="info"
+                aria-label={`Lot ${currentLot.lotNumber} details`}
+                onMediaQuiet
+                onClick={() => setDetailsOpen(true)}
+                className="shrink-0"
+                size={20}
+              />
               {lotLive ? (
-                <div className="flex shrink-0 flex-col items-end gap-0.5">
+                <div className="flex shrink-0 flex-col items-end gap-0.5 py-2.5 pr-2.5">
                   <button
                     type="button"
                     disabled={bidding}
@@ -405,6 +503,22 @@ export function LiveLotDock({
                   >
                     {bidding ? 'Bidding…' : `Bid ${formatPrice(nextBid(currentLot))}`}
                   </button>
+                  {/* Fixed-price buy-now — the secondary purchase action
+                      beside the bid controls. Rendered only when the
+                      wire carries a real price; buys the lot outright so
+                      it resolves through the same sold-state machinery
+                      as a hammered close. */}
+                  {canBuyNow ? (
+                    <button
+                      type="button"
+                      disabled={buyingNow}
+                      onClick={() => void buyNow()}
+                      aria-label={`Buy lot ${currentLot.lotNumber} now for ${formatPrice(buyNowPrice)}`}
+                      className="pressable tnum mt-1.5 h-11 rounded-md border border-scrim-text-primary/25 px-3.5 text-caption font-semibold text-scrim-text-primary disabled:opacity-50"
+                    >
+                      {buyingNow ? 'Buying…' : `Buy now — ${formatPrice(buyNowPrice)}`}
+                    </button>
+                  ) : null}
                   {/* Secondary bid entries — an explicit amount, or an
                       armed proxy ceiling (the real max-bid engine,
                       migration 358). Quiet text toggles; one open at a
@@ -434,8 +548,71 @@ export function LiveLotDock({
                     </button>
                   </div>
                 </div>
+              ) : viewerWon ? (
+                /* The winner's settle CTA — an order already linked on
+                   the lot goes straight to checkout (settle is
+                   idempotent); otherwise the POST creates it first. */
+                <div className="flex shrink-0 flex-col items-end justify-center gap-0.5 py-2.5 pr-2.5">
+                  {currentLot.orderId != null ? (
+                    <Link
+                      href={`/checkout?order=${encodeURIComponent(currentLot.orderId)}`}
+                      className="pressable inline-flex h-11 items-center rounded-md bg-scrim-text-primary px-3.5 text-caption font-semibold text-scrim-ink"
+                    >
+                      Complete checkout
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={settling}
+                      onClick={() => void settle()}
+                      aria-label={`Complete checkout for lot ${currentLot.lotNumber}`}
+                      className="pressable h-11 rounded-md bg-scrim-text-primary px-3.5 text-caption font-semibold text-scrim-ink disabled:opacity-50"
+                    >
+                      {settling ? 'Starting…' : 'Complete checkout'}
+                    </button>
+                  )}
+                </div>
               ) : null}
             </div>
+
+            {/* Ambiguous settle — the write may have committed before
+                the response was lost. The canonical unknown-outcome
+                state; its check re-runs the idempotent settle, which
+                doubles as the read. Canvas surface keeps the palette
+                honest inside the scrim panel. */}
+            {settleUnknown ? (
+              <div className="border-t border-scrim-text-primary/10 p-1.5">
+                <div className="rounded-md bg-surface">
+                  <UnknownOutcomeState
+                    compact
+                    body="Checkout may already have started for this lot — check before trying again. A repeated settle is a no-op once the order exists."
+                    onCheckStatus={() => void settle()}
+                    checking={settling}
+                    onDismiss={() => setSettleUnknown(false)}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {/* Ambiguous buy-now — the purchase may have committed
+                before the response was lost. Same contract as the
+                settle state: the check re-runs the idempotent POST,
+                which resolves the existing order rather than charging
+                again. Hidden once the lot resolves — a committed sale
+                renders the won/sold branch instead. */}
+            {buyNowUnknown && lotLive ? (
+              <div className="border-t border-scrim-text-primary/10 p-1.5">
+                <div className="rounded-md bg-surface">
+                  <UnknownOutcomeState
+                    compact
+                    body="The purchase may already have completed for this lot — check before trying again. A repeated buy-now resolves your existing order, never a second charge."
+                    onCheckStatus={() => void buyNow()}
+                    checking={buyingNow}
+                    onDismiss={() => setBuyNowUnknown(false)}
+                  />
+                </div>
+              </div>
+            ) : null}
 
             {/* Custom amount — an explicit bid through the same
                 contract, disclosed floor. */}
@@ -529,7 +706,10 @@ export function LiveLotDock({
         ) : null}
 
         {upNext != null ? (
-          <div className="flex items-center gap-2.5 rounded-lg border border-scrim-text-primary/10 bg-media-overlay-scrim px-2.5 py-2 sm:max-w-70">
+          <Link
+            href={`/item/${encodeURIComponent(upNext.listingId)}`}
+            className="pressable flex items-center gap-2.5 rounded-lg border border-scrim-text-primary/10 bg-media-overlay-scrim px-2.5 py-2 sm:max-w-70"
+          >
             {upNext.imageUrl ? (
               <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-scrim-text-primary/10">
                 <AppImage
@@ -552,7 +732,7 @@ export function LiveLotDock({
                 Opens at {formatPrice(upNext.startPrice)}
               </p>
             </div>
-          </div>
+          </Link>
         ) : null}
       </div>
 
@@ -596,6 +776,17 @@ export function LiveLotDock({
             </Link>
           </span>
         </p>
+      ) : null}
+
+      {/* The lot detail sheet — stays mounted while a lot is on the
+          table; a rotation swaps its contents like native, and a cleared
+          table unmounts it. */}
+      {currentLot != null ? (
+        <LiveItemSheet
+          lot={currentLot}
+          open={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+        />
       ) : null}
 
       {wall}

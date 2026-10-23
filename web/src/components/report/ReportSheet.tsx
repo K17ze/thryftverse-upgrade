@@ -8,8 +8,11 @@
  *
  * Live mode posts to the moderation endpoints the report targets —
  * POST /users/:id/report for accounts, POST /listings/:id/report for
- * listings — so the report enters the safety case graph, not the support
- * queue. Fixture mode keeps the session-ticket demo path.
+ * listings, POST /ugc/reports for poster frames (the polymorphic UGC
+ * subject endpoint; subjectId is the frame id — the row the posters
+ * table can actually resolve) — so the report enters the safety case
+ * graph, not the support queue. Fixture mode keeps the session-ticket
+ * demo path.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -19,6 +22,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useSupportActions } from '@/components/support/useSupportTickets';
 import { DATA_MODE } from '@/lib/api/client';
 import { reportListing } from '@/lib/api/services/listings';
+import { reportUgcContent } from '@/lib/api/services/social';
 import { reportUser } from '@/lib/api/services/users';
 import {
   MAX_REPORT_EVIDENCE,
@@ -121,11 +125,17 @@ export function ReportSheet({ open, onClose, target }: ReportSheetProps) {
                 details: detailsParam,
                 idempotencyKey,
               })
-            : await reportListing(target.id, {
-                reason,
-                details: detailsParam,
-                idempotencyKey,
-              });
+            : target.type === 'poster'
+              ? await reportUgcContent('poster', target.id, {
+                  reason,
+                  details: detailsParam,
+                  idempotencyKey,
+                })
+              : await reportListing(target.id, {
+                  reason,
+                  details: detailsParam,
+                  idempotencyKey,
+                });
         // Moderation reports have no case thread — the receipt shows the
         // report id and no follow-up link.
         setReportId(result.reportId);

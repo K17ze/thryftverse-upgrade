@@ -19,7 +19,7 @@
 
 import { Switch } from '@/components/settings/Switch';
 import { Icon } from '@/components/ui/Icon';
-import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import type { VerificationPath } from '@/lib/contracts/verification';
 
 export function VerificationSection({
@@ -41,6 +41,9 @@ export function VerificationSection({
   thresholdGbp?: number;
   path?: VerificationPath | null;
 }) {
+  // Display-currency pref — the server-published threshold renders in the
+  // reader's currency post-hydration; GBP until a real rate exists.
+  const { formatPrice } = useDisplayCurrency();
   const on = enabled || autoIncluded;
   const preVerified = on && path === 'pre_verified';
   return (

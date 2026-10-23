@@ -9,6 +9,7 @@
  */
 
 import type { Listing, ListingCondition, Order, User } from '@/lib/contracts/domain';
+import type { SellerPolicySnapshot } from '@/lib/api/services/storefront';
 import {
   OFFER_EXPIRY_DEFAULT_HOURS,
   OFFER_EXPIRY_MAX_HOURS,
@@ -934,6 +935,9 @@ export interface OrderEnrichment {
   /** W28-A: authored live-sale receipt — the hook re-marks it isPreview so
    *  the simulated clip/timeline is always labelled as demo content. */
   saleReceipt?: OrderSaleReceipt | null;
+  /** Frozen quote-time shop policies — the wording the order carries
+   *  forever, absent on pre-contract orders (same honesty as the wire). */
+  sellerPolicySnapshot?: SellerPolicySnapshot | null;
   /** Authored timeline override — wins over the derived steps. */
   timeline?: OrderTimelineStep[];
 }
@@ -1014,6 +1018,21 @@ export const ORDER_ENRICHMENT: Record<string, OrderEnrichment> = {
     reviewIsAuto: false,
     reviewRating: 5,
     reviewText: 'Great tee, fast dispatch. Would buy again.',
+    // Quote-time seller policy snapshot — captured at order write, so the
+    // wording survives later storefront edits (the live contract's shape).
+    sellerPolicySnapshot: {
+      storefrontId: 'sf-me',
+      revision: 4,
+      capturedAt: '2026-08-28T09:00:00Z',
+      policies: {
+        shipping:
+          'I dispatch within 2 working days via Royal Mail Tracked 48. Combined postage available on bundles — message me before checkout.',
+        returns:
+          'Returns accepted within 14 days if the item arrives not as described. Buyer covers return postage.',
+        additional:
+          'All items come from a smoke-free, pet-free home and are stored folded in acid-free tissue.',
+      },
+    },
   },
   'ord-1050': {
     carrier: 'Royal Mail',
@@ -1106,6 +1125,7 @@ export function commerceOrderOf(order: Order): CommerceOrder {
       enr.verificationRequested === true || enr.authentication != null,
     dispatchExtension: enr.dispatchExtension ?? null,
     fulfilmentSnapshot: enr.fulfilmentSnapshot ?? null,
+    sellerPolicySnapshot: enr.sellerPolicySnapshot ?? null,
     ...override,
   };
 }

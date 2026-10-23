@@ -20,7 +20,7 @@ import { isOutcomeAmbiguous } from '@/components/flagship/UnknownOutcomeState';
 import { intentSettlement, waitForPaymentSettlement } from '@/lib/commerce/payments';
 import { invalidateListingSurfaces } from '@/lib/queryFamilies';
 import { recordOrder } from '@/lib/data/fixtures-commerce';
-import { pickItemShippingQuote } from './checkoutViewModel';
+import { pickItemShippingQuote, selectRefreshedShippingQuote } from './checkoutViewModel';
 import { sessionEpoch } from '@/lib/session/identityEpoch';
 import { formatPrice } from '@/lib/utils/format';
 
@@ -192,11 +192,14 @@ export function useCheckoutPaymentExecution({
                 declaredValueGbp: boundOrder.listSubtotalGbp ?? boundOrder.subtotalGbp ?? undefined,
               });
               if (!isCurrent()) return;
-              const fresh =
-                res.quotes.find((q) => q.quoteId && q.carrierId === wantedCarrier) ??
-                (res.recommendedQuote?.quoteId ? res.recommendedQuote : null) ??
-                res.quotes.find((q) => q.quoteId) ??
-                null;
+              // The shared refresh chain (native selectRefreshedShippingQuote):
+              // exact quote → unique same-carrier → server recommendation →
+              // first persisted. A dropped quote is never re-invented.
+              const fresh = selectRefreshedShippingQuote(
+                boundParcel.selected,
+                res.quotes,
+                res.recommendedQuote,
+              );
               bound =
                 fresh?.quoteId && fresh.carrierId
                   ? { quoteId: fresh.quoteId, carrierId: fresh.carrierId }
@@ -336,11 +339,13 @@ export function useCheckoutPaymentExecution({
                 continue;
               }
               if (!isCurrent()) return;
-              const fresh =
-                res.quotes.find((q) => q.quoteId && q.carrierId === wantedCarrier) ??
-                (res.recommendedQuote?.quoteId ? res.recommendedQuote : null) ??
-                res.quotes.find((q) => q.quoteId) ??
-                null;
+              // Same refresh chain as the parcel re-resolution — exact
+              // quote → unique same-carrier → recommendation → first.
+              const fresh = selectRefreshedShippingQuote(
+                parcel?.selected ?? null,
+                res.quotes,
+                res.recommendedQuote,
+              );
               bound =
                 fresh?.quoteId && fresh.carrierId
                   ? { quoteId: fresh.quoteId, carrierId: fresh.carrierId }

@@ -23,6 +23,8 @@ import type { User } from '@/lib/contracts/domain';
 import {
   fetchSellerListings,
   type ListingPage,
+  type UserListingBrowseOptions,
+  type UserListingSort,
 } from '@/lib/api/services/listings';
 import {
   fetchUserProfileAggregate,
@@ -160,45 +162,86 @@ const SELLER_PAGE_SIZE = 24;
 /**
  * One closet page. Live mode calls GET /users/:id/listings directly —
  * the route paginates by keyset cursor ({ts,id} → nextCursor), which the
- * flat `data.sellerListings` array discards. Fixture mode has no cursor:
- * the resolved closet is bounded, so it's sliced into the same page
- * shape — the load-more path stays exercisable and the initial render
- * stays bounded either way.
+ * flat `data.sellerListings` array discards — and owns the shop-local
+ * browse contract: `status` scopes the For sale / Sold segment, `q` +
+ * `sort` are the server-side search and order (mobile
+ * useUserListingsInfinite parity — the grid keeps the server's order
+ * verbatim; featured re-ranking lives in the ShopRail only).
+ * Fixture mode has no cursor and no backend: the resolved closet is
+ * bounded, so the same status/q/sort contract is applied locally and
+ * sliced into the same page shape — the browse + load-more paths stay
+ * exercisable either way.
  */
 async function fetchSellerClosetPage(
   sellerId: string,
+  status: 'active' | 'sold',
+  browse: { q: string; sort: UserListingSort },
   cursor: string | undefined,
   signal?: AbortSignal,
 ): Promise<ListingPage> {
   if (DATA_MODE === 'live') {
     return fetchSellerListings(
       sellerId,
-      { cursor, limit: SELLER_PAGE_SIZE },
+      {
+        status,
+        q: browse.q || undefined,
+        sort: browse.sort,
+        cursor,
+        limit: SELLER_PAGE_SIZE,
+      },
       signal,
     );
   }
   await tick();
-  const all = listingsBySeller(sellerId);
+  const q = browse.q.trim().toLowerCase();
+  const segment = listingsBySeller(sellerId).filter((l) =>
+    status === 'sold'
+      ? l.isSold || l.status === 'sold'
+      : !(l.isSold || l.status === 'sold'),
+  );
+  const matched = q
+    ? segment.filter(
+        (l) =>
+          l.title.toLowerCase().includes(q) ||
+          (l.brand ?? '').toLowerCase().includes(q),
+      )
+    : segment;
+  const ordered = [...matched].sort((a, b) => {
+    if (browse.sort === 'price_asc') return a.price - b.price;
+    if (browse.sort === 'price_desc') return b.price - a.price;
+    const at = a.createdAt ? Date.parse(a.createdAt) : 0;
+    const bt = b.createdAt ? Date.parse(b.createdAt) : 0;
+    return bt - at;
+  });
   const start = cursor ? Number.parseInt(cursor, 10) || 0 : 0;
-  const end = Math.min(start + SELLER_PAGE_SIZE, all.length);
+  const end = Math.min(start + SELLER_PAGE_SIZE, ordered.length);
   return {
-    items: all.slice(start, end),
-    nextCursor: end < all.length ? String(end) : null,
+    items: ordered.slice(start, end),
+    nextCursor: end < ordered.length ? String(end) : null,
   };
 }
 
 /**
- * The seller's public closet, paged. `select` flattens pages to a plain
- * `Listing[]` so consumers keep the array contract `useSellerListings`
- * established (for-sale/sold split, mosaic pool and counts all keep
+ * The seller's public closet segment, paged. `select` flattens pages to
+ * a plain `Listing[]` so consumers keep the array contract
+ * `useSellerListings` established (mosaic pool and counts all keep
  * loaded-set semantics) while `hasNextPage`/`fetchNextPage` walk the
- * server's cursor past the old first-page ceiling.
+ * server's cursor past the old first-page ceiling. The browse pair
+ * (`q` trimmed, `sort`) rides the key — ' silk ' and 'silk' share one
+ * cache entry, and a different search never carries the last one's
+ * cursor.
  */
-export function useSellerListingsPaged(sellerId: string) {
+export function useSellerListingsPaged(
+  sellerId: string,
+  status: 'active' | 'sold',
+  browse: UserListingBrowseOptions = {},
+) {
+  const q = browse.q?.trim() ?? '';
+  const sort: UserListingSort = browse.sort ?? 'newest';
   return useInfiniteQuery({
-    queryKey: ['seller-listings', 'paged', sellerId, DATA_MODE],
+    queryKey: ['seller-listings', 'paged', sellerId, status, q, sort, DATA_MODE],
     queryFn: ({ pageParam, signal }) =>
-      fetchSellerClosetPage(sellerId, pageParam, signal),
+      fetchSellerClosetPage(sellerId, status, { q, sort }, pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: !!sellerId,

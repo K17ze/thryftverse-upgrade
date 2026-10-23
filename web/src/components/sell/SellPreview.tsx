@@ -331,7 +331,11 @@ export function SellPreview({ draft, seller, publishing, editing, error, mediaOf
               : 'Listing your item'
             : editing
               ? 'Save changes'
-              : 'List item'}
+              : draft.listingMode === 'auction'
+                ? 'List item & set up auction'
+                : draft.listingMode === 'co_own'
+                  ? 'List item & issue Co-Own'
+                  : 'List item'}
         </Button>
       </div>
     </div>

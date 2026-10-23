@@ -268,7 +268,17 @@ export interface ApiPosterHighlight {
   title: string;
   /** Resolved cover image (coverFrameId's poster preview, else first frame). */
   coverUri: string;
-  frames: { frameId: string; mediaUrl: string; caption?: string }[];
+  frames: {
+    frameId: string;
+    /** Still-image URL — the JPEG preview for video frames. */
+    mediaUrl: string;
+    /** Playable source for video frames (raw media_url — may be m3u8). */
+    playbackUrl?: string;
+    mediaType?: string;
+    downloadUrl?: string | null;
+    backgroundColor?: string | null;
+    caption?: string;
+  }[];
 }
 
 function mapPosterHighlightRow(row: Record<string, unknown>): ApiPosterHighlight {
@@ -278,6 +288,21 @@ function mapPosterHighlightRow(row: Record<string, unknown>): ApiPosterHighlight
         // Still-image contexts (archive tile, viewer stage) need the JPEG
         // preview — a video frame's mediaUrl is an m3u8 playlist.
         mediaUrl: String(f.previewUrl ?? f.preview_url ?? f.mediaUrl ?? f.media_url ?? ''),
+        playbackUrl:
+          typeof f.mediaUrl === 'string' && f.mediaUrl
+            ? f.mediaUrl
+            : typeof f.media_url === 'string'
+              ? f.media_url
+              : undefined,
+        mediaType: typeof f.mediaType === 'string' ? f.mediaType : typeof f.media_type === 'string' ? f.media_type : undefined,
+        downloadUrl:
+          typeof f.downloadUrl === 'string' && f.downloadUrl
+            ? f.downloadUrl
+            : typeof f.download_url === 'string' && f.download_url
+              ? f.download_url
+              : null,
+        backgroundColor:
+          typeof f.backgroundColor === 'string' ? f.backgroundColor : typeof f.background_color === 'string' ? f.background_color : null,
         caption: typeof f.caption === 'string' && f.caption ? f.caption : undefined,
       }))
     : [];
@@ -594,6 +619,66 @@ export async function reorderMoodboardItem(
 
 // ── Poster stories (poster detail) ───────────────────────────────────────────
 
+// ── Poster stickers (interactive frame layers) ─────────────────────────
+// Mirrors postersApi.ts PosterSticker — the create schema today writes
+// text/mention/listing/look/style_vote rows, while poll/quiz/question
+// exist in the wire vocabulary (the mobile viewer renders all four
+// interactive types) so the read contract keeps the full union.
+
+export type PosterStickerType =
+  | 'text'
+  | 'mention'
+  | 'listing'
+  | 'look'
+  | 'style_vote'
+  | 'poll'
+  | 'quiz'
+  | 'question'
+  | 'countdown'
+  | 'emojiSlider';
+
+export interface PosterStickerPayloadApi {
+  text?: string;
+  textStyle?: string;
+  textColor?: string;
+  backgroundColor?: string;
+  alignment?: 'left' | 'center' | 'right';
+  userId?: string;
+  username?: string;
+  listingId?: string;
+  snapshotTitle?: string;
+  snapshotImageUrl?: string;
+  snapshotPriceGbp?: number;
+  lookId?: string;
+  snapshotCaption?: string;
+  question?: string;
+  options?: Array<{ id: string; label: string }>;
+  correctOptionId?: string;
+  targetDate?: string;
+  endLabel?: string;
+  emoji?: string;
+}
+
+export interface PosterStickerApi {
+  id: string;
+  type: PosterStickerType;
+  /** Normalized frame coordinates (0–1). */
+  x: number;
+  y: number;
+  scale?: number;
+  rotation?: number;
+  payload: PosterStickerPayloadApi;
+  sortOrder?: number;
+}
+
+export type PosterReactionType =
+  | 'love'
+  | 'fire'
+  | 'style'
+  | 'want'
+  | 'wow'
+  | 'laugh';
+
 /** Wire shape of GET /poster-stories/:storyId (enriched server projection). */
 export interface PosterStoryApi {
   id: string;
@@ -607,13 +692,30 @@ export interface PosterStoryApi {
   createdAt: string;
   contentType: string;
   moodboardId: string | null;
+  /** The authored WYSIWYG composition document (CreatorDocument JSON)
+   *  the publish pipeline stored on the story — when it validates, the
+   *  viewer renders authored pages instead of raw frame media, matching
+   *  native PosterViewerScreen. Unknown so the wire stays honest; the
+   *  viewer validates through safeValidateDocument before use. */
+  compositionDocument?: unknown;
   frames: Array<{
     id: string;
     mediaUrl: string;
     posterUrl?: string | null;
+    /** Progressive MP4 for save/share — mediaUrl may be an m3u8 playlist
+     *  for processed video, which downloads as playlist text. */
+    downloadUrl?: string | null;
     caption?: string | null;
     mediaType: string;
     sortOrder: number;
+    /** Authored per-frame display duration (1000–30000). */
+    durationMs?: number;
+    backgroundColor?: string | null;
+    stickers?: PosterStickerApi[];
+    /** Aggregate reaction counts keyed by reaction type. */
+    reactions?: Record<string, number>;
+    /** The viewer's own reaction on this frame, when set. */
+    viewerReaction?: string | null;
     viewCount: number;
     seenByViewer: boolean;
   }>;
@@ -625,14 +727,26 @@ export interface PosterStoryApi {
 }
 
 /** GET /poster-stories — the active story feed (unseen-first, then newest,
- *  server-ordered). Same enriched item shape as the detail read. */
+ *  server-ordered). Same enriched item shape as the detail read. The
+ *  options mirror native fetchPosterStories({active, limit, creatorId});
+ *  an AbortSignal in the options slot keeps the legacy call working. */
 export async function fetchPosterStories(
+  options?:
+    | { creatorId?: string; active?: boolean; limit?: number }
+    | AbortSignal,
   signal?: AbortSignal,
 ): Promise<PosterStoryApi[]> {
+  const opts = options instanceof AbortSignal ? undefined : options;
+  const sig = options instanceof AbortSignal ? options : signal;
+  const usp = new URLSearchParams();
+  if (opts?.creatorId) usp.set('creatorId', opts.creatorId);
+  if (opts?.active !== undefined) usp.set('active', String(opts.active));
+  if (opts?.limit !== undefined) usp.set('limit', String(opts.limit));
+  const qs = usp.toString();
   const payload = await fetchJson<{ items?: PosterStoryApi[] } | PosterStoryApi[]>(
-    '/poster-stories',
+    `/poster-stories${qs ? `?${qs}` : ''}`,
     undefined,
-    { signal },
+    { signal: sig },
   );
   return Array.isArray(payload) ? payload : (payload.items ?? []);
 }
@@ -684,6 +798,186 @@ export async function createPosterReply(
     },
   );
   return { replyId: String(res.replyId ?? input.id) };
+}
+
+// ── Poster frame reactions (postersApi.ts reaction block) ────────────
+// POST/DELETE /poster-frames/:frameId/reaction — one reaction per viewer;
+// the set call returns fresh aggregates so the tray stays honest.
+
+export async function setPosterFrameReaction(
+  frameId: string,
+  reaction: PosterReactionType,
+): Promise<{ reactionCounts: Record<string, number>; viewerReaction: string }> {
+  const res = await fetchJson<{
+    ok?: boolean;
+    reactionCounts?: Record<string, number>;
+    viewerReaction?: string;
+  }>(`/poster-frames/${encodeURIComponent(frameId)}/reaction`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reaction }),
+  });
+  return {
+    reactionCounts: res.reactionCounts ?? {},
+    viewerReaction: res.viewerReaction ?? reaction,
+  };
+}
+
+export async function removePosterFrameReaction(frameId: string): Promise<void> {
+  await fetchJson(`/poster-frames/${encodeURIComponent(frameId)}/reaction`, {
+    method: 'DELETE',
+  });
+}
+
+// ── Poster sticker votes (postersApi.ts sticker vote block) ──────────
+// POST /poster-stickers/:stickerId/{vote,poll-vote,quiz-vote,answer} —
+// each returns the server's aggregate so option fills show real
+// percentages, never client-side estimates.
+
+export interface PosterVoteResult {
+  selectedOptionId: string;
+  options: Array<{
+    id: string;
+    label: string;
+    voteCount: number;
+    percentage: number;
+  }>;
+  totalVotes: number;
+}
+
+export interface PosterQuizVoteResult extends PosterVoteResult {
+  isCorrect: boolean;
+  correctOptionId: string;
+}
+
+/** POST /poster-stickers/:stickerId/vote — style vote. */
+export async function votePosterStyle(
+  stickerId: string,
+  optionId: string,
+): Promise<PosterVoteResult> {
+  return fetchJson<PosterVoteResult>(
+    `/poster-stickers/${encodeURIComponent(stickerId)}/vote`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ optionId }),
+    },
+  );
+}
+
+/** POST /poster-stickers/:stickerId/poll-vote — poll vote. */
+export async function votePosterPoll(
+  stickerId: string,
+  optionId: string,
+): Promise<PosterVoteResult> {
+  return fetchJson<PosterVoteResult>(
+    `/poster-stickers/${encodeURIComponent(stickerId)}/poll-vote`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ optionId }),
+    },
+  );
+}
+
+/** POST /poster-stickers/:stickerId/quiz-vote — quiz answer; the response
+ *  reveals the correct option + the aggregate split. */
+export async function votePosterQuiz(
+  stickerId: string,
+  optionId: string,
+): Promise<PosterQuizVoteResult> {
+  return fetchJson<PosterQuizVoteResult>(
+    `/poster-stickers/${encodeURIComponent(stickerId)}/quiz-vote`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ optionId }),
+    },
+  );
+}
+
+/** POST /poster-stickers/:stickerId/answer — free-text answer to a
+ *  question sticker; lands in the creator's replies. */
+export async function answerPosterQuestion(
+  stickerId: string,
+  answer: string,
+): Promise<void> {
+  await fetchJson(`/poster-stickers/${encodeURIComponent(stickerId)}/answer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ answer }),
+  });
+}
+
+// ── Poster product tags (routes/posters.ts tag block) ────────────────
+// poster_tags rows key on posters.id — the FRAME id in the story model,
+// not the story id — so the viewer lists tags per frame and records
+// clicks against the same id.
+
+export interface PosterTagApi {
+  id: string;
+  listingId: string;
+  label: string;
+  x: number;
+  y: number;
+}
+
+/** GET /posters/:posterId/tags — product tags for a frame. */
+export async function fetchPosterTags(
+  posterId: string,
+  signal?: AbortSignal,
+): Promise<PosterTagApi[]> {
+  const res = await fetchJson<{
+    items?: Array<Record<string, unknown>>;
+    tags?: Array<Record<string, unknown>>;
+  }>(`/posters/${encodeURIComponent(posterId)}/tags`, undefined, { signal });
+  return (res.items ?? res.tags ?? []).map((t) => ({
+    id: String(t.id ?? ''),
+    listingId: String(t.listingId ?? t.listing_id ?? ''),
+    label: String(t.label ?? ''),
+    x: typeof t.x === 'number' ? t.x : Number(t.x ?? 0),
+    y: typeof t.y === 'number' ? t.y : Number(t.y ?? 0),
+  }));
+}
+
+/** POST /posters/:posterId/tags/:tagId/click — public telemetry, no auth.
+ *  Fire-and-forget from the viewer; failure is invisible to the member. */
+export async function recordPosterTagClick(
+  posterId: string,
+  tagId: string,
+): Promise<void> {
+  await fetchJson(
+    `/posters/${encodeURIComponent(posterId)}/tags/${encodeURIComponent(tagId)}/click`,
+    { method: 'POST' },
+  );
+}
+
+// ── UGC report (routes/ugcReports.ts) ────────────────────────────────
+// One polymorphic endpoint covers content surfaces with no dedicated
+// report route. For poster stories the resolvable subject is the frame
+// (subjectType 'poster' queries the posters table), so callers pass the
+// active frame id — the story id never resolves a posters row.
+
+export async function reportUgcContent(
+  subjectType: 'poster' | 'look' | 'look_comment' | 'moodboard_comment' | 'listing_qa',
+  subjectId: string,
+  input: { reason: string; details?: string; idempotencyKey?: string },
+): Promise<{ reportId: string; duplicated: boolean }> {
+  const res = await fetchJson<{ ok?: boolean; reportId?: string; duplicated?: boolean }>(
+    '/ugc/reports',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subjectType,
+        subjectId,
+        reason: input.reason,
+        ...(input.details ? { details: input.details } : {}),
+        ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+      }),
+    },
+  );
+  return { reportId: String(res.reportId ?? ''), duplicated: res.duplicated === true };
 }
 
 /** POST /poster-stories/:storyId/archive — owner moves a live story into
@@ -831,10 +1125,18 @@ export function mapPosterStoryToArchive(
       id: f.id,
       mediaUrl: f.posterUrl || f.mediaUrl,
       caption: f.caption ?? undefined,
+      mediaType: f.mediaType,
+      playbackUrl: f.mediaUrl,
+      downloadUrl: f.downloadUrl ?? null,
+      durationMs: f.durationMs,
+      backgroundColor: f.backgroundColor ?? null,
+      stickers: f.stickers,
+      viewerReaction: f.viewerReaction ?? null,
     })),
     createdAt: story.createdAt,
     expiresAt: story.expiresAt,
     viewCount: story.uniqueViewerCount ?? 0,
+    compositionDocument: story.compositionDocument,
   };
 }
 

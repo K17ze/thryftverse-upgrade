@@ -9,11 +9,13 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import type { Listing } from '@/lib/contracts/domain';
 import { Icon } from '@/components/ui/Icon';
+import { SellerPolicyDisclosure } from './SellerPolicyDisclosure';
 import { AUTHENTICATION_THRESHOLD_GBP } from '@/lib/data/fixtures-commerce';
 import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
 import { DATA_MODE } from '@/lib/api/client';
 import { SELLER_COVERED_POSTAGE_LABEL } from '@/lib/commerce/postage';
-import { formatPrice } from '@/lib/utils/format';
+import { formatPrice, type DisplayPriceTarget } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 
 interface PdpShippingInfoProps {
   listing: Listing;
@@ -34,7 +36,7 @@ function formatEtaDay(iso: string): string | null {
   });
 }
 
-function deliveryCostLine(listing: Listing): string {
+function deliveryCostLine(listing: Listing, display?: DisplayPriceTarget): string {
   // W30-A: the order write honours listings.shipping_payer — a 'seller'
   // line bills the buyer £0, so the covered claim is true in live mode.
   // A bare declared "0 shipping" price is still only a fixture claim.
@@ -43,7 +45,7 @@ function deliveryCostLine(listing: Listing): string {
       return SELLER_COVERED_POSTAGE_LABEL;
     }
     return typeof listing.shippingPrice === 'number' && listing.shippingPrice > 0
-      ? `${formatPrice(listing.shippingPrice)} postage`
+      ? `${formatPrice(listing.shippingPrice, 'GBP', display)} postage`
       : 'Postage calculated at checkout';
   }
   if (listing.shippingPayer === 'seller') {
@@ -51,7 +53,7 @@ function deliveryCostLine(listing: Listing): string {
   }
   if (typeof listing.shippingPrice === 'number') {
     return listing.shippingPrice > 0
-      ? `${formatPrice(listing.shippingPrice)} postage`
+      ? `${formatPrice(listing.shippingPrice, 'GBP', display)} postage`
       : SELLER_COVERED_POSTAGE_LABEL;
   }
   return 'Postage calculated at checkout';
@@ -87,6 +89,10 @@ function returnsLine(listing: Listing): string {
 
 export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippingInfoProps) {
   const [protectionOpen, setProtectionOpen] = useState(false);
+  // Display-currency pref — postage line + threshold copy convert
+  // post-hydration; GBP until a real rate exists.
+  const { formatPrice: formatDisplayPrice, target: displayTarget } =
+    useDisplayCurrency();
 
   return (
     <div className="py-4">
@@ -103,7 +109,7 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
             {sellerLocation ? ` · from ${sellerLocation}` : ''}
           </p>
           <p className="tnum mt-0.5 text-caption text-text-secondary">
-            {deliveryCostLine(listing)}
+            {deliveryCostLine(listing, displayTarget)}
             {deliveryEtaLine(listing) ? ` · ${deliveryEtaLine(listing)}` : ''}
           </p>
         </div>
@@ -141,6 +147,12 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
         </div>
       </div>
 
+      {/* Seller's published shop policies — sits directly after the
+          returns row, mirroring the native purchase-details sheet order
+          (returns → policies → authenticity). Self-omits when the seller
+          authored no policy text. */}
+      <SellerPolicyDisclosure policies={listing.sellerPolicies} />
+
       {/* Physical authentication guarantees */}
       {listing.authenticity?.status === 'verified' ? (
         <div className="mt-4 flex items-start gap-3">
@@ -175,7 +187,7 @@ export function PdpShippingInfo({ listing, sellerLocation, children }: PdpShippi
             </p>
             <p className="mt-0.5 text-caption text-text-secondary">
               Orders over{' '}
-              <span className="tnum">{formatPrice(AUTHENTICATION_THRESHOLD_GBP)}</span> are
+              <span className="tnum">{formatDisplayPrice(AUTHENTICATION_THRESHOLD_GBP)}</span> are
               checked by our verification team before they reach you.
             </p>
           </div>

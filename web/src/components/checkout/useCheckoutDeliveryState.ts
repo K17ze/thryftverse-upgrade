@@ -16,15 +16,19 @@ import {
 import {
   parcelSellerCovered,
   pickItemShippingQuote,
+  selectRefreshedShippingQuote,
   sellerCombinedOptIn,
   type DeliverySelection,
 } from './checkoutViewModel';
 import type { ParcelDeliveryVm } from './DeliveryPicker';
+import type { SellerPolicySnapshot } from '@/lib/api/services/storefront';
 import { DATA_MODE } from '@/lib/api/client';
 import * as checkoutService from '@/lib/api/services/checkout';
 import { sessionEpoch } from '@/lib/session/identityEpoch';
 
 const EMPTY_QUOTES: Record<string, CheckoutDeliveryQuote[]> = {};
+const EMPTY_RECOMMENDED: Record<string, CheckoutDeliveryQuote> = {};
+const EMPTY_POLICIES: Record<string, SellerPolicySnapshot> = {};
 const EMPTY_FAILED_IDS: ReadonlySet<string> = new Set();
 
 interface UseCheckoutDeliveryStateOptions {
@@ -64,6 +68,12 @@ export function useCheckoutDeliveryState({
   const [quoteState, setQuoteState] = useState<{
     contextKey: string;
     quotes: Record<string, CheckoutDeliveryQuote[]>;
+    /** Per-item server recommendation — selectRefreshedShippingQuote's
+     *  third rung, populated from the quote response's recommendedQuote. */
+    recommended: Record<string, CheckoutDeliveryQuote>;
+    /** Immutable seller-policy snapshots, keyed by the persisted quoteId
+     *  that captured them — the review block's quote-source lookup. */
+    policies: Record<string, SellerPolicySnapshot>;
     failedIds: ReadonlySet<string>;
   } | null>(null);
 
@@ -73,6 +83,8 @@ export function useCheckoutDeliveryState({
   const currentQuoteState = DATA_MODE === 'live' && quoteState?.contextKey === quoteContextKey
     ? quoteState : null;
   const liveQuotes = currentQuoteState?.quotes ?? EMPTY_QUOTES;
+  const liveRecommended = currentQuoteState?.recommended ?? EMPTY_RECOMMENDED;
+  const quotePolicies = currentQuoteState?.policies ?? EMPTY_POLICIES;
   const failedQuoteIds = currentQuoteState?.failedIds ?? EMPTY_FAILED_IDS;
 
   useEffect(() => {
@@ -88,8 +100,30 @@ export function useCheckoutDeliveryState({
     const destinationPostcode = selectedAddress.postcode;
     let cancelled = false;
 
+    const toDeliveryQuote = (q: {
+      quoteId: string | null;
+      carrierId: string;
+      label: string;
+      priceFromGbp: number;
+      etaMinDays: number;
+      etaMaxDays: number;
+      tracking: boolean;
+      live: boolean;
+    }): CheckoutDeliveryQuote => ({
+      quoteId: q.quoteId ?? '',
+      carrierId: q.carrierId,
+      serviceName: q.label,
+      priceFromGbp: q.priceFromGbp,
+      etaMinDays: q.etaMinDays,
+      etaMaxDays: q.etaMaxDays,
+      tracking: q.tracking,
+      live: q.live,
+    });
+
     const run = async () => {
       const next: Record<string, CheckoutDeliveryQuote[]> = {};
+      const recommended: Record<string, CheckoutDeliveryQuote> = {};
+      const policies: Record<string, SellerPolicySnapshot> = {};
       const failed = new Set<string>();
       await Promise.all(
         items.map(async (item) => {
@@ -115,18 +149,19 @@ export function useCheckoutDeliveryState({
                     : undefined,
             });
             if (res.ok && res.quotes.length > 0) {
-              next[item.id] = res.quotes.map((q) => ({
-                quoteId: q.quoteId ?? '',
-                carrierId: q.carrierId,
-                serviceName: q.label,
-                priceFromGbp: q.priceFromGbp,
-                etaMinDays: q.etaMinDays,
-                etaMaxDays: q.etaMaxDays,
-                tracking: q.tracking,
-                live: q.live,
-              }));
+              next[item.id] = res.quotes.map(toDeliveryQuote);
+              // The immutable policy snapshot rides each persisted quote —
+              // keep it addressable by quoteId for the review block.
+              for (const q of res.quotes) {
+                if (q.quoteId && q.sellerPolicySnapshot) {
+                  policies[q.quoteId] = q.sellerPolicySnapshot;
+                }
+              }
             } else {
               failed.add(item.id);
+            }
+            if (res.recommendedQuote) {
+              recommended[item.id] = toDeliveryQuote(res.recommendedQuote);
             }
           } catch {
             failed.add(item.id);
@@ -134,7 +169,13 @@ export function useCheckoutDeliveryState({
         }),
       );
       if (!cancelled && activeQuoteContext.current === quoteContextKey) {
-        setQuoteState({ contextKey: quoteContextKey, quotes: next, failedIds: failed });
+        setQuoteState({
+          contextKey: quoteContextKey,
+          quotes: next,
+          recommended,
+          policies,
+          failedIds: failed,
+        });
       }
     };
 
@@ -144,17 +185,20 @@ export function useCheckoutDeliveryState({
     };
   }, [items, user?.id, selectedAddress, liveAddressNumericId, quoteContextKey, boundOrder]);
 
+  // Re-resolving the selected option against refreshed quotes uses the
+  // native chain verbatim (selectRefreshedShippingQuote): exact quoteId →
+  // unique same-carrier → the server's recommendation → first persisted.
+  // A quote the refresh dropped is never re-invented by carrier guess.
   const liveParcelQuote = useCallback(
     (group: SellerGroup): CheckoutDeliveryQuote | null => {
-      const list = liveQuotes[group.items[0]?.id ?? ''] ?? [];
-      const wantedCarrier = delivery[group.sellerId]?.carrierId;
-      return (
-        list.find((q) => q.quoteId && q.carrierId === wantedCarrier) ??
-        list.find((q) => q.quoteId) ??
-        null
+      const itemId = group.items[0]?.id ?? '';
+      return selectRefreshedShippingQuote(
+        delivery[group.sellerId] ?? null,
+        liveQuotes[itemId] ?? [],
+        liveRecommended[itemId] ?? null,
       );
     },
-    [liveQuotes, delivery],
+    [liveQuotes, liveRecommended, delivery],
   );
 
   /**
@@ -297,6 +341,7 @@ export function useCheckoutDeliveryState({
     quoteRefreshKey,
     setQuoteRefreshKey,
     liveQuotes,
+    quotePolicies,
     liveParcelQuote,
     parcels,
     effectiveDelivery,

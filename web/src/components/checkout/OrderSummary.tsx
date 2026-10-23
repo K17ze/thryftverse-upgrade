@@ -38,7 +38,7 @@ import {
   postagePendingFor,
   type DeliverySelection,
 } from '@/components/checkout/checkoutViewModel';
-import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import { getCategoryFocalPoint, getListingCoverUri } from '@/lib/utils/media';
 
 /** The parcel's carrier only when every item in it names the same
@@ -49,6 +49,9 @@ function sharedCarrier(group: SellerGroup): string | null {
 }
 
 function SummaryLineItem({ item, live }: { item: Listing; live?: boolean }) {
+  // Display-currency pref — the item price converts post-hydration; GBP
+  // until a real rate exists (the charge itself stays GBP).
+  const { formatPrice } = useDisplayCurrency();
   return (
     <li className="flex items-center gap-3">
       <Link
@@ -129,6 +132,9 @@ function SellerParcel({
    *  together" copy (which implies one merged charge) never renders. */
   liveDelivery?: boolean;
 }) {
+  // Display-currency pref — the parcel's bundle-saving lines convert
+  // post-hydration; GBP until a real rate exists.
+  const { formatPrice } = useDisplayCurrency();
   const username = group.seller?.username ?? null;
   const carrier = serviceLabel ?? sharedCarrier(group);
   // "Combined" language is fixture-only — live orders bill per item.
@@ -238,6 +244,10 @@ export function OrderSummary({
    *  when this map confirms the group rate applies. */
   combinedPostage?: ReadonlyMap<string, boolean>;
 }) {
+  // Display-currency pref — itemised lines + postage + ledger + total all
+  // convert post-hydration; GBP until a real rate exists. The commit CTA
+  // on CheckoutAside stays GBP — that's the charge-truth surface.
+  const { formatPrice } = useDisplayCurrency();
   const groups = sellerGroups(items);
   const postagePending =
     liveDelivery && postagePendingFor(items, delivery, liveQuotes, combinedPostage);

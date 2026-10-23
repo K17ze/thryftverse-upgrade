@@ -4,7 +4,7 @@
  * saved addresses and payment methods.
  */
 
-import { ApiRequestError, fetchJson, getAuthSession } from '../http';
+import { ApiRequestError, fetchJson, getAuthSession, isRecord } from '../http';
 import {
   mapCommerceUserOrder,
   mapToBaseOrder,
@@ -32,6 +32,7 @@ import type {
   VerificationVerdict,
 } from '@/lib/contracts/verification';
 import type { ParcelRecommendation } from '@/lib/parcel/recommendation';
+import type { SellerPolicySnapshot } from './storefront';
 
 /** Live-API offer row — the wire shape from /users/me/offers +
  *  /listings/:id/offers (mirrors mobile listingOffersApi.ListingOffer). */
@@ -48,6 +49,18 @@ export interface ListingOffer {
   orderId?: string | null;
   /** DM thread the negotiation is bound to (listing_offers.conversation_id). */
   conversationId?: string | null;
+  /** The round this offer answered — listing_offers.parent_offer_id links
+   *  each counter to the row it superseded (counter-chain history). */
+  parentOfferId?: string | null;
+  /** Server-authored metadata — metadata.source === 'offer_to_likers'
+   *  marks the seller's fan-out to wishlist likers. */
+  metadata?: Record<string, unknown> | null;
+  /** Accept-side checkout reservation state when the wire carries it
+   *  (offerAcceptance's reservation projection). */
+  reservationStatus?: 'active' | 'converted' | 'expired' | 'cancelled' | null;
+  /** Server-stamped expiry instant (expired_at) — distinct from the
+   *  expiresAt deadline the countdown reads. */
+  expiredAt?: string | null;
   createdAt: string;
   updatedAt?: string;
   expiresAt?: string;
@@ -182,6 +195,9 @@ export async function createOrder(input: {
 // returns — never a client-authored price.
 
 export interface ShippingQuoteItem {
+  /** Same snapshot persisted with this quote and carried into its order
+   *  (commerceApi.ts ShippingQuoteItem). */
+  sellerPolicySnapshot?: SellerPolicySnapshot | null;
   quoteId: string | null;
   quoteHash: string | null;
   expiresAt: string | null;
@@ -770,6 +786,10 @@ interface OfferRow {
   offeredByUserId?: string;
   orderId?: string | null;
   conversationId?: string | null;
+  parentOfferId?: string | null;
+  metadata?: unknown;
+  reservationStatus?: string | null;
+  expiredAt?: string | null;
   createdAt: string;
   updatedAt?: string;
   expiresAt?: string | null;
@@ -788,6 +808,16 @@ function mapOffer(r: OfferRow): ListingOffer {
     offeredByUserId: r.offeredByUserId ?? r.buyerId ?? '',
     orderId: r.orderId ?? null,
     conversationId: r.conversationId ?? null,
+    parentOfferId: r.parentOfferId ?? null,
+    metadata: isRecord(r.metadata) ? r.metadata : null,
+    reservationStatus:
+      r.reservationStatus === 'active' ||
+      r.reservationStatus === 'converted' ||
+      r.reservationStatus === 'expired' ||
+      r.reservationStatus === 'cancelled'
+        ? r.reservationStatus
+        : null,
+    expiredAt: r.expiredAt ?? null,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     expiresAt: r.expiresAt ?? undefined,
@@ -805,6 +835,98 @@ export async function fetchOffers(
     { signal },
   );
   return (payload.items ?? payload.offers ?? []).map(mapOffer);
+}
+
+// ── Offer floor (seller-declared minimum — listingOffersApi.ts) ─────────
+//
+// A listing may carry `min_offer_pct` — a percentage of the current list
+// price below which POST /listings/:id/offers rejects with 422
+// OFFER_BELOW_FLOOR (migration 362). The quote endpoint is the advisory
+// pre-submit check the composer debounces against; the floor itself is
+// always server-computed.
+
+export interface OfferQuote {
+  /** Whether an offer at this amount would be accepted into review. */
+  accepted: boolean;
+  /** 'below_floor' | 'listing_unavailable' | 'offers_disabled' |
+   *  undefined on acceptance. */
+  reason?: string;
+  /** The computed floor in GBP — emitted whenever the listing has one. */
+  floorPriceGbp?: number;
+  /** True when the honest next step is messaging the seller. */
+  messageSeller?: boolean;
+}
+
+/**
+ * GET /listings/:id/offer-quote?amount=N — mirrors mobile fetchOfferQuote.
+ * Advisory only: POST /listings/:id/offers re-enforces the same floor
+ * inside the listing row lock, so quote failures must never block a send.
+ */
+export async function fetchOfferQuote(
+  listingId: string,
+  amountGbp: number,
+  signal?: AbortSignal,
+): Promise<OfferQuote> {
+  const params = new URLSearchParams({ amount: String(amountGbp) });
+  const payload = await fetchJson<{ ok: boolean } & OfferQuote>(
+    `/listings/${encodeURIComponent(listingId)}/offer-quote?${params.toString()}`,
+    undefined,
+    { signal },
+  );
+  return {
+    accepted: payload.accepted === true,
+    reason: typeof payload.reason === 'string' ? payload.reason : undefined,
+    floorPriceGbp:
+      typeof payload.floorPriceGbp === 'number' && Number.isFinite(payload.floorPriceGbp)
+        ? payload.floorPriceGbp
+        : undefined,
+    messageSeller: payload.messageSeller === true,
+  };
+}
+
+/**
+ * Extracts the OFFER_BELOW_FLOOR payload from a rejected offer submit —
+ * mirrors mobile offerBelowFloorFromError. The 422 body carries the
+ * server-computed floor so the composer can show the real minimum even
+ * when the seller changed it between the last quote and the submit.
+ * Returns null for any other failure.
+ */
+export function offerBelowFloorFromError(
+  error: unknown,
+): { floorPriceGbp: number | null } | null {
+  if (!(error instanceof ApiRequestError) || error.status !== 422) return null;
+  const details = error.details;
+  if (!isRecord(details) || details.code !== 'OFFER_BELOW_FLOOR') return null;
+  return {
+    floorPriceGbp:
+      typeof details.floorPriceGbp === 'number' && Number.isFinite(details.floorPriceGbp)
+        ? details.floorPriceGbp
+        : null,
+  };
+}
+
+/**
+ * GET /listings/:id/offers — the per-listing read behind the ?listing=
+ * scoped offers board (mirrors mobile fetchListingOffersFromApi). The
+ * server scopes by party: sellers see every offer on their listing,
+ * buyers see only their own — the same rows /users/me/offers would
+ * return, narrowed server-side instead of filtered client-side.
+ */
+export async function fetchListingOffers(
+  listingId: string,
+  options?: { status?: ListingOffer['status']; limit?: number },
+  signal?: AbortSignal,
+): Promise<ListingOffer[]> {
+  const params = new URLSearchParams();
+  if (options?.status) params.set('status', options.status);
+  if (options?.limit) params.set('limit', String(options.limit));
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const payload = await fetchJson<{ ok?: boolean; offers?: OfferRow[]; items?: OfferRow[] }>(
+    `/listings/${encodeURIComponent(listingId)}/offers${query}`,
+    undefined,
+    { signal },
+  );
+  return (payload.offers ?? payload.items ?? []).map(mapOffer);
 }
 
 /**

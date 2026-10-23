@@ -133,6 +133,21 @@ export function ListingManageActionMenu({
             </button>
           </li>
         ) : null}
+        {/* Sell similar — seeds a fresh draft from this listing
+            (/sell?similar=<id>). Always offered: it's the canonical
+            next verb on sold and paused rows too. */}
+        <li>
+          <Link
+            href={`/sell?similar=${listing.id}`}
+            className="pressable flex w-full items-center justify-between gap-3 py-3.5 text-left"
+          >
+            <span className="flex items-center gap-3">
+              <Icon name="repeat" size={18} className="text-text-secondary" />
+              <span className="text-body text-text-primary">Sell similar</span>
+            </span>
+            <Icon name="forward" size={16} className="text-text-muted" />
+          </Link>
+        </li>
       </ul>
 
       {/* Lifecycle — destructive verbs separated, each confirmed. */}

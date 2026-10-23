@@ -49,6 +49,16 @@ export interface StorefrontPolicies {
   additional: string | null;
 }
 
+/** Immutable seller-authored text captured by the shipping-quote/order
+ *  service — mirrors storefrontApi.ts SellerPolicySnapshot. Quote-time
+ *  wording survives later storefront edits. */
+export interface SellerPolicySnapshot {
+  storefrontId: string;
+  revision: number;
+  capturedAt: string;
+  policies: StorefrontPolicies;
+}
+
 export interface StorefrontResponse {
   /** Null when the seller has no storefront row yet — GET /storefronts/me
    *  returns a default draft shell instead of 404. */

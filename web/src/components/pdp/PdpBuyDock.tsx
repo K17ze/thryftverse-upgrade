@@ -31,6 +31,7 @@ import { OfferExpiryText } from '@/components/offers/OfferExpiryText';
 import { useSimilarBrowseHref } from './useSimilarBrowseHref';
 import { useDockScrollPad } from '@/lib/chrome/useDockScrollPad';
 import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 import dynamic from 'next/dynamic';
 import type { Listing } from '@/lib/contracts/domain';
 
@@ -42,6 +43,10 @@ const OfferSheet = dynamic(
 );
 
 export function PdpBuyDock({ listing }: { listing: Listing }) {
+  // Display-currency pref — the dock's price lines convert post-hydration;
+  // the standing-offer amount stays GBP (it's the committed offer the
+  // wire denominates in GBP, charge-truth, not a display price).
+  const { formatPrice: formatDisplayPrice } = useDisplayCurrency();
   const router = useRouter();
   const { show } = useToast();
   const { requireAuth, wall } = useSignupWall();
@@ -193,7 +198,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-1.5">
             <p className="tnum text-price-list font-bold text-text-primary">
-              {listing.price > 0 ? formatPrice(listing.price) : '—'}
+              {listing.price > 0 ? formatDisplayPrice(listing.price) : '—'}
             </p>
             {/* W30-A: the order write honours shipping_payer — a 'seller'
                 line bills £0, so the covered claim is true in live mode.
@@ -209,7 +214,7 @@ export function PdpBuyDock({ listing }: { listing: Listing }) {
           </div>
           {typeof listing.priceWithProtection === 'number' && !isSold ? (
             <p className="tnum text-meta text-text-muted">
-              {formatPrice(listing.priceWithProtection)} incl. protection
+              {formatDisplayPrice(listing.priceWithProtection)} incl. protection
             </p>
           ) : null}
           {listing.authenticity?.status === 'verified' ? (

@@ -32,6 +32,7 @@ export function PasskeysSection() {
   const removePasskeyPref = useSettingsPrefs((s) => s.removePasskey);
   const [registering, setRegistering] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmSheetState | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
 
   const livePasskeys = useQuery({
     queryKey: ['security', 'passkeys'],
@@ -48,6 +49,18 @@ export function PasskeysSection() {
     },
     onError: (error) =>
       show(parseApiError(error).message || 'Could not remove that passkey', 'error'),
+  });
+
+  const liveRename = useMutation({
+    mutationFn: ({ credentialId, name }: { credentialId: string; name: string }) =>
+      securityService.renamePasskey(credentialId, name),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['security', 'passkeys'] });
+      setRenaming(null);
+      show('Passkey renamed', 'success');
+    },
+    onError: (error) =>
+      show(parseApiError(error).message || 'Could not rename that passkey', 'error'),
   });
 
   const webAuthnAvailable =
@@ -163,16 +176,65 @@ export function PasskeysSection() {
         <div key={p.credentialId} className="flex items-center gap-3 px-4 py-3 sm:px-5">
           <Icon name="fingerprint" size={20} className="shrink-0 text-text-secondary" />
           <div className="min-w-0 flex-1">
-            <p className="clamp-1 text-body text-text-primary">{p.name ?? 'Passkey'}</p>
-            <p className="text-caption text-text-muted">
-              Added{' '}
-              {new Date(p.createdAt).toLocaleDateString('en-GB', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-              })}
-            </p>
+            {isLive && renaming?.id === p.credentialId ? (
+              <form
+                className="flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const name = renaming.value.trim();
+                  if (!name || name === (p.name ?? 'Passkey')) {
+                    setRenaming(null);
+                    return;
+                  }
+                  liveRename.mutate({ credentialId: p.credentialId, name });
+                }}
+              >
+                <input
+                  value={renaming.value}
+                  onChange={(e) => setRenaming({ id: p.credentialId, value: e.target.value })}
+                  maxLength={60}
+                  autoFocus
+                  aria-label="Passkey name"
+                  className="h-9 min-w-0 flex-1 rounded-md border border-border bg-input px-2.5 text-body text-text-primary"
+                />
+                <button
+                  type="submit"
+                  disabled={liveRename.isPending}
+                  className="pressable inline-flex min-h-11 items-center rounded-md px-2 text-caption font-semibold text-text-primary disabled:opacity-50"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRenaming(null)}
+                  className="pressable inline-flex min-h-11 items-center rounded-md px-2 text-caption text-text-secondary"
+                >
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <>
+                <p className="clamp-1 text-body text-text-primary">{p.name ?? 'Passkey'}</p>
+                <p className="text-caption text-text-muted">
+                  Added{' '}
+                  {new Date(p.createdAt).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </p>
+              </>
+            )}
           </div>
+          {isLive && renaming?.id !== p.credentialId ? (
+            <button
+              type="button"
+              onClick={() => setRenaming({ id: p.credentialId, value: p.name ?? 'Passkey' })}
+              className="pressable -my-2 inline-flex min-h-11 items-center rounded-md px-2 text-caption font-semibold text-text-secondary hover:text-text-primary"
+            >
+              Rename
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => requestRemove(p.credentialId)}

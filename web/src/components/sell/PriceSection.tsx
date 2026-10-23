@@ -6,6 +6,7 @@
  */
 
 import { Icon } from '@/components/ui/Icon';
+import { Switch } from '@/components/settings/Switch';
 import { formatPrice } from '@/lib/utils/format';
 import { useTaxonomy } from '@/lib/hooks/sell/useTaxonomy';
 import { usePriceCompsPool } from '@/lib/hooks/sell/usePriceCompsPool';
@@ -46,6 +47,17 @@ export function PriceSection({ draft, errors, update, clearError }: PriceSection
       : null;
   const fee = price != null ? protectionFeeGbp(price) : 0;
   const buyerPays = price != null ? price + fee : null;
+  // Offer floor preview — the same server derivation: % of the ask.
+  // Bounded to the contract range so an over-100 entry never renders a
+  // "can't offer below" hint above the list price.
+  const floorPct = draft.minOfferPct.trim();
+  const floorValue =
+    price != null &&
+    floorPct !== '' &&
+    Number.isInteger(Number(floorPct)) &&
+    Number(floorPct) <= 100
+      ? (price * Number(floorPct)) / 100
+      : null;
   // Discount read-out — mirrors mobile computeDiscount: only a genuine
   // "was" price above the ask produces a percentage at all.
   const discountPct =
@@ -194,6 +206,70 @@ export function PriceSection({ draft, errors, update, clearError }: PriceSection
           </span>
         </p>
       ) : null}
+
+      {/* Accept offers — the seller opt-out (listings.accepts_offers,
+          migration 378). Off hides the Make offer button and rejects offer
+          creation server-side; the floor below is dead state while offers
+          are closed, so the field dims with the toggle (same rule as
+          mobile SellScreen). */}
+      <div className="mt-5 flex items-start justify-between gap-4">
+        <div>
+          <p className="text-body font-medium text-text-primary">Accept offers</p>
+          <p className="mt-0.5 text-caption text-text-muted">
+            {draft.acceptsOffers
+              ? 'Buyers can negotiate below your price.'
+              : 'Fixed price — Make offer is hidden and offers are declined.'}
+          </p>
+        </div>
+        <Switch
+          checked={draft.acceptsOffers}
+          onChange={(v) => update({ acceptsOffers: v })}
+          aria-label="Accept offers"
+        />
+      </div>
+
+      <div className={`mt-3 ${draft.acceptsOffers ? '' : 'opacity-45'}`}>
+        <SellField
+          id="sell-field-min-offer"
+          label="Minimum offer (%)"
+          optional
+          done={floorPct !== ''}
+          error={errors.minOfferPct}
+          hint={
+            errors.minOfferPct
+              ? undefined
+              : !draft.acceptsOffers
+                ? 'Only applies while offers are on.'
+                : floorValue != null
+                  ? `Buyers can’t offer below ${formatPrice(floorValue)}.`
+                  : 'Optional — offers below this % of your price are declined automatically.'
+          }
+        >
+          <div className="relative max-w-55">
+            <input
+              id="sell-field-min-offer"
+              type="text"
+              inputMode="numeric"
+              value={draft.minOfferPct}
+              onChange={(e) => {
+                update({ minOfferPct: e.target.value.replace(/[^0-9]/g, '') });
+                clearError('minOfferPct');
+              }}
+              placeholder="e.g. 70"
+              maxLength={3}
+              disabled={!draft.acceptsOffers}
+              aria-invalid={!!errors.minOfferPct}
+              aria-describedby={
+                errors.minOfferPct ? 'sell-field-min-offer-error' : undefined
+              }
+              className={`tnum ${INPUT_CLASS} ${errors.minOfferPct ? INPUT_ERROR_CLASS : ''}`}
+            />
+            <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-body text-text-muted">
+              %
+            </span>
+          </div>
+        </SellField>
+      </div>
     </SellSection>
   );
 }

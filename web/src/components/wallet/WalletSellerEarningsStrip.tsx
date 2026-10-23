@@ -8,7 +8,7 @@
 
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
-import { formatPrice } from '@/lib/utils/format';
+import { useDisplayCurrency } from '@/lib/currency';
 
 interface WalletSellerEarningsStripProps {
   available: number;
@@ -23,6 +23,9 @@ export function WalletSellerEarningsStrip({
   currency,
   balanceHidden = false,
 }: WalletSellerEarningsStripProps) {
+  // Display-currency pref — liquidity figures convert post-hydration; the
+  // wallet's own currency renders until a real rate exists.
+  const { formatPrice } = useDisplayCurrency();
   if (available <= 0 && pending <= 0) return null;
 
   const mask = (val: string) => (balanceHidden ? '••••••' : val);

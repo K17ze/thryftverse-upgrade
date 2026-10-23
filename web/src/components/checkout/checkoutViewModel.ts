@@ -11,6 +11,7 @@
  */
 
 import type { Listing, PaymentMethod } from '@/lib/contracts/domain';
+import type { SellerPolicySnapshot } from '@/lib/api/services/storefront';
 import type { AppIconName } from '@/components/ui/Icon';
 import { sellerGroups, type SellerGroup } from '@/lib/data/fixtures';
 import { protectionFeeFor } from '@/lib/data/fixtures-commerce';
@@ -55,6 +56,82 @@ export function sellerCombinedOptIn(
     return (map as ReadonlyMap<string, boolean>).get(sellerId) === true;
   }
   return (map as Record<string, boolean>)[sellerId] === true;
+}
+
+/**
+ * Chooses a current server-issued quote without inventing a carrier
+ * match — verbatim port of mobile's selectRefreshedShippingQuote
+ * (utils/checkoutFlow). Chain order: exact quoteId → the unique
+ * same-carrier quote (only when the current option carried a quoteId —
+ * a bare carrier seed never invents a match) → the server's recommended
+ * quote when it survives among persisted rows → first persisted quote.
+ * Generic over the quote shape so the parcel CheckoutDeliveryQuote list
+ * and the raw ShippingQuoteItem response share the one chain.
+ */
+export function selectRefreshedShippingQuote<
+  T extends { quoteId: string | null; carrierId: string | null },
+>(
+  current: { quoteId?: string | null; carrierId?: string | null } | null | undefined,
+  quotes: readonly T[],
+  recommendedQuote?: T | null,
+): T | null {
+  const persistedQuotes = quotes.filter(
+    (quote): quote is T & { quoteId: string } =>
+      typeof quote.quoteId === 'string' && quote.quoteId.trim().length > 0,
+  );
+
+  if (current?.quoteId?.trim()) {
+    const exact = persistedQuotes.find((quote) => quote.quoteId === current.quoteId);
+    if (exact) return exact;
+
+    if (current.carrierId) {
+      const sameCarrier = persistedQuotes.filter(
+        (quote) => quote.carrierId === current.carrierId,
+      );
+      if (sameCarrier.length === 1) return sameCarrier[0]!;
+    }
+  }
+
+  if (recommendedQuote?.quoteId) {
+    const attachedRecommendation = persistedQuotes.find(
+      (quote) => quote.quoteId === recommendedQuote.quoteId,
+    );
+    if (attachedRecommendation) return attachedRecommendation;
+  }
+
+  return persistedQuotes[0] ?? null;
+}
+
+// ── Seller policy review (mobile resolveCheckoutSellerPolicyReview) ────────
+
+/** One review block rendered above the terms — the snapshot plus which
+ *  artifact owns it (the caption text differs: quote vs order). */
+export interface SellerPolicyReviewVm {
+  /** Remount key — the artifact id so expanded state resets when the
+   *  bound quote/order changes (native keys by quoteId ?? orderId). */
+  key: string;
+  snapshot: SellerPolicySnapshot;
+  /** true → "Shop policies saved with this quote"; false → the order
+   *  caption and the disclosure starts expanded (review evidence). */
+  reviewing: boolean;
+}
+
+/**
+ * Resolve the immutable policy snapshot owned by the currently selected
+ * checkout artifact — the selected quote wins; the bound order is the
+ * fallback (mirrors resolveCheckoutSellerPolicyReview). Web quote rows
+ * don't carry the snapshot on the view-model, so the caller passes the
+ * quoteId → snapshot map the quote fetch captured.
+ */
+export function resolveCheckoutSellerPolicyReview(
+  selectedQuoteId: string | null | undefined,
+  policyByQuoteId: Record<string, SellerPolicySnapshot | null | undefined>,
+  boundOrder?: { sellerPolicySnapshot?: SellerPolicySnapshot | null } | null,
+): { snapshot: SellerPolicySnapshot | null; source: 'quote' | 'order' } {
+  if (selectedQuoteId != null) {
+    return { snapshot: policyByQuoteId[selectedQuoteId] ?? null, source: 'quote' };
+  }
+  return { snapshot: boundOrder?.sellerPolicySnapshot ?? null, source: 'order' };
 }
 
 /** The quote a parcel is priced on — the buyer's pick, or the default

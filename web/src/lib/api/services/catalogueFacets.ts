@@ -22,13 +22,17 @@ export interface CatalogueFacetRequest {
   priceMin?: number;
   priceMax?: number;
   includeSold: boolean;
+  /** eBay "Accepts offers" (listings.accepts_offers, migration 378) —
+   *  facet counts must respect the same scope the result page runs. */
+  acceptsOffers?: boolean;
 }
 
 export async function fetchCatalogueFacets(request: CatalogueFacetRequest, signal?: AbortSignal): Promise<CatalogueFacets> {
   const params = new URLSearchParams();
   const wire = { facetEncoding: 'uri', q: request.query, category: request.category, subcategory: request.subcategory,
     categories: encodeFacetCsv(request.categories), conditions: encodeFacetCsv(request.conditions), brands: encodeFacetCsv(request.brands), sizes: encodeFacetCsv(request.sizes),
-    priceMin: request.priceMin, priceMax: request.priceMax, includeSold: request.includeSold ? 'true' : undefined };
+    priceMin: request.priceMin, priceMax: request.priceMax, includeSold: request.includeSold ? 'true' : undefined,
+    acceptsOffers: request.acceptsOffers ? 'true' : undefined };
   for (const [key, value] of Object.entries(wire)) if (value !== undefined && value !== '') params.set(key, String(value));
   const payload = await fetchJson<unknown>(`/search/facets?${params.toString()}`, undefined, { signal });
   return resultSchema.parse(payload);

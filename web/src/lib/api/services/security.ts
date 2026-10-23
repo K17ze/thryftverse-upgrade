@@ -10,8 +10,13 @@
  * on web loses access on that device and the mobile session list agrees.
  */
 
-import { startRegistration } from '@simplewebauthn/browser';
-import { ApiRequestError, fetchJson } from '../http';
+import {
+  browserSupportsWebAuthn,
+  startAuthentication,
+  startRegistration,
+} from '@simplewebauthn/browser';
+import { ApiRequestError, fetchJson, setAuthSession } from '../http';
+import type { AuthSession, AuthUserApi } from './auth';
 import type {
   ConnectedAccount,
   ConnectedAccountsResult,
@@ -155,10 +160,43 @@ export async function disableTwoFactor(input: {
 
 // ── Passkeys (WebAuthn) ─────────────────────────────────────────────────────
 
+/** WebAuthn availability — passkey affordances render only when the browser
+ *  can actually run the ceremony (mobile passkeyApi.isPasskeySupported). */
+export function isPasskeySupported(): boolean {
+  try {
+    return browserSupportsWebAuthn();
+  } catch {
+    return false;
+  }
+}
+
+function requirePasskeySupport(): void {
+  if (!isPasskeySupported()) {
+    throw new ApiRequestError('Passkeys are unavailable in this browser');
+  }
+}
+
+/** Shared WebAuthn ceremony guard — the authenticator's NotAllowedError
+ *  covers both user cancellation and timeout; anything else propagates so
+ *  the caller surfaces the real failure. */
+async function runAuthenticationCeremony(options: Record<string, unknown>, cancelCopy: string) {
+  try {
+    return await startAuthentication(
+      options as unknown as Parameters<typeof startAuthentication>[0],
+    );
+  } catch (error) {
+    if (error instanceof Error && error.name === 'NotAllowedError') {
+      throw new ApiRequestError(cancelCopy);
+    }
+    throw error;
+  }
+}
+
 /** POST /auth/passkey/register/options → browser ceremony → verify.
  *  Mirrors mobile passkeyApi.registerPasskey — the server challenges and
  *  verifies the attestation; the credential is not trusted locally. */
 export async function registerPasskey(name?: string): Promise<PasskeyRecord> {
+  requirePasskeySupport();
   const optionsResponse = await fetchJson<{
     ok: boolean;
     options?: Record<string, unknown>;
@@ -214,6 +252,112 @@ export async function registerPasskey(name?: string): Promise<PasskeyRecord> {
   };
 }
 
+/** POST /auth/passkey/login/options → browser ceremony → verify. The public
+ *  counterpart of registration (mobile passkeyApi.loginWithPasskey): with no
+ *  `email`, the server issues a discoverable-credential challenge for
+ *  usernameless sign-in. A verified assertion is itself the second factor —
+ *  passkey sign-in has no TOTP step. Tokens persist exactly like a password
+ *  login so the session transport hydrates the same way. */
+export async function loginWithPasskey(email?: string): Promise<AuthSession> {
+  requirePasskeySupport();
+
+  const optionsResponse = await fetchJson<{
+    ok: boolean;
+    options?: Record<string, unknown>;
+    error?: string;
+  }>('/auth/passkey/login/options', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(email ? { email } : {}),
+  });
+  if (!optionsResponse.ok || !optionsResponse.options) {
+    throw new ApiRequestError(optionsResponse.error ?? 'Could not start passkey sign-in');
+  }
+
+  const assertion = await runAuthenticationCeremony(
+    optionsResponse.options,
+    'Passkey sign-in was cancelled or timed out',
+  );
+
+  const verifyResponse = await fetchJson<{
+    ok: boolean;
+    user?: AuthUserApi;
+    accessToken?: string;
+    refreshToken?: string;
+    accessTokenExpiresInSeconds?: number;
+    refreshTokenExpiresAt?: string;
+    error?: string;
+  }>('/auth/passkey/login/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ response: assertion }),
+  });
+  if (
+    !verifyResponse.ok ||
+    !verifyResponse.user ||
+    typeof verifyResponse.accessToken !== 'string' ||
+    typeof verifyResponse.refreshToken !== 'string'
+  ) {
+    throw new ApiRequestError(verifyResponse.error ?? 'Passkey sign-in failed');
+  }
+
+  const session: AuthSession = {
+    user: verifyResponse.user,
+    accessToken: verifyResponse.accessToken,
+    refreshToken: verifyResponse.refreshToken,
+    accessTokenExpiresInSeconds: verifyResponse.accessTokenExpiresInSeconds,
+    refreshTokenExpiresAt: verifyResponse.refreshTokenExpiresAt,
+  };
+  await setAuthSession({
+    accessToken: session.accessToken,
+    refreshToken: session.refreshToken,
+    accessTokenExpiresInSeconds: session.accessTokenExpiresInSeconds,
+    refreshTokenExpiresAt: session.refreshTokenExpiresAt,
+    userId: session.user.id,
+  });
+  return session;
+}
+
+/** POST /auth/passkey/step-up/options → ceremony → verify — authenticated
+ *  re-authentication for high-risk actions (payout changes, protected-field
+ *  edits, account recovery). Mirrors mobile passkeyApi.stepUpWithPasskey;
+ *  resolves `true` only when the server confirms the assertion. */
+export async function stepUpWithPasskey(): Promise<boolean> {
+  requirePasskeySupport();
+
+  const optionsResponse = await fetchJson<{
+    ok: boolean;
+    options?: Record<string, unknown>;
+    error?: string;
+  }>('/auth/passkey/step-up/options', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!optionsResponse.ok || !optionsResponse.options) {
+    throw new ApiRequestError(optionsResponse.error ?? 'Could not start verification');
+  }
+
+  const assertion = await runAuthenticationCeremony(
+    optionsResponse.options,
+    'Verification was cancelled or timed out',
+  );
+
+  const verifyResponse = await fetchJson<{
+    ok: boolean;
+    verified?: boolean;
+    error?: string;
+  }>('/auth/passkey/step-up/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ response: assertion }),
+  });
+  if (!verifyResponse.ok || verifyResponse.verified !== true) {
+    throw new ApiRequestError(verifyResponse.error ?? 'Verification failed');
+  }
+  return true;
+}
+
 /** GET /auth/passkeys — the account's registered credentials. */
 export async function listPasskeys(signal?: AbortSignal): Promise<PasskeyRecord[]> {
   const payload = await fetchJson<{ ok: boolean; passkeys?: PasskeyRecord[] }>(
@@ -222,6 +366,19 @@ export async function listPasskeys(signal?: AbortSignal): Promise<PasskeyRecord[
     { signal },
   );
   return payload.passkeys ?? [];
+}
+
+/** PATCH /auth/passkeys/:credentialId — renames the user-facing label
+ *  ("This device", "Work laptop") the security surface lists. */
+export async function renamePasskey(credentialId: string, name: string): Promise<void> {
+  await fetchJson<{ ok: boolean }>(
+    `/auth/passkeys/${encodeURIComponent(credentialId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    },
+  );
 }
 
 /** DELETE /auth/passkeys/:credentialId — removes the credential

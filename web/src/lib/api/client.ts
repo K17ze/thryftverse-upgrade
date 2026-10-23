@@ -297,6 +297,9 @@ export const data = {
             priceMin: filters?.priceMin ?? undefined,
             priceMax: filters?.priceMax ?? undefined,
             includeSold: filters?.includeSold || undefined,
+            // The ?offers=1 sheet toggle rides the wire now — server
+            // truth on listings.accepts_offers, not a loaded-page narrow.
+            acceptsOffers: filters?.openToOffers || undefined,
             sort: sort ? SEARCH_SORT_WIRE[sort] : undefined,
             // /search/listings' `cursor` IS the page number — an anchor
             // is just the first fetch's page index.
@@ -319,6 +322,7 @@ export const data = {
           minPrice: filters?.priceMin ?? undefined,
           maxPrice: filters?.priceMax ?? undefined,
           includeSold: filters?.includeSold || undefined,
+          acceptsOffers: filters?.openToOffers || undefined,
           sort: sort ? BROWSE_SORT_WIRE[sort] : undefined,
           cursor,
           page,
@@ -432,6 +436,7 @@ export const data = {
           sizes: filters?.sizes,
           conditions: filters?.conditions,
           includeSold: filters?.includeSold || undefined,
+          acceptsOffers: filters?.openToOffers || undefined,
           buckets,
         },
         signal,

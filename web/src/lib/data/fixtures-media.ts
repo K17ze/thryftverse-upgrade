@@ -781,4 +781,10 @@ export const POSTER_SLIDES: Record<string, string[]> = {
     img('photo-1445205170230-053b83016050', 1200),
     img('photo-1483985988355-763728e1935b', 1200),
   ],
+  p2: [
+    img('photo-1469334031218-e382a71b716b', 1200),
+    // Archive-sale haul reel — the same CC0 fixture clip the live-replay
+    // surface uses, so feed posters exercise the <video> frame path.
+    'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/friday.mp4',
+  ],
 };

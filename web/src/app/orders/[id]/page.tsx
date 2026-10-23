@@ -33,6 +33,7 @@ import { isCancelledStatus } from '@/components/orders/orderCapabilities';
 import { DATA_MODE } from '@/lib/api/client';
 import { formatDate } from '@/lib/utils/format';
 import { OrderPurchaseSummaryCard } from '@/components/orders/OrderPurchaseSummaryCard';
+import { CheckoutSellerPolicies } from '@/components/checkout/CheckoutSellerPolicies';
 import { OrderInstrumentFactsRail } from '@/components/orders/OrderInstrumentFactsRail';
 import { OrderCounterpartyCard } from '@/components/orders/OrderCounterpartyCard';
 import { OrderBannersRail } from '@/components/orders/OrderBannersRail';
@@ -195,6 +196,16 @@ export default function OrderDetailPage() {
             deliveryAddress={deliveryAddress}
             paidWith={paidWith}
             onCopyOrderNumber={copyOrderNumber}
+          />
+
+          {/* Frozen quote-time shop policies — the wording saved with this
+              order (native OrderDetailScreen mount: purchase summary →
+              policies → counterparty); absent on pre-contract orders,
+              renders nothing. */}
+          <CheckoutSellerPolicies
+            key={order.id}
+            snapshot={order.sellerPolicySnapshot}
+            reviewing={false}
           />
 
           <OrderCounterpartyCard

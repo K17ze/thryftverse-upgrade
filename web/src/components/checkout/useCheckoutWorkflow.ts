@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useListing } from '@/lib/hooks/queries';
@@ -21,7 +21,9 @@ import {
   checkoutTotalsWithDelivery,
   buildPartialDataPrompt,
   computeCheckoutSteps,
+  resolveCheckoutSellerPolicyReview,
   type DeliverySelection,
+  type SellerPolicyReviewVm,
 } from '@/components/checkout/checkoutViewModel';
 import { DISPATCH_SLA_DAYS } from '@/lib/commerce/dispatch';
 import { listingCapabilities } from '@/lib/commerce/capabilities';
@@ -156,6 +158,10 @@ export function useCheckoutWorkflow() {
   const [addAddressOpen, setAddAddressOpen] = useState(false);
   const [addCardOpen, setAddCardOpen] = useState(false);
   const [addressSaveError, setAddressSaveError] = useState<string | null>(null);
+  // Delivery-selection lock (native isSelectingDelivery): true while the
+  // delivery option sheet is open — every pay entry point observes it so
+  // a pay tap can't bind a quote the buyer is mid-way through changing.
+  const [isSelectingDelivery, setIsSelectingDelivery] = useState(false);
 
   const selectedAddress = useMemo(
     () => addresses.find((a) => a.id === addressId) ?? null,
@@ -167,6 +173,7 @@ export function useCheckoutWorkflow() {
   const {
     setQuoteRefreshKey,
     liveQuotes,
+    quotePolicies,
     parcels,
     effectiveDelivery,
     liveQuotesReady,
@@ -294,6 +301,39 @@ export function useCheckoutWorkflow() {
     if (DATA_MODE === 'live' && hasWalletTender) setUseOneze(true);
   }, [hasWalletTender]);
 
+  // Immutable seller-policy evidence bound to each parcel's selected
+  // quote (source 'quote'), falling back to the resumed order's snapshot
+  // (source 'order') — one block per distinct snapshot, matching the
+  // native resolveCheckoutSellerPolicyReview chain per artifact.
+  const sellerPolicyReviews = useMemo<SellerPolicyReviewVm[]>(() => {
+    const seen = new Set<string>();
+    const out: SellerPolicyReviewVm[] = [];
+    for (const parcel of parcels) {
+      const selectedQuoteId =
+        parcel.selected && parcel.selected.quoteId.trim().length > 0
+          ? parcel.selected.quoteId
+          : null;
+      const review = resolveCheckoutSellerPolicyReview(
+        selectedQuoteId,
+        quotePolicies,
+        boundOrder,
+      );
+      if (!review.snapshot) continue;
+      const dedupeKey = `${review.snapshot.storefrontId}:${review.snapshot.revision}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      out.push({
+        key:
+          review.source === 'quote'
+            ? (selectedQuoteId ?? 'quote')
+            : (boundOrder?.id ?? 'order'),
+        snapshot: review.snapshot,
+        reviewing: review.source === 'quote',
+      });
+    }
+    return out;
+  }, [parcels, quotePolicies, boundOrder]);
+
   const selectedPayment = paymentMethods.find((p) => p.id === paymentId) ?? null;
   const steps = computeCheckoutSteps({
     hasAddress: !!addressId,
@@ -314,6 +354,7 @@ export function useCheckoutWorkflow() {
     items.length > 0 &&
     !!addressId &&
     liveQuotesReady &&
+    !isSelectingDelivery &&
     (useOneze ? izeSettled >= onezeRequired : DATA_MODE !== 'live' && !!paymentId);
 
   const {
@@ -323,7 +364,7 @@ export function useCheckoutWorkflow() {
     payOutcome,
     checkOrderStatus,
     dismissPayOutcome,
-    handlePay,
+    handlePay: executePay,
   } = useCheckoutPaymentExecution({
     canPay,
     payableTotal,
@@ -353,6 +394,14 @@ export function useCheckoutWorkflow() {
   });
 
   const paying = payStage !== null;
+
+  // The delivery-selection lock guards every pay entry point (native
+  // handlePay/handlePlatformPay) — canPay disables the CTAs, this guard
+  // stops the retry/keyboard paths from firing mid-selection too.
+  const handlePay = useCallback(() => {
+    if (isSelectingDelivery) return;
+    void executePay();
+  }, [isSelectingDelivery, executePay]);
 
   const partialDataPrompt = buildPartialDataPrompt({
     isLoading: loading,
@@ -426,6 +475,9 @@ export function useCheckoutWorkflow() {
     parcels,
     handleSelectDelivery,
     handleRetryQuotes,
+    sellerPolicyReviews,
+    isSelectingDelivery,
+    onDeliveryOpenChange: setIsSelectingDelivery,
     paymentMethods,
     paymentId,
     useOneze,

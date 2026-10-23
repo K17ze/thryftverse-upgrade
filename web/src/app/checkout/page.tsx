@@ -59,6 +59,8 @@ function CheckoutInner() {
     parcels,
     handleSelectDelivery,
     handleRetryQuotes,
+    sellerPolicyReviews,
+    onDeliveryOpenChange,
     paymentMethods,
     paymentId,
     useOneze,
@@ -165,6 +167,7 @@ function CheckoutInner() {
           addressSaveError={addressSaveError}
           parcels={parcels}
           onSelectDelivery={handleSelectDelivery}
+          onDeliveryOpenChange={onDeliveryOpenChange}
           selectedAddress={selectedAddress}
           onRetryQuotes={handleRetryQuotes}
           paymentMethods={paymentMethods}
@@ -188,6 +191,7 @@ function CheckoutInner() {
           bundleBySeller={bundleBySeller}
           combinedBySeller={combinedBySeller}
           effectiveDelivery={effectiveDelivery}
+          sellerPolicyReviews={sellerPolicyReviews}
           liveQuotes={DATA_MODE === 'live' ? liveQuotes : undefined}
           verification={verification}
           autoVerified={autoVerified}

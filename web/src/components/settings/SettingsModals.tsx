@@ -11,6 +11,11 @@ import { PickerSheet } from './PickerSheet';
 import type { SettingsSheetId } from './settingsDestinations';
 import { ACCENT_PRESETS } from '@/lib/accent';
 import type { Density } from '@/lib/density';
+import {
+  CURRENCIES,
+  SUPPORTED_CURRENCY_CODES,
+  type SupportedCurrencyCode,
+} from '@/lib/constants/currencies';
 
 const DENSITY_OPTIONS: { value: Density; label: string; subtitle: string }[] = [
   { value: 'compact', label: 'Compact', subtitle: 'Tighter spacing — more on screen' },
@@ -29,6 +34,8 @@ interface SettingsModalsProps {
   onSelectAccent: (accentId: (typeof ACCENT_PRESETS)[number]['id']) => void;
   density: Density;
   onSelectDensity: (density: Density) => void;
+  currency: SupportedCurrencyCode;
+  onSelectCurrency: (code: SupportedCurrencyCode) => void;
 }
 
 /**
@@ -47,6 +54,8 @@ export function SettingsModals({
   onSelectAccent,
   density,
   onSelectDensity,
+  currency,
+  onSelectCurrency,
 }: SettingsModalsProps) {
   return (
     <>
@@ -97,6 +106,19 @@ export function SettingsModals({
         selectedValue={density}
         onSelect={(v) => onSelectDensity(v as Density)}
         note="Stored on this device and applied wherever layouts support density switching."
+      />
+      <PickerSheet
+        open={sheet === 'currency'}
+        onClose={onCloseSheet}
+        title="Local currency"
+        options={SUPPORTED_CURRENCY_CODES.map((code) => ({
+          value: code,
+          label: CURRENCIES[code].name,
+          subtitle: `${code} · ${CURRENCIES[code].symbol}`,
+        }))}
+        selectedValue={currency}
+        onSelect={(v) => onSelectCurrency(v as SupportedCurrencyCode)}
+        note="Display only — prices convert at the current rate; you’re always charged in GBP."
       />
     </>
   );

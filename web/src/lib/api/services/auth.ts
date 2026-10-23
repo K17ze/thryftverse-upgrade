@@ -263,12 +263,83 @@ export async function fetchMe(signal?: AbortSignal): Promise<MeResult> {
   }
 }
 
-export async function requestMagicLink(email: string): Promise<void> {
-  await fetchJson('/auth/magic-link/request', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email }),
-  });
+/** POST /auth/oauth/google — the client supplies the provider-issued ID
+ *  token (Google Identity Services credential); the server verifies it
+ *  against its configured client ids. A 2FA-enabled account answers
+ *  `TWO_FACTOR_REQUIRED` before any session issues — resubmit the same
+ *  token with `twoFactorCode` or `recoveryCode` attached. Mirrors mobile
+ *  authApi.loginWithGoogleIdToken. */
+export async function loginWithGoogleIdToken(
+  idToken: string,
+  secondFactor?: { twoFactorCode?: string; recoveryCode?: string },
+): Promise<AuthSession> {
+  try {
+    const res = await fetchJson<AuthResponse>('/auth/oauth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken, ...secondFactor }),
+    });
+    const session = toAuthSession(res);
+    await persistTokens(session, session.user.id);
+    return session;
+  } catch (e) {
+    rethrowAuthError(e);
+  }
+}
+
+/** POST /auth/oauth/apple — same contract as Google, keyed on Apple's
+ *  `identityToken` (the `id_token` from Sign in with Apple JS). Mirrors
+ *  mobile authApi.loginWithAppleIdentityToken. */
+export async function loginWithAppleIdentityToken(
+  identityToken: string,
+  secondFactor?: { twoFactorCode?: string; recoveryCode?: string },
+): Promise<AuthSession> {
+  try {
+    const res = await fetchJson<AuthResponse>('/auth/oauth/apple', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identityToken, ...secondFactor }),
+    });
+    const session = toAuthSession(res);
+    await persistTokens(session, session.user.id);
+    return session;
+  } catch (e) {
+    rethrowAuthError(e);
+  }
+}
+
+/** POST /auth/magic-link/request — `{email}`. The response is deliberately
+ *  anti-enumeration ("if your email is valid…"); non-production backends may
+ *  echo `developmentMagicLink`/`developmentToken` so the flow is testable
+ *  without a mailbox. Consumption happens on /auth/magic-link. */
+export async function requestMagicLink(email: string): Promise<{
+  message: string;
+  developmentMagicLink?: string;
+  developmentToken?: string;
+}> {
+  try {
+    const res = await fetchJson<{
+      ok: boolean;
+      message?: string;
+      developmentMagicLink?: string;
+      developmentToken?: string;
+      error?: string;
+    }>('/auth/magic-link/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    if (!res.ok) {
+      throw new ApiRequestError(res.error ?? 'Could not send a sign-in link');
+    }
+    return {
+      message: res.message ?? 'If your email is valid, a sign-in link has been sent.',
+      developmentMagicLink: res.developmentMagicLink,
+      developmentToken: res.developmentToken,
+    };
+  } catch (e) {
+    throw new Error(friendlyAuthError(e));
+  }
 }
 
 /** POST /auth/magic-link/consume — `{token, email?, twoFactorCode?,

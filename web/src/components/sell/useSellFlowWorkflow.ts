@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Listing } from '@/lib/contracts/domain';
 import { CURRENT_USER } from '@/lib/data/fixtures';
@@ -18,6 +18,7 @@ import {
 import { useImportDraftActions } from '@/components/catalogimport/useImportDrafts';
 import {
   draftFromListing,
+  draftFromOwnSimilarListing,
   draftFromSimilarListing,
   EMPTY_DRAFT,
   type SellDraft,
@@ -38,6 +39,11 @@ export function useSellFlowWorkflow() {
   const editId = searchParams.get('edit');
   const draftParam = searchParams.get('draft');
   const fromId = searchParams.get('from');
+  // ?similar=<listingId> — the native "Sell similar" deep link: seeds the
+  // composer from a source listing (full prefill when it's the seller's
+  // own, taxonomy-only when it's anyone else's — the ?relist= ownership
+  // gate applied to seed depth).
+  const similarId = searchParams.get('similar');
   const { user, sessionLoading } = useSession();
   const seller = user ?? CURRENT_USER;
   const { requireAuth, wall } = useSignupWall();
@@ -50,15 +56,19 @@ export function useSellFlowWorkflow() {
     editLoading,
     editNotFound,
     draftListing,
+    draftIsServerRow,
     draftLoading,
     draftNotFound,
     ownListings,
     importDrafts,
     fromListing,
+    similarListing,
+    similarNotFound,
   } = useSellHydration({
     editId,
     draftParam,
     fromId,
+    similarId,
     user,
     sessionLoading,
   });
@@ -145,6 +155,12 @@ export function useSellFlowWorkflow() {
     [user, seller, importDrafts.data, updateImportDraft, removeImportDraft],
   );
 
+  // Server-draft recovery linkage — the listings row id the publish
+  // pipeline created as status 'draft'. Shared by publish (which writes
+  // it) and persistence (which snapshots and restores it), so an
+  // interrupted publish resumes against the same row, never a twin.
+  const serverListingIdRef = useRef<string | null>(null);
+
   const {
     pendingDraft,
     draftSavedVisible,
@@ -158,6 +174,7 @@ export function useSellFlowWorkflow() {
     draftId: draftSourceId,
     dirty,
     onWriteRecord: syncDraftShelf,
+    serverListingIdRef,
   });
 
   // Publish & Preview orchestration
@@ -179,6 +196,10 @@ export function useSellFlowWorkflow() {
     ensureMediaUpload,
     committedRef,
     clearPersistedDraft,
+    // Server-draft linkage — publish writes the row id here and flushes
+    // the local record so an interrupted publish stays resumable.
+    serverListingIdRef,
+    persistDraftNow: flushDraft,
     errors,
     setErrors,
   });
@@ -186,10 +207,12 @@ export function useSellFlowWorkflow() {
   const { bannerDraft, handleResume } = useSellEffects({
     editing,
     draftListing,
+    draftIsServerRow,
     pendingDraft,
     editId,
     draftParam,
     router,
+    serverListingIdRef,
     revokeAllUncommitted,
     updateMedia,
     resetAutoFill,
@@ -210,16 +233,75 @@ export function useSellFlowWorkflow() {
     if (draftSavedVisible) setDraftSavedAt(new Date());
   }, [draftSavedVisible]);
 
-  // ?from=<id> — the sell-similar seed. Resolves async in live mode, so
-  // the draft seeds when the reference arrives — but ONLY while the
-  // draft is still pristine (a seller's typed fields are never
-  // overwritten by a late-resolving reference, the same consent rule the
-  // AI autofill runs). setDraft directly so seeding isn't itself "dirty".
+  // ?similar=<id> / ?from=<id> — the sell-similar seeds. A seed lands
+  // ONLY while the draft is pristine: a resolved edit (?edit), a draft
+  // target (?draft), and anything the seller already typed (dirty) all
+  // outrank it — prefill is a starting point, never an overwrite. When
+  // both ride the URL ?similar wins; a ?similar that's still resolving
+  // holds the ?from seed too so precedence is deterministic rather than
+  // first-arrival. setDraft directly so seeding isn't itself "dirty" —
+  // and the persistence hook's dirty gate keeps a mere page view from
+  // ever writing a shelf draft.
+  //
+  // Depth is ownership-gated (the ?relist= rule): the seller's OWN
+  // listing lends its full field set — title, description, price as a
+  // starting hint, taxonomy, tags, sustainability claims, shipping, offer
+  // prefs, and media staged for RE-VERIFICATION (no existingRemote mark —
+  // the source's attachment rows can't transfer; publish re-fetches each
+  // URI through the verified upload pipeline). A foreign listing degrades
+  // to the honest ?from seed — taxonomy and shipping only, never someone
+  // else's title, price or photos.
   useEffect(() => {
-    if (editing || draftParam || !fromListing || dirty) return;
-    setDraft(draftFromSimilarListing(fromListing));
+    if (editing || draftParam || dirty) return;
+    // A live seed waits for the session so ownership isn't misjudged
+    // mid-load — prefill depth depends on who the seller is.
+    if (DATA_MODE === 'live' && sessionLoading) return;
+    if (similarId) {
+      // Resolving in flight — hold until the id settles (found seeds
+      // here; not-found falls through to the ?from seed, then the
+      // settle effect below strips the dead param).
+      if (!similarListing && !similarNotFound) return;
+      if (similarListing) {
+        const own = similarListing.sellerId === seller.id;
+        const seeded = own
+          ? draftFromOwnSimilarListing(similarListing)
+          : draftFromSimilarListing(similarListing);
+        setDraft(seeded);
+        if (own) {
+          // Stage the source's media as unverified remote seeds — kind
+          // and poster carried for tile/preview truth, never
+          // existingRemote (that would mark it already-attached to a
+          // listing it doesn't belong to and skip the upload pipeline).
+          const mediaByUri = new Map(
+            (similarListing.media ?? []).map((m) => [m.uri, m]),
+          );
+          seeded.photos.forEach((uri) => {
+            const m = mediaByUri.get(uri);
+            updateMedia(uri, {
+              kind: m?.kind === 'video' ? 'video' : 'image',
+              poster: m?.poster ?? null,
+            });
+          });
+        }
+        return;
+      }
+    }
+    if (fromListing) setDraft(draftFromSimilarListing(fromListing));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fromListing, editing, draftParam]);
+  }, [similarId, similarListing, similarNotFound, fromListing, editing, draftParam, sessionLoading]);
+
+  // ?similar settle — one-shot, the relist grammar: an id that resolves
+  // to nothing strips itself so the URL never advertises a seed that
+  // didn't land. A resolved id keeps its param — the seed is idempotent
+  // (pristine re-mount re-seeds, a touched one doesn't). Edit/draft
+  // routes own the URL while they resolve — never strip their params.
+  const similarHandledRef = useRef(false);
+  useEffect(() => {
+    if (!similarId || editId || draftParam || similarHandledRef.current) return;
+    if (similarListing || !similarNotFound) return;
+    similarHandledRef.current = true;
+    router.replace('/sell');
+  }, [similarId, editId, draftParam, similarListing, similarNotFound, router]);
 
   const saveAndExit = () => {
     flushDraft();
@@ -241,7 +323,10 @@ export function useSellFlowWorkflow() {
     resetAutoFill();
     resetPublishState();
     window.scrollTo({ top: 0 });
-    if (editing || draftParam) router.push('/sell');
+    // Any route param that seeded this compose goes too — a kept
+    // ?similar/?from would re-seed the fresh draft on the next identity
+    // change of the resolved listing.
+    if (editing || draftParam || fromId || similarId) router.push('/sell');
   };
 
   const steps = computeSellSteps(draft);

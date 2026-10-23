@@ -16,6 +16,11 @@ interface UseChatMessageFeedOptions {
   historyOlder: Message[];
   pending: Message[];
   query: string;
+  /** Server-side search answer for the current query (live mode). When
+   *  present its id set is the authoritative match filter for loaded
+   *  rows; absent means the loaded-window client filter applies
+   *  (fixture mode, in-flight query, or a failed edge). */
+  serverMatchIds?: Set<string> | null;
   pin: { messageId: string; message?: Message } | null;
   composerOpen: boolean;
   receiptsEnabled: boolean;
@@ -37,6 +42,7 @@ export function useChatMessageFeed({
   historyOlder,
   pending,
   query,
+  serverMatchIds,
   pin,
   composerOpen,
   receiptsEnabled,
@@ -82,13 +88,19 @@ export function useChatMessageFeed({
   const searchQuery = query.trim();
   const matches = useMemo(() => {
     if (!searchQuery) return messages;
+    // Server search is the authority when an answer exists — the server
+    // matched against the full history; the loaded rows are filtered to
+    // its id set. Otherwise the loaded-window substring filter applies.
+    if (serverMatchIds) {
+      return messages.filter((m) => serverMatchIds.has(m.id));
+    }
     const needle = searchQuery.toLowerCase();
     return messages.filter(
       (m) =>
         !m.isDeleted &&
         (m.text ?? m.systemTitle ?? '').toLowerCase().includes(needle),
     );
-  }, [messages, searchQuery]);
+  }, [messages, searchQuery, serverMatchIds]);
 
   const messageById = useMemo(
     () => new Map(messages.map((m) => [m.id, m])),

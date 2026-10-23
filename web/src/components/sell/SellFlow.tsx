@@ -29,6 +29,7 @@ import {
 import { SellFeedPreviewAside } from './SellFeedPreviewAside';
 import { SellMediaSheets } from './SellMediaSheets';
 import { SellTemplates } from './SellTemplates';
+import { ListingModeSection } from './ListingModeSection';
 import { useSellFlowWorkflow } from './useSellFlowWorkflow';
 
 // Preview and success are terminal screens behind a submit/publish —
@@ -188,6 +189,11 @@ export function SellFlow() {
             noValidate
           >
             <SellTemplates draft={draft} onApply={update} />
+            {/* Compose-time format choice — hidden while editing: a live
+                listing's sale format isn't changed from this surface. */}
+            {!editing ? (
+              <ListingModeSection draft={draft} update={update} />
+            ) : null}
             <PhotosSection
               photos={draft.photos}
               media={mediaByUrl}

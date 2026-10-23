@@ -43,6 +43,13 @@ export function useLiveRealtimeChannel({
   const qc = useQueryClient();
 
   const [viewerCount, setViewerCount] = useState<number | null>(null);
+  /** Aggregate heart count — seeded from the session row, converged by
+   *  `live.like` on the session topic (the sender's own confirmed total
+   *  is applied through setLikeCount so the tap doesn't wait on the
+   *  echo). Monotonic server-side; never a simulated bump. */
+  const [likeCount, setLikeCount] = useState<number | null>(
+    session?.likeCount ?? null,
+  );
   const [messages, setMessages] = useState<LiveChatMessage[]>([]);
   const [muted, setMuted] = useState(false);
   const [endSummary, setEndSummary] = useState<LiveRoomEndSummary | null>(null);
@@ -166,6 +173,15 @@ export function useLiveRealtimeChannel({
       }
       case 'live.viewer_count.update': {
         if (typeof payload.count === 'number') setViewerCount(payload.count);
+        return;
+      }
+      case 'live.like': {
+        // The server total is monotonic — a stale frame never drags it
+        // back below the count the viewer already saw.
+        if (typeof payload.totalLikes === 'number') {
+          const total = payload.totalLikes;
+          setLikeCount((prev) => Math.max(prev ?? 0, total));
+        }
         return;
       }
       case 'live.session.ended': {
@@ -293,6 +309,19 @@ export function useLiveRealtimeChannel({
     onResync: resnapshot,
   });
 
+  // Like-count seed — a fresh session re-seeds from its own row; a later
+  // poll landing a newer total merges upward only (the aggregate is
+  // monotonic, so a stale row must never drag the count backwards).
+  const likeSeed = session?.likeCount;
+  useEffect(() => {
+    setLikeCount(likeSeed ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.id]);
+  useEffect(() => {
+    if (likeSeed == null) return;
+    setLikeCount((prev) => Math.max(prev ?? 0, likeSeed));
+  }, [likeSeed]);
+
   // Retry + identity transitions owe the caches a resnapshot. The shared
   // stream treats a same-topic re-subscribe as a no-op, so the `attempt`
   // bump (which force-reconnects the LiveKit join) maps to a resync here
@@ -322,6 +351,12 @@ export function useLiveRealtimeChannel({
 
   return {
     viewerCount,
+    /** SSE-converged heart aggregate — null until the session row or a
+     *  `live.like` frame supplies the server total. */
+    likeCount,
+    /** Applies the sender's own confirmed total — same write native
+     *  makes from useLiveReactions so the tap doesn't wait on the echo. */
+    setLikeCount,
     messages,
     muted,
     endSummary,

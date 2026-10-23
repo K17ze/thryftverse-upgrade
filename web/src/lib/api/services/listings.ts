@@ -14,6 +14,13 @@ import {
   type BackendListingRow,
 } from '../mappers';
 import type { Listing, ListingQuestion } from '@/lib/contracts/domain';
+import type { StorefrontPolicies } from './storefront';
+
+/** Shop-inventory browse options — GET /users/:id/listings accepts `q`
+ *  (title/brand/category/description ILIKE) and `sort` server-side
+ *  (userListingQuery.ts). Mirrors mobile UserListingBrowseOptions. */
+export type UserListingSort = 'newest' | 'price_asc' | 'price_desc';
+export interface UserListingBrowseOptions { q?: string; sort?: UserListingSort }
 
 interface ListResponse {
   ok?: boolean;
@@ -60,6 +67,8 @@ interface ListingsQueryParams {
   minPrice?: number;
   maxPrice?: number;
   sustainableOnly?: boolean;
+  /** eBay "Accepts offers" — listings.accepts_offers (migration 378). */
+  acceptsOffers?: boolean;
   sort?: string;
   cursor?: string;
   /** Bookmarkable page anchor (`?page=N` deep links) — the server reads
@@ -77,7 +86,7 @@ export async function fetchListings(
   params: ListingsQueryParams = {},
   signal?: AbortSignal,
 ): Promise<ListingPage> {
-  const { categories, brands, sizes, conditions, includeSold, sustainableOnly, page, ...rest } = params;
+  const { categories, brands, sizes, conditions, includeSold, sustainableOnly, acceptsOffers, page, ...rest } = params;
   const payload = await fetchJson<ListResponse & { total?: number | null }>(
     `/listings${toQuery({
       facetEncoding: 'uri',
@@ -89,6 +98,7 @@ export async function fetchListings(
       conditions: encodeFacetCsv(conditions),
       includeSold: includeSold || undefined,
       sustainableOnly: sustainableOnly || undefined,
+      acceptsOffers: acceptsOffers || undefined,
     })}`,
     undefined,
     { signal },
@@ -116,6 +126,7 @@ export async function searchListings(
     priceMax?: number;
     includeSold?: boolean;
     sustainableOnly?: boolean;
+    acceptsOffers?: boolean;
     sort?: string;
     cursor?: string;
     limit?: number;
@@ -137,6 +148,7 @@ export async function searchListings(
       priceMax: params.priceMax,
       includeSold: params.includeSold || undefined,
       sustainableOnly: params.sustainableOnly || undefined,
+      acceptsOffers: params.acceptsOffers || undefined,
       sort: params.sort,
       page,
       limit,
@@ -190,6 +202,7 @@ export async function fetchPriceHistogram(
     maxPrice?: number;
     includeSold?: boolean;
     sustainableOnly?: boolean;
+    acceptsOffers?: boolean;
     buckets?: number;
   } = {},
   signal?: AbortSignal,
@@ -215,6 +228,7 @@ export async function fetchPriceHistogram(
       maxPrice: params.maxPrice,
       includeSold: params.includeSold || undefined,
       sustainableOnly: params.sustainableOnly || undefined,
+      acceptsOffers: params.acceptsOffers || undefined,
       buckets: params.buckets,
     })}`,
     undefined,
@@ -300,6 +314,9 @@ interface ListingCommerceWire {
   estimatedDeliveryEnd?: string | null;
   returnPolicy?: unknown;
   dispatchSlaDays?: number | null;
+  /** Public seller-authored shop text, separate from platform return
+   *  eligibility (listingsApi.ts ListingCommerceServerContext). */
+  sellerPolicies?: StorefrontPolicies | null;
   /** Real authentication pipeline state — the detail route resolves it
    *  from the auth-request projection; absent claim = no claim. */
   authenticity?: {
@@ -387,6 +404,14 @@ function mergeListingCommerce(listing: Listing, commerce: unknown): Listing {
       label: c.protectionPolicy.label ?? null,
       summary: c.protectionPolicy.summary ?? null,
     };
+  }
+  // Seller-authored shop text — carried verbatim, trimmed; never merged
+  // with platform policy fields.
+  if (merged.sellerPolicies == null && c.sellerPolicies != null) {
+    const p = c.sellerPolicies;
+    const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    const policies = { shipping: text(p.shipping), returns: text(p.returns), additional: text(p.additional) };
+    if (policies.shipping || policies.returns || policies.additional) merged.sellerPolicies = policies;
   }
   return merged;
 }
@@ -496,11 +521,11 @@ export async function fetchRelatedListings(
 
 export async function fetchSellerListings(
   sellerId: string,
-  params: { cursor?: string; limit?: number } = {},
+  params: UserListingBrowseOptions & { cursor?: string; limit?: number; status?: string } = {},
   signal?: AbortSignal,
 ): Promise<ListingPage> {
   const payload = await fetchJson<ListResponse>(
-    `/users/${encodeURIComponent(sellerId)}/listings${toQuery(params)}`,
+    `/users/${encodeURIComponent(sellerId)}/listings${toQuery({ ...params, q: params.q?.trim() || undefined })}`,
     undefined,
     { signal },
   );
@@ -562,6 +587,11 @@ export interface CreateListingInput {
   originalPriceGbp?: number;
   shippingMethod?: string;
   shippingPayer?: string;
+  /** Seller-declared offer floor — % of list price (0-100); omit/0 = no
+   *  floor (backend create schema accepts it, migration 362). */
+  minOfferPct?: number | null;
+  /** Seller offer opt-out (migration 378) — false declares "no offers". */
+  acceptsOffers?: boolean;
 }
 
 export interface CreateListingResult {
@@ -613,6 +643,10 @@ export interface ListingPatchInput {
   originalPriceGbp?: number;
   shippingMethod?: string;
   shippingPayer?: string;
+  /** Seller-declared offer floor — % of list price (0-100); null clears. */
+  minOfferPct?: number | null;
+  /** Seller offer opt-out (migration 378) — false declares "no offers". */
+  acceptsOffers?: boolean;
   expectedUpdatedAt?: string;
 }
 

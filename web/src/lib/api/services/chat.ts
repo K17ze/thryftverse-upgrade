@@ -492,6 +492,136 @@ export async function markConversationRead(conversationId: string): Promise<void
   });
 }
 
+/**
+ * Batch read watermark — mirrors mobile markConversationReadBatchOnApi:
+ * the same /read edge, with an optional upToMessageId / upToTimestamp
+ * body so a multi-device session can mark a partial window read without
+ * advancing the marker past unseen tail messages.
+ */
+export async function markConversationReadBatch(
+  conversationId: string,
+  options?: { upToMessageId?: string; upToTimestamp?: string },
+): Promise<void> {
+  const body: Record<string, unknown> = {};
+  if (options?.upToMessageId) body.upToMessageId = options.upToMessageId;
+  if (options?.upToTimestamp) body.upToTimestamp = options.upToTimestamp;
+  await fetchJson<{ ok: true }>(
+    `/chat/conversations/${encodeURIComponent(conversationId)}/read`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+// ── In-chat message search ────────────────────────────────────────────
+// Mirrors mobile searchConversationMessagesOnApi — server-side search so
+// a query matches the full history, not just the loaded window.
+
+export interface ChatSearchResult {
+  messageId: string;
+  createdAt: string;
+}
+
+export interface ChatSearchResponse {
+  query: string;
+  results: ChatSearchResult[];
+}
+
+export async function searchConversationMessages(
+  conversationId: string,
+  query: string,
+  signal?: AbortSignal,
+): Promise<ChatSearchResponse> {
+  const qs = `?q=${encodeURIComponent(query)}&limit=20`;
+  return fetchJson<ChatSearchResponse>(
+    `/chat/conversations/${encodeURIComponent(conversationId)}/search${qs}`,
+    undefined,
+    { signal },
+  );
+}
+
+// ── Cross-device composer state ───────────────────────────────────────
+// Mirrors mobile fetchComposerStateFromApi / upsertComposerStateOnApi /
+// clearComposerStateOnApi (chatApi.ts P0-7): the composer draft — and on
+// the wire the reply target, pending attachments, active bot and linked
+// listing — persists per (user, conversation) so a draft started on one
+// device restores on another. Callers debounce PUTs (~1.5s) and DELETE
+// after a successful send. The web draft store carries text only; the
+// wire shape keeps the full contract so the fields round-trip honestly.
+
+export interface ComposerPendingAttachment {
+  kind: 'image' | 'video' | 'file' | 'audio';
+  objectKey: string;
+  finalizationId: string;
+  fileName?: string;
+  contentType?: string;
+  sizeBytes?: number;
+}
+
+export interface ChatComposerState {
+  draftText: string;
+  replyToMessageId: string | null;
+  pendingAttachments: ComposerPendingAttachment[];
+  activeBotId: string | null;
+  linkedListingId: string | null;
+  schemaVersion: number;
+  metadata: Record<string, unknown>;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export async function fetchComposerState(
+  conversationId: string,
+  signal?: AbortSignal,
+): Promise<ChatComposerState> {
+  const payload = await fetchJson<{ ok: true; state: ChatComposerState }>(
+    `/chat/conversations/${encodeURIComponent(conversationId)}/composer-state`,
+    undefined,
+    { signal },
+  );
+  return payload.state;
+}
+
+export async function upsertComposerState(
+  conversationId: string,
+  state: {
+    draftText: string;
+    replyToMessageId?: string | null;
+    pendingAttachments?: ComposerPendingAttachment[];
+    activeBotId?: string | null;
+    linkedListingId?: string | null;
+    schemaVersion?: number;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<ChatComposerState> {
+  const payload = await fetchJson<{ ok: true; state: ChatComposerState }>(
+    `/chat/conversations/${encodeURIComponent(conversationId)}/composer-state`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        draftText: state.draftText,
+        replyToMessageId: state.replyToMessageId ?? null,
+        pendingAttachments: state.pendingAttachments ?? [],
+        activeBotId: state.activeBotId ?? null,
+        linkedListingId: state.linkedListingId ?? null,
+        schemaVersion: state.schemaVersion ?? 1,
+        metadata: state.metadata ?? {},
+      }),
+    },
+  );
+  return payload.state;
+}
+
+export async function clearComposerState(conversationId: string): Promise<void> {
+  await fetchJson<{ ok: true }>(
+    `/chat/conversations/${encodeURIComponent(conversationId)}/composer-state`,
+    { method: 'DELETE' },
+  );
+}
+
 // ── Typing + dyad presence ────────────────────────────────────────────────
 // Both mirror the mobile chatApi edges (setTypingStatus /
 // fetchConversationPresenceFromApi). Typing is ephemeral realtime-only —

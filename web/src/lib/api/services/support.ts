@@ -563,6 +563,22 @@ export async function appealSupportCase(caseId: string, reason: string): Promise
   });
 }
 
+/**
+ * Accept a proposed resolution — POST /support/cases/:id/accept-resolution,
+ * owner-scoped and valid only while operationalState === 'resolved'. The
+ * response is { ok, caseId, status: 'closed' }; a 409 CASE_CLOSED means the
+ * case already closed (converge locally), CASE_NOT_RESOLVED means the
+ * decision is no longer open to acceptance (refetch — no local write).
+ */
+export async function acceptCaseResolution(
+  caseId: string,
+): Promise<{ ok: true; caseId: string; status: string }> {
+  return fetchJson<{ ok: true; caseId: string; status: string }>(
+    `/support/cases/${encodeURIComponent(caseId)}/accept-resolution`,
+    { method: 'POST' },
+  );
+}
+
 // ── Support conversations ───────────────────────────────────────────────────
 // The conversational channel behind cases: POST /support/conversations is
 // the only unbound intake route — non-'general' kinds must carry a
