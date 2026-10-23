@@ -6,6 +6,7 @@
 
 import {
   RETURN_CASE_CLOSED_STATUSES,
+  type ReturnBasis,
   type ReturnCase,
   type ReturnCaseEvent,
   type ReturnCaseListItem,
@@ -890,4 +891,114 @@ export function describeReturnCaseAccount(
   }
 
   return lines;
+}
+
+/**
+ * The entitlement a return rests on, said out loud.
+ *
+ * `return_cases.basis` is decided when the case is opened (backend
+ * src/routes/returns.ts:1076-1086): 'protection' only when the order carried a
+ * buyer protection fee, 'statutory' when it did not, 'voluntary' for a seller's
+ * own declared policy. Both case reads serve it, the Seller Hub's open-return row
+ * carries it, and not one surface in this app has ever said a word about it — so
+ * the only person who has to decide a return has been deciding without the fact
+ * that says what the decision is being taken under. Declining a return the buyer
+ * paid for protection on is a different act from declining one that rests on
+ * general rights, and the screen gave the seller no way to know which they were
+ * doing.
+ *
+ * The sentence is a copy of that row and nothing more: it does not promise an
+ * outcome, a coverage amount or an obligation, because the record states an
+ * entitlement, not a verdict. A basis this client has no wording for renders
+ * nothing — the server's vocabulary can outgrow this one, and when it does the
+ * honest surface is the silent one.
+ *
+ * Stated while the validity of the return itself is what is in play. Once the party
+ * who could have contested it has accepted the return — the item is on its way back,
+ * received, inspected, a remedy has been offered, agreed or paid
+ * (RETURN_CASE_POSTED_STATUSES)
+ * — what remains in dispute is the remedy, not the return, and the surface's job at
+ * those stages is the delivery and the money. A case that was requested, is waiting
+ * on evidence, was declined, was appealed or has been closed is still a case somebody
+ * is reading a decision in, so the entitlement stays there.
+ */
+const RETURN_CASE_ENTITLEMENT_LINES: Record<ReturnBasis, string> = {
+  protection:
+    'Buyer protection was paid for on this order, and this return was opened under it.',
+  statutory:
+    'This return rests on statutory rights — no buyer protection was paid on the order.',
+  voluntary: 'This return was opened under the seller’s own returns policy.',
+};
+
+export function describeReturnCaseEntitlement(
+  caseFacts: Pick<ReturnCase, 'basis' | 'status'>,
+): string | null {
+  if (RETURN_CASE_POSTED_STATUSES.has(caseFacts.status)) return null;
+  // Widened on purpose: the lookup must stay total for a basis this client has
+  // never been told about, and an unknown one states nothing.
+  const lines: Partial<Record<ReturnBasis, string>> = RETURN_CASE_ENTITLEMENT_LINES;
+  return lines[caseFacts.basis] ?? null;
+}
+
+/** One buyer's own account of the item, attributed and quoted as theirs. */
+export interface ReturnCaseStatementLine {
+  readonly attribution: string;
+  readonly quote: string;
+  readonly spoken: string;
+}
+
+/**
+ * The buyer's own words about the item, which is what a return case is being
+ * decided on.
+ *
+ * `return_cases.description` is written once, by POST /orders/:orderId/return-case,
+ * and never rewritten — it is the statement the seller is answering and the one the
+ * buyer themselves submitted, and no surface has ever shown it to either of them.
+ * Attribution is part of the fact, so the wording names who wrote it and when they
+ * wrote it, and it changes with the reader: the same record reads as "You wrote…" to
+ * the person who wrote it and as "The buyer wrote…" to the person deciding.
+ *
+ * The words are not summarised, categorised or smoothed into a claim basis; the
+ * claim grammar (resolveReturnCaseClaim) already does that job for the money, and a
+ * person's sentence is not a field. What is said here is only that someone wrote
+ * this, and then what they wrote. A surface that shows less of it says so by cutting
+ * it short in front of the reader, with the ellipsis doing the telling.
+ */
+export function describeReturnCaseStatement(
+  caseFacts: Pick<ReturnCase, 'description'>,
+  viewerRole: 'buyer' | 'seller',
+): ReturnCaseStatementLine | null {
+  const text = (caseFacts.description ?? '').trim();
+  if (text.length === 0) return null;
+  const attribution =
+    viewerRole === 'buyer'
+      ? 'You wrote when you asked for this return'
+      : 'The buyer wrote when they asked for this return';
+  return {
+    attribution,
+    quote: `“${text}”`,
+    spoken: `${attribution}. ${text}.`,
+  };
+}
+
+/**
+ * Names one attachment on a case, for a reader who cannot see it.
+ *
+ * Only the buyer may attach evidence to a return case — the server answers 403 with
+ * "Only the buyer can upload evidence" (src/routes/returns.ts:1285-1289) — so the
+ * attribution here is the server's rule, not an assumption about who is in the
+ * picture. The ordinal and total are said because a list of thumbnails is not a
+ * count to anyone reading it out, and because a tile that failed to load must still
+ * be a known tile. "Attachment" rather than "photo": the column holds verified media
+ * URLs, and this app's own evidence flow accepts documents and video as well.
+ */
+export function returnCaseEvidenceLabel(
+  index: number,
+  total: number,
+  viewerRole: 'buyer' | 'seller',
+): string {
+  const ordinal = `${index + 1} of ${total}`;
+  return viewerRole === 'buyer'
+    ? `Evidence attachment ${ordinal} you added to this return`
+    : `Evidence attachment ${ordinal} the buyer added to this return`;
 }

@@ -22,6 +22,15 @@
  * carries a heading of its own: a line about a decision someone already made must not
  * be read as the statement of what the case is now.
  *
+ * Above the controls it renders what the case is about: components/returns/
+ * ReturnCaseClaimFacts.tsx, worded by describeReturnCaseEntitlement,
+ * describeReturnCaseStatement and returnCaseEvidenceLabel in utils/returnCase.ts —
+ * the entitlement a return was opened under, the buyer's own account of the item, and
+ * the media only they are allowed to attach. Every case read already carried all
+ * three, and no surface had ever shown one of them. The sheet therefore holds one
+ * ordering and does not mix it: what this case is now, what it is asking of the
+ * reader, and only then what has already happened to it.
+ *
  * It has the states the request actually has. Reading a case shows bars in the shape
  * of the controls they are waiting for, not a spinner alone in an empty sheet. A
  * failed read says what failed and offers the read again — and shows no state for the
@@ -39,6 +48,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { ReturnCaseActions } from '../orders/ReturnCaseActions';
 import { ReturnCaseHistory } from './ReturnCaseHistory';
+import { ReturnCaseClaimFacts } from './ReturnCaseClaimFacts';
 import { ReturnCaseShipmentFacts } from './ReturnCaseShipmentFacts';
 import type { OrderRole } from '../orders/orderCapabilities';
 import {
@@ -106,6 +116,17 @@ export function ReturnCaseActionSheet<T>({
           <Text style={styles.status} numberOfLines={1}>
             {getReturnCaseStatusLabel(returnCase)}
           </Text>
+        ) : null}
+
+        {returnCase ? (
+          // What the case is about, above anything that can be done about it: the
+          // entitlement the request was opened under, the buyer's own account of the
+          // item, and the media they sent with it. Every case read carries these and
+          // no surface has ever shown them, so a seller has been declining returns
+          // without knowing the buyer paid for protection on the order, without the
+          // sentence the buyer wrote, and without their photographs — and a buyer has
+          // been re-reading a case without ever seeing what they submitted.
+          <ReturnCaseClaimFacts caseFacts={returnCase} viewerRole={role} />
         ) : null}
 
         {returnCase ? (

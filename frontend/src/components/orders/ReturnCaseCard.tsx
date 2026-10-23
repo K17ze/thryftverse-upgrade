@@ -13,6 +13,7 @@ import {
 import type { ReturnCase } from '../../services/returnsApi';
 import { RETURN_CASE_CLOSED_STATUSES } from '../../services/returnsApi';
 import { ReturnCaseActions, type ReturnCaseAction } from './ReturnCaseActions';
+import { ReturnCaseClaimFacts } from '../returns/ReturnCaseClaimFacts';
 import { ReturnCaseShipmentFacts } from '../returns/ReturnCaseShipmentFacts';
 import { readerLocale } from '../../utils/readerLocale';
 
@@ -41,8 +42,15 @@ function formatDateTime(iso: string): string {
 
 /**
  * Return/refund status card for the order detail screen. Flat section — a
- * status line, the requested amount, the platform step-in affordance, and
- * the return label when the backend provides one.
+ * status line, the requested amount, what the case is about, what it records
+ * about its parcel, the platform step-in affordance, and the return label when
+ * the backend provides one.
+ *
+ * The substance of the case — the entitlement it was opened under, the buyer's
+ * account of the item, the media attached to it — is not phrased here. It is
+ * rendered by components/returns/ReturnCaseClaimFacts.tsx from the same owner the
+ * action sheet reads, because a card that worded a case in its own words is how two
+ * surfaces end up describing one case differently.
  *
  * Step-in copy is truthful by construction: the window shown is the
  * server-computed `stepInEligibleAt`, not a locally assumed duration.
@@ -163,6 +171,18 @@ export function ReturnCaseCard({
           Thryft is reviewing this case and will decide the outcome.
         </Text>
       ) : null}
+
+      {/* What this return is about, stated before what this return records about
+          its parcel: the entitlement the request was opened under, the buyer's own
+          account of the item, and the media they attached. All three are on the case
+          read this card already has, and this is the surface the buyer reaches a
+          return from first. The wording comes from the same owner the action sheet
+          and the ledger rows read — the card forms no opinion of its own about what
+          a case is. */}
+      <ReturnCaseClaimFacts
+        caseFacts={returnCase}
+        viewerRole={isBuyer ? 'buyer' : 'seller'}
+      />
 
       {/* What this return records about its parcel — the same sentence the
           seller's queue and the buyer's ledger state, from one owner. The label

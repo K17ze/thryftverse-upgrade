@@ -31,11 +31,18 @@ import {
   resolveReturnCaseClaim,
   describeReturnCaseShipment,
   describeReturnCaseAccount,
+  describeReturnCaseEntitlement,
+  describeReturnCaseStatement,
+  returnCaseEvidenceLabel,
   returnCaseShipmentCorrection,
   RETURN_CASE_CLAIM_WORDS,
   type ReturnCaseClaimBasis,
 } from '../utils/returnCase';
-import type { ReturnCaseEvent, ReturnCaseStatus } from '../services/returnsApi';
+import {
+  type ReturnBasis,
+  type ReturnCaseEvent,
+  type ReturnCaseStatus,
+} from '../services/returnsApi';
 
 // The notice-reading guards below import the returns signal hook. Its subscription
 // machinery is not what is under test here, so the realtime seam is stubbed the way
@@ -1056,5 +1063,133 @@ describe('describeReturnCaseAccount', () => {
         accountReader('buyer'),
       ).map((line) => line.id),
     ).toEqual(['known']);
+  });
+});
+
+// ── What a case is about, on the surface being asked to decide it ─────────────
+//
+// `basis`, `description` and `evidence_media_urls` are on every case read. Until
+// this pass no surface showed any of them, so these are the boundaries the wording
+// that changed that is held to: which entitlement is named and when it may be said,
+// whose sentence a statement is, and what an attachment may be called.
+
+function claimFacts(over: {
+  basis?: ReturnBasis;
+  status?: ReturnCaseStatus;
+  description?: string | null;
+  evidenceMediaUrls?: string[];
+}) {
+  return {
+    basis: over.basis ?? 'statutory',
+    status: over.status ?? 'requested',
+    description: over.description ?? null,
+    evidenceMediaUrls: over.evidenceMediaUrls ?? [],
+  };
+}
+
+describe('the substance a return case is decided on', () => {
+  it('names the entitlement a decision on the return is being taken under', () => {
+    // 'protection' is only ever stored when the order carried a buyer protection fee
+    // (backend src/routes/returns.ts), so the sentence that names it is a copy of
+    // that row. The others name what their own rows say.
+    const underProtection = describeReturnCaseEntitlement(
+      claimFacts({ basis: 'protection', status: 'requested' }),
+    );
+    const underRights = describeReturnCaseEntitlement(
+      claimFacts({ basis: 'statutory', status: 'requested' }),
+    );
+    const underPolicy = describeReturnCaseEntitlement(
+      claimFacts({ basis: 'voluntary', status: 'evidence_review' }),
+    );
+
+    expect(underProtection).toContain('Buyer protection');
+    expect(underRights).not.toContain('Buyer protection');
+    expect(underRights).toContain('statutory rights');
+    expect(underPolicy).toContain('own returns policy');
+
+    // An entitlement is not a verdict. The record states what the return was opened
+    // under; nothing here may tell either party how it will end.
+    for (const line of [underProtection, underRights, underPolicy]) {
+      expect(line).not.toBeNull();
+      expect(line).not.toMatch(/must|guarantee|will be refunded/i);
+    }
+  });
+
+  it('stops stating the entitlement once the return itself has been conceded', () => {
+    // Every one of these states is only reachable after the seller accepted the
+    // return (VALID_TRANSITIONS), so the entitlement is no longer what is in dispute.
+    const conceded: ReturnCaseStatus[] = [
+      'reverse_shipped', 'received', 'inspected',
+      'remedy_proposed', 'remedy_accepted', 'refund_confirmed',
+    ];
+    for (const status of conceded) {
+      expect(describeReturnCaseEntitlement(claimFacts({ basis: 'protection', status }))).toBeNull();
+    }
+
+    // While the return is what is being decided, the seller is told what it rests on.
+    // 'rejected', 'appealed' and 'closed' are included because a reader of a refused
+    // or ended case is reading a decision, and this is the fact that decision was
+    // made under.
+    const inPlay: ReturnCaseStatus[] = [
+      'requested', 'evidence_review', 'rejected', 'appealed', 'closed',
+    ];
+    for (const status of inPlay) {
+      expect(
+        describeReturnCaseEntitlement(claimFacts({ basis: 'protection', status })),
+      ).toContain('Buyer protection');
+    }
+  });
+
+  it('states no entitlement the record did not name', () => {
+    // The server's vocabulary can grow before this client's does. When it has, the
+    // honest surface says nothing about the basis rather than guessing one.
+    expect(
+      describeReturnCaseEntitlement(
+        claimFacts({ basis: 'seller_guarantee' as unknown as ReturnBasis }),
+      ),
+    ).toBeNull();
+  });
+
+  it('attributes the buyer’s own account to whichever side is reading it', () => {
+    const written = 'The lining came away from the shoulder seam the first time I opened the box.';
+    const forBuyer = describeReturnCaseStatement(claimFacts({ description: written }), 'buyer');
+    const forSeller = describeReturnCaseStatement(claimFacts({ description: written }), 'seller');
+
+    expect(forBuyer?.attribution).toBe('You wrote when you asked for this return');
+    expect(forSeller?.attribution).toBe('The buyer wrote when they asked for this return');
+
+    // The sentence is the same one for both readers: what changes is who is told it
+    // is theirs, never what they were told.
+    expect(forSeller?.quote).toBe(forBuyer?.quote);
+    expect(forBuyer?.quote).toBe(`“${written}”`);
+    expect(forSeller?.spoken.startsWith(forSeller!.attribution)).toBe(true);
+    expect(forSeller?.spoken).toContain(written);
+  });
+
+  it('says nothing about a statement nobody wrote, and adds nothing to one they did', () => {
+    expect(describeReturnCaseStatement(claimFacts({ description: null }), 'seller')).toBeNull();
+    expect(describeReturnCaseStatement(claimFacts({ description: '' }), 'seller')).toBeNull();
+    expect(describeReturnCaseStatement(claimFacts({ description: '   \n\t  ' }), 'buyer')).toBeNull();
+
+    // Whitespace is not part of anyone's sentence, and the quotation marks around a
+    // statement are the only thing this application puts around it.
+    expect(
+      describeReturnCaseStatement(claimFacts({ description: '  scratched on arrival  ' }), 'buyer')
+        ?.quote,
+    ).toBe('“scratched on arrival”');
+  });
+
+  it('names an attachment by whose it is and where it sits in the record', () => {
+    // Only the buyer may attach evidence to a return case — the server answers 403
+    // with "Only the buyer can upload evidence" — so naming them is the server's
+    // rule. The ordinal and total are said because a row of thumbnails is not a
+    // count to anyone reading it out, and because an attachment whose preview failed
+    // is still a known part of the record.
+    expect(returnCaseEvidenceLabel(0, 1, 'seller'))
+      .toBe('Evidence attachment 1 of 1 the buyer added to this return');
+    expect(returnCaseEvidenceLabel(2, 4, 'seller'))
+      .toBe('Evidence attachment 3 of 4 the buyer added to this return');
+    expect(returnCaseEvidenceLabel(3, 4, 'buyer'))
+      .toBe('Evidence attachment 4 of 4 you added to this return');
   });
 });
