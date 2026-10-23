@@ -161,6 +161,36 @@ describe('getReturnCaseStatusLabel', () => {
       'Refund confirmed',
     );
   });
+
+  it('names a case whose facts are still incomplete by the evidence outstanding on it', () => {
+    // 'Return under review' and 'Return requested — waiting for the seller' both describe a case
+    // whose evidence is still being gathered as if it were not. Where a read states that a
+    // request for more evidence stands unanswered on the case, the label names what is actually
+    // outstanding, and it says the same thing to the reader who was asked and the reader who
+    // asked, because both parties read this one line.
+    for (const status of ['requested', 'evidence_review'] as const) {
+      expect(getReturnCaseStatusLabel({ status, proposedRemedy: null }, { stated: true })).toBe(
+        'Return waiting on the buyer’s evidence',
+      );
+    }
+
+    // Nothing asked, the status label unchanged. A read that carried the answer as false and a read
+    // that carried nothing at all render the same line: no fact, no claim.
+    expect(getReturnCaseStatusLabel({ status: 'evidence_review', proposedRemedy: null })).toBe(
+      'Return under review',
+    );
+    expect(getReturnCaseStatusLabel({ status: 'evidence_review', proposedRemedy: null }, { stated: false })).toBe(
+      'Return under review',
+    );
+    expect(getReturnCaseStatusLabel({ status: 'requested', proposedRemedy: null })).toBe(
+      'Return requested — waiting for the seller',
+    );
+
+    // An ask cannot stand on a case whose facts are closed, whatever a row carried beside it.
+    expect(getReturnCaseStatusLabel({ status: 'approved', proposedRemedy: null }, { stated: true })).toBe(
+      'Return approved',
+    );
+  });
 });
 
 describe('isWithinReturnWindow', () => {

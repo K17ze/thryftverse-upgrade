@@ -143,7 +143,7 @@ export function ReturnCaseActionSheet<T>({
         </Text>
         {returnCase ? (
           <Text style={styles.status} numberOfLines={1}>
-            {getReturnCaseStatusLabel(returnCase)}
+            {getReturnCaseStatusLabel(returnCase, { events: state.events })}
           </Text>
         ) : null}
 

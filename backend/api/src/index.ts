@@ -469,7 +469,9 @@ import { registerMediaEnhancementRoutes } from './routes/mediaEnhancement.js';
 import {
   registerReturnRoutes,
   returnCaseAwaitingPartySql,
+  returnCaseEvidenceAskOpenSql,
   returnCaseOpenSql,
+  returnCaseOwesBuyerWorkSql,
   summariseOrderReturnCase,
 } from './routes/returns.js';
 import { registerRefundRoutes } from './routes/refunds.js';
@@ -37136,9 +37138,28 @@ app.get('/users/:userId/orders', async (request) => {
   // a buyer with an offer to answer, was told "nothing needs your attention".
   // The rule for who a case waits on lives with the state machine.
   const awaitingParty = returnCaseAwaitingPartySql('rc_wait');
+  /**
+   * Which side an open return case on this order owes a move to, as a predicate.
+   *
+   * The seller's side is the awaiting-party rule unchanged: a seller who has asked the buyer for
+   * more evidence has not answered the request they were asked for, and the window in which the
+   * buyer can escalate that decision is still running on them. The buyer's side adds a request for
+   * evidence standing against them unanswered, because that is a thing the buyer can actually do
+   * about this order, and a list that did not count it would tell them they were caught up while
+   * a notification was still open on their screen.
+   *
+   * The needs_action filter, the count further down, and the per-order case summary this function
+   * feeds all ask this one question, so a row cannot be counted as someone's work and then render
+   * without saying what the work is - which is the property returnCaseAwaitingPartySql is written
+   * to hold on its own side.
+   */
+  const owesWorkSql = (party: 'buyer' | 'seller'): string =>
+    party === 'buyer'
+      ? returnCaseOwesBuyerWorkSql('rc_wait')
+      : `(${awaitingParty}) = 'seller'`;
   const returnCaseAwaits = (party: 'buyer' | 'seller', orderAlias: string) => `EXISTS (
     SELECT 1 FROM return_cases rc_wait
-    WHERE rc_wait.order_id = ${orderAlias}.id AND ${awaitingParty} = '${party}'
+    WHERE rc_wait.order_id = ${orderAlias}.id AND ${owesWorkSql(party)}
   )`;
   if (classification === 'needs_action') {
     if (role === 'buyer') {
@@ -37275,6 +37296,10 @@ app.get('/users/:userId/orders', async (request) => {
     return_case_id: string | null;
     return_case_status: string | null;
     return_case_awaiting: string | null;
+    /** The boolean returnCaseEvidenceAskOpenSql computes for this order's open case. NULL when
+     *  the order has no open case; absent in rows built before the column existed. Neither is a
+     *  claim that a request is outstanding. */
+    return_case_evidence_requested?: boolean | null;
     return_case_updated_at: string | null;
   }>(
     `
@@ -37303,6 +37328,7 @@ app.get('/users/:userId/orders', async (request) => {
         open_case.id AS return_case_id,
         open_case.status AS return_case_status,
         open_case.awaiting AS return_case_awaiting,
+        open_case.evidence_requested AS return_case_evidence_requested,
         open_case.updated_at::text AS return_case_updated_at,
         reservation.id AS reservation_id,
         reservation.status AS reservation_status,
@@ -37343,9 +37369,15 @@ app.get('/users/:userId/orders', async (request) => {
       -- The order's open return case, if any, and who it is waiting on. A
       -- row in needs_action because of a case says so, rather than showing a
       -- 'Delivered' badge on a row the banner just counted.
+      -- evidence_requested is the other clock on the same case: the decision
+      -- is still the seller's, and the buyer has been asked for a specific
+      -- attachment. That is not expressible as a party, so it travels beside
+      -- awaiting and is stated on the row by the same predicate this list
+      -- classifies and counts with.
       LEFT JOIN LATERAL (
         SELECT rc_wait.id, rc_wait.status, rc_wait.updated_at,
-               ${awaitingParty} AS awaiting
+               ${awaitingParty} AS awaiting,
+               ${returnCaseEvidenceAskOpenSql('rc_wait')} AS evidence_requested
         FROM return_cases rc_wait
         WHERE rc_wait.order_id = o.id
           AND ${returnCaseOpenSql('rc_wait')}
@@ -37472,6 +37504,7 @@ app.get('/users/:userId/orders', async (request) => {
           status: row.return_case_status,
           awaiting: row.return_case_awaiting,
           updatedAt: row.return_case_updated_at,
+          evidenceRequested: row.return_case_evidence_requested,
         }),
         // Server-derived ship-by deadline (SLA snapshot or accepted extension).
         shipByDate,

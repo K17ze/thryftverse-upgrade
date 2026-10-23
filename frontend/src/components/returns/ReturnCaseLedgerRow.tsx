@@ -106,7 +106,15 @@ export function ReturnCaseLedgerRow({
   const awaiting: ReturnCaseAwaiting = context.awaiting;
   const settled = RETURN_CASE_HAS_OUTCOME_STATUSES.has(item.status);
 
-  const status = getReturnCaseStatusLabel(item);
+  // Whether a request for more evidence is standing on this case, unanswered. The list read that
+  // ranked and counted this row carried the answer on the row itself, from the same expression it
+  // ordered and counted with - so the header line above this list and the line this row renders
+  // cannot answer the question differently. One value, asked once, serves the status line and the
+  // action line alike.
+  const evidenceRequested = context.evidenceRequested === true;
+  const evidenceRecord = { stated: evidenceRequested };
+
+  const status = getReturnCaseStatusLabel(item, evidenceRecord);
   // Named by the same helper the surface that acts on this row uses, so the row
   // and the sheet cannot end up describing the same case with different words.
   const title = returnCaseRowTitle(item);
@@ -119,12 +127,15 @@ export function ReturnCaseLedgerRow({
   const contextLine = contextParts.join(' Â· ');
 
   // The reader's own next step, in the same words the order row uses. A case
-  // waiting on the other side renders nothing here: it is not their work.
+  // waiting on the other side renders nothing here: it is not their work. A case
+  // that has asked this reader for evidence is the one exception, and it is stated
+  // from the same fact the status line above was resolved from.
   const actionLine = returnCaseActionLine({
     role: viewerRole,
     awaiting,
     status: item.status,
     respondBy: item.stepInEligibleAt,
+    evidenceRequested,
     formatDate: formatShortDate,
   });
 

@@ -354,6 +354,7 @@ export default function MyOrdersScreen() {
         returnCaseAwaiting: order.returnCase?.awaiting ?? null,
         returnCaseStatus: order.returnCase?.status ?? null,
         returnCaseRespondBy: order.returnCase?.respondBy ?? null,
+        returnCaseEvidenceRequested: order.returnCase?.evidenceRequested === true,
         nextActionLabel };
     });
   }, [orders, viewerId]);
@@ -362,7 +363,12 @@ export default function MyOrdersScreen() {
   // back to the page-scoped count for older backends that omit the field.
   const needsActionCount = useMemo(
     () => serverNeedsActionCount
-      ?? orderViewModels.filter((o) => needsAction(o.status, o.role, o.returnCaseAwaiting ?? null)).length,
+      ?? orderViewModels.filter((o) => needsAction(
+        o.status,
+        o.role,
+        o.returnCaseAwaiting ?? null,
+        o.returnCaseEvidenceRequested === true,
+      )).length,
     [serverNeedsActionCount, orderViewModels]
   );
 

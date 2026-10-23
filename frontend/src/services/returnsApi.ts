@@ -281,6 +281,12 @@ export interface ReturnCaseListContext {
    *  only when the list could not read the order the case belongs to. */
   orderTotalGbp: number | null;
   awaiting: 'seller' | 'buyer' | null;
+  /** Whether a request for more evidence is standing on this case unanswered. Computed by the
+   *  same expression this list ranks and counts on, so a case the header counted as waiting on
+   *  the reader and the line the row renders answer one question (backend routes/returns.ts,
+   *  returnCaseEvidenceAskOpenSql). It says only that something was asked and not yet given -
+   *  what was asked is in the case's own account, which a list of cases does not read. */
+  evidenceRequested: boolean;
   buyerUsername: string | null;
   sellerUsername: string | null;
 }

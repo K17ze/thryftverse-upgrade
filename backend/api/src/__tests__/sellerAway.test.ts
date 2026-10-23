@@ -9,7 +9,7 @@ import { isEffectivelyAway, fetchSellerAwayState } from '../lib/sellerAway.js';
 import { registerListingOfferRoutes } from '../routes/listingOffers.js';
 import { registerUserRoutes } from '../routes/users.js';
 import { registerSellerHubRoutes, returnCaseWindowBoundsDuringAway } from '../routes/sellerHub.js';
-import { registerReturnRoutes, RETURN_REQUEST_REASONS, SELLER_RESPONSE_WINDOW_MS, describeEvidenceChange, returnCaseOpenSql } from '../routes/returns.js';
+import { registerReturnRoutes, RETURN_REQUEST_REASONS, SELLER_RESPONSE_WINDOW_MS, describeEvidenceChange, returnCaseAwaitingPartySql, returnCaseEvidenceAskOpenSql, returnCaseOpenSql, returnCaseOwesBuyerWorkSql } from '../routes/returns.js';
 
 /**
  * Holiday mode is a hard pause — the product tells buyers "listings are
@@ -1543,6 +1543,10 @@ function buildReturnCaseListRow(
     buyer_username: 'buyer_1',
     seller_username: 'northline',
     awaiting: 'seller',
+    // The boolean the list read computes with returnCaseEvidenceAskOpenSql. A fixture row states
+    // it rather than leaving it absent, so a mapping that reads the column wrong shows up here
+    // instead of quietly reading as "nothing was asked".
+    evidence_ask_open: false,
     seller_holiday_mode: true,
     seller_holiday_mode_until: new Date(Date.now() + 40 * 3_600_000).toISOString(),
     ...overrides,
@@ -1599,6 +1603,14 @@ function listSqlOf(statements: string[]): string {
   return sql;
 }
 
+/** The recorded statements are recorded collapsed to one line (that is how the fake client keeps
+ *  them), so a multi-line shared expression has to be collapsed the same way before it is compared
+ *  with them. Comparing the expression itself rather than a transcription of it is the point: if
+ *  the definition changes and the read does not follow it, these assertions fail. */
+function oneLine(sql: string): string {
+  return sql.replace(/\s+/g, ' ').trim();
+}
+
 async function readReturnsList(query: Record<string, unknown>, rows: Record<string, unknown>[]) {
   const { app, handlers } = createRouteHarness();
   const built = buildReturnCaseListDb(rows);
@@ -1626,6 +1638,7 @@ test('the returns list carries the item, the counterparty and the away seller th
     itemImageUrl: 'https://cdn.test/boot.jpg',
     orderTotalGbp: 56.7,
     awaiting: 'seller',
+    evidenceRequested: false,
     buyerUsername: 'buyer_1',
     sellerUsername: 'northline',
   });
@@ -1646,9 +1659,13 @@ test('the returns list carries the item, the counterparty and the away seller th
   const listSql = listSqlOf(statements);
   // The reader's side first, using the very expression the orders list counts
   // needs_action with; then open before settled, so history reads as history.
+  // The reader's own work first - and for a buyer that is not only the cases waiting on them for
+  // a decision, but the cases that have asked them for evidence and have not been given it. Ranked
+  // by the very expression the orders list classifies needs_action with, so a case counted as a
+  // buyer's work on one surface cannot be filed below their feet on the other.
   assert.ok(
-    listSql.includes("= 'buyer' DESC NULLS LAST"),
-    'cases waiting on the reader must sort first',
+    listSql.includes(oneLine(`ORDER BY (${returnCaseOwesBuyerWorkSql('rc')}) DESC NULLS LAST`)),
+    'cases the reader owes a move on must sort first, using the predicate the orders list counts with',
   );
   // The expectation is the shared predicate itself, not a transcription of it:
   // if the returns list and the definition of an open case ever drift apart, this
@@ -1670,7 +1687,10 @@ test('the returns list states only the counts it counted, and none for a side it
   assert.equal(scoped.result.awaitingViewerCount, 1);
   const scopedList = listSqlOf(scoped.statements);
   assert.ok(scopedList.includes('rc.seller_id = $1'), 'role=seller must scope to the reader as seller');
-  assert.ok(scopedList.includes("= 'seller' DESC NULLS LAST"), 'the ordering must follow the side asked for');
+  assert.ok(
+    scopedList.includes(oneLine(`ORDER BY ((${returnCaseAwaitingPartySql('rc')}) = 'seller') DESC NULLS LAST`)),
+    'the ordering must follow the side asked for, with the awaiting-party predicate alone on the seller side',
+  );
 
   // No role, no side: the read keeps plain open-then-recent order and reports
   // no 'waiting on you' figure rather than assuming the caller is one party.
@@ -1692,6 +1712,49 @@ test('the returns list states only the counts it counted, and none for a side it
   );
   const unscopedCount = unscoped.statements.find((s) => s.includes('COUNT(*)::text AS count'));
   assert.ok(unscopedCount && !unscopedCount.includes('awaiting_viewer_count'));
+});
+
+// A seller asking for more evidence puts a specific thing on the other side of the case, and the
+// list that both parties triage their returns from has to carry that fact on the row - not leave
+// it to be inferred from a status code, which says the same thing whether or not anything was
+// asked. The same expression ranks the list, counts it, and answers the row.
+
+test('a return case a seller has asked about is the buyer’s work on the read that lists it', async () => {
+  const stalledAt = new Date(Date.now() - 80 * 3_600_000);
+  const asked = await readReturnsList({ role: 'buyer' }, [
+    buildReturnCaseListRow(stalledAt, { evidence_ask_open: true }),
+  ]);
+  assert.equal(asked.reply.statusCode, 200);
+  const item = asked.result.items[0];
+
+  // The row carries the server's answer rather than an inference the client would have to make
+  // from a status it cannot read that way. And it carries it beside the unchanged decision clock:
+  // the case is still waiting on the seller, and asking for evidence did not change that.
+  assert.equal(item.listContext.evidenceRequested, true);
+  assert.equal(item.listContext.awaiting, 'seller');
+
+  const listSql = listSqlOf(asked.statements);
+  assert.ok(
+    listSql.includes(oneLine(returnCaseEvidenceAskOpenSql('rc'))),
+    'the row must carry the same outstanding-request predicate the list is ranked by',
+  );
+  const countSql = asked.statements.find((s) => s.includes('COUNT(*)::text AS count'));
+  assert.ok(
+    countSql?.includes(oneLine(`COUNT(*) FILTER (WHERE ${returnCaseOwesBuyerWorkSql('rc')})::text AS awaiting_viewer_count`)),
+    'the waiting-on-you figure must count the cases the list ranks first, not a narrower set',
+  );
+
+  // Nothing asked, nothing stated.
+  const plain = await readReturnsList({ role: 'buyer' }, [buildReturnCaseListRow(stalledAt)]);
+  assert.equal(plain.result.items[0].listContext.evidenceRequested, false);
+
+  // A row from a build that did not carry the column is read as nothing outstanding, never as
+  // something that might be - the same fail-closed rule every other optional field on this
+  // contract follows.
+  const legacyRow = buildReturnCaseListRow(stalledAt);
+  delete legacyRow.evidence_ask_open;
+  const legacy = await readReturnsList({ role: 'buyer' }, [legacyRow]);
+  assert.equal(legacy.result.items[0].listContext.evidenceRequested, false);
 });
 
 test('the returns list answers its own continuation instead of leaving the reader to find the end', async () => {

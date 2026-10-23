@@ -415,12 +415,18 @@ export interface CommerceUserOrder {
  * Mirrors OrderReturnCaseSummary in backend routes/returns.ts. `respondBy` is
  * the seller's response window (after it the buyer can ask for a step-in);
  * it is null whenever the case is not waiting on the seller.
+ *
+ * `evidenceRequested` is the other clock on the same case and cannot be derived from `awaiting`:
+ * the decision is still the seller's while the buyer owes this case an attachment they were asked
+ * for. Optional because the field post-dates some deployed backends; an absent value means no
+ * request is standing on the case, not that one might be.
  */
 export interface OrderReturnCaseSummary {
   id: string;
   status: string;
   awaiting: 'seller' | 'buyer' | null;
   respondBy: string | null;
+  evidenceRequested?: boolean;
 }
 
 export interface OrderParcelEvent {

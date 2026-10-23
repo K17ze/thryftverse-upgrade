@@ -126,6 +126,27 @@ export const BUYER_DECISION_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
   'remedy_proposed',
 ]);
 
+/**
+ * The states in which a return case's facts are still open to change - the two before the seller
+ * has decided. An attachment is added, taken back, or asked for inside this window and nowhere
+ * else, so the window is stated once here instead of being written out again at every route that
+ * opens evidence to somebody.
+ *
+ * This is not STEP_IN_WAITING_STATUSES and must not be collapsed into it. A case at 'requested'
+ * or 'evidence_review' is waiting on the seller for a decision *and* still open on the facts. A
+ * case at 'approved' is still the seller's to carry, but its facts are settled: an attachment
+ * added after approval is not the same claim as one that shaped the decision, and treating them
+ * alike would let a seller decide a return and then change what it was decided from.
+ *
+ * The client mirrors this set (frontend/src/utils/returnCase.ts,
+ * RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES) for the same reason it mirrors the response window:
+ * a control a surface offers must be one this server will accept.
+ */
+export const RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
+  'requested',
+  'evidence_review',
+]);
+
 function sqlStatusList(statuses: ReadonlySet<ReturnCaseStatus>): string {
   // Values come from the two constant sets above, never from a request, so
   // they are inlined as literals rather than threaded through every caller's
@@ -190,15 +211,81 @@ export function returnCaseAwaitingPartySql(caseAlias: string): string {
 }
 
 /**
+ * SQL for "this open case is waiting on evidence somebody asked for and has not been given".
+ *
+ * A companion of returnCaseAwaitingPartySql, not a second reading of it, and deliberately not a
+ * change to it: the two answer questions about different clocks on the same case. The decision
+ * on a return belongs to the seller, and asking for evidence is not a decision. The window that
+ * lets a buyer escalate a stalled case keeps running - as it keeps running while a seller is
+ * away (routes/sellerAway.ts) - and the deadline stays on the row so the party who asked is not
+ * released from an obligation they just restated. What has changed is that the case also owes
+ * its other side a specific thing, an attachment, and no status code can say so: a case at
+ * 'requested' with a request open on it and a case at 'requested' with nothing asked of anyone
+ * read identically on every surface both parties triage from.
+ *
+ * The test is the record's rather than an inference about intent. The case must still be inside
+ * the window in which evidence can change it (RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES), and the
+ * most recent act on it must be the request. Anything recorded after it answers it - an
+ * attachment is one, so is a decision - which is why this reads the *last* act, in the same
+ * order the case's own account is read (fetchEvents, created_at ASC, seen from the other end),
+ * rather than asking whether a request was ever made.
+ *
+ * Written in the same block as the predicates the lists count with, because three reads have to
+ * give the same answer to it: this list's ordering and its waiting-on-you count, the orders
+ * list's needs-action classification, and the rows both of them feed. Written out per query they
+ * drift, which is the reason the expressions above exist. The one place the rule is derived on
+ * the client is the case's own account (describeReturnCaseEvidenceAsk), and that one has to be
+ * there because it also carries *what* was asked - text only return_case_events.reason holds. A
+ * row-level boolean beside an account-level reading is duplication with a reason: collapsing them
+ * into one source needs a record per request instead of a marker on a transition, which is the
+ * same missing identity that makes an attachment come off a case matched by value.
+ */
+export function returnCaseEvidenceAskOpenSql(caseAlias: string): string {
+  return `(
+    ${caseAlias}.status IN (${sqlStatusList(RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES)})
+    AND COALESCE((
+      SELECT asked.metadata ->> 'evidenceRequested' = 'true'
+      FROM return_case_events asked
+      WHERE asked.return_case_id = ${caseAlias}.id
+      ORDER BY asked.created_at DESC, asked.id DESC
+      LIMIT 1
+    ), false)
+  )`;
+}
+
+/**
+ * SQL for "this open case owes the buyer something they can actually do": the decision has come
+ * around to them, or more evidence has been asked of them and nothing has answered it. Only the
+ * buyer's side is composed this way. A seller who has asked for evidence has not discharged the
+ * decision they were asked for, so the seller's side stays returnCaseAwaitingPartySql unchanged
+ * and the row that counts them as still owing an answer is the row that says so.
+ */
+export function returnCaseOwesBuyerWorkSql(caseAlias: string): string {
+  return `(
+    ${returnCaseAwaitingPartySql(caseAlias)} = 'buyer'
+    OR ${returnCaseEvidenceAskOpenSql(caseAlias)}
+  )`;
+}
+
+/**
  * The per-order fact the orders list carries about a return case. `respondBy`
  * is the seller's window - after it the buyer can ask us to step in - and is
  * null when the case is waiting on the buyer, who has no deadline to miss.
+ *
+ * `evidenceRequested` is the other half of what a case is waiting for, and it is why this
+ * summary cannot be reduced to `awaiting`. An outstanding request for evidence is an obligation
+ * on the buyer that exists *while the decision is still the seller's*, so it is not one of the
+ * three values `awaiting` can take, and a surface that only has `awaiting` cannot say it exists
+ * at all. It is computed by returnCaseEvidenceAskOpenSql on the same read that classifies the
+ * row, so the count that treats a case as the buyer's work and the line that says why are
+ * answering one question.
  */
 export interface OrderReturnCaseSummary {
   id: string;
   status: ReturnCaseStatus;
   awaiting: 'seller' | 'buyer' | null;
   respondBy: string | null;
+  evidenceRequested: boolean;
 }
 
 export function summariseOrderReturnCase(row: {
@@ -206,6 +293,10 @@ export function summariseOrderReturnCase(row: {
   status: string | null;
   awaiting: string | null;
   updatedAt: string | null;
+  /** The boolean returnCaseEvidenceAskOpenSql computes. A read that does not carry the column
+   *  and a read that carried it and got false mean the same thing here - nothing is outstanding
+   *  - so both produce no claim on the row. */
+  evidenceRequested?: unknown;
 }): OrderReturnCaseSummary | null {
   if (!row.id || !row.status) return null;
   const status = row.status as ReturnCaseStatus;
@@ -217,6 +308,7 @@ export function summariseOrderReturnCase(row: {
     respondBy: awaiting === 'seller' && row.updatedAt
       ? computeStepInEligibleAt(status, row.updatedAt)
       : null,
+    evidenceRequested: row.evidenceRequested === true,
   };
 }
 
@@ -388,6 +480,11 @@ type ReturnCaseListRow = ReturnCaseRow & {
   buyer_username: string | null;
   seller_username: string | null;
   awaiting: string | null;
+  /** Whether a request for more evidence is standing on this case unanswered - the boolean
+   *  returnCaseEvidenceAskOpenSql computes, read by the same rule that ranks and counts this
+   *  list. Optional because the column post-dates some deployed builds; an absent answer means
+   *  nothing is outstanding, never that something might be. */
+  evidence_ask_open?: boolean;
 };
 
 interface ReturnCaseEventRow {
@@ -1167,12 +1264,17 @@ export async function confirmReturnCaseRefund(
 }
 
 async function fetchEvents(client: PoolClient, returnCaseId: string): Promise<ReturnCaseEventRow[]> {
+  // The account is read in the order the acts happened, and that order is the record's meaning:
+  // the last row is the case's current position, which is what the account and the surfaces that
+  // summarise it both speak from. `id` breaks a tie the same way the row-level reading of the
+  // same record does (returnCaseEvidenceAskOpenSql), so "what was the last thing done to this
+  // case" cannot have two answers.
   const eventsResult = await client.query<ReturnCaseEventRow>(
     `SELECT id, return_case_id, from_status, to_status, actor_id, actor_role,
             reason, metadata, created_at::text
      FROM return_case_events
      WHERE return_case_id = $1
-     ORDER BY created_at ASC`,
+     ORDER BY created_at ASC, id ASC`,
     [returnCaseId],
   );
   return eventsResult.rows;
@@ -1558,11 +1660,9 @@ export function registerReturnRoutes({
       }
 
       // Evidence belongs to a case whose facts are still the buyer's to change - the same two
-      // states whether the buyer is adding to the list or taking something back off it.
-      if (
-        returnCase.status !== 'requested' &&
-        returnCase.status !== 'evidence_review'
-      ) {
+      // states whether the buyer is adding to the list or taking something back off it, and the
+      // same two states a seller can ask for more of it in.
+      if (!RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES.has(returnCase.status)) {
         await client.query('ROLLBACK');
         reply.code(409);
         return {
@@ -1754,7 +1854,7 @@ export function registerReturnRoutes({
       }
 
       const previousStatus = returnCase.status;
-      if (previousStatus !== 'requested' && previousStatus !== 'evidence_review') {
+      if (!RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES.has(previousStatus)) {
         await client.query('ROLLBACK');
         reply.code(409);
         return {
@@ -3316,19 +3416,39 @@ export function registerReturnRoutes({
       // keeps plain newest-first order instead of guessing a side.
       const viewerSide =
         query.role === 'buyer' ? 'buyer' : query.role === 'seller' ? 'seller' : null;
-      const orderClause = viewerSide
+      /**
+       * Which of these cases are the reader's own work. For a seller that is the awaiting-party
+       * rule unchanged - a seller who has asked for more evidence has not answered the request
+       * they were asked for, and the case is still theirs to decide. For a buyer it is that rule
+       * plus a request for evidence standing against them unanswered: the decision on the case is
+       * still the seller's, but the buyer now owes this case a specific thing, and a list that
+       * ranked it among the cases waiting on somebody else would bury the one item the buyer was
+       * just told to provide.
+       *
+       * One expression, used below by the ordering and by the count alike, and answered on each
+       * row by the same rule carried on this read as `evidence_ask_open`. A header line that
+       * counts a case as waiting on you and a row that says nothing about it is the defect these
+       * expressions exist to prevent; splitting the two across different predicates is how it
+       * comes back.
+       */
+      const owesViewerSql = viewerSide === 'buyer'
+        ? returnCaseOwesBuyerWorkSql('rc')
+        : viewerSide === 'seller'
+          ? `(${returnCaseAwaitingPartySql('rc')}) = 'seller'`
+          : null;
+      const orderClause = owesViewerSql
         ? // The same expression the orders list classifies with, so the top of
           // this list and the 'needs action' count can never disagree. Then open
           // cases before settled ones: a settled case reads as history, and the
           // two must not interleave by date alone.
-          `ORDER BY (${returnCaseAwaitingPartySql('rc')}) = '${viewerSide}' DESC NULLS LAST, ${returnCaseOpenSql('rc')} DESC NULLS LAST, rc.created_at DESC, rc.id DESC`
+          `ORDER BY (${owesViewerSql}) DESC NULLS LAST, ${returnCaseOpenSql('rc')} DESC NULLS LAST, rc.created_at DESC, rc.id DESC`
         : `ORDER BY ${returnCaseOpenSql('rc')} DESC NULLS LAST, rc.created_at DESC, rc.id DESC`;
 
       const countResult = await client.query<{ count: string; open_count: string } & Record<string, string>>(
         `SELECT COUNT(*)::text AS count,
                 COUNT(*) FILTER (WHERE ${returnCaseOpenSql('rc')})::text AS open_count
-                ${viewerSide
-                  ? `,\n                COUNT(*) FILTER (WHERE (${returnCaseAwaitingPartySql('rc')}) = '${viewerSide}')::text AS awaiting_viewer_count`
+                ${owesViewerSql
+                  ? `,\n                COUNT(*) FILTER (WHERE ${owesViewerSql})::text AS awaiting_viewer_count`
                   : ''}
          FROM return_cases rc WHERE ${whereClause}`,
         params,
@@ -3352,7 +3472,8 @@ export function registerReturnRoutes({
                 bu.username AS buyer_username, su.username AS seller_username,
                 su.holiday_mode AS seller_holiday_mode,
                 su.holiday_mode_until::text AS seller_holiday_mode_until,
-                ${returnCaseAwaitingPartySql('rc')} AS awaiting
+                ${returnCaseAwaitingPartySql('rc')} AS awaiting,
+                ${returnCaseEvidenceAskOpenSql('rc')} AS evidence_ask_open
          FROM return_cases rc
          LEFT JOIN orders o ON o.id = rc.order_id
          LEFT JOIN listings l ON l.id = o.listing_id
@@ -3399,6 +3520,11 @@ export function registerReturnRoutes({
              *  basis the Seller Hub prices its return queue on. */
             orderTotalGbp: row.order_total_gbp === null ? null : Number(row.order_total_gbp),
             awaiting: row.awaiting === 'seller' || row.awaiting === 'buyer' ? row.awaiting : null,
+            /** Stated by the same expression this list ranks and counts on, so a row the header
+             *  counted as waiting on the reader and the line that row renders answer one
+             *  question. The seller's side keeps saying only that the decision is theirs: they
+             *  asked, so they know - it is the other party who learns something from this. */
+            evidenceRequested: row.evidence_ask_open === true,
             buyerUsername: row.buyer_username ?? null,
             sellerUsername: row.seller_username ?? null,
           },

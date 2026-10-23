@@ -62,6 +62,9 @@ export interface OrderViewModel {
   returnCaseAwaiting?: ReturnCaseAwaiting;
   returnCaseStatus?: string | null;
   returnCaseRespondBy?: string | null;
+  /** A request for more evidence standing on this order's return case, unanswered. Stated by the
+   *  same predicate the server counts this row's needs-action classification with. */
+  returnCaseEvidenceRequested?: boolean;
 }
 
 
@@ -83,14 +86,23 @@ function OrderLedgerRowImpl({ order, formattedTotal, onPress }: OrderLedgerRowPr
   // Capability-resolved at the parent — the row never reinterprets status.
   const nextAction = order.nextActionLabel ?? null;
   const returnCaseAwaiting = order.returnCaseAwaiting ?? null;
-  const isNeedsAction = needsAction(order.status, order.role, returnCaseAwaiting);
+  const isNeedsAction = needsAction(
+    order.status,
+    order.role,
+    returnCaseAwaiting,
+    order.returnCaseEvidenceRequested === true,
+  );
   // A return case waiting on the viewer replaces the generic "Resolution in
-  // progress" line with what they have to do and by when.
+  // progress" line with what they have to do and by when. A case that has asked
+  // the viewer for evidence does the same for a viewer it is not waiting on for
+  // its decision - the two facts are not the same fact, and the row states the
+  // one that concerns the person reading it.
   const returnLine = returnCaseActionLine({
     role: order.role,
     awaiting: returnCaseAwaiting,
     status: order.returnCaseStatus ?? null,
     respondBy: order.returnCaseRespondBy ?? null,
+    evidenceRequested: order.returnCaseEvidenceRequested === true,
     formatDate: formatShortDate,
   });
 

@@ -23,6 +23,7 @@ import {
   RETURN_WINDOW_DAYS,
   SELLER_RESPONSE_WINDOW_HOURS,
   BUYER_WITHDRAWABLE_STATUSES,
+  RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES,
   computeStepInEligibility,
   computeStepInEligibleAt,
   confirmReturnCaseRefund,
@@ -30,6 +31,8 @@ import {
   decideReverseShipment,
   evaluateReturnRequestEligibility,
   returnCaseAwaitingPartySql,
+  returnCaseEvidenceAskOpenSql,
+  returnCaseOwesBuyerWorkSql,
   summariseOrderReturnCase,
   STEP_IN_WAITING_STATUSES,
   isRefundAmountWithinPaidTotal,
@@ -400,7 +403,18 @@ test('orders list: a case waiting on the seller carries their response deadline;
     status: 'requested',
     awaiting: 'seller',
     respondBy: new Date(Date.parse(updatedAt) + SELLER_RESPONSE_WINDOW_HOURS * 3_600_000).toISOString(),
+    // A read that did not compute a request for evidence says none is outstanding. Silence on
+    // this field is never read as "perhaps".
+    evidenceRequested: false,
   });
+
+  // A case whose seller asked for evidence is still the seller's to decide: `awaiting` and the
+  // response window are what they were, because asking is not an answer. The request is stated
+  // beside them, as the separate obligation it is.
+  const askedSide = summariseOrderReturnCase({
+    id: 'rc_1', status: 'requested', awaiting: 'seller', updatedAt, evidenceRequested: true,
+  });
+  assert.deepEqual(askedSide, { ...sellerSide, evidenceRequested: true });
 
   const buyerSide = summariseOrderReturnCase({ id: 'rc_2', status: 'remedy_proposed', awaiting: 'buyer', updatedAt });
   assert.equal(buyerSide?.awaiting, 'buyer');
@@ -426,6 +440,44 @@ test('orders list: the awaiting-party SQL names every seller-waiting state and t
     assert.ok(!sql.includes(`'${status}'`), `${status} must not put an order in needs action`);
   }
   assert.ok(sql.startsWith('CASE') && sql.trim().endsWith('END'));
+});
+
+test('orders list: an unanswered request for evidence is the buyer’s work without stopping being the seller’s', () => {
+  const ask = returnCaseEvidenceAskOpenSql('rc');
+
+  // Only the states in which a case's facts are still open to change can carry an outstanding
+  // request, and they are named from the same set both evidence routes refuse outside of.
+  for (const status of RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES) {
+    assert.ok(ask.includes(`'${status}'`), `${status} must be able to hold an outstanding request`);
+  }
+  for (const status of [
+    'approved', 'reverse_shipped', 'received', 'inspected', 'remedy_proposed', 'remedy_accepted',
+    'refund_confirmed', 'appealed', 'closed', 'rejected',
+  ]) {
+    assert.ok(!ask.includes(`'${status}'`), `${status} is outside the window a request can stand in`);
+  }
+
+  // The reading is of the most recent act on the case, ordered the way the case's own account is
+  // read - tie-broken the same way, so "what was last done to this case" has one answer. An
+  // attachment given afterwards answers the request and the ask stops being outstanding; nothing
+  // has to clear it, and an ask that was never answered keeps saying so.
+  assert.match(ask, /FROM return_case_events asked\s+WHERE asked\.return_case_id = rc\.id/);
+  assert.match(ask, /ORDER BY asked\.created_at DESC, asked\.id DESC\s+LIMIT 1/);
+  assert.match(ask, /asked\.metadata ->> 'evidenceRequested' = 'true'/);
+  // A case with no recorded acts has nothing outstanding. Stated as false, not as unknown - a
+  // NULL here would sort and count as neither, which is how a row ends up in no list at all.
+  assert.match(ask, /COALESCE\(\(\s*SELECT[\s\S]*?\),\s*false\)/);
+
+  // The buyer's side of "whose work is this" composes the two: their own decision, unchanged and
+  // taken from the same expression as the seller's side, plus a request standing against them.
+  const owes = returnCaseOwesBuyerWorkSql('rc');
+  assert.ok(owes.includes(returnCaseAwaitingPartySql('rc')), 'the buyer decision must stay in the predicate');
+  assert.ok(owes.includes(ask), 'an outstanding request must count as the buyer’s work');
+  assert.match(owes, /= 'buyer'\s+OR\s*\(/);
+  // Only for the buyer. A seller who asked for evidence has not answered the request they were
+  // asked for, and the window in which the buyer can escalate that decision is still running on
+  // them - so the seller's side of this question stays the awaiting-party rule alone.
+  assert.doesNotMatch(owes, /= 'seller'/);
 });
 
 test('return notices: an offer states what is offered, in money when it is money', () => {

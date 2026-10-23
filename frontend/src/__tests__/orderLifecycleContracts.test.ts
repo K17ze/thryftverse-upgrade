@@ -41,6 +41,7 @@ import {
   describeReturnCaseReason,
   describeReturnCaseStatement,
   returnCaseEvidenceLabel,
+  returnCaseEvidenceAskOutstanding,
   returnCaseEvidenceRemoveLabel,
   returnCaseShipmentCorrection,
   withoutReturnCaseEvidenceAttachment,
@@ -311,6 +312,44 @@ describe('a return case waiting on the viewer is needs-action work', () => {
   it('a case waiting on the other party, or on nobody, gives the viewer no action line', () => {
     expect(returnCaseActionLine({ role: 'buyer', awaiting: 'seller', status: 'requested', respondBy: null, now, formatDate: fmt })).toBeNull();
     expect(returnCaseActionLine({ role: 'seller', awaiting: null, status: 'appealed', respondBy: null, now, formatDate: fmt })).toBeNull();
+  });
+
+  it('a case a seller has asked about is the buyer’s work while its decision is still the seller’s', () => {
+    // Two clocks on one case. `awaiting` names who owes the decision and does not move when the
+    // seller asks for a photo; the ask names a separate obligation on the other side. The
+    // needs-action count and the row line both have to carry that, or the counter the buyer is
+    // shown counts a case the buyer cannot see the reason for.
+    expect(needsAction('delivered', 'buyer', 'seller', true)).toBe(true);
+    expect(needsAction('delivered', 'buyer', 'seller', false)).toBe(false);
+    // The seller who asked is still the party with a decision to make and a window running on it:
+    // asking did not hand them anything new to do.
+    expect(needsAction('delivered', 'seller', 'seller', true)).toBe(true);
+    expect(needsAction('delivered', 'seller', 'buyer', true)).toBe(false);
+    // A row that carries nothing says nothing: absent is not "perhaps asked".
+    expect(needsAction('requested', 'buyer', null)).toBe(false);
+    expect(needsAction('requested', 'buyer', null, undefined)).toBe(false);
+
+    // The buyer sees the one thing they owe this case, in the same place a case waiting on them
+    // for a decision would say something else.
+    expect(returnCaseActionLine({
+      role: 'buyer', awaiting: 'seller', status: 'evidence_review',
+      respondBy: '2026-10-04T10:00:00.000Z', now, formatDate: fmt, evidenceRequested: true,
+    })).toEqual({ text: 'Add the evidence the seller asked for', overdue: false });
+
+    // And the seller keeps their deadline line, unchanged, on the same case: a request for
+    // evidence is not an answer to the request the buyer made.
+    expect(returnCaseActionLine({
+      role: 'seller', awaiting: 'seller', status: 'evidence_review',
+      respondBy: '2026-10-04T10:00:00.000Z', now, formatDate: fmt, evidenceRequested: true,
+    })).toEqual({ text: 'Respond to return by 2026-10-04', overdue: false });
+
+    // Outside the window in which evidence can still change a case, the ask offers nothing,
+    // whatever the row carried: a row may only promise a step the case can still take.
+    for (const status of ['approved', 'reverse_shipped', 'received', 'inspected', 'remedy_proposed', 'closed'] as const) {
+      expect(returnCaseActionLine({
+        role: 'buyer', awaiting: null, status, respondBy: null, now, formatDate: fmt, evidenceRequested: true,
+      })).toBeNull();
+    }
   });
 });
 
@@ -1692,7 +1731,7 @@ describe('the substance a return case is decided on', () => {
     expect(answered).toBeNull();
 
     // A case that has moved on is not waiting for anything, however recently somebody asked.
-    for (const status of ['approved', 'rejected', 'reverse_shipped', 'received', 'closed']) {
+    for (const status of ['approved', 'rejected', 'reverse_shipped', 'received', 'closed'] as const) {
       expect(
         describeReturnCaseEvidenceAsk({ status }, [ask], 'buyer'),
         status,
@@ -1714,5 +1753,59 @@ describe('the substance a return case is decided on', () => {
     );
     expect(bare?.note).toBeNull();
     expect(bare?.line).toBe('The seller has asked for more evidence on this return.');
+  });
+
+  it('answers the same question for a surface that was given the row’s answer instead of the events', () => {
+    // A case read carries the events, and the case's account reads them. A list of cases does not
+    // read an event log per row: its read states this answer on the row itself (backend
+    // routes/returns.ts, returnCaseEvidenceAskOpenSql, surfaced as listContext.evidenceRequested
+    // and returnCase.evidenceRequested). Both surfaces ask this one function, because a header
+    // line counting a case as the reader's work above a row that describes it differently is the
+    // defect the shared server predicate exists to prevent - and it would come straight back if
+    // the row and the account each worked the question out separately.
+    expect(returnCaseEvidenceAskOutstanding({ status: 'evidence_review' }, { stated: true })).toBe(true);
+    expect(returnCaseEvidenceAskOutstanding({ status: 'requested' }, { stated: true })).toBe(true);
+
+    // Nothing stated is nothing outstanding. An absent field, a false one, and a value that is not
+    // the stated boolean all say the same thing: this case has not been asked for anything.
+    for (const record of [{}, { stated: undefined }, { stated: null }, { stated: 'true' }, { stated: 1 }]) {
+      expect(returnCaseEvidenceAskOutstanding({ status: 'evidence_review' }, record)).toBe(false);
+    }
+
+    // Outside the window in which evidence can still change what a case was decided from, nothing
+    // is outstanding whatever a row carried: there is nothing left for a request to ask for, and
+    // this is the same bound both evidence routes enforce.
+    for (const status of [
+      'approved', 'reverse_shipped', 'received', 'inspected', 'remedy_proposed', 'remedy_accepted',
+      'refund_confirmed', 'appealed', 'rejected', 'closed',
+    ] as const) {
+      expect(returnCaseEvidenceAskOutstanding({ status }, { stated: true })).toBe(false);
+    }
+
+    // Where a surface holds the record, the record is the finer fact and decides it: the request
+    // stands on a case only while it is the most recent act on that case.
+    const ask = accountEvent({
+      fromStatus: 'requested',
+      toStatus: 'evidence_review',
+      actorRole: 'seller',
+      reason: 'A photograph of the sole, please.',
+      metadata: { evidenceRequested: true },
+    });
+    const uploaded = accountEvent({
+      fromStatus: 'evidence_review',
+      toStatus: 'evidence_review',
+      actorRole: 'buyer',
+      reason: 'Additional evidence uploaded',
+    });
+
+    expect(returnCaseEvidenceAskOutstanding({ status: 'evidence_review' }, { events: [ask] })).toBe(true);
+    expect(returnCaseEvidenceAskOutstanding({ status: 'evidence_review' }, { events: [ask, uploaded] })).toBe(false);
+
+    // A row-level summary that outstayed the record follows the record, not the other way round.
+    expect(returnCaseEvidenceAskOutstanding({ status: 'evidence_review' }, { events: [ask, uploaded], stated: true })).toBe(false);
+
+    // An empty event list carries no claim of its own, in either direction.
+    expect(returnCaseEvidenceAskOutstanding({ status: 'evidence_review' }, { events: [] })).toBe(false);
+    expect(returnCaseEvidenceAskOutstanding({ status: 'evidence_review' }, { events: [], stated: true })).toBe(true);
   });
 });

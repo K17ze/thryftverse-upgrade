@@ -99,7 +99,11 @@ export function ReturnCaseCard({
     stepInText: { color: colors.brand } }), [colors]);
 
   const stepIn = getStepInState(returnCase);
-  const statusLabel = getReturnCaseStatusLabel(returnCase);
+  // The card holds the case's own events, so the position it states comes from the record: a
+  // request for more evidence that nothing has answered changes what this case is waiting on, and
+  // the header of the surface the buyer was told to open has to say the same thing the account
+  // below it says. A case read that carried no events states the plain status label.
+  const statusLabel = getReturnCaseStatusLabel(returnCase, { events });
 
   // The seller's declared absence, stated beside the request it affects. The
   // fact and its wording come from resolveSellerAbsenceNotice, which reads only

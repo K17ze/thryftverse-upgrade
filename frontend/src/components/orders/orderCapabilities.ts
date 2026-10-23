@@ -6,7 +6,7 @@ export type OrderClassification =
   | 'unknown';
 
 import type { ThemeColors } from '../../theme/ThemeContext';
-import { sellerReturnAction } from '../../utils/returnCase';
+import { RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES, sellerReturnAction } from '../../utils/returnCase';
 import type { ReturnCaseStatus } from '../../services/returnsApi';
 
 export type OrderRole = 'buyer' | 'seller';
@@ -83,11 +83,17 @@ export function needsAction(
   status: string,
   role: OrderRole,
   returnCaseAwaiting: ReturnCaseAwaiting = null,
+  returnCaseEvidenceRequested: boolean = false,
 ): boolean {
   // A return case waiting on the viewer is their work whatever the order's
   // own status - mirrors the backend needs_action predicate, so a page-scoped
   // fallback count agrees with the server count.
   if (returnCaseAwaiting === role) return true;
+  // And so is a case that has asked the viewer for evidence it has not been
+  // given, even though the decision on it still belongs to the other side.
+  // Mirrors returnCaseOwesBuyerWorkSql, which composes exactly this for the
+  // buyer and leaves the seller's side as the awaiting-party rule alone.
+  if (role === 'buyer' && returnCaseEvidenceRequested === true) return true;
   return role === 'buyer'
     ? needsBuyerAction(status)
     : needsSellerAction(status);
@@ -108,15 +114,33 @@ export function needsAction(
  * nothing the seller can be told to do about it. A row that says "Return waiting
  * on you" in a state where the reader has no move is a row blaming them for
  * someone else's step, and the row already states the case's actual state.
+ *
+ * A request for more evidence is the one thing a row states for a viewer the case is *not*
+ * waiting on for its decision. `awaiting` says the seller still owes the answer; the request says
+ * the buyer owes an attachment first, and those are two facts about one case rather than one fact
+ * twice - which is why this is checked on its own terms before the awaiting gate, not folded into
+ * it. The seller keeps the deadline line unchanged, because asking for evidence is not an answer
+ * to the request they were asked for and their window is still running. The buyer's line is gated
+ * by the same bound the server's predicate uses (RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES): a row
+ * may only offer the reader a step the case can still take.
  */
 export function returnCaseActionLine(input: {
   role: OrderRole;
   awaiting: ReturnCaseAwaiting;
   status: string | null;
   respondBy: string | null;
+  evidenceRequested?: boolean;
   now?: number;
   formatDate: (iso: string) => string;
 }): { text: string; overdue: boolean } | null {
+  if (
+    input.role === 'buyer'
+    && input.evidenceRequested === true
+    && typeof input.status === 'string'
+    && RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES.has(input.status as ReturnCaseStatus)
+  ) {
+    return { text: 'Add the evidence the seller asked for', overdue: false };
+  }
   if (!input.awaiting || input.awaiting !== input.role) return null;
   if (input.role === 'buyer') {
     return { text: 'Return offer — accept or decline', overdue: false };

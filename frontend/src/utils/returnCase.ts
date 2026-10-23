@@ -171,10 +171,24 @@ const REFUND_REMEDIES: ReadonlySet<ReturnCase['proposedRemedy']> = new Set([
  * were refused or released. `withdrawnAt` is only ever set by the buyer's own
  * withdraw route, so where a read carries it the label says who ended it. The
  * wording stays neutral about the viewer because both parties read this label.
+ *
+ * A case with a request for more evidence standing on it is named by what is outstanding for it,
+ * not by the status code it is parked on. 'Return under review' and 'Return requested — waiting
+ * for the seller' both describe a case whose facts are still being gathered as if they were not:
+ * the seller who asked is told a decision is coming that they have deliberately paused, and the
+ * buyer who was asked sees a case that reads as somebody else's turn. Naming the evidence
+ * outstanding says the true thing about the case — that its facts are incomplete and the missing
+ * part belongs to the buyer — and it is the same fact the row's own action line and the case's
+ * account are built from. A host that was not given the record for it gets the status label
+ * unchanged: no claim, no render.
  */
 export function getReturnCaseStatusLabel(
   returnCase: Pick<ReturnCase, 'status' | 'proposedRemedy'> & Pick<ReturnCase, 'withdrawnAt'>,
+  evidenceRecord: ReturnCaseEvidenceRecord = {},
 ): string {
+  if (returnCaseEvidenceAskOutstanding(returnCase, evidenceRecord)) {
+    return 'Return waiting on the buyer’s evidence';
+  }
   if (
     returnCase.status === 'remedy_accepted' &&
     returnCase.proposedRemedy !== null &&
@@ -1334,18 +1348,55 @@ export interface ReturnCaseEvidenceAsk {
   readonly line: string;
 }
 
+/** What a surface has been given about a case's record, for the one question "is a request for
+ *  more evidence still standing on this case". A case read carries the events; a list of cases
+ *  does not read each case's events and carries the server's answer to this same question on the
+ *  row instead (backend routes/returns.ts, returnCaseEvidenceAskOpenSql, surfaced as
+ *  listContext.evidenceRequested and returnCase.evidenceRequested). Neither field is a guess about
+ *  intent, and neither is present when the read did not ask. */
+export interface ReturnCaseEvidenceRecord {
+  readonly events?: readonly ReturnCaseEvent[] | null;
+  readonly stated?: unknown;
+}
+
+/**
+ * Whether a request for more evidence is standing on this case unanswered.
+ *
+ * The same rule as the server's, from whichever part of the record this surface was given. The
+ * events win where they exist, because they are the record and they are the only place what was
+ * asked is written; where a surface has only the row-level answer the server computed, that answer
+ * is used as given. Both readings are "the most recent act on the case is the request", not "a
+ * request was once made": an attachment added afterwards answers it, and so does a decision.
+ *
+ * A case outside the window in which evidence can still change it (RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES)
+ * has no outstanding request, whatever its events say, because there is nothing left for one to
+ * ask for - which is the same bound both evidence routes enforce.
+ *
+ * No evidence, no claim: a surface holding neither is told false, and renders nothing.
+ */
+export function returnCaseEvidenceAskOutstanding(
+  caseFacts: Pick<ReturnCase, 'status'>,
+  record: ReturnCaseEvidenceRecord,
+): boolean {
+  if (!RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES.has(caseFacts.status)) return false;
+  const events = record.events;
+  if (Array.isArray(events) && events.length > 0) {
+    const last = events[events.length - 1];
+    return Boolean(last) && (last?.metadata ?? {}).evidenceRequested === true;
+  }
+  return record.stated === true;
+}
+
 export function describeReturnCaseEvidenceAsk(
   caseFacts: Pick<ReturnCase, 'status'>,
   events: readonly ReturnCaseEvent[] | null | undefined,
   viewerRole: 'buyer' | 'seller',
 ): ReturnCaseEvidenceAsk | null {
   if (!Array.isArray(events) || events.length === 0) return null;
-  if (!RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES.has(caseFacts.status)) return null;
+  if (!returnCaseEvidenceAskOutstanding(caseFacts, { events })) return null;
 
   const last = events[events.length - 1];
-  if (!last || (last.metadata ?? {}).evidenceRequested !== true) return null;
-
-  const raw = typeof last.reason === 'string' ? last.reason.trim() : '';
+  const raw = typeof last?.reason === 'string' ? last.reason.trim() : '';
   const note = raw.length > 0 ? raw : null;
   const asked =
     viewerRole === 'seller'
