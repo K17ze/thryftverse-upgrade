@@ -154,15 +154,26 @@ export function useChatHeaderData({
   // ratingAverage / reviewCount pair the seller's own profile page renders. A null
   // ratingAverage means the record states nothing, and describeSellerStanding returns null, so
   // the header states nothing either: no zero, no invented number (§11).
+  //
+  // It is stated here only when the thread has no item card to state it on. A thread bound to a
+  // listing renders ChatListingContextBar, which now carries the standing of that listing's owner
+  // from the server projection - the same claim, in the place a marketplace card is read from
+  // (AGENTS.md §36.3: search card → PDP → checkout; eBay's conversation payload carries the item
+  // card and its trust line, not a reputation field in TitleBar). Two surfaces saying it at once
+  // is the duplicate-claim tell §4 names. The seat is the other half of the reason: a
+  // profile aggregate is a *seller's* record, and in a thread about a listing the peer is very
+  // often the buyer - calling them "4.8 · 34 reviews" there would attribute a seller's record to
+  // the wrong person. On the item card the claim is about the item's owner, whoever that is.
+  const itemCardCarriesStanding = !isGroup && Boolean(conversation?.context?.listing);
   const partnerStanding = useMemo(
     () =>
-      isGroup
+      isGroup || itemCardCarriesStanding
         ? null
         : describeSellerStanding(catalogue, {
             rating: profileQuery.aggregate?.stats?.ratingAverage,
             reviewCount: profileQuery.aggregate?.stats?.reviewCount,
           }),
-    [catalogue, isGroup, profileQuery.aggregate],
+    [catalogue, isGroup, itemCardCarriesStanding, profileQuery.aggregate],
   );
 
   // Presence subtitle is only derived from a real backend signal: "Online"

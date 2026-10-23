@@ -218,6 +218,65 @@ describe('ChatListingContextBar — repeat-buyer counterparty row', () => {
     expect(texts).toContain('£42');
   });
 
+  // The item this thread is about has an owner, and a buyer deciding whether to trade with them
+  // has to be able to see what that record says. The bar stated the item and nothing about the
+  // person, while the header — a surface with no room for the claim and no certainty about which
+  // seat the peer occupies — carried it. eBay's conversation payload is shaped the other way:
+  // `MemberConversation` carries `itemCard` (ev_60cb0403e2ce020480185d43621b3c9994690aaf6e35109820f7e37a86836125)
+  // and `TitleBar` has no reputation field at all
+  // (ev_8358d1922512131f88124d28d8bc5470c6637385bc16264f811d729f8332ea79).
+  it('states the listing owner’s published standing on the item card', () => {
+    const renderer = renderBar({
+      listing: { ...LISTING, sellerId: 'u-seller', sellerRating: 4.8, sellerReviewCount: 34 },
+    });
+    const texts = getAllText(renderer);
+    expect(texts).toContain(
+      enJson.commerce.checkout.sellerRating_other
+        .replace('{{rating}}', '4.8')
+        .replace('{{count}}', '34'),
+    );
+    // The count is the half that makes a score mean anything (§36.3): a line that shows only
+    // the number is the same truncation the shared-listing card used to make.
+    expect(texts.some((value) => /4\.8/.test(value) && !/34/.test(value))).toBe(false);
+  });
+
+  it('names a one-review seller in the singular, as the catalogue does everywhere else', () => {
+    const renderer = renderBar({
+      listing: { ...LISTING, sellerRating: 5, sellerReviewCount: 1 },
+    });
+    expect(getAllText(renderer)).toContain(
+      enJson.commerce.checkout.sellerRating_one
+        .replace('{{rating}}', '5.0')
+        .replace('{{count}}', '1'),
+    );
+  });
+
+  it('carries the spoken form of the standing in the row’s accessible name', () => {
+    const renderer = renderBar({
+      listing: { ...LISTING, sellerRating: 4.8, sellerReviewCount: 34 },
+    });
+    // The row is one labelled button: its children are not read separately, so a standing that
+    // is not in the label is silent for the readers the visible line is not for (§18).
+    const [pressable] = renderer.root.findAll(
+      (node) => node.props?.accessibilityRole === 'button',
+    );
+    expect(String(pressable?.props?.accessibilityLabel)).toContain(
+      enJson.commerce.checkout.sellerRatingA11y_other
+        .replace('{{rating}}', '4.8')
+        .replace('{{count}}', '34'),
+    );
+  });
+
+  it('states no standing for a seller with no published review, and still states the item', () => {
+    const renderer = renderBar({
+      listing: { ...LISTING, sellerId: 'u-seller', sellerRating: null, sellerReviewCount: 0 },
+    });
+    const texts = getAllText(renderer);
+    expect(texts).toContain('Vintage denim jacket');
+    expect(texts).toContain('£42');
+    expect(texts.some((value) => /review|rating|out of 5|0\.0/.test(value))).toBe(false);
+  });
+
   it('renders nothing without a listing context (existing early return)', () => {
     const renderer = renderBar({ counterparty: { priorCompletedOrders: 5 } });
     expect(getAllText(renderer)).toHaveLength(0);
@@ -385,6 +444,60 @@ describe('useChatHeaderData — the header speaks from the record it was given',
     const header = await readHeader();
     expect(header.topBarSignal.kind).toBe('presence');
     expect(header.isPartnerOnline).toBe(true);
+  });
+
+  /** A DM bound to a listing — the shape ChatScreen renders an item context bar for. */
+  function itemThread(sellerFacts: Record<string, unknown> = {}) {
+    return {
+      id: 'conv-1',
+      type: 'dm',
+      participantIds: ['me', 'u-1'],
+      participantProfiles: [{ id: 'u-1', username: 'vintage_leeds' }],
+      messages: [],
+      lastMessage: 'hi',
+      lastMessageTime: Date.now(),
+      context: {
+        listing: {
+          id: 'l-1',
+          title: 'Barbour Bedale Waxed Cotton Jacket',
+          price: 120,
+          currency: 'GBP',
+          status: 'active',
+          sellerId: 'u-1',
+          ...sellerFacts,
+        },
+      },
+    } as unknown as Conversation;
+  }
+
+  // The claim belongs to the item, and this thread has a card for the item that now makes it.
+  // Two surfaces saying the same thing in one viewport is the duplicate §4 names — and a profile
+  // aggregate is a *seller's* record, so in a thread about a listing, where the peer is just as
+  // likely to be the buyer, saying it in the header attributes that record to the wrong person.
+  it('leaves the standing to the thread’s item card when there is one', async () => {
+    peerAggregate(4.6, 34);
+    peerState.presence = null;
+
+    const header = await readHeader({
+      conversation: itemThread({ sellerRating: 4.6, sellerReviewCount: 34 }),
+    });
+
+    expect(header.topBarSignal.kind).toBe('none');
+    expect(header.topBarSignal.text).not.toMatch(/4\.6|review/i);
+    expect(header.topBarSignal.spoken).toBeUndefined();
+    // Identity is unaffected: what moved is the trust claim, not who the header names.
+    expect(header.topBarTitle).toBe('vintage_leeds');
+  });
+
+  it('does not fall back to the peer’s profile when the item card read no standing', async () => {
+    peerAggregate(4.6, 34);
+    peerState.presence = null;
+
+    // The item's seller and the peer are different records. Filling the header from the peer's
+    // profile here would put one person's record beside another person's item.
+    const header = await readHeader({ conversation: itemThread() });
+    expect(header.topBarSignal.kind).toBe('none');
+    expect(header.topBarSignal.text).not.toMatch(/\d/);
   });
 
   it('a profile record that never arrives leaves the header saying nothing rather than guessing', async () => {

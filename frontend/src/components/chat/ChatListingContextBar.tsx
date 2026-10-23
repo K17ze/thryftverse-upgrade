@@ -8,6 +8,7 @@ import { CachedImage } from '../CachedImage';
 import { AnimatedPressable } from '../AnimatedPressable';
 import { AppIcon } from '../common/AppIcon';
 import { useAppTranslation } from '../../i18n/useAppTranslation';
+import { describeSellerStanding } from '../../utils/sellerStanding';
 import type { ConversationContext } from '../../domain';
 
 export interface ChatListingContextBarProps {
@@ -87,6 +88,24 @@ export function ChatListingContextBar({
 
   const handlePress = context.order && onPressOrder ? onPressOrder : onPress;
 
+  // The item this thread is about carries a person. This bar has always stated the item's price
+  // and lifecycle and said nothing about who the reader is trading with, however many published
+  // reviews that seller has — the half-of-a-trust-signal gap AGENTS.md §36.3 is blunt about
+  // (4.8 from 34 buyers is a claim; 4.8 alone is not). The server reads the standing with the
+  // identical published-review rule the shared-listing card uses
+  // (backend/api/src/lib/listingChatCardFacts.ts), so the two cannot disagree about one seller;
+  // the wording is the catalogue's, through the shared reader. eBay's chat surface composes the
+  // same way: the conversation payload carries the item card as part of the conversation
+  // (MemberConversation.itemCard, ev_60cb0403e2ce020480185d43621b3c9994690aaf6e35109820f7e37a86836125)
+  // and the trust line rides on that card (ItemCard, ev_aad2b09010170033689b7826d64314f4bcadb5da4c97c5be75047a4318432127 —
+  // 13 fields, buyerProtection among them), while its header carries identity and a transient
+  // signal only (TitleBar, ev_8358d1922512131f88124d28d8bc5470c6637385bc16264f811d729f8332ea79 —
+  // 12 fields, no reputation field). The claim belongs on the card, which is what this row is.
+  const standing = describeSellerStanding(t, {
+    rating: listing.sellerRating,
+    reviewCount: listing.sellerReviewCount,
+  });
+
   // Repeat-buyer context (Depop parity): the server emits
   // counterparty.priorCompletedOrders only when the viewer sold to this DM
   // counterparty before — render the quiet metadata line strictly from the
@@ -101,7 +120,12 @@ export function ChatListingContextBar({
         scaleValue={0.99}
         hapticFeedback="light"
         accessibilityRole="button"
-        accessibilityLabel={`${listing.title}, ${priceDisplay}${badge ? `, ${badge.label}` : ''}`}
+        // The row's label is what a screen reader hears for the whole row — the children's own
+        // text is not read separately here — so the standing has to be in it or the claim a
+        // sighted reader sees is silent for everyone else (§18).
+        accessibilityLabel={`${listing.title}, ${priceDisplay}${badge ? `, ${badge.label}` : ''}${
+          standing ? `, ${standing.spoken}` : ''
+        }`}
         style={styles.row}
       >
         {listing.imageUrl ? (
@@ -120,6 +144,14 @@ export function ChatListingContextBar({
         <View style={styles.info}>
           <Text style={styles.title} numberOfLines={1}>{listing.title}</Text>
           <Text style={styles.price} numberOfLines={1}>{priceDisplay}</Text>
+          {standing ? (
+            <View style={styles.standingRow}>
+              <AppIcon name="star" variant="filled" size="micro" color={colors.warningText} />
+              <Text style={styles.standingText} numberOfLines={1} maxFontSizeMultiplier={2}>
+                {standing.phrase}
+              </Text>
+            </View>
+          ) : null}
         </View>
         {badge && (
           <View style={[styles.badge, { backgroundColor: `${badgeClr}1A` }]}>
@@ -203,6 +235,19 @@ const createStyles = (colors: any) => StyleSheet.create({
     lineHeight: TypographyV2.bodyStrong.lineHeight,
   },
   price: {
+    fontSize: TypographyV2.meta.size,
+    fontFamily: TypographyV2.meta.fontFamily,
+    color: colors.textSecondary,
+  },
+  // Same grammar the shared-listing card in this screen family uses for a standing
+  // (MarketplaceChatCard.shareRatingRow / shareRatingText): micro star glyph in the warning
+  // tone, the phrase at meta size in the secondary tone. One reading of one fact.
+  standingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.xxs,
+  },
+  standingText: {
     fontSize: TypographyV2.meta.size,
     fontFamily: TypographyV2.meta.fontFamily,
     color: colors.textSecondary,
