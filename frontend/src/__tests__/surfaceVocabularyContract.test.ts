@@ -26,6 +26,16 @@ import { readFileSync } from 'node:fs';
  * control's label and its pending state), and the guard checks that neither caller writes a
  * trust sentence, a role label or a tier name in a literal any more.
  *
+ * The group after it is the same defect inside one screen. A support case offers two decisions
+ * - accept the resolution, or appeal it - and the appeal half of that pair was authored while
+ * the accept half was hand-written at the call site with `defaultValue` strings. On a device in
+ * any other language the user was asked to *accept* a decision in English and to *contest* the
+ * same decision in their own language. The copy authored there also corrects what the strings
+ * said: the accept sheet implied the decision was finished, while
+ * backend/api/src/routes/support.ts:640-673 lets a closed case back to 'queued' through exactly
+ * this appeal, and the notice below the controls told every closed reader to contact support
+ * even when the screen was showing them the control that reopens it.
+ *
  * The interpolation contract in INTERPOLATION is not invented here: each parameter name is
  * the one the component passes (SellerInfoCard passes `date`, ProfileHero passes
  * `rating`/`count`/`label`/`date`, SearchAutocomplete passes `term`, BidSheet passes `time`
@@ -88,6 +98,19 @@ const AUTHORED = [
   'listing.detail.messageSeller',
   'listing.detail.messageSellerPending',
   'coOwn.detail.issuerProfileHint',
+  'support.case.acceptAction',
+  'support.case.acceptA11y',
+  'support.case.acceptTitle',
+  'support.case.acceptBody',
+  'support.case.acceptConfirm',
+  'support.case.acceptHint',
+  'support.case.acceptToast',
+  'support.case.acceptError',
+  'support.case.acceptNotResolved',
+  'support.case.acceptAlreadyClosed',
+  'support.case.appealHint',
+  'support.case.sendHint',
+  'support.case.closedNoticeAppealable',
 ];
 
 const INTERPOLATION: Record<string, string[]> = {
@@ -420,6 +443,86 @@ describe('the seller row and the surfaces that call it', () => {
     expect(text('coOwn.detail.issuerProfileHint')).not.toBe(text('listing.detail.viewShopHint'));
     expect(text('coOwn.detail.issuerProfileHint').toLowerCase()).toContain('issuer');
     expect(text('listing.detail.viewShopHint').toLowerCase()).toContain('shop');
+  });
+});
+
+describe('the two halves of one decision on a support case', () => {
+  const caseScreen = readFileSync(new URL('../screens/SupportCaseDetailScreen.tsx', import.meta.url), 'utf8');
+
+  it('gives the half the user must accept the same shape the half they already had', () => {
+    // A support case presents two decisions and the screen gated both correctly from the record;
+    // only one of them had strings. `defaultValue` is the copy a locale can never replace, so on
+    // a device set to Spanish the user was asked to accept a resolution in English and to appeal
+    // the same resolution in Spanish. The act itself is defined server-side
+    // (backend/api/src/routes/support.ts:869-957); the words belong to the catalogue.
+    for (const verb of ['accept', 'appeal']) {
+      for (const part of ['Action', 'A11y', 'Title', 'Body', 'Confirm', 'Hint', 'Toast', 'Error']) {
+        expect(typeof at(`support.case.${verb}${part}`), `support.case.${verb}${part} is not authored`).toBe('string');
+      }
+    }
+  });
+
+  it('states the consequence in the sheet and confirms the act in the toast', () => {
+    // The visible control names the decision; the sheet's button names what pressing it does;
+    // the toast confirms the act after it happened. One string doing all three is how a
+    // confirmation stops telling the truth about the thing it confirms.
+    expect(text('support.case.acceptAction')).not.toBe(text('support.case.acceptConfirm'));
+    expect(text('support.case.appealAction')).not.toBe(text('support.case.appealConfirm'));
+    expect(text('support.case.acceptConfirm')).not.toBe(text('support.case.acceptToast'));
+    expect(text('support.case.acceptBody').length).toBeGreaterThan(text('support.case.acceptToast').length);
+    expect(text('support.case.appealBody').length).toBeGreaterThan(text('support.case.appealToast').length);
+  });
+
+  it('says what accepting does, and does not take away a right the user still has', () => {
+    const body = text('support.case.acceptBody').toLowerCase();
+    // The endpoint records `resolution_accepted`, moves the case to 'closed' and resolves the
+    // linked conversation (support.ts:922-943). Both belong in the sheet the user confirms from.
+    expect(body).toContain('accept');
+    expect(body).toContain('clos');
+    // The state machine the appeal route itself cites - `closed: ['triaged', 'queued']` in
+    // caseStateMachine.ts, asserted at support.ts:658 - keeps a closed case appealable. A confirm
+    // sheet that implied the decision were irrevocable would be a lie about a right the user has.
+    expect(text('support.case.acceptBody')).not.toMatch(/irreversib|permanent|cannot be undone|final decision|waive/i);
+    expect(text('support.case.appealBody').toLowerCase()).toContain('queue');
+  });
+
+  it('tells a closed reader how their case closes, in the state they are actually in', () => {
+    // The notice renders whenever the message input is gone, i.e. the case is closed. Two kinds
+    // of closed: one where this screen is showing the control that reopens the case, one where it
+    // is not. One string for both sent users to contact support while their own thumb was over
+    // the button that does it.
+    expect(text('support.case.closedNoticeAppealable')).not.toBe(text('support.case.closedNotice'));
+    expect(text('support.case.closedNoticeAppealable').toLowerCase()).toContain('appeal');
+    expect(text('support.case.closedNotice').toLowerCase()).toContain('support');
+    expect(caseScreen).toContain("{canAppeal ? t('case.closedNoticeAppealable') : t('case.closedNotice')}");
+  });
+
+  it('reports a case closed elsewhere as closed, not as an acceptance this press performed', () => {
+    // 409 CASE_CLOSED means the case was already closed by someone else: only local state
+    // changed on this device, so the previous success toast claimed an act the server did not
+    // perform here (§11).
+    const said = text('support.case.acceptAlreadyClosed');
+    expect(said.toLowerCase()).toContain('already closed');
+    expect(said).not.toBe(text('support.case.acceptToast'));
+    expect(caseScreen).toContain("show(t('case.acceptAlreadyClosed'), 'info')");
+    expect(caseScreen).not.toMatch(/CASE_CLOSED[\s\S]{0,200}case\.acceptToast/);
+  });
+
+  it('leaves no call in the decision flow carrying its own English', () => {
+    const handWritten = caseScreen.match(/t\('case\.[A-Za-z_]+',\s*\{\s*defaultValue/g) ?? [];
+    expect(handWritten, `hand-written copy left in SupportCaseDetailScreen: ${handWritten.join(' | ')}`).toEqual([]);
+    // Both controls open a confirmation before anything changes; a screen reader is told that
+    // before it is told what the button does.
+    expect(caseScreen).toContain("accessibilityHint={t('case.acceptHint')}");
+    expect(caseScreen).toContain("accessibilityHint={t('case.appealHint')}");
+    expect(text('support.case.acceptHint')).not.toBe(text('support.case.appealHint'));
+    // The same rule for the one other control on the screen: a named control whose destination a
+    // reader has to infer is half a control. Counted, so a control added later without a hint
+    // fails here instead of being found by a lint rule nobody reads.
+    const named = (caseScreen.match(/accessibilityLabel=\{t\('case\./g) ?? []).length;
+    const hinted = (caseScreen.match(/accessibilityHint=\{t\('case\./g) ?? []).length;
+    expect(named).toBeGreaterThan(0);
+    expect(named).toBe(hinted);
   });
 });
 

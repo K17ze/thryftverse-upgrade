@@ -410,28 +410,29 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
     haptic.medium();
     setConfirmSheet({
       visible: true,
-      title: t('case.acceptTitle', { defaultValue: 'Accept this resolution?' }),
-      message: t('case.acceptBody', { defaultValue: 'Accepting closes the case — the decision stands as recorded.' }),
-      confirmLabel: t('case.acceptConfirm', { defaultValue: 'Accept resolution' }),
+      title: t('case.acceptTitle'),
+      message: t('case.acceptBody'),
+      confirmLabel: t('case.acceptConfirm'),
       onConfirm: async () => {
         if (!caseRecord) return;
         setAccepting(true);
         try {
           await acceptCaseResolution(caseRecord.id);
           setCaseRecord((prev) => (prev ? { ...prev, operationalState: 'closed' } : prev));
-          show(t('case.acceptToast', { defaultValue: 'Resolution accepted — case closed.' }), 'success');
+          show(t('case.acceptToast'), 'success');
         } catch (error) {
           const parsed = parseApiError(error);
           if (parsed.status === 409 && parsed.code === 'CASE_CLOSED') {
-            // Already closed elsewhere — converge to the server's truth.
+            // Already closed elsewhere — converge to the server's truth, and say what the
+            // server says rather than reporting an acceptance this press did not perform.
             setCaseRecord((prev) => (prev ? { ...prev, operationalState: 'closed' } : prev));
-            show(t('case.acceptToast', { defaultValue: 'Resolution accepted — case closed.' }), 'success');
+            show(t('case.acceptAlreadyClosed'), 'info');
           } else if (parsed.status === 409 && parsed.code === 'CASE_NOT_RESOLVED') {
             // The decision changed under us — refetch, don't fake-closed.
             void loadCase();
-            show(t('case.acceptNotResolved', { defaultValue: 'This case is no longer awaiting a decision.' }), 'info');
+            show(t('case.acceptNotResolved'), 'info');
           } else {
-            show(t('case.acceptError', { defaultValue: 'Could not accept the resolution. Try again later.' }), 'error');
+            show(t('case.acceptError'), 'error');
           }
         } finally {
           setAccepting(false);
@@ -633,7 +634,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
         <View style={styles.section}>
           {canAcceptResolution && (
             <AppButton
-              title={t('case.acceptAction', { defaultValue: 'Accept resolution' })}
+              title={t('case.acceptAction')}
               variant="primary"
               size="lg"
               icon={<AppIcon name="checkmark-circle-outline" size="sm" color="background" />}
@@ -641,7 +642,8 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
               loading={accepting}
               disabled={accepting || appealing}
               hapticFeedback="medium"
-              accessibilityLabel={t('case.acceptA11y', { defaultValue: 'Accept the proposed resolution and close the case' })}
+              accessibilityLabel={t('case.acceptA11y')}
+              accessibilityHint={t('case.acceptHint')}
               style={styles.fullWidth}
             />
           )}
@@ -656,6 +658,7 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
               disabled={appealing || accepting}
               hapticFeedback="heavy"
               accessibilityLabel={t('case.appealA11y')}
+              accessibilityHint={t('case.appealHint')}
               style={styles.fullWidth}
             />
           )}
@@ -685,16 +688,24 @@ export default function SupportCaseDetailScreen({ navigation, route }: Props) {
             disabled={!messageText.trim() || sendingMessage}
             hapticFeedback="medium"
             accessibilityLabel={t('case.sendA11y')}
+            accessibilityHint={t('case.sendHint')}
             style={styles.sendBtn}
           />
         </View>
       )}
 
       {/* ── Closed notice — when no message input is available ────────────── */}
+      {/* Two closed states, two truths. The appeal control above is this screen's sanctioned
+          reopen path — backend/api/src/routes/support.ts:640-673 moves a closed case back to
+          'queued' and re-arms the response clock — so a closed case that can still be
+          appealed names the control that is actually on the screen. Where no appeal is
+          available, contacting support is the only way back, and the notice says that. */}
       {!canSendMessage && (
         <View style={styles.closedNotice}>
           <AppIcon name="lock-closed-outline" size="sm" color="textMuted" />
-          <Text style={styles.closedNoticeText}>{t('case.closedNotice')}</Text>
+          <Text style={styles.closedNoticeText}>
+            {canAppeal ? t('case.closedNoticeAppealable') : t('case.closedNotice')}
+          </Text>
         </View>
       )}
 
