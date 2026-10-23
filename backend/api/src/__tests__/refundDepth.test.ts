@@ -709,6 +709,56 @@ test('describeReturnCaseNotice: evidence taken back off a case is not evidence t
   assert.equal(added?.body, 'The buyer added evidence to their return request.');
 });
 
+test('describeReturnCaseNotice: a seller asking for evidence is not a buyer giving it', () => {
+  // Two acts reach this one state, and the actor is what tells them apart: the evidence route
+  // answers 403 to anyone but the buyer, so a transition into evidence review made by the seller
+  // - or by an operator on a case nobody is answering - is the request, not the supply. A notice
+  // that read the destination would thank the buyer for photographs nobody sent, to the party who
+  // was asked to send them.
+  const asked = describeReturnCaseNotice({
+    fromStatus: 'requested',
+    toStatus: 'evidence_review',
+    actorRole: 'seller',
+  });
+  assert.equal(asked?.audience, 'buyer', 'the buyer is the only party who can answer an ask');
+  assert.equal(asked?.eventType, 'resolution_status_changed');
+  assert.equal(asked?.requiresAction, true, 'an outstanding request on a case is an action');
+  assert.match(asked?.title ?? '', /more evidence requested/i);
+  assert.match(asked?.body ?? '', /asked for more evidence/i);
+  assert.doesNotMatch(asked?.body ?? '', /added evidence/i);
+  // The seller's own words stay out of a notification body: they are in the case's account,
+  // quoted as the seller's, where both parties read them and where free text on this record
+  // belongs. The notice points at them instead of pasting them.
+  assert.match(asked?.body ?? '', /open the case/i);
+
+  // The same is true when the case was already at evidence review and the ask changes nothing
+  // about where it stands.
+  const again = describeReturnCaseNotice({
+    fromStatus: 'evidence_review',
+    toStatus: 'evidence_review',
+    actorRole: 'seller',
+  });
+  assert.equal(again?.audience, 'buyer');
+  assert.doesNotMatch(again?.body ?? '', /removed|added/i);
+
+  // An operator asking on a case neither party is moving is still an ask the buyer answers.
+  const byOperator = describeReturnCaseNotice({
+    fromStatus: 'evidence_review',
+    toStatus: 'evidence_review',
+    actorRole: 'operator',
+  });
+  assert.equal(byOperator?.audience, 'buyer');
+
+  // And the buyer's own upload is still described exactly as it always was.
+  const uploaded = describeReturnCaseNotice({
+    fromStatus: 'requested',
+    toStatus: 'evidence_review',
+    actorRole: 'buyer',
+  });
+  assert.equal(uploaded?.audience, 'seller');
+  assert.equal(uploaded?.body, 'The buyer added evidence to their return request.');
+});
+
 test('resolveRefundCardState: unresolved executions announce nothing', () => {
   for (const status of ['pending', 'failed', 'unknown'] as const) {
     assert.equal(

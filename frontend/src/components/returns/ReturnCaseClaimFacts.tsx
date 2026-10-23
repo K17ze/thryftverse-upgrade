@@ -89,6 +89,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import {
   describeReturnCaseEntitlement,
   describeReturnCaseEvidence,
+  describeReturnCaseEvidenceAsk,
   describeReturnCaseEvidenceShortfall,
   describeReturnCaseReason,
   describeReturnCaseStatement,
@@ -96,7 +97,7 @@ import {
 } from '../../utils/returnCase';
 import { haptics } from '../../utils/haptics';
 import type { ProductMediaItem } from '../../platform/product/productDetailViewModel';
-import type { ReturnCase } from '../../services/returnsApi';
+import type { ReturnCase, ReturnCaseEvent } from '../../services/returnsApi';
 
 /** The width at which a photograph of an item is worth looking at, and the width
  *  CachedImage resolves the rendition for. A thumbnail smaller than this is a
@@ -166,6 +167,16 @@ export interface ReturnCaseClaimFactsProps {
    * than no control. withoutReturnCaseEvidenceAttachment takes it from there.
    */
   onRemoveAttachment?: (uri: string) => void;
+  /**
+   * The record of what has been done to this case, which is part of reading a case and not
+   * something a surface asks for afterwards (both case reads answer with it). It is taken here
+   * because the one thing a surface cannot tell from the case's current row is whether a request
+   * the seller made is still open or has already been answered — that is a fact about the order
+   * things happened in, and it belongs to the record, not to an opinion about what a seller is
+   * likely to want. A host that has them passes them; a host that does not renders no line about
+   * a request it cannot verify (§11).
+   */
+  events?: readonly ReturnCaseEvent[];
 }
 
 export function ReturnCaseClaimFacts({
@@ -173,6 +184,7 @@ export function ReturnCaseClaimFacts({
   viewerRole,
   onOpenAttachment,
   onRemoveAttachment,
+  events,
 }: ReturnCaseClaimFactsProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -189,6 +201,13 @@ export function ReturnCaseClaimFacts({
   // server's, so this is arithmetic on two facts the case already carries and not an
   // opinion about what a return should have included.
   const evidenceShortfall = describeReturnCaseEvidenceShortfall(caseFacts);
+  // A request the seller has actually made outranks the general requirement a reason carries:
+  // one is the specific thing this case is waiting on, the other is only what this kind of claim
+  // usually needs. Exactly one line renders, never two - a surface stating the same shortfall
+  // twice is the duplicate-heading defect §4 names - and the general line is back in place the
+  // moment the specific request is answered, which the record decides.
+  const evidenceAsk = describeReturnCaseEvidenceAsk(caseFacts, events, viewerRole);
+  const askLine = evidenceAsk?.line ?? evidenceShortfall?.line ?? null;
 
   // A case with no category it can name, no basis wording, no written account and no
   // attachments says nothing here. An empty section is a claim about the case, and it
@@ -197,7 +216,7 @@ export function ReturnCaseClaimFacts({
     reason === null
     && entitlement === null
     && statement === null
-    && evidenceShortfall === null
+    && askLine === null
     && attachments.length === 0
   ) {
     return null;
@@ -343,14 +362,17 @@ export function ReturnCaseClaimFacts({
         </ScrollView>
       ) : null}
 
-      {evidenceShortfall !== null ? (
-        // The requirement the case's own reason carries, stated against what the record
-        // actually holds. It is arithmetic on two facts the server already states, and it
-        // says nothing about how the case ends - a seller deciding, and the buyer
-        // following along, are both entitled to know the case is short of what its reason
-        // asks for before anyone rules on it. Set in the same register as the category's
-        // own meaning: a fact about the record, not a warning.
-        <Text style={styles.reasonGuidance}>{evidenceShortfall.line}</Text>
+      {askLine !== null ? (
+        // The one line about what this case is short of or waiting on. Either it is the
+        // requirement the case's own reason carries, stated against what the record actually
+        // holds, or it is a request the seller has made that nothing on the record has answered
+        // yet - and in that second case it quotes the seller's own words as theirs, the way this
+        // component quotes the buyer's. Both are arithmetic on facts the server states, and
+        // neither says anything about how the case ends: a seller deciding, and the buyer
+        // following along, are both entitled to know what is outstanding before anyone rules on
+        // it. Set in the same register as the category's own meaning: a fact about the record,
+        // not a warning.
+        <Text style={styles.reasonGuidance}>{askLine}</Text>
       ) : null}
     </View>
   );

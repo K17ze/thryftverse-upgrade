@@ -455,6 +455,41 @@ export async function submitReturnEvidence(
   );
 }
 
+/**
+ * The seller asks for more evidence before deciding.
+ *
+ * The state this lands on is the one the case's own state table already names -
+ * 'evidence_review', a return waiting on evidence - which until now could only be reached by
+ * the buyer uploading, so the state described a request the application could not make
+ * (POST /return-cases/:id/evidence-request in backend src/routes/returns.ts). The note is
+ * required by the route and says what the seller needs; it lands in the transition's `reason`,
+ * which is the column that holds what a person said, and it is what the case's account quotes
+ * back as the seller's. A request at 'evidence_review' leaves the case where it is and records
+ * the ask, exactly as a corrected tracking number or an attachment taken back off does.
+ */
+export async function requestReturnCaseEvidence(
+  returnCaseId: string,
+  note: string,
+): Promise<{
+  ok: true;
+  returnCaseId: string;
+  status: ReturnCaseStatus;
+  evidenceRequested: true;
+  /** Stated with the ask, from the same authority that states it on every case read: this is
+   *  the response the buyer's surface re-reads, and whether the case is still short of what its
+   *  reason asks for is part of what the buyer is being asked to answer. */
+  evidenceExpectation: { minimumCount: number } | null;
+}> {
+  return fetchJson(
+    `/return-cases/${encodeURIComponent(returnCaseId)}/evidence-request`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ note }),
+    },
+  );
+}
+
 /** Seller decision on a pending return request — approved moves the case
  *  to 'approved' (awaiting reverse shipment); rejected to 'rejected'
  *  (buyer may then appeal). */

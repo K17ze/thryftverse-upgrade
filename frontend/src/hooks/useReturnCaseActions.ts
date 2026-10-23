@@ -31,6 +31,7 @@ import {
   recordReturnInspection,
   rejectReturnRemedy,
   respondToReturnCase,
+  requestReturnCaseEvidence,
   submitReturnEvidence,
   withdrawReturnCase,
 } from '../services/returnsApi';
@@ -165,6 +166,16 @@ export function useReturnCaseActions(
               ? 'The attachments on this return have changed. It now holds none.'
               : 'The attachments on this return have changed.')
             : 'Evidence added to this return.';
+          break;
+        }
+        case 'evidence-request': {
+          // The seller's own request, recorded as their stated act. The note they wrote is what
+          // the case's account quotes back as theirs and what the buyer's surface shows them, so
+          // this line only states what the record now holds: it does not repeat the note, and it
+          // claims no more than the notice the transition emits with it, which is the same basis
+          // the withdrawal line above already speaks from.
+          await requestReturnCaseEvidence(returnCaseId, action.note);
+          message = 'The buyer has been asked for more evidence on this return.';
           break;
         }
       }

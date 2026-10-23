@@ -765,6 +765,21 @@ export function describeReturnCaseNotice(input: {
       };
     case 'evidence_review': {
       const change = input.evidenceChange;
+      if (actorRole !== 'buyer') {
+        // Nothing but the buyer's own route reaches this state as the buyer: the evidence route
+        // answers 403 to anyone else. So a transition into evidence review made by the seller or
+        // an operator is the other thing this state names - the seller asking for more evidence
+        // before deciding - and the party who can answer it is the buyer. The note itself is not
+        // repeated here: it is in the case's account, quoted as the seller's, which is where
+        // free text on this record belongs and where both parties read it.
+        return {
+          audience: 'buyer',
+          eventType: 'resolution_status_changed',
+          title: 'More evidence requested',
+          body: 'The seller asked for more evidence on this return. Open the case to see what they need.',
+          requiresAction: true,
+        };
+      }
       if (change && change.removed > 0) {
         // Something came off the case. A seller mid-decision is deciding on what the record
         // holds, so what they need to know is the change, and a notice that said "added" here
@@ -1641,6 +1656,162 @@ export function registerReturnRoutes({
         // surface can learn whether the case is still short of what its reason asks for -
         // without any client working the arithmetic out for itself, which is what this app's
         // own evidence map used to do, wrongly.
+        evidenceExpectation: evidenceExpectationForReason(returnCase.reason),
+      };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  });
+
+  // POST /return-cases/:returnCaseId/evidence-request
+  // The seller asks for more evidence on a case they are being asked to decide.
+  //
+  // The state this lands on is one the state table already names: 'evidence_review' is a return
+  // waiting on evidence. Until now the only thing that could reach it was the buyer uploading,
+  // so the state described a request this application could not make. A case short of what its
+  // reason asks for already says so to both parties - evidenceExpectation on every read,
+  // describeReturnCaseEvidenceShortfall on both surfaces - and a stated shortfall with no verb
+  // beside it is the same defect as a control that only produces a refusal, pointed the other
+  // way: the seller is told the case is thin and is offered Approve or Decline, which are the
+  // two answers that do not need the evidence.
+  //
+  // The reference treats a return as a record both parties can put a stated request on, in the
+  // case itself. eBay's return surface carries a comment as first-class content -
+  // `aftersales.rtn.wiremodel.ReturnCommentModule` fields `commentContent:
+  // com.ebay.mobile.experience.data.type.field.Group`, `commentSubHeadingMap:
+  // java.util.Map<java.lang.String, com.ebay.mobile.experience.data.type.base.TextualDisplay>`
+  // and method `getAdditionalCommentsSubHeadingMap(): java.util.Map<java.lang.String,
+  // java.util.List<SummaryDisplay>>` - a form whose headings name what each comment is for
+  // (verified against the shipped base.apk, ev_31cf4d837968d8789082e5348c597d8f0913e7563c6f92e56f3eaa3790ae8d24),
+  // and `aftersales.rtn.wiremodel.MessageSummaryModule` fields `comments: SummaryDisplay` and
+  // `document: SummaryCardDisplay` put that exchange beside the case's own document instead of
+  // in a separate inbox (ev_86771c4e93dfcad7cdeae2ddf019ac52fcbe9c0eb0994dac2c34b3bcd39a6bb5).
+  // Both read from the same artifact through REA; recorded in
+  // .flagship/w189/rea-return-comment-and-message.txt.
+  //
+  // The note is required. An ask that does not say what is wanted leaves the buyer guessing at
+  // what would answer it, and the buyer is the only party who can. It is stored in the
+  // transition's `reason`, which is where every other stated act on this record keeps the words
+  // a person typed - a decline, an inspection note, an appeal - so the case's own account quotes
+  // it back as the seller's. The 500-character bound is shorter than a decision's on purpose:
+  // this is a request, not a ruling.
+  app.post('/return-cases/:returnCaseId/evidence-request', async (request, reply) => {
+    const authUserId = resolveAuthenticatedUserId(request);
+    if (!authUserId) {
+      reply.code(401);
+      return { ok: false, error: 'Unauthorized' };
+    }
+
+    const paramsSchema = z.object({ returnCaseId: z.string().min(4).max(64) });
+    const bodySchema = z.object({ note: z.string().trim().min(1).max(500) });
+
+    const { returnCaseId } = paramsSchema.parse(request.params);
+    const payload = bodySchema.parse(request.body ?? {});
+
+    const auth = authUserOf(request);
+    const isOperator = operatorRole(auth?.role);
+
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+
+      const result = await client.query<ReturnCaseRow>(
+        `SELECT id, order_id, buyer_id, seller_id, basis, status,
+                  reason, description, evidence_media_urls,
+                  return_window_deadline::text, return_carrier, return_tracking_number,
+                  return_label_url, inspection_notes, inspection_condition,
+                  proposed_remedy, remedy_amount_gbp, requested_amount_gbp,
+                  resolution_notes, resolved_at::text,
+                  appeal_reason, appealed_at::text,
+                  withdrawn_at::text, withdrawal_reason,
+                  operator_id, operator_reason,
+                  created_at::text, updated_at::text
+         FROM return_cases
+         WHERE id = $1
+         LIMIT 1
+         FOR UPDATE`,
+        [returnCaseId],
+      );
+
+      if (!result.rowCount) {
+        await client.query('ROLLBACK');
+        reply.code(404);
+        return { ok: false, error: 'Return case not found' };
+      }
+
+      const returnCase = result.rows[0];
+
+      // The party who is short of evidence is the one who can say what would answer it. The
+      // buyer is not offered a request for their own evidence - they either have it or they do
+      // not - and the buyer's own route for changing that list is the one above.
+      if (returnCase.seller_id !== authUserId && !isOperator) {
+        await client.query('ROLLBACK');
+        reply.code(403);
+        return { ok: false, error: 'Only the seller or an operator can ask for more evidence' };
+      }
+
+      const previousStatus = returnCase.status;
+      if (previousStatus !== 'requested' && previousStatus !== 'evidence_review') {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: `Cannot ask for more evidence from status '${previousStatus}'`,
+        };
+      }
+
+      // A request at 'requested' moves the case onto the state that already describes it - a
+      // return waiting on evidence. A request at 'evidence_review' leaves the case where it is
+      // and records the ask, which is the same kind of same-state record this file already
+      // writes for a corrected tracking number and for evidence taken back off a case: the
+      // state is not the news, the request is.
+      const nextStatus: ReturnCaseStatus =
+        previousStatus === 'requested' ? 'evidence_review' : previousStatus;
+
+      if (nextStatus !== previousStatus && !validateTransition(previousStatus, nextStatus)) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: `Cannot transition from '${previousStatus}' to '${nextStatus}'`,
+        };
+      }
+
+      await client.query(
+        `UPDATE return_cases
+         SET status = $2,
+             updated_at = NOW()
+         WHERE id = $1`,
+        [returnCaseId, nextStatus],
+      );
+
+      await recordTransition(
+        client,
+        returnCaseId,
+        previousStatus,
+        nextStatus,
+        authUserId,
+        isOperator ? 'operator' : 'seller',
+        // The seller's own words, in the column that holds what a person said, so the account
+        // of this case quotes them as theirs the way it quotes a declined return or an
+        // inspection note.
+        payload.note,
+        { evidenceRequested: true },
+      );
+
+      await client.query('COMMIT');
+
+      return {
+        ok: true,
+        returnCaseId,
+        status: nextStatus,
+        evidenceRequested: true,
+        // Stated again with the ask, for the same reason the evidence route states it: this is
+        // the response a surface re-reads right after the act, and the buyer's own shortfall
+        // line is what tells them whether what they already sent would have been enough.
         evidenceExpectation: evidenceExpectationForReason(returnCase.reason),
       };
     } catch (error) {

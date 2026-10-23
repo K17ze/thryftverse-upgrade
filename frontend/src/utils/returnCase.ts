@@ -700,6 +700,17 @@ function accountPhrase(event: ReturnCaseEvent, base: AccountPhrase): AccountPhra
 
   if (to === 'evidence_review') {
     const metadata = event.metadata ?? {};
+    if (metadata.evidenceRequested === true) {
+      // The same destination, reached by the other party, for the opposite reason. A line that
+      // read the state here would tell a buyer that photographs had arrived on the day the seller
+      // asked for them. The note is quotable because the route put the seller's own words in the
+      // record, which is the only thing `quotable` ever means.
+      return {
+        acted: 'asked for more evidence on this return',
+        unnamed: 'more evidence was asked for on this return',
+        quotable: true,
+      };
+    }
     const removed = recordNumber(metadata, 'removedCount');
     if (removed !== null && removed > 0) {
       // The destination says only that the case is at evidence review. What happened to get
@@ -1280,4 +1291,68 @@ export function withoutReturnCaseEvidenceAttachment(
   const at = held.indexOf(uri);
   if (at < 0) return [...held];
   return [...held.slice(0, at), ...held.slice(at + 1)];
+}
+
+/**
+ * A request for more evidence that this record is still waiting on.
+ *
+ * The state a case sits in while its evidence is being gathered - 'evidence_review' - is named
+ * for a request, and until POST /return-cases/:id/evidence-request existed the only thing that
+ * could reach it was the buyer uploading. So the state described a request this application could
+ * not make, while the same record already stated to both parties that the case was short of what
+ * its reason asks for. A shortfall with no verb beside it is the mirror of a control that only
+ * produces a refusal: the seller is told the case is thin and is offered Approve or Decline,
+ * which are the two answers that do not need the evidence.
+ *
+ * The reference keeps that request inside the case rather than in a message thread.
+ * aftersales.rtn.wiremodel.ReturnCommentModule carries a comment as a field group with headings
+ * naming what each comment is for - commentContent, commentSubHeadingMap,
+ * getAdditionalCommentsSubHeadingMap() (ev_31cf4d837968d8789082e5348c597d8f0913e7563c6f92e56f3eaa3790ae8d24) -
+ * and aftersales.rtn.wiremodel.MessageSummaryModule puts the exchange (comments) beside the
+ * case's own document (document: SummaryCardDisplay) on the return surface itself
+ * (ev_86771c4e93dfcad7cdeae2ddf019ac52fcbe9c0eb0994dac2c34b3bcd39a6bb5), both verified against
+ * the shipped base.apk and recorded in .flagship/w189/rea-return-comment-and-message.txt.
+ * Thryftverse has no comment thread on a return case; what it has is an account of every act on
+ * the case, and the ask is one of those acts, so that is where it is read from.
+ *
+ * Outstanding, here, means exactly one thing and it is the record's: the most recent act on this
+ * case - read in the same order the account reads it - is the request, and the case is still in a
+ * state where evidence can change. Anything done after it answers it: an upload, an attachment
+ * taken back, a decision, an escalation, the buyer ending their own return. That is a blunt rule,
+ * and it is the honest one available without a table of requests: a case that has moved on is not
+ * waiting for anything, and a surface is not allowed to keep asking a buyer for something the
+ * record shows somebody has already acted on (§11). A per-request record with its own resolution
+ * is what would replace this, and it needs the same evidence identity the removal control needs.
+ */
+export interface ReturnCaseEvidenceAsk {
+  /** What the seller said they need, quoted as theirs. Null only where the record holds the ask
+   *  without a note, which the route does not accept. */
+  readonly note: string | null;
+  /** One sentence about the outstanding request, worded to the reader in front of it - the same
+   *  attribution describeReturnCaseStatement uses, so the person who asked is named as the person
+   *  who asked. */
+  readonly line: string;
+}
+
+export function describeReturnCaseEvidenceAsk(
+  caseFacts: Pick<ReturnCase, 'status'>,
+  events: readonly ReturnCaseEvent[] | null | undefined,
+  viewerRole: 'buyer' | 'seller',
+): ReturnCaseEvidenceAsk | null {
+  if (!Array.isArray(events) || events.length === 0) return null;
+  if (!RETURN_CASE_EVIDENCE_ACCEPTING_STATUSES.has(caseFacts.status)) return null;
+
+  const last = events[events.length - 1];
+  if (!last || (last.metadata ?? {}).evidenceRequested !== true) return null;
+
+  const raw = typeof last.reason === 'string' ? last.reason.trim() : '';
+  const note = raw.length > 0 ? raw : null;
+  const asked =
+    viewerRole === 'seller'
+      ? 'You asked the buyer for more evidence on this return'
+      : 'The seller has asked for more evidence on this return';
+  return {
+    note,
+    line: note ? `${asked}: “${note}”.` : `${asked}.`,
+  };
 }

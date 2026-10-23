@@ -18,6 +18,7 @@ import { RETURN_WITHDRAWAL_OPTIONS, type ReturnCaseEvidenceMode, type ReturnWith
 import {
   RETURN_CASE_WITHDRAWABLE_STATUSES,
   describeReturnCaseEvidenceRoom,
+  describeReturnCaseEvidenceShortfall,
   returnCaseShipmentCorrection,
 } from '../../utils/returnCase';
 import type { OrderRole } from './orderCapabilities';
@@ -50,7 +51,15 @@ export type ReturnCaseAction =
    *  'append' adds to what the case holds. 'replace' restates the list the case should now
    *  hold, which is the only way an attachment comes back off a return; omitting mode means
    *  append, which is what every caller that existed before it meant. */
-  | { type: 'evidence'; urls: string[]; mode?: ReturnCaseEvidenceMode };
+  | { type: 'evidence'; urls: string[]; mode?: ReturnCaseEvidenceMode }
+  /** Seller asks for more evidence before deciding — POST /return-cases/:id/evidence-request.
+   *  The note is what the seller needs, and the route requires it: an ask that does not say what
+   *  would answer it leaves the buyer guessing at what to send. Legal only while the case is at
+   *  'requested'/'evidence_review'. At 'requested' it moves the case onto the state the case's
+   *  own state table already names — a return waiting on evidence — and at 'evidence_review' it
+   *  records the ask and leaves the case where it is. What the seller writes lands in the
+   *  transition's own words, which is what the case's account quotes back as theirs. */
+  | { type: 'evidence-request'; note: string };
 
 type FormKind =
   | 'decision_approved'
@@ -61,7 +70,8 @@ type FormKind =
   | 'appeal'
   | 'remedy_reject'
   | 'withdraw'
-  | 'evidence';
+  | 'evidence'
+  | 'evidence-ask';
 
 const REMEDY_OPTIONS: { remedy: ReturnRemedy; label: string }[] = [
   { remedy: 'full_refund', label: 'Full refund' },
@@ -337,21 +347,56 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
 
   // ── Seller transitions ──
   if (!isBuyer) {
+    const awaitingDecision = status === 'requested' || status === 'evidence_review';
+    // Whether the record states this case is short of what its reason asks for. The requirement
+    // is the server's and travels on the case read; this only compares it against what the case
+    // holds. Null means the reason asks for nothing, which is not the same claim as nothing
+    // being needed, and it is treated as the difference it is.
+    const evidenceShortfall = describeReturnCaseEvidenceShortfall(returnCase);
+
+    const decisionRows = awaitingDecision ? (
+      <>
+        <ActionRow
+          label="Approve return"
+          icon="checkmark-circle-outline"
+          onPress={() => openForm('decision_approved', 'Return approved')}
+        />
+        <ActionRow
+          label="Decline return"
+          icon="close-circle-outline"
+          danger
+          onPress={() => openForm('decision_rejected')}
+        />
+      </>
+    ) : null;
+
+    // The step that a ruling does not have to wait for. Where the record says the case is short
+    // of what its own reason asks for, the seller is being asked to decide on evidence they do
+    // not have, and Approve and Decline are the only two answers that never needed it - so the
+    // ask goes first and the ruling stays below it. Where the case has what it asks for, Approve
+    // keeps the dominant place and this takes the position every other secondary step in this
+    // block has, the way correcting a tracking number sits beside "Item received" rather than
+    // above it. Both orderings are the record's, not a preference about what sellers usually do.
+    const askRow = awaitingDecision ? (
+      <ActionRow
+        label="Ask for more evidence"
+        icon="chatbubble-ellipses-outline"
+        onPress={() => openForm('evidence-ask')}
+        hint="Opens a note saying what the buyer needs to attach before this return is decided"
+      />
+    ) : null;
+
     return (
       <View style={styles.container}>
-        {(status === 'requested' || status === 'evidence_review') && (
+        {evidenceShortfall !== null ? (
           <>
-            <ActionRow
-              label="Approve return"
-              icon="checkmark-circle-outline"
-              onPress={() => openForm('decision_approved', 'Return approved')}
-            />
-            <ActionRow
-              label="Decline return"
-              icon="close-circle-outline"
-              danger
-              onPress={() => openForm('decision_rejected')}
-            />
+            {askRow}
+            {decisionRows}
+          </>
+        ) : (
+          <>
+            {decisionRows}
+            {askRow}
           </>
         )}
         {status === 'approved' && (
@@ -404,6 +449,29 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
               value={reasonText}
               onChangeText={setReasonText}
               maxLength={1000}
+              multiline
+            />
+          </FormShell>
+        ) : null}
+
+        {activeForm === 'evidence-ask' ? (
+          // The ask is the note, so the note is required: the route refuses an empty one, and an
+          // ask that does not say what would answer it leaves the buyer sending something else.
+          // What the case's reason already asks for is stated on this same surface above the
+          // controls, so it is not restated here - this field is for what this case needs beyond
+          // that. The 500 characters is the bound the route carries, which is deliberately shorter
+          // than a decision's: this is a request, not a ruling.
+          <FormShell
+            submitLabel="Ask the buyer"
+            submitDisabled={!reasonText.trim()}
+            onSubmit={() => submit({ type: 'evidence-request', note: reasonText.trim() })}
+          >
+            <AppInput
+              appearance="outline"
+              placeholder="What you need to see, and why"
+              value={reasonText}
+              onChangeText={setReasonText}
+              maxLength={500}
               multiline
             />
           </FormShell>

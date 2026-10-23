@@ -1957,6 +1957,140 @@ test('the difference between two attachment lists counts a swap as a change, not
   );
 });
 
+// ── POST /return-cases/:id/evidence-request — the other party's verb on the same state ──
+// 'evidence_review' is a return waiting on evidence, and the only thing that could reach it was
+// the buyer uploading, so the state named a request this application could not make. A case that
+// is short of what its own reason asks for already says so on every read; the seller reading it
+// was offered Approve and Decline, which are the two answers that never needed the evidence.
+// These read the statements the route issues, because whether an ask reaches the record of a case
+// is decided there — and the record is the only place the other party can see it.
+
+async function askReturnCaseEvidence(
+  status: string,
+  body: Record<string, unknown>,
+  actorId = 'seller_1',
+  authUser?: { role: string },
+) {
+  const { app, handlers } = createRouteHarness();
+  const built = buildReturnCaseDb({ resolveSeller: false }, new Date(), { status });
+  registerReturnRoutes({
+    app,
+    db: built.db,
+    resolveAuthenticatedUserId: () => actorId,
+    ensureUserExists: async () => {},
+  });
+  const handler = handlers.get('POST /return-cases/:returnCaseId/evidence-request');
+  assert.ok(handler, 'the evidence-request route must be registered');
+  const request: Record<string, unknown> = { params: { returnCaseId: 'rc_1' }, body };
+  if (authUser) request.authUser = authUser;
+  const reply = createReply();
+  // The validation path and the refused path both stop before the case is written to, and the
+  // test that wants to see what a route wrote has to be able to tell them apart rather than
+  // assume which one it is in.
+  let result: any = null;
+  let error: unknown = null;
+  try {
+    result = await handler(request, reply);
+  } catch (caught) {
+    error = caught;
+  }
+  return {
+    result,
+    error,
+    reply,
+    statements: built.statements,
+    accountLines: built.statements.filter((sql) => sql.startsWith('INSERT INTO return_case_events')),
+    outboxEvents: built.statements.filter((sql) => sql.startsWith('INSERT INTO domain_outbox')),
+    evidenceWrites: built.statements.filter(
+      (sql) => sql.startsWith('UPDATE return_cases') && sql.includes('evidence_media_urls'),
+    ),
+  };
+}
+
+test('the seller can ask for the evidence a case is already waiting on', async () => {
+  const { result, accountLines, outboxEvents, evidenceWrites } = await askReturnCaseEvidence(
+    'requested',
+    { note: 'A photograph of the sole, please.' },
+  );
+  assert.equal(result.ok, true);
+  // The state this lands on is one the case's own state table already permits
+  // (VALID_TRANSITIONS: requested -> evidence_review). Nothing new was invented: the request the
+  // state describes can now be made by the party the state is waiting for.
+  assert.equal(result.status, 'evidence_review');
+  assert.equal(result.evidenceRequested, true);
+  assert.equal(accountLines.length, 1, 'an ask the record does not hold is an ask nobody can answer');
+  assert.equal(outboxEvents.length, 1, 'the party who can answer it is the one the notice is for');
+  // An ask asks. It does not touch what the case holds.
+  assert.equal(evidenceWrites.length, 0);
+});
+
+test('the ask is the seller\'s verb: a buyer is not asked to ask for their own evidence', async () => {
+  const { result, reply, accountLines, outboxEvents } = await askReturnCaseEvidence(
+    'evidence_review',
+    { note: 'Any photo of the label?' },
+    'buyer_1',
+  );
+  assert.equal(reply.statusCode, 403);
+  assert.equal(result.error, 'Only the seller or an operator can ask for more evidence');
+  assert.equal(accountLines.length, 0, 'a refusal writes no act into a case that did not happen');
+  assert.equal(outboxEvents.length, 0);
+});
+
+test('a case that has moved on is not waiting for evidence', async () => {
+  for (const status of ['approved', 'reverse_shipped', 'received', 'closed']) {
+    const { result, reply, accountLines } = await askReturnCaseEvidence(
+      status,
+      { note: 'One more photograph of the lining.' },
+    );
+    assert.equal(reply.statusCode, 409, `${status} must not accept an evidence request`);
+    assert.equal(result.error, `Cannot ask for more evidence from status '${status}'`);
+    assert.equal(accountLines.length, 0, `${status} records no ask`);
+  }
+});
+
+test('an ask that does not say what is needed writes nothing at all', async () => {
+  const { result, error, statements, accountLines } = await askReturnCaseEvidence(
+    'requested',
+    { note: '   ' },
+  );
+  assert.equal(result, null);
+  assert.ok(error, 'the note is what the buyer would answer, so the route does not accept an empty one');
+  assert.match(String((error as { issues?: { path: string[] }[] }).issues?.[0]?.path ?? ''), /note/);
+  // Rejected before the case was opened: a request this application would not let a reader make
+  // leaves no trace on the case it was made against.
+  assert.equal(statements.length, 0);
+  assert.equal(accountLines.length, 0);
+});
+
+test('an operator may ask on a case nobody is answering', async () => {
+  const { result, accountLines, outboxEvents } = await askReturnCaseEvidence(
+    'evidence_review',
+    { note: 'Please attach the photograph the seller describes.' },
+    'mod_1',
+    { role: 'moderator' },
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 'evidence_review');
+  assert.equal(accountLines.length, 1);
+  assert.equal(outboxEvents.length, 1);
+});
+
+test('a second ask at evidence_review records the request and leaves the case where it is', async () => {
+  const { result, accountLines, outboxEvents, evidenceWrites } = await askReturnCaseEvidence(
+    'evidence_review',
+    { note: 'The same detail, closer to the stitching.' },
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 'evidence_review');
+  // A same-state record is not new to this file: a corrected tracking number is written exactly
+  // this way, and so is an attachment taken back off. The state is not the news here - the
+  // request is, and the seller restating what they need with more precision is a fact the buyer
+  // acts on.
+  assert.equal(accountLines.length, 1);
+  assert.equal(outboxEvents.length, 1);
+  assert.equal(evidenceWrites.length, 0);
+});
+
 // ── The reason a return is opened: a category the record can be read back through ──
 //
 // return_cases.reason is NOT NULL and used to hold whatever a client put there. The

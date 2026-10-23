@@ -35,6 +35,7 @@ import {
   describeReturnCaseAccount,
   describeReturnCaseEntitlement,
   describeReturnCaseEvidence,
+  describeReturnCaseEvidenceAsk,
   describeReturnCaseEvidenceRoom,
   describeReturnCaseEvidenceShortfall,
   describeReturnCaseReason,
@@ -1053,6 +1054,60 @@ describe('describeReturnCaseAccount', () => {
     expect(added[0].text).toBe('The buyer added evidence to this return');
   });
 
+  it('names a request for more evidence as the seller asking, not as evidence arriving', () => {
+    // The same destination, reached by the other party, for the opposite reason. The evidence
+    // route is the buyer's and answers anyone else 403, so an act on this state made by a seller
+    // is one thing: the ask. A line that read the state told the buyer that photographs had
+    // arrived on the day they were requested.
+    const ask = () => [accountEvent({
+      fromStatus: 'requested',
+      toStatus: 'evidence_review',
+      actorRole: 'seller',
+      reason: 'A photograph of the sole, close to the stitching.',
+      metadata: { evidenceRequested: true },
+    })];
+
+    const forBuyer = describeReturnCaseAccount(ask(), accountReader('buyer'));
+    expect(forBuyer[0].text).toBe('The seller asked for more evidence on this return');
+    // The route stored the seller's own words in the column that holds what a person said, which
+    // is the only thing that makes a line quote anybody: this is the seller's sentence, quoted as
+    // theirs, exactly as a declined return or an inspection note is.
+    expect(forBuyer[0].detail).toBe('“A photograph of the sole, close to the stitching.”');
+
+    // The same record, read by the person who wrote it.
+    const forSeller = describeReturnCaseAccount(ask(), accountReader('seller'));
+    expect(forSeller[0].text).toBe('You asked for more evidence on this return');
+    expect(forSeller[0].detail).toBe('“A photograph of the sole, close to the stitching.”');
+
+    // Thryft asking on a case neither party is moving is stated as Thryft asking.
+    const byOperator = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'evidence_review',
+        toStatus: 'evidence_review',
+        actorRole: 'operator',
+        reason: 'Please attach the photograph the seller describes.',
+        metadata: { evidenceRequested: true },
+      })],
+      accountReader('buyer'),
+    );
+    expect(byOperator[0].text).toBe('Thryft asked for more evidence on this return');
+
+    // The buyer's own upload at this state is still described the way it always has been, with
+    // nothing quoted: the phrase in that row is this application's bookkeeping, not a sentence.
+    const upload = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'requested',
+        toStatus: 'evidence_review',
+        actorRole: 'buyer',
+        reason: 'Additional evidence uploaded',
+        metadata: { addedCount: 1, removedCount: 0, heldCount: 1 },
+      })],
+      accountReader('seller'),
+    );
+    expect(upload[0].text).toBe('The buyer added evidence to this return');
+    expect(upload[0].detail).toBeNull();
+  });
+
   it('says what the record says about a case that went to review', () => {
     // The step-in route records the buyer as the actor and the elapsed window as the
     // reason. The reason column may hold either the buyer’s words or a sentence the
@@ -1580,5 +1635,84 @@ describe('the substance a return case is decided on', () => {
         evidenceMediaUrls: [],
       }), JSON.stringify(expectation)).toBeNull();
     }
+  });
+
+  it('reads a request for more evidence only while the record is still waiting on one', () => {
+    // POST /return-cases/:id/evidence-request records the ask as an act on the case, which is
+    // where both parties read it. What a surface may show is whether that act is still what the
+    // case is waiting on, and that is a fact about the order things happened in - so it is read
+    // from the record the case read already carries, in the same order the account reads it, and
+    // never inferred from what a seller is presumed to want (§11).
+    const ask = accountEvent({
+      fromStatus: 'requested',
+      toStatus: 'evidence_review',
+      actorRole: 'seller',
+      reason: 'A photograph of the sole, please.',
+      metadata: { evidenceRequested: true },
+    });
+
+    const forBuyer = describeReturnCaseEvidenceAsk({ status: 'evidence_review' }, [ask], 'buyer');
+    expect(forBuyer?.note).toBe('A photograph of the sole, please.');
+    expect(forBuyer?.line)
+      .toBe('The seller has asked for more evidence on this return: “A photograph of the sole, please.”.');
+
+    // Attribution is part of the fact. The same outstanding ask reads differently to the person
+    // who made it, which is what keeps a seller from restating a request they can already see.
+    const forSeller = describeReturnCaseEvidenceAsk({ status: 'evidence_review' }, [ask], 'seller');
+    expect(forSeller?.line)
+      .toBe('You asked the buyer for more evidence on this return: “A photograph of the sole, please.”.');
+
+    // An ordinary upload is not a request. Neither is a case with nothing on its record.
+    expect(describeReturnCaseEvidenceAsk(
+      { status: 'evidence_review' },
+      [accountEvent({ actorRole: 'buyer', reason: 'Additional evidence uploaded' })],
+      'seller',
+    )).toBeNull();
+    expect(describeReturnCaseEvidenceAsk({ status: 'requested' }, [], 'buyer')).toBeNull();
+    expect(describeReturnCaseEvidenceAsk({ status: 'requested' }, null, 'buyer')).toBeNull();
+
+    // Answered. The next thing done to the case - the buyer sending what was asked for, an
+    // attachment taken back, a decision, an escalation - is the record saying this request is no
+    // longer what it is waiting on. A surface that kept repeating it would be asking the reader
+    // for something the record shows has already been done.
+    const answered = describeReturnCaseEvidenceAsk(
+      { status: 'evidence_review' },
+      [
+        ask,
+        accountEvent({
+          fromStatus: 'evidence_review',
+          toStatus: 'evidence_review',
+          actorRole: 'buyer',
+          reason: 'Additional evidence uploaded',
+          metadata: { addedCount: 1, removedCount: 0, heldCount: 2 },
+        }),
+      ],
+      'buyer',
+    );
+    expect(answered).toBeNull();
+
+    // A case that has moved on is not waiting for anything, however recently somebody asked.
+    for (const status of ['approved', 'rejected', 'reverse_shipped', 'received', 'closed']) {
+      expect(
+        describeReturnCaseEvidenceAsk({ status }, [ask], 'buyer'),
+        status,
+      ).toBeNull();
+    }
+
+    // The note is what the route requires, so a record holding an ask without one is not a
+    // surface's licence to invent what was wanted: the line says the request and quotes nothing.
+    const bare = describeReturnCaseEvidenceAsk(
+      { status: 'requested' },
+      [accountEvent({
+        fromStatus: 'requested',
+        toStatus: 'evidence_review',
+        actorRole: 'seller',
+        reason: '   ',
+        metadata: { evidenceRequested: true },
+      })],
+      'buyer',
+    );
+    expect(bare?.note).toBeNull();
+    expect(bare?.line).toBe('The seller has asked for more evidence on this return.');
   });
 });

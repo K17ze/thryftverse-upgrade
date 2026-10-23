@@ -160,6 +160,7 @@ export function ReturnCaseActionSheet<T>({
           <ReturnCaseClaimFacts
             caseFacts={returnCase}
             viewerRole={role}
+            events={state.events}
             onOpenAttachment={setAttachmentIndex}
             // The removal goes through the same action machinery as every other move on
             // this case, so the refusal the server gives arrives in the same place as every

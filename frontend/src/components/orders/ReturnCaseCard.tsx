@@ -208,6 +208,7 @@ export function ReturnCaseCard({
         caseFacts={returnCase}
         viewerRole={isBuyer ? 'buyer' : 'seller'}
         onOpenAttachment={onOpenAttachment}
+        events={events}
       />
 
       {/* What this return records about its parcel — the same sentence the
