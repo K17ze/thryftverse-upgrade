@@ -242,11 +242,10 @@ export default function MyReturnsScreen() {
     // A row is a copy of the case as of the moment the list was read, and a case can
     // have moved since — including one this reader acted on from the order page. The
     // case is read by its own id, so the sheet acts on the case the server is
-    // describing rather than on a copy of it.
-    loadCase: async (returnCaseId) => {
-      const read = await getReturnCaseById(returnCaseId);
-      return read?.returnCase ?? null;
-    },
+    // describing rather than on a copy of it. The read is passed on whole: the
+    // account of what has happened on this return is part of reading it, and picking
+    // one field out of a response is how a record goes missing.
+    loadCase: getReturnCaseById,
     caseGoneMessage: 'This return is no longer on your account.',
     onAccepted: () => load('refresh'),
   });

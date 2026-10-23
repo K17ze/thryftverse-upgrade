@@ -163,11 +163,10 @@ export default function SellerHubScreen() {
     // The case is read by its own id, not taken from the row: the queue is a
     // projection built for triage, and the action surface needs the case itself —
     // the basis, the evidence on it, the remedy already offered, the history. It is
-    // also the read that says whether this case is still here.
-    loadCase: async (returnCaseId) => {
-      const read = await getReturnCaseById(returnCaseId);
-      return read?.returnCase ?? null;
-    },
+    // also the read that says whether this case is still here. The read goes to the
+    // sheet unchanged, because the history named above is in it and was, until now,
+    // being thrown away by this line.
+    loadCase: getReturnCaseById,
     caseGoneMessage: 'This return is no longer on your account.',
     // An accepted transition changes the queue this screen is showing: the task
     // count, the order the windows close in, whether this row is still open.

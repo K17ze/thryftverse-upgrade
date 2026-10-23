@@ -30,11 +30,12 @@ import {
   sellerReturnAction,
   resolveReturnCaseClaim,
   describeReturnCaseShipment,
+  describeReturnCaseAccount,
   returnCaseShipmentCorrection,
   RETURN_CASE_CLAIM_WORDS,
   type ReturnCaseClaimBasis,
 } from '../utils/returnCase';
-import type { ReturnCaseStatus } from '../services/returnsApi';
+import type { ReturnCaseEvent, ReturnCaseStatus } from '../services/returnsApi';
 
 // The notice-reading guards below import the returns signal hook. Its subscription
 // machinery is not what is under test here, so the realtime seam is stubbed the way
@@ -121,6 +122,35 @@ describe('delivered orders grant confirm_delivery', () => {
     const cap = resolveCapabilities({ ...base, status: 'delivered', role: 'seller' });
     expect(cap.canConfirmDelivery).toBe(false);
     expect(cap.secondaryActions).not.toContain('confirm_delivery');
+  });
+});
+
+// ── Item-verification dispatch hold ──────────────────────────────────────────
+
+describe('a verification hold withdraws dispatch before the seller taps', () => {
+  it('blocks dispatch on a paid order the server says is held', () => {
+    const cap = resolveCapabilities({
+      ...base,
+      status: 'paid',
+      role: 'seller',
+      verificationBlocksDispatch: true,
+    });
+    expect(cap.canDispatch).toBe(false);
+  });
+
+  it('does not infer a hold from absence — older payloads keep dispatch', () => {
+    const cap = resolveCapabilities({ ...base, status: 'paid', role: 'seller' });
+    expect(cap.canDispatch).toBe(true);
+  });
+
+  it('a released check (flag false) leaves dispatch available', () => {
+    const cap = resolveCapabilities({
+      ...base,
+      status: 'paid',
+      role: 'seller',
+      verificationBlocksDispatch: false,
+    });
+    expect(cap.canDispatch).toBe(true);
   });
 });
 
@@ -692,5 +722,339 @@ describe('a return’s parcel is stated the same way on both sides of it', () =>
         returnTrackingNumber: null,
       }),
     ).toBeNull();
+  });
+});
+
+// ── The account a case keeps of itself ─────────────────────────────────────────
+//
+// Every transition a return goes through is recorded with who made it and what the
+// record carried, and both case reads serve it beside the case. It reaches a reader
+// through one resolver now, so these are the boundaries that resolver is held to: who
+// a line may name, what it may state, and when the honest answer is no line at all.
+
+const ACCOUNT_AT = '2026-01-05T09:00:00.000Z';
+
+function accountEvent(over: Partial<ReturnCaseEvent>): ReturnCaseEvent {
+  return {
+    id: over.id ?? 'event-1',
+    returnCaseId: 'case-1',
+    fromStatus: 'requested',
+    toStatus: 'approved',
+    actorId: 'user-1',
+    actorRole: 'seller',
+    reason: null,
+    metadata: {},
+    createdAt: ACCOUNT_AT,
+    ...over,
+  };
+}
+
+const accountPence = (amountGbp: number) => `£${amountGbp.toFixed(2)}`;
+
+const accountReader = (viewerRole: 'buyer' | 'seller') => ({
+  viewerRole,
+  formatAmount: accountPence,
+});
+
+describe('describeReturnCaseAccount', () => {
+  it('attributes one record to whichever side is reading, and never to both', () => {
+    const record = [
+      accountEvent({
+        id: 'asked',
+        fromStatus: null,
+        toStatus: 'requested',
+        actorRole: 'buyer',
+        metadata: { reason: 'damaged', requestedAmountGbp: 42.5 },
+      }),
+      accountEvent({
+        id: 'declined',
+        fromStatus: 'requested',
+        toStatus: 'rejected',
+        actorRole: 'seller',
+        reason: 'The item matches the listing',
+      }),
+    ];
+
+    const forBuyer = describeReturnCaseAccount(record, accountReader('buyer'));
+    const forSeller = describeReturnCaseAccount(record, accountReader('seller'));
+
+    // Newest first: the fact a reader standing in a dispute is asking about.
+    expect(forBuyer.map((line) => line.text)).toEqual([
+      'The seller declined this return',
+      'You asked for £42.50 back on this order',
+    ]);
+    expect(forSeller.map((line) => line.text)).toEqual([
+      'You declined this return',
+      'The buyer asked for £42.50 back on this order',
+    ]);
+
+    // The reason the seller gave is the sentence the buyer was refused with, and it
+    // is the seller's own — quoted, attributed, and not rewritten into an excuse.
+    expect(forBuyer[0].detail).toBe('“The item matches the listing”');
+    // The seller is not shown their own words back as a quotation.
+    expect(forSeller[0].detail).toBe('“The item matches the listing”');
+
+    // Same record, same times: only the person changes.
+    expect(forBuyer.map((line) => line.at)).toEqual(forSeller.map((line) => line.at));
+    expect(forBuyer[0].id).toBe('declined');
+  });
+
+  it('names the platform as the platform, and names no one it cannot name', () => {
+    const operator = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'appealed',
+        toStatus: 'closed',
+        actorRole: 'operator',
+        reason: 'The item was as described. No remedy is due.',
+      })],
+      accountReader('buyer'),
+    );
+    expect(operator[0].text).toBe('Thryft closed this return');
+    expect(operator[0].detail).toBe('“The item was as described. No remedy is due.”');
+
+    // A role this client has no words for cannot be turned into a person. The fact
+    // is still a fact, so it is stated without one.
+    const unknown = describeReturnCaseAccount(
+      [accountEvent({ actorRole: 'moderator' })],
+      accountReader('buyer'),
+    );
+    expect(unknown[0].text).toBe('this return was approved');
+  });
+
+  it('states a figure only where the record carries one', () => {
+    const offered = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'inspected',
+        toStatus: 'remedy_proposed',
+        metadata: { remedy: 'partial_refund', amountGbp: 18 },
+      })],
+      accountReader('buyer'),
+    );
+    expect(offered[0].text).toBe('The seller offered a partial refund of £18.00');
+
+    // A remedy that is not money is not given a figure it does not have.
+    const replaced = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'inspected',
+        toStatus: 'remedy_proposed',
+        metadata: { remedy: 'replacement' },
+      })],
+      accountReader('buyer'),
+    );
+    expect(replaced[0].text).toBe('The seller offered a replacement');
+
+    const asked = describeReturnCaseAccount(
+      [accountEvent({
+        id: 'asked',
+        fromStatus: null,
+        toStatus: 'requested',
+        actorRole: 'buyer',
+        metadata: {},
+      })],
+      accountReader('seller'),
+    );
+    expect(asked[0].text).toBe('The buyer asked for this return');
+    expect(asked[0].text).not.toContain('£');
+  });
+
+  it('quotes a person, not the phrases this application writes for its own audit', () => {
+    const refusedRemedy = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'remedy_proposed',
+        toStatus: 'appealed',
+        actorRole: 'buyer',
+        reason: 'A partial refund does not cover the damage',
+      })],
+      accountReader('seller'),
+    );
+    expect(refusedRemedy[0].text)
+      .toBe('The buyer declined the offered remedy and asked Thryft to review the return');
+    expect(refusedRemedy[0].detail).toBe('“A partial refund does not cover the damage”');
+
+    // The inspection route stores a fixed phrase in the same column a decision route
+    // stores a person’s words in. Reading it back as a quotation would be this
+    // application quoting itself.
+    const inspected = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'received',
+        toStatus: 'inspected',
+        reason: 'Item inspected',
+        metadata: {},
+      })],
+      accountReader('buyer'),
+    );
+    expect(inspected[0].text).toBe('The seller inspected the item');
+    expect(inspected[0].detail).toBeNull();
+
+    // What the seller typed about the item is the buyer’s reason for whatever is
+    // offered next, so it is shown as theirs.
+    const recorded = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'received',
+        toStatus: 'inspected',
+        reason: 'Item inspected',
+        metadata: { condition: 'The lining is torn at the shoulder seam' },
+      })],
+      accountReader('buyer'),
+    );
+    expect(recorded[0].detail).toBe('“The lining is torn at the shoulder seam”');
+  });
+
+  it('a return the buyer ended is not a return that was settled', () => {
+    const withdrawn = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'approved',
+        toStatus: 'closed',
+        actorRole: 'buyer',
+        reason: 'keeping_item',
+        metadata: { withdrawalReason: 'keeping_item', note: 'I would like to keep the item' },
+      })],
+      accountReader('seller'),
+    );
+    expect(withdrawn[0].text).toBe('The buyer ended this return');
+    expect(withdrawn[0].detail).toBe('“I would like to keep the item”');
+
+    // The category the route stores is this application’s, not the reader’s sentence:
+    // a code is never quoted as though someone had said it.
+    const noNote = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'approved',
+        toStatus: 'closed',
+        actorRole: 'buyer',
+        reason: 'keeping_item',
+        metadata: { withdrawalReason: 'keeping_item' },
+      })],
+      accountReader('seller'),
+    );
+    expect(noNote[0].text).toBe('The buyer ended this return');
+    expect(noNote[0].detail).toBeNull();
+
+    // Settled from the other side of the same state stays settled.
+    const settled = describeReturnCaseAccount(
+      [accountEvent({ fromStatus: 'refund_confirmed', toStatus: 'closed', actorRole: 'operator' })],
+      accountReader('buyer'),
+    );
+    expect(settled[0].text).toBe('Thryft closed this return');
+  });
+
+  it('names a restated parcel as a correction and says what it replaced', () => {
+    const corrected = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'reverse_shipped',
+        toStatus: 'reverse_shipped',
+        actorRole: 'buyer',
+        reason: 'Reverse shipment details corrected',
+        metadata: {
+          carrier: 'DPD',
+          trackingNumber: 'DPD4455667788',
+          replacedCarrier: 'Royal Mail',
+          replacedTrackingNumber: 'RM1122334455GB',
+        },
+      })],
+      accountReader('seller'),
+    );
+    expect(corrected[0].text).toBe('The buyer corrected the tracking on this return');
+    expect(corrected[0].detail)
+      .toBe('The tracking before it was Royal Mail RM1122334455GB.');
+
+    // A second dispatch of the same parcel is not what this transition means: the
+    // state table does not permit it, and a line that read the destination alone
+    // would describe an item sent twice.
+    const dispatched = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'approved',
+        toStatus: 'reverse_shipped',
+        actorRole: 'buyer',
+        reason: 'Reverse shipment dispatched',
+        metadata: { carrier: 'DPD', trackingNumber: 'DPD4455667788' },
+      })],
+      accountReader('seller'),
+    );
+    expect(dispatched[0].text).toBe('The buyer recorded the item as on its way back');
+    expect(dispatched[0].detail).toBeNull();
+  });
+
+  it('says what the record says about a case that went to review', () => {
+    // The step-in route records the buyer as the actor and the elapsed window as the
+    // reason. The reason column may hold either the buyer’s words or a sentence the
+    // route writes when they gave none, so the structured fact is stated and nothing
+    // is quoted.
+    const steppedIn = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'requested',
+        toStatus: 'appealed',
+        actorRole: 'buyer',
+        reason: 'Seller did not respond within the 48-hour response window',
+        metadata: { trigger: 'seller_no_response', responseWindowHours: 48 },
+      })],
+      accountReader('seller'),
+    );
+    expect(steppedIn[0].text).toBe('The buyer asked Thryft to step in on this return');
+    expect(steppedIn[0].detail)
+      .toBe('The seller\'s 48-hour response window passed without a decision.');
+
+    // An appeal against a refusal is a different act, and is named as one.
+    const appealed = describeReturnCaseAccount(
+      [accountEvent({ fromStatus: 'rejected', toStatus: 'appealed', actorRole: 'buyer' })],
+      accountReader('seller'),
+    );
+    expect(appealed[0].text).toBe('The buyer asked Thryft to review the decision');
+  });
+
+  it('has a line for every transition this application can record, newest first', () => {
+    const recorded: Array<[ReturnCaseStatus | null, ReturnCaseStatus]> = [
+      [null, 'requested'],
+      ['requested', 'evidence_review'],
+      ['evidence_review', 'evidence_review'],
+      ['requested', 'approved'],
+      ['requested', 'rejected'],
+      ['approved', 'reverse_shipped'],
+      ['reverse_shipped', 'reverse_shipped'],
+      ['reverse_shipped', 'received'],
+      ['received', 'inspected'],
+      ['inspected', 'remedy_proposed'],
+      ['remedy_proposed', 'remedy_accepted'],
+      ['remedy_accepted', 'refund_confirmed'],
+      ['rejected', 'appealed'],
+      ['appealed', 'closed'],
+      ['approved', 'closed'],
+      ['remedy_proposed', 'closed'],
+    ];
+    const events = recorded.map(([fromStatus, toStatus], index) =>
+      accountEvent({ id: `event-${index}`, fromStatus, toStatus, actorRole: 'seller' }),
+    );
+
+    const lines = describeReturnCaseAccount(events, accountReader('buyer'));
+
+    // Nothing a case has been through is left unrendered: a state the app can name is
+    // a state the account states.
+    expect(lines).toHaveLength(recorded.length);
+    expect(lines.map((line) => line.id)).toEqual(
+      recorded.map((_, index) => `event-${index}`).reverse(),
+    );
+    for (const line of lines) {
+      expect(line.text.trim().length).toBeGreaterThan(0);
+      expect(line.text).not.toMatch(/undefined|null/);
+      expect(line.spoken.startsWith(line.text)).toBe(true);
+    }
+  });
+
+  it('renders nothing it cannot read', () => {
+    // A state this application has no wording for is not a state it describes.
+    expect(
+      describeReturnCaseAccount(
+        [accountEvent({ toStatus: 'awaiting_payment' as unknown as ReturnCaseStatus })],
+        accountReader('buyer'),
+      ),
+    ).toEqual([]);
+    expect(describeReturnCaseAccount([], accountReader('buyer'))).toEqual([]);
+    expect(describeReturnCaseAccount(null, accountReader('buyer'))).toEqual([]);
+    expect(
+      describeReturnCaseAccount(
+        [accountEvent({ id: 'known', toStatus: 'approved' }),
+         accountEvent({ id: 'unknown', toStatus: 'awaiting_payment' as unknown as ReturnCaseStatus })],
+        accountReader('buyer'),
+      ).map((line) => line.id),
+    ).toEqual(['known']);
   });
 });

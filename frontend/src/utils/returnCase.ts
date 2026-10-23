@@ -7,10 +7,12 @@
 import {
   RETURN_CASE_CLOSED_STATUSES,
   type ReturnCase,
+  type ReturnCaseEvent,
   type ReturnCaseListItem,
+  type ReturnRemedy,
   type ReturnCaseStatus,
 } from '../services/returnsApi';
-import { formatShortDate } from './dateFormat';
+import { formatFullDateTime, formatRelativeTime, formatShortDate } from './dateFormat';
 
 export type RefundAmountError = 'required' | 'invalid' | 'exceeds_total';
 
@@ -495,4 +497,397 @@ export function returnCaseShipmentCorrection(
   if (caseFacts.status !== 'reverse_shipped') return null;
   if (!caseFacts.returnCarrier?.trim() && !caseFacts.returnTrackingNumber?.trim()) return null;
   return { label: 'Correct the tracking' };
+}
+
+/**
+ * The states a return is still the buyer's own to end — the client mirror of the
+ * server's BUYER_WITHDRAWABLE_STATUSES (backend src/routes/returns.ts). From
+ * 'reverse_shipped' on, the return is a parcel a seller is expecting, so ending it
+ * is no longer a one-sided decision and the route answers 409.
+ *
+ * It lives here, and not beside the control that offers the ending, because the same
+ * fact decides two different things: which move a reader is offered, and what the
+ * record of a closed case says about who ended it. Two mirrors of one server table
+ * is how a control and its own history start disagreeing about a return.
+ */
+export const RETURN_CASE_WITHDRAWABLE_STATUSES: ReadonlySet<ReturnCaseStatus> =
+  new Set<ReturnCaseStatus>(['requested', 'evidence_review', 'approved']);
+
+/** One line of the account a return case keeps of itself. */
+export interface ReturnCaseAccountLine {
+  /** The record's own id. A line is keyed by the event, never by a position. */
+  id: string;
+  /** What happened, attributed. The reader's own acts read as "You", the other
+   *  side's as "The buyer" or "The seller", and a decision the platform made is
+   *  named by the platform. */
+  text: string;
+  /** A second line, present only where the record holds a fact the first line
+   *  cannot carry: the words someone gave for a decision, the condition an
+   *  inspection recorded, the reference a tracking correction replaced. */
+  detail: string | null;
+  /** The same line as speech. A reader who is not shown the list is given the
+   *  date, not "3 days ago". */
+  spoken: string;
+  /** The visual time, worded by the shared formatter. Null when the record's
+   *  timestamp cannot be read: a line with no time is honest, a wrong time is not. */
+  at: string | null;
+}
+
+export interface ReturnCaseAccountReader {
+  /** Which side of the case is reading. It decides only whether a line says "You". */
+  viewerRole: 'buyer' | 'seller';
+  /** Each surface injects its own currency. The words belong to the record. */
+  formatAmount: (amountGbp: number) => string;
+}
+
+type AccountPhrase = {
+  /** The act, worded to follow "You", "The buyer", "The seller" or "Thryft". */
+  acted: string;
+  /** The same fact with nobody named. A record whose actor this client has no words
+   *  for is stated as a fact, because inventing a person is a lie about a person. */
+  unnamed: string;
+  /**
+   * Whether the words this record holds in `reason` are words a person chose. Half
+   * of that column is bookkeeping this application writes for itself, and quoting
+   * it would be this application quoting itself.
+   */
+  quotable: boolean;
+};
+
+const ACCOUNT_PHRASES: Record<ReturnCaseStatus, AccountPhrase> = {
+  requested: {
+    acted: 'asked for this return',
+    unnamed: 'this return was requested',
+    quotable: false,
+  },
+  evidence_review: {
+    acted: 'added evidence to this return',
+    unnamed: 'evidence was added to this return',
+    quotable: false,
+  },
+  approved: {
+    acted: 'approved this return',
+    unnamed: 'this return was approved',
+    quotable: true,
+  },
+  rejected: {
+    acted: 'declined this return',
+    unnamed: 'this return was declined',
+    quotable: true,
+  },
+  reverse_shipped: {
+    acted: 'recorded the item as on its way back',
+    unnamed: 'the item was recorded as on its way back',
+    quotable: false,
+  },
+  received: {
+    acted: 'confirmed the item arrived',
+    unnamed: 'the item was confirmed as arrived',
+    quotable: false,
+  },
+  inspected: {
+    acted: 'inspected the item',
+    unnamed: 'the item was inspected',
+    quotable: true,
+  },
+  remedy_proposed: {
+    acted: 'offered a remedy',
+    unnamed: 'a remedy was offered',
+    quotable: true,
+  },
+  remedy_accepted: {
+    acted: 'accepted the offered remedy',
+    unnamed: 'the offered remedy was accepted',
+    quotable: false,
+  },
+  refund_confirmed: {
+    acted: 'issued the refund',
+    unnamed: 'the refund was issued',
+    quotable: false,
+  },
+  appealed: {
+    acted: 'asked Thryft to review the decision',
+    unnamed: 'this return went to Thryft for review',
+    quotable: true,
+  },
+  closed: {
+    acted: 'closed this return',
+    unnamed: 'this return was closed',
+    quotable: true,
+  },
+};
+
+/** The phrases routes write into `reason` when nobody said anything. A line that
+ *  quotes one of them is quoting this application, not a person. */
+const ACCOUNT_BOOKKEEPING: ReadonlySet<string> = new Set([
+  'Return request submitted',
+  'Additional evidence uploaded',
+  'Reverse shipment dispatched',
+  'Reverse shipment details corrected',
+  'Returned item received',
+  'Item inspected',
+  'Refund executed',
+  'Remedy proposed',
+  'Remedy accepted',
+  'Remedy accepted — case closed',
+]);
+
+/**
+ * A remedy named in a sentence. The control labels live with the controls
+ * (components/orders/ReturnCaseActions.tsx), which is where a reader chooses one;
+ * these are the words a record uses about a remedy someone has already chosen, and
+ * the two registers are deliberately different.
+ */
+const ACCOUNT_REMEDY_NOUNS: Record<ReturnRemedy, string> = {
+  full_refund: 'full refund',
+  partial_refund: 'partial refund',
+  replacement: 'replacement',
+  repair: 'repair',
+  reject: 'no remedy',
+};
+
+function accountActor(
+  actorRole: string,
+  viewerRole: 'buyer' | 'seller',
+): string | null {
+  if (actorRole === viewerRole) return 'You';
+  if (actorRole === 'buyer') return 'The buyer';
+  if (actorRole === 'seller') return 'The seller';
+  if (actorRole === 'operator') return 'Thryft';
+  return null;
+}
+
+function recordString(metadata: Record<string, unknown>, key: string): string | null {
+  const value = metadata[key];
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function recordNumber(metadata: Record<string, unknown>, key: string): number | null {
+  const value = metadata[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function recordRemedyNoun(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const noun = ACCOUNT_REMEDY_NOUNS[value as ReturnRemedy];
+  return typeof noun === 'string' ? noun : null;
+}
+
+/**
+ * The wording for one transition. The destination is the fact, but the same
+ * destination is reached for different reasons, and a line that reads the
+ * destination alone gets some of them wrong: a case ended by the buyer is not a
+ * case settled, a reference restated is not a parcel sent again, and a case sent to
+ * Thryft after a silent seller is not an appeal against a decision.
+ */
+function accountPhrase(event: ReturnCaseEvent, base: AccountPhrase): AccountPhrase {
+  const from = event.fromStatus;
+  const to = event.toStatus;
+
+  if (from === to && to === 'reverse_shipped') {
+    return {
+      acted: 'corrected the tracking on this return',
+      unnamed: 'the tracking on this return was corrected',
+      quotable: false,
+    };
+  }
+
+  if (to === 'closed') {
+    if (from !== null && RETURN_CASE_WITHDRAWABLE_STATUSES.has(from)) {
+      return { acted: 'ended this return', unnamed: 'this return was ended', quotable: false };
+    }
+    if (from === 'remedy_proposed') {
+      // The route that closes a case from an offer is the reader accepting that no
+      // remedy would be offered. Anything else from that state is an acceptance or
+      // an escalation, and both are recorded under their own state.
+      return {
+        acted: 'accepted that no remedy would be offered',
+        unnamed: 'the case was settled without a remedy',
+        quotable: false,
+      };
+    }
+    return base;
+  }
+
+  if (to === 'appealed') {
+    if (from === 'remedy_proposed') {
+      return {
+        acted: 'declined the offered remedy and asked Thryft to review the return',
+        unnamed: 'the offered remedy was declined and the return went to Thryft for review',
+        quotable: true,
+      };
+    }
+    const metadata = event.metadata ?? {};
+    const window = recordNumber(metadata, 'responseWindowHours');
+    if (recordString(metadata, 'trigger') === 'seller_no_response' && window !== null) {
+      // Nothing was decided, so there is no decision to appeal against: the
+      // response window the seller is given ran out and the buyer used the step-in.
+      return {
+        acted: 'asked Thryft to step in on this return',
+        unnamed: 'this return went to Thryft for review',
+        quotable: false,
+      };
+    }
+    return base;
+  }
+
+  return base;
+}
+
+function accountDetail(
+  event: ReturnCaseEvent,
+  phrase: AccountPhrase,
+): string | null {
+  const metadata = event.metadata ?? {};
+  const to = event.toStatus;
+
+  if (to === 'reverse_shipped' && event.fromStatus === to) {
+    const replaced = recordString(metadata, 'replacedTrackingNumber');
+    const replacedCarrier = recordString(metadata, 'replacedCarrier');
+    if (!replaced) return null;
+    return `The tracking before it was ${replacedCarrier ? `${replacedCarrier} ${replaced}` : replaced}.`;
+  }
+
+  if (to === 'closed' && event.fromStatus !== null
+    && RETURN_CASE_WITHDRAWABLE_STATUSES.has(event.fromStatus)) {
+    // The route stores the buyer's own note beside the code they chose. The code is
+    // this application's category; the note is the reader's sentence, and only the
+    // sentence may be shown as one.
+    const note = recordString(metadata, 'note');
+    return note ? `“${note}”` : null;
+  }
+
+  if (to === 'appealed') {
+    const window = recordNumber(event.metadata ?? {}, 'responseWindowHours');
+    if (recordString(metadata, 'trigger') === 'seller_no_response' && window !== null) {
+      return `The seller's ${window}-hour response window passed without a decision.`;
+    }
+  }
+
+  if (to === 'inspected') {
+    // What the seller wrote when they recorded the item is the fact the buyer is
+    // waiting on: it is the reason an offer of a partial refund, or no remedy, was
+    // made. The record carries it as text the seller typed, so it is quoted as
+    // theirs.
+    const condition = recordString(metadata, 'condition');
+    if (condition) return `“${condition}”`;
+  }
+
+  if (!phrase.quotable) return null;
+  const reason = typeof event.reason === 'string' ? event.reason.trim() : '';
+  if (reason.length < 2 || ACCOUNT_BOOKKEEPING.has(reason)) return null;
+  return `“${reason}”`;
+}
+
+function offeredRemedy(
+  metadata: Record<string, unknown>,
+  formatAmount: (amountGbp: number) => string,
+): { named: string; unnamed: string } | null {
+  const noun = recordRemedyNoun(metadata.remedy);
+  const amount = recordNumber(metadata, 'amountGbp');
+  const isRefund = metadata.remedy === 'full_refund' || metadata.remedy === 'partial_refund';
+  const figure = isRefund && amount !== null ? ` of ${formatAmount(amount)}` : '';
+
+  if (noun === 'no remedy') {
+    return { named: 'offered no remedy', unnamed: 'no remedy was offered' };
+  }
+  if (noun !== null) {
+    return { named: `offered a ${noun}${figure}`, unnamed: `a ${noun}${figure} was offered` };
+  }
+  if (amount !== null) {
+    return {
+      named: `offered ${formatAmount(amount)}`,
+      unnamed: `${formatAmount(amount)} was offered`,
+    };
+  }
+  return null;
+}
+
+/**
+ * The account of a return case, newest first.
+ *
+ * A return is decided by people acting on it, and this application already keeps a
+ * full account of those acts: every transition is recorded with who made it, from
+ * which state to which, what they said about it, and what the record carried with
+ * it — a figure, a remedy, a replaced tracking number, an inspection condition.
+ * Both case reads serve it (`GET /return-cases/:id` and
+ * `GET /orders/:orderId/return-case`), and both surfaces threw it away. A buyer who
+ * was refused could not see why. A seller whose item came back could not see who
+ * had confirmed it. A correction to a tracking number, which exists precisely so
+ * the other side is not left watching for a parcel under the wrong reference, left
+ * no trace anyone could read.
+ *
+ * So each line states one recorded act and stops there. The subject comes from the
+ * row's role, never from a guess about who is likely to have done it, and a role
+ * this client has no words for yields a line that names no person. The destination
+ * state is the fact, so a state this application cannot name produces no line at
+ * all. Money appears only in a line that carries a number — a refund that is
+ * "processing" is never stated as money moved, because `remedy_accepted` is an
+ * acceptance and not a payment. And the words a person gave are quoted only where
+ * the route put their own words in the record; where it wrote a phrase for its own
+ * audit, the line says the act and quotes nothing.
+ *
+ * Newest first, like every other ledger in this app. A reader who opens a case in
+ * the middle of a dispute is asking what has just happened to it.
+ */
+export function describeReturnCaseAccount(
+  events: readonly ReturnCaseEvent[] | null | undefined,
+  reader: ReturnCaseAccountReader,
+): ReturnCaseAccountLine[] {
+  if (!events || events.length === 0) return [];
+
+  const lines: ReturnCaseAccountLine[] = [];
+  for (const event of [...events].reverse()) {
+    const base = ACCOUNT_PHRASES[event.toStatus];
+    if (!base) continue;
+
+    const phrase = accountPhrase(event, base);
+    const metadata = event.metadata ?? {};
+    const actor = accountActor(event.actorRole, reader.viewerRole);
+
+    let acted = phrase.acted;
+    let unnamed = phrase.unnamed;
+
+    if (event.toStatus === 'requested') {
+      const amount = recordNumber(metadata, 'requestedAmountGbp');
+      if (amount !== null) {
+        const figure = reader.formatAmount(amount);
+        acted = `asked for ${figure} back on this order`;
+        unnamed = `${figure} was asked back on this order`;
+      }
+    } else if (event.toStatus === 'remedy_proposed') {
+      const offered = offeredRemedy(metadata, reader.formatAmount);
+      if (offered) {
+        acted = offered.named;
+        unnamed = offered.unnamed;
+      }
+    } else if (event.toStatus === 'remedy_accepted') {
+      const noun = recordRemedyNoun(metadata.remedy);
+      if (noun === 'no remedy') {
+        acted = 'accepted that no remedy would be offered';
+        unnamed = 'the case was settled without a remedy';
+      } else if (noun !== null) {
+        acted = `accepted the ${noun}`;
+        unnamed = `the ${noun} was accepted`;
+      }
+    }
+
+    const detail = accountDetail(event, phrase);
+    const when = formatFullDateTime(event.createdAt);
+    const spokenParts = [actor ? `${actor} ${acted}` : unnamed];
+    if (detail) spokenParts.push(detail.replace(/\.$/, ''));
+    if (when) spokenParts.push(when);
+
+    lines.push({
+      id: event.id,
+      text: actor ? `${actor} ${acted}` : unnamed,
+      detail,
+      spoken: spokenParts.join('. '),
+      at: formatRelativeTime(event.createdAt) || null,
+    });
+  }
+
+  return lines;
 }

@@ -13,7 +13,14 @@
  *
  * This component decides nothing about the case. It adds two sentences of its own,
  * both of which the reader would otherwise have to infer: what the server said about
- * the move they attempted, and when nothing further is theirs to do.
+ * the move they attempted, and when nothing further is theirs to do. Under the controls
+ * it renders the account the case's own read carried with the case —
+ * components/returns/ReturnCaseHistory.tsx, worded by describeReturnCaseAccount in
+ * utils/returnCase.ts — which is the record of every decision already taken on this
+ * return, including the reason each side gave for making it. That is the one part of
+ * this sheet that speaks about the past, and the reason it sits below the controls and
+ * carries a heading of its own: a line about a decision someone already made must not
+ * be read as the statement of what the case is now.
  *
  * It has the states the request actually has. Reading a case shows bars in the shape
  * of the controls they are waiting for, not a spinner alone in an empty sheet. A
@@ -31,6 +38,7 @@ import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../BottomSheet';
 import { ReturnCaseActions } from '../orders/ReturnCaseActions';
+import { ReturnCaseHistory } from './ReturnCaseHistory';
 import { ReturnCaseShipmentFacts } from './ReturnCaseShipmentFacts';
 import type { OrderRole } from '../orders/orderCapabilities';
 import {
@@ -162,6 +170,21 @@ export function ReturnCaseActionSheet<T>({
             </Text>
           )
         ) : null}
+
+        {state.phase === 'ready' && returnCase && state.events.length > 0 ? (
+          // Below what is being asked of the reader, in the same sheet, because it is
+          // the same case: what has already happened to it, and the words each side
+          // gave for the decisions they made. A buyer who was refused is told why in
+          // the seller's own sentence; a seller who is being asked to approve a
+          // request can read what the buyer said when they made it; a tracking number
+          // somebody corrected leaves a record the other side can see. The controls
+          // stay above it and stay dominant.
+          <ReturnCaseHistory
+            events={state.events}
+            viewerRole={role}
+            formatPrice={formatPrice}
+          />
+        ) : null}
       </View>
     </BottomSheet>
   );
@@ -169,7 +192,11 @@ export function ReturnCaseActionSheet<T>({
 
 // The sheet holds the case's own action surface, so it carries no card of its own
 // and no heading above those controls: the sheet is already the containment, and the
-// case is named by the row that was just pressed.
+// case is named by the row that was just pressed. The one heading in this file belongs
+// to the record under the controls, and it is there because the sheet now holds two
+// different things in one voice — what this case is now, and what has happened to it.
+// A reader must not take a line about a past decision for the statement of the present
+// one, so the boundary between them is drawn rather than left to be guessed.
 const createStyles = (colors: ThemeColors) => StyleSheet.create({
   sheet: {
     gap: Space.xs,

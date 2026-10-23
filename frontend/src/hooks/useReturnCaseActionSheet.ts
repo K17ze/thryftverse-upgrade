@@ -24,13 +24,26 @@
  * controls are components/orders/ReturnCaseActions.tsx — the only place in this app
  * that decides what a transition costs or how it is worded. Where the refreshed data
  * is shown belongs to the surface, through `onAccepted`.
+ *
+ * The read is carried whole. A case read comes back with the account of itself the
+ * server recorded — every transition, who made it, and what the record carried with
+ * it — and a hook that kept only the case would put that decision here, which is
+ * where it silently was until both surfaces were found discarding a record their own
+ * API had already sent them. So `events` is state with the same lifetime as the case
+ * it belongs to: cleared with every read, never held behind another case's name, and
+ * refreshed by the same read that refreshes the case — after a transition this sheet
+ * sent, and after the other party's.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { parseApiError } from '../lib/apiClient';
 import { useRealtimeEvent } from '../platform/realtime/useRealtimeEvent';
 import type { ReturnCaseAction } from '../components/orders/ReturnCaseActions';
-import type { ReturnCase } from '../services/returnsApi';
+import type {
+  ReturnCase,
+  ReturnCaseEvent,
+  ReturnCaseRead,
+} from '../services/returnsApi';
 import { useReturnCaseActions } from './useReturnCaseActions';
 
 export type ReturnCaseSheetPhase = 'reading' | 'ready' | 'failed';
@@ -46,6 +59,11 @@ export interface ReturnCaseActionSheetView {
   phase: ReturnCaseSheetPhase;
   /** The case as the server describes it. Null while reading, and after a failed read. */
   returnCase: ReturnCase | null;
+  /** The account that read carried with the case: ordered as the server recorded it,
+   *  and empty whenever the case itself is not being shown. A failed read renders no
+   *  history for the same reason it renders no status: the last account the surface
+   *  saw is not evidence for what this case is now. */
+  events: ReturnCaseEvent[];
   readError: string | null;
   outcome: ReturnCaseSheetOutcome | null;
   isSubmitting: boolean;
@@ -63,8 +81,9 @@ export interface ReturnCaseActionSheetState<T> extends ReturnCaseActionSheetView
 export interface UseReturnCaseActionSheetOptions<T> {
   /** Which case a row refers to. */
   caseIdOf: (item: T) => string;
-  /** The case as it is now. Null when it is no longer there. */
-  loadCase: (returnCaseId: string) => Promise<ReturnCase | null>;
+  /** The case as it is now, with the account of itself that same read carries.
+   *  Null when it is no longer there. */
+  loadCase: (returnCaseId: string) => Promise<ReturnCaseRead | null>;
   /** What to say when the read returns nothing. */
   caseGoneMessage: string;
   /** Where the surface re-reads itself after the server accepts a transition. */
@@ -77,6 +96,7 @@ export function useReturnCaseActionSheet<T>(
   const [item, setItem] = useState<T | null>(null);
   const [phase, setPhase] = useState<ReturnCaseSheetPhase>('reading');
   const [returnCase, setReturnCase] = useState<ReturnCase | null>(null);
+  const [events, setEvents] = useState<ReturnCaseEvent[]>([]);
   const [readError, setReadError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<ReturnCaseSheetOutcome | null>(null);
 
@@ -112,6 +132,7 @@ export function useReturnCaseActionSheet<T>(
     readTokenRef.current = token;
     setPhase('reading');
     setReturnCase(null);
+    setEvents([]);
     setReadError(null);
     try {
       const current = await optionsRef.current.loadCase(
@@ -124,7 +145,8 @@ export function useReturnCaseActionSheet<T>(
         return;
       }
       setPhase('ready');
-      setReturnCase(current);
+      setReturnCase(current.returnCase);
+      setEvents(current.events);
     } catch (error) {
       if (!isMountedRef.current || readTokenRef.current !== token) return;
       setPhase('failed');
@@ -226,6 +248,7 @@ export function useReturnCaseActionSheet<T>(
     item,
     phase,
     returnCase,
+    events,
     readError,
     outcome,
     isSubmitting: transitions.isSubmitting,

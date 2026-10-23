@@ -144,6 +144,22 @@ export interface ReturnCaseEvent {
   createdAt: string;
 }
 
+/**
+ * A case read, and the account of itself that the same read carries.
+ *
+ * Both case reads answer with the case and the record of every transition it has
+ * been through — `fetchEvents` and `serializeEvent` in backend src/routes/returns.ts,
+ * returned beside the case by GET /orders/:orderId/return-case and
+ * GET /return-cases/:id — so the account is part of reading a case, not something a
+ * surface asks for afterwards. It is named here so a surface that opens a case for
+ * action can take the whole read: a contract that carries only the case is how a
+ * record gets discarded at the boundary without anyone deciding to discard it.
+ */
+export interface ReturnCaseRead {
+  returnCase: ReturnCase;
+  events: ReturnCaseEvent[];
+}
+
 export interface RequestReturnInput {
   reason: string;
   description?: string;
@@ -233,7 +249,7 @@ export async function requestReturn(
  * order has no return case (404) so callers can render the no-case state. */
 export async function getOrderReturnCase(
   orderId: string,
-): Promise<{ returnCase: ReturnCase; events: ReturnCaseEvent[] } | null> {
+): Promise<ReturnCaseRead | null> {
   try {
     const payload = await fetchJson<OrderReturnCaseResponse>(
       `/orders/${encodeURIComponent(orderId)}/return-case`,
@@ -261,7 +277,7 @@ export async function getOrderReturnCase(
  */
 export async function getReturnCaseById(
   returnCaseId: string,
-): Promise<{ returnCase: ReturnCase; events: ReturnCaseEvent[] } | null> {
+): Promise<ReturnCaseRead | null> {
   try {
     const payload = await fetchJson<OrderReturnCaseResponse>(
       `/return-cases/${encodeURIComponent(returnCaseId)}`,

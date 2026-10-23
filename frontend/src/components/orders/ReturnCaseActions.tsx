@@ -8,7 +8,17 @@ import { AppInput } from '../ui/AppInput';
 import { haptics } from '../../utils/haptics';
 import type { ReturnCase, ReturnCaseStatus, ReturnRemedy } from '../../services/returnsApi';
 import { RETURN_WITHDRAWAL_OPTIONS, type ReturnWithdrawalReason } from '../../services/returnsApi';
-import { returnCaseShipmentCorrection } from '../../utils/returnCase';
+// The states a return is still its buyer's own to end come from the same owner that
+// now words the account of a closed case, so the control that offers the ending and
+// the record of one cannot disagree: RETURN_CASE_WITHDRAWABLE_STATUSES is the client
+// mirror of the server's BUYER_WITHDRAWABLE_STATUSES
+// (backend src/routes/returns.ts), and from 'reverse_shipped' on the return is a
+// parcel the seller is expecting, so the route out of that state is the escalation
+// this surface already offers.
+import {
+  RETURN_CASE_WITHDRAWABLE_STATUSES,
+  returnCaseShipmentCorrection,
+} from '../../utils/returnCase';
 import type { OrderRole } from './orderCapabilities';
 import { useSupportEvidenceFiles } from '../../hooks/support/useSupportEvidenceFiles';
 import { SupportEvidenceFileList } from '../support/SupportEvidenceFileList';
@@ -56,20 +66,6 @@ const REMEDY_OPTIONS: { remedy: ReturnRemedy; label: string }[] = [
   { remedy: 'repair', label: 'Repair' },
   { remedy: 'reject', label: 'No refund' },
 ];
-
-/**
- * The states in which a return is still the buyer's to end — the client mirror
- * of the server's BUYER_WITHDRAWABLE_STATUSES (backend src/routes/returns.ts).
- * From 'reverse_shipped' on, the return is a parcel the seller is expecting, so
- * ending it is no longer a one-sided decision and this surface offers no control
- * for it: the route out of that state is the escalation the card already offers.
- * The server re-checks it and answers 409 with its own wording.
- */
-const BUYER_WITHDRAWABLE_STATUSES: ReadonlySet<ReturnCaseStatus> = new Set([
-  'requested',
-  'evidence_review',
-  'approved',
-]);
 
 function remedyLabel(remedy: ReturnRemedy | null): string {
   switch (remedy) {
@@ -516,7 +512,7 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           a return had no way to say so, and the case kept the seller's response
           obligation open. Placed after the actions that move a case forward:
           this one steps out of it. */}
-      {BUYER_WITHDRAWABLE_STATUSES.has(status) && activeForm !== 'withdraw' && (
+      {RETURN_CASE_WITHDRAWABLE_STATUSES.has(status) && activeForm !== 'withdraw' && (
         <ActionRow
           label="Withdraw this request"
           icon="close-circle-outline"
