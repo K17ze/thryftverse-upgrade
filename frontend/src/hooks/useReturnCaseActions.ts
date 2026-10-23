@@ -148,12 +148,25 @@ export function useReturnCaseActions(
           await withdrawReturnCase(returnCaseId, action.reason, action.note);
           message = 'Return withdrawn. The seller has been told.';
           break;
-        case 'evidence':
+        case 'evidence': {
           // Verified upload URLs only — the file picker's own states gate what a
-          // caller can put in this action, and the server re-checks the window.
-          await submitReturnEvidence(returnCaseId, action.urls);
-          message = 'Evidence added to this return.';
+          // caller can put in this action, and the server re-validates the window.
+          // A replace restates the list the case should now hold, so the line the
+          // reader is given names the change they made instead of assuming it was an
+          // addition: "Evidence added" over a case that just lost a photograph is
+          // the same lie as a control that only produces a refusal (§11). The state
+          // the case ends in is the server's answer, which the caller re-reads.
+          const mode = action.mode ?? 'append';
+          await submitReturnEvidence(returnCaseId, action.urls, mode);
+          // The counts belong to the record, and this caller is not reading them here, so the
+          // line says only what it knows from what it asked for.
+          message = mode === 'replace'
+            ? (action.urls.length === 0
+              ? 'The attachments on this return have changed. It now holds none.'
+              : 'The attachments on this return have changed.')
+            : 'Evidence added to this return.';
           break;
+        }
       }
 
       await onAcceptedRef.current?.(action);

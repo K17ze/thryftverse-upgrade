@@ -42,6 +42,20 @@
  * colour: these are sentences about a case, and the sheet they sit in is the
  * containment.
  *
+ * What the record still accepts a change to, this shows a way to make it. Where a
+ * case's evidence is still the buyer's to edit — the states POST
+ * /return-cases/:id/evidence accepts, and the reader that route answers 403 to anyone
+ * else about — each attachment carries a removal on itself, because a buyer who sent
+ * the wrong photograph had nowhere in this application to put that right, and a
+ * control that takes one thing off belongs on the thing it takes off rather than in a
+ * list of verbs. The reference puts it there too: the cell for a return's photo has an
+ * identity of its own (aftersales.rtn.wiremodel.ReturnPhotoCellComponent
+ * getUniqueId(): java.lang.String, ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76)
+ * and the state behind that cell holds a removal in flight beside the action it offers
+ * (aftersales.common.ui.compose.photo.PhotoCellUxState field _removeLoadingState, method
+ * updateRemoveLoadingState(boolean), ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5).
+ * Where the record does not accept the change, the control is not drawn (§11).
+ *
  * The reason a case was opened is the fourth of these facts, and it is the one the
  * record has been holding all along without being able to say. `return_cases.reason`
  * is NOT NULL and was free text: the creation route accepted any string up to 200
@@ -68,8 +82,9 @@
 import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CachedImage } from '../CachedImage';
+import { AppIcon } from '../common/AppIcon';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
-import { FontFamily, HitSlop, Radius, Space } from '../../theme/designTokens';
+import { Control, FontFamily, HitSlop, Radius, Space } from '../../theme/designTokens';
 import { TypographyV2 } from '../../theme/typography.v2';
 import {
   describeReturnCaseEntitlement,
@@ -77,6 +92,7 @@ import {
   describeReturnCaseEvidenceShortfall,
   describeReturnCaseReason,
   describeReturnCaseStatement,
+  returnCaseEvidenceRemoveLabel,
 } from '../../utils/returnCase';
 import { haptics } from '../../utils/haptics';
 import type { ProductMediaItem } from '../../platform/product/productDetailViewModel';
@@ -137,12 +153,26 @@ export interface ReturnCaseClaimFactsProps {
    * the affordance appears exactly where it can be honoured, and nowhere else.
    */
   onOpenAttachment?: (index: number) => void;
+  /**
+   * Supplied only by a host that can change what this case holds — which means a host whose
+   * reader is the buyer and whose case is in a state the evidence route accepts (the same
+   * window describeReturnCaseEvidenceRoom answers). An attachment that looks removable and is
+   * not is the defect §11 names, so the control appears exactly where the record will accept
+   * the act and nowhere else.
+   *
+   * It is given the attachment's address, not its position: describeReturnCaseEvidence keeps
+   * repeats and drops blanks, so the tile a reader pointed at is not reliably the entry at
+   * that index in the stored list, and a control that removed the wrong one would be worse
+   * than no control. withoutReturnCaseEvidenceAttachment takes it from there.
+   */
+  onRemoveAttachment?: (uri: string) => void;
 }
 
 export function ReturnCaseClaimFacts({
   caseFacts,
   viewerRole,
   onOpenAttachment,
+  onRemoveAttachment,
 }: ReturnCaseClaimFactsProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -226,6 +256,7 @@ export function ReturnCaseClaimFacts({
             // record is what makes each one addressable.
             const key = `${attachment.index}-${attachment.uri}`;
             const openable = onOpenAttachment !== undefined;
+            const removable = onRemoveAttachment !== undefined;
             const image = (
               <CachedImage
                 uri={attachment.uri}
@@ -244,7 +275,7 @@ export function ReturnCaseClaimFacts({
               />
             );
 
-            if (!openable) {
+            if (!openable && !removable) {
               return (
                 <View key={key} accessible accessibilityLabel={attachment.label}>
                   {image}
@@ -252,27 +283,61 @@ export function ReturnCaseClaimFacts({
               );
             }
 
-            return (
+            const removeControl = removable ? (
+              // The same control this application already uses to take a file out of an
+              // evidence list (components/support/SupportEvidenceFileList.tsx): same glyph,
+              // same corner, same 44pt target reached by hitSlop rather than by a grey circle
+              // drawn around a 22pt glyph (§4). A buyer who attached the wrong photograph has
+              // had nowhere to put that right until this control existed.
               <Pressable
-                key={key}
                 onPress={() => {
-                  // The press language every return control in this app uses: the
-                  // haptic belongs with the control that was pressed.
                   haptics.tap();
-                  onOpenAttachment(attachment.index);
+                  onRemoveAttachment(attachment.uri);
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={attachment.label}
-                accessibilityHint={
-                  attachment.isVideo
-                    ? 'Opens the video attachment full size'
-                    : 'Opens the attachment full size, with pinch and double-tap to zoom'
-                }
-                hitSlop={HitSlop.around(4)}
-                style={({ pressed }) => [styles.tileTarget, pressed && styles.tilePressed]}
+                accessibilityLabel={returnCaseEvidenceRemoveLabel(attachment.index, attachment.total)}
+                accessibilityHint="Removes this attachment from this return."
+                hitSlop={HitSlop.around(24)}
+                style={({ pressed }) => [styles.tileRemove, pressed && styles.tilePressed]}
               >
-                {image}
+                <AppIcon name="close-circle" size="lg" color="dangerText" />
               </Pressable>
+            ) : null;
+
+            // The attachment and the control that can take it off are two things a reader may
+            // do to one object, so they are two controls beside each other rather than one
+            // inside the other: React Native folds an accessible child into an accessible
+            // parent, and a control a screen reader cannot reach on its own might as well have
+            // no label at all (§18).
+            return (
+              <View key={key} style={styles.tileFrame}>
+                {openable ? (
+                  <Pressable
+                    onPress={() => {
+                      // The press language every return control in this app uses: the
+                      // haptic belongs with the control that was pressed.
+                      haptics.tap();
+                      onOpenAttachment(attachment.index);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={attachment.label}
+                    accessibilityHint={
+                      attachment.isVideo
+                        ? 'Opens the video attachment full size'
+                        : 'Opens the attachment full size, with pinch and double-tap to zoom'
+                    }
+                    hitSlop={HitSlop.around(4)}
+                    style={({ pressed }) => [styles.tileTarget, pressed && styles.tilePressed]}
+                  >
+                    {image}
+                  </Pressable>
+                ) : (
+                  <View accessible accessibilityLabel={attachment.label}>
+                    {image}
+                  </View>
+                )}
+                {removeControl}
+              </View>
             );
           })}
         </ScrollView>
@@ -357,6 +422,25 @@ function createStyles(colors: ThemeColors) {
     },
     tilePressed: {
       opacity: 0.86,
+    },
+    // The box the attachment and its removal control share. The frame is the tile's own
+    // size and nothing more — it exists so the control can sit at the corner the removal
+    // control sits at everywhere else in this app, and so the two controls stay two
+    // controls. It draws nothing.
+    tileFrame: {
+      width: EVIDENCE_TILE,
+      height: EVIDENCE_TILE,
+    },
+    tileRemove: {
+      position: 'absolute',
+      top: -Space.xs,
+      right: -Space.xs,
+      minWidth: Control.hit / 2,
+      minHeight: Control.hit / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.surface,
+      borderRadius: Radius.full,
     },
   });
 }

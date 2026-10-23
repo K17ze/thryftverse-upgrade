@@ -625,6 +625,7 @@ const ACCOUNT_PHRASES: Record<ReturnCaseStatus, AccountPhrase> = {
 const ACCOUNT_BOOKKEEPING: ReadonlySet<string> = new Set([
   'Return request submitted',
   'Additional evidence uploaded',
+  'Evidence changed on the case',
   'Reverse shipment dispatched',
   'Reverse shipment details corrected',
   'Returned item received',
@@ -695,6 +696,30 @@ function accountPhrase(event: ReturnCaseEvent, base: AccountPhrase): AccountPhra
       unnamed: 'the tracking on this return was corrected',
       quotable: false,
     };
+  }
+
+  if (to === 'evidence_review') {
+    const metadata = event.metadata ?? {};
+    const removed = recordNumber(metadata, 'removedCount');
+    if (removed !== null && removed > 0) {
+      // The destination says only that the case is at evidence review. What happened to get
+      // there - or to leave it where it already was - is in the counts the record carries, and
+      // a line that read the destination alone would tell the seller that photographs arrived
+      // on the day the buyer took one back off.
+      const added = recordNumber(metadata, 'addedCount') ?? 0;
+      if (added > 0) {
+        return {
+          acted: `changed the attachments on this return, taking ${removed} off and adding ${added}`,
+          unnamed: `the attachments on this return were changed - ${removed} taken off, ${added} added`,
+          quotable: false,
+        };
+      }
+      return {
+        acted: `took ${removed} ${removed === 1 ? 'attachment' : 'attachments'} off this return`,
+        unnamed: `${removed} ${removed === 1 ? 'attachment was' : 'attachments were'} taken off this return`,
+        quotable: false,
+      };
+    }
   }
 
   if (to === 'closed') {
@@ -1100,6 +1125,24 @@ export function returnCaseEvidenceLabel(
     : `Evidence attachment ${ordinal} the buyer added to this return`;
 }
 
+/**
+ * The label for the control that takes one of those attachments back off the case.
+ *
+ * Named by ordinal and total for the same reason the attachment itself is: a reader who cannot
+ * see the strip has no way to know which of several things a control acts on, and a control
+ * that says "remove" without saying what it removes is an instruction with no object. The verb
+ * says "off this return" rather than "delete" because nothing is deleted from the record's
+ * history — the case keeps the account line saying the attachment was taken off, which is what
+ * the seller is told (§11: the label must match what actually happens).
+ *
+ * Only the buyer ever sees this control, because only the buyer may change a case's evidence
+ * (returns.ts answers anyone else 403), so there is no second wording for a seller's point of
+ * view and inventing one would be describing a control that does not exist.
+ */
+export function returnCaseEvidenceRemoveLabel(index: number, total: number): string {
+  return `Take evidence attachment ${index + 1} of ${total} off this return`;
+}
+
 /** One attachment, in the position the case record holds it in, with the words a
  *  surface is allowed to say about it. */
 export interface ReturnCaseEvidenceAttachment {
@@ -1181,24 +1224,31 @@ export interface ReturnCaseEvidenceRoom {
   readonly room: number;
   /** Whether a control should be offered at all. */
   readonly canAdd: boolean;
+  /** Whether this reader may take an attachment back off the case. The window is the same one
+   *  the append route accepts, and the condition is the record's own: a case holding nothing
+   *  has nothing to take off it, however much room it has. */
+  readonly canEdit: boolean;
 }
 
 /**
  * The room a case still has for attachments, and whether this reader may use it.
  *
  * Both halves are the server's rules, read from the record's own facts: only the
- * buyer can upload (returns.ts:1285-1289 answers anyone else with 403), and only
- * while the case is at `requested` or `evidence_review`. The arithmetic is the
- * server's too — capacity is counted from the list as stored, because that is what
- * the server counts, while the tiles a reader sees are counted by
- * describeReturnCaseEvidence, which drops entries that are not attachments. Those
- * two numbers are allowed to differ, and neither is used for the other's job.
+ * buyer can upload (returns.ts, "Only the buyer can upload evidence" answers anyone else
+ * with 403), and only while the case is at `requested` or `evidence_review`. The arithmetic is
+ * the server's too — capacity is counted from the list as stored, because that is what the
+ * server counts (returns.ts, RETURN_CASE_EVIDENCE_LIMIT, which the route now enforces against
+ * the list the case will hold rather than against one request), while the tiles a reader sees
+ * are counted by describeReturnCaseEvidence, which drops entries that are not attachments.
+ * Those two numbers are allowed to differ, and neither is used for the other's job.
  *
- * A case that is full, or a reader who cannot add anything, returns null rather than
- * a room of zero: `ReturnCaseActions` renders the append control from this, so a
- * null here is what keeps a control that the record would refuse off the surface
- * (§11) — a button that only ever produces an error is the defect that section
- * names.
+ * A reader who cannot change anything, or a case in a state the record will not accept an edit
+ * in, returns null rather than a room of zero: `ReturnCaseActions` renders the append control
+ * from this, so a null here is what keeps a control that the record would refuse off the
+ * surface (§11) — a button that only ever produces an error is the defect that section names.
+ * A case that is full returns a room of zero with canAdd false: it has nothing left to take,
+ * and it can still have something taken off it, which is a different question with a different
+ * answer.
  */
 export function describeReturnCaseEvidenceRoom(
   caseFacts: Pick<ReturnCase, 'status' | 'evidenceMediaUrls'>,
@@ -1209,5 +1259,25 @@ export function describeReturnCaseEvidenceRoom(
 
   const held = Array.isArray(caseFacts.evidenceMediaUrls) ? caseFacts.evidenceMediaUrls.length : 0;
   const room = Math.max(0, RETURN_CASE_EVIDENCE_LIMIT - held);
-  return { room, canAdd: room > 0 };
+  return { room, canAdd: room > 0, canEdit: held > 0 };
+}
+
+/**
+ * The attachments a case would hold if one named attachment were taken back off it.
+ *
+ * Written against the stored list and by value, not against a row of tiles and by position:
+ * describeReturnCaseEvidence drops blank entries and keeps repeats, so the third tile a reader
+ * sees is not guaranteed to be the third entry the record holds, and a control that removed
+ * "position 3" could take back a different thing from the one the reader pointed at. The first
+ * occurrence of that address goes; two identical attachments are the same attachment as far as
+ * the reader can tell, and the record says plainly how many remain either way.
+ */
+export function withoutReturnCaseEvidenceAttachment(
+  caseFacts: Pick<ReturnCase, 'evidenceMediaUrls'>,
+  uri: string,
+): string[] {
+  const held = Array.isArray(caseFacts.evidenceMediaUrls) ? caseFacts.evidenceMediaUrls : [];
+  const at = held.indexOf(uri);
+  if (at < 0) return [...held];
+  return [...held.slice(0, at), ...held.slice(at + 1)];
 }

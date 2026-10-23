@@ -423,11 +423,17 @@ export async function requestReturnStepIn(
 // validates role + transition legality (409 on an illegal move) — the
 // client only renders actions the current status/role permits.
 
-/** Buyer uploads additional evidence while the case is open
- *  (requested / evidence_review). */
+/** What a buyer is doing to the attachments a case holds. 'append' adds to the list the record
+ *  already has. 'replace' restates it - the list the case should now hold - which is the only
+ *  way an attachment can come back off a return, and the reason the response below answers with
+ *  the whole list rather than what this call carried. */
+export type ReturnCaseEvidenceMode = 'append' | 'replace';
+
+/** Buyer changes the evidence on a case while it is open (requested / evidence_review). */
 export async function submitReturnEvidence(
   returnCaseId: string,
   evidenceMediaUrls: string[],
+  mode: ReturnCaseEvidenceMode = 'append',
 ): Promise<{
   ok: true;
   returnCaseId: string;
@@ -444,7 +450,7 @@ export async function submitReturnEvidence(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ evidenceMediaUrls }),
+      body: JSON.stringify({ evidenceMediaUrls, mode }),
     },
   );
 }

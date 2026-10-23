@@ -1029,6 +1029,9 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
       actorRole: z.string().min(1),
       remedy: z.string().nullable().optional(),
       amountGbp: z.number().nullable().optional(),
+      // Present on every transitioned event, non-null only where attachments changed.
+      evidenceAdded: z.number().int().min(0).nullable().optional(),
+      evidenceRemoved: z.number().int().min(0).nullable().optional(),
     }).parse(event.payload);
 
     const notice = describeReturnCaseNotice({
@@ -1037,6 +1040,9 @@ async function processDomainOutboxEvent(event: DomainOutboxEvent): Promise<void>
       actorRole: payload.actorRole,
       remedy: payload.remedy ?? null,
       amountGbp: payload.amountGbp ?? null,
+      evidenceChange: payload.evidenceAdded == null && payload.evidenceRemoved == null
+        ? null
+        : { added: payload.evidenceAdded ?? 0, removed: payload.evidenceRemoved ?? 0 },
     });
     if (!notice) return;
 

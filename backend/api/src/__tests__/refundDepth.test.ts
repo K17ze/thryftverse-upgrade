@@ -660,6 +660,55 @@ test('describeReturnCaseNotice: a later upload at evidence_review is still news 
   assert.equal(first?.body, secondLot?.body);
 });
 
+test('describeReturnCaseNotice: evidence taken back off a case is not evidence that arrived', () => {
+  // The route hands this policy the counts it worked out from the two lists, because the
+  // state alone cannot tell a removal from an addition. A notice that said "added" here would
+  // tell the seller the opposite of what the buyer did, on the case they are deciding.
+  const removed = describeReturnCaseNotice({
+    fromStatus: 'evidence_review',
+    toStatus: 'evidence_review',
+    actorRole: 'buyer',
+    evidenceChange: { added: 0, removed: 2 },
+  });
+  assert.equal(removed?.audience, 'seller');
+  assert.equal(removed?.eventType, 'resolution_status_changed');
+  // The decision on this case still waits with the seller, whether the case gained attachments
+  // or lost them.
+  assert.equal(removed?.requiresAction, true);
+  assert.match(removed?.title ?? '', /changed/i);
+  assert.match(removed?.body ?? '', /removed 2 attachments/i);
+  assert.doesNotMatch(removed?.body ?? '', /added evidence/i);
+
+  // One attachment, said as one: the plural is a fact about the record, not a style.
+  const one = describeReturnCaseNotice({
+    fromStatus: 'evidence_review',
+    toStatus: 'evidence_review',
+    actorRole: 'buyer',
+    evidenceChange: { added: 0, removed: 1 },
+  });
+  assert.match(one?.body ?? '', /removed 1 attachment from their return request/);
+
+  // A swap names both halves of what it did.
+  const swapped = describeReturnCaseNotice({
+    fromStatus: 'evidence_review',
+    toStatus: 'evidence_review',
+    actorRole: 'buyer',
+    evidenceChange: { added: 1, removed: 1 },
+  });
+  assert.match(swapped?.body ?? '', /1 taken off, 1 added/);
+
+  // An append is still described the way it always was. The change argument is something only
+  // the evidence route carries, and every other transition leaves it null.
+  const added = describeReturnCaseNotice({
+    fromStatus: 'evidence_review',
+    toStatus: 'evidence_review',
+    actorRole: 'buyer',
+    evidenceChange: { added: 3, removed: 0 },
+  });
+  assert.equal(added?.title, 'New return evidence');
+  assert.equal(added?.body, 'The buyer added evidence to their return request.');
+});
+
 test('resolveRefundCardState: unresolved executions announce nothing', () => {
   for (const status of ['pending', 'failed', 'unknown'] as const) {
     assert.equal(

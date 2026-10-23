@@ -9,7 +9,7 @@ import { isEffectivelyAway, fetchSellerAwayState } from '../lib/sellerAway.js';
 import { registerListingOfferRoutes } from '../routes/listingOffers.js';
 import { registerUserRoutes } from '../routes/users.js';
 import { registerSellerHubRoutes, returnCaseWindowBoundsDuringAway } from '../routes/sellerHub.js';
-import { registerReturnRoutes, RETURN_REQUEST_REASONS, SELLER_RESPONSE_WINDOW_MS, returnCaseOpenSql } from '../routes/returns.js';
+import { registerReturnRoutes, RETURN_REQUEST_REASONS, SELLER_RESPONSE_WINDOW_MS, describeEvidenceChange, returnCaseOpenSql } from '../routes/returns.js';
 
 /**
  * Holiday mode is a hard pause — the product tells buyers "listings are
@@ -1734,11 +1734,12 @@ test('the returns list answers its own continuation instead of leaving the reade
 // has new evidence to read"); these read the statements the route issues, because
 // whether a fact reaches a record is decided there.
 
-async function appendReturnEvidence(
+async function changeReturnEvidence(
   status: string,
   existingEvidence: string[],
-  added: string[],
+  evidenceMediaUrls: string[],
   over: Record<string, unknown> = {},
+  mode?: 'append' | 'replace',
 ) {
   const { app, handlers } = createRouteHarness();
   const built = buildReturnCaseDb({ resolveSeller: false }, new Date(), {
@@ -1751,7 +1752,10 @@ async function appendReturnEvidence(
   assert.ok(handler, 'the evidence route must be registered');
   const reply = createReply();
   const result = await handler(
-    { params: { returnCaseId: 'rc_1' }, body: { evidenceMediaUrls: added } },
+    {
+      params: { returnCaseId: 'rc_1' },
+      body: mode ? { evidenceMediaUrls, mode } : { evidenceMediaUrls },
+    },
     reply,
   );
   const accountLines = built.statements.filter((sql) =>
@@ -1764,7 +1768,7 @@ async function appendReturnEvidence(
 }
 
 test('a first upload writes one account line and one notice, not a pair of each', async () => {
-  const { result, accountLines, outboxEvents } = await appendReturnEvidence(
+  const { result, accountLines, outboxEvents } = await changeReturnEvidence(
     'requested',
     [],
     ['https://cdn.test/seam.jpg'],
@@ -1777,7 +1781,7 @@ test('a first upload writes one account line and one notice, not a pair of each'
 });
 
 test('an upload at evidence_review is recorded too, so the seller is not deciding on evidence nobody wrote down', async () => {
-  const { result, accountLines, outboxEvents } = await appendReturnEvidence(
+  const { result, accountLines, outboxEvents } = await changeReturnEvidence(
     'evidence_review',
     ['https://cdn.test/first.jpg'],
     ['https://cdn.test/second.jpg', 'https://cdn.test/lining.mp4'],
@@ -1824,6 +1828,132 @@ test('a seller is not offered the buyer\'s upload: the append stays the buyer\'s
   assert.equal(
     built.statements.filter((sql) => sql.startsWith('INSERT INTO return_case_events')).length,
     0,
+  );
+});
+
+// ── The same route, restating the list: an attachment comes back off a return ──
+//
+// A buyer who attached the wrong photograph had no way to take it back. This route wrote
+// evidence into the record in one direction only, so a case kept whatever was first sent and a
+// seller decided on it. The reference treats a case's evidence as editable wherever the case is
+// still the buyer's to change: its photo cell carries an identity of its own
+// (aftersales.rtn.wiremodel.ReturnPhotoCellComponent.getUniqueId(): java.lang.String,
+// ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76) and its cell state
+// holds a removal in flight beside the action it offers
+// (aftersales.common.ui.compose.photo.PhotoCellUxState field _removeLoadingState, method
+// updateRemoveLoadingState(boolean), ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5).
+// These read the statements the route issues, because whether a change reaches the record is
+// decided there.
+
+test('a replace takes an attachment off a case and records that it did', async () => {
+  const { result, reply, accountLines, outboxEvents } = await changeReturnEvidence(
+    'evidence_review',
+    ['https://cdn.test/first.jpg', 'https://cdn.test/wrong.jpg'],
+    ['https://cdn.test/first.jpg'],
+    {},
+    'replace',
+  );
+  assert.equal(reply.statusCode, 200);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.evidenceMediaUrls, ['https://cdn.test/first.jpg']);
+  // Taking evidence back is not a step backwards on the state table. The seller has already
+  // been asked, so the case stays where it is - with less in it, which the account line and
+  // the shortfall a client reads from evidenceExpectation both say.
+  assert.equal(result.status, 'evidence_review');
+  assert.equal(accountLines.length, 1);
+  assert.equal(outboxEvents.length, 1);
+});
+
+test('a replace that names nothing leaves the case holding nothing, and records the removal', async () => {
+  const { result, reply, accountLines } = await changeReturnEvidence(
+    'requested',
+    ['https://cdn.test/only.jpg'],
+    [],
+    {},
+    'replace',
+  );
+  assert.equal(reply.statusCode, 200);
+  assert.deepEqual(result.evidenceMediaUrls, []);
+  // A case holding no evidence is a state this record has to be able to hold - it is what the
+  // shortfall line exists to describe - and a request that takes the last attachment off is
+  // something that happened to the case.
+  assert.equal(result.status, 'requested');
+  assert.equal(accountLines.length, 1);
+});
+
+test('a replace that changed nothing leaves the record alone', async () => {
+  const { result, reply, accountLines, outboxEvents } = await changeReturnEvidence(
+    'evidence_review',
+    ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'],
+    ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'],
+    {},
+    'replace',
+  );
+  assert.equal(reply.statusCode, 200);
+  assert.equal(result.ok, true);
+  assert.equal(result.status, 'evidence_review');
+  // The account of a case is the story of what was done to it. A restatement that changed
+  // nothing was not done to it, and a line for it would push the real ones down the list.
+  assert.equal(accountLines.length, 0);
+  assert.equal(outboxEvents.length, 0);
+});
+
+test('the attachments a case holds is a ceiling on the record, not on one request', async () => {
+  const full = Array.from(
+    { length: 20 },
+    (_unused, index) => `https://cdn.test/attachment-${index}.jpg`,
+  );
+  const { result, reply, accountLines } = await changeReturnEvidence(
+    'evidence_review',
+    full,
+    ['https://cdn.test/one-more.jpg'],
+  );
+  // The old body cap counted this request. A case already holding twenty could take another
+  // twenty, while every client of this route already behaves as though twenty were the limit
+  // the record holds - including the one that tells the buyer how much room they have left.
+  assert.equal(reply.statusCode, 409);
+  assert.equal(result.ok, false);
+  assert.match(String(result.error ?? ''), /at most 20/);
+  assert.equal(accountLines.length, 0);
+});
+
+test('a case the record will not accept an edit in refuses a removal as it refuses an addition', async () => {
+  const { result, reply, accountLines } = await changeReturnEvidence(
+    'approved',
+    ['https://cdn.test/keep.jpg'],
+    [],
+    {},
+    'replace',
+  );
+  assert.equal(reply.statusCode, 409);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "Cannot change evidence from status 'approved'");
+  assert.equal(accountLines.length, 0);
+});
+
+test('the difference between two attachment lists counts a swap as a change, not as nothing', () => {
+  // Whether the seller is told anything at all is decided by these two numbers, so what they
+  // count has to be what actually happened. A buyer who swaps a photograph of the packaging for
+  // a photograph of the damage sends exactly as many attachments as they had.
+  assert.deepEqual(
+    describeEvidenceChange(
+      ['https://cdn.test/packaging.jpg'],
+      ['https://cdn.test/damage.jpg'],
+    ),
+    { added: 1, removed: 1 },
+  );
+  // The same address twice on one case is two attachments in the record, and taking one off is
+  // taking one off.
+  assert.deepEqual(
+    describeEvidenceChange(
+      ['https://cdn.test/same.jpg', 'https://cdn.test/same.jpg'],
+      ['https://cdn.test/same.jpg'],
+    ),
+    { added: 0, removed: 1 },
+  );
+  assert.deepEqual(
+    describeEvidenceChange(['https://cdn.test/a.jpg'], ['https://cdn.test/a.jpg']),
+    { added: 0, removed: 0 },
   );
 });
 
@@ -2054,7 +2184,7 @@ test('a case opened short of what its reason asks for is told so by the record i
 });
 
 test('the evidence append answers with what the case still needs, not only with what it now holds', async () => {
-  const short = await appendReturnEvidence(
+  const short = await changeReturnEvidence(
     'requested',
     ['https://cdn.test/tear.jpg', 'https://cdn.test/tag.jpg'],
     ['https://cdn.test/sleeve.jpg'],
@@ -2068,7 +2198,7 @@ test('the evidence append answers with what the case still needs, not only with 
 
   // A dispute the buyer is entitled to open without a photograph of the item stays that way
   // after an upload: the response states no requirement it did not state before.
-  const nothingRequired = await appendReturnEvidence(
+  const nothingRequired = await changeReturnEvidence(
     'requested',
     [],
     ['https://cdn.test/size-label.jpg'],

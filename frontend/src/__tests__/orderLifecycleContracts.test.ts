@@ -40,7 +40,9 @@ import {
   describeReturnCaseReason,
   describeReturnCaseStatement,
   returnCaseEvidenceLabel,
+  returnCaseEvidenceRemoveLabel,
   returnCaseShipmentCorrection,
+  withoutReturnCaseEvidenceAttachment,
   RETURN_CASE_CLAIM_WORDS,
   type ReturnCaseClaimBasis,
 } from '../utils/returnCase';
@@ -989,6 +991,68 @@ describe('describeReturnCaseAccount', () => {
     expect(dispatched[0].detail).toBeNull();
   });
 
+  it('names an attachment taken back off a case as a removal, not as evidence arriving', () => {
+    // Both of these reach the same state. What happened - or what happened to leave the case
+    // where it already was - is in the counts the record carries, and a line that read the
+    // destination alone told a seller that photographs had arrived on the day the buyer took
+    // one back off. The counts are the route's, written in the same transaction as the change.
+    const removed = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'evidence_review',
+        toStatus: 'evidence_review',
+        actorRole: 'buyer',
+        reason: 'Evidence changed on the case',
+        metadata: { addedCount: 0, removedCount: 1, heldCount: 1 },
+      })],
+      accountReader('seller'),
+    );
+    expect(removed[0].text).toBe('The buyer took 1 attachment off this return');
+    // The route wrote that phrase, not a person, and a record quoting its own bookkeeping as
+    // somebody's sentence is the lie ACCOUNT_BOOKKEEPING exists to stop.
+    expect(removed[0].detail).toBeNull();
+
+    // Several attachments, said as several. The count is the fact the seller is deciding on.
+    const many = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'evidence_review',
+        toStatus: 'evidence_review',
+        actorRole: 'buyer',
+        reason: 'Evidence changed on the case',
+        metadata: { addedCount: 0, removedCount: 2, heldCount: 0 },
+      })],
+      accountReader('buyer'),
+    );
+    expect(many[0].text).toBe('You took 2 attachments off this return');
+
+    // A swap keeps both halves of what it did. Length arithmetic would report nothing happening
+    // on the day the seller's decision changed shape.
+    const swapped = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'evidence_review',
+        toStatus: 'evidence_review',
+        actorRole: 'buyer',
+        reason: 'Evidence changed on the case',
+        metadata: { addedCount: 1, removedCount: 1, heldCount: 2 },
+      })],
+      accountReader('seller'),
+    );
+    expect(swapped[0].text)
+      .toBe('The buyer changed the attachments on this return, taking 1 off and adding 1');
+
+    // An append at the same state is still described the way it always has been.
+    const added = describeReturnCaseAccount(
+      [accountEvent({
+        fromStatus: 'evidence_review',
+        toStatus: 'evidence_review',
+        actorRole: 'buyer',
+        reason: 'Additional evidence uploaded',
+        metadata: { addedCount: 2 },
+      })],
+      accountReader('seller'),
+    );
+    expect(added[0].text).toBe('The buyer added evidence to this return');
+  });
+
   it('says what the record says about a case that went to review', () => {
     // The step-in route records the buyer as the actor and the elapsed window as the
     // reason. The reason column may hold either the buyer’s words or a sentence the
@@ -1258,7 +1322,7 @@ describe('the substance a return case is decided on', () => {
     // at 'requested' or 'evidence_review' (backend src/routes/returns.ts). Held at
     // the number rather than at the constant, so drift at either end is found here.
     expect(describeReturnCaseEvidenceRoom(claimFacts({ status: 'requested' }), 'buyer'))
-      .toEqual({ room: 20, canAdd: true });
+      .toEqual({ room: 20, canAdd: true, canEdit: false });
 
     // A seller is not the reader the route accepts — it answers anyone else with 403 —
     // and a case whose facts are no longer the buyer's to change is not open.
@@ -1278,16 +1342,19 @@ describe('the substance a return case is decided on', () => {
         claimFacts({ status: 'evidence_review', evidenceMediaUrls: held(19) }),
         'buyer',
       ),
-    ).toEqual({ room: 1, canAdd: true });
+    ).toEqual({ room: 1, canAdd: true, canEdit: true });
 
     // A full case has no room, and the control that would only produce a refusal is
-    // what the surface is not allowed to offer (§11).
+    // what the surface is not allowed to offer (§11). A case full of attachments can
+    // still have one taken back off it, which is a different question with a
+    // different answer - the ceiling says nothing can be added, it says nothing about
+    // what can be removed.
     expect(
       describeReturnCaseEvidenceRoom(
         claimFacts({ status: 'evidence_review', evidenceMediaUrls: held(20) }),
         'buyer',
       ),
-    ).toEqual({ room: 0, canAdd: false });
+    ).toEqual({ room: 0, canAdd: false, canEdit: true });
 
     // A record already holding more than the cap is a record, not an error to
     // correct here: the answer is that nothing more fits, never a negative room.
@@ -1296,7 +1363,42 @@ describe('the substance a return case is decided on', () => {
         claimFacts({ status: 'evidence_review', evidenceMediaUrls: held(23) }),
         'buyer',
       ),
-    ).toEqual({ room: 0, canAdd: false });
+    ).toEqual({ room: 0, canAdd: false, canEdit: true });
+
+    // A case holding nothing has nothing to take off it, however much room it has.
+    expect(
+      describeReturnCaseEvidenceRoom(claimFacts({ status: 'evidence_review' }), 'buyer')?.canEdit,
+    ).toBe(false);
+  });
+
+  it('takes one named attachment off the record and leaves the rest where it was', () => {
+    // Written by value, not by position: describeReturnCaseEvidence drops blank entries and
+    // keeps repeats, so the tile a reader pointed at is not reliably the entry at that index
+    // in the stored list. A control that removed the wrong one would be worse than none.
+    expect(withoutReturnCaseEvidenceAttachment(
+      claimFacts({ evidenceMediaUrls: ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'] }),
+      'https://cdn.test/a.jpg',
+    )).toEqual(['https://cdn.test/b.jpg']);
+
+    // The same address twice is two attachments in the record. Taking one off leaves the other,
+    // and says which one remains.
+    expect(withoutReturnCaseEvidenceAttachment(
+      claimFacts({ evidenceMediaUrls: ['https://cdn.test/same.jpg', 'https://cdn.test/same.jpg'] }),
+      'https://cdn.test/same.jpg',
+    )).toEqual(['https://cdn.test/same.jpg']);
+
+    // An address the record does not hold is not removed, and nothing else moves: a control
+    // that acted on the wrong attachment would be a mutation nobody asked for.
+    expect(withoutReturnCaseEvidenceAttachment(
+      claimFacts({ evidenceMediaUrls: ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg'] }),
+      'https://cdn.test/gone.jpg',
+    )).toEqual(['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg']);
+
+    // The words the control carries name which attachment it acts on, in the same ordinal the
+    // attachment itself is named by - "remove" with no object is an instruction nobody can act
+    // on. Only the buyer ever sees it, so there is no second wording.
+    expect(returnCaseEvidenceRemoveLabel(1, 3))
+      .toBe('Take evidence attachment 2 of 3 off this return');
   });
 
   it('names the reason a case was opened under, and says nothing about one it cannot name', () => {

@@ -27,7 +27,12 @@
  * describeReturnCaseStatement and returnCaseEvidenceLabel in utils/returnCase.ts —
  * the entitlement a return was opened under, the buyer's own account of the item, and
  * the media only they are allowed to attach. Every case read already carried all
- * three, and no surface had ever shown one of them. The sheet therefore holds one
+ * three, and no surface had ever shown one of them. Where the record still accepts a
+ * change to that media — the reader the evidence route accepts, a case at the states
+ * it accepts — the removal is offered on the attachment itself, through the same
+ * action machinery as every other move on the case, so a refusal reaches the reader
+ * the way every other refusal does and the host's refetch on an accepted move is what
+ * makes the tiles, the count and the shortfall line agree again. The sheet therefore holds one
  * ordering and does not mix it: what this case is now, what it is asking of the
  * reader, and only then what has already happened to it.
  *
@@ -56,7 +61,9 @@ import {
   getReturnCaseStatusLabel,
   buyerReturnAction,
   sellerReturnAction,
+  describeReturnCaseEvidenceRoom,
   returnCaseShipmentCorrection,
+  withoutReturnCaseEvidenceAttachment,
 } from '../../utils/returnCase';
 import { useAppTheme, type ThemeColors } from '../../theme/ThemeContext';
 import { HitSlop, Radius, Space } from '../../theme/designTokens';
@@ -120,6 +127,13 @@ export function ReturnCaseActionSheet<T>({
     [returnCase, role],
   );
 
+  // Whether this reader may still change what the case holds. It is the same answer the
+  // append control is gated by - the states the evidence route accepts, and the reader it
+  // accepts - with the half that control does not ask: a case holding attachments can have
+  // one taken back off it whether or not it has room for more. Nothing is offered on the
+  // strength of a case looking editable; the record has to accept the change (§11).
+  const evidenceRoom = returnCase ? describeReturnCaseEvidenceRoom(returnCase, role) : null;
+
   return (
     <>
       <BottomSheet visible onDismiss={onDismiss} snapPoint={0.7}>
@@ -147,6 +161,20 @@ export function ReturnCaseActionSheet<T>({
             caseFacts={returnCase}
             viewerRole={role}
             onOpenAttachment={setAttachmentIndex}
+            // The removal goes through the same action machinery as every other move on
+            // this case, so the refusal the server gives arrives in the same place as every
+            // other refusal, the seller is told through the same transition record, and the
+            // host's own refetch on an accepted move is what makes the tiles, the count and
+            // the shortfall line agree again.
+            onRemoveAttachment={evidenceRoom?.canEdit === true
+              ? (uri) => {
+                  void state.run({
+                    type: 'evidence',
+                    urls: withoutReturnCaseEvidenceAttachment(returnCase, uri),
+                    mode: 'replace',
+                  });
+                }
+              : undefined}
           />
         ) : null}
 

@@ -7,7 +7,7 @@ import { TypographyV2 } from '../../theme/typography.v2';
 import { AppInput } from '../ui/AppInput';
 import { haptics } from '../../utils/haptics';
 import type { ReturnCase, ReturnCaseStatus, ReturnRemedy } from '../../services/returnsApi';
-import { RETURN_WITHDRAWAL_OPTIONS, type ReturnWithdrawalReason } from '../../services/returnsApi';
+import { RETURN_WITHDRAWAL_OPTIONS, type ReturnCaseEvidenceMode, type ReturnWithdrawalReason } from '../../services/returnsApi';
 // The states a return is still its buyer's own to end come from the same owner that
 // now words the account of a closed case, so the control that offers the ending and
 // the record of one cannot disagree: RETURN_CASE_WITHDRAWABLE_STATUSES is the client
@@ -44,10 +44,13 @@ export type ReturnCaseAction =
    *  while the item is still with the buyer; the server answers 409 with its own
    *  wording otherwise, and that wording is what the caller shows. */
   | { type: 'withdraw'; reason: ReturnWithdrawalReason; note?: string }
-  /** Buyer evidence append — POST /return-cases/:id/evidence. The server
-   *  only accepts verified upload URLs while the case is in
-   *  'requested'/'evidence_review'. */
-  | { type: 'evidence'; urls: string[] };
+  /** Buyer evidence — POST /return-cases/:id/evidence. The server only accepts verified
+   *  upload URLs while the case is in 'requested'/'evidence_review', and refuses a list that
+   *  takes the case past the attachments one case holds (RETURN_CASE_EVIDENCE_LIMIT).
+   *  'append' adds to what the case holds. 'replace' restates the list the case should now
+   *  hold, which is the only way an attachment comes back off a return; omitting mode means
+   *  append, which is what every caller that existed before it meant. */
+  | { type: 'evidence'; urls: string[]; mode?: ReturnCaseEvidenceMode };
 
 type FormKind =
   | 'decision_approved'
@@ -484,12 +487,18 @@ export function ReturnCaseActions({ returnCase, role, isSubmitting, onAction, fo
           describeReturnCaseEvidenceRoom answers with the states the route accepts, the
           reader the route accepts, and the room the contracts leave; a case holding
           its full set of attachments gets no button that can only produce a refusal,
-          and a seller never sees a control the server answers 403. */}
+          and a seller never sees a control the server answers 403. The counterpart —
+          taking something back off a case that already holds it — is not here: it is
+          on the attachment itself, in components/returns/ReturnCaseClaimFacts.tsx,
+          because a control that removes one thing belongs on the thing it removes
+          and not in a list of verbs. That is where the reference puts it too, on the
+          cell (PhotoCellUxState's remove state, ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5). */}
       {evidenceRoom?.canAdd === true && activeForm !== 'evidence' && (
         <ActionRow
           label="Add evidence"
           icon="camera-outline"
           onPress={() => openForm('evidence')}
+          hint="Opens a picker for photographs or documents to attach to this return"
         />
       )}
       {status === 'approved' && activeForm !== 'shipment' && (

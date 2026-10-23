@@ -576,6 +576,24 @@ export const RETURN_REQUEST_REASONS = [
 export type ReturnRequestReason = typeof RETURN_REQUEST_REASONS[number];
 
 /**
+ * The most attachments a return case's record holds.
+ *
+ * The ceiling belongs to the record, not to the request that reaches it. Counting it only
+ * against a request body let a case that already held twenty attachments take another twenty,
+ * while every reader of this contract — the upload picker's own cap, the count line, the room
+ * a buyer is told they have left (frontend/src/utils/returnCase.ts, RETURN_CASE_EVIDENCE_LIMIT)
+ * — already behaves as though twenty were the limit the case holds. A number the clients
+ * assume and the server does not enforce is a contract that only fails once it is live.
+ *
+ * The reference states it on the module that renders the control, where the picker can know
+ * it before anything is chosen: `aftersales.rtn.wiremodel.PhotoModule` carries
+ * `getMaximumPhotosAllowed(): int` beside `getMinimumPhotosRequired(): java.lang.Integer`
+ * and the lists of reasons it applies to
+ * (verified against the shipped base.apk, ev_105b4798c0680bd2fe23bad782d6824b68cb560be405dfa607c80b5a11b1b379).
+ */
+export const RETURN_CASE_EVIDENCE_LIMIT = 20;
+
+/**
  * What each reason asks for as evidence before the case can be decided, expressed as a
  * minimum number of photographs. Absent means the reason does not turn on a photograph of
  * the item, and nothing is asked for.
@@ -651,6 +669,46 @@ export function evidenceExpectationForReason(
   return { minimumCount: minimum };
 }
 
+/**
+ * What changed between the attachments a case held and the attachments it now holds.
+ *
+ * Counted as a difference between the two lists, not as a difference in their lengths, and
+ * counted over occurrences rather than over distinct values: the same address can legitimately
+ * appear twice on one case, and a buyer who swaps a photograph of the packaging for a
+ * photograph of the damage sends back exactly as many attachments as they had. Length
+ * arithmetic reads that as nothing happening, and "nothing happened" is the wrong thing to tell
+ * a seller who is deciding on the case.
+ *
+ * Pure, so the arithmetic is testable without a database - the same reason the notice policy
+ * below is.
+ */
+export function describeEvidenceChange(
+  previous: readonly string[],
+  next: readonly string[],
+): { added: number; removed: number } {
+  const remaining = new Map<string, number>();
+  for (const url of next) remaining.set(url, (remaining.get(url) ?? 0) + 1);
+
+  let removed = 0;
+  for (const url of previous) {
+    const left = remaining.get(url) ?? 0;
+    if (left > 0) remaining.set(url, left - 1);
+    else removed += 1;
+  }
+
+  const stillMissing = new Map<string, number>();
+  for (const url of previous) stillMissing.set(url, (stillMissing.get(url) ?? 0) + 1);
+
+  let added = 0;
+  for (const url of next) {
+    const left = stillMissing.get(url) ?? 0;
+    if (left > 0) stillMissing.set(url, left - 1);
+    else added += 1;
+  }
+
+  return { added, removed };
+}
+
 export type ReturnCaseNoticeAudience = 'buyer' | 'seller' | 'both';
 
 export interface ReturnCaseNotice {
@@ -685,6 +743,10 @@ export function describeReturnCaseNotice(input: {
   actorRole: string;
   remedy?: string | null;
   amountGbp?: number | null;
+  /** Set by the evidence route when attachments were added to or taken off a case. The copy
+   *  for a case whose evidence changed has to name the change that happened, not the change
+   *  this branch was originally written for. */
+  evidenceChange?: { added: number; removed: number } | null;
 }): ReturnCaseNotice | null {
   const { fromStatus, toStatus, actorRole } = input;
   // Closing is the one move either side (or an operator) can make: the other
@@ -701,7 +763,24 @@ export function describeReturnCaseNotice(input: {
         body: `A buyer asked to return an order. Respond within ${SELLER_RESPONSE_WINDOW_HOURS} hours, or they can ask us to step in.`,
         requiresAction: true,
       };
-    case 'evidence_review':
+    case 'evidence_review': {
+      const change = input.evidenceChange;
+      if (change && change.removed > 0) {
+        // Something came off the case. A seller mid-decision is deciding on what the record
+        // holds, so what they need to know is the change, and a notice that said "added" here
+        // would be the same kind of lie as a control that only produces a refusal - the buyer
+        // took a photograph back, and the seller would be told the opposite of what happened.
+        // The decision still waits on them, so this is not a notice that asks for nothing.
+        return {
+          audience: 'seller',
+          eventType: 'resolution_status_changed',
+          title: 'Return evidence changed',
+          body: change.added > 0
+            ? `The buyer changed the attachments on their return request: ${change.removed} taken off, ${change.added} added.`
+            : `The buyer removed ${change.removed} ${change.removed === 1 ? 'attachment' : 'attachments'} from their return request.`,
+          requiresAction: true,
+        };
+      }
       // The first upload moves requested -> evidence_review; later uploads
       // stay put. Either way the seller has new evidence to read.
       return {
@@ -711,6 +790,7 @@ export function describeReturnCaseNotice(input: {
         body: 'The buyer added evidence to their return request.',
         requiresAction: true,
       };
+    }
     // A decision is made by the seller or an operator, and it is the buyer's
     // next step either way - the copy is written to the buyer and names no
     // decider, because an operator decision is not the seller's.
@@ -1018,6 +1098,11 @@ async function recordTransition(
       actorRole,
       remedy: typeof metadata?.remedy === 'string' ? metadata.remedy : null,
       amountGbp: typeof metadata?.amountGbp === 'number' ? metadata.amountGbp : null,
+      // Only the evidence route carries these, and only the evidence branch of the notice
+      // policy reads them. Everything else leaves them null and is told the same thing it was
+      // told before this existed.
+      evidenceAdded: typeof metadata?.evidenceAdded === 'number' ? metadata.evidenceAdded : null,
+      evidenceRemoved: typeof metadata?.evidenceRemoved === 'number' ? metadata.evidenceRemoved : null,
     },
   });
 }
@@ -1107,7 +1192,7 @@ export function registerReturnRoutes({
          */
         reason: z.enum(RETURN_REQUEST_REASONS),
         description: z.string().max(2000).optional(),
-        evidenceMediaUrls: z.array(z.string().url()).max(20).default([]),
+        evidenceMediaUrls: z.array(z.string().url()).max(RETURN_CASE_EVIDENCE_LIMIT).default([]),
         /**
          * Optional partial-refund request in GBP major units. Must be positive
          * and no greater than the order's paid total (validated against
@@ -1382,7 +1467,26 @@ export function registerReturnRoutes({
   });
 
   // POST /return-cases/:returnCaseId/evidence
-  // Buyer uploads additional evidence (photos).
+  // The one route that owns what a case holds as evidence. A buyer may add to that list
+  // ('append', what the upload picker has always done) or restate it ('replace' - the list the
+  // case should now hold). Restating it is the act a buyer needs when the photograph they sent
+  // is the wrong one: until now there was no way to take an attachment back off a return.
+  //
+  // The reference puts that control on the attachment itself. eBay's photo cell for a return
+  // has an identity of its own - `aftersales.rtn.wiremodel.ReturnPhotoCellComponent`
+  // `getUniqueId(): java.lang.String` and `getComparisonIdentifier(): java.lang.Object`
+  // (verified against the shipped base.apk, ev_3d3944807063a7e4e48c032715b82a062f840f83c56b11632f09564185fa6a76) -
+  // and the state behind that cell carries a removal in flight beside the add control it holds:
+  // fields `_removeLoadingState` and `action: com.ebay.mobile.experience.data.type.base.Action`,
+  // methods `updateRemoveLoadingState(boolean)` and `updatePhoto(Photo, String)`
+  // (aftersales.common.ui.compose.photo.PhotoCellUxState, ev_33746e008c6dc907fc880fc59edc038eac5c7281013418bbaa8ddfb6417ac4e5).
+  // Evidence there is a set of things the buyer can still change, not a list of addresses that
+  // only ever grows.
+  //
+  // A replace may name nothing at all: a case holding no evidence is a state this record has to
+  // be able to hold, and naming that is what keeps the shortfall line honest afterwards. An
+  // append must name at least one attachment - the assertion the previous schema made for every
+  // caller, which is now the assertion it makes for the one caller it applies to.
   app.post('/return-cases/:returnCaseId/evidence', async (request, reply) => {
     const authUserId = resolveAuthenticatedUserId(request);
     if (!authUserId) {
@@ -1392,8 +1496,12 @@ export function registerReturnRoutes({
 
     const paramsSchema = z.object({ returnCaseId: z.string().min(4).max(64) });
     const bodySchema = z.object({
-      evidenceMediaUrls: z.array(z.string().url()).min(1).max(20),
-    });
+      evidenceMediaUrls: z.array(z.string().url()).max(RETURN_CASE_EVIDENCE_LIMIT).default([]),
+      mode: z.enum(['append', 'replace']).default('append'),
+    }).refine(
+      (value) => value.mode === 'replace' || value.evidenceMediaUrls.length > 0,
+      { message: 'An append must name at least one attachment', path: ['evidenceMediaUrls'] },
+    );
 
     const { returnCaseId } = paramsSchema.parse(request.params);
     const payload = bodySchema.parse(request.body ?? {});
@@ -1434,7 +1542,8 @@ export function registerReturnRoutes({
         return { ok: false, error: 'Only the buyer can upload evidence' };
       }
 
-      // Evidence can only be added while in requested or evidence_review.
+      // Evidence belongs to a case whose facts are still the buyer's to change - the same two
+      // states whether the buyer is adding to the list or taking something back off it.
       if (
         returnCase.status !== 'requested' &&
         returnCase.status !== 'evidence_review'
@@ -1443,16 +1552,39 @@ export function registerReturnRoutes({
         reply.code(409);
         return {
           ok: false,
-          error: `Cannot add evidence from status '${returnCase.status}'`,
+          error: `Cannot change evidence from status '${returnCase.status}'`,
         };
       }
 
       const previousStatus = returnCase.status;
-      const newUrls = [...returnCase.evidence_media_urls, ...payload.evidenceMediaUrls];
+      const held = Array.isArray(returnCase.evidence_media_urls) ? returnCase.evidence_media_urls : [];
+      const newUrls = payload.mode === 'replace'
+        ? payload.evidenceMediaUrls
+        : [...held, ...payload.evidenceMediaUrls];
 
-      // An accepted upload always leaves the case in evidence review, whether it was
-      // already there or not.
-      const nextStatus: ReturnCaseStatus = 'evidence_review';
+      // The ceiling is on the record. Checked against the list the case will hold rather than
+      // the list in this request, because that is the number every client of this route already
+      // behaves as if it were true (RETURN_CASE_EVIDENCE_LIMIT above).
+      if (newUrls.length > RETURN_CASE_EVIDENCE_LIMIT) {
+        await client.query('ROLLBACK');
+        reply.code(409);
+        return {
+          ok: false,
+          error: `A return case holds at most ${RETURN_CASE_EVIDENCE_LIMIT} attachments, and this one holds ${held.length}`,
+        };
+      }
+
+      // What actually changed, counted as a difference between two lists rather than as a
+      // difference in their lengths: the buyer who swaps one photograph for another sends the
+      // same number of attachments they had, and a change of zero would be a lie about a fact
+      // the seller is deciding on.
+      const change = describeEvidenceChange(held, newUrls);
+
+      // Evidence arriving is what moves a request into evidence review. Evidence being taken
+      // back is not a step backwards on the state table: the seller has already been asked, and
+      // the record now states plainly how short the case is (evidenceExpectationForReason, read
+      // from the response below).
+      const nextStatus: ReturnCaseStatus = change.added > 0 ? 'evidence_review' : previousStatus;
 
       await client.query(
         `UPDATE return_cases
@@ -1463,7 +1595,7 @@ export function registerReturnRoutes({
         [returnCaseId, newUrls, nextStatus],
       );
 
-      // Every accepted append is recorded, not only the one that changed a status.
+      // Every accepted change is recorded, not only the one that changed a status.
       // What the seller is being asked to decide on is the evidence, not the state
       // code: an append that wrote nothing left the case's own account without the
       // fact a decision rests on, and the notice policy in this file already says as
@@ -1473,16 +1605,29 @@ export function registerReturnRoutes({
       // is not new to this file either: a corrected tracking number is recorded
       // exactly that way (resolveReverseShipmentDecision / 'correct'), and both
       // parties read those lines through the case's account.
-      await recordTransition(
-        client,
-        returnCaseId,
-        previousStatus,
-        nextStatus,
-        authUserId,
-        'buyer',
-        'Additional evidence uploaded',
-        { addedCount: payload.evidenceMediaUrls.length },
-      );
+      //
+      // A restatement that changed nothing writes no line. A case's account is the story of
+      // what happened to it, and a request that changed nothing did not happen.
+      if (change.added > 0 || change.removed > 0) {
+        await recordTransition(
+          client,
+          returnCaseId,
+          previousStatus,
+          nextStatus,
+          authUserId,
+          'buyer',
+          change.removed > 0
+            ? 'Evidence changed on the case'
+            : 'Additional evidence uploaded',
+          {
+            addedCount: change.added,
+            removedCount: change.removed,
+            heldCount: newUrls.length,
+            evidenceAdded: change.added,
+            evidenceRemoved: change.removed,
+          },
+        );
+      }
 
       await client.query('COMMIT');
 
