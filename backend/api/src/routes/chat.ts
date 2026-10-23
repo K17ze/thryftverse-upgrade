@@ -6468,6 +6468,16 @@ app.get('/chat/conversations/:conversationId', async (request) => {
   );
 
   const conversation = result.rows[0];
+  if (!conversation) {
+    // The membership check above passed and this read came back empty: the conversation was
+    // removed between the two queries (a group disbanded, a DM deleted by the other side).
+    // That is the same fact as never having had access to it, and it gets the same answer -
+    // 404, not a crash on `conversation.metadata`.
+    throw createApiError('CHAT_CONVERSATION_NOT_FOUND', 'Conversation not found', {
+      conversationId,
+      actorUserId,
+    });
+  }
   const conversationMetadata = asObject(conversation.metadata);
   const contextMap = await resolveConversationsContextBatch(db, [
     { conversationId, itemId: conversation.item_id },

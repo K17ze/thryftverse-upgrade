@@ -19,6 +19,12 @@
  * Registers the real `registerChatRoutes` against a fake `pg.Pool` that
  * faithfully emulates the batched counterparty query
  * (seller_id = $1, buyer_id = other DM member, status delivered/completed).
+ *
+ * The fake also emulates the detail projection the route composes in one SELECT - the
+ * conversation row plus its per-viewer `media_count` subquery - because the group is only a
+ * guard if it matches the SQL the route actually issues. It can also remove a conversation
+ * between the permission read and that projection, which is the concurrent-delete case the
+ * route must answer with 404 rather than a crash.
  */
 
 import assert from "node:assert/strict";
@@ -54,8 +60,12 @@ interface FakeOrder {
   status: string;
 }
 
-function fakeDb() {
+function fakeDb(options: { removedBetweenReads?: Set<string> } = {}) {
   const calls: Array<{ text: string; params?: unknown[] }> = [];
+  // Ids whose conversation row is gone by the time the detail projection runs while the
+  // membership row was still there for the permission query — the shape a disband or a
+  // delete by the other side leaves mid-request.
+  const removedBetweenReads = options.removedBetweenReads ?? new Set<string>();
 
   const conversations = new Map<string, FakeConversation>([
     [DM_REPEAT, { id: DM_REPEAT, type: "dm", owner_id: SELLER, item_id: null }],
@@ -164,9 +174,12 @@ function fakeDb() {
         return { rows: rows as unknown as T[], rowCount: rows.length } as QueryResult<T>;
       }
 
-      // ── GET /chat/conversations/:id — conversation row fetch ──
-      if (/FROM chat_conversations\s+WHERE id = \$1/.test(text)) {
-        const conv = conversations.get(String(params?.[0]));
+      // ── GET /chat/conversations/:id — conversation row fetch, including the
+      //    per-viewer media_count subquery the route composes in the same SELECT. ──
+      if (/FROM chat_conversations c\s+WHERE c\.id = \$1/.test(text)) {
+        const conv = removedBetweenReads.has(String(params?.[0]))
+          ? undefined
+          : conversations.get(String(params?.[0]));
         return {
           rows: (conv
             ? [{
@@ -178,6 +191,7 @@ function fakeDb() {
                 metadata: null,
                 created_at: "2026-01-01T00:00:00.000Z",
                 updated_at: "2026-01-03T00:00:00.000Z",
+                media_count: "0",
               }]
             : []) as unknown as T[],
           rowCount: conv ? 1 : 0,
@@ -204,8 +218,8 @@ function fakeDb() {
   return db;
 }
 
-async function buildApp() {
-  const db = fakeDb();
+async function buildApp(options: { removedBetweenReads?: Set<string> } = {}) {
+  const db = fakeDb(options);
   const app = Fastify();
 
   // Minimal auth stub — mirrors the production preHandler contract. The
@@ -265,7 +279,7 @@ test("seller viewing a repeat buyer sees priorCompletedOrders on the detail payl
     url: `/chat/conversations/${DM_REPEAT}`,
     headers: auth,
   });
-  assert.equal(res.statusCode, 200);
+  assert.equal(res.statusCode, 200, res.body);
   const body = res.json() as {
     conversation: { context?: { counterparty?: { priorCompletedOrders: number } } | null };
   };
@@ -295,7 +309,7 @@ test("the counterparty sees only THEIR seller-direction history (privacy scoping
     url: `/chat/conversations/${DM_REPEAT}`,
     headers: { ...auth, "x-test-user": REPEAT_BUYER },
   });
-  assert.equal(res.statusCode, 200);
+  assert.equal(res.statusCode, 200, res.body);
   const body = res.json() as {
     conversation: { context?: { counterparty?: unknown } | null };
   };
@@ -335,7 +349,7 @@ test("group conversations never emit counterparty commerce context", async () =>
     url: `/chat/conversations/${GROUP}`,
     headers: auth,
   });
-  assert.equal(res.statusCode, 200);
+  assert.equal(res.statusCode, 200, res.body);
   const body = res.json() as {
     conversation: { context?: { counterparty?: unknown } | null };
   };
@@ -349,7 +363,7 @@ test("inbox list payload carries the same counterparty field per item", async ()
     url: "/chat/conversations",
     headers: auth,
   });
-  assert.equal(res.statusCode, 200);
+  assert.equal(res.statusCode, 200, res.body);
   const body = res.json() as {
     items: Array<{ id: string; context?: { counterparty?: { priorCompletedOrders: number } } | null }>;
   };
@@ -357,4 +371,23 @@ test("inbox list payload carries the same counterparty field per item", async ()
   assert.equal(byId.get(DM_REPEAT)?.context?.counterparty?.priorCompletedOrders, 2);
   assert.equal(byId.get(DM_NEVER)?.context?.counterparty, undefined);
   assert.equal(byId.get(GROUP)?.context?.counterparty, undefined);
+});
+
+// A conversation can stop existing between the membership check and the detail projection.
+// The route read both rows and then dereferenced the second one: a removed conversation came
+// back as a 500 with "Cannot read properties of undefined". The answer to a conversation that
+// is not there is the same answer either way round.
+test("a conversation removed between the access check and the detail read answers 404, not 500", async () => {
+  const { app } = await buildApp({ removedBetweenReads: new Set([DM_REPEAT]) });
+  const res = await app.inject({
+    method: "GET",
+    url: `/chat/conversations/${DM_REPEAT}`,
+    headers: auth,
+  });
+  assert.equal(res.statusCode, 404, res.body);
+  const body = res.json() as Record<string, unknown>;
+  // Not a payload with an empty context: the client is told this conversation is gone, so it
+  // leaves the screen instead of rendering a header with nothing in it.
+  assert.equal(body.conversation, undefined);
+  assert.ok(/NOT_FOUND/i.test(JSON.stringify(body)), res.body);
 });
