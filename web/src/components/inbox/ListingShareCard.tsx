@@ -6,6 +6,10 @@
  * that deep-links to /item/[id]. Mirrors the mobile listing-share card:
  * the whole tile is the link; the meta row (time + receipt on own shares)
  * sits under the card in the same grammar as the bubbles.
+ *
+ * The seller dock states who the listing belongs to and — when the card's own
+ * record carries a standing — what that seller's published reputation is, in the
+ * same rating-then-count grammar the PDP and auction seller rows use.
  */
 
 import Link from 'next/link';
@@ -14,7 +18,7 @@ import { AppImage } from '@/components/ui/AppImage';
 import { Avatar } from '@/components/ui/Avatar';
 import { ClientTime } from '@/components/ui/ClientTime';
 import { Icon } from '@/components/ui/Icon';
-import { formatPrice } from '@/lib/utils/format';
+import { formatCount, formatPrice } from '@/lib/utils/format';
 import { useResolvedUsers } from '@/lib/hooks/home-modules';
 import { MessageActions, ReadReceipt, formatMessageTime } from './MessageBubble';
 
@@ -54,6 +58,19 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
     listing?.sellerUsername ?? (seller?.username ? seller.username : undefined);
   const sellerHref = sellerUsername ? `/u/${sellerUsername}` : null;
   const offerable = !!onMakeOffer && listing?.isSold !== true;
+  // The standing is the card's own: the read path writes the average over the
+  // seller's published reviews and how many there are
+  // (backend/api/src/lib/listingChatCardFacts.ts). Both facts arrive together or
+  // not at all — a score with no reviews behind it is a placeholder, not a
+  // reputation (same rule as the passport sheet and the structured-data seller
+  // row) — and an absent one renders nothing rather than a default.
+  const standing =
+    typeof listing?.sellerRating === 'number' &&
+    Number.isFinite(listing.sellerRating) &&
+    typeof listing?.sellerReviewCount === 'number' &&
+    listing.sellerReviewCount > 0
+      ? { rating: listing.sellerRating, reviewCount: listing.sellerReviewCount }
+      : null;
 
   const tile = (
     <div className="flex items-center gap-3 p-3">
@@ -117,30 +134,41 @@ export function ListingShareCard({ message: m, mine, showSeen, senderLabel, onRe
             tile
           )}
           {/* Seller + offer dock — the native share card's trust row
-              (@handle deep-links to the profile) and buyer-seat Make
-              offer, on one hairline under the product tile. */}
-          {sellerUsername || offerable ? (
+              (@handle deep-links to the profile, with the standing the card's
+              own record carries under it) and buyer-seat Make offer, on one
+              hairline under the product tile. */}
+          {sellerUsername || standing || offerable ? (
             <div className="flex items-center gap-2 border-t border-border-subtle px-3 py-2">
-              {sellerHref ? (
-                <Link
-                  href={sellerHref}
-                  aria-label={`View @${sellerUsername}'s profile`}
-                  className="pressable flex min-w-0 items-center gap-1.5"
-                >
-                  <Avatar src={seller?.avatar ?? ''} name={sellerUsername} size={18} />
-                  <span className="clamp-1 text-meta text-text-secondary">
-                    @{sellerUsername}
+              <div className="min-w-0 flex-1">
+                {sellerHref ? (
+                  <Link
+                    href={sellerHref}
+                    aria-label={`View @${sellerUsername}'s profile`}
+                    className="pressable flex min-w-0 items-center gap-1.5"
+                  >
+                    <Avatar src={seller?.avatar ?? ''} name={sellerUsername} size={18} />
+                    <span className="clamp-1 text-meta text-text-secondary">
+                      @{sellerUsername}
+                    </span>
+                  </Link>
+                ) : sellerUsername ? (
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Avatar src={seller?.avatar ?? ''} name={sellerUsername} size={18} />
+                    <span className="clamp-1 text-meta text-text-secondary">
+                      @{sellerUsername}
+                    </span>
                   </span>
-                </Link>
-              ) : sellerUsername ? (
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <Avatar src={seller?.avatar ?? ''} name={sellerUsername} size={18} />
-                  <span className="clamp-1 text-meta text-text-secondary">
-                    @{sellerUsername}
-                  </span>
-                </span>
-              ) : null}
-              <span className="flex-1" aria-hidden />
+                ) : null}
+                {standing ? (
+                  <p className="mt-0.5 flex items-center gap-1 text-caption text-text-secondary">
+                    <Icon name="star" filled size={12} className="text-rating-star" />
+                    <span className="tnum">{standing.rating.toFixed(1)}</span>
+                    <span className="tnum">
+                      · {formatCount(standing.reviewCount)} reviews
+                    </span>
+                  </p>
+                ) : null}
+              </div>
               {offerable ? (
                 <button
                   type="button"

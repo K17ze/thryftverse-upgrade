@@ -965,6 +965,19 @@ export function mapApiMessageToWebMessage(
                 ? listingShare.sellerUsername
                 : undefined,
             isSold: listingShare.isSold === true,
+            // The standing travels with the card. It is kept as the record states
+            // it: no numeric average maps to null, never to 0, and a count that
+            // isn't a number stays absent rather than becoming "0 reviews".
+            sellerRating:
+              typeof listingShare.sellerRating === 'number' &&
+              Number.isFinite(listingShare.sellerRating)
+                ? listingShare.sellerRating
+                : null,
+            sellerReviewCount:
+              typeof listingShare.sellerReviewCount === 'number' &&
+              Number.isFinite(listingShare.sellerReviewCount)
+                ? listingShare.sellerReviewCount
+                : 0,
           }
         : undefined,
     replyToMessageId: payload.replyToMessageId,

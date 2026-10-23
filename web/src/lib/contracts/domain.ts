@@ -490,6 +490,13 @@ export interface Message {
     condition?: string;
     sellerUsername?: string;
     isSold?: boolean;
+    /** The seller's published standing, written with the card by the read path
+     *  (backend/api/src/lib/listingChatCardFacts.ts): the average over published
+     *  reviews and how many there are. Both belong together - a score with no
+     *  reviews behind it states nothing - so neither is here when the record has
+     *  no standing. Absent is never a zero. */
+    sellerRating?: number | null;
+    sellerReviewCount?: number;
   };
   mediaUri?: string;
   /** Media flavour for mediaUri — drives the 'Photo' / 'Video'
