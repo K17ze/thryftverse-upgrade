@@ -1,7 +1,8 @@
-import { t } from "../../i18n";
+import { namespaceT } from "../../i18n/i18n";
 
 import { type Message } from "../../hooks/chat";
 import type { Conversation } from "../../domain";
+import { describeChatSenderName } from "../../utils/chatSenderName";
 
 /**
  * Map raw store conversation messages into the chat `Message` shape used by
@@ -20,6 +21,17 @@ export function hydrateConversationMessages(
     return [];
   }
 
+  // One name lookup for the whole hydration pass, in the same precedence the surfaces had:
+  // a bot's own display name beats a profile name for the same id.
+  const resolvedNames = new Map<string, string>(userLookup);
+  for (const [id, name] of botLookup) {
+    resolvedNames.set(id, name);
+  }
+
+  // Bounded by the call, not the module: a translator taken at module scope would answer in
+  // whatever language was current when this file was first imported.
+  const messaging = namespaceT("messaging");
+
   return entries.map((entry) => {
     const resolvedSenderId = entry.senderId;
 
@@ -28,10 +40,14 @@ export function hydrateConversationMessages(
 
     const sender: "me" | "other" = isCurrentUserSender ? "me" : "other";
 
-    const senderLabel =
-      botLookup.get(resolvedSenderId) ??
-      userLookup.get(resolvedSenderId) ??
-      (resolvedSenderId === "system" ? "System" : t('chat.fallbackUserName'));
+    const isSystemEntry = Boolean(entry.isSystem || entry.type === "system");
+
+    const senderLabel = describeChatSenderName(messaging, {
+      senderId: resolvedSenderId,
+      currentUserId,
+      names: resolvedNames,
+      isSystem: isSystemEntry,
+    });
 
     if (entry.offerPrice !== undefined && entry.originalPrice !== undefined) {
       return {
@@ -95,7 +111,7 @@ export function hydrateConversationMessages(
           ? "commerce_state"
           : entry.type === "listing_share" && entry.listing
             ? "listing_share"
-            : entry.isSystem || entry.type === "system"
+            : isSystemEntry
               ? "system"
               : entry.type === "voice"
                 ? "voice"

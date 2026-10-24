@@ -16,7 +16,7 @@ import { Space, Radius, Control, Stroke } from "../../theme/designTokens";
 import { TypographyV2 } from "../../theme/typography.v2";
 
 import { useAppTranslation } from '../../i18n/useAppTranslation';
-import { t } from "../../i18n";
+import { describeChatSenderName } from '../../utils/chatSenderName';
 
 import {
   isFirstInCluster as isFirstInClusterHelper,
@@ -124,6 +124,11 @@ export function ChatMessageItem({
   onDismissWarning }: ChatMessageItemProps) {
   const { colors } = useAppTheme();
   const haptic = useHaptic();
+  // The row reads its own copy from the messaging catalogue, the same way the bubble it renders
+  // and the divider above it do (src/components/chat/MessageBubble.tsx, the UnreadMessagesDivider
+  // below). It used to reach the flat table in src/i18n/index.ts, which is English for every
+  // language but three.
+  const { t } = useAppTranslation('messaging');
 
   const handleLongPress = (m: Message) => {
     if (selectionMode) {
@@ -293,13 +298,13 @@ export function ChatMessageItem({
           isMe ? styles.tombstoneMe : styles.tombstoneThem,
           { marginTop: spacingTop, marginBottom },
         ]}
-        accessibilityLabel={t('messaging.conversation.messageDeleted')}
+        accessibilityLabel={t('messaging:conversation.messageDeleted')}
       >
         <Ionicons name="close-circle-outline" size={14} color={colors.textMuted} />
         <Text style={styles.tombstoneText}>
           {isMe
-            ? t('messaging.conversation.youDeletedMessage')
-            : t('messaging.conversation.messageDeleted')}
+            ? t('messaging:conversation.youDeletedMessage')
+            : t('messaging:conversation.messageDeleted')}
         </Text>
       </View>
     );
@@ -308,7 +313,7 @@ export function ChatMessageItem({
         key={msg.id}
         onLongPress={() => handleLongPress(msg)}
         disableAnimation
-        accessibilityLabel={t('messaging.conversation.messageDeleted')}
+        accessibilityLabel={t('messaging:conversation.messageDeleted')}
       >
         {tombstoneBody}
       </AnimatedPressable>
@@ -466,11 +471,20 @@ export function ChatMessageItem({
                   );
                   return parent
                     ? {
-                        senderName: parent.senderLabel ?? t('chat.fallbackUserName'),
+                        // The name in a reply preview is the same claim as the name above a
+                        // bubble, so it resolves the same way: a name the record holds, or the
+                        // reader's own word for who is speaking.
+                        senderName: describeChatSenderName(t, {
+                          knownLabel: parent.senderLabel,
+                          senderId: parent.senderId,
+                          sender: parent.sender,
+                          currentUserId,
+                          isSystem: parent.type === "system" || parent.isSystem,
+                        }),
                         // A deleted parent must not render an empty preview —
                         // show the tombstone label instead.
                         text: parent.isDeleted
-                          ? t('messaging.conversation.messageDeleted')
+                          ? t('messaging:conversation.messageDeleted')
                           : parent.text ?? "" }
                     : null;
                 })()

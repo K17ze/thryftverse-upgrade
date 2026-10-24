@@ -31,6 +31,7 @@ import { useStore } from '../store/useStore';
 import { track } from '../analytics';
 import { useAppTranslation } from '../i18n/useAppTranslation';
 import { describeChatActivityLine } from '../utils/chatActivityLine';
+import { describeChatSenderName } from '../utils/chatSenderName';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
@@ -230,13 +231,18 @@ export default function GroupChatScreen({ navigation, route }: Props) {
   const hydratedMessages = useMemo<Message[]>(() => {
     if (!conversation?.messages.length) return [];
     return conversation.messages.map((entry) => {
-      const senderLabel =
-        conversation.participantProfiles?.find((p) => p.id === entry.senderId)?.displayName ??
-        conversation.participantProfiles?.find((p) => p.id === entry.senderId)?.username ??
-        'Member';
+      const profile = conversation.participantProfiles?.find((p) => p.id === entry.senderId);
+      // A member whose profile the app does not have was labelled 'Member' in every language
+      // but English. The name is the record's; only the gap-word comes from the catalogue.
+      const senderLabel = describeChatSenderName(t, {
+        senderId: entry.senderId,
+        currentUserId: currentUser?.id,
+        knownLabel: profile?.displayName ?? profile?.username ?? null,
+        isSystem: entry.isSystem || entry.type === 'system',
+      });
       return { ...entry, senderLabel };
     });
-  }, [conversation, currentUser?.id]);
+  }, [conversation, currentUser?.id, t]);
 
   // ─── Controller hook: message list, sync, send, retry, delete ───────
   const {
@@ -409,11 +415,16 @@ export default function GroupChatScreen({ navigation, route }: Props) {
       .filter((p) => p.id !== currentUser?.id)
       .map((p) => ({
         id: p.id,
-        displayName: p.displayName ?? p.username ?? 'Member',
+        // A profile with neither a display name nor a username was named 'Member', in English,
+        // in a screen the reader chose a different language for.
+        displayName: describeChatSenderName(t, {
+          senderId: p.id,
+          knownLabel: p.displayName ?? p.username ?? null,
+        }),
         username: p.username,
         role: conversation?.memberRoles?.[p.id],
       }));
-  }, [conversation?.participantProfiles, conversation?.memberRoles, currentUser?.id]);
+  }, [conversation?.participantProfiles, conversation?.memberRoles, currentUser?.id, t]);
 
   // Detect @mention being typed
   const handleInputChange = useCallback((text: string) => {
@@ -688,7 +699,15 @@ export default function GroupChatScreen({ navigation, route }: Props) {
               replyTo={
                 replyParent
                   ? {
-                      senderName: replyParent.senderLabel ?? 'Member',
+                      // The name in a reply preview resolves the same way the name above a
+                      // bubble does. It used to fall back to 'Member' - a role the record does
+                      // not state, in English, for a reader in any of the other twelve.
+                      senderName: describeChatSenderName(t, {
+                        knownLabel: replyParent.senderLabel,
+                        senderId: replyParent.senderId,
+                        sender: replyParent.sender,
+                        isSystem: replyParent.type === 'system' || replyParent.isSystem,
+                      }),
                       // A deleted parent must not render an empty preview —
                       // show the tombstone label instead (DM parity).
                       text: replyParent.isDeleted
@@ -926,7 +945,12 @@ export default function GroupChatScreen({ navigation, route }: Props) {
                 />
               ) : replyTo ? (
                 <ReplyQuote
-                  senderName={replyTo.senderLabel ?? 'Member'}
+                  senderName={describeChatSenderName(t, {
+                    knownLabel: replyTo.senderLabel,
+                    senderId: replyTo.senderId,
+                    sender: replyTo.sender,
+                    isSystem: replyTo.type === 'system' || replyTo.isSystem,
+                  })}
                   text={replyTo.text ?? ''}
                   onClose={() => setReplyTo(null)}
                   style={styles.replyQuote}

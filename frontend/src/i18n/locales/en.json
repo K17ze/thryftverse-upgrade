@@ -1924,6 +1924,8 @@
       "decline": "Decline",
       "confirm": "Confirm",
       "thryftUser": "Thryft user",
+      "you": "You",
+      "systemSender": "System",
       "untitledGroup": "Untitled Group",
       "conversationFallback": "Conversation",
       "noMessages": "No messages yet"

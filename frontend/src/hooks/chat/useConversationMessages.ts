@@ -57,6 +57,8 @@ import { isVideoUri } from "../../utils/media";
 import { shouldAutoScrollOnIncomingMessage } from "../../utils/chatScrollAnchor";
 import { makeStableId, createStableId } from "../../utils/createStableId";
 import { t } from "../../i18n";
+import { namespaceT } from "../../i18n/i18n";
+import { describeChatSenderName } from "../../utils/chatSenderName";
 import type { SupportedCurrencyCode } from "../../constants/currencies";
 import { DEFAULT_CURRENCY_CODE } from '../../constants/currencies';
 import type { CurrencyDisplayMode } from "../../utils/currency";
@@ -438,7 +440,7 @@ export function useConversationMessages({
         sender: "me",
         senderId: currentUser?.id ?? 'me',
         timestamp: new Date().toISOString(),
-        senderLabel: currentUser?.username ?? "you",
+        senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text:
           (counterRound ?? 0) > 0
             ? `Counter-offer: ${formatFromFiat(price, DEFAULT_CURRENCY_CODE)}`
@@ -1071,7 +1073,7 @@ export function useConversationMessages({
         sender: "me",
         senderId: currentUser?.id ?? 'me',
         timestamp: new Date().toISOString(),
-        senderLabel: currentUser?.username ?? "you",
+        senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: trimmed,
         status: "sending",
         clientMessageId,
@@ -1505,7 +1507,7 @@ export function useConversationMessages({
         sender: 'me',
         senderId: currentUser?.id ?? 'me',
         timestamp: new Date().toISOString(),
-        senderLabel: currentUser?.username ?? 'you',
+        senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: '',
         voiceUri: draft.uri,
         voiceDurationMs: draft.durationMs,
@@ -1641,7 +1643,7 @@ export function useConversationMessages({
         sender: "me",
         senderId: currentUser?.id ?? 'me',
         timestamp: new Date().toISOString(),
-        senderLabel: currentUser?.username ?? "you",
+        senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: "",
         mediaUri: uri,
         mediaType,
@@ -1688,7 +1690,7 @@ export function useConversationMessages({
         sender: 'me',
         senderId: currentUser?.id ?? 'me',
         timestamp: new Date().toISOString(),
-        senderLabel: currentUser?.username ?? 'you',
+        senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: '',
         documentUri: pendingDocument.uri,
         documentName: pendingDocument.name,
@@ -1737,7 +1739,7 @@ export function useConversationMessages({
         sender: 'me',
         senderId: currentUser?.id ?? 'me',
         timestamp: new Date().toISOString(),
-        senderLabel: currentUser?.username ?? 'you',
+        senderLabel: describeChatSenderName(namespaceT("messaging"), { sender: "me", knownLabel: currentUser?.username }),
         text: `Shared a listing: ${listing.title}`,
         listing: {
           id: listing.id,

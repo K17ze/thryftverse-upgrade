@@ -48,7 +48,12 @@ export function useHydratedChatMessages({
   const userLookup = useMemo(() => {
     const map = new Map<string, string>();
 
-    map.set("me", currentUser?.username ?? "you");
+    // This map holds names the record has. The reader's own word for themself is resolved where
+    // a row is drawn (src/utils/chatSenderName.ts) - carried here it would freeze whichever
+    // language was current when the conversation was opened.
+    if (currentUser?.username) {
+      map.set("me", currentUser.username);
+    }
 
     if (currentUser?.id) {
       map.set(currentUser.id, currentUser.username);

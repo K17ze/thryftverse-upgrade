@@ -12,7 +12,7 @@ import { Space, Radius, Control } from "../../theme/designTokens";
 import { TypographyV2 } from "../../theme/typography.v2";
 
 import { useAppTranslation } from "../../i18n/useAppTranslation";
-import { t } from "../../i18n";
+import { describeChatSenderName } from "../../utils/chatSenderName";
 
 import { KeyboardStickyView } from "../../platform/keyboard/KeyboardProvider";
 
@@ -299,7 +299,14 @@ export function ChatComposer({
 
             {isSlotVisible(resolution, 'replyQuote') && replyTo ? (
               <ReplyQuote
-                senderName={replyTo.senderLabel ?? t('chat.fallbackUserName')}
+                // The name in a reply preview resolves the same way the name above a bubble
+                // does - a name the record holds, or the reader's word for who is speaking.
+                senderName={describeChatSenderName(msg, {
+                  knownLabel: replyTo.senderLabel,
+                  senderId: replyTo.senderId,
+                  sender: replyTo.sender,
+                  isSystem: replyTo.type === 'system' || replyTo.isSystem,
+                })}
                 text={replyTo.text ?? ""}
                 onClose={onCloseReply}
               />
