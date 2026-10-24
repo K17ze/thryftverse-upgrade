@@ -7,9 +7,8 @@ import { usePeerPresence } from "../../services/realtimeClient";
 import { useToast } from "../../context/ToastContext";
 import { useStore, type User } from "../../store/useStore";
 
-import { t, getI18nLocale } from "../../i18n";
 import { useAppTranslation } from "../../i18n/useAppTranslation";
-import { formatRelativeTime } from "../../utils/dateFormat";
+import { describeChatActivityLine } from "../../utils/chatActivityLine";
 import { describeSellerStanding } from "../../utils/sellerStanding";
 
 import type { ChatHeaderSignal } from "../../domain/chatHeaderSignal";
@@ -36,11 +35,15 @@ export interface UseChatHeaderDataResult {
   topBarTitle: string;
   /**
    * The one thing this header is allowed to state about the conversation, typed by what it
-   * claims (domain/chatHeaderSignal.ts). Presence when the backend reports presence; the
-   * peer's published seller record when the system has nothing live to say; a neutral label
-   * when it has neither. It is never a placeholder standing in for an unknown.
+   * claims (domain/chatHeaderSignal.ts), or null when the system has nothing to state. What is
+   * happening in the thread right now - someone composing, how many people are in a group, what
+   * the backend last saw of the peer - is worded by the shared activity-line resolver
+   * (utils/chatActivityLine.ts) out of the messaging catalogue, in the language the reader is
+   * reading. The peer's published seller record takes the line when nothing live is known. When
+   * neither is known the header is quiet: it used to carry a neutral label there
+   * ("Marketplace message"), which named what the screen already was (§11, §4).
    */
-  topBarSignal: ChatHeaderSignal;
+  topBarSignal: ChatHeaderSignal | null;
   topBarInitials: string;
   /** True only while the backend confirms the DM peer is online. */
   isPartnerOnline: boolean;
@@ -71,6 +74,11 @@ export function useChatHeaderData({
   // The seller's standing is worded by the catalogue, in the same namespace the item card,
   // the seller card and the listing card use it from (utils/sellerStanding.ts).
   const { t: catalogue } = useAppTranslation("commerce");
+  // Everything else this header says about the conversation - who is composing, how many
+  // people are in a group, what the backend last saw of the peer, and what to call a thread
+  // when none of that is known - is worded by the messaging catalogue, the namespace the inbox
+  // row, the conversation info sheet and the composer already read those claims from.
+  const { t: messaging } = useAppTranslation("messaging");
 
   const resolvedPartnerId = useMemo(() => {
     if (isGroup) return null;
@@ -134,9 +142,14 @@ export function useChatHeaderData({
     });
   }, [resolvedPartnerId, conversation?.id, addBlockedUser, removeBlockedUser, setConversationBlocked, show]);
 
+  // The name the header falls back to when no participant record resolved. It is the same
+  // string the inbox row falls back to (components/inbox/InboxRow.tsx), from the same
+  // namespace, so one person who cannot be named is named the same way on both surfaces.
+  const unnamedParticipant = () => messaging('messaging:common.thryftUser');
+
   const sellerHandle = resolvedPartnerId
-    ? (partnerProfile?.displayName || partnerProfile?.username || partnerSummary?.displayName || partnerSummary?.username || userLookup.get(resolvedPartnerId) || t('chat.fallbackUserName'))
-    : t('chat.fallbackUserName');
+    ? (partnerProfile?.displayName || partnerProfile?.username || partnerSummary?.displayName || partnerSummary?.username || userLookup.get(resolvedPartnerId) || unnamedParticipant())
+    : unnamedParticipant();
 
   const avatarUri = !isGroup
     ? conversation?.avatar ||
@@ -148,7 +161,7 @@ export function useChatHeaderData({
       null
     : conversation?.avatar ?? null;
   const topBarTitle = isGroup
-    ? (conversation?.title ?? t('chat.groupChatLabel'))
+    ? (conversation?.title?.trim() || messaging('messaging:common.untitledGroup'))
     : sellerHandle;
   // The standing comes from the profile aggregate's published review facts - the same
   // ratingAverage / reviewCount pair the seller's own profile page renders. A null
@@ -176,35 +189,36 @@ export function useChatHeaderData({
     [catalogue, isGroup, itemCardCarriesStanding, profileQuery.aggregate],
   );
 
-  // Presence subtitle is only derived from a real backend signal: "Online"
-  // while the peer is connected, "Active {time}" from their persisted
-  // last-seen, and the plain context label when presence is unknown or the
-  // peer hides their activity status.
-  const presenceSubtitle = !isGroup && peerPresence
-    ? peerPresence.isOnline
-      ? t('chat.presence.online')
-      : peerPresence.lastSeenAt
-        ? t('chat.presence.lastActive', {
-            time: formatRelativeTime(peerPresence.lastSeenAt, getI18nLocale()),
-          })
-        : null
-    : null;
+  // The live line under the title is one claim, and it is worded by the resolver that owns
+  // it (utils/chatActivityLine.ts) out of the messaging catalogue. What this file decides is
+  // only which claim the record supports: someone composing now, how many people are in a
+  // group, or what the backend last saw of the peer - "Online now" from the live presence
+  // feed, a last-seen time from their persisted profile, and nothing at all when presence is
+  // unknown or the peer hides their activity status.
+  const liveLine = useMemo(
+    () =>
+      describeChatActivityLine(messaging, isTyping
+        ? { kind: 'typing' }
+        : isGroup
+          ? { kind: 'members', count: conversation?.participantIds?.length }
+          : {
+              kind: 'presence',
+              isOnline: peerPresence?.isOnline,
+              lastSeenAt: peerPresence?.lastSeenAt,
+            }),
+    [conversation?.participantIds, isGroup, isTyping, messaging, peerPresence],
+  );
 
   const isPartnerOnline = !isGroup && peerPresence?.isOnline === true;
 
-  // One line, filled by the strongest thing the system can truthfully say. A live presence
-  // fact outranks a standing because it is about this conversation right now; the standing is
-  // what takes the line when nothing live is known — replacing the generic label that used to
-  // stand there — and the neutral label remains only when neither is known.
-  const topBarSignal = useMemo<ChatHeaderSignal>(() => {
-    if (isTyping) return { kind: 'typing', text: 'typing…' };
-    if (isGroup) {
-      return {
-        kind: 'members',
-        text: `${conversation?.participantIds?.length ?? 0} members`,
-      };
-    }
-    if (presenceSubtitle) return { kind: 'presence', text: presenceSubtitle };
+  // One line, filled by the strongest thing the system can truthfully say. What is happening
+  // in the thread right now outranks a standing because it is about this conversation at this
+  // moment; the standing is what takes the line when nothing live is known. When neither is
+  // known the line is absent, and ChatTopBar draws nothing under the title - which is what it
+  // already does with a null signal, and what the reference header does when its `signal`
+  // field carries no claim (domain/chatHeaderSignal.ts).
+  const topBarSignal = useMemo<ChatHeaderSignal | null>(() => {
+    if (liveLine) return liveLine;
     if (partnerStanding) {
       return {
         kind: 'standing',
@@ -212,8 +226,8 @@ export function useChatHeaderData({
         spoken: partnerStanding.spoken,
       };
     }
-    return { kind: 'none', text: t('chat.marketplaceChatLabel') };
-  }, [conversation?.participantIds, isGroup, isTyping, partnerStanding, presenceSubtitle]);
+    return null;
+  }, [liveLine, partnerStanding]);
   const topBarInitials = isGroup
     ? (conversation?.title
         ?.split(" ")

@@ -307,3 +307,68 @@ describe('files part-way onto the maintained catalogues', () => {
     }
   });
 });
+
+/**
+ * The strings utils/chatActivityLine.ts words a chat header from.
+ *
+ * The resolver takes the surface's translate function and names its namespace on every key it
+ * asks for - `messaging:conversation.lastActive`, `groups:members.totalCount` - because the
+ * member count is one claim this app already words correctly in
+ * screens/GroupMembersScreen.tsx, and a chat header has no business wording the same count a
+ * different way. Here the ask goes through the real i18next runtime rather than a mock: copy
+ * authored into a locale file has to reach a reader through the system that actually serves
+ * them, and a plural family has to be selected by their grammar.
+ */
+describe('the strings a chat header states about the people in it', () => {
+  const catalogue = (lng: string) =>
+    JSON.parse(readFileSync(fileURLToPath(new URL(`src/i18n/locales/${lng}.json`, FRONTEND)), 'utf8'));
+
+  it('are held in the language the reader chose, across the namespaces a resolver addresses', async () => {
+    for (const lng of ['en', 'es', 'de', 'ar', 'ja', 'ru'] as const) {
+      await setI18nLocale(lng);
+      const held = catalogue(lng);
+      expect(translate('messaging:common.thryftUser'), lng).toBe(held.messaging.common.thryftUser);
+      expect(translate('messaging:common.untitledGroup'), lng).toBe(held.messaging.common.untitledGroup);
+      expect(translate('messaging:conversation.lastActive', { time: '12m' }), lng).toBe(
+        held.messaging.conversation.lastActive.replace('{{time}}', '12m'),
+      );
+      // The activity line asks for these two as well, and they were already written in every
+      // language this app ships.
+      expect(translate('messaging:conversation.onlineNow'), lng).toBe(held.messaging.conversation.onlineNow);
+      expect(translate('messaging:conversation.typingIndicator'), lng).toBe(
+        held.messaging.conversation.typingIndicator,
+      );
+    }
+
+    // The header no longer reaches for any of the flat table's chat labels, and the neutral
+    // label it used to fall back to is not drawn anywhere.
+    await setI18nLocale('en');
+    const source = readFileSync(fileURLToPath(new URL('src/hooks/chat/useChatHeaderData.ts', FRONTEND)), 'utf8');
+    expect(source).not.toMatch(/marketplaceChatLabel|groupChatLabel|chat\.presence\./);
+    expect(source).toContain('describeChatActivityLine');
+  });
+
+  it('selects the plural form the reader’s grammar has a word for', async () => {
+    await setI18nLocale('en');
+    // One is not the other. The single string this surface used to read said "1 members".
+    expect(translate('groups:members.totalCount', { count: 1 })).toBe('1 member');
+    expect(translate('groups:members.totalCount', { count: 4 })).toBe('4 members');
+
+    await setI18nLocale('ar');
+    // Two has its own word in Arabic and seven another; neither is reachable by joining a number
+    // onto a noun.
+    expect(translate('groups:members.totalCount', { count: 2 })).toBe('عضوان');
+    expect(translate('groups:members.totalCount', { count: 7 })).toBe('7 أعضاء');
+
+    await setI18nLocale('ru');
+    expect(translate('groups:members.totalCount', { count: 1 })).toBe('1 участник');
+    expect(translate('groups:members.totalCount', { count: 3 })).toBe('3 участника');
+    expect(translate('groups:members.totalCount', { count: 5 })).toBe('5 участников');
+
+    await setI18nLocale('ja');
+    // A language with one form gets one form, in the order that language puts it.
+    expect(translate('groups:members.totalCount', { count: 4 })).toBe('メンバー4人');
+
+    await setI18nLocale('en');
+  });
+});

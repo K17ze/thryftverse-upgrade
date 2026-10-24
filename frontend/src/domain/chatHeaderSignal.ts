@@ -18,6 +18,27 @@
  * the same shape at the screen level - titleBar, itemCard, messages, footer, each composed
  * upstream.
  *
+ * The narrowness is not incidental, and this is the part that decided how far Thryftverse took
+ * the same shape. Inspected directly this pass (`rea inspect-android-class` on the same
+ * base.apk, evidence ev_26a6bb67f86c5f92c4939394e11097a7bf27998067dac50110dd109dba80a19d):
+ * `Signal` is a Kotlin data class of exactly two components - `getLabel(): java.lang.String`,
+ * `getType(): SignalType` - and `SignalType` is an enum with **one** value, `REPEAT_BUYER`
+ * (field_count 3: the two synthetic array fields and that one constant). So the reference
+ * header carries exactly one durable claim about the other person, its label arrives already
+ * composed as a resource string, and when the app has nothing of that kind to say the field is
+ * absent: there is no fifth value meaning "nothing to report", and no filler sentence standing
+ * in for one. Typing and participant counts are not signals at all there.
+ *
+ * Thryftverse does state those two, because this app has a live backend that reports them
+ * (`chat.typing.update` events, `participantIds`, the presence aggregate) and a marketplace
+ * buyer reads them as information about a thread. They are kept for that reason - and only
+ * the filler is dropped. `kind: 'none'` existed to hold a neutral label for the case where the
+ * system knows nothing, and the label it held said "Marketplace message": a line that names
+ * what the screen already is. A null signal now means no line, which is what
+ * components/chat/ChatTopBar.tsx has always done with one (`signal?: ChatHeaderSignal | null`,
+ * and its own comment: nothing is drawn when no signal is passed). §11 calls this fail-closed:
+ * the header states a claim or it is quiet.
+ *
  * `titleAccessibility` is a second authored string next to `title`, not a decoration: a header
  * that is read out loud needs a phrase that names what a number is. `spoken` here serves the
  * same purpose and is only present when the visible text would be ambiguous without it.
@@ -25,7 +46,8 @@
  * Kind is not presentation. It says which claim the line is making about this conversation, so
  * a renderer can decide what evidence a claim needs - a peer's record gets the star glyph the
  * seller card uses, a live presence fact does not, and a trust mark is never drawn for a claim
- * the backend never made.
+ * the backend never made. The wording of every kind is composed by utils/chatActivityLine.ts
+ * and utils/sellerStanding.ts out of the catalogue; no surface writes a sentence here itself.
  */
 
 export type ChatHeaderSignalKind =
@@ -36,9 +58,7 @@ export type ChatHeaderSignalKind =
   /** The peer's published seller record: what buyers said about them. */
   | 'standing'
   /** A group's size - the only thing a group header can truthfully state by itself. */
-  | 'members'
-  /** Nothing the system can state. The header shows its neutral label and invents nothing. */
-  | 'none';
+  | 'members';
 
 export interface ChatHeaderSignal {
   kind: ChatHeaderSignalKind;

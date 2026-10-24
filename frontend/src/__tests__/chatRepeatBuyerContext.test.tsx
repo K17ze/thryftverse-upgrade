@@ -13,17 +13,30 @@
  *    state (domain/chatHeaderSignal.ts).
  *  - useChatHeaderData composes that signal from server records only: the
  *    peer's published profile, a backend presence signal when one exists,
- *    and nothing invented when neither does.
+ *    and nothing invented when neither does - which, since the neutral label
+ *    was dropped, now means no line rather than a label that names nothing.
+ *  - utils/chatActivityLine.ts words what a conversation is doing - typing,
+ *    a group's size, a peer's last seen - out of the messaging catalogue in
+ *    whichever language the reader is reading, and names a participant only
+ *    when a participant was actually resolved.
  */
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Conversation, ConversationContext } from '../domain';
 import { ChatListingContextBar } from '../components/chat/ChatListingContextBar';
 import { ChatTopBar } from '../components/chat/ChatTopBar';
 import { useChatHeaderData } from '../hooks/chat/useChatHeaderData';
+import { describeChatActivityLine } from '../utils/chatActivityLine';
 import enJson from '../i18n/locales/en.json';
+import deJson from '../i18n/locales/de.json';
+import jaJson from '../i18n/locales/ja.json';
+import arJson from '../i18n/locales/ar.json';
+
+// Which language the mocked translator answers in. A guard that only ever reads English
+// cannot tell an authored translation from a hardcoded string, and that is the question here.
+const copyLanguage = vi.hoisted(() => ({ value: 'en' as 'en' | 'de' | 'ja' | 'ar' }));
 
 // ── Theme mock (same token shape as awayModeOwnerSurface.test.tsx) ──
 vi.mock('../theme/ThemeContext', () => {
@@ -60,40 +73,55 @@ vi.mock('../theme/ThemeContext', () => {
   };
 });
 
-// ── i18n mock resolving the real en.json messaging namespace — asserts
-//    rendered copy equals shipped strings (incl. _one/_other plurals). ──
-vi.mock('../i18n/useAppTranslation', () => {
-  const t = (key: string, opts?: Record<string, unknown>) => {
-    // A key may name its namespace (`commerce:checkout.sellerRating`) or rely on the one the
-    // caller bound. Both resolve against the shipped JSON — the seller-standing copy lives in
-    // `commerce`, and asserting it from the wrong namespace would silently assert nothing.
-    const [namespace, scoped] = key.includes(':')
-      ? [key.split(':')[0], key.split(':')[1]]
-      : ['messaging', key];
-    let node: unknown =
-      (enJson as Record<string, unknown>)[namespace] ?? enJson.messaging;
-    const parts = scoped.split('.');
-    let leaf = node as Record<string, unknown> | undefined;
-    for (const part of parts.slice(0, -1)) {
-      leaf = leaf?.[part] as Record<string, unknown> | undefined;
+/**
+ * Resolve a key against the shipped namespace JSON of whichever language the case asked for.
+ *
+ * This is the file's translator, in both directions: it is what the mocked
+ * `useAppTranslation` hands the components and hooks below, and it is what the activity-line
+ * cases call directly, so an assertion is always against the string a reader would actually be
+ * shown - including which plural form their grammar selects.
+ */
+function resolveCatalogueText(key: string, opts?: Record<string, unknown>): string {
+  // A key may name its namespace (`commerce:checkout.sellerRating`) or rely on the one the
+  // caller bound. Both resolve against the shipped JSON — the seller-standing copy lives in
+  // `commerce`, and asserting it from the wrong namespace would silently assert nothing.
+  const catalogues = { en: enJson, de: deJson, ja: jaJson, ar: arJson } as Record<string, object>;
+  const doc = catalogues[copyLanguage.value] ?? enJson;
+  const [namespace, scoped] = key.includes(':')
+    ? [key.split(':')[0], key.split(':')[1]]
+    : ['messaging', key];
+  let node: unknown = (doc as Record<string, unknown>)[namespace] ?? (doc as Record<string, unknown>).messaging;
+  const parts = scoped.split('.');
+  let leaf = node as Record<string, unknown> | undefined;
+  for (const part of parts.slice(0, -1)) {
+    leaf = leaf?.[part] as Record<string, unknown> | undefined;
+  }
+  const base = parts[parts.length - 1];
+  const count = typeof opts?.count === 'number' ? opts.count : undefined;
+  // The plural form is chosen the way i18next chooses it - by the reader's grammar, through
+  // Intl.PluralRules - so a case that asks for a count asks for the form that grammar has a
+  // word for. Picking `_one`/`_other` by hand here would hide a wrong form in a language with
+  // more than two.
+  const pluralKey =
+    count === undefined ? base : `${base}_${new Intl.PluralRules(copyLanguage.value).select(count)}`;
+  let str =
+    (leaf?.[pluralKey] as string | undefined) ??
+    (leaf?.[base] as string | undefined) ??
+    key;
+  if (opts) {
+    for (const [k, v] of Object.entries(opts)) {
+      str = str.replaceAll(`{{${k}}}`, String(v));
     }
-    const base = parts[parts.length - 1];
-    const count = typeof opts?.count === 'number' ? opts.count : undefined;
-    const pluralKey =
-      count === 1 ? `${base}_one` : count !== undefined ? `${base}_other` : base;
-    let str =
-      (leaf?.[pluralKey] as string | undefined) ??
-      (leaf?.[base] as string | undefined) ??
-      key;
-    if (opts) {
-      for (const [k, v] of Object.entries(opts)) {
-        str = str.replaceAll(`{{${k}}}`, String(v));
-      }
-    }
-    return str;
-  };
-  return { useAppTranslation: () => ({ t, i18n: { language: 'en' } }) };
-});
+  }
+  return str;
+}
+
+vi.mock('../i18n/useAppTranslation', () => ({
+  useAppTranslation: () => ({
+    t: (key: string, opts?: Record<string, unknown>) => resolveCatalogueText(key, opts),
+    i18n: { language: copyLanguage.value },
+  }),
+}));
 
 vi.mock('../components/common/AppIcon', () => ({
   AppIcon: () => null,
@@ -406,19 +434,32 @@ async function readHeader(overrides: Partial<Parameters<typeof useChatHeaderData
 }
 
 describe('useChatHeaderData — the header speaks from the record it was given', () => {
+  beforeEach(() => {
+    copyLanguage.value = 'en';
+    peerState.aggregate = null;
+    peerState.presence = null;
+  });
+
+  /** A claim the record supports must actually be there; a null here is a failure, not a shape. */
+  function requireSignal(header: ReturnType<typeof useChatHeaderData>): NonNullable<ReturnType<typeof useChatHeaderData>['topBarSignal']> {
+    if (!header.topBarSignal) {
+      throw new Error('the header stated nothing where the record supports a claim');
+    }
+    return header.topBarSignal;
+  }
+
   it('states the peer’s standing using the catalogue wording', async () => {
     peerAggregate(4.6, 34);
-    peerState.presence = null;
 
-    const header = await readHeader();
-    expect(header.topBarSignal.kind).toBe('standing');
-    expect(header.topBarSignal.text).toBe(
+    const signal = requireSignal(await readHeader());
+    expect(signal.kind).toBe('standing');
+    expect(signal.text).toBe(
       enJson.commerce.checkout.sellerRating_other
         .replace('{{rating}}', '4.6')
         .replace('{{count}}', '34'),
     );
     // The spoken phrase is the one that names what the number is.
-    expect(header.topBarSignal.spoken).toBe(
+    expect(signal.spoken).toBe(
       enJson.commerce.checkout.sellerRatingA11y_other
         .replace('{{rating}}', '4.6')
         .replace('{{count}}', '34'),
@@ -427,23 +468,33 @@ describe('useChatHeaderData — the header speaks from the record it was given',
 
   it('invents no standing for a peer whose record states none', async () => {
     peerAggregate(null, 0);
-    peerState.presence = null;
 
     const header = await readHeader();
-    expect(header.topBarSignal.kind).toBe('none');
-    expect(header.topBarSignal.text).not.toMatch(/\d/);
-    expect(header.topBarSignal.spoken).toBeUndefined();
+    expect(header.topBarSignal).toBeNull();
     // Identity still resolves from the same record: the header is not blank, it is accurate.
     expect(header.topBarTitle).toBe('vintage_leeds');
   });
 
-  it('a live presence fact outranks the standing', async () => {
+  it('a live presence fact outranks the standing, in the words the catalogue carries', async () => {
     peerAggregate(4.9, 128);
     peerState.presence = { isOnline: true };
 
-    const header = await readHeader();
-    expect(header.topBarSignal.kind).toBe('presence');
-    expect(header.isPartnerOnline).toBe(true);
+    const signal = requireSignal(await readHeader());
+    expect(signal.kind).toBe('presence');
+    // Not "Online" as this hook used to write it: the maintained presence line, the one that
+    // says "now", is what appears - and it is the same string ChatTopBar is handed.
+    expect(signal.text).toBe(enJson.messaging.conversation.onlineNow);
+    expect(signal.spoken).toBeUndefined();
+    expect((await readHeader()).isPartnerOnline).toBe(true);
+  });
+
+  it('the same presence fact in Deutsch is the German sentence, not the English one', async () => {
+    peerState.presence = { isOnline: true };
+    copyLanguage.value = 'de';
+
+    const signal = requireSignal(await readHeader());
+    expect(signal.text).toBe(deJson.messaging.conversation.onlineNow);
+    expect(signal.text).not.toBe(enJson.messaging.conversation.onlineNow);
   });
 
   /** A DM bound to a listing — the shape ChatScreen renders an item context bar for. */
@@ -482,9 +533,7 @@ describe('useChatHeaderData — the header speaks from the record it was given',
       conversation: itemThread({ sellerRating: 4.6, sellerReviewCount: 34 }),
     });
 
-    expect(header.topBarSignal.kind).toBe('none');
-    expect(header.topBarSignal.text).not.toMatch(/4\.6|review/i);
-    expect(header.topBarSignal.spoken).toBeUndefined();
+    expect(header.topBarSignal).toBeNull();
     // Identity is unaffected: what moved is the trust claim, not who the header names.
     expect(header.topBarTitle).toBe('vintage_leeds');
   });
@@ -496,8 +545,7 @@ describe('useChatHeaderData — the header speaks from the record it was given',
     // The item's seller and the peer are different records. Filling the header from the peer's
     // profile here would put one person's record beside another person's item.
     const header = await readHeader({ conversation: itemThread() });
-    expect(header.topBarSignal.kind).toBe('none');
-    expect(header.topBarSignal.text).not.toMatch(/\d/);
+    expect(header.topBarSignal).toBeNull();
   });
 
   it('a profile record that never arrives leaves the header saying nothing rather than guessing', async () => {
@@ -506,7 +554,177 @@ describe('useChatHeaderData — the header speaks from the record it was given',
 
     const header = await readHeader();
     expect(header.partnerProfile).toBeNull();
-    expect(header.topBarSignal.kind).toBe('none');
-    expect(header.topBarSignal.text).not.toMatch(/\d/);
+    expect(header.topBarSignal).toBeNull();
+  });
+
+  it('a peer the realtime feed says is composing takes the catalogue’s typing line', async () => {
+    peerAggregate(4.6, 34);
+
+    const signal = requireSignal(await readHeader({ isTyping: true }));
+    expect(signal.kind).toBe('typing');
+    expect(signal.text).toBe(enJson.messaging.conversation.typingIndicator);
+    // The live claim outranks the standing the same record supports, and it is worded by the
+    // catalogue rather than by this hook.
+    expect(signal.text).not.toBe(
+      enJson.commerce.checkout.sellerRating_other.replace('{{rating}}', '4.6').replace('{{count}}', '34'),
+    );
+  });
+
+  it('a group states the room’s size through the members screen’s plural family', async () => {
+    const group = {
+      id: 'conv-g',
+      type: 'group',
+      title: 'Studio clearance',
+      participantIds: ['me', 'u-1', 'u-2', 'u-3'],
+      participantProfiles: [],
+      messages: [],
+      lastMessage: 'hi',
+      lastMessageTime: Date.now(),
+    } as unknown as Conversation;
+
+    const signal = requireSignal(await readHeader({ isGroup: true, conversation: group }));
+    expect(signal.kind).toBe('members');
+    expect(signal.text).toBe(enJson.groups.members.totalCount_other.replace('{{count}}', '4'));
+
+    copyLanguage.value = 'ar';
+    const arabic = requireSignal(await readHeader({ isGroup: true, conversation: group }));
+    // Four is few in Arabic. The number reached the catalogue as a number and the grammar chose
+    // the form; a template string could not have produced this.
+    expect(arabic.text).toBe(arJson.groups.members.totalCount_few.replace('{{count}}', '4'));
+  });
+
+  it('a group whose member list never arrived states no number', async () => {
+    const empty = {
+      id: 'conv-g',
+      type: 'group',
+      title: 'Studio clearance',
+      participantIds: [],
+      participantProfiles: [],
+      messages: [],
+      lastMessage: 'hi',
+      lastMessageTime: Date.now(),
+    } as unknown as Conversation;
+
+    const header = await readHeader({ isGroup: true, conversation: empty });
+    expect(header.topBarSignal).toBeNull();
+  });
+
+  it('a room with no title takes the catalogue’s name for that, in the reader’s language', async () => {
+    const untitled = {
+      id: 'conv-g',
+      type: 'group',
+      title: '   ',
+      participantIds: ['me', 'u-1'],
+      participantProfiles: [],
+      messages: [],
+      lastMessage: 'hi',
+      lastMessageTime: Date.now(),
+    } as unknown as Conversation;
+
+    expect((await readHeader({ isGroup: true, conversation: untitled })).topBarTitle)
+      .toBe(enJson.messaging.common.untitledGroup);
+
+    copyLanguage.value = 'ja';
+    expect((await readHeader({ isGroup: true, conversation: untitled })).topBarTitle)
+      .toBe(jaJson.messaging.common.untitledGroup);
+  });
+});
+
+// ── The resolver those three surfaces now share ──
+//
+// hooks/chat/useChatHeaderData.ts, screens/GroupChatScreen.tsx and
+// components/chat/InboxConversationRow.tsx all hand facts to utils/chatActivityLine.ts and
+// render what comes back. These cases drive that resolver with the same translator the surfaces
+// above are given, so what is asserted is the string a reader would see, in their language, in
+// the form their grammar asks for.
+
+describe('chatActivityLine — the sentence is the catalogue’s', () => {
+  beforeEach(() => {
+    copyLanguage.value = 'en';
+  });
+
+  const speak = () => resolveCatalogueText;
+
+  it('names one participant the caller resolved, in the reader’s language', () => {
+    const english = describeChatActivityLine(speak(), { kind: 'typing', names: ['Ada Quinn'] });
+    expect(english?.kind).toBe('typing');
+    expect(english?.text).toBe(enJson.messaging.conversation.typing.replace('{{name}}', 'Ada Quinn'));
+
+    copyLanguage.value = 'ja';
+    const japanese = describeChatActivityLine(speak(), { kind: 'typing', names: ['Ada Quinn'] });
+    expect(japanese?.text).toBe(jaJson.messaging.conversation.typing.replace('{{name}}', 'Ada Quinn'));
+    expect(japanese?.text).not.toBe(english?.text);
+  });
+
+  it('says “typing” rather than invent someone when the name is not there', () => {
+    const none = describeChatActivityLine(speak(), { kind: 'typing', names: [] });
+    expect(none?.text).toBe(enJson.messaging.conversation.typingIndicator);
+    expect(none?.text).not.toMatch(/someone|unknown|a user/i);
+
+    const blank = describeChatActivityLine(speak(), { kind: 'typing', names: ['   ', ''] });
+    expect(blank?.text).toBe(enJson.messaging.conversation.typingIndicator);
+
+    const notPassed = describeChatActivityLine(speak(), { kind: 'typing' });
+    expect(notPassed?.text).toBe(enJson.messaging.conversation.typingIndicator);
+  });
+
+  it('does not name one person out of two, because the two-name sentence is another sentence', () => {
+    const two = describeChatActivityLine(speak(), { kind: 'typing', names: ['Ada Quinn', 'Reza H.'] });
+    expect(two?.text).toBe(enJson.messaging.conversation.typingIndicator);
+    expect(two?.text).not.toMatch(/Ada|Reza| and /);
+  });
+
+  it('hands a count to the plural family, so the grammar picks the form', () => {
+    const one = describeChatActivityLine(speak(), { kind: 'members', count: 1 });
+    expect(one?.kind).toBe('members');
+    expect(one?.text).toBe(enJson.groups.members.totalCount_one.replace('{{count}}', '1'));
+    // The single string this surface used to read said exactly that.
+    expect(one?.text).not.toBe(enJson.messaging.conversation.memberCount.replace('{{count}}', '1'));
+
+    copyLanguage.value = 'ar';
+    const speakArabic = speak();
+    expect(describeChatActivityLine(speakArabic, { kind: 'members', count: 2 })?.text)
+      .toBe(arJson.groups.members.totalCount_two);
+    expect(describeChatActivityLine(speakArabic, { kind: 'members', count: 7 })?.text)
+      .toBe(arJson.groups.members.totalCount_few.replace('{{count}}', '7'));
+    expect(describeChatActivityLine(speakArabic, { kind: 'members', count: 30 })?.text)
+      .toBe(arJson.groups.members.totalCount_many.replace('{{count}}', '30'));
+
+    copyLanguage.value = 'ja';
+    expect(describeChatActivityLine(speak(), { kind: 'members', count: 4 })?.text)
+      .toBe(jaJson.groups.members.totalCount_other.replace('{{count}}', '4'));
+  });
+
+  it('states no member count for a room it has not counted', () => {
+    const speakEnglish = speak();
+    expect(describeChatActivityLine(speakEnglish, { kind: 'members', count: 0 })).toBeNull();
+    expect(describeChatActivityLine(speakEnglish, { kind: 'members', count: undefined })).toBeNull();
+    expect(describeChatActivityLine(speakEnglish, { kind: 'members', count: null })).toBeNull();
+  });
+
+  it('presence is the online line, a last-seen time is the last-active line, and neither is no line', () => {
+    const speakEnglish = speak();
+    const online = describeChatActivityLine(speakEnglish, { kind: 'presence', isOnline: true });
+    expect(online?.kind).toBe('presence');
+    expect(online?.text).toBe(enJson.messaging.conversation.onlineNow);
+
+    const lastSeenAt = new Date(Date.now() - 12 * 60 * 1000).toISOString();
+    const label = enJson.messaging.conversation.lastActive.split('{{time}}')[0];
+    const seen = describeChatActivityLine(speakEnglish, { kind: 'presence', isOnline: false, lastSeenAt });
+    expect(seen?.kind).toBe('presence');
+    expect(seen?.text.startsWith(label)).toBe(true);
+    // Something was substituted for {{time}} - the reader's own relative phrasing - and no raw
+    // timestamp reached the header.
+    expect((seen?.text.length ?? 0)).toBeGreaterThan(label.length);
+    expect(seen?.text).not.toMatch(/\d{4}-\d{2}-\d{2}|T\d{2}:\d{2}/);
+
+    copyLanguage.value = 'de';
+    const german = describeChatActivityLine(speak(), { kind: 'presence', isOnline: false, lastSeenAt });
+    expect(german?.text.startsWith(deJson.messaging.conversation.lastActive.split('{{time}}')[0])).toBe(true);
+    expect(german?.text.startsWith(label)).toBe(false);
+
+    expect(describeChatActivityLine(speakEnglish, { kind: 'presence', isOnline: false })).toBeNull();
+    expect(describeChatActivityLine(speakEnglish, { kind: 'presence', isOnline: null, lastSeenAt: null })).toBeNull();
+    expect(describeChatActivityLine(speakEnglish, null)).toBeNull();
   });
 });

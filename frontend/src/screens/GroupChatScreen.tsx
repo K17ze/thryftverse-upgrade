@@ -30,6 +30,7 @@ import { chatThemeBackground } from '../services/chatPreferencesApi';
 import { useStore } from '../store/useStore';
 import { track } from '../analytics';
 import { useAppTranslation } from '../i18n/useAppTranslation';
+import { describeChatActivityLine } from '../utils/chatActivityLine';
 import { useHaptic } from '../hooks/useHaptic';
 import { useToast } from '../context/ToastContext';
 import { useFormattedPrice } from '../hooks/useFormattedPrice';
@@ -320,23 +321,33 @@ export default function GroupChatScreen({ navigation, route }: Props) {
   // instead of the generic "Someone is typing…".
   const { typingUserIds, isTyping: remoteTyping } = useTypingUsers(groupId);
 
-  // Resolve typing user IDs to display names from participant profiles.
+  // Resolve typing user IDs to display names from participant profiles. An id this record
+  // cannot resolve stays unresolved: the line then says someone is typing rather than naming a
+  // person the conversation payload does not name (§11 - identity is not fabricated here).
   const typingDisplayNames = useMemo(() => {
     return typingUserIds
       .filter((id) => id !== currentUser?.id)
       .map((id) => {
         const profile = conversation?.participantProfiles?.find((p) => p.id === id);
-        return profile?.displayName ?? profile?.username ?? 'Someone';
-      });
+        return (profile?.displayName ?? profile?.username ?? '').trim();
+      })
+      .filter((name) => name.length > 0);
   }, [typingUserIds, conversation?.participantProfiles, currentUser?.id]);
 
-  const typingLabel = useMemo(() => {
-    const names = typingDisplayNames;
-    if (names.length === 0) return null;
-    if (names.length === 1) return `${names[0]} is typing…`;
-    if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`;
-    return `${names.length} people are typing…`;
-  }, [typingDisplayNames]);
+  // One reading of what this room is doing right now, worded by the resolver that owns it
+  // (utils/chatActivityLine.ts) out of the messaging catalogue. The header line above the
+  // thread and the typing row below it are then the same sentence in the same words, in the
+  // language the reader is reading - which is what three concatenated strings here were not.
+  const activityLine = useMemo(
+    () => describeChatActivityLine(
+      t,
+      remoteTyping
+        ? { kind: 'typing', names: typingDisplayNames }
+        : { kind: 'members', count: conversation?.participantIds?.length },
+    ),
+    [conversation?.participantIds, remoteTyping, t, typingDisplayNames],
+  );
+  const typingLabel = activityLine?.kind === 'typing' ? activityLine.text : null;
 
   // Voice recording state — owned at screen level so the recorder survives
   // composer re-renders while recording (report 19).
@@ -765,12 +776,12 @@ export default function GroupChatScreen({ navigation, route }: Props) {
 
   const keyExtractor = useCallback((item: Message) => item.id, []);
 
-  const memberCount = conversation?.participantIds?.length ?? 0;
   // A group header states what a group header can state: who is typing now, or how many
-  // people are in the room. There is no single counterparty whose record to show.
-  const headerSignal: ChatHeaderSignal = remoteTyping && typingLabel
-    ? { kind: 'typing', text: typingLabel }
-    : { kind: 'members', text: `${memberCount} members` };
+  // people are in the room. There is no single counterparty whose record to show. Both
+  // sentences are the ones the activity-line resolver composes from the messaging catalogue,
+  // so a group's header says "12 miembros" to a Spanish reader and "12 人のメンバー" to a
+  // Japanese one - the same strings the inbox row already uses for the same fact.
+  const headerSignal: ChatHeaderSignal | null = activityLine;
 
   // ─── Loading / error states ─────────────────────────────────────────
   const showLoading = isSyncing && messages.length === 0;

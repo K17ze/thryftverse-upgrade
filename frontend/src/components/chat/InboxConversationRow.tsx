@@ -196,14 +196,22 @@ function InboxConversationRowBase({
 
   const accessibilityParts: string[] = [
     displayTitle,
-    isTyping ? 'typing...' : lastMessage,
+    // The same sentence the thread header uses for this state (utils/chatActivityLine.ts),
+    // read from the same catalogue key: a screen reader hears this row's typing state in the
+    // language the rest of the inbox is being read in.
+    isTyping ? t('conversation.typingIndicator') : lastMessage,
     lastMessageTime,
   ];
   if (unread) accessibilityParts.push('unread');
   if (deliveryIcon) accessibilityParts.push(`last message ${deliveryIcon.a11y}`);
   if (isMuted) accessibilityParts.push('muted');
   if (isPinned) accessibilityParts.push('pinned');
-  if (isGroup && memberCount) accessibilityParts.push(t('conversation.memberCount', { count: memberCount }));
+  // The group members screen's own key (screens/GroupMembersScreen.tsx:91). It is a plural
+  // family authored per grammar - _one/_other here, _one/_two/_few/_many/_other in Arabic,
+  // _one/_few/_many/_other in Russian - where the messaging twin this row used to read was a
+  // single "{{count}} members" string that said "1 members" in English and was wrong in
+  // Arabic for 1, 2 and 100. The count is handed over as a number either way.
+  if (isGroup && memberCount) accessibilityParts.push(t('groups:members.totalCount', { count: memberCount }));
   if (commerceStatusLabel) accessibilityParts.push(commerceStatusLabel);
 
   return (
@@ -245,8 +253,11 @@ function InboxConversationRowBase({
           </View>
           <View style={styles.bottomLine}>
             {isGroup && memberCount != null && (
+              // The same key the group header and the members screen render from
+              // (utils/chatActivityLine.ts, screens/GroupMembersScreen.tsx) - a plural family,
+              // so a two-person room is "2 members" here and عضوان in Arabic.
               <Text style={styles.memberCount} numberOfLines={1}>
-                {t('conversation.memberCount', { count: memberCount })}
+                {t('groups:members.totalCount', { count: memberCount })}
               </Text>
             )}
             {draftText ? (

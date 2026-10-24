@@ -1390,6 +1390,7 @@
       "startConversation": "Start the conversation",
       "typing": "{{name}} is typing...",
       "onlineNow": "Online now",
+      "lastActive": "Last active: {{time}}",
       "newMessages": "New messages",
       "undo": "Undo",
       "message": "Message",
