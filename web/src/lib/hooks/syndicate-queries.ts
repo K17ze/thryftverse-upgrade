@@ -1,14 +1,14 @@
 'use client';
 
 /**
- * Syndicate queries — the react-query cache doubles as the session pool
- * store, mirroring useSupportTickets. Seeds from fixtures-syndicate on
- * first mount; create/contribute mutate the cache so pools survive
- * in-app navigation for the whole client session. A hard reload
- * re-seeds — honest fixture-mode behaviour.
- * Live mode: no syndicate endpoints exist on the backend, so reads
- * return an empty list and writes stay disabled — fixture pools are
- * never presented as a real user's pools.
+ * Syndicate queries — fixture mode keeps the react-query cache as the
+ * session pool store, mirroring useSupportTickets: seeds from
+ * fixtures-syndicate on first mount; create/contribute mutate the cache
+ * so pools survive in-app navigation for the whole client session. A
+ * hard reload re-seeds — honest fixture-mode behaviour.
+ * Live mode reads and writes the real /co-own/syndicates surface — the
+ * wire carries members + executions inline, so the server response
+ * replaces cache entries whole rather than being merged.
  */
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -25,6 +25,9 @@ import {
 import { CO_OWN_ASSETS } from '@/lib/data/fixtures-coown';
 import { SYNDICATES } from '@/lib/data/fixtures-syndicate';
 import { DATA_MODE } from '@/lib/api/client';
+import { ApiRequestError } from '@/lib/api/http';
+import * as syndicatesService from '@/lib/api/services/syndicates';
+import { invalidateWalletSurfaces } from '@/lib/queryFamilies';
 import {
   fetchWallet,
   type WalletData,
@@ -33,6 +36,11 @@ import type { WalletLedgerEntry } from '@/components/wallet/ledgerViewModel';
 import { walletKeys } from '@/components/wallet/walletKeys';
 
 const SYNDICATES_KEY = ['syndicates'] as const;
+/** Per-pool detail key — live mode reads one pool straight off
+ *  GET /co-own/syndicates/:id (a deep link must resolve a pool that
+ *  isn't on the hub's first page); fixture mode keeps the shared list
+ *  as the session store. */
+const SYNDICATE_KEY = (id: string) => ['syndicate', id] as const;
 
 const tick = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 
@@ -46,11 +54,24 @@ function seedSyndicates(): Syndicate[] {
 }
 
 async function fetchSyndicates(): Promise<Syndicate[]> {
-  // Live mode: no syndicate endpoints exist on the backend, so the
-  // honest answer is an empty list — the app routes render an explicit
-  // "not available in this build" notice over it. Fixture pools are
-  // never presented as a live user's pools.
-  if (DATA_MODE === 'live') return [];
+  if (DATA_MODE === 'live') {
+    // Follow the opaque-offset cursor until the list is exhausted — the
+    // hub splits "yours" from "discover" locally, so it needs the whole
+    // surface, bounded at 5 pages (1k pools) like the other aggregate
+    // reads bound their fan-out.
+    const items: Syndicate[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 5; page += 1) {
+      const next = await syndicatesService.fetchSyndicates({
+        limit: 200,
+        cursor: cursor ?? undefined,
+      });
+      items.push(...next.items);
+      cursor = next.nextCursor;
+      if (!cursor) break;
+    }
+    return items;
+  }
   await tick();
   return seedSyndicates();
 }
@@ -66,11 +87,13 @@ export function useSyndicates() {
 
 export function useSyndicate(id: string) {
   return useQuery({
-    queryKey: SYNDICATES_KEY,
-    queryFn: fetchSyndicates,
+    queryKey: DATA_MODE === 'live' ? SYNDICATE_KEY(id) : SYNDICATES_KEY,
+    queryFn: async (): Promise<Syndicate[] | Syndicate | null> =>
+      DATA_MODE === 'live' ? syndicatesService.fetchSyndicate(id) : fetchSyndicates(),
     staleTime: DATA_MODE === 'live' ? undefined : Infinity,
     gcTime: DATA_MODE === 'live' ? undefined : Infinity,
-    select: (list) => list.find((s) => s.id === id) ?? null,
+    select: (data): Syndicate | null =>
+      Array.isArray(data) ? data.find((s) => s.id === id) ?? null : data,
   });
 }
 
@@ -95,11 +118,13 @@ export interface NewSyndicateInput {
 }
 
 /**
- * Contribution outcomes beyond the pool rules: 'insufficient_funds' when
- * the wallet can't cover the commitment, 'live_unavailable' when the
- * syndicate surface is running on fixture pools under a live session.
+ * Contribution outcomes beyond the pool rules: 'insufficient_funds'
+ * when the funding pocket can't cover the commitment — the GBP wallet
+ * in fixture mode, the 1ZE position in live mode (the backend rejects a
+ * short escrow debit with INSUFFICIENT_1ZE_BALANCE, which maps onto the
+ * same verdict).
  */
-export type ContributeIssue = ContributionIssue | 'insufficient_funds' | 'live_unavailable';
+export type ContributeIssue = ContributionIssue | 'insufficient_funds';
 
 export type ContributeResult =
   | { ok: true; funded: boolean }
@@ -183,8 +208,22 @@ export function useSyndicateActions() {
   };
 
   return {
-    /** Create a pool from the wizard and return it for navigation. */
-    createSyndicate(input: NewSyndicateInput, organizer: SyndicateActor): Syndicate {
+    /**
+     * Create a pool from the wizard and return it for navigation. Live
+     * mode POSTs the real pool — the server makes the caller its
+     * organizer member and writes the "Pool opened" history line itself,
+     * so the response seeds the detail cache directly.
+     */
+    async createSyndicate(
+      input: NewSyndicateInput,
+      organizer: SyndicateActor,
+    ): Promise<Syndicate> {
+      if (DATA_MODE === 'live') {
+        const syndicate = await syndicatesService.createSyndicate(input);
+        queryClient.setQueryData(SYNDICATE_KEY(syndicate.id), syndicate);
+        void queryClient.invalidateQueries({ queryKey: SYNDICATES_KEY });
+        return syndicate;
+      }
       const now = new Date().toISOString();
       const id = nextId('syn');
       const syndicate: Syndicate = {
@@ -224,17 +263,42 @@ export function useSyndicateActions() {
      * When a contribution closes the target, a milestone lands in the
      * order history and the pool reads as funded.
      *
-     * Settlement: the commitment debits the wallet's GBP pocket and lands
-     * in the session ledger, so withdraw/dissolve can refund exactly what
-     * was put up. Live mode is gated — there is no syndicates endpoint,
-     * so committing would touch no real ledger.
+     * Settlement: in fixture mode the commitment debits the wallet's GBP
+     * pocket and lands in the session ledger, so withdraw/dissolve can
+     * refund exactly what was put up. Live mode is a real 1ZE escrow
+     * debit — the server answers rule violations with the same `issue`
+     * union the local check produces, and the returned pool refreshes
+     * the detail + list caches and the wallet surfaces it debited.
      */
     async contribute(
       syndicateId: string,
       amountGbp: number,
       actor: SyndicateActor,
     ): Promise<ContributeResult> {
-      if (DATA_MODE === 'live') return { ok: false, issue: 'live_unavailable' };
+      if (DATA_MODE === 'live') {
+        try {
+          const result = await syndicatesService.contributeToSyndicate(syndicateId, {
+            amountGbp,
+            idempotencyKey: syndicatesService.newSyndicateAttemptKey(),
+          });
+          queryClient.setQueryData(SYNDICATE_KEY(syndicateId), result.syndicate);
+          void queryClient.invalidateQueries({ queryKey: SYNDICATES_KEY });
+          invalidateWalletSurfaces(queryClient);
+          return { ok: true, funded: result.funded };
+        } catch (error) {
+          const issue = syndicatesService.syndicateIssueFromError(error);
+          if (issue) return { ok: false, issue };
+          if (syndicatesService.isInsufficientFundsError(error)) {
+            return { ok: false, issue: 'insufficient_funds' };
+          }
+          // A gone pool is the same verdict the local rules give a
+          // closed one — anything else throws for the caller to toast.
+          if (error instanceof ApiRequestError && error.status === 404) {
+            return { ok: false, issue: 'pool_closed' };
+          }
+          throw error;
+        }
+      }
       const list = queryClient.getQueryData<Syndicate[]>(SYNDICATES_KEY) ?? seedSyndicates();
       const target = list.find((s) => s.id === syndicateId);
       const asset = target ? assetFor(target) : undefined;

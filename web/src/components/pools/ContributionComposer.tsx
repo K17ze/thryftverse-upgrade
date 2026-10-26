@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useSignupWall } from '@/components/auth/SignupWall';
 import { gbp } from '@/components/coown/format';
 import { DATA_MODE } from '@/lib/api/client';
+import { parseApiError } from '@/lib/api/http';
 import type { CoOwnAsset } from '@/lib/contracts/coown';
 import type { Syndicate } from '@/lib/contracts/syndicate';
 import {
@@ -34,7 +35,6 @@ const ISSUE_COPY: Record<ContributeIssue, string> = {
   above_max: '',
   over_remaining: '',
   insufficient_funds: '',
-  live_unavailable: '',
 };
 
 function parseAmount(raw: string): number | null {
@@ -64,8 +64,20 @@ export function ContributionComposer({
   const remaining = remainingGbp(syndicate, asset);
   const amount = parseAmount(raw);
 
+  // The funding pocket differs by mode: fixture commitments debit the
+  // GBP wallet; live commitments debit the 1ZE position (converted at
+  // the settlement quote server-side). The pocket's server-computed fiat
+  // value scaled to spendable units is the honest local check — null
+  // when unpriced, in which case the server stays the only arbiter.
+  const fundsGbp = useMemo<number | null>(() => {
+    if (DATA_MODE !== 'live') return wallet ? wallet.available : null;
+    const ize = wallet?.ize;
+    if (!ize || ize.userFiatValue == null || ize.settled <= 0) return null;
+    return (ize.userFiatValue * ize.available) / ize.settled;
+  }, [wallet]);
+
   // Live validation — the same rules the action enforces, surfaced early.
-  // The wallet gate is real too: commitments debit the GBP pocket.
+  // The funds gate is real too: commitments debit money, not a promise.
   const issue = useMemo<ContributeIssue | null>(() => {
     if (phase !== 'open') return 'pool_closed';
     if (cappedOut) return 'member_cap';
@@ -73,9 +85,9 @@ export function ContributionComposer({
     if (amount < syndicate.minContributionGbp) return 'below_min';
     if (amount > headroom + 0.005) return 'above_max';
     if (amount > remaining + 0.005) return 'over_remaining';
-    if (wallet && amount > wallet.available + 0.005) return 'insufficient_funds';
+    if (fundsGbp != null && amount > fundsGbp + 0.005) return 'insufficient_funds';
     return null;
-  }, [phase, cappedOut, amount, syndicate.minContributionGbp, headroom, remaining, wallet]);
+  }, [phase, cappedOut, amount, syndicate.minContributionGbp, headroom, remaining, fundsGbp]);
 
   const issueText =
     issue === 'below_min'
@@ -85,7 +97,7 @@ export function ContributionComposer({
         : issue === 'over_remaining'
           ? `Only ${gbp(remaining)} left to fund`
           : issue === 'insufficient_funds'
-            ? `Your wallet has ${gbp(wallet?.available ?? 0)} available`
+            ? `Your wallet has ${gbp(fundsGbp ?? 0)} available`
             : issue
               ? ISSUE_COPY[issue]
               : null;
@@ -99,16 +111,22 @@ export function ContributionComposer({
     }
     if (!requireAuth('purchase')) return;
     if (!user) return;
-    const result = await contribute(syndicate.id, amount, {
-      id: user.id,
-      username: user.username,
-      displayName: null,
-      avatar: user.avatar,
-    });
+    let result: Awaited<ReturnType<typeof contribute>>;
+    try {
+      result = await contribute(syndicate.id, amount, {
+        id: user.id,
+        username: user.username,
+        displayName: null,
+        avatar: user.avatar,
+      });
+    } catch (error) {
+      show(parseApiError(error, 'Contribution failed — try again.').message, 'error');
+      return;
+    }
     if (!result.ok) {
       show(
         result.issue === 'insufficient_funds'
-          ? 'Not enough in your GBP balance to commit that amount'
+          ? 'Not enough in your wallet to commit that amount'
           : 'Contribution not accepted — check the pool rules',
         'error',
       );
@@ -157,19 +175,6 @@ export function ContributionComposer({
     );
   }
 
-  // Pools are fixture-seeded and no syndicate settlement endpoint exists
-  // — in live mode committing would record money against no ledger, so
-  // the composer degrades to a read-only notice instead.
-  if (DATA_MODE === 'live') {
-    return (
-      <p className="flex items-start gap-2 text-meta text-text-secondary">
-        <Icon name="info" size={14} className="mt-0.5 shrink-0 text-text-muted" />
-        Pools run in preview — pooled buys aren&rsquo;t connected to settlement
-        yet, so commitments are disabled.
-      </p>
-    );
-  }
-
   return (
     <div>
       <label htmlFor="pool-amount" className="text-label text-text-muted">
@@ -196,7 +201,7 @@ export function ContributionComposer({
       <p className="mt-1.5 text-meta text-text-muted">
         {gbp(syndicate.minContributionGbp)}–{gbp(syndicate.maxContributionGbp)} per member
         {member ? ` · ${gbp(headroom)} headroom left` : ''}
-        {wallet ? ` · ${gbp(wallet.available)} in wallet` : ''}
+        {fundsGbp != null ? ` · ${gbp(fundsGbp)} in wallet` : ''}
       </p>
 
       {touched && issue != null && amount != null ? (

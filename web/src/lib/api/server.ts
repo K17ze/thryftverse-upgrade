@@ -31,6 +31,7 @@ import * as auctionsService from './services/auctions';
 import * as socialService from './services/social';
 import * as galleriaService from './services/galleria';
 import * as coownService from './services/coown';
+import * as syndicatesService from './services/syndicates';
 import {
   CATEGORIES,
   MOODBOARDS,
@@ -188,8 +189,10 @@ export const resolveExploreCollectionForRoute = cache(async (id: string) => {
 });
 
 export const resolvePoolForRoute = cache(async (id: string) => {
-  // Live pools don't exist as a backend surface — the page renders the
-  // PoolLiveNotice branch and resolution never runs.
+  if (DATA_MODE === 'live') {
+    // fetchSyndicate folds 404 to null — the verdict.
+    return fromLive(() => syndicatesService.fetchSyndicate(id));
+  }
   const pool = syndicateById(id);
   // Session-created pools live in the syndicates query store.
   return pool ? resolved(pool) : unresolvable();

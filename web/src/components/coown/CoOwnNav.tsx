@@ -10,11 +10,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { DATA_MODE } from '@/lib/api/client';
 
-const DESTINATIONS: { href: string; label: string; fixtureOnly?: boolean; primary?: boolean }[] = [
+const DESTINATIONS: { href: string; label: string; primary?: boolean }[] = [
   { href: '/co-own', label: 'Markets' },
-  { href: '/co-own/pools', label: 'Pools', fixtureOnly: true },
+  { href: '/co-own/pools', label: 'Pools' },
   { href: '/co-own/leaderboard', label: 'Leaderboard' },
   { href: '/co-own/ledger', label: 'Tape' },
   { href: '/co-own/portfolio', label: 'Portfolio' },
@@ -29,7 +28,7 @@ export function CoOwnNav() {
   const pathname = usePathname();
   return (
     <nav aria-label="Co-Own" className="flex items-center gap-5">
-      {DESTINATIONS.filter((d) => !d.fixtureOnly || DATA_MODE !== 'live').map((d) => {
+      {DESTINATIONS.map((d) => {
         // The hub index is exact-match only; subroutes mark themselves
         // current while anywhere inside the destination.
         const active = d.href === '/co-own'

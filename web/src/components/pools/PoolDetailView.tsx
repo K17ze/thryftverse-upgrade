@@ -14,6 +14,7 @@ import { Icon } from '@/components/ui/Icon';
 import { AssetThumb } from '@/components/coown/AssetThumb';
 import { LifecycleTag } from '@/components/coown/LifecycleTag';
 import { gbp } from '@/components/coown/format';
+import { DATA_MODE } from '@/lib/api/client';
 import {
   memberByUserId,
   poolProgressPct,
@@ -237,8 +238,9 @@ export function PoolDetailView({ id }: { id: string }) {
           ) : null}
 
           <p className="mt-3 px-1 text-meta text-text-muted">
-            Commitments are pooled in GBP and used only to buy the target units. Pools and
-            their order history live for this session. Capital at risk.
+            {DATA_MODE === 'live'
+              ? 'Commitments debit your 1ZE balance and are released only on withdrawal or after the pooled buy settles. Capital at risk.'
+              : 'Commitments are pooled in GBP and used only to buy the target units. Pools and their order history live for this session. Capital at risk.'}
           </p>
         </aside>
       </div>

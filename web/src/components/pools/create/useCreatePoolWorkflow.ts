@@ -8,6 +8,7 @@ import { SYNDICATE_LIMITS } from '@/lib/contracts/syndicate';
 import { useCoOwnAssets } from '@/lib/hooks/coown-queries';
 import { useSyndicateActions } from '@/lib/hooks/syndicate-queries';
 import { useSession } from '@/lib/session/SessionProvider';
+import { parseApiError } from '@/lib/api/http';
 import { gbp } from '@/components/coown/format';
 import type { CreatePoolStep } from './StepRail';
 
@@ -91,27 +92,31 @@ export function useCreatePoolWorkflow() {
   const targetTotal =
     asset && unitsTarget >= 1 ? unitsTarget * asset.unitPriceGbp : null;
 
-  const create = () => {
+  const create = async () => {
     if (!canCreate) {
       setErrorsVisible(true);
       return;
     }
     if (!requireAuth('purchase')) return;
     if (!user || !asset) return;
-    const syndicate = createSyndicate(
-      {
-        name: name.trim(),
-        assetId: asset.id,
-        memberCap,
-        unitsTarget,
-        minContributionGbp: Math.round(minContribution * 100) / 100,
-        maxContributionGbp: Math.round(maxContribution * 100) / 100,
-        termsNote: terms.trim() ? terms.trim() : null,
-      },
-      { id: user.id, username: user.username, displayName: null, avatar: user.avatar },
-    );
-    show('Pool created — invite members to fund it', 'success');
-    router.push(`/co-own/pools/${syndicate.id}`);
+    try {
+      const syndicate = await createSyndicate(
+        {
+          name: name.trim(),
+          assetId: asset.id,
+          memberCap,
+          unitsTarget,
+          minContributionGbp: Math.round(minContribution * 100) / 100,
+          maxContributionGbp: Math.round(maxContribution * 100) / 100,
+          termsNote: terms.trim() ? terms.trim() : null,
+        },
+        { id: user.id, username: user.username, displayName: null, avatar: user.avatar },
+      );
+      show('Pool created — invite members to fund it', 'success');
+      router.push(`/co-own/pools/${syndicate.id}`);
+    } catch (error) {
+      show(parseApiError(error, 'Pool creation failed — try again.').message, 'error');
+    }
   };
 
   return {

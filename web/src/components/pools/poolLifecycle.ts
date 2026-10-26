@@ -1,20 +1,22 @@
 'use client';
 
 /**
- * Pool lifecycle — withdraw is the only member-facing state
- * transition the syndicate contract exposes client-side
- * (POST /co-own/syndicates/:id/withdrawals in the native marketApi
- * contract). A funded pool's buy settles server-side — there is no
- * execute/settle endpoint — and 'dissolved' is a status the backend
- * sets, not a client action, so neither is offered here. The actions
- * live in the component layer and write the same `['syndicates']` cache
- * `useSyndicates` reads, so every surface stays consistent.
+ * Pool lifecycle — the member/organizer state transitions the syndicate
+ * contract exposes client-side:
+ *  - withdraw: POST /co-own/syndicates/:id/withdrawals (the wire
+ *    contract withdraws an amount; the UI exposes the full commitment,
+ *    which releases the member from the pool).
+ *  - execute: POST /co-own/syndicates/:id/execute — organizer-only, on
+ *    a funded pool; settles the pooled buy against the asset's primary
+ *    allocation and records proportional member holdings.
+ * 'dissolved' remains a status the backend sets, not a client action.
  *
- * Session-ledger posture (same as the query hooks): a contribution debits
- * the wallet's GBP pocket when it lands, so withdrawal is a real refund —
- * the wallet only ever pays back what this session debited
- * (see syndicateStakeInWallet). Seeded commitments release without cash
- * movement, exactly what the order history records.
+ * Fixture mode keeps the session-store posture: a contribution debits
+ * the wallet's GBP pocket when it lands, so withdrawal is a real refund
+ * — the wallet only ever pays back what this session debited (see
+ * syndicateStakeInWallet). Live mode delegates settlement entirely to
+ * the server: the returned pool replaces the detail cache, the list
+ * invalidates, and the wallet surfaces re-read because real 1ZE moved.
  */
 
 import { useQueryClient } from '@tanstack/react-query';
@@ -23,6 +25,10 @@ import { memberByUserId, syndicatePhase } from '@/lib/contracts/syndicate';
 import type { CoOwnAsset } from '@/lib/contracts/coown';
 import { CO_OWN_ASSETS } from '@/lib/data/fixtures-coown';
 import { SYNDICATES } from '@/lib/data/fixtures-syndicate';
+import { DATA_MODE } from '@/lib/api/client';
+import { parseApiError } from '@/lib/api/http';
+import * as syndicatesService from '@/lib/api/services/syndicates';
+import { invalidateWalletSurfaces } from '@/lib/queryFamilies';
 import { walletKeys } from '@/components/wallet/walletKeys';
 import type { WalletData } from '@/components/wallet/useWalletData';
 import {
@@ -31,15 +37,7 @@ import {
 } from '@/lib/hooks/syndicate-queries';
 
 const SYNDICATES_KEY = ['syndicates'] as const;
-
-/** Same seeding contract as the query hooks — never mutate the fixture. */
-function seedSyndicates(): Syndicate[] {
-  return SYNDICATES.map((s) => ({
-    ...s,
-    members: s.members.map((m) => ({ ...m })),
-    executions: s.executions.map((e) => ({ ...e })),
-  }));
-}
+const SYNDICATE_KEY = (id: string) => ['syndicate', id] as const;
 
 let counter = 0;
 const nextId = (prefix: string) =>
@@ -53,13 +51,17 @@ function entry(partial: Omit<SyndicateExecution, 'id' | 'at'>): SyndicateExecuti
   return { id: nextId('syn-e'), at: new Date().toISOString(), ...partial };
 }
 
+/** Same seeding contract as the query hooks — never mutate the fixture. */
+function seedSyndicates(): Syndicate[] {
+  return SYNDICATES.map((s) => ({
+    ...s,
+    members: s.members.map((m) => ({ ...m })),
+    executions: s.executions.map((e) => ({ ...e })),
+  }));
+}
+
 export function usePoolLifecycle() {
   const queryClient = useQueryClient();
-
-  const readPool = (id: string) =>
-    (queryClient.getQueryData<Syndicate[]>([...SYNDICATES_KEY]) ?? seedSyndicates()).find(
-      (s) => s.id === id,
-    );
 
   /** Session price first (fills move it in the cache), fixture fallback. */
   const readAsset = (id: string): CoOwnAsset | undefined =>
@@ -69,40 +71,61 @@ export function usePoolLifecycle() {
     ) ??
     CO_OWN_ASSETS.find((a) => a.id === id);
 
-  const writePool = (fn: (list: Syndicate[]) => Syndicate[]) => {
-    queryClient.setQueryData<Syndicate[]>([...SYNDICATES_KEY], (old) =>
-      fn(old ?? seedSyndicates()),
-    );
+  /** Live writes land on every cache a pool mutation makes stale: the
+   *  detail read gets the server's updated pool verbatim, the hub list
+   *  and the wallet surfaces re-fetch, and executions that move real
+   *  units also invalidate the co-own surfaces (portfolio, tape, book). */
+  const applyLiveUpdate = (pool: Syndicate, touchesHoldings: boolean) => {
+    queryClient.setQueryData(SYNDICATE_KEY(pool.id), pool);
+    void queryClient.invalidateQueries({ queryKey: SYNDICATES_KEY });
+    invalidateWalletSurfaces(queryClient);
+    if (touchesHoldings) {
+      void queryClient.invalidateQueries({ queryKey: ['coown'] });
+    }
   };
 
   return {
     /**
-     * A member pulls their commitment out of an open pool — the wallet is
-     * refunded whatever the session ledger actually debited, and the
-     * history logs the release. The wire contract withdraws an amount;
-     * the UI exposes the full commitment, which leaves the pool.
+     * A member pulls their commitment out of an open pool. Live mode is
+     * a real escrow release — the wallet is refunded whatever the server
+     * settled; fixture mode refunds whatever the session ledger actually
+     * debited (seeded memberships release without cash movement).
      */
-    withdraw(poolId: string, userId: string): LifecycleResult {
-      const pool = readPool(poolId);
-      if (!pool) return { ok: false, reason: 'Pool not found.' };
+    async withdraw(pool: Syndicate, userId: string): Promise<LifecycleResult> {
+      const member = memberByUserId(pool, userId);
+      if (!member) return { ok: false, reason: 'You have no commitment in this pool.' };
       const asset = readAsset(pool.assetId);
       if (!asset || syndicatePhase(pool, asset) !== 'open') {
         return { ok: false, reason: 'Commitments are locked once the pool is funded.' };
       }
-      const member = memberByUserId(pool, userId);
-      if (!member) return { ok: false, reason: 'You have no commitment in this pool.' };
+
+      if (DATA_MODE === 'live') {
+        try {
+          const updated = await syndicatesService.withdrawFromSyndicate(pool.id, {
+            amountGbp: member.contributionGbp,
+            idempotencyKey: syndicatesService.newSyndicateAttemptKey(),
+          });
+          applyLiveUpdate(updated, false);
+          return { ok: true };
+        } catch (error) {
+          return {
+            ok: false,
+            reason: parseApiError(error, 'Withdrawal failed — try again.').message,
+          };
+        }
+      }
 
       // Refund only what this session debited — capped at the commitment,
       // and zero for seeded memberships that never moved wallet funds.
       const wallet = queryClient.getQueryData<WalletData>(walletKeys.all(userId));
       const refundGbp = Math.min(
         member.contributionGbp,
-        syndicateStakeInWallet(wallet, poolId, userId),
+        syndicateStakeInWallet(wallet, pool.id, userId),
       );
 
-      writePool((list) =>
-        list.map((s) =>
-          s.id === poolId
+      queryClient.setQueryData<Syndicate[]>([...SYNDICATES_KEY], (old) =>
+        (old ?? seedSyndicates()).map((s) =>
+          s.id === pool.id
             ? {
                 ...s,
                 members: s.members.filter((m) => m.userId !== userId),
@@ -122,6 +145,29 @@ export function usePoolLifecycle() {
       );
       creditSyndicateRefund(queryClient, userId, pool, refundGbp);
       return { ok: true };
+    },
+
+    /**
+     * Organizer settles the queued pooled buy — live only (fixture pools
+     * have no order book to fill against; their funded state is the
+     * settlement story already). The backend fills from the asset's
+     * primary allocation, allocates units pro-rata and refunds each
+     * member's unspent escrow, all in one transaction.
+     */
+    async execute(pool: Syndicate): Promise<LifecycleResult> {
+      if (DATA_MODE !== 'live') {
+        return { ok: false, reason: 'Pooled buys settle automatically in preview.' };
+      }
+      try {
+        const updated = await syndicatesService.executeSyndicate(pool.id);
+        applyLiveUpdate(updated, true);
+        return { ok: true };
+      } catch (error) {
+        return {
+          ok: false,
+          reason: parseApiError(error, 'The pooled buy failed — try again.').message,
+        };
+      }
     },
   };
 }
