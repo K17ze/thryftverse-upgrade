@@ -57,6 +57,7 @@ export function useCollectionWorkflow() {
     updateCollection,
     addItems: addItemsToCollection,
     removeItems: removeItemsFromCollection,
+    reorderItems: reorderItemsInCollection,
     deleteCollection: deleteCollectionAction,
   } = useCollectionActions();
 
@@ -167,6 +168,7 @@ export function useCollectionWorkflow() {
     queryClient,
     addItemsToCollection,
     removeItemsFromCollection,
+    reorderItemsInCollection,
     setCollectionItems,
     show,
     setEditing,

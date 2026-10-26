@@ -96,3 +96,22 @@ export async function removeFromCollection(collectionId: string, listingId: stri
     { method: 'DELETE' },
   );
 }
+
+/** POST /collections/:id/items/reorder — persists the full effective item
+ *  order (server rewrites sort_order transactionally). A 409 means the
+ *  stored membership drifted from the submitted list; refetch the
+ *  collection before retrying. */
+export async function reorderCollectionItems(
+  collectionId: string,
+  orderedListingIds: string[],
+): Promise<void> {
+  await fetchJson<{ ok: true; collectionId: string }>(
+    `/collections/${encodeURIComponent(collectionId)}/items/reorder`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderedListingIds }),
+    },
+    { maxRetries: 0 },
+  );
+}

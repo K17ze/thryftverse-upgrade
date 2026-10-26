@@ -6,6 +6,7 @@ import {
 } from '@/lib/store/collectionEdits';
 import type { UserCollection } from '@/lib/data/fixtures-collections';
 import type { ApiCollection } from '@/lib/api/services/collections';
+import type { Listing } from '@/lib/contracts/domain';
 import { CollectionMembershipError } from '@/lib/hooks/collections-queries';
 import { sessionEpoch } from '@/lib/session/identityEpoch';
 import { LIVE, USER_COLLECTIONS_KEY } from './collectionDetailTypes';
@@ -16,6 +17,7 @@ export interface UseCollectionItemOperationsParams {
   queryClient: QueryClient;
   addItemsToCollection: (id: string, items: string[]) => Promise<unknown>;
   removeItemsFromCollection: (id: string, items: string[]) => Promise<unknown>;
+  reorderItemsInCollection: (id: string, items: string[]) => Promise<unknown>;
   setCollectionItems: (id: string, items: string[]) => void;
   show: (
     message: string,
@@ -31,6 +33,7 @@ export function useCollectionItemOperations({
   queryClient,
   addItemsToCollection,
   removeItemsFromCollection,
+  reorderItemsInCollection,
   setCollectionItems,
   show,
   setEditing,
@@ -58,6 +61,62 @@ export function useCollectionItemOperations({
     const added = next.filter((x) => !before.has(x));
     const removed = current.filter((x) => !after.has(x));
     const epoch = sessionEpoch();
+
+    // Reorder-only commits (same membership, new sequence) write positions,
+    // not membership rows — POST /collections/:id/items/reorder persists
+    // the whole effective order in one transaction. Optimistic cache first,
+    // rollback + a refresh offer on failure; fixture mode falls through to
+    // the overlay commit below.
+    if (LIVE && added.length === 0 && removed.length === 0) {
+      if (next.every((listingId, index) => listingId === current[index])) {
+        return true;
+      }
+      const detailKey = ['collection', id] as const;
+      const prevDetail = queryClient.getQueryData<ApiCollection | null>(detailKey);
+      const prevList = queryClient.getQueryData<UserCollection[]>(USER_COLLECTIONS_KEY);
+      const prevItems = queryClient.getQueryData<Listing[]>(
+        ['collection-items', id, current.join(',')],
+      );
+      queryClient.setQueryData<ApiCollection | null>(detailKey, (cur) =>
+        cur ? { ...cur, itemIds: [...next] } : cur,
+      );
+      queryClient.setQueryData<UserCollection[]>(USER_COLLECTIONS_KEY, (old) =>
+        old?.map((c) => (c.id === id ? { ...c, itemIds: [...next] } : c)),
+      );
+      // The items query keys on the joined order, so it would briefly read
+      // empty under the new key — pre-warm it with the same listings in
+      // the new order to keep the grid from flashing empty mid-commit.
+      if (prevItems) {
+        const byId = new Map(prevItems.map((item) => [item.id, item]));
+        const reorderedItems = next
+          .map((listingId) => byId.get(listingId))
+          .filter((item): item is Listing => item !== undefined);
+        if (reorderedItems.length === next.length) {
+          queryClient.setQueryData(
+            ['collection-items', id, next.join(',')],
+            reorderedItems,
+          );
+        }
+      }
+      try {
+        await reorderItemsInCollection(id, next);
+        if (sessionEpoch() !== epoch) return false;
+        return true;
+      } catch {
+        if (sessionEpoch() !== epoch) return false;
+        if (prevDetail) queryClient.setQueryData(detailKey, prevDetail);
+        if (prevList) queryClient.setQueryData(USER_COLLECTIONS_KEY, prevList);
+        show(
+          "Couldn't save the new order — refresh the collection before trying again.",
+          'error',
+          { label: 'Refresh', onPress: () => { void refreshCollection(); } },
+        );
+        return false;
+      } finally {
+        if (sessionEpoch() === epoch) await refreshCollection();
+      }
+    }
+
     try {
       const batches: Array<{ count: number; write: Promise<unknown> }> = [];
       if (added.length > 0) batches.push({ count: new Set(added).size, write: addItemsToCollection(id, added) });

@@ -138,16 +138,11 @@ export function CollectionClient() {
               selectedIds={w.selectedIds}
               onToggleSelect={w.toggleSelect}
               onRemove={(itemId) => w.removeWithUndo([itemId])}
-              onMove={
-                LIVE
-                  ? undefined
-                  : (itemId, dir) => void w.commitItems(movedItem(w.itemIds, itemId, dir))
+              onMove={(itemId, dir) =>
+                void w.commitItems(movedItem(w.itemIds, itemId, dir))
               }
-              onReorder={
-                LIVE
-                  ? undefined
-                  : (draggedId, targetId) =>
-                      void w.commitItems(itemMovedBefore(w.itemIds, draggedId, targetId))
+              onReorder={(draggedId, targetId) =>
+                void w.commitItems(itemMovedBefore(w.itemIds, draggedId, targetId))
               }
             />
           )

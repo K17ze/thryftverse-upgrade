@@ -88,6 +88,10 @@ export interface CollectionItemTable {
   collection_id: string;
   listing_id: string;
   added_at: GeneratedAlways<Date>;
+  // Display order within the collection (migration
+  // 385_collection_item_sort_order.sql); DEFAULT 0 keeps new inserts at
+  // the front until a reorder assigns 1..N.
+  sort_order: Generated<number>;
 }
 
 // ── Listing offers (migration 062_listing_offers.sql) ─────────────────

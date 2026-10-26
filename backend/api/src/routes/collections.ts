@@ -28,7 +28,7 @@ async function loadCollectionContent(
   }>`SELECT ci.collection_id, ci.listing_id, l.image_url, l.status
      FROM collection_items ci LEFT JOIN listings l ON l.id = ci.listing_id
      WHERE ci.collection_id = ANY(${collectionIds}::text[])
-     ORDER BY ci.added_at DESC, ci.listing_id`.execute(db);
+     ORDER BY ci.sort_order ASC, ci.added_at DESC, ci.listing_id`.execute(db);
   const candidates = new Map<string, typeof rows>();
   for (const row of rows) {
     const entry = content.get(row.collection_id) ?? { itemIds: [], coverImages: [] };
@@ -75,6 +75,10 @@ const collectionItemSchema = z.object({
 
 const collectionItemParamsSchema = collectionIdSchema.extend({
   listingId: z.string().min(2).max(120),
+});
+
+const reorderCollectionItemsSchema = z.object({
+  orderedListingIds: z.array(z.string().min(2).max(120)).max(2000),
 });
 
 const updateCollectionSchema = z
@@ -287,6 +291,96 @@ export const registerCollectionRoutes = ({
 
     return { ok: true };
   });
+
+  app.post(
+    "/collections/:collectionId/items/reorder",
+    async (request, reply) => {
+      const { collectionId } = collectionIdSchema.parse(request.params);
+      const parsed = reorderCollectionItemsSchema.safeParse(request.body);
+      if (!parsed.success) {
+        reply.code(400);
+        return {
+          ok: false,
+          error: "Invalid reorder payload",
+          details: parsed.error.flatten(),
+        };
+      }
+      const userId = request.authUser?.userId;
+
+      if (!userId) {
+        reply.code(401);
+        return { ok: false, error: "Unauthorized" };
+      }
+
+      const orderedListingIds = [...new Set(parsed.data.orderedListingIds)];
+
+      // Whole-order commit — the client sends the effective itemIds order
+      // and every row's sort_order is rewritten in one transaction. This
+      // mirrors the moodboard_items mechanism (integer sort_order rewritten
+      // under the parent lock), but takes the full order rather than a
+      // front/back direction because the grid gesture is drop-target
+      // placement, not a canvas layer move.
+      const outcome = await db.transaction().execute(async (trx) => {
+        // Lock the collection row — serializes reorder writes and proves
+        // ownership in one statement (moodboards locks the board the same
+        // way before rewriting sort_order).
+        const owned = await trx
+          .selectFrom("collections")
+          .select("id")
+          .where("id", "=", collectionId)
+          .where("user_id", "=", userId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!owned) return "not-owned" as const;
+
+        const existing = await trx
+          .selectFrom("collection_items")
+          .select("listing_id")
+          .where("collection_id", "=", collectionId)
+          .execute();
+        const existingIds = new Set(existing.map((row) => row.listing_id));
+        // A reorder must cover exactly the stored membership — a stale
+        // client order (missing or extra ids) is rejected so the caller
+        // refetches rather than silently dropping items.
+        if (
+          existingIds.size !== orderedListingIds.length ||
+          orderedListingIds.some((listingId) => !existingIds.has(listingId))
+        ) {
+          return "stale" as const;
+        }
+
+        await sql`UPDATE collection_items ci
+             SET sort_order = ordered.pos
+             FROM (
+               SELECT listing_id, pos::integer AS pos
+               FROM unnest(${orderedListingIds}::text[])
+                 WITH ORDINALITY AS u(listing_id, pos)
+             ) AS ordered
+             WHERE ci.collection_id = ${collectionId}
+               AND ci.listing_id = ordered.listing_id`.execute(trx);
+
+        await trx
+          .updateTable("collections")
+          .set({ updated_at: new Date() })
+          .where("id", "=", collectionId)
+          .execute();
+        return "ok" as const;
+      });
+
+      if (outcome === "not-owned") {
+        reply.code(403);
+        return { ok: false, error: "Collection not found or not owned" };
+      }
+      if (outcome === "stale") {
+        reply.code(409);
+        return {
+          ok: false,
+          error: "Collection contents changed — refresh before reordering",
+        };
+      }
+      return { ok: true, collectionId };
+    },
+  );
 
   app.delete(
     "/collections/:collectionId/items/:listingId",

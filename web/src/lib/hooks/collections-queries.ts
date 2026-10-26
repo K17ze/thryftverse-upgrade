@@ -269,6 +269,25 @@ export function useCollectionActions() {
       return Promise.resolve();
     },
 
+    /** POST /collections/:id/items/reorder — membership is untouched, only
+     *  the effective order changes. Live mode is a passthrough: the caller
+     *  (commitItems) owns the optimistic write + rollback so the error UX
+     *  stays in one place. Fixture mode commits through the overlay. */
+    reorderItems: (collectionId: string, orderedListingIds: string[]): Promise<void> => {
+      const nextIds = [...orderedListingIds];
+      if (DATA_MODE === 'live') {
+        return collectionsService.reorderCollectionItems(collectionId, nextIds);
+      }
+      const edits = useCollectionEdits.getState();
+      edits.setCollectionItems(collectionId, nextIds);
+      update((collections) =>
+        collections.map((c) =>
+          c.id === collectionId ? { ...c, itemIds: nextIds } : c,
+        ),
+      );
+      return Promise.resolve();
+    },
+
     /** DELETE /collections/:id — the cache drops the row optimistically; a
      *  failed DELETE restores it and rethrows so the caller toasts instead
      *  of faking a deletion. */
